@@ -42,10 +42,18 @@ onMounted(() => {
   if (!frame.value || typeof ResizeObserver === 'undefined') return
   observer = new ResizeObserver(([entry]) => {
     frameWidth.value = entry?.contentRect.width ?? 0
+    measureBelow()
   })
   observer.observe(frame.value)
 })
 onBeforeUnmount(() => observer?.disconnect())
+
+// More rows below the frame's bottom edge (a big family): the edge fades so it reads as cut.
+const moreBelow = ref(false)
+function measureBelow() {
+  const box = frame.value
+  moreBelow.value = !!box && box.scrollTop + box.clientHeight < box.scrollHeight - 4
+}
 const tickLabels = computed(() => {
   const span = axis.value.to - axis.value.from
   return new Set(labelledTicks(axis.value, Math.max(frameWidth.value, minWidth.value) / span))
@@ -68,10 +76,17 @@ function showFocus() {
 }
 watch(
   () => [props.people, props.focus?.id],
-  () => void nextTick(showFocus),
+  () =>
+    void nextTick(() => {
+      showFocus()
+      measureBelow()
+    }),
   { flush: 'post' },
 )
-onMounted(showFocus)
+onMounted(() => {
+  showFocus()
+  measureBelow()
+})
 
 interface Row {
   lifespan: Lifespan
@@ -115,9 +130,11 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
     <div
       ref="frame"
       class="tl-chart__frame"
+      :class="{ 'tl-chart__frame--more': moreBelow }"
       role="region"
       tabindex="0"
       aria-label="Lifespans, scrolls sideways"
+      @scroll.passive="measureBelow"
     >
       <div class="tl-chart__canvas" :style="{ minWidth: `${minWidth}px` }">
         <div class="tl-chart__axis" aria-hidden="true">
@@ -231,6 +248,9 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
   overflow: auto;
   overscroll-behavior-x: contain;
   border-radius: 8px;
+}
+.tl-chart__frame--more {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
 }
 .tl-chart__frame:focus-visible {
   outline: 2px solid var(--color-brand);

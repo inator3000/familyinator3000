@@ -124,6 +124,18 @@ function parentNameThen(parent: { parent: PlaceRef; name_then: string }): string
   return parent.name_then.split(', ')[0] ?? parent.name_then
 }
 
+/**
+ * A jurisdiction row on a place's page: the one it lies in today by its name today
+ * ("Myrhorod raion, Poltava oblast"), an earlier one as it was named back then.
+ */
+export function jurisdictionName(parent: {
+  parent: PlaceRef
+  name_then: string
+  current: boolean
+}): string {
+  return parent.current ? parent.parent.full_name : parent.name_then
+}
+
 /** "In Myrhorod uyezd until 1923 → Myrhorod raion": the ranges of all but today's. */
 export function jurisdictionChain(
   parents: { parent: PlaceRef; name_then: string; valid: DateRead | null; current: boolean }[],

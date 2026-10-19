@@ -168,7 +168,7 @@ onMounted(() => void pager.reset())
         <FilterToolbar
           v-model:search="query"
           v-model:show-filters="filtersOpen"
-          search-placeholder="Any name, any era: Sorochyntsi, Сорочинці…"
+          search-placeholder="Any name, any era…"
           search-aria-label="Search places"
           :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
           :active-count="activeFilters"

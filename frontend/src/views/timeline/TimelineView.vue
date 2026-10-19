@@ -234,7 +234,7 @@ function resetFilters() {
         <FilterToolbar
           v-model:search="personQuery"
           v-model:show-filters="filtersOpen"
-          search-placeholder="Whose timeline? Search people…"
+          search-placeholder="Whose timeline?"
           search-aria-label="Search people for the timeline"
           :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
           :active-count="activeFilters"

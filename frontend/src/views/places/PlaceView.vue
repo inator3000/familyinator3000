@@ -31,6 +31,7 @@ import {
   coordinatesText,
   countsText,
   jurisdictionChain,
+  jurisdictionName,
   placeWithin,
   placeLines,
   placePath,
@@ -309,7 +310,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
               <span class="place-dated__main">
                 <router-link class="place-link" :to="placePath(item.parent.id)">{{
-                  item.name_then
+                  jurisdictionName(item)
                 }}</router-link>
                 <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
                   >Today</ToneChip
