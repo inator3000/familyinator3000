@@ -185,7 +185,7 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
   min-width: 0;
   font-size: 12.5px;
   color: var(--color-text-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .tl-event__sep {
   margin: 0 5px;
@@ -227,7 +227,32 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
   display: flex;
   flex-direction: column;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+}
+/* Phones: no date column; the date is a small muted line above the title, beside nothing. */
+@media (max-width: 767px) {
+  .tl-event {
+    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-areas:
+      '. date'
+      'dot body';
+  }
+  .tl-event::before {
+    left: 7px;
+    top: 30px;
+  }
+  .tl-event__date {
+    grid-area: date;
+    padding-top: 0;
+    font-size: 11.5px;
+    line-height: 16px;
+  }
+  .tl-event__dot {
+    grid-area: dot;
+  }
+  .tl-event__body {
+    grid-area: body;
+  }
 }
 .tl-event__now {
   font-size: 12px;

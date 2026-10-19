@@ -6,6 +6,7 @@ import {
   eventPeople,
   generationLabel,
   groupByGeneration,
+  labelledTicks,
 } from '../../src/lib/timeline'
 import { lifespan, timelineEvent } from '../support/timelineFixtures'
 
@@ -100,6 +101,29 @@ describe('the year axis', () => {
     expect(chartAxis([lifespan('Only death', 1, null, { year: 1920 })], TODAY).from).toBe(1900)
     expect(chartAxis([lifespan('Baby', 0, { year: 2024 }, null)], TODAY).from).toBe(1960)
     expect(chartAxis([], TODAY).from).toBe(1960)
+  })
+})
+
+describe('tick labels', () => {
+  const axis = chartAxis([lifespan('Hryhorii', 2, { year: 1862 }, { year: 1920 })], TODAY)
+
+  it('leaves out a label that would crowd "today" or stick out of the start', () => {
+    // 1280 px: about 52 px a decade.
+    const desktop = labelledTicks(axis, 5.2)
+    expect(desktop[0]).toBe(1860)
+    expect(desktop.at(-1)).toBe(2010)
+    expect(axis.ticks[0]).toBe(1850)
+    expect(axis.ticks.at(-1)).toBe(2020)
+  })
+
+  it('keeps every label in between', () => {
+    const labels = labelledTicks(axis, 5.2)
+    expect(labels).toEqual([
+      1860, 1870, 1880, 1890, 1900, 1910, 1920, 1930, 1940, 1950, 1960, 1970, 1980, 1990, 2000,
+      2010,
+    ])
+    // Tighter: 2010 would come within 32 px of "today" too.
+    expect(labelledTicks(axis, 4.5).at(-1)).toBe(2000)
   })
 })
 
