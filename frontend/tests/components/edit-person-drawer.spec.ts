@@ -12,6 +12,18 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
 import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
+import {
+  citationOut,
+  control,
+  S1,
+  S1_ID,
+  S4_ID,
+  settle,
+  sourcePage,
+  summaryOf,
+  S4,
+  typeInto,
+} from '../support/citations'
 
 const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
 const MARRIED = '01a1556d-0000-7000-8000-0000000000b1'
@@ -130,6 +142,7 @@ describe('Edit a person', () => {
     patchReply = saved
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       if (init?.method === 'PATCH') return patchReply()
+      if (String(input).includes('/sources')) return sourcePage([summaryOf(S4)])
       return Response.json({})
     })
     setActivePinia(createPinia())
@@ -339,5 +352,112 @@ describe('Edit a person', () => {
     await flushPromises()
 
     expect(document.body.textContent).not.toContain('Too long')
+  })
+
+  describe('sources for a name', () => {
+    const CITED = '01a1556d-0000-7000-8000-0000000c0001'
+    const cited = () =>
+      hanna({
+        names: [
+          name(MARRIED, 'married', 'Hanna', 'Kovalenko', 0),
+          {
+            ...name(BIRTH, 'birth', 'Hanna', 'Shevchuk', 1),
+            citations: [citationOut(CITED, S1, { page: 'ark. 45', quality: 'primary' })],
+          },
+        ] as Person['names'],
+      })
+
+    async function citeS4(root: HTMLElement) {
+      button('Cite a source for this name', root).click()
+      await flushPromises()
+      await typeInto('Search sources', 'letter', root)
+      await settle()
+      root.querySelector<HTMLButtonElement>('.fam-cite-pick__results button')!.click()
+      await flushPromises()
+    }
+
+    it('keeps them folded, with their count', async () => {
+      await open(cited())
+      expect(button('Sources for this name · 1', row('Name 2')).getAttribute('aria-expanded')).toBe(
+        'false',
+      )
+      expect(button('Sources for this name', row('Display name'))).toBeTruthy()
+      expect(row('Name 2').querySelector('.fam-cites')).toBeNull()
+    })
+
+    it('sends a name’s citations only for the name whose list changed', async () => {
+      await open(cited())
+      button('Sources for this name · 1', row('Name 2')).click()
+      await flushPromises()
+      button(`Edit the citation of S1 ${S1.title}`, row('Name 2')).click()
+      await flushPromises()
+      await typeInto('Page', 'ark. 46', row('Name 2'))
+      button('Save').click()
+      await flushPromises()
+
+      const body = await patches()[0]!.json()
+      expect(Object.keys(body)).toEqual(['names'])
+      expect(body.names[0]).not.toHaveProperty('citations')
+      expect(body.names[1].citations).toEqual([
+        {
+          id: CITED,
+          source_id: S1_ID,
+          page: 'ark. 46',
+          quality: 'primary',
+          excerpt: null,
+          note: null,
+        },
+      ])
+    })
+
+    it('sends a new name’s citations when it has some', async () => {
+      await open()
+      button('Add name').click()
+      await flushPromises()
+      await type(row('Name 3'), 'e.g. Hanna', 'Ганна')
+      button('Add name').click()
+      await flushPromises()
+      await type(row('Name 4'), 'e.g. Hanna', 'Анна')
+      button('Sources for this name', row('Name 3')).click()
+      await flushPromises()
+      await citeS4(row('Name 3'))
+      button('Save').click()
+      await flushPromises()
+
+      const body = await patches()[0]!.json()
+      expect(body.names[2].citations).toEqual([
+        { source_id: S4_ID, page: null, quality: null, excerpt: null, note: null },
+      ])
+      expect(body.names[3]).not.toHaveProperty('citations')
+      expect(body.names[0]).not.toHaveProperty('citations')
+    })
+
+    it('shows a 422 on a new source’s title in that name’s sources', async () => {
+      patchReply = () =>
+        Response.json(
+          {
+            detail: {
+              code: 'validation',
+              message: 'Title is too long',
+              params: { path: 'names[1].citations[0].source.title' },
+            },
+          },
+          { status: 422 },
+        )
+      await open()
+      button('Sources for this name', row('Name 2')).click()
+      await flushPromises()
+      button('Cite a source for this name', row('Name 2')).click()
+      await flushPromises()
+      button('New source', row('Name 2')).click()
+      await flushPromises()
+      await typeInto('Source title', 'Metric book', row('Name 2'))
+      button('Save').click()
+      await flushPromises()
+
+      const field = control('Source title', row('Name 2')).closest('.inator-form-field')!
+      expect(field.textContent).toContain('Title is too long')
+      expect(document.body.textContent).not.toContain('The changes could not be saved')
+    })
   })
 })
