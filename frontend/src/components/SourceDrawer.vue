@@ -12,7 +12,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { SourceRecord } from '../api/contracts'
-import { fieldErrors } from '../lib/errors'
+import { placeProblems } from '../lib/places'
 import {
   emptySourceDraft,
   problemAt,
@@ -34,6 +34,7 @@ const editing = ref<SourceRecord | null>(null)
 const problems = ref<Record<string, string>>({})
 const failure = ref('')
 const touched = ref(false)
+const placePending = ref(false)
 
 // Each opening is a new form: an answer for an earlier one must not close or fill it.
 let opening = 0
@@ -48,8 +49,10 @@ watch(show, (open) => {
   problems.value = {}
   failure.value = ''
   touched.value = false
+  placePending.value = false
 })
 
+const busy = computed(() => saving.value || placePending.value)
 const title = computed(() => (editing.value ? `Edit ${editing.value.label}` : 'Add source'))
 
 // The form's own checks, shown once Save was pressed.
@@ -77,6 +80,7 @@ watch(
     const paths = changed.flatMap((key) => {
       if (key === 'repository') return ['repository', 'repository_id']
       if (key === 'date_text') return ['date']
+      if (key === 'place') return ['place_id']
       return [key]
     })
     problems.value = Object.fromEntries(
@@ -96,6 +100,7 @@ const FIELDS = [
   'repository_id',
   'call_number',
   'date',
+  'place_id',
   'place_text',
   'url',
   'note',
@@ -104,6 +109,8 @@ const FIELDS = [
 const { pending: saving, run: save } = useAsyncAction(submit)
 
 async function submit() {
+  // A new place still being added is part of this save: wait for it.
+  if (placePending.value) return
   const mine = opening
   touched.value = true
   failure.value = ''
@@ -126,7 +133,7 @@ async function submit() {
     if (mine === opening) show.value = false
   } catch (error) {
     if (mine !== opening) return
-    const found = fieldErrors(error)
+    const found = placeProblems(error)
     problems.value = found
     if (!FIELDS.some((key) => problemAt(found, key)))
       failure.value = requestFailureMessage(error, 'The source could not be saved')
@@ -141,22 +148,29 @@ async function submit() {
     :subtitle="editing?.title"
     :width="540"
     height-preset="viewport"
-    :closable="!saving"
-    :mask-closable="!saving"
-    :swipe-to-close="!saving"
-    :close-on-esc="!saving"
+    :closable="!busy"
+    :mask-closable="!busy"
+    :swipe-to-close="!busy"
+    :close-on-esc="!busy"
   >
     <form @submit.prevent="save">
       <FormStack>
-        <SourceFields :key="formKey" v-model="draft" :problems="shownProblems" />
+        <SourceFields
+          :key="formKey"
+          v-model="draft"
+          :problems="shownProblems"
+          :disabled="saving"
+          :place-at="editing?.place ?? null"
+          @pending="(value: boolean) => (placePending = value)"
+        />
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
       <button type="submit" hidden />
     </form>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" @click="save">
+        <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
+        <ActionButton :loading="saving" :disabled="placePending" @click="save">
           {{ editing ? 'Save source' : 'Add source' }}
         </ActionButton>
       </ModalFooter>

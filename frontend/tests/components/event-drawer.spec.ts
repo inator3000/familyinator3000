@@ -181,6 +181,7 @@ function fieldset(legend: string): HTMLFieldSetElement {
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const DATE = '14 May 1921, May 1921, 1921'
 const SEARCH = 'Search by name, any script'
+const AS_WRITTEN = 's. Sorochintsy, Myrgorod uyezd'
 
 describe('Event sheet', () => {
   let wrapper: ReturnType<typeof mount<typeof EventDrawer>> | null = null
@@ -224,7 +225,7 @@ describe('Event sheet', () => {
     await open({ type: 'residence' })
     button('About').click()
     await type(DATE, '1946')
-    await type('Village, town', 'Lubny')
+    await type(AS_WRITTEN, 'Lubny')
     button('Add principal').click()
     await flushPromises()
     await type(SEARCH, 'Hanna')
@@ -241,6 +242,7 @@ describe('Event sheet', () => {
       type: 'residence',
       custom_type: null,
       date: { text: 'ABT 1946' },
+      place_id: null,
       place_text: 'Lubny',
       description: null,
       note: null,
@@ -295,7 +297,7 @@ describe('Event sheet', () => {
     it('leaves the citations out of an edit that did not touch them', async () => {
       eventReply = () => Response.json(cited)
       await openCited()
-      await type('Village, town', 'Lubny, Poltava oblast')
+      await type(AS_WRITTEN, 'Lubny, Poltava oblast')
       button('Save event').click()
       await flushPromises()
 
@@ -418,7 +420,7 @@ describe('Event sheet', () => {
     await open({ eventId: RESIDENCE })
     expect(field(DATE).value).toBe('1946')
     expect(button('About').getAttribute('aria-checked')).toBe('true')
-    await type('Village, town', 'Lubny, Poltava oblast')
+    await type(AS_WRITTEN, 'Lubny, Poltava oblast')
     button('Save event').click()
     await flushPromises()
 
@@ -508,11 +510,11 @@ describe('Event sheet', () => {
     let answer: (response: Response) => void = () => {}
     eventReply = () => new Promise<Response>((resolve) => (answer = resolve))
     await open({ type: 'birth' })
-    await type('Village, town', 'Poltava')
+    await type(AS_WRITTEN, 'Poltava')
     button('Save event').click()
     await flushPromises()
     await open({ type: 'death' })
-    await type('Village, town', 'Lubny')
+    await type(AS_WRITTEN, 'Lubny')
     answer(
       Response.json(
         { detail: [{ loc: ['body', 'place_text'], msg: 'Too long' }] },
@@ -522,14 +524,14 @@ describe('Event sheet', () => {
     await flushPromises()
 
     expect(document.body.textContent).not.toContain('Too long')
-    expect(field('Village, town').value).toBe('Lubny')
+    expect(field(AS_WRITTEN).value).toBe('Lubny')
     expect(sheetOpen()).toBe(true)
   })
 
   it('opens blank after an earlier opening was typed into', async () => {
     await open({ type: 'birth' })
     await type(DATE, '1921')
-    await type('Village, town', 'Poltava')
+    await type(AS_WRITTEN, 'Poltava')
     await open({ type: 'death' })
     button('Save event').click()
     await flushPromises()
@@ -549,12 +551,12 @@ describe('Event sheet', () => {
     button('Save event').click()
     await flushPromises()
     await open({ type: 'death' })
-    await type('Village, town', 'Lubny')
+    await type(AS_WRITTEN, 'Lubny')
     answer(Response.json(saved, { status: 201 }))
     await flushPromises()
 
     expect(wrapper!.emitted('saved')).toHaveLength(1)
     expect(sheetOpen()).toBe(true)
-    expect(field('Village, town').value).toBe('Lubny')
+    expect(field(AS_WRITTEN).value).toBe('Lubny')
   })
 })

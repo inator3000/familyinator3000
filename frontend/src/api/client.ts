@@ -26,6 +26,7 @@ import type {
   PersonListQuery,
   PersonPage,
   PersonPatch,
+  PlaceInput,
   PlaceListQuery,
   PlacePage,
   PlaceRecord,
@@ -162,6 +163,8 @@ export const api = {
       method: 'DELETE',
       query: citations ? { with_citations: true, citations } : undefined,
     }),
+  createPlace: (data: PlaceInput) =>
+    request<PlaceRecord>('/places', { method: 'POST', json: data }),
   createCitation: (data: CitationInput) =>
     request<Citation>('/citations', { method: 'POST', json: data }),
   deleteCitation: (id: string) =>

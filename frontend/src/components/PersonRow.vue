@@ -5,6 +5,7 @@ import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonSummary } from '../api/contracts'
+import { placeShort } from '../lib/places'
 import { PROOF_LABELS } from '../lib/sources'
 import Portrait from './Portrait.vue'
 import ProofMark from './ProofMark.vue'
@@ -29,7 +30,8 @@ const otherScript = computed(
 )
 const line = computed(() => {
   if (props.meta) return props.meta
-  const place = props.person.birth?.place_text
+  const birth = props.person.birth
+  const place = birth ? placeShort(birth.place, birth.place_text) : ''
   return place ? `${props.person.lifespan} · ${place}` : props.person.lifespan
 })
 const label = computed(() =>

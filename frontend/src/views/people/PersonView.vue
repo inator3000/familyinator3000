@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
   AddOutline,
@@ -55,6 +55,7 @@ import {
   siblingLabel,
   vitalText,
 } from '../../lib/people'
+import { placePath } from '../../lib/places'
 import { citedSources, proofCounts } from '../../lib/proof'
 import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { type Suggestion, suggestionsFor } from '../../lib/suggestions'
@@ -347,6 +348,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
               <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
             </div>
+            <p v-if="p.places.length" class="person-head__places">
+              <span class="person-head__places-label">Places</span>
+              <template v-for="(place, index) in p.places" :key="place.id">
+                <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
+                <RouterLink
+                  class="person-head__place"
+                  :to="placePath(place.id)"
+                  :title="place.full_name"
+                  >{{
+                    place.name
+                  }}</RouterLink
+                >
+              </template>
+            </p>
             <div class="fam-chip-row person-head__chips">
               <ToneChip v-if="homeId === p.id" compact tone="brand">
                 <template #leading><n-icon :component="HomeOutline" /></template>Home person
@@ -699,6 +714,33 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin-top: 8px;
   font-size: 13.5px;
   line-height: 1.5;
+}
+.person-head__places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.person-head__places-label {
+  margin-right: 2px;
+  color: var(--color-text-muted);
+}
+.person-head__arrow {
+  color: var(--color-text-dim);
+}
+.person-head__place {
+  min-width: 0;
+  color: var(--color-text);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.person-head__place:hover,
+.person-head__place:focus-visible {
+  color: var(--color-brand);
+  text-decoration: underline;
 }
 .person-head__or {
   margin-left: 6px;

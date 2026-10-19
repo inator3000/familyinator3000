@@ -32,6 +32,8 @@ import type {
   Person,
   PersonEvent,
   PersonSummary,
+  PlaceAt,
+  PlaceRef,
 } from '../api/contracts'
 import {
   type CitationDraft,
@@ -45,7 +47,7 @@ import {
   pathProblems,
 } from '../lib/citations'
 import { composeDate, dateKey, draftFromDate } from '../lib/dates'
-import { errorAt, fieldErrors } from '../lib/errors'
+import { errorAt } from '../lib/errors'
 import {
   FAMILY_TYPES,
   isFamilyChoice,
@@ -55,8 +57,10 @@ import {
   type TypeChoice,
 } from '../lib/events'
 import { familyDates, shortName } from '../lib/people'
+import { placeProblems, placeRefOf } from '../lib/places'
 import CitationsEditor from './CitationsEditor.vue'
 import DateInput from './DateInput.vue'
+import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
 
 /**
@@ -87,7 +91,11 @@ const choice = ref<TypeChoice | null>(null)
 const customType = ref('')
 const date = ref<DateValue | null>(null)
 const dateInitial = ref<DateRead | null>(null)
-const place = ref('')
+const place = ref<PlaceRef | null>(null)
+/** The saved event's place as of its date (the picker's "then: …"). */
+const placeAt = ref<PlaceAt | null>(null)
+const placeText = ref('')
+const placePending = ref(false)
 const description = ref('')
 const note = ref('')
 const principals = ref<Someone[]>([])
@@ -191,7 +199,10 @@ function reset() {
   customType.value = ''
   date.value = null
   dateInitial.value = null
-  place.value = ''
+  place.value = null
+  placeAt.value = null
+  placeText.value = ''
+  placePending.value = false
   description.value = ''
   note.value = ''
   principals.value = [self.value]
@@ -217,7 +228,9 @@ function fill(event: PersonEvent) {
   customType.value = event.custom_type ?? ''
   dateInitial.value = event.date
   date.value = composeDate(draftFromDate(event.date))
-  place.value = event.place_text ?? ''
+  placeAt.value = event.place
+  place.value = event.place ? placeRefOf(event.place) : null
+  placeText.value = event.place_text ?? ''
   description.value = event.description ?? ''
   note.value = event.note ?? ''
   const people = event.participants.filter((x) => x.role === 'principal' && x.person_id)
@@ -300,6 +313,7 @@ function clearErrors(part: string) {
   )
 }
 watch(date, () => clearErrors('date'))
+watch(place, () => clearErrors('place_id'))
 
 // -- save ----------------------------------------------------------------------
 
@@ -313,6 +327,8 @@ function participants(): ParticipantInput[] {
 const { pending: saving, run: save } = useAsyncAction(submit)
 
 async function submit() {
+  // A new place still being added is part of this save: wait for it.
+  if (placePending.value) return
   const mine = opening
   touched.value = true
   failure.value = ''
@@ -330,7 +346,7 @@ async function submit() {
   const fields = {
     type,
     custom_type: isCustom.value ? customType.value.trim() : null,
-    place_text: place.value.trim() || null,
+    place_text: placeText.value.trim() || null,
     description: description.value.trim() || null,
     note: note.value.trim() || null,
     participants: participants(),
@@ -341,9 +357,12 @@ async function submit() {
     if (editing.value) {
       const before = editing.value
       const dateChanged = dateKey(date.value) !== dateKey(composeDate(draftFromDate(before.date)))
+      const placeId = place.value?.id ?? null
       saved = await api.updateEvent(before.id, {
         ...fields,
         ...(dateChanged ? { date: date.value } : {}),
+        // Only a changed place: null clears it, omitted keeps it.
+        ...(placeId !== (before.place?.id ?? null) ? { place_id: placeId } : {}),
         // The whole list, and only when it changed: omitted keeps what the event has.
         ...(citationsChanged(before.citations, citations.value)
           ? { citations: citationItems(citations.value) }
@@ -353,6 +372,7 @@ async function submit() {
       saved = await api.createEvent({
         ...fields,
         date: date.value,
+        place_id: place.value?.id ?? null,
         citations: citationItems(citations.value),
       })
     }
@@ -360,7 +380,7 @@ async function submit() {
     if (mine === opening) show.value = false
   } catch (error) {
     if (mine !== opening) return
-    const found = fieldErrors(error)
+    const found = placeProblems(error)
     errors.value = found
     citeProblems.value = citationProblems(pathProblems(error), 'citations', sentCitations)
     const placed = [
@@ -368,6 +388,7 @@ async function submit() {
       'custom_type',
       'date',
       'participants',
+      'place_id',
       'place_text',
       'description',
       'note',
@@ -410,7 +431,7 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
   }
 })
 
-const busy = computed(() => saving.value || deleting.value)
+const busy = computed(() => saving.value || deleting.value || placePending.value)
 </script>
 
 <template>
@@ -447,8 +468,27 @@ const busy = computed(() => saving.value || deleting.value)
           :error="errorAt(errors, 'date')"
         />
 
-        <FormField surface label="Place" optional :error="errorAt(errors, 'place_text')">
-          <n-input v-model:value="place" placeholder="Village, town" maxlength="500" />
+        <PlacePicker
+          :key="formKey"
+          v-model="place"
+          :at="placeAt"
+          :error="errors.place_id ?? ''"
+          :disabled="saving || deleting"
+          @pending="(value: boolean) => (placePending = value)"
+        />
+        <FormField
+          surface
+          label="As written in the record"
+          optional
+          hint="the place in the record's own words"
+          :error="errorAt(errors, 'place_text')"
+        >
+          <n-input
+            v-model:value="placeText"
+            placeholder="s. Sorochintsy, Myrgorod uyezd"
+            maxlength="500"
+            :input-props="{ 'aria-label': 'Place as written in the record' }"
+          />
         </FormField>
         <FormField surface label="Description" optional :error="errorAt(errors, 'description')">
           <n-input v-model:value="description" placeholder="Fitter, Red Army, …" maxlength="500" />
@@ -599,7 +639,9 @@ const busy = computed(() => saving.value || deleting.value)
           </SoftButton>
         </template>
         <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="deleting" @click="save">Save event</ActionButton>
+        <ActionButton :loading="saving" :disabled="deleting || placePending" @click="save"
+          >Save event</ActionButton
+        >
       </ModalFooter>
     </template>
   </ResponsiveDrawer>

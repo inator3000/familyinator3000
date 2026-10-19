@@ -15,9 +15,11 @@ import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
 import { competingClaims } from '../lib/events'
 import { count } from '../lib/people'
+import { placeShort } from '../lib/places'
 import { citedSources, claimComparison, isOwnFact } from '../lib/proof'
 import { PROOF_LABELS } from '../lib/sources'
 import EventDrawer, { type EventRequest } from './EventDrawer.vue'
+import PlaceLines from './PlaceLines.vue'
 import ProofChip from './ProofChip.vue'
 import ProofMark from './ProofMark.vue'
 import SourceBadge from './SourceBadge.vue'
@@ -76,7 +78,12 @@ function othersText(item: TimelineItem): string {
   return item.others.map((other) => `${ROLE[other.role] ?? other.role} ${other.name}`).join(' · ')
 }
 function claimText(claim: PersonEvent): string {
-  return [claim.date?.display ?? 'no date', claim.place_text, claim.description, claim.note]
+  return [
+    claim.date?.display ?? 'no date',
+    placeShort(claim.place, claim.place_text),
+    claim.description,
+    claim.note,
+  ]
     .filter(Boolean)
     .join(' · ')
 }
@@ -152,8 +159,9 @@ function changed() {
               >
             </span>
           </div>
-          <div v-if="item.event.place_text" class="timeline__place">
-            <n-icon :component="LocationOutline" size="12" />{{ item.event.place_text }}
+          <div v-if="item.event.place || item.event.place_text" class="timeline__place">
+            <n-icon class="timeline__pin" :component="LocationOutline" size="12" />
+            <PlaceLines :place="item.event.place" :text="item.event.place_text" />
           </div>
           <div v-if="item.event.description" class="timeline__text">{{
             item.event.description
@@ -334,11 +342,16 @@ function changed() {
 }
 .timeline__place {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 4px;
+  min-width: 0;
   margin-top: 2px;
   font-size: 12.5px;
   color: var(--color-text-muted);
+}
+.timeline__pin {
+  flex: 0 0 auto;
+  margin-top: 3px;
 }
 .timeline__text {
   margin-top: 3px;

@@ -12,7 +12,9 @@ import {
   PeopleOutline,
   ShieldOutline,
 } from '@vicons/ionicons5'
+import type { PlaceRef } from '../api/contracts'
 import type { components } from '../api/generated/openapi'
+import { placeRefOf } from './places'
 
 export type SourceKind = components['schemas']['SourceKind']
 export type CitationQuality = components['schemas']['CitationQuality']
@@ -79,6 +81,9 @@ export interface SourceDraft {
   repository: RepositoryChoice
   call_number: string
   date_text: string
+  /** Where it was made, by today's names (``place_id``). */
+  place: PlaceRef | null
+  /** The place in the source's own words. */
   place_text: string
   url: string
   note: string
@@ -92,6 +97,7 @@ export function emptySourceDraft(): SourceDraft {
     repository: { mode: 'none' },
     call_number: '',
     date_text: '',
+    place: null,
     place_text: '',
     url: '',
     note: '',
@@ -117,6 +123,7 @@ export function sourceCreatePayload(draft: SourceDraft): SourceCreate {
         : null,
     call_number: text(draft.call_number),
     date: text(draft.date_text) ? { text: draft.date_text.trim() } : null,
+    place_id: draft.place?.id ?? null,
     place_text: text(draft.place_text),
     url: text(draft.url),
     note: text(draft.note),
@@ -144,6 +151,7 @@ export function sourceDraftFrom(source: SourceOut): SourceDraft {
       : { mode: 'none' },
     call_number: source.call_number ?? '',
     date_text: source.date ? (source.date.phrase ?? source.date.display) : '',
+    place: source.place ? placeRefOf(source.place) : null,
     place_text: source.place_text ?? '',
     url: source.url ?? '',
     note: source.note ?? '',
@@ -157,7 +165,7 @@ export function sourcePatchPayload(before: SourceDraft, draft: SourceDraft): Sou
   const patch: SourcePatch = {}
   if (now.title !== was.title) patch.title = now.title
   if (now.kind !== was.kind) patch.kind = now.kind
-  for (const key of ['author', 'call_number', 'place_text', 'url', 'note'] as const) {
+  for (const key of ['author', 'call_number', 'place_id', 'place_text', 'url', 'note'] as const) {
     if (now[key] !== was[key]) patch[key] = now[key]
   }
   if ((now.date?.text ?? null) !== (was.date?.text ?? null)) patch.date = now.date
