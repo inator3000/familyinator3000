@@ -162,6 +162,24 @@ class FamilyGraph:
                 return family
         return None
 
+    def family_for_parent(self, person_id: UUID, relation: str) -> FamilyNode | None:
+        """Where a new parent of ``person_id`` goes: a birth parent into the
+        birth family; an adoptive, step, foster or unknown one into a family
+        the person is that kind of child of, with a free slot. ``None``: a
+        new family."""
+
+        if relation == "birth":
+            return self.birth_family(person_id)
+        for family in self.child_families(person_id):
+            link = family.link(person_id)
+            if (
+                link is not None
+                and link.relation1 == link.relation2 == relation
+                and len(family.partners) < 2
+            ):
+                return family
+        return None
+
     def ancestors(self, person_id: UUID) -> set[UUID]:
         return self._walk(person_id, self.parent_ids)
 

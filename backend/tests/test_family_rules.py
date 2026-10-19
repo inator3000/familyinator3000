@@ -403,3 +403,38 @@ async def test_event_principals_follow_the_event_type(api_database):
         },
     )
     assert custom["label"] == "Name day"
+
+
+async def test_quick_added_adoptive_and_birth_parents_keep_their_own_families(api_database):
+    alice = await member(api_database, "alice")
+    child = await alice.person(name("Taras"))
+
+    async def parent(given: str, relation: str | None = None) -> dict:
+        payload = {"relation": "parent", "person": {"names": [name(given)]}}
+        if relation:
+            payload["child_relation"] = relation
+        return await alice.ok("POST", f"/api/people/{child['id']}/relatives", payload)
+
+    adoptive_mother = await parent("Adoptive mother", "adopted")
+    birth_father = await parent("Birth father")
+    adoptive_father = await parent("Adoptive father", "adopted")
+    birth_mother = await parent("Birth mother")
+    assert adoptive_mother["family"]["id"] == adoptive_father["family"]["id"]
+    assert birth_father["family"]["id"] == birth_mother["family"]["id"]
+    assert adoptive_mother["family"]["id"] != birth_father["family"]["id"]
+
+    page = await alice.ok("GET", f"/api/people/{child['id']}")
+    families = {
+        frozenset(p["person"]["display_name"] for p in f["parents"]): {
+            p["relation"] for p in f["parents"]
+        }
+        for f in page["relatives"]["parents"]
+    }
+    assert families == {
+        frozenset({"Adoptive mother", "Adoptive father"}): {"adopted"},
+        frozenset({"Birth father", "Birth mother"}): {"birth"},
+    }
+    mother = await alice.ok("GET", f"/api/people/{adoptive_mother['person']['id']}")
+    assert [f["partner"]["display_name"] for f in mother["relatives"]["families"]] == [
+        "Adoptive father"
+    ]

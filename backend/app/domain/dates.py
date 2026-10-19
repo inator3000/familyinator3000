@@ -226,6 +226,12 @@ def validate(value: GenealogicalDate) -> None:
             raise DateError("A phrase-only date has no qualifier", "qualifier")
         return
     _validate_partial(value.start, value.calendar, "start")
+    # The bounds are days ``date`` can hold: nothing lies before the first
+    # day or after the last.
+    if value.qualifier == "before" and _low(value.start, value.calendar) <= date.min:
+        raise DateError("Nothing comes before the first day of year 1", "start")
+    if value.qualifier == "after" and _high(value.start, value.calendar) >= date.max:
+        raise DateError("Nothing comes after the last day of year 9999", "start")
     if value.qualifier in RANGED:
         if value.end is None:
             raise DateError("A range needs an end", "end")
@@ -263,9 +269,9 @@ def bounds(value: GenealogicalDate) -> tuple[date | None, date | None]:
         case "about" | "calculated" | "estimated":
             return _shift_years(low, -APPROXIMATION_YEARS), _shift_years(high, APPROXIMATION_YEARS)
         case "before":
-            return None, max(low - timedelta(days=1), date.min)
+            return None, low - timedelta(days=1)
         case "after":
-            return min(high + timedelta(days=1), date.max), None
+            return high + timedelta(days=1), None
         case "from":
             return low, None
         case "to":

@@ -359,13 +359,15 @@ async def add_relative(
         node: FamilyNode
 
         if payload.relation is RelativeKind.PARENT:
-            existing = graph.birth_family(person_id)
+            existing = graph.family_for_parent(person_id, relation)
             if existing is None:
+                # Both slots carry the relation: an adoptive family never
+                # passes for the birth family a later birth parent goes into.
                 node = FamilyNode(
                     uuid7(),
                     relative_id,
                     None,
-                    (ChildLink(person_id, 0, relation, "birth"),),
+                    (ChildLink(person_id, 0, relation, relation),),
                     len(rows.families),
                 )
             else:

@@ -230,3 +230,9 @@ async def test_names_patch_keeps_ids_and_moves_updated_at(api_database):
         "PATCH", f"/api/people/{person['id']}", {"names": []}
     )
     assert status == 422
+
+    # A date beyond the calendar's ends is the client's error, not a 500.
+    status, _code, _params = await alice.refused(
+        "POST", "/api/people", {"names": [name("Adam")], "birth": vital("BEF 1")}
+    )
+    assert status == 422

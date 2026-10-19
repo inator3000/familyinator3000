@@ -8,8 +8,7 @@ from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import views
-from app.application.families import commands
+from app.application.families import commands, queries
 from app.contracts.families import (
     ChildAdd,
     ChildPatch,
@@ -59,7 +58,7 @@ async def get_family(
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
-    return FamilyOut.model_validate(await views.family_page(db, workspace.workspace_id, family_id))
+    return await queries.get_family(family_id=family_id, workspace=workspace, db=db)
 
 
 @router.patch(

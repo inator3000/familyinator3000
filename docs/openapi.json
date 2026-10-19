@@ -2961,7 +2961,7 @@
       },
       "RelativeIn": {
         "additionalProperties": false,
-        "description": "Add a relative in one call: a new ``person`` or an existing\n``person_id`` (exactly one). parent → the person's birth family (made\nwith the person as its child if there is none); partner → a new family\nwith both; child → ``family_id`` (the person must be its partner), else\nthe person's only family, else a new single-parent family; sibling → the\nperson's birth family (a parentless one is made if there is none).",
+        "description": "Add a relative in one call: a new ``person`` or an existing\n``person_id`` (exactly one). parent → the person's birth family (made\nwith the person as its child if there is none; 409 when it has two); an\nadoptive, step or foster parent (``child_relation``) → a family of that\nkind with a free slot, else a new one; partner → a new family\nwith both; child → ``family_id`` (the person must be its partner), else\nthe person's only family, else a new single-parent family; sibling → the\nperson's birth family (a parentless one is made if there is none).",
         "properties": {
           "child_relation": {
             "$ref": "#/components/schemas/ChildRelation",

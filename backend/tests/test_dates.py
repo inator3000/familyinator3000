@@ -129,3 +129,12 @@ def test_sort_keys_order_by_day_then_qualifier():
     keys = [parse(text).sort_key for text in ordered]
     assert keys == sorted(keys)
     assert parse("(phrase)").sort_key is None
+
+
+@pytest.mark.parametrize(
+    "source", ["BEF 1", "bef. 1 Jan 1", "AFT 9999", "AFT 31 DEC 9999", "BEF @#DJULIAN@ 2 JAN 1"]
+)
+def test_open_bounds_beyond_the_first_or_last_day_are_refused(source):
+    with pytest.raises(DateError):
+        parse(source)
+    assert parse("BEF 2").latest == date(1, 12, 31)

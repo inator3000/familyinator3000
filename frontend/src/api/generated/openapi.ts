@@ -1475,7 +1475,9 @@ export interface components {
          * RelativeIn
          * @description Add a relative in one call: a new ``person`` or an existing
          *     ``person_id`` (exactly one). parent → the person's birth family (made
-         *     with the person as its child if there is none); partner → a new family
+         *     with the person as its child if there is none; 409 when it has two); an
+         *     adoptive, step or foster parent (``child_relation``) → a family of that
+         *     kind with a free slot, else a new one; partner → a new family
          *     with both; child → ``family_id`` (the person must be its partner), else
          *     the person's only family, else a new single-parent family; sibling → the
          *     person's birth family (a parentless one is made if there is none).

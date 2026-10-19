@@ -8,8 +8,7 @@ from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import views
-from app.application.events import commands
+from app.application.events import commands, queries
 from app.contracts.events import EventCreate, EventDeletedOut, EventOut, EventPatch, PreferredIn
 from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
@@ -52,7 +51,7 @@ async def get_event(
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
-    return EventOut.model_validate(await views.event_page(db, workspace.workspace_id, event_id))
+    return await queries.get_event(event_id=event_id, workspace=workspace, db=db)
 
 
 @router.patch(
