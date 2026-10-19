@@ -397,9 +397,7 @@ const focusLabel = computed(() =>
           v-if="loading && !tree && !missingFocus && !failure"
           label="Loading the tree…"
         />
-        <InlineNotice v-else-if="failure" tone="error" class="tree-page__state-bare">{{
-          failure
-        }}</InlineNotice>
+        <InlineNotice v-else-if="failure" tone="error">{{ failure }}</InlineNotice>
         <EmptyState
           v-else-if="missingFocus"
           class="tree-page__state-bare"
@@ -466,9 +464,9 @@ const focusLabel = computed(() =>
   width: min(390px, calc(100% - 40px));
   text-align: center;
 }
-/* The card already supplies the surface; its content lays out bare. */
+/* The card already supplies the surface; the empty states lay out bare
+   inside it (the failure InlineNotice keeps its own danger-toned frame). */
 .tree-page__state-card :deep(.tree-page__state-bare) {
-  display: block;
   width: auto;
   min-height: 0;
   padding: 0;
