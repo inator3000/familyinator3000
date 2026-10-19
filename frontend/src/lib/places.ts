@@ -31,19 +31,27 @@ export function placeTypeIcon(type: PlaceType): Component {
 }
 
 /** How a record shows its place: the full name as of the record's date, and
- * today's when it differs ("now: …"). Falls back to the record's own wording. */
+ * today's when it differs ("now: …"). When the place kept its own name, `now`
+ * is only the jurisdiction that changed ("… Myrhorod raion, Poltava oblast").
+ * Falls back to the record's own wording. */
 export function placeLines(
   place: PlaceAt | null | undefined,
   placeText?: string | null,
 ): { main: string; now: string | null } | null {
   if (place) {
-    return {
-      main: place.name_then,
-      now: place.name_now !== place.name_then ? place.name_now : null,
-    }
+    return { main: place.name_then, now: changedTail(place.name_then, place.name_now) }
   }
   const text = placeText?.trim()
   return text ? { main: text, now: null } : null
+}
+
+function changedTail(then: string, now: string): string | null {
+  if (then === now) return null
+  const before = then.split(', ')
+  const after = now.split(', ')
+  let same = 0
+  while (same < before.length && same < after.length && before[same] === after[same]) same += 1
+  return same > 0 && same < after.length ? `… ${after.slice(same).join(', ')}` : now
 }
 
 /** The short name of a record's place (its own name then), or the wording. */
