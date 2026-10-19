@@ -12,11 +12,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.archive import store
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
-from app.application.people.queries import missing_parents
+from app.application.people.queries import has_unsourced, missing_parents
 from app.contracts.tree import DashboardOut, HomePersonIn, HomePersonOut, TreeOut
 from app.domain.graph import FamilyGraph
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, HomePerson, Person
+from db.models import Event, HomePerson, Person, Source
 
 ON_THIS_DAY = 5
 RECENT = 5
@@ -207,11 +207,18 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
     snap = await snapshot(db, workspace_id)
     graph = snap.graph
     summaries = {person_id: snap.summary(person_id) for person_id in snap.people}
-    events = (
+    sources = (
         await db.execute(
-            select(func.count()).select_from(Event).where(Event.workspace_id == workspace_id)
+            select(func.count()).select_from(Source).where(Source.workspace_id == workspace_id)
         )
     ).scalar_one()
+    event_ids = set(
+        (await db.execute(select(Event.id).where(Event.workspace_id == workspace_id))).scalars()
+    )
+    unsourced_events = len(event_ids - snap.cited.events)
+    unsourced_names = sum(
+        1 for names in snap.names.values() for name in names if name.id not in snap.cited.names
+    )
     birth_years = [
         birth.start.year
         for birth in (snap.birth_date(person_id) for person_id in snap.people)
@@ -274,7 +281,8 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
             "totals": {
                 "people": len(snap.people),
                 "families": len(graph.families),
-                "events": events,
+                "events": len(event_ids),
+                "sources": sources,
                 "living": sum(1 for summary in summaries.values() if summary["living"]),
                 "generations": graph.generations(),
                 "first_birth_year": min(birth_years, default=None),
@@ -295,6 +303,15 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                     if (birth := snap.birth_date(pid)) is None or birth.start is None
                 ),
                 "with_conflicts": sum(1 for summary in summaries.values() if summary["conflict"]),
+                "unsourced_facts": unsourced_events + unsourced_names,
+                "unsourced_events": unsourced_events,
+                "unsourced_names": unsourced_names,
+                "unsourced_people": sum(
+                    1 for summary in summaries.values() if has_unsourced(summary)
+                ),
+                "without_sources": sum(
+                    1 for summary in summaries.values() if not summary["sourced"]
+                ),
             },
             "coverage": coverage(graph, home_id) if home is not None else [],
         }

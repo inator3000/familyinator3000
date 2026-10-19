@@ -55,6 +55,11 @@ async def list_people(
     missing_parents: bool | None = Query(
         default=None, description="Only people whose birth family lacks a parent"
     ),
+    unsourced: bool | None = Query(
+        default=None,
+        description="Only people with a fact without a source (an own or family event, or a "
+        "name, without a citation)",
+    ),
     sort: PersonSort = Query(
         default=PersonSort.NAME,
         description="name: surname, then given name; birth: oldest first; updated: newest first",
@@ -70,6 +75,7 @@ async def list_people(
         sex=sex,
         conflicts=conflicts,
         missing=missing_parents,
+        unsourced=unsourced,
         sort=sort,
         limit=limit,
         cursor=cursor,
@@ -103,7 +109,13 @@ async def get_person(
 @router.patch(
     "/people/{person_id}",
     response_model=PersonOut,
-    responses=_errors(errors.PERSON_NOT_FOUND, errors.NAME_NOT_FOUND),
+    responses=_errors(
+        errors.PERSON_NOT_FOUND,
+        errors.NAME_NOT_FOUND,
+        errors.NOT_THIS_FACTS_CITATION,
+        errors.SOURCE_NOT_FOUND,
+        errors.REPOSITORY_NOT_FOUND,
+    ),
 )
 async def update_person(
     person_id: UUID,

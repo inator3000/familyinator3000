@@ -10,7 +10,13 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
-from app.application.archive.presenters import date_out, event_out
+from app.application.archive.citations import (
+    CitationRows,
+    load_citations,
+    proof_state,
+    source_ref,
+)
+from app.application.archive.presenters import date_out, event_label, event_out
 from app.application.archive.summaries import (
     Snapshot,
     name_display,
@@ -64,11 +70,13 @@ class View:
         events: dict[UUID, Event],
         participants: dict[UUID, list[EventParticipant]],
         family_dates: FamilyDates,
+        citations: CitationRows,
     ) -> None:
         self.snap = snap
         self.events = events
         self.participants = participants
         self.family_dates = family_dates
+        self.citations = citations
 
     @property
     def graph(self):
@@ -82,14 +90,32 @@ class View:
         partners = [self.snap.display_name(pid) for pid in family.partners] if family else []
         return " & ".join(partners) if partners else "Unknown parents"
 
-    def event(self, event_id: UUID) -> dict:
-        return event_out(
-            self.events[event_id],
-            self.participants.get(event_id, []),
-            person_name=self.snap.display_name,
-            family_name=self.family_name,
-            event_date=store.event_date,
+    def event_proof(self, event_id: UUID) -> str:
+        conflicting = any(
+            participant.role == "principal"
+            and participant.person_id is not None
+            and event_id in self.snap.conflicting_event_ids(participant.person_id)
+            for participant in self.participants.get(event_id, [])
         )
+        return proof_state(
+            conflicting=conflicting, cited=bool(self.citations.rows_for("event", event_id))
+        )
+
+    def event(self, event_id: UUID) -> dict:
+        return {
+            **event_out(
+                self.events[event_id],
+                self.participants.get(event_id, []),
+                person_name=self.snap.display_name,
+                family_name=self.family_name,
+                event_date=store.event_date,
+            ),
+            "citations": self.citations.event(event_id),
+            "proof": self.event_proof(event_id),
+        }
+
+    def event_fact_label(self, event_id: UUID) -> str:
+        return fact_label_for_event(self.events[event_id])
 
     def family(self, family_id: UUID) -> dict:
         row: Family = self.snap.rows.families[family_id]
@@ -112,6 +138,7 @@ class View:
                     "relation1": link.relation1,
                     "relation2": link.relation2,
                     "position": link.position,
+                    "citations": self.citations.link(family_id, link.child_id),
                 }
                 for link in node.children
             ],
@@ -119,6 +146,7 @@ class View:
             "divorce": self.family_dates.date(family_id, "divorce"),
             "ended": self.family_dates.ended(family_id),
             "events": [self.event(event.id) for event in family_events],
+            "citations": self.citations.family(family_id),
             "created_at": row.created_at,
             "updated_at": row.updated_at,
         }
@@ -133,6 +161,8 @@ async def load_view(
     event_ids: Iterable[UUID] = (),
     participations: Iterable[store.Participation] = (),
     rows: store.GraphRows | None = None,
+    name_ids: Iterable[UUID] = (),
+    cited_people: Iterable[UUID] = (),
 ) -> View:
     """Everything shown about these people, families (with their partners,
     children and events) and events (with their participants)."""
@@ -159,7 +189,21 @@ async def load_view(
             elif participant.family_id in rows.graph.families:
                 people.update(rows.graph.families[participant.family_id].partners)
     snap = await snapshot(db, workspace_id, people, rows=rows)
-    return View(snap, events, participants, FamilyDates(family_items))
+    citations = await load_citations(
+        db,
+        workspace_id,
+        event_ids=events,
+        name_ids=name_ids,
+        family_ids=families,
+        person_ids=cited_people,
+    )
+    return View(snap, events, participants, FamilyDates(family_items), citations)
+
+
+def fact_label_for_event(event: Event) -> str:
+    value = store.event_date(event)
+    label = event_label(event)
+    return f"{label} · {value.display}" if value is not None else label
 
 
 async def summaries(
@@ -182,6 +226,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         *(sibling.person_id for sibling in siblings),
         *(pid for sibling in siblings for pid in sibling.through),
     }
+    own_names = (await store.load_names(db, workspace_id, {person_id})).get(person_id, [])
     view = await load_view(
         db,
         workspace_id,
@@ -190,6 +235,8 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         | {family.id for family in graph.child_families(person_id)},
         participations=own,
         rows=rows,
+        name_ids={name.id for name in own_names},
+        cited_people={person_id},
     )
     snap = view.snap
     summary = snap.summary(person_id)
@@ -238,6 +285,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                     for slot, partner_id in ((1, family.partner1_id), (2, family.partner2_id))
                     if partner_id is not None
                 ],
+                "citations": view.citations.link(family.id, person_id),
             }
             for family in graph.child_families(person_id)
         ],
@@ -257,9 +305,11 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                         if family.other_partner(person_id) is not None
                         else None,
                         "position": link.position,
+                        "citations": view.citations.link(family.id, link.child_id),
                     }
                     for link in family.children
                 ],
+                "citations": view.citations.family(family.id),
             }
             for family in partner_families
         ],
@@ -289,6 +339,10 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                 "note": name.note,
                 "script": name_script(name),
                 "display": name_display(name),
+                "citations": view.citations.name(name.id),
+                "proof": proof_state(
+                    conflicting=False, cited=bool(view.citations.rows_for("name", name.id))
+                ),
             }
             for name in names
         ],
@@ -298,8 +352,51 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "biography": person.biography,
         "events": events,
         "relatives": relatives,
+        "citations": view.citations.person(person_id),
+        "sources": person_sources(view, person_id, events, names),
         "created_at": person.created_at,
     }
+
+
+def person_sources(view: View, person_id: UUID, events: list[dict], names: list) -> list[dict]:
+    """The sources cited for the person, in order of the first fact each
+    supports: events by date, then names, families, links as a child, the
+    person in general."""
+
+    graph = view.graph
+    facts: list[tuple[str, list]] = []
+    for event in events:
+        facts.append(
+            (view.event_fact_label(event["id"]), view.citations.rows_for("event", event["id"]))
+        )
+    for name in names:
+        facts.append((f"Name · {name_display(name)}", view.citations.rows_for("name", name.id)))
+    for family in graph.partner_families(person_id):
+        facts.append(
+            (
+                f"Family · {view.family_name(family.id)}",
+                view.citations.rows_for("family", family.id),
+            )
+        )
+    for family in graph.child_families(person_id):
+        facts.append(
+            (
+                f"Child of {view.family_name(family.id)}",
+                view.citations.rows_for("child", (family.id, person_id)),
+            )
+        )
+    facts.append(("Person", view.citations.rows_for("person", person_id)))
+    found: dict[UUID, dict] = {}
+    for label, rows in facts:
+        for row in rows:
+            entry = found.setdefault(
+                row.source.id,
+                {"source": source_ref(row.source, row.repository), "supports": [], "citations": 0},
+            )
+            entry["citations"] += 1
+            if label not in entry["supports"]:
+                entry["supports"].append(label)
+    return list(found.values())
 
 
 async def family_page(db: AsyncSession, workspace_id: UUID, family_id: UUID) -> dict:

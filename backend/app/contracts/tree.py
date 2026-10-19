@@ -73,6 +73,7 @@ class TotalsOut(StrictResponseModel):
     people: int
     families: int
     events: int
+    sources: int
     living: int
     generations: int = Field(description="People in the longest parent-to-child line")
     first_birth_year: int | None
@@ -117,6 +118,16 @@ class ResearchOut(StrictResponseModel):
     )
     without_birth_date: int
     with_conflicts: int
+    unsourced_facts: int = Field(
+        description="Facts without a source: unsourced_events + unsourced_names"
+    )
+    unsourced_events: int = Field(description="Events without a citation")
+    unsourced_names: int = Field(description="Names without a citation")
+    unsourced_people: int = Field(
+        description="People with a fact without a source: the count of "
+        "`GET /api/people?unsourced=true`"
+    )
+    without_sources: int = Field(description="People with no citation at all (sourced false)")
 
 
 class CoverageOut(StrictResponseModel):

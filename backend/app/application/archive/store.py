@@ -69,13 +69,15 @@ async def get_family(db: AsyncSession, workspace_id: UUID, family_id: UUID) -> F
     )
 
 
-async def get_event(db: AsyncSession, workspace_id: UUID, event_id: UUID) -> Event:
+async def get_event(
+    db: AsyncSession, workspace_id: UUID, event_id: UUID, path: str | None = None
+) -> Event:
     return await workspace_owned_row_or_error(
         db,
         Event,
         event_id,
         workspace_id,
-        error_factory=lambda _detail: event_not_found(),
+        error_factory=lambda _detail: event_not_found(path),
         detail="Event not found",
     )
 

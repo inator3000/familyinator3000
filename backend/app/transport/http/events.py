@@ -21,6 +21,8 @@ _PARTICIPANT_ERRORS = (
     errors.PRINCIPAL_REQUIRED,
     errors.PRINCIPAL_KIND,
     errors.DUPLICATE_PARTICIPANT,
+    errors.SOURCE_NOT_FOUND,
+    errors.REPOSITORY_NOT_FOUND,
 )
 
 
@@ -57,7 +59,12 @@ async def get_event(
 @router.patch(
     "/events/{event_id}",
     response_model=EventOut,
-    responses=_errors(errors.EVENT_NOT_FOUND, errors.CUSTOM_TYPE, *_PARTICIPANT_ERRORS),
+    responses=_errors(
+        errors.EVENT_NOT_FOUND,
+        errors.CUSTOM_TYPE,
+        errors.NOT_THIS_FACTS_CITATION,
+        *_PARTICIPANT_ERRORS,
+    ),
 )
 async def update_event(
     event_id: UUID,

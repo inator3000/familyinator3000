@@ -1,9 +1,9 @@
 """The one presenter of a person's derived summary, used by every endpoint.
 
 A ``Snapshot`` loads the family graph and, for the people it will show, their
-names, their principal events and the births of the relatives that bound
-whether they are living: descendants up to seven generations down, partners
-and siblings.
+names, their principal events, their families' events, the births of the
+relatives that bound whether they are living (descendants up to seven
+generations down, partners and siblings) and which facts have a citation.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
+from app.application.archive.citations import CitedTargets, load_cited
 from app.application.archive.presenters import date_out
 from app.domain import names as name_rules
 from app.domain import people as people_rules
@@ -40,6 +41,8 @@ class Snapshot:
     names: dict[UUID, list[PersonName]]
     facts: dict[UUID, list[EventFact]]
     today: date
+    family_events: dict[UUID, list[Event]] = field(default_factory=dict)
+    cited: CitedTargets = field(default_factory=CitedTargets)
     _cache: dict[UUID, dict] = field(default_factory=dict)
     _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
 
@@ -134,6 +137,46 @@ class Snapshot:
             "latest": line.latest,
         }
 
+    def conflicting_event_ids(self, person_id: UUID) -> set[UUID]:
+        return {
+            event.id  # type: ignore[attr-defined]
+            for event in people_rules.conflicting_refs(self.facts.get(person_id, []))
+        }
+
+    def fact_events(self, person_id: UUID) -> dict[UUID, Event]:
+        """The person's own events (as a principal) and their families'."""
+
+        found: dict[UUID, Event] = {
+            fact.ref.id: fact.ref  # type: ignore[union-attr]
+            for fact in self.facts.get(person_id, [])
+        }
+        for family in self.graph.partner_families(person_id):
+            for event in self.family_events.get(family.id, []):
+                found.setdefault(event.id, event)
+        return found
+
+    def sources_state(self, person_id: UUID) -> dict:
+        cited = self.cited
+        names = self.names.get(person_id, [])
+        events = self.fact_events(person_id)
+        unsourced_events = sum(1 for event_id in events if event_id not in cited.events)
+        unsourced_names = sum(1 for name in names if name.id not in cited.names)
+        sourced = (
+            person_id in cited.people
+            or unsourced_names < len(names)
+            or unsourced_events < len(events)
+            or any(family.id in cited.families for family in self.graph.partner_families(person_id))
+            or any(
+                (family.id, person_id) in cited.links
+                for family in self.graph.child_families(person_id)
+            )
+        )
+        return {
+            "sourced": sourced,
+            "unsourced_events": unsourced_events,
+            "unsourced_names": unsourced_names,
+        }
+
     def _person_ref(self, person_id: object) -> dict | None:
         if not isinstance(person_id, UUID):
             return None
@@ -175,6 +218,7 @@ class Snapshot:
             "occupation": vitals.occupation,
             "age": vitals.age,
             "age_at_death": vitals.age_at_death,
+            **self.sources_state(person_id),
             "updated_at": person.updated_at,
         }
         self._cache[person_id] = summary
@@ -264,11 +308,28 @@ async def snapshot(
         ).scalars()
     }
     names = await store.load_names(db, workspace_id, None if needed is None else set(people))
+    partner_families = (
+        None
+        if needed is None
+        else {family.id for pid in people for family in rows.graph.partner_families(pid)}
+    )
     participations = await store.load_participations(
         db,
         workspace_id,
         person_ids=None if needed is None else set(people),
-        family_ids=None if needed is None else (),
+        family_ids=partner_families,
         principal_only=True,
     )
-    return Snapshot(rows, people, names, facts_from(participations), today or today_utc())
+    family_events: dict[UUID, list[Event]] = defaultdict(list)
+    for item in participations:
+        if item.participant.family_id is not None:
+            family_events[item.participant.family_id].append(item.event)
+    return Snapshot(
+        rows,
+        people,
+        names,
+        facts_from(participations),
+        today or today_utc(),
+        family_events=family_events,
+        cited=await load_cited(db, workspace_id),
+    )

@@ -19,6 +19,12 @@ from pydantic import BeforeValidator, Field, field_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import PersonEventOut
+from app.contracts.sources import (
+    CitationList,
+    CitationOut,
+    PersonSourceOut,
+    ProofState,
+)
 
 
 class Sex(StrEnum):
@@ -133,6 +139,17 @@ class NameItemIn(NameIn):
     keeps that id, without one it is new."""
 
     id: UUID | None = None
+    citations: CitationList | None = Field(
+        default=None,
+        description="The name's whole list of citations (as for an event's); left out: unchanged",
+    )
+
+    @field_validator("citations")
+    @classmethod
+    def _citations_are_not_cleared(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("cannot be null; send [] to remove every citation")
+        return value
 
 
 class VitalIn(StrictRequestModel):
@@ -192,6 +209,8 @@ class NameOut(StrictResponseModel):
     note: str | None
     script: NameScript
     display: str
+    citations: list[CitationOut]
+    proof: ProofState = Field(description="confirmed with a citation, else unconfirmed")
 
 
 class OtherNameOut(StrictResponseModel):
@@ -229,6 +248,14 @@ class PersonSummaryOut(StrictResponseModel):
     occupation: str | None
     age: int | None
     age_at_death: int | None
+    sourced: bool = Field(
+        description="Some citation is on the person, a name, an own or family event, a family "
+        "of theirs or their link as a child (the tree's 'no source' dot when false)"
+    )
+    unsourced_events: int = Field(
+        description="Own events (as a principal) and their families' events without a citation"
+    )
+    unsourced_names: int = Field(description="Names without a citation")
     updated_at: datetime
 
 
@@ -248,6 +275,9 @@ class ParentFamilyOut(StrictResponseModel):
     family_id: UUID
     kind: FamilyKind
     parents: list[RelatedPersonOut]
+    citations: list[CitationOut] = Field(
+        description="Evidence for this person's link as a child of the family"
+    )
 
 
 class FamilyChildOut(StrictResponseModel):
@@ -257,6 +287,7 @@ class FamilyChildOut(StrictResponseModel):
         description="The child's relation to the other partner, if there is one"
     )
     position: int
+    citations: list[CitationOut] = Field(description="Evidence for the child's link")
 
 
 class FamilyDateOut(StrictResponseModel):
@@ -273,6 +304,7 @@ class PartnerFamilyOut(StrictResponseModel):
     divorce: FamilyDateOut | None
     ended: bool = Field(description="A divorce, annulment or separation is recorded")
     children: list[FamilyChildOut]
+    citations: list[CitationOut] = Field(description="Cited for the family itself (GEDCOM FAM)")
 
 
 class SiblingOut(StrictResponseModel):
@@ -361,4 +393,9 @@ class PersonOut(PersonSummaryOut):
         description="Own events and those of the person's families, by date"
     )
     relatives: RelativesOut
+    citations: list[CitationOut] = Field(description="Cited for the person in general")
+    sources: list[PersonSourceOut] = Field(
+        description="Every source cited on this page (the person, names, events, families, their "
+        "links as a child), in order of the first fact each supports"
+    )
     created_at: datetime

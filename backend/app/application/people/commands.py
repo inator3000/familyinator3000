@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
 from app.application.errors import name_not_found
+from app.application.sources import writes as source_writes
 from app.contracts.people import PersonCreate, PersonDeletedOut, PersonOut, PersonPatch, VitalIn
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import Event, EventParticipant, Family, FamilyChild, Person, PersonName, utc_now
@@ -121,15 +122,29 @@ async def update_person(
                 ),
                 execution_options={"synchronize_session": False},
             )
+            new_names: dict[int, PersonName] = {}
             for position, name_in in enumerate(payload.names):
-                fields = name_in.model_dump(exclude={"id"})
+                fields = name_in.model_dump(exclude={"id", "citations"})
                 if name_in.id is not None:
                     name = current[name_in.id]
                 else:
                     name = PersonName(workspace_id=workspace_id, person_id=person_id)
                     db.add(name)
+                    new_names[position] = name
                 name.position = position
                 store.set_name_fields(name, fields)
+            await db.flush()
+            for index, name_in in enumerate(payload.names):
+                if name_in.citations is None:
+                    continue
+                name = current[name_in.id] if name_in.id is not None else new_names[index]
+                await source_writes.replace_citations(
+                    db,
+                    workspace_id,
+                    name_in.citations,
+                    target={"person_name_id": name.id},
+                    path=f"names[{index}].citations",
+                )
         # Any edit, even one that leaves the row as it was, is an edit.
         person.updated_at = utc_now()
         await db.flush()

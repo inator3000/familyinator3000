@@ -45,6 +45,10 @@ def missing_parents(snap: Snapshot, person_id: UUID) -> bool:
     return family is None or len(family.partners) < 2
 
 
+def has_unsourced(summary: dict) -> bool:
+    return bool(summary["unsourced_events"] or summary["unsourced_names"])
+
+
 def _sort_key(snap: Snapshot, person_id: UUID, sort: PersonSort) -> tuple:
     summary = snap.summary(person_id)
     if sort is PersonSort.NAME:
@@ -65,6 +69,7 @@ async def list_people(
     sex: Sex | None,
     conflicts: bool | None,
     missing: bool | None,
+    unsourced: bool | None = None,
     sort: PersonSort,
     limit: int,
     cursor: str | None,
@@ -82,6 +87,7 @@ async def list_people(
         "sex": sex.value if sex else None,
         "conflicts": conflicts,
         "missing_parents": missing,
+        "unsourced": unsourced,
     }
     after = codec.decode(cursor, query=query) if cursor else None
     snap = await snapshot(db, workspace.workspace_id)
@@ -99,6 +105,8 @@ async def list_people(
         if conflicts is not None and summary["conflict"] != conflicts:
             continue
         if missing is not None and missing_parents(snap, person_id) != missing:
+            continue
+        if unsourced is not None and has_unsourced(summary) != unsourced:
             continue
         selected.append((_sort_key(snap, person_id, sort), person_id))
     descending = sort is PersonSort.UPDATED

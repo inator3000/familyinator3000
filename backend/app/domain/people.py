@@ -301,6 +301,22 @@ def conflicts(events: Sequence[EventFact]) -> list[str]:
     return found
 
 
+def conflicting_refs(events: Sequence[EventFact]) -> list[object]:
+    """The claims in a conflict: each dated once-in-a-life event that cannot
+    be true together with another claim of its type (their ``ref``s)."""
+
+    found: list[object] = []
+    for event_type in SINGLE_EVENT_TYPES:
+        dated = [event for event in events if event.type == event_type and event.date]
+        for event in dated:
+            if any(
+                other is not event and not dates.intersects(event.date, other.date)  # type: ignore[arg-type]
+                for other in dated
+            ):
+                found.append(event.ref)
+    return found
+
+
 def _whole_years(start: date, end: date) -> int:
     return end.year - start.year - ((end.month, end.day) < (start.month, start.day))
 
@@ -390,6 +406,7 @@ __all__ = [
     "RelativeBirths",
     "Vitals",
     "age_between",
+    "conflicting_refs",
     "conflicts",
     "descendant_max_years",
     "is_living",

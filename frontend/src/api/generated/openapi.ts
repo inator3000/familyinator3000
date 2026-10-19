@@ -124,6 +124,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/citations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Citation */
+        post: operations["create_citation_api_citations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/citations/{citation_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Citation */
+        get: operations["get_citation_api_citations__citation_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Citation */
+        delete: operations["delete_citation_api_citations__citation_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Citation */
+        patch: operations["update_citation_api_citations__citation_id__patch"];
+        trace?: never;
+    };
     "/api/dashboard": {
         parameters: {
             query?: never;
@@ -442,6 +478,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/repositories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Repositories */
+        get: operations["list_repositories_api_repositories_get"];
+        put?: never;
+        /** Create Repository */
+        post: operations["create_repository_api_repositories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/repositories/{repository_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Repository */
+        get: operations["get_repository_api_repositories__repository_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Repository
+         * @description Its sources stay, without a repository.
+         */
+        delete: operations["delete_repository_api_repositories__repository_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Repository */
+        patch: operations["update_repository_api_repositories__repository_id__patch"];
+        trace?: never;
+    };
+    "/api/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Sources */
+        get: operations["list_sources_api_sources_get"];
+        put?: never;
+        /**
+         * Create Source
+         * @description Numbered S1, S2, … in the order sources are made.
+         */
+        post: operations["create_source_api_sources_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Source */
+        get: operations["get_source_api_sources__source_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete Source */
+        delete: operations["delete_source_api_sources__source_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Source */
+        patch: operations["update_source_api_sources__source_id__patch"];
+        trace?: never;
+    };
     "/api/tokens": {
         parameters: {
             query?: never;
@@ -627,6 +743,148 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /**
+         * CitationCreate
+         * @description Exactly one target: ``event_id``, ``person_name_id``, ``family_id``
+         *     (with ``child_id``: the evidence for that child's link to the family's
+         *     partners) or ``person_id`` (the person in general). Exactly one of
+         *     ``source_id`` and ``source``.
+         */
+        CitationCreate: {
+            /** Child Id */
+            child_id?: string | null;
+            /** Event Id */
+            event_id?: string | null;
+            /**
+             * Excerpt
+             * @description The record's text as transcribed (GEDCOM DATA TEXT)
+             */
+            excerpt?: string | null;
+            /** Family Id */
+            family_id?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Page
+             * @description ark. 45, p. 2 (GEDCOM PAGE)
+             */
+            page?: string | null;
+            /** Person Id */
+            person_id?: string | null;
+            /** Person Name Id */
+            person_name_id?: string | null;
+            /** @description GEDCOM QUAY; null: not assessed */
+            quality?: components["schemas"]["CitationQuality"] | null;
+            source?: components["schemas"]["SourceCreate"] | null;
+            /** Source Id */
+            source_id?: string | null;
+        };
+        /** CitationDeletedOut */
+        CitationDeletedOut: {
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * CitationItemIn
+         * @description A citation of a fact's whole list: with the ``id`` of one the fact has
+         *     it keeps that id; without one it is new. Exactly one of ``source_id`` and
+         *     ``source`` (a new source made with it).
+         */
+        CitationItemIn: {
+            /**
+             * Excerpt
+             * @description The record's text as transcribed (GEDCOM DATA TEXT)
+             */
+            excerpt?: string | null;
+            /** Id */
+            id?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Page
+             * @description ark. 45, p. 2 (GEDCOM PAGE)
+             */
+            page?: string | null;
+            /** @description GEDCOM QUAY; null: not assessed */
+            quality?: components["schemas"]["CitationQuality"] | null;
+            source?: components["schemas"]["SourceCreate"] | null;
+            /** Source Id */
+            source_id?: string | null;
+        };
+        /** CitationOut */
+        CitationOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Excerpt */
+            excerpt: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Note */
+            note: string | null;
+            /** Page */
+            page: string | null;
+            quality: components["schemas"]["CitationQuality"] | null;
+            source: components["schemas"]["SourceRefOut"];
+            target: components["schemas"]["CitationTargetOut"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CitationPatch
+         * @description Only the fields sent change; the target stays.
+         */
+        CitationPatch: {
+            /**
+             * Excerpt
+             * @description The record's text as transcribed (GEDCOM DATA TEXT)
+             */
+            excerpt?: string | null;
+            /** Note */
+            note?: string | null;
+            /**
+             * Page
+             * @description ark. 45, p. 2 (GEDCOM PAGE)
+             */
+            page?: string | null;
+            /** @description GEDCOM QUAY; null: not assessed */
+            quality?: components["schemas"]["CitationQuality"] | null;
+            /** Source Id */
+            source_id?: string | null;
+        };
+        /**
+         * CitationQuality
+         * @description GEDCOM QUAY: primary 3, secondary 2, questionable 1, unreliable 0.
+         * @enum {string}
+         */
+        CitationQuality: "primary" | "secondary" | "questionable" | "unreliable";
+        /**
+         * CitationTargetKind
+         * @enum {string}
+         */
+        CitationTargetKind: "event" | "name" | "family" | "child" | "person";
+        /** CitationTargetOut */
+        CitationTargetOut: {
+            /** Child Id */
+            child_id: string | null;
+            /** Event Id */
+            event_id: string | null;
+            /** Family Id */
+            family_id: string | null;
+            kind: components["schemas"]["CitationTargetKind"];
+            /** Person Id */
+            person_id: string | null;
+            /** Person Name Id */
+            person_name_id: string | null;
+        };
         /** CoverageOut */
         CoverageOut: {
             /**
@@ -724,6 +982,11 @@ export interface components {
          *     roles are people.
          */
         EventCreate: {
+            /**
+             * Citations
+             * @description Sources cited for the event, made with it
+             */
+            citations?: components["schemas"]["CitationItemIn"][];
             /** Custom Type */
             custom_type?: string | null;
             date?: components["schemas"]["DateIn"] | null;
@@ -759,6 +1022,8 @@ export interface components {
         };
         /** EventOut */
         EventOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
             /**
              * Created At
              * Format: date-time
@@ -785,6 +1050,8 @@ export interface components {
             participants: components["schemas"]["ParticipantOut"][];
             /** Place Text */
             place_text: string | null;
+            /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
+            proof: components["schemas"]["ProofState"];
             type: components["schemas"]["EventType"];
             /**
              * Updated At
@@ -797,6 +1064,11 @@ export interface components {
          * @description Only the fields sent change; ``participants`` is the whole list.
          */
         EventPatch: {
+            /**
+             * Citations
+             * @description The whole list: items with the id of one of the event's citations keep it, items without one are new, citations left out are deleted
+             */
+            citations?: components["schemas"]["CitationItemIn"][] | null;
             /** Custom Type */
             custom_type?: string | null;
             date?: components["schemas"]["DateIn"] | null;
@@ -817,6 +1089,11 @@ export interface components {
         EventType: "birth" | "baptism" | "death" | "burial" | "cremation" | "residence" | "move" | "occupation" | "education" | "military_service" | "emigration" | "immigration" | "census" | "marriage" | "divorce" | "engagement" | "annulment" | "separation" | "custom";
         /** FamilyChildOut */
         FamilyChildOut: {
+            /**
+             * Citations
+             * @description Evidence for the child's link
+             */
+            citations: components["schemas"]["CitationOut"][];
             /** @description The child's relation to the other partner, if there is one */
             other_relation: components["schemas"]["ChildRelation"] | null;
             person: components["schemas"]["PersonSummaryOut"];
@@ -865,6 +1142,11 @@ export interface components {
         FamilyKind: "married" | "partners" | "unknown";
         /** FamilyMemberOut */
         FamilyMemberOut: {
+            /**
+             * Citations
+             * @description Evidence for the child's link
+             */
+            citations: components["schemas"]["CitationOut"][];
             person: components["schemas"]["PersonSummaryOut"];
             /** Position */
             position: number;
@@ -875,6 +1157,11 @@ export interface components {
         FamilyOut: {
             /** Children */
             children: components["schemas"]["FamilyMemberOut"][];
+            /**
+             * Citations
+             * @description Cited for the family itself (GEDCOM FAM)
+             */
+            citations: components["schemas"]["CitationOut"][];
             /**
              * Created At
              * Format: date-time
@@ -1083,6 +1370,11 @@ export interface components {
          *     keeps that id, without one it is new.
          */
         NameItemIn: {
+            /**
+             * Citations
+             * @description The name's whole list of citations (as for an event's); left out: unchanged
+             */
+            citations?: components["schemas"]["CitationItemIn"][] | null;
             /** Given */
             given?: string | null;
             /** Id */
@@ -1104,6 +1396,8 @@ export interface components {
         };
         /** NameOut */
         NameOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
             /** Display */
             display: string;
             /** Given */
@@ -1123,6 +1417,8 @@ export interface components {
             position: number;
             /** Prefix */
             prefix: string | null;
+            /** @description confirmed with a citation, else unconfirmed */
+            proof: components["schemas"]["ProofState"];
             script: components["schemas"]["NameScript"];
             /** Suffix */
             suffix: string | null;
@@ -1211,6 +1507,11 @@ export interface components {
         /** ParentFamilyOut */
         ParentFamilyOut: {
             /**
+             * Citations
+             * @description Evidence for this person's link as a child of the family
+             */
+            citations: components["schemas"]["CitationOut"][];
+            /**
              * Family Id
              * Format: uuid
              */
@@ -1278,6 +1579,11 @@ export interface components {
         PartnerFamilyOut: {
             /** Children */
             children: components["schemas"]["FamilyChildOut"][];
+            /**
+             * Citations
+             * @description Cited for the family itself (GEDCOM FAM)
+             */
+            citations: components["schemas"]["CitationOut"][];
             divorce: components["schemas"]["FamilyDateOut"] | null;
             /**
              * Ended
@@ -1322,6 +1628,8 @@ export interface components {
          * @description An event on a person's page: their own, or one of their families'.
          */
         PersonEventOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
             /**
              * Created At
              * Format: date-time
@@ -1352,6 +1660,8 @@ export interface components {
             place_text: string | null;
             /** Preferred */
             preferred: boolean;
+            /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
+            proof: components["schemas"]["ProofState"];
             /** @description The person's role; principal for family events */
             role: components["schemas"]["ParticipantRole"];
             type: components["schemas"]["EventType"];
@@ -1383,6 +1693,11 @@ export interface components {
              * @description Surname of the first birth name in the primary's script; 'unknown' if none
              */
             birth_surname: string;
+            /**
+             * Citations
+             * @description Cited for the person in general
+             */
+            citations: components["schemas"]["CitationOut"][];
             /** Conflict */
             conflict: boolean;
             /**
@@ -1441,8 +1756,28 @@ export interface components {
             patronymic: string | null;
             relatives: components["schemas"]["RelativesOut"];
             sex: components["schemas"]["Sex"];
+            /**
+             * Sourced
+             * @description Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)
+             */
+            sourced: boolean;
+            /**
+             * Sources
+             * @description Every source cited on this page (the person, names, events, families, their links as a child), in order of the first fact each supports
+             */
+            sources: components["schemas"]["PersonSourceOut"][];
             /** Surname */
             surname: string | null;
+            /**
+             * Unsourced Events
+             * @description Own events (as a principal) and their families' events without a citation
+             */
+            unsourced_events: number;
+            /**
+             * Unsourced Names
+             * @description Names without a citation
+             */
+            unsourced_names: number;
             /**
              * Updated At
              * Format: date-time
@@ -1492,6 +1827,20 @@ export interface components {
          * @enum {string}
          */
         PersonSort: "name" | "birth" | "updated";
+        /**
+         * PersonSourceOut
+         * @description A source cited for this person, with what it supports.
+         */
+        PersonSourceOut: {
+            /** Citations */
+            citations: number;
+            source: components["schemas"]["SourceRefOut"];
+            /**
+             * Supports
+             * @description Labels of the facts it supports, by date
+             */
+            supports: string[];
+        };
         /**
          * PersonSummaryOut
          * @description What every list, tree node and relative shows of a person.
@@ -1549,8 +1898,23 @@ export interface components {
             /** Patronymic */
             patronymic: string | null;
             sex: components["schemas"]["Sex"];
+            /**
+             * Sourced
+             * @description Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)
+             */
+            sourced: boolean;
             /** Surname */
             surname: string | null;
+            /**
+             * Unsourced Events
+             * @description Own events (as a principal) and their families' events without a citation
+             */
+            unsourced_events: number;
+            /**
+             * Unsourced Names
+             * @description Names without a citation
+             */
+            unsourced_names: number;
             /**
              * Updated At
              * Format: date-time
@@ -1568,6 +1932,11 @@ export interface components {
             /** Person Id */
             person_id?: string | null;
         };
+        /**
+         * ProofState
+         * @enum {string}
+         */
+        ProofState: "confirmed" | "unconfirmed" | "conflicting";
         /** RecentPersonOut */
         RecentPersonOut: {
             person: components["schemas"]["PersonSummaryOut"];
@@ -1640,6 +2009,104 @@ export interface components {
             /** Siblings */
             siblings: components["schemas"]["SiblingOut"][];
         };
+        /** RepositoryDeletedOut */
+        RepositoryDeletedOut: {
+            /** Ok */
+            ok: boolean;
+            /**
+             * Sources Detached
+             * @description Sources that were kept here and now have none
+             */
+            sources_detached: number;
+        };
+        /** RepositoryIn */
+        RepositoryIn: {
+            /** Address */
+            address?: string | null;
+            /**
+             * Name
+             * @description State Archive of Poltava Oblast
+             */
+            name: string;
+            /** Note */
+            note?: string | null;
+            /**
+             * Short Name
+             * @description DAPO
+             */
+            short_name?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** RepositoryListOut */
+        RepositoryListOut: {
+            /**
+             * Items
+             * @description By name
+             */
+            items: components["schemas"]["RepositoryOut"][];
+        };
+        /** RepositoryOut */
+        RepositoryOut: {
+            /** Address */
+            address: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Note */
+            note: string | null;
+            /** Short Name */
+            short_name: string | null;
+            /**
+             * Sources
+             * @description Sources kept here
+             */
+            sources: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            url: string | null;
+        };
+        /**
+         * RepositoryPatch
+         * @description Only the fields sent change.
+         */
+        RepositoryPatch: {
+            /** Address */
+            address?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Note */
+            note?: string | null;
+            /** Short Name */
+            short_name?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /** RepositoryRefOut */
+        RepositoryRefOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Short Name */
+            short_name: string | null;
+        };
         /** ResearchOut */
         ResearchOut: {
             /**
@@ -1647,6 +2114,26 @@ export interface components {
              * @description People whose birth family lacks a parent: the count of `GET /api/people?missing_parents=true`
              */
             missing_parents: number;
+            /**
+             * Unsourced Events
+             * @description Events without a citation
+             */
+            unsourced_events: number;
+            /**
+             * Unsourced Facts
+             * @description Facts without a source: unsourced_events + unsourced_names
+             */
+            unsourced_facts: number;
+            /**
+             * Unsourced Names
+             * @description Names without a citation
+             */
+            unsourced_names: number;
+            /**
+             * Unsourced People
+             * @description People with a fact without a source: the count of `GET /api/people?unsourced=true`
+             */
+            unsourced_people: number;
             /** With Conflicts */
             with_conflicts: number;
             /** Without Birth Date */
@@ -1656,12 +2143,43 @@ export interface components {
              * @description People with no parent recorded at all
              */
             without_parents: number;
+            /**
+             * Without Sources
+             * @description People with no citation at all (sourced false)
+             */
+            without_sources: number;
         };
         /**
          * Sex
          * @enum {string}
          */
         Sex: "male" | "female" | "other" | "unknown";
+        /** ShownFactOut */
+        ShownFactOut: {
+            citation: components["schemas"]["CitationOut"];
+            /**
+             * Label
+             * @description What it supports: 'Birth · 14 May 1921', 'Name · Николай Петровичъ Коваленко', 'Child of Petro Kovalenko & Kateryna Marchenko', 'Marriage · 12 Oct 1947'
+             */
+            label: string;
+        };
+        /** ShownPersonOut */
+        ShownPersonOut: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Facts
+             * @description Events, names, family and child links, the person in general
+             */
+            facts: components["schemas"]["ShownFactOut"][];
+            /** Lifespan */
+            lifespan: string;
+            /**
+             * Person Id
+             * Format: uuid
+             */
+            person_id: string;
+        };
         /**
          * SiblingKind
          * @enum {string}
@@ -1682,6 +2200,216 @@ export interface components {
              */
             through: components["schemas"]["PersonSummaryOut"][];
         };
+        /** SourceCreate */
+        SourceCreate: {
+            /** Author */
+            author?: string | null;
+            /**
+             * Call Number
+             * @description f. 1011, op. 1, spr. 2133
+             */
+            call_number?: string | null;
+            /** @description The source's own date: 1921, spring 1947 */
+            date?: components["schemas"]["DateIn"] | null;
+            /** @default other */
+            kind?: components["schemas"]["SourceKind"];
+            /** Note */
+            note?: string | null;
+            /** Place Text */
+            place_text?: string | null;
+            /** @description A new repository made with the source */
+            repository?: components["schemas"]["RepositoryIn"] | null;
+            /**
+             * Repository Id
+             * @description An existing repository; or ``repository`` to make one
+             */
+            repository_id?: string | null;
+            /**
+             * Title
+             * @description Metric book, Transfiguration Church, Velyki Sorochyntsi
+             */
+            title: string;
+            /** Url */
+            url?: string | null;
+        };
+        /** SourceDeletedOut */
+        SourceDeletedOut: {
+            /** Citations Deleted */
+            citations_deleted: number;
+            /** Ok */
+            ok: boolean;
+        };
+        /**
+         * SourceKind
+         * @enum {string}
+         */
+        SourceKind: "church_record" | "civil_record" | "census" | "military_record" | "letter" | "interview" | "photo" | "newspaper" | "book" | "website" | "other";
+        /** SourceOut */
+        SourceOut: {
+            /** Author */
+            author: string | null;
+            /** Call Number */
+            call_number: string | null;
+            /** Citations */
+            citations: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            date: components["schemas"]["DateOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /**
+             * Label
+             * @description S1, S2, …: the workspace's own numbering, never reused
+             */
+            label: string;
+            /** Last Cited At */
+            last_cited_at: string | null;
+            /** Note */
+            note: string | null;
+            /** Number */
+            number: number;
+            /**
+             * People
+             * @description People the citations are about
+             */
+            people: number;
+            /** Place Text */
+            place_text: string | null;
+            repository: components["schemas"]["RepositoryRefOut"] | null;
+            /**
+             * Shows
+             * @description Its citations by person (a family's or family event's under each partner, a child link's under the child), people by name
+             */
+            shows: components["schemas"]["ShownPersonOut"][];
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Url */
+            url: string | null;
+        };
+        /** SourcePageOut */
+        SourcePageOut: {
+            /** Has More */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["SourceSummaryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /**
+         * SourcePatch
+         * @description Only the fields sent change; ``repository_id`` null detaches it.
+         */
+        SourcePatch: {
+            /** Author */
+            author?: string | null;
+            /**
+             * Call Number
+             * @description f. 1011, op. 1, spr. 2133
+             */
+            call_number?: string | null;
+            /** @description The source's own date: 1921, spring 1947 */
+            date?: components["schemas"]["DateIn"] | null;
+            kind?: components["schemas"]["SourceKind"] | null;
+            /** Note */
+            note?: string | null;
+            /** Place Text */
+            place_text?: string | null;
+            /** @description A new repository made with the source */
+            repository?: components["schemas"]["RepositoryIn"] | null;
+            /**
+             * Repository Id
+             * @description An existing repository; or ``repository`` to make one
+             */
+            repository_id?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
+        };
+        /**
+         * SourceRefOut
+         * @description What a citation shows of its source.
+         */
+        SourceRefOut: {
+            /** Call Number */
+            call_number: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /**
+             * Label
+             * @description S1, S2, …: the workspace's own numbering, never reused
+             */
+            label: string;
+            /** Number */
+            number: number;
+            repository: components["schemas"]["RepositoryRefOut"] | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * SourceSort
+         * @enum {string}
+         */
+        SourceSort: "title" | "recently_cited" | "most_cited";
+        /**
+         * SourceSummaryOut
+         * @description A row of the sources list.
+         */
+        SourceSummaryOut: {
+            /** Author */
+            author: string | null;
+            /** Call Number */
+            call_number: string | null;
+            /** Citations */
+            citations: number;
+            date: components["schemas"]["DateOut"] | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            kind: components["schemas"]["SourceKind"];
+            /**
+             * Label
+             * @description S1, S2, …: the workspace's own numbering, never reused
+             */
+            label: string;
+            /** Last Cited At */
+            last_cited_at: string | null;
+            /** Number */
+            number: number;
+            /**
+             * People
+             * @description People the citations are about
+             */
+            people: number;
+            repository: components["schemas"]["RepositoryRefOut"] | null;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** TotalsOut */
         TotalsOut: {
             /** Events */
@@ -1701,6 +2429,8 @@ export interface components {
             living: number;
             /** People */
             people: number;
+            /** Sources */
+            sources: number;
         };
         /** TreeChildOut */
         TreeChildOut: {
@@ -1825,8 +2555,23 @@ export interface components {
             /** Patronymic */
             patronymic: string | null;
             sex: components["schemas"]["Sex"];
+            /**
+             * Sourced
+             * @description Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)
+             */
+            sourced: boolean;
             /** Surname */
             surname: string | null;
+            /**
+             * Unsourced Events
+             * @description Own events (as a principal) and their families' events without a citation
+             */
+            unsourced_events: number;
+            /**
+             * Unsourced Names
+             * @description Names without a citation
+             */
+            unsourced_names: number;
             /**
              * Updated At
              * Format: date-time
@@ -2859,6 +3604,584 @@ export interface operations {
             };
         };
     };
+    create_citation_api_citations_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CitationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: event.not_found, family.child_not_found, family.not_found, person.not_found, person_name.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "event.not_found" | "family.child_not_found" | "family.not_found" | "person.not_found" | "person_name.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_citation_api_citations__citation_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                citation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: citation.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "citation.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_citation_api_citations__citation_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                citation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationDeletedOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: citation.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "citation.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_citation_api_citations__citation_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                citation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CitationPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CitationOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: citation.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "citation.not_found" | "source.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     get_dashboard_api_dashboard_get: {
         parameters: {
             query?: never;
@@ -3223,7 +4546,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.not_found, person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: family.not_found, person.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3232,7 +4555,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.not_found" | "person.not_found" | "workspace_not_found";
+                            code: "family.not_found" | "person.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -3638,7 +4961,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: event.not_found, family.not_found, person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: event.not_found, family.not_found, person.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3647,7 +4970,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "event.not_found" | "family.not_found" | "person.not_found" | "workspace_not_found";
+                            code: "event.not_found" | "family.not_found" | "person.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -5656,6 +6979,8 @@ export interface operations {
                 conflicts?: boolean | null;
                 /** @description Only people whose birth family lacks a parent */
                 missing_parents?: boolean | null;
+                /** @description Only people with a fact without a source (an own or family event, or a name, without a citation) */
+                unsourced?: boolean | null;
                 /** @description name: surname, then given name; birth: oldest first; updated: newest first */
                 sort?: components["schemas"]["PersonSort"];
                 limit?: number;
@@ -6274,7 +7599,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: person.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -6283,7 +7608,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "person.not_found" | "workspace_not_found";
+                            code: "person.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -6485,6 +7810,1437 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "family.duplicate_pair" | "family.full";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_repositories_api_repositories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryListOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_repository_api_repositories_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_repository_api_repositories__repository_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: repository.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "repository.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_repository_api_repositories__repository_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryDeletedOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: repository.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "repository.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_repository_api_repositories__repository_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                repository_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepositoryPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RepositoryOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: repository.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "repository.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_sources_api_sources_get: {
+        parameters: {
+            query?: {
+                /** @description Words found in the title, author, call number or repository, any case, accents and script */
+                q?: string | null;
+                kind?: components["schemas"]["SourceKind"] | null;
+                /** @description title; recently_cited: newest citation first, never cited last; most_cited: most citations first */
+                sort?: components["schemas"]["SourceSort"];
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourcePageOut"];
+                };
+            };
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_source_api_sources_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: repository.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "repository.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_source_api_sources__source_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "source.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_source_api_sources__source_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Also delete its citations; without it a cited source is 409 */
+                with_citations?: boolean;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceDeletedOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "source.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: source.cited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "source.cited";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_source_api_sources__source_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourcePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SourceOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from app.transport.http import dates, events, families, people, tree, workspaces
+from app.transport.http import dates, events, families, people, sources, tree, workspaces
 
 router = APIRouter()
 router.include_router(workspaces.router, prefix="/api")
@@ -9,3 +9,4 @@ router.include_router(families.router, prefix="/api")
 router.include_router(events.router, prefix="/api")
 router.include_router(tree.router, prefix="/api")
 router.include_router(dates.router, prefix="/api")
+router.include_router(sources.router, prefix="/api")

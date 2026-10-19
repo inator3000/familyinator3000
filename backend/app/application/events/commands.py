@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store, views
+from app.application.sources import writes as source_writes
 from app.contracts.events import (
     EventCreate,
     EventDeletedOut,
@@ -170,6 +171,9 @@ async def create_event(
         db.add(event)
         await db.flush()
         targets = await _replace_participants(db, workspace_id, event, payload.participants)
+        await source_writes.replace_citations(
+            db, workspace_id, payload.citations, target={"event_id": event.id}, path="citations"
+        )
         await _settle_and_touch(db, workspace_id, targets)
         result = EventOut.model_validate(await views.event_page(db, workspace_id, event.id))
         await uow.commit()
@@ -221,6 +225,10 @@ async def update_event(
             targets = await _replace_participants(db, workspace_id, event, participants)
         else:
             targets = {item.person_id or item.family_id for item in participants}  # type: ignore[misc]
+        if payload.citations is not None:
+            await source_writes.replace_citations(
+                db, workspace_id, payload.citations, target={"event_id": event_id}, path="citations"
+            )
         await _settle_and_touch(db, workspace_id, targets)
         result = EventOut.model_validate(await views.event_page(db, workspace_id, event_id))
         await uow.commit()

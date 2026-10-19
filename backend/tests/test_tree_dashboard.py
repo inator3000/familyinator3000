@@ -172,6 +172,12 @@ async def test_dashboard_from_the_fixture(api_database):
         "missing_parents": 11,
         "without_birth_date": 1,
         "with_conflicts": 1,
+        # Nothing is cited: every event and name is a fact without a source.
+        "unsourced_facts": 72,
+        "unsourced_events": 43,
+        "unsourced_names": 29,
+        "unsourced_people": 22,
+        "without_sources": 22,
     }
     recent = [item["person"]["id"] for item in board["recent"]]
     assert len(recent) == 5

@@ -174,6 +174,7 @@ class PersonName(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
 
     __tablename__ = "person_names"
     __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_person_names_id_workspace"),
         _person_key("person_id", "person_names", cascade=True),
         CheckConstraint(_one_of("type", NAME_TYPES), name="ck_person_names_type"),
         CheckConstraint("position >= 0", name="ck_person_names_position"),
@@ -360,6 +361,179 @@ class EventParticipant(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     role: Mapped[str] = mapped_column(String(16), default="principal", server_default="principal")
     position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     preferred: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+SOURCE_KINDS = (
+    "church_record",
+    "civil_record",
+    "census",
+    "military_record",
+    "letter",
+    "interview",
+    "photo",
+    "newspaper",
+    "book",
+    "website",
+    "other",
+)
+# GEDCOM QUAY 3, 2, 1, 0.
+CITATION_QUALITIES = ("primary", "secondary", "questionable", "unreliable")
+
+
+def _date_columns_checks(table: str) -> tuple:
+    return (
+        CheckConstraint(
+            "date_qualifier IS NULL OR " + _one_of("date_qualifier", QUALIFIERS),
+            name=f"ck_{table}_date_qualifier",
+        ),
+        CheckConstraint(
+            "(date_qualifier IS NULL) = (date_calendar IS NULL)", name=f"ck_{table}_date_calendar"
+        ),
+        CheckConstraint(
+            "date_calendar IS NULL OR " + _one_of("date_calendar", CALENDARS),
+            name=f"ck_{table}_date_calendar_value",
+        ),
+        CheckConstraint(
+            "date_earliest IS NULL OR date_latest IS NULL OR date_earliest <= date_latest",
+            name=f"ck_{table}_date_bounds",
+        ),
+    )
+
+
+class Repository(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """Where sources are kept (GEDCOM REPO): an archive, a library, a family box."""
+
+    __tablename__ = "repositories"
+    __table_args__ = (UniqueConstraint("id", "workspace_id", name="uq_repositories_id_workspace"),)
+
+    name: Mapped[str] = mapped_column(String(300))
+    short_name: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    address: Mapped[str | None] = mapped_column(String(1000), nullable=True)
+    url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class Source(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """A record facts are taken from (GEDCOM SOUR): a metric book, a census, a
+    letter, an interview. ``number`` is the workspace's "S1", "S2", … (never
+    reused). Its own date is stored like an event's."""
+
+    __tablename__ = "sources"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_sources_id_workspace"),
+        UniqueConstraint("workspace_id", "number", name="uq_sources_workspace_number"),
+        ForeignKeyConstraint(
+            ["repository_id", "workspace_id"],
+            ["repositories.id", "repositories.workspace_id"],
+            name="fk_sources_repository_workspace",
+        ),
+        CheckConstraint(_one_of("kind", SOURCE_KINDS), name="ck_sources_kind"),
+        CheckConstraint("number >= 1", name="ck_sources_number"),
+        *_date_columns_checks("sources"),
+        Index("ix_sources_workspace_repository", "workspace_id", "repository_id"),
+    )
+
+    number: Mapped[int] = mapped_column(Integer)
+    title: Mapped[str] = mapped_column(String(500))
+    kind: Mapped[str] = mapped_column(String(32), default="other", server_default="other")
+    author: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    repository_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    call_number: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    date_qualifier: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_calendar: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_start_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_start_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_start_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_phrase: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    date_earliest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_latest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_sort_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    place_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class Citation(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """A source cited for one fact (GEDCOM SOUR @S@ with PAGE, QUAY, DATA TEXT).
+
+    Exactly one target: an event, a name, a family, a child link
+    (``family_id`` + ``child_id``: FAMC evidence) or the person in general.
+    Deleting the target deletes its citations; a cited source is kept
+    unless its citations are deleted with it.
+    """
+
+    __tablename__ = "citations"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["source_id", "workspace_id"],
+            ["sources.id", "sources.workspace_id"],
+            name="fk_citations_source_workspace",
+        ),
+        ForeignKeyConstraint(
+            ["event_id", "workspace_id"],
+            ["events.id", "events.workspace_id"],
+            name="fk_citations_event_workspace",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["person_name_id", "workspace_id"],
+            ["person_names.id", "person_names.workspace_id"],
+            name="fk_citations_person_name_workspace",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["family_id", "workspace_id"],
+            ["families.id", "families.workspace_id"],
+            name="fk_citations_family_workspace",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["family_id", "child_id"],
+            ["family_children.family_id", "family_children.child_id"],
+            name="fk_citations_family_child",
+            ondelete="CASCADE",
+        ),
+        _person_key("person_id", "citations", cascade=True),
+        CheckConstraint(
+            "(CASE WHEN event_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN person_name_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN family_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN person_id IS NULL THEN 0 ELSE 1 END) = 1",
+            name="ck_citations_one_target",
+        ),
+        CheckConstraint(
+            "child_id IS NULL OR family_id IS NOT NULL", name="ck_citations_child_in_family"
+        ),
+        CheckConstraint(
+            "quality IS NULL OR " + _one_of("quality", CITATION_QUALITIES),
+            name="ck_citations_quality",
+        ),
+        Index("ix_citations_workspace_source", "workspace_id", "source_id"),
+        Index("ix_citations_workspace_event", "workspace_id", "event_id"),
+        Index("ix_citations_workspace_person_name", "workspace_id", "person_name_id"),
+        Index("ix_citations_workspace_family", "workspace_id", "family_id", "child_id"),
+        Index("ix_citations_workspace_person", "workspace_id", "person_id"),
+    )
+
+    source_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    event_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    person_name_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    family_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    child_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    person_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    page: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    quality: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
 
 
 class HomePerson(Base):

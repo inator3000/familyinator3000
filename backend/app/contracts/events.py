@@ -17,6 +17,7 @@ from inator_backend_kit import (
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
+from app.contracts.sources import PROOF_RULE, CitationList, CitationOut, ProofState
 
 
 class EventType(StrEnum):
@@ -103,6 +104,9 @@ class EventCreate(StrictRequestModel):
     description: Text500 = Field(default=None, description="Fitter, Red Army, …")
     note: OptionalNote = None
     participants: Participants
+    citations: CitationList = Field(
+        default_factory=list, description="Sources cited for the event, made with it"
+    )
 
     @model_validator(mode="after")
     def _custom_type(self) -> Self:
@@ -120,8 +124,13 @@ class EventPatch(StrictRequestModel):
     description: Text500 = None
     note: OptionalNote = None
     participants: Participants | None = None
+    citations: CitationList | None = Field(
+        default=None,
+        description="The whole list: items with the id of one of the event's citations keep "
+        "it, items without one are new, citations left out are deleted",
+    )
 
-    @field_validator("type", "participants")
+    @field_validator("type", "participants", "citations")
     @classmethod
     def _required_fields_are_not_cleared(cls, value: object) -> object:
         if value is None:
@@ -162,6 +171,8 @@ class EventOut(StrictResponseModel):
     description: str | None
     note: str | None
     participants: list[ParticipantOut]
+    citations: list[CitationOut]
+    proof: ProofState = Field(description=PROOF_RULE)
     created_at: datetime
     updated_at: datetime
 

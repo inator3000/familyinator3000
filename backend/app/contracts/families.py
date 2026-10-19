@@ -19,6 +19,7 @@ from app.contracts.people import (
     PersonCreate,
     PersonSummaryOut,
 )
+from app.contracts.sources import CitationOut
 
 
 class ChildIn(StrictRequestModel):
@@ -99,6 +100,7 @@ class FamilyMemberOut(StrictResponseModel):
     relation1: ChildRelation
     relation2: ChildRelation
     position: int
+    citations: list[CitationOut] = Field(description="Evidence for the child's link")
 
 
 class FamilyOut(StrictResponseModel):
@@ -112,6 +114,7 @@ class FamilyOut(StrictResponseModel):
     divorce: FamilyDateOut | None
     ended: bool = Field(description="A divorce, annulment or separation is recorded")
     events: list[EventOut]
+    citations: list[CitationOut] = Field(description="Cited for the family itself (GEDCOM FAM)")
     created_at: datetime
     updated_at: datetime
 

@@ -11,6 +11,12 @@ FAMILY_NOT_FOUND = "family.not_found"
 CHILD_NOT_FOUND = "family.child_not_found"
 EVENT_NOT_FOUND = "event.not_found"
 NAME_NOT_FOUND = "person.name_not_found"
+PERSON_NAME_NOT_FOUND = "person_name.not_found"
+REPOSITORY_NOT_FOUND = "repository.not_found"
+SOURCE_NOT_FOUND = "source.not_found"
+CITATION_NOT_FOUND = "citation.not_found"
+SOURCE_CITED = "source.cited"
+NOT_THIS_FACTS_CITATION = "citation.not_on_fact"
 DUPLICATE_PAIR = "family.duplicate_pair"
 FAMILY_FULL = "family.full"
 # Graph rules: each names the offending input as ``params.path``.
@@ -28,11 +34,21 @@ DUPLICATE_PARTICIPANT = "event.duplicate_participant"
 NOT_A_PRINCIPAL = "event.not_a_principal"
 CUSTOM_TYPE = "event.custom_type"
 
-NOT_FOUND_ERRORS = (PERSON_NOT_FOUND, FAMILY_NOT_FOUND, CHILD_NOT_FOUND, EVENT_NOT_FOUND)
-CONFLICT_ERRORS = (DUPLICATE_PAIR, FAMILY_FULL)
+NOT_FOUND_ERRORS = (
+    PERSON_NOT_FOUND,
+    FAMILY_NOT_FOUND,
+    CHILD_NOT_FOUND,
+    EVENT_NOT_FOUND,
+    PERSON_NAME_NOT_FOUND,
+    REPOSITORY_NOT_FOUND,
+    SOURCE_NOT_FOUND,
+    CITATION_NOT_FOUND,
+)
+CONFLICT_ERRORS = (DUPLICATE_PAIR, FAMILY_FULL, SOURCE_CITED)
 # Answered 422 like a schema error: the request cannot be saved as sent.
 INPUT_ERRORS = (
     NAME_NOT_FOUND,
+    NOT_THIS_FACTS_CITATION,
     CYCLE,
     BIRTH_PARENTS,
     CHILD_IS_PARTNER,
@@ -62,12 +78,44 @@ def family_not_found(path: str | None = None) -> NotFoundError:
     return NotFoundError(FAMILY_NOT_FOUND, "Family not found", params=_path(path))
 
 
-def child_not_found() -> NotFoundError:
-    return NotFoundError(CHILD_NOT_FOUND, "The person is not a child of this family")
+def child_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(
+        CHILD_NOT_FOUND, "The person is not a child of this family", params=_path(path)
+    )
 
 
-def event_not_found() -> NotFoundError:
-    return NotFoundError(EVENT_NOT_FOUND, "Event not found")
+def event_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(EVENT_NOT_FOUND, "Event not found", params=_path(path))
+
+
+def person_name_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(PERSON_NAME_NOT_FOUND, "Name not found", params=_path(path))
+
+
+def repository_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(REPOSITORY_NOT_FOUND, "Repository not found", params=_path(path))
+
+
+def source_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(SOURCE_NOT_FOUND, "Source not found", params=_path(path))
+
+
+def citation_not_found() -> NotFoundError:
+    return NotFoundError(CITATION_NOT_FOUND, "Citation not found")
+
+
+def source_cited(count: int) -> ConflictError:
+    return ConflictError(
+        SOURCE_CITED,
+        "The source is cited; delete it with_citations=true to delete its citations too",
+        params={"citations": str(count)},
+    )
+
+
+def not_this_facts_citation(path: str) -> InvalidInputError:
+    return InvalidInputError(
+        NOT_THIS_FACTS_CITATION, "No such citation of this fact", params={"path": path}
+    )
 
 
 def name_not_found(path: str) -> InvalidInputError:
