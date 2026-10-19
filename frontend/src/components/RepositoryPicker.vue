@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { NInput } from 'naive-ui'
 import { FormField, FormSelect, SegmentedPicker } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
@@ -51,28 +51,39 @@ const options = computed(() =>
   })),
 )
 
+// Two inputs can change before the parent's value comes back (autofill): build on the
+// last value sent, not on the prop.
+let latest = props.modelValue
+watch(
+  () => props.modelValue,
+  (value) => (latest = value),
+)
 // Switching back keeps what was typed or picked in the other mode.
 let lastId = props.modelValue.mode === 'existing' ? props.modelValue.id : ''
 let lastNew = props.modelValue.mode === 'new' ? props.modelValue : null
 
+function send(value: RepositoryChoice) {
+  latest = value
+  emit('update:modelValue', value)
+}
+
 function setMode(mode: Mode) {
-  const current = props.modelValue
+  const current = latest
   if (mode === current.mode) return
   if (current.mode === 'existing') lastId = current.id
   if (current.mode === 'new') lastNew = current
-  if (mode === 'none') emit('update:modelValue', { mode: 'none' })
-  else if (mode === 'existing') emit('update:modelValue', { mode: 'existing', id: lastId })
-  else emit('update:modelValue', lastNew ?? { mode: 'new', name: '', short_name: '' })
+  if (mode === 'none') send({ mode: 'none' })
+  else if (mode === 'existing') send({ mode: 'existing', id: lastId })
+  else send(lastNew ?? { mode: 'new', name: '', short_name: '' })
 }
 
 function pick(id: string | number | null) {
-  emit('update:modelValue', { mode: 'existing', id: id ? String(id) : '' })
+  send({ mode: 'existing', id: id ? String(id) : '' })
 }
 
 function setNew(field: 'name' | 'short_name', value: string) {
-  const current = props.modelValue
-  if (current.mode !== 'new') return
-  emit('update:modelValue', { ...current, [field]: value })
+  if (latest.mode !== 'new') return
+  send({ ...latest, [field]: value })
 }
 
 const pickError = computed(() => problemAt(props.problems, 'repository_id'))

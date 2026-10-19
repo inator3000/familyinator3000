@@ -1,0 +1,396 @@
+<script setup lang="ts">
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { NIcon } from 'naive-ui'
+import { CreateOutline, OpenOutline, TrashOutline } from '@vicons/ionicons5'
+import {
+  ActionButton,
+  EmptyState,
+  Eyebrow,
+  InlineNotice,
+  LoadingState,
+  ModalCard,
+  ModalFooter,
+  PageCard,
+  PageShell,
+  SectionHeader,
+  SoftButton,
+  useAsyncAction,
+} from '@inator/ui-kit'
+import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+import { api } from '../../api/client'
+import type { SourceRecord } from '../../api/contracts'
+import SourceDrawer from '../../components/SourceDrawer.vue'
+import { count } from '../../lib/people'
+import { qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
+
+const route = useRoute()
+const router = useRouter()
+
+const id = computed(() => String(route.params.id ?? ''))
+const source = shallowRef<SourceRecord | null>(null)
+const loading = ref(true)
+const failure = ref('')
+const notFound = ref(false)
+const editing = ref(false)
+const confirming = ref(false)
+const deleteFailure = ref('')
+let generation = 0
+
+async function load() {
+  const mine = ++generation
+  loading.value = true
+  failure.value = ''
+  notFound.value = false
+  try {
+    const record = await api.source(id.value)
+    if (mine !== generation) return
+    source.value = record
+  } catch (error) {
+    if (mine !== generation) return
+    if (isNotFoundFailure(error)) notFound.value = true
+    else failure.value = requestFailureMessage(error, 'This source could not be loaded')
+  } finally {
+    if (mine === generation) loading.value = false
+  }
+}
+watch(
+  id,
+  () => {
+    source.value = null
+    void load()
+  },
+  { immediate: true },
+)
+
+const s = computed(() => source.value)
+const repository = computed(() => {
+  const repo = s.value?.repository
+  if (!repo) return ''
+  return repo.short_name ? `${repo.name} · ${repo.short_name}` : repo.name
+})
+const details = computed(() => {
+  const record = s.value
+  if (!record) return []
+  return [
+    { label: 'Author', value: record.author },
+    { label: 'Repository', value: repository.value },
+    { label: 'Call number', value: record.call_number },
+    { label: 'Date', value: record.date?.display },
+    { label: 'Place', value: record.place_text },
+  ].filter((row): row is { label: string; value: string } => !!row.value)
+})
+const summary = computed(() => {
+  const record = s.value
+  if (!record?.citations) return 'Not cited yet'
+  return `${count(record.citations, 'citation', 'citations')} · ${count(record.people, 'person', 'people')}`
+})
+
+/** Each citation once (a family's shows under both partners), with everyone it is about. */
+const going = computed(() => {
+  const byCitation = new Map<string, { people: string[]; label: string }>()
+  for (const person of s.value?.shows ?? []) {
+    for (const fact of person.facts) {
+      const entry = byCitation.get(fact.citation.id)
+      if (entry) entry.people.push(person.display_name)
+      else byCitation.set(fact.citation.id, { people: [person.display_name], label: fact.label })
+    }
+  }
+  return [...byCitation.values()].map((entry) => `${entry.people.join(', ')} — ${entry.label}`)
+})
+const deleteText = computed(() => {
+  const record = s.value
+  if (!record) return ''
+  if (!record.citations) return `${record.label} goes. Nothing cites it.`
+  const citations = count(record.citations, 'citation', 'citations')
+  return `${record.label} and its ${citations} go:`
+})
+
+function isCited(error: unknown): boolean {
+  if (!isApiError(error) || error.status !== 409) return false
+  const detail = (error.body as { detail?: { code?: string } } | null)?.detail
+  return detail?.code === 'source.cited'
+}
+
+const { pending: deleting, run: remove } = useAsyncAction(async () => {
+  const record = s.value
+  if (!record) return
+  deleteFailure.value = ''
+  try {
+    await api.deleteSource(record.id, record.citations > 0)
+    confirming.value = false
+    void router.push('/sources')
+  } catch (error) {
+    if (isCited(error)) {
+      // Cited since the page loaded: show what would go now and ask again.
+      deleteFailure.value = 'It was cited meanwhile. The list is updated; delete again to confirm.'
+      await load()
+    } else {
+      deleteFailure.value = requestFailureMessage(error, 'The source could not be deleted')
+    }
+  }
+})
+
+function saved(record: SourceRecord) {
+  source.value = record
+}
+</script>
+
+<template>
+  <PageShell :padding-bottom="48">
+    <LoadingState v-if="loading && !s" label="Loading…" />
+    <PageCard v-else-if="notFound">
+      <EmptyState title="Not in the archive" description="This source may have been deleted.">
+        <template #actions><ActionButton to="/sources">All sources</ActionButton></template>
+      </EmptyState>
+    </PageCard>
+    <InlineNotice v-else-if="failure && !s" tone="error">{{ failure }}</InlineNotice>
+
+    <div v-else-if="s" class="fam-stack">
+      <PageCard>
+        <div class="source-head">
+          <span class="source-head__icon" aria-hidden="true">
+            <n-icon :component="sourceKindIcon(s.kind)" size="22" />
+          </span>
+          <div class="source-head__copy">
+            <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
+            <h1 class="source-head__title">
+              <span class="fam-source-id source-head__label">{{ s.label }}</span>
+              {{ s.title }}
+            </h1>
+            <div class="source-head__summary">{{ summary }}</div>
+          </div>
+        </div>
+        <dl v-if="details.length || s.url" class="source-head__details">
+          <template v-for="row in details" :key="row.label">
+            <dt>{{ row.label }}</dt>
+            <dd>{{ row.value }}</dd>
+          </template>
+          <template v-if="s.url">
+            <dt>Link</dt>
+            <dd>
+              <a class="source-head__link" :href="s.url" target="_blank" rel="noopener noreferrer"
+                >{{ s.url }}<n-icon :component="OpenOutline" size="13" aria-hidden="true" /></a
+              >
+            </dd>
+          </template>
+        </dl>
+        <div class="fam-chip-row source-head__actions">
+          <SoftButton size="small" @click="editing = true">
+            <template #icon><n-icon :component="CreateOutline" /></template>Edit
+          </SoftButton>
+          <SoftButton size="small" tone="danger" @click="confirming = true">
+            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          </SoftButton>
+        </div>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader title="What this source shows" :hint="summary" size="sm" />
+        <p v-if="!s.shows.length" class="source-muted">
+          Nothing cites it yet. Cite it from an event, a name or a family.
+        </p>
+        <section v-for="person in s.shows" :key="person.person_id" class="source-person">
+          <h2 class="source-person__name">
+            <router-link :to="`/person/${person.person_id}`">{{ person.display_name }}</router-link>
+            <span class="fam-years source-person__life">{{ person.lifespan }}</span>
+          </h2>
+          <ul class="source-facts">
+            <li v-for="fact in person.facts" :key="fact.citation.id" class="source-fact">
+              <div class="source-fact__label">{{ fact.label }}</div>
+              <div
+                v-if="fact.citation.page || fact.citation.quality"
+                class="fam-row-sub source-fact__meta"
+              >
+                {{
+                  [fact.citation.page, qualityLabel(fact.citation.quality)].filter(Boolean).join(' · ')
+                }}
+              </div>
+              <blockquote v-if="fact.citation.excerpt" class="source-fact__excerpt">{{
+                fact.citation.excerpt
+              }}</blockquote>
+              <p v-if="fact.citation.note" class="source-fact__note">{{ fact.citation.note }}</p>
+            </li>
+          </ul>
+        </section>
+      </PageCard>
+
+      <PageCard v-if="s.note">
+        <SectionHeader title="Note" size="sm" />
+        <p class="source-note">{{ s.note }}</p>
+      </PageCard>
+    </div>
+
+    <SourceDrawer v-if="s" v-model:show="editing" :source="s" @saved="saved" />
+    <ModalCard
+      :show="confirming"
+      :title="s ? `Delete ${s.label}?` : 'Delete source?'"
+      size="compact"
+      :busy="deleting"
+      @update:show="(value: boolean) => (confirming = value)"
+    >
+      <p class="source-confirm">{{ deleteText }}</p>
+      <ul v-if="going.length" class="source-confirm__list">
+        <li v-for="line in going" :key="line">{{ line }}</li>
+      </ul>
+      <p class="source-confirm">The facts and people stay; its repository stays.</p>
+      <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
+      <template #footer>
+        <ModalFooter>
+          <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
+          <SoftButton tone="danger" :loading="deleting" @click="remove">
+            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          </SoftButton>
+        </ModalFooter>
+      </template>
+    </ModalCard>
+  </PageShell>
+</template>
+
+<style scoped>
+.source-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.source-head__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  border-radius: 12px;
+}
+.source-head__copy {
+  min-width: 0;
+}
+.source-head__title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+.source-head__label {
+  margin-right: 6px;
+  vertical-align: 3px;
+}
+.source-head__summary {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.source-head__details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 16px 0 0;
+  font-size: 13.5px;
+}
+.source-head__details dt {
+  color: var(--color-text-muted);
+}
+.source-head__details dd {
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.source-head__link {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--color-brand);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.source-head__link:hover,
+.source-head__link:focus-visible {
+  text-decoration: underline;
+}
+.source-head__actions {
+  margin-top: 16px;
+}
+.source-muted {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.source-person {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.source-person:first-of-type {
+  margin-top: 8px;
+}
+.source-person__name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.source-person__name a {
+  color: var(--color-text-strong);
+  text-decoration: none;
+}
+.source-person__name a:hover,
+.source-person__name a:focus-visible {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+.source-person__life {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.source-facts {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.source-fact__label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-text-strong);
+}
+.source-fact__excerpt {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--color-text);
+  background: var(--color-surface-inset);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: 0 6px 6px 0;
+}
+.source-fact__note,
+.source-note {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--color-text);
+}
+.source-note {
+  margin-top: 8px;
+}
+.source-confirm {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.source-confirm__list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+</style>

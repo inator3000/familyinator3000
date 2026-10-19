@@ -31,6 +31,16 @@ export const router = createRouter({
       meta: { title: 'Person', requiresAuth: true },
     },
     {
+      path: '/sources',
+      component: () => import('./views/sources/SourcesView.vue'),
+      meta: { title: 'Sources', requiresAuth: true },
+    },
+    {
+      path: '/sources/:id([0-9a-fA-F-]{36})',
+      component: () => import('./views/sources/SourceView.vue'),
+      meta: { title: 'Source', requiresAuth: true },
+    },
+    {
       path: '/tree',
       component: () => import('./views/tree/TreeView.vue'),
       meta: { title: 'Tree', requiresAuth: true },

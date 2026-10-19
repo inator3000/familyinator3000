@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { GitNetworkOutline, PeopleOutline } from '@vicons/ionicons5'
+import { ArchiveOutline, GitNetworkOutline, PeopleOutline } from '@vicons/ionicons5'
 import { AppScaffold, createInatorTheme, InlineNotice, menuItem, navIcons } from '@inator/ui-kit'
 import '@inator/ui-kit/style/core.css'
 import { useAuthStore } from './stores/auth'
@@ -16,11 +16,13 @@ const menuOptions = [
   menuItem('Home', '/', navIcons.home),
   menuItem('Tree', '/tree', GitNetworkOutline),
   menuItem('People', '/people', PeopleOutline),
+  menuItem('Sources', '/sources', ArchiveOutline),
 ]
 // A person's page belongs to People; the tree owns the whole canvas.
 const menuValue = computed(() => {
   if (route.path.startsWith('/tree')) return '/tree'
   if (route.path.startsWith('/people') || route.path.startsWith('/person')) return '/people'
+  if (route.path.startsWith('/sources')) return '/sources'
   return route.path
 })
 const contentMode = computed(() => (route.path === '/tree' ? 'surface' : 'page'))

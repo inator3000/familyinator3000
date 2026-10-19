@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { h } from 'vue'
+import { h, watch } from 'vue'
 import { NIcon, NInput } from 'naive-ui'
 import { FormField, FormSelect, FormStack } from '@inator/ui-kit'
 import RepositoryPicker from './RepositoryPicker.vue'
@@ -27,8 +27,16 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ 'update:modelValue': [value: SourceDraft] }>()
 
+// Two fields can change before the parent's value comes back (autofill, paste): build on
+// the last value sent, not on the prop.
+let latest = props.modelValue
+watch(
+  () => props.modelValue,
+  (value) => (latest = value),
+)
 function set<Key extends keyof SourceDraft>(key: Key, value: SourceDraft[Key]) {
-  emit('update:modelValue', { ...props.modelValue, [key]: value })
+  latest = { ...latest, [key]: value }
+  emit('update:modelValue', latest)
 }
 
 const kindOptions = SOURCE_KINDS.map((kind) => ({

@@ -177,6 +177,7 @@ export function problemAt(problems: Record<string, string>, key: string): string
 /**
  * The messages below a prefix, keyed relative to it: `citations.0.source.title` under
  * `citations.0.source` is `title` (what ``SourceFields`` takes as ``problems``).
+ * @public for the citation forms.
  */
 export function problemsUnder(
   problems: Record<string, string>,
