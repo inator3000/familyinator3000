@@ -1,0 +1,65 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import PeopleView from '../../src/views/people/PeopleView.vue'
+
+function listRequests(): URL[] {
+  return mocks.fetcher.mock.calls
+    .map(
+      ([input]) =>
+        new URL(
+          String(input instanceof Request ? input.url : input),
+          'https://family.example.test',
+        ),
+    )
+    .filter((url) => url.pathname === '/api/people')
+}
+
+describe('People and the address', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    mocks.fetcher.mockReset()
+    mocks.fetcher.mockImplementation(async () =>
+      Response.json({ items: [], total: 0, has_more: false, next_cursor: null }),
+    )
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  it('follows the address when it changes under the page (Home link, then the menu)', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/people', component: PeopleView }],
+    })
+    await router.push('/people?missing_parents=true')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    expect(listRequests().at(-1)?.searchParams.get('missing_parents')).toBe('true')
+
+    await router.push('/people')
+    await flushPromises()
+
+    expect(router.currentRoute.value.fullPath).toBe('/people')
+    expect(listRequests().at(-1)?.searchParams.has('missing_parents')).toBe(false)
+  })
+})

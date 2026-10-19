@@ -9,8 +9,6 @@
   --color-accent: #f2c97d;
   /* States on nodes, chips and the timeline: distinct from the brand. */
   --fam-conflict: #f3774f;
-  --fam-conflict-soft: rgba(243, 119, 79, 0.14);
-  --fam-conflict-ring: rgba(243, 119, 79, 0.38);
   --fam-living: #c9c3b4;
 }
 

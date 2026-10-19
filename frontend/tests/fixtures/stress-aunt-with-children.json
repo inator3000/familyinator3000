@@ -1,0 +1,416 @@
+{
+  "focus_id": "01a155a1-86b9-72fa-aeef-da084af89f22",
+  "up": 2,
+  "down": 0,
+  "people": [
+    {
+      "id": "01a155a1-86b9-72fa-aeef-da084af89f22",
+      "display_name": "Yuliia Prykhodko",
+      "given": "Yuliia",
+      "patronymic": null,
+      "surname": "Prykhodko",
+      "birth_surname": "Prykhodko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1987",
+      "birth": {
+        "event_id": "01a155a1-86b9-72fa-aeef-da09e00b7bc7",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1987,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1987",
+          "gedcom": "1987",
+          "earliest": "1987-01-01",
+          "latest": "1987-12-31",
+          "sort_key": 7253722
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.614944Z",
+      "generation": 0
+    },
+    {
+      "id": "01a155a1-86a2-77a7-8a14-e38a9b97827f",
+      "display_name": "Hennadii Prykhodko",
+      "given": "Hennadii",
+      "patronymic": null,
+      "surname": "Prykhodko",
+      "birth_surname": "Prykhodko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1956",
+      "birth": {
+        "event_id": "01a155a1-86a2-77a7-8a14-e38b3149db51",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1956,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1956",
+          "gedcom": "1956",
+          "earliest": "1956-01-01",
+          "latest": "1956-12-31",
+          "sort_key": 7140492
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.614944Z",
+      "generation": -1
+    },
+    {
+      "id": "01a155a1-8699-77ce-886f-3d2b833f8658",
+      "display_name": "Vira Lytvyn",
+      "given": "Vira",
+      "patronymic": null,
+      "surname": "Lytvyn",
+      "birth_surname": "Lytvyn",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1958",
+      "birth": {
+        "event_id": "01a155a1-8699-77ce-886f-3d2c0de718a8",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1958,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1958",
+          "gedcom": "1958",
+          "earliest": "1958-01-01",
+          "latest": "1958-12-31",
+          "sort_key": 7147802
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.614944Z",
+      "generation": -1
+    },
+    {
+      "id": "01a155a1-86a9-73c2-897f-e5fb5c607389",
+      "display_name": "Taisa Prykhodko",
+      "given": "Taisa",
+      "patronymic": null,
+      "surname": "Prykhodko",
+      "birth_surname": "Prykhodko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1980",
+      "birth": {
+        "event_id": "01a155a1-86a9-73c2-897f-e5fc098d81cd",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1980,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1980",
+          "gedcom": "1980",
+          "earliest": "1980-01-01",
+          "latest": "1980-12-31",
+          "sort_key": 7228152
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.614944Z",
+      "generation": 0
+    },
+    {
+      "id": "01a155a1-86b2-70e3-b2d1-ed30a74b207f",
+      "display_name": "Oleksii Prykhodko",
+      "given": "Oleksii",
+      "patronymic": null,
+      "surname": "Prykhodko",
+      "birth_surname": "Prykhodko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1983",
+      "birth": {
+        "event_id": "01a155a1-86b2-70e3-b2d1-ed310b839b40",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1983,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1983",
+          "gedcom": "1983",
+          "earliest": "1983-01-01",
+          "latest": "1983-12-31",
+          "sort_key": 7239112
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.614944Z",
+      "generation": 0
+    },
+    {
+      "id": "01a155a1-8676-7095-8f2a-b8f8d271b2cf",
+      "display_name": "Matvii Lytvyn",
+      "given": "Matvii",
+      "patronymic": null,
+      "surname": "Lytvyn",
+      "birth_surname": "Lytvyn",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1930",
+      "birth": {
+        "event_id": "01a155a1-8676-7095-8f2a-b8f99fa6e4c9",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1930,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1930",
+          "gedcom": "1930",
+          "earliest": "1930-01-01",
+          "latest": "1930-12-31",
+          "sort_key": 7045532
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.604795Z",
+      "generation": -2
+    },
+    {
+      "id": "01a155a1-8680-72a4-90a1-88f6a9c5796b",
+      "display_name": "Zinaida Lytvyn",
+      "given": "Zinaida",
+      "patronymic": null,
+      "surname": "Lytvyn",
+      "birth_surname": "Lytvyn",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1932",
+      "birth": {
+        "event_id": "01a155a1-8680-72a4-90a1-88f7538a8a66",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1932,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1932",
+          "gedcom": "1932",
+          "earliest": "1932-01-01",
+          "latest": "1932-12-31",
+          "sort_key": 7052832
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.604795Z",
+      "generation": -2
+    },
+    {
+      "id": "01a155a1-8689-707b-ae07-3a703828f526",
+      "display_name": "Raisa Lytvyn",
+      "given": "Raisa",
+      "patronymic": null,
+      "surname": "Lytvyn",
+      "birth_surname": "Lytvyn",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1955",
+      "birth": {
+        "event_id": "01a155a1-8689-707b-ae07-3a716c51dfa1",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1955,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1955",
+          "gedcom": "1955",
+          "earliest": "1955-01-01",
+          "latest": "1955-12-31",
+          "sort_key": 7136842
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.625459Z",
+      "generation": -1
+    }
+  ],
+  "families": [
+    {
+      "id": "01a155a1-86dd-7023-a1d8-d3222a57f363",
+      "partner1_id": "01a155a1-86a2-77a7-8a14-e38a9b97827f",
+      "partner2_id": "01a155a1-8699-77ce-886f-3d2b833f8658",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a155a1-86a9-73c2-897f-e5fb5c607389",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a155a1-86b2-70e3-b2d1-ed30a74b207f",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "01a155a1-86b9-72fa-aeef-da084af89f22",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a155a1-86d3-7733-a46a-4e312309269b",
+      "partner1_id": "01a155a1-8676-7095-8f2a-b8f8d271b2cf",
+      "partner2_id": "01a155a1-8680-72a4-90a1-88f6a9c5796b",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a155a1-8689-707b-ae07-3a703828f526",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a155a1-8699-77ce-886f-3d2b833f8658",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a155a1-86a2-77a7-8a14-e38a9b97827f",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a155a1-8676-7095-8f2a-b8f8d271b2cf",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a155a1-8680-72a4-90a1-88f6a9c5796b",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [],
+  "more_down": [
+    {
+      "person_id": "01a155a1-8689-707b-ae07-3a703828f526",
+      "hidden": 2
+    }
+  ]
+}

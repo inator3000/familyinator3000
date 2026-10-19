@@ -1,0 +1,229 @@
+{
+  "focus_id": "01a155a1-870a-71b1-8998-d6823dfcd971",
+  "up": 1,
+  "down": 0,
+  "people": [
+    {
+      "id": "01a155a1-870a-71b1-8998-d6823dfcd971",
+      "display_name": "Danylo Tymoshenko",
+      "given": "Danylo",
+      "patronymic": null,
+      "surname": "Tymoshenko",
+      "birth_surname": "Tymoshenko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1975",
+      "birth": {
+        "event_id": "01a155a1-870a-71b1-8998-d6834a8c7e4e",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1975,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1975",
+          "gedcom": "1975",
+          "earliest": "1975-01-01",
+          "latest": "1975-12-31",
+          "sort_key": 7209892
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.678458Z",
+      "generation": 0
+    },
+    {
+      "id": "01a155a1-86f0-745d-90b2-d2a5dd63557e",
+      "display_name": "Volodymyr Tymoshenko",
+      "given": "Volodymyr",
+      "patronymic": null,
+      "surname": "Tymoshenko",
+      "birth_surname": "Tymoshenko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1950",
+      "birth": {
+        "event_id": "01a155a1-86f0-745d-90b2-d2a637559ec7",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1950,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1950",
+          "gedcom": "1950",
+          "earliest": "1950-01-01",
+          "latest": "1950-12-31",
+          "sort_key": 7118582
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.668835Z",
+      "generation": -1
+    },
+    {
+      "id": "01a155a1-86f9-7520-b6dc-f498a957156b",
+      "display_name": "Svitlana Tymoshenko",
+      "given": "Svitlana",
+      "patronymic": null,
+      "surname": "Tymoshenko",
+      "birth_surname": "Tymoshenko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1952",
+      "birth": {
+        "event_id": "01a155a1-86f9-7520-b6dc-f499fe20acff",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1952,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1952",
+          "gedcom": "1952",
+          "earliest": "1952-01-01",
+          "latest": "1952-12-31",
+          "sort_key": 7125882
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.678458Z",
+      "generation": -1
+    },
+    {
+      "id": "01a155a1-8701-731f-94a1-24bfbe372bb4",
+      "display_name": "Ihor Bilous",
+      "given": "Ihor",
+      "patronymic": null,
+      "surname": "Bilous",
+      "birth_surname": "Bilous",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1949",
+      "birth": {
+        "event_id": "01a155a1-8701-731f-94a1-24c0d695aa27",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1949,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1949",
+          "gedcom": "1949",
+          "earliest": "1949-01-01",
+          "latest": "1949-12-31",
+          "sort_key": 7114932
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T19:26:51.678458Z",
+      "generation": -1
+    }
+  ],
+  "families": [
+    {
+      "id": "01a155a1-8713-749a-863e-6994db81d26c",
+      "partner1_id": "01a155a1-86f0-745d-90b2-d2a5dd63557e",
+      "partner2_id": "01a155a1-86f9-7520-b6dc-f498a957156b",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a155a1-870a-71b1-8998-d6823dfcd971",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a155a1-871d-76cc-bd2b-dfce132b0f58",
+      "partner1_id": "01a155a1-8701-731f-94a1-24bfbe372bb4",
+      "partner2_id": "01a155a1-86f9-7520-b6dc-f498a957156b",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a155a1-870a-71b1-8998-d6823dfcd971",
+          "relation1": "step",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a155a1-86f0-745d-90b2-d2a5dd63557e",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a155a1-86f9-7520-b6dc-f498a957156b",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a155a1-8701-731f-94a1-24bfbe372bb4",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [],
+  "more_down": []
+}

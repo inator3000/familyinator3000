@@ -1,3 +1,4 @@
+import { formatCount } from '@inator/ui-kit'
 import type {
   ChildRelation,
   OtherName,
@@ -222,4 +223,9 @@ export function relativeLines(person: Pick<Person, 'relatives'>): RelativeLine[]
     lines.push({ person: sibling.person, role: siblingLabel(sibling), detail: '' })
   }
   return lines
+}
+
+/** "1 person", "20 people": English words, the reader's digit grouping. */
+export function count(n: number, one: string, many: string): string {
+  return formatCount(n, { unit: [one, many], copyLocale: 'en' })
 }

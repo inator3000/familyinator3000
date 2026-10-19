@@ -11,9 +11,11 @@ import {
   type TreeLayoutOptions,
 } from '../../src/lib/treeLayout'
 import adopted from '../fixtures/stress-adopted.json'
+import aunt from '../fixtures/stress-aunt-with-children.json'
 import cousins from '../fixtures/stress-cousin-marriage.json'
 import parentless from '../fixtures/stress-parentless-siblings.json'
 import pedigree from '../fixtures/stress-pedigree-6.json'
+import remarried from '../fixtures/stress-remarried-mother.json'
 import singleParent from '../fixtures/stress-single-parent.json'
 import threeMarriages from '../fixtures/stress-three-marriages.json'
 import andrii from '../fixtures/kovalenko-andrii-3-2.json'
@@ -32,9 +34,12 @@ const fixtures: Record<string, TreeInput> = {
   singleParent: singleParent as TreeInput,
   parentless: parentless as TreeInput,
   adopted: adopted as TreeInput,
+  aunt: aunt as TreeInput,
+  remarried: remarried as TreeInput,
+  auntFamily: withAuntsFamily(aunt as TreeInput),
 }
 
-const nameOf = (tree: TreeInput, given: string) => {
+function nameOf(tree: TreeInput, given: string) {
   const person = (tree.people as { id: string; given?: string | null }[]).find(
     (p) => p.given === given,
   )
@@ -215,6 +220,23 @@ describe('tree layout', () => {
     expect(link[0]!.segments.at(-1)!.y2).toBe(child.y)
   })
 
+  it('draws a remarried mother listed on the child without references', () => {
+    const tree = fixtures.remarried!
+    const layout = layoutTree(tree)
+    expect(layout.nodes.filter((n) => n.kind === 'ref')).toEqual([])
+    const child = layout.personNode.get(nameOf(tree, 'Danylo'))!
+    const links = layout.connectors.flatMap((c) => c.links.filter((l) => l.key === child.key))
+    expect(links).toHaveLength(1)
+  })
+
+  it('keeps hidden descendants of an aunt off the focus row', () => {
+    const tree = fixtures.aunt!
+    const layout = layoutTree(tree)
+    const raisa = nameOf(tree, 'Raisa')
+    expect(layout.nodes.some((n) => n.kind === 'pill' && n.personId === raisa)).toBe(false)
+    expect(layout.downMarked.has(raisa)).toBe(true)
+  })
+
   it('draws a person reached twice once, with a reference in the second place', () => {
     const tree = fixtures.cousins!
     const layout = layoutTree(tree)
@@ -274,6 +296,39 @@ describe('tree layout', () => {
     expect(marriageText({ marriage: null, divorce: null })).toBe('')
   })
 })
+
+/** The aunt's own family in the window too: six cousins in the focus's row, under the aunt. */
+function withAuntsFamily(tree: TreeInput): TreeInput {
+  const raisa = nameOf(tree, 'Raisa')
+  const uncle = '00000000-0000-4000-8000-00000000c050'
+  const cousins = [1, 2, 3, 4, 5, 6].map((n) => `00000000-0000-4000-8000-00000000c05${n}`)
+  return {
+    ...tree,
+    people: [
+      ...tree.people,
+      { id: uncle, generation: -1 },
+      ...cousins.map((id) => ({ id, generation: 0 })),
+    ],
+    families: [
+      ...tree.families,
+      {
+        id: 'aunts-family',
+        partner1_id: uncle,
+        partner2_id: raisa,
+        children: cousins.map((person_id, position) => ({
+          person_id,
+          position,
+          relation1: 'birth' as const,
+          relation2: 'birth' as const,
+        })),
+        marriage: null,
+        divorce: null,
+        ended: false,
+      },
+    ],
+    more_down: [],
+  }
+}
 
 /** A pedigree of six generations above the focus and a descendant tree below, `size` people. */
 function synthetic(size: number): TreeInput {

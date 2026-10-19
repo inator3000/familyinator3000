@@ -2,7 +2,7 @@
 import { nextTick, ref, watch } from 'vue'
 import { NIcon, NPopover } from 'naive-ui'
 import { ChevronDownOutline } from '@vicons/ionicons5'
-import { InteractiveRow, SearchInput } from '@inator/ui-kit'
+import { Eyebrow, InteractiveRow, SearchInput } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
@@ -78,7 +78,7 @@ function pick(id: string) {
         placeholder="Search any script"
         aria-label="Search people to focus on"
       />
-      <div class="fam-picker__heading">{{ heading }}</div>
+      <Eyebrow class="fam-picker__heading">{{ heading }}</Eyebrow>
       <div class="fam-picker__list">
         <InteractiveRow
           v-for="(item, index) in items"
@@ -115,7 +115,7 @@ function pick(id: string) {
   cursor: pointer;
 }
 .fam-picker:hover {
-  border-color: #4a4a5a;
+  border-color: var(--color-border-strong);
 }
 .fam-picker__name {
   min-width: 0;
@@ -133,10 +133,6 @@ function pick(id: string) {
 }
 .fam-picker__heading {
   margin: 10px 4px 4px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-dim);
 }
 .fam-picker__list {
   max-height: 320px;

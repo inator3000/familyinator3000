@@ -16,7 +16,6 @@ import {
   firstQueryValue,
   InlineNotice,
   LoadingState,
-  useMediaQuery,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -26,10 +25,11 @@ import FocusPicker from '../../components/FocusPicker.vue'
 import PersonPanel from '../../components/PersonPanel.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import { givenName, shortName } from '../../lib/people'
+import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
-const isMobile = useMediaQuery('(max-width: 767px)')
+const isMobile = useIsMobile()
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX = 8
@@ -77,6 +77,7 @@ const empty = computed(() => !!tree.value && !tree.value.focus_id)
 
 async function load() {
   const mine = ++generation
+  const before = selected.value
   loading.value = true
   failure.value = ''
   missingFocus.value = false
@@ -87,6 +88,8 @@ async function load() {
     const ids = new Set(answer.people.map((p) => p.id))
     if (pendingReveal && ids.has(pendingReveal)) selected.value = pendingReveal
     else if (!selected.value || !ids.has(selected.value)) selected.value = answer.focus_id
+    // The same person stays selected after a refetch (a save): their relatives changed.
+    if (selected.value === before) void loadDetail(selected.value)
     if (pendingReveal) {
       const id = pendingReveal
       pendingReveal = null
@@ -107,16 +110,20 @@ onMounted(load)
 
 // The panel's full record: relatives and the competing claims.
 let detailGeneration = 0
-watch(selected, async (id) => {
+const detailFailed = ref(false)
+async function loadDetail(id: string | null) {
   const mine = ++detailGeneration
+  detailFailed.value = false
   if (!id) return
   try {
     const person = await api.person(id)
     if (mine === detailGeneration) detail.value = person
   } catch {
-    // The panel keeps what the tree knows.
+    // The panel keeps what the tree knows and says the rest did not load.
+    if (mine === detailGeneration) detailFailed.value = true
   }
-})
+}
+watch(selected, loadDetail)
 
 function go(query: { focus?: string | null; up?: number; down?: number }) {
   void router.push({
@@ -379,7 +386,7 @@ const focusLabel = computed(() =>
   height: 100%;
   min-height: 480px;
   overflow: hidden;
-  background: var(--color-surface-0, #121215);
+  background: var(--color-surface-0);
 }
 .tree-page__state {
   display: flex;
@@ -425,7 +432,7 @@ const focusLabel = computed(() =>
   cursor: pointer;
 }
 .tree-tool--icon:hover {
-  border-color: #4a4a5a;
+  border-color: var(--color-border-strong);
 }
 .tree-tool--group {
   gap: 2px;

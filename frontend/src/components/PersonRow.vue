@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline, LockClosed } from '@vicons/ionicons5'
-import { InteractiveRow } from '@inator/ui-kit'
+import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
 
@@ -43,16 +43,35 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
     <span class="fam-row-sub fam-ellipsis fam-years">{{ line }}</span>
     <template v-if="chips" #trailing>
       <span class="fam-person-row__trail">
-        <span
+        <!-- Phones keep the glyphs; the words come back from the tablet up. -->
+        <ToneChip
           v-if="person.conflict"
-          class="fam-chip fam-chip--conflict"
-          title="Conflicting records"
+          class="fam-person-row__chip"
+          compact
+          color="var(--fam-conflict)"
         >
-          <n-icon :component="AlertCircle" />conflict
-        </span>
-        <span v-if="person.living" class="fam-chip fam-chip--living"
-          ><n-icon :component="LockClosed" />living</span
+          <template #leading><n-icon :component="AlertCircle" /></template>conflict
+        </ToneChip>
+        <ToneChip
+          v-if="person.living"
+          class="fam-person-row__chip"
+          compact
+          color="var(--fam-living)"
         >
+          <template #leading><n-icon :component="LockClosed" /></template>living
+        </ToneChip>
+        <n-icon
+          v-if="person.conflict"
+          class="fam-person-row__glyph fam-person-row__glyph--conflict"
+          :component="AlertCircle"
+          aria-label="Conflicting records"
+        />
+        <n-icon
+          v-if="person.living"
+          class="fam-person-row__glyph fam-person-row__glyph--living"
+          :component="LockClosed"
+          aria-label="Living"
+        />
         <n-icon :size="16" class="fam-person-row__chevron" :component="ChevronForwardOutline" />
       </span>
     </template>
@@ -78,8 +97,8 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
   text-overflow: ellipsis;
 }
 .fam-person-row__other {
-  flex: 0 10000 auto;
-  min-width: 0;
+  flex: 0 4 auto;
+  min-width: 5em;
   overflow: hidden;
   font-size: 12.5px;
   color: var(--color-text-dim);
@@ -94,14 +113,23 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
 .fam-person-row__chevron {
   color: var(--color-text-dim);
 }
+.fam-person-row__glyph {
+  display: none;
+  font-size: 14px;
+}
+.fam-person-row__glyph--conflict {
+  color: var(--fam-conflict);
+}
+.fam-person-row__glyph--living {
+  color: var(--fam-living);
+}
 @media (max-width: 767px) {
-  .fam-person-row__trail .fam-chip {
-    padding: 0 5px;
-    font-size: 0;
-    gap: 0;
+  .fam-person-row__other,
+  .fam-person-row__chip {
+    display: none;
   }
-  .fam-person-row__trail .fam-chip :deep(.n-icon) {
-    font-size: 12px;
+  .fam-person-row__glyph {
+    display: inline-flex;
   }
 }
 </style>

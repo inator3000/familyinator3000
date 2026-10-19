@@ -14,6 +14,7 @@ import {
   ActionButton,
   DashboardHeader,
   EmptyState,
+  Eyebrow,
   InlineNotice,
   InteractiveRow,
   LoadingState,
@@ -26,7 +27,6 @@ import {
   SectionHeader,
   SoftButton,
   TimeAgo,
-  useMediaQuery,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -34,13 +34,14 @@ import type { Dashboard, PersonSummary, Tree } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
-import { givenName, lifeLine, shortName } from '../../lib/people'
+import { count, givenName, lifeLine, shortName } from '../../lib/people'
 import { familyScope } from '../../lib/treeScope'
+import { useIsMobile } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 
 const router = useRouter()
 const auth = useAuthStore()
-const isMobile = useMediaQuery('(max-width: 767px)')
+const isMobile = useIsMobile()
 
 const board = shallowRef<Dashboard | null>(null)
 const tree = shallowRef<Tree | null>(null)
@@ -92,11 +93,10 @@ const coverage = computed(() =>
 const counts = computed(() => {
   const h = home.value
   if (!h) return ''
-  const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
   return [
-    plural(h.parents, 'parent', 'parents'),
-    plural(h.partners, 'partner', 'partners'),
-    plural(h.children, 'child', 'children'),
+    count(h.parents, 'parent', 'parents'),
+    count(h.partners, 'partner', 'partners'),
+    count(h.children, 'child', 'children'),
   ].join(' · ')
 })
 const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
@@ -120,25 +120,16 @@ const research = computed(() => {
     {
       key: 'parents',
       count: r.missing_parents,
-      text: r.missing_parents === 1 ? 'person missing a parent' : 'people missing a parent',
+      text: 'missing a parent',
       to: { path: '/people', query: { missing_parents: 'true' } },
     },
     {
       key: 'conflicts',
       count: r.with_conflicts,
-      text:
-        r.with_conflicts === 1
-          ? 'person with conflicting records'
-          : 'people with conflicting records',
+      text: 'with conflicting records',
       to: { path: '/people', query: { conflicts: 'true' } },
     },
-    {
-      key: 'birth',
-      count: r.without_birth_date,
-      text:
-        r.without_birth_date === 1 ? 'person without a birth date' : 'people without a birth date',
-      to: null,
-    },
+    { key: 'birth', count: r.without_birth_date, text: 'without a birth date', to: null },
   ]
 })
 
@@ -205,7 +196,7 @@ function saved(person: PersonSummary) {
             <div class="home-person">
               <Portrait :id="home.person.id" :size="56" shape="rounded" />
               <div class="home-person__copy">
-                <div class="home-eyebrow">Home person · you</div>
+                <Eyebrow>Home person · you</Eyebrow>
                 <RouterLink
                   class="home-person__name fam-ellipsis"
                   :to="`/person/${home.person.id}`"
@@ -344,7 +335,9 @@ function saved(person: PersonSummary) {
                       :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
                     />
                   </template>
-                  <span class="fam-row-title"><b>{{ item.count }}</b> {{ item.text }}</span>
+                  <span class="fam-row-title"
+                    ><b>{{ count(item.count, 'person', 'people') }}</b> {{ item.text }}</span
+                  >
                   <template #trailing
                     ><n-icon
                       class="home-dim"
@@ -361,7 +354,9 @@ function saved(person: PersonSummary) {
                       class="home-dim"
                     />
                   </template>
-                  <span class="fam-row-title"><b>{{ item.count }}</b> {{ item.text }}</span>
+                  <span class="fam-row-title"
+                    ><b>{{ count(item.count, 'person', 'people') }}</b> {{ item.text }}</span
+                  >
                 </InteractiveRow>
               </template>
             </div>
@@ -404,12 +399,6 @@ function saved(person: PersonSummary) {
 .home-person__copy {
   flex: 1 1 auto;
   min-width: 0;
-}
-.home-eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-text-dim);
 }
 .home-person__name {
   margin-top: 2px;

@@ -24,6 +24,7 @@ import { api } from '../../api/client'
 import type { PersonSummary, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import PersonRow from '../../components/PersonRow.vue'
+import { count } from '../../lib/people'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,18 +38,23 @@ const pick = <T extends string>(
 ): T => (value && allowed.includes(value) ? (value as T) : fallback)
 
 // Filters live in the address, so Home's research links and back / forward work.
-const query = ref(firstQueryValue(route.query.q) ?? '')
-const living = ref<'' | 'true' | 'false'>(
-  pick(firstQueryValue(route.query.living), ['true', 'false'], ''),
-)
-const sex = ref<'' | Sex>(pick(firstQueryValue(route.query.sex), SEXES, ''))
-const conflicts = ref<'' | 'true'>(firstQueryValue(route.query.conflicts) === 'true' ? 'true' : '')
-const missingParents = ref<'' | 'true'>(
-  firstQueryValue(route.query.missing_parents) === 'true' ? 'true' : '',
-)
-const sort = ref<Sort>(
-  pick(firstQueryValue(route.query.sort), ['name', 'birth', 'updated'], 'name'),
-)
+const fromAddress = () => ({
+  q: firstQueryValue(route.query.q) ?? '',
+  living: pick<'' | 'true' | 'false'>(firstQueryValue(route.query.living), ['true', 'false'], ''),
+  sex: pick<'' | Sex>(firstQueryValue(route.query.sex), SEXES, ''),
+  conflicts: (firstQueryValue(route.query.conflicts) === 'true' ? 'true' : '') as '' | 'true',
+  missingParents: (firstQueryValue(route.query.missing_parents) === 'true' ? 'true' : '') as
+    | ''
+    | 'true',
+  sort: pick<Sort>(firstQueryValue(route.query.sort), ['name', 'birth', 'updated'], 'name'),
+})
+const initial = fromAddress()
+const query = ref(initial.q)
+const living = ref(initial.living)
+const sex = ref(initial.sex)
+const conflicts = ref(initial.conflicts)
+const missingParents = ref(initial.missingParents)
+const sort = ref(initial.sort)
 const filtersOpen = ref(false)
 const adding = ref(false)
 const target: AddTarget = { anchor: null, relation: null }
@@ -130,11 +136,26 @@ watch(query, () => {
   searchTimer = setTimeout(reload, 250)
 })
 watch([living, sex, conflicts, missingParents, sort], reload)
+// The address can change under the page (the menu, back / forward): follow it. Values
+// equal to the current ones change nothing, so this view's own replace does not loop.
+watch(
+  () => route.query,
+  () => {
+    const next = fromAddress()
+    if (next.q.trim() !== query.value.trim()) query.value = next.q
+    living.value = next.living
+    sex.value = next.sex
+    conflicts.value = next.conflicts
+    missingParents.value = next.missingParents
+    sort.value = next.sort
+  },
+)
 
 const subtitle = computed(() => {
   if (total.value === null || total.value === undefined) return ''
-  const count = `${total.value} ${total.value === 1 ? 'person' : 'people'}`
-  return filtered.value ? `${count} match` : count
+  return filtered.value
+    ? count(total.value, 'match', 'matches')
+    : count(total.value, 'person', 'people')
 })
 
 function added(person: PersonSummary) {

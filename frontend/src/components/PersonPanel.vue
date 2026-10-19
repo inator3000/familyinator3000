@@ -10,7 +10,7 @@ import {
   OpenOutline,
   PersonAddOutline,
 } from '@vicons/ionicons5'
-import { ActionButton, InteractiveRow, SectionHeader, SoftButton } from '@inator/ui-kit'
+import { ActionButton, InteractiveRow, SectionHeader, SoftButton, ToneChip } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import { conflictHint, conflictTexts, lifeLine, relativeLines, shortName } from '../lib/people'
 import Portrait from './Portrait.vue'
@@ -19,6 +19,8 @@ const props = defineProps<{
   person: TreePerson
   /** The full record, once loaded: relatives and the competing claims. */
   detail: Person | null
+  /** The full record could not be loaded. */
+  failed?: boolean
   mobile: boolean
   isFocus: boolean
 }>()
@@ -83,12 +85,12 @@ const otherScript = computed(() =>
     </header>
 
     <div v-if="conflicts.length || person.living" class="fam-chip-row fam-panel__chips">
-      <span v-for="text in conflicts" :key="text" class="fam-chip fam-chip--conflict">
-        <n-icon :component="AlertCircle" />{{ text }}
-      </span>
-      <span v-if="person.living" class="fam-chip fam-chip--living"
-        ><n-icon :component="LockClosed" />Living</span
-      >
+      <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
+        <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
+      </ToneChip>
+      <ToneChip v-if="person.living" compact color="var(--fam-living)">
+        <template #leading><n-icon :component="LockClosed" /></template>Living
+      </ToneChip>
     </div>
 
     <div class="fam-panel__quick">
@@ -113,7 +115,8 @@ const otherScript = computed(() =>
         class="fam-panel__section"
       />
       <div class="fam-panel__rows">
-        <p v-if="loading" class="fam-panel__note">Loading relatives…</p>
+        <p v-if="loading && failed" class="fam-panel__note">Relatives could not be loaded.</p>
+        <p v-else-if="loading" class="fam-panel__note">Loading relatives…</p>
         <p v-else-if="!relatives.length" class="fam-panel__note">No relatives recorded yet.</p>
         <InteractiveRow
           v-for="(line, index) in relatives"
@@ -167,9 +170,9 @@ const otherScript = computed(() =>
   flex-direction: column;
   width: 328px;
   padding: 16px;
-  background: var(--inator-page-card-background, var(--color-surface-1));
-  border: 1px solid var(--inator-page-card-border, var(--color-border));
-  border-radius: var(--inator-page-card-radius, 14px);
+  background: var(--inator-page-card-background);
+  border: 1px solid var(--inator-page-card-border);
+  border-radius: var(--inator-page-card-radius);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 .fam-panel--mobile {
@@ -239,7 +242,7 @@ const otherScript = computed(() =>
   font-size: 11.5px;
   color: var(--color-text-muted);
   background: transparent;
-  border: 1px dashed #46465a;
+  border: 1px dashed var(--color-border-strong);
   border-radius: 9px;
   cursor: pointer;
 }

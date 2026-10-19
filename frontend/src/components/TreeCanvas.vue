@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon } from 'naive-ui'
-import { AddOutline, AlertCircle, ArrowUpOutline, LockClosed } from '@vicons/ionicons5'
+import {
+  AddOutline,
+  AlertCircle,
+  ArrowDownOutline,
+  ArrowUpOutline,
+  LockClosed,
+} from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
 import { birthSurname, givenName, nodeYears } from '../lib/people'
 import {
@@ -390,6 +396,18 @@ const badges = computed(() =>
         )
         .map((node) => ({ node, hidden: moreUp.value.get(node.personId!)! })),
 )
+const moreDown = computed(
+  () => new Map(props.tree.more_down.map((entry) => [entry.person_id, entry.hidden])),
+)
+// Hidden descendants where a pill has no room (an ancestor's sibling): a badge on the node.
+const downBadges = computed(() =>
+  props.mode === 'mini'
+    ? []
+    : [...layout.value.downMarked].map((id) => ({
+        node: layout.value.personNode.get(id)!,
+        hidden: moreDown.value.get(id) ?? 0,
+      })),
+)
 
 // Growing the window only helps on the focus's own lines at its edge; anywhere else
 // the relatives come into view by refocusing on that person.
@@ -550,13 +568,24 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
       >
         <n-icon :component="ArrowUpOutline" />{{ badge.hidden }}
       </button>
+      <button
+        v-for="badge in downBadges"
+        :key="`down-${badge.node.key}`"
+        type="button"
+        class="fam-badge fam-badge--down"
+        :style="{ left: `${badge.node.x + badge.node.w - 6}px`, top: `${badge.node.y + badge.node.h}px` }"
+        :aria-label="`Show ${badge.hidden} more descendants of ${person(badge.node.personId)?.display_name}`"
+        @click="expandDown(badge.node)"
+      >
+        <n-icon :component="ArrowDownOutline" />{{ badge.hidden }}
+      </button>
     </div>
   </div>
 </template>
 
 <style scoped>
 .fam-tree {
-  --fam-wire: #4c4c5c;
+  --fam-wire: var(--color-border-strong);
   position: relative;
   overflow: hidden;
   width: 100%;
@@ -566,10 +595,10 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   height: 100%;
   touch-action: none;
   cursor: grab;
-  background-color: var(--color-surface-0, #121215);
+  background-color: var(--color-surface-0);
   background-image: radial-gradient(
     circle at 1px 1px,
-    rgba(255, 255, 255, 0.05) 1px,
+    color-mix(in srgb, var(--color-text-strong) 6%, transparent) 1px,
     transparent 1.5px
   );
 }
@@ -606,31 +635,31 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   padding: 0 8px 0 9px;
   font: inherit;
   text-align: left;
-  color: var(--color-text-strong, #e2e3e5);
-  background: var(--color-surface-2, #26262c);
-  border: 1px solid #3c3c48;
+  color: var(--color-text-strong);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
   border-radius: 9px;
   box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
   cursor: pointer;
 }
 .fam-node:hover {
-  border-color: #5a5a70;
+  border-color: color-mix(in srgb, var(--color-text-strong) 32%, transparent);
 }
 .fam-node:focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
 }
 .fam-node--living {
-  background: #232329;
+  background: color-mix(in srgb, var(--fam-living) 3%, var(--color-surface-2));
 }
 .fam-node--focus {
-  border-color: rgba(139, 158, 247, 0.55);
-  background: #282b3c;
+  border-color: color-mix(in srgb, var(--color-brand) 55%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 9%, var(--color-surface-2));
 }
 .fam-node--selected {
   border-color: var(--color-brand);
   box-shadow:
-    0 0 0 3px rgba(139, 158, 247, 0.32),
+    0 0 0 3px color-mix(in srgb, var(--color-brand) 32%, transparent),
     0 6px 18px rgba(0, 0, 0, 0.5);
 }
 .fam-node__text {
@@ -653,12 +682,12 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 }
 .fam-node__surname {
   font-size: 11.5px;
-  color: var(--color-text-muted, #a0a0a8);
+  color: var(--color-text-muted);
 }
 .fam-node__years {
   margin-top: 1px;
   font-size: 10px;
-  color: var(--color-text-dim, #75757f);
+  color: var(--color-text-dim);
   font-variant-numeric: tabular-nums;
 }
 .fam-node__years--glyphs {
@@ -684,7 +713,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   gap: 6px;
   border-style: dashed;
   background: transparent;
-  color: var(--color-text-muted, #a0a0a8);
+  color: var(--color-text-muted);
 }
 .fam-node__ref-mark {
   font-size: 15px;
@@ -698,7 +727,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   gap: 2px;
   padding: 4px 6px;
   background: transparent;
-  border: 1px dashed #4c4c5c;
+  border: 1px dashed var(--color-border-strong);
   box-shadow: none;
   cursor: default;
 }
@@ -712,14 +741,14 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   border-radius: 6px;
   font: inherit;
   font-size: 11.5px;
-  color: var(--color-text-muted, #a0a0a8);
+  color: var(--color-text-muted);
   background: transparent;
   cursor: pointer;
   white-space: nowrap;
 }
 .fam-node__add:hover,
 .fam-node__add:focus-visible {
-  color: var(--color-text-strong, #fff);
+  color: var(--color-text-strong);
   background: var(--color-brand-soft);
 }
 
@@ -731,15 +760,15 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   font: inherit;
   font-size: 11px;
   font-weight: 600;
-  color: var(--color-text-muted, #a0a0a8);
-  background: var(--color-surface-2, #26262c);
-  border: 1px solid #3c3c48;
+  color: var(--color-text-muted);
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   cursor: pointer;
 }
 .fam-pill:hover {
-  color: var(--color-text-strong, #fff);
-  border-color: #5a5a70;
+  color: var(--color-text-strong);
+  border-color: color-mix(in srgb, var(--color-text-strong) 32%, transparent);
 }
 .fam-badge {
   position: absolute;
@@ -752,14 +781,17 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   font: inherit;
   font-size: 10px;
   font-weight: 600;
-  color: var(--color-text-muted, #a0a0a8);
-  background: var(--color-surface-1, #1c1c21);
-  border: 1px solid #44444f;
+  color: var(--color-text-muted);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   cursor: pointer;
 }
+.fam-badge--down {
+  transform: translate(-100%, -50%);
+}
 .fam-badge:hover {
-  color: var(--color-text-strong, #fff);
+  color: var(--color-text-strong);
   border-color: var(--color-brand);
 }
 
@@ -770,16 +802,16 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   font-size: 10.5px;
   line-height: 14px;
   white-space: nowrap;
-  color: var(--color-text-muted, #a0a0a8);
-  background: var(--color-surface-1, #1c1c21);
-  border: 1px solid #3c3c48;
+  color: var(--color-text-muted);
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border-strong);
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 .fam-tree__marriage--ended {
   border-style: dashed;
-  color: var(--color-text-dim, #75757f);
+  color: var(--color-text-dim);
 }
 
 .fam-tree--compact .fam-node {

@@ -47,7 +47,7 @@ const family = (id: string, partner: ReturnType<typeof summary>) => ({
   children: [],
 })
 
-let relativeReply: () => Response
+let relativeReply: () => Response | Promise<Response>
 
 function path(input: unknown): string {
   const url = input instanceof Request ? input.url : String(input)
@@ -147,12 +147,6 @@ describe('Add a relative', () => {
     expect(button('With Hanna Shevchuk')).toBeTruthy()
     button('With Liudmyla Sydorenko').click()
     await flushPromises()
-    console.log(
-      'DEBUG',
-      [...document.body.querySelectorAll('[role=radio]')]
-        .map((b) => `${b.textContent?.trim()}=${b.getAttribute('aria-checked')}`)
-        .join(' | '),
-    )
     await type('e.g. Mykola', 'Ivan')
     await type('14 May 1921, abt. 1890', 'abt. 1958')
     button('Save').click()
@@ -193,5 +187,30 @@ describe('Add a relative', () => {
     expect(document.body.textContent).toContain("Unknown month 'Mai'")
     expect(wrapper!.emitted('saved')).toBeUndefined()
     expect(wrapper!.emitted('update:show')).toBeUndefined()
+  })
+
+  it('sends one request when the form is submitted twice while saving', async () => {
+    let answer: (response: Response) => void = () => {}
+    relativeReply = () => new Promise<Response>((resolve) => (answer = resolve))
+    await open()
+    await type('e.g. Mykola', 'Ivan')
+    const form = document.body.querySelector('form')!
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    button('Save').click()
+    await flushPromises()
+    answer(
+      Response.json(
+        {
+          person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
+          family: {},
+        },
+        { status: 201 },
+      ),
+    )
+    await flushPromises()
+
+    expect(sent()).toHaveLength(1)
+    expect(wrapper!.emitted('saved')).toHaveLength(1)
   })
 })

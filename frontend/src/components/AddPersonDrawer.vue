@@ -7,11 +7,14 @@ import {
   FormStack,
   InlineNotice,
   InteractiveRow,
+  ModalFooter,
   ResponsiveDrawer,
   SearchInput,
   SegmentedPicker,
   SoftButton,
   ToggleField,
+  useAsyncAction,
+  useRequestGate,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
@@ -56,7 +59,6 @@ const families = ref<PartnerFamily[]>([])
 const query = ref('')
 const results = ref<PersonSummary[]>([])
 const picked = ref<PersonSummary | null>(null)
-const saving = ref(false)
 const failure = ref('')
 const errors = ref<Record<string, string>>({})
 const touched = ref(false)
@@ -129,17 +131,27 @@ function reset() {
   touched.value = false
 }
 
+// A reopened sheet or a newer search wins over answers still on their way.
+const contextGate = useRequestGate({ abortable: true, invalidateOn: show })
+const searchGate = useRequestGate({ abortable: true, invalidateOn: show })
+
 async function loadContext() {
+  const request = contextGate.start()
   try {
-    const [home, any] = await Promise.all([api.homePerson(), api.people({ limit: 1 })])
+    const [home, any] = await Promise.all([
+      api.homePerson({ signal: request.signal }),
+      api.people({ limit: 1 }, { signal: request.signal }),
+    ])
+    if (!request.isCurrent()) return
     offerMe.value = !home.person
     thisIsMe.value = !home.person && any.total === 0
   } catch {
     // Without the answer the toggle stays hidden; adding still works.
   }
-  if (anchor.value) {
+  if (anchor.value && request.isCurrent()) {
     try {
-      const person = await api.person(anchor.value.id)
+      const person = await api.person(anchor.value.id, { signal: request.signal })
+      if (!request.isCurrent()) return
       families.value = person.relatives.families
       if (families.value.length) familyId.value = families.value[0]!.family_id
     } catch {
@@ -162,11 +174,13 @@ watch(query, (text) => {
     return
   }
   searchTimer = setTimeout(async () => {
+    const request = searchGate.start()
     try {
-      const page = await api.people({ q: text.trim(), limit: 8 })
-      results.value = page.items.filter((item) => item.id !== anchor.value?.id)
+      const page = await api.people({ q: text.trim(), limit: 8 }, { signal: request.signal })
+      if (request.isCurrent())
+        results.value = page.items.filter((item) => item.id !== anchor.value?.id)
     } catch {
-      results.value = []
+      if (request.isCurrent()) results.value = []
     }
   }, 200)
 })
@@ -193,7 +207,10 @@ function personInput(): PersonInput {
   }
 }
 
-async function save() {
+// One save at a time: Enter and the button share the request in flight.
+const { pending: saving, run: save } = useAsyncAction(submit)
+
+async function submit() {
   touched.value = true
   failure.value = ''
   errors.value = {}
@@ -202,7 +219,6 @@ async function save() {
     failure.value = 'Choose who to link.'
     return
   }
-  saving.value = true
   try {
     let saved: PersonSummary
     if (anchor.value) {
@@ -234,8 +250,6 @@ async function save() {
       errorAt(found, 'names') ||
       errorAt(found, 'family_id')
     if (!placed) failure.value = requestFailureMessage(error, 'The person could not be saved')
-  } finally {
-    saving.value = false
   }
 }
 </script>
@@ -375,10 +389,10 @@ async function save() {
       <button type="submit" hidden />
     </form>
     <template #footer>
-      <div class="fam-add__footer">
-        <SoftButton size="medium" @click="show = false">Cancel</SoftButton>
+      <ModalFooter>
+        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
         <ActionButton :loading="saving" @click="save">Save</ActionButton>
-      </div>
+      </ModalFooter>
     </template>
   </ResponsiveDrawer>
 </template>
@@ -402,13 +416,5 @@ async function save() {
   margin: 6px 0 0;
   font-size: 12.5px;
   color: var(--color-text-muted);
-}
-.fam-add__footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-.fam-add__footer > :last-child {
-  min-width: 120px;
 }
 </style>

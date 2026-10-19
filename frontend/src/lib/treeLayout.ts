@@ -146,6 +146,8 @@ export interface TreeLayout {
   bounds: { minX: number; minY: number; maxX: number; maxY: number }
   /** The drawn node of each person. */
   personNode: Map<string, PlacedNode>
+  /** People with hidden descendants and no "+N" pill: their node carries a badge. */
+  downMarked: Set<string>
   options: TreeLayoutOptions
 }
 
@@ -208,8 +210,14 @@ function offsetRightOf(left: Shape, right: Shape, gap: number): number | null {
   return best
 }
 
-/** Positions that keep the order and the gaps and stay as close as possible to `desired` (least squares). */
-function placeInOrder(shapes: Shape[], desired: number[], gap: number): number[] {
+/** Positions that keep the order and the gaps and stay as close as possible to `desired`
+ * (least squares), then inside the optional per-shape bounds. */
+function placeInOrder(
+  shapes: Shape[],
+  desired: number[],
+  gap: number,
+  bounds: { lo?: number; hi?: number }[] = [],
+): number[] {
   const separation: number[] = []
   const acc = new Shape()
   let previous = 0
@@ -242,6 +250,17 @@ function placeInOrder(shapes: Shape[], desired: number[], gap: number): number[]
   const result: number[] = []
   for (const pool of pools) {
     for (let k = 0; k < pool.count; k++) result.push(pool.sum / pool.count + prefix[result.length]!)
+  }
+  // Bounded shapes move outward; their neighbours follow so the order and gaps hold.
+  for (let i = result.length - 1; i >= 0; i--) {
+    let t = Math.min(result[i]!, bounds[i]?.hi ?? Number.POSITIVE_INFINITY)
+    if (i < result.length - 1) t = Math.min(t, result[i + 1]! - separation[i]!)
+    result[i] = t
+  }
+  for (let i = 0; i < result.length; i++) {
+    let t = Math.max(result[i]!, bounds[i]?.lo ?? Number.NEGATIVE_INFINITY)
+    if (i > 0) t = Math.max(t, result[i - 1]! + separation[i - 1]!)
+    result[i] = t
   }
   return result
 }
@@ -330,7 +349,7 @@ class Layout {
   readonly meta = new Map<string, NodeMeta>()
   readonly draws = new Map<string, FamilyDraw>()
   readonly line = new Map<string, 'up' | 'down' | 'side'>()
-  private readonly pilled = new Set<string>()
+  readonly pilled = new Set<string>()
   private readonly upCache = new Map<string, Chain>()
   private seq = 0
 
@@ -618,6 +637,7 @@ class Layout {
     family: TreeInputFamily,
     row: number,
     line: 'down' | 'side',
+    pills = true,
   ): { shape: Shape; key: string } | null {
     const draw = this.draws.get(family.id)!
     if (this.primary.get(childId) !== family.id) {
@@ -632,7 +652,7 @@ class Layout {
       return { shape, key: claimed.key }
     }
     return {
-      shape: this.downShape(this.downChain(childId, claimed.key, row, line), line),
+      shape: this.downShape(this.downChain(childId, claimed.key, row, line), line, pills),
       key: claimed.key,
     }
   }
@@ -651,8 +671,10 @@ class Layout {
     return { shape, key }
   }
 
-  /** A block and its descendants: each family's children centred under its stem. */
-  downShape(chain: Chain, line: 'down' | 'side'): Shape {
+  /** A block and its descendants: each family's children centred under its stem. Without
+   * `pills` hidden descendants are left to a badge on the node (`downMarked`): a subtree
+   * hanging from an ancestor's sibling is not packed against the rows below it. */
+  downShape(chain: Chain, line: 'down' | 'side', pills = true): Shape {
     const shape = this.chainShape(chain)
     const groups: Shape[] = []
     const desired: number[] = []
@@ -661,9 +683,9 @@ class Layout {
       const family = this.families.get(join.familyId)!
       const units = [...family.children]
         .sort((a, b) => a.position - b.position)
-        .map((child) => this.childUnit(child.person_id, family, chain.row + 1, line))
+        .map((child) => this.childUnit(child.person_id, family, chain.row + 1, line, pills))
         .filter((unit): unit is { shape: Shape; key: string } => unit !== null)
-      if (!units.length) {
+      if (!units.length && pills) {
         // One pill per couple, counting the partner with more hidden descendants.
         const partners = [join.left, join.right]
           .filter((key): key is string => !!key?.startsWith('p:'))
@@ -693,6 +715,7 @@ class Layout {
     for (const key of chain.slots) {
       const id = this.meta.get(key)!.personId
       if (
+        !pills ||
         !id ||
         this.meta.get(key)!.kind !== 'person' ||
         !this.moreDown.has(id) ||
@@ -759,7 +782,7 @@ class Layout {
     for (const i of [...leftOrder, ...rightOrder]) {
       const entry = plan[i]!
       for (const spec of entry.specs) {
-        if (!spec.family || this.upCache.has(spec.family.id)) continue
+        if (!spec.family || this.owned.has(spec.family.id)) continue
         const up = this.upChain(spec.family, entry.id, chain.row - 1, sides[i]!)
         this.upCache.set(spec.family.id, up)
         this.claimLines(up)
@@ -769,12 +792,12 @@ class Layout {
 
   /** Parents' frames above every person of `chain` who has them, and the siblings those
    * families bring into the chain's row, packed beside `core`. */
-  attachUp(core: Shape, chain: Chain) {
+  attachUp(core: Shape, chain: Chain, top = true) {
     const { plan, sides, leftOrder, rightOrder } = this.upPlan(chain)
     if (!plan.length) return
     type Extra = { shape: Shape; key: string; join: Join }
     type Group = { side: 'left' | 'right'; units: Extra[]; packed: Shape; offsets: number[] }
-    const frames = new Map<number, { shape: Shape; desired: number }[]>()
+    const frames = new Map<number, { shape: Shape; desired: number; side: Side }[]>()
     const groups: Group[] = []
     // The core with every sibling group at its nearest place, to centre the frames on.
     const scratch = new Shape()
@@ -783,7 +806,7 @@ class Layout {
     for (const i of [...leftOrder, ...rightOrder]) {
       const entry = plan[i]!
       const side = sides[i]!
-      const list: { shape: Shape; desired: number }[] = []
+      const list: { shape: Shape; desired: number; side: Side }[] = []
       for (const spec of entry.specs) {
         if (!spec.family) {
           const g = this.ghost(entry.id, null, this.missing.get(entry.id)!.missing)
@@ -792,10 +815,16 @@ class Layout {
           ghostChain.joins.push({ familyId, left: g, right: null })
           this.draw(familyId, [g]).children.push(entry.key)
           const shape = this.chainShape(ghostChain)
-          list.push({ shape, desired: this.centreOf(core, entry.key) - this.centreOf(shape, g) })
+          list.push({
+            shape,
+            desired: this.centreOf(core, entry.key) - this.centreOf(shape, g),
+            side,
+          })
           continue
         }
         const family = spec.family
+        // Another frame drew this family already (a parent's second marriage).
+        if (this.owned.has(family.id) && !this.upCache.has(family.id)) continue
         const up = this.upCache.get(family.id) ?? this.upChain(family, entry.id, row - 1, side)
         this.upCache.delete(family.id)
         const frame = this.chainShape(up)
@@ -815,7 +844,7 @@ class Layout {
               if (!spec.dashed) draw.children.push(entry.key)
               return
             }
-            const unit = this.childUnit(child.person_id, fam, row, 'side')
+            const unit = this.childUnit(child.person_id, fam, row, 'side', top)
             if (!unit) return
             // An adoptive or step family's own children stay on its side, outside the primary one.
             const goesLeft =
@@ -848,19 +877,37 @@ class Layout {
           })
         }
         if (!drops.length) drops.push(this.centreOf(core, entry.key))
-        this.attachUp(frame, up)
+        this.attachUp(frame, up, false)
         const main = up.joins.find((j) => j.familyId === family.id)!
         const middle = (Math.min(...drops) + Math.max(...drops)) / 2
-        list.push({ shape: frame, desired: middle - this.stemX(frame, main) })
+        list.push({ shape: frame, desired: middle - this.stemX(frame, main), side })
       }
       // Secondary families sit outside the primary one.
       frames.set(i, side === 'left' ? list.reverse() : list)
     }
     const ordered = plan.flatMap((_, i) => frames.get(i) ?? [])
+    // A frame reaching into the core's rows (an ancestor's sibling with a family of their
+    // own in the window) stays clear of it, on its member's side.
+    const coreRows = core.contour()
+    const bounds = ordered.map((frame) => {
+      let lo: number | undefined
+      let hi: number | undefined
+      for (const [frameRow, [l, r]] of frame.shape.contour()) {
+        const span = coreRows.get(frameRow)
+        if (!span) continue
+        lo = Math.max(lo ?? Number.NEGATIVE_INFINITY, span[1] + this.o.unitGap - l)
+        hi = Math.min(hi ?? Number.POSITIVE_INFINITY, span[0] - this.o.unitGap - r)
+      }
+      if (lo === undefined || hi === undefined) return {}
+      if (frame.side === 'left') return { hi }
+      if (frame.side === 'right') return { lo }
+      return frame.desired - hi < lo - frame.desired ? { hi } : { lo }
+    })
     const positions = placeInOrder(
       ordered.map((f) => f.shape),
       ordered.map((f) => f.desired),
       this.o.unitGap,
+      bounds,
     )
     ordered.forEach((frame, k) => core.absorb(frame.shape, positions[k]!))
     // Siblings beside the core, as far out as their own parents' stems ask for.
@@ -921,6 +968,7 @@ function emptyLayout(options: TreeLayoutOptions): TreeLayout {
     labels: [],
     bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     personNode: new Map(),
+    downMarked: new Set(),
     options,
   }
 }
@@ -1127,5 +1175,18 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     minX = Math.min(minX, label.x - half)
     maxX = Math.max(maxX, label.x + half)
   }
-  return { nodes, connectors, labels, bounds: { minX, minY, maxX, maxY }, personNode, options: o }
+  const downMarked = new Set(
+    tree.more_down
+      .map((entry) => entry.person_id)
+      .filter((id) => personNode.has(id) && !layout.pilled.has(id)),
+  )
+  return {
+    nodes,
+    connectors,
+    labels,
+    bounds: { minX, minY, maxX, maxY },
+    personNode,
+    downMarked,
+    options: o,
+  }
 }

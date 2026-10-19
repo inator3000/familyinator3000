@@ -16,15 +16,18 @@ import {
   ActionButton,
   ActionMenu,
   EmptyState,
+  Eyebrow,
   InlineNotice,
   InteractiveRow,
   LoadingState,
   ModalCard,
+  ModalFooter,
   PageCard,
   PageShell,
   SectionHeader,
   SoftButton,
-  useMediaQuery,
+  ToneChip,
+  useAsyncAction,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -40,6 +43,7 @@ import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawe
 import Portrait from '../../components/Portrait.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import {
+  count,
   childLabel,
   claimsOf,
   conflictTexts,
@@ -53,10 +57,11 @@ import {
   vitalText,
 } from '../../lib/people'
 import { familyScope } from '../../lib/treeScope'
+import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
-const isMobile = useMediaQuery('(max-width: 767px)')
+const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const person = shallowRef<Person | null>(null)
@@ -68,7 +73,6 @@ const notFound = ref(false)
 const adding = ref(false)
 const target = ref<AddTarget>({ anchor: null, relation: null })
 const confirming = ref(false)
-const deleting = ref(false)
 const deleteFailure = ref('')
 const homeBusy = ref(false)
 let generation = 0
@@ -99,10 +103,6 @@ async function load() {
 watch(id, load, { immediate: true })
 
 const p = computed(() => person.value)
-const pronoun = computed(() => {
-  const sex = p.value?.sex
-  return sex === 'male' ? 'him' : sex === 'female' ? 'her' : 'them'
-})
 const conflicts = computed(() => (p.value ? conflictTexts(p.value) : []))
 const ageChip = computed(() => {
   if (!p.value) return ''
@@ -136,21 +136,17 @@ const missingParents = computed(() => {
 const familySummary = computed(() => {
   if (!p.value) return ''
   const r = p.value.relatives
-  const parts: string[] = []
-  const parentCount = r.parents.reduce((n, family) => n + family.parents.length, 0)
-  if (parentCount) parts.push(parentCount === 1 ? 'one parent' : 'parents')
-  else parts.push('parents unknown')
+  const parents = r.parents.reduce((n, family) => n + family.parents.length, 0)
   const partners = r.families.filter((family) => family.partner).length
-  if (partners) parts.push(partners === 1 ? 'partner' : `${partners} partners`)
   const children = r.families.reduce((n, family) => n + family.children.length, 0)
-  if (children) parts.push(children === 1 ? 'one child' : `${children} children`)
   const halves = r.siblings.filter((s) => s.kind === 'half').length
   const siblings = r.siblings.length - halves
-  if (siblings) parts.push(siblings === 1 ? 'a sibling' : `${siblings} siblings`)
-  if (halves) parts.push(halves === 1 ? 'a half-sibling' : `${halves} half-siblings`)
-  return parts
-    .map((part, i) => (i ? part : part.charAt(0).toUpperCase() + part.slice(1)))
-    .join(' · ')
+  const parts = [parents ? count(parents, 'parent', 'parents') : 'parents unknown']
+  if (partners) parts.push(count(partners, 'partner', 'partners'))
+  if (children) parts.push(count(children, 'child', 'children'))
+  if (siblings) parts.push(count(siblings, 'sibling', 'siblings'))
+  if (halves) parts.push(count(halves, 'half-sibling', 'half-siblings'))
+  return parts.join(' · ')
 })
 
 // -- events -------------------------------------------------------------------
@@ -234,22 +230,18 @@ const deleteText = computed(() => {
         .every((x) => x.person_id === record.id),
   ).length
   const links = record.relatives.parents.length + record.relatives.families.length
-  const parts = []
-  parts.push(
-    `${own} ${own === 1 ? 'event' : 'events'} only ${pronoun.value === 'them' ? 'they' : pronoun.value === 'him' ? 'he' : 'she'} took part in`,
-  )
-  parts.push(
-    `${pronoun.value === 'them' ? 'their' : pronoun.value === 'him' ? 'his' : 'her'} names`,
-  )
-  if (links)
-    parts.push(
-      `${pronoun.value === 'them' ? 'their' : pronoun.value === 'him' ? 'his' : 'her'} place in ${links} ${links === 1 ? 'family' : 'families'}`,
-    )
-  return `${parts.join(', ')} go with ${pronoun.value}. Relatives stay in the tree; a family left with nobody in it goes too.`
+  const [they, their, them] =
+    record.sex === 'male'
+      ? ['he', 'his', 'him']
+      : record.sex === 'female'
+        ? ['she', 'her', 'her']
+        : ['they', 'their', 'them']
+  const parts = [`${count(own, 'event', 'events')} only ${they} took part in`, `${their} names`]
+  if (links) parts.push(`${their} place in ${count(links, 'family', 'families')}`)
+  return `${parts.join(', ')} go with ${them}. Relatives stay in the tree; a family left with nobody in it goes too.`
 })
-async function remove() {
+const { pending: deleting, run: remove } = useAsyncAction(async () => {
   if (!p.value) return
-  deleting.value = true
   deleteFailure.value = ''
   try {
     await api.deletePerson(p.value.id)
@@ -257,10 +249,8 @@ async function remove() {
     void router.push('/people')
   } catch (error) {
     deleteFailure.value = requestFailureMessage(error, 'The person could not be deleted')
-  } finally {
-    deleting.value = false
   }
-}
+})
 const menu = [{ label: 'Delete person', key: 'delete' }]
 function onMenu(key: string | number) {
   if (key === 'delete') confirming.value = true
@@ -295,11 +285,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <div class="person-head__row">
           <Portrait :id="p.id" :size="isMobile ? 72 : 96" shape="rounded" />
           <div class="person-head__copy">
-            <div class="person-head__eyebrow">
+            <Eyebrow>
               Person<template v-if="p.birth_surname !== 'unknown'">
                 · {{ p.birth_surname }} family</template
               >
-            </div>
+            </Eyebrow>
             <h1 class="person-head__name">
               {{ p.display_name
               }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span>
@@ -310,26 +300,31 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             <div class="person-head__life">
               <div v-if="p.birth">
                 b. {{ vitalText(p.birth) }}
-                <span v-for="year in birthAlso" :key="String(year)" class="person-head__or"
-                  >or {{ year }}</span
+                <ToneChip
+                  v-for="year in birthAlso"
+                  :key="String(year)"
+                  class="person-head__or"
+                  compact
+                  color="var(--fam-conflict)"
+                  >or {{ year }}</ToneChip
                 >
               </div>
               <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
               <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
             </div>
             <div class="fam-chip-row person-head__chips">
-              <span v-if="homeId === p.id" class="fam-chip fam-chip--brand">
-                <n-icon :component="HomeOutline" />Home person
-              </span>
-              <span v-if="p.living" class="fam-chip fam-chip--living"
-                ><n-icon :component="LockClosed" />Living</span
-              >
-              <span v-for="text in conflicts" :key="text" class="fam-chip fam-chip--conflict">
-                <n-icon :component="AlertCircle" />{{ text }}
-              </span>
-              <span v-if="p.approx" class="fam-chip">Dates approximate</span>
-              <span v-if="ageChip" class="fam-chip">{{ ageChip }}</span>
-              <span v-if="p.occupation" class="fam-chip">{{ p.occupation }}</span>
+              <ToneChip v-if="homeId === p.id" compact tone="brand">
+                <template #leading><n-icon :component="HomeOutline" /></template>Home person
+              </ToneChip>
+              <ToneChip v-if="p.living" compact color="var(--fam-living)">
+                <template #leading><n-icon :component="LockClosed" /></template>Living
+              </ToneChip>
+              <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
+                <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
+              </ToneChip>
+              <ToneChip v-if="p.approx" compact>Dates approximate</ToneChip>
+              <ToneChip v-if="ageChip" compact>{{ ageChip }}</ToneChip>
+              <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
             </div>
           </div>
           <div class="person-head__actions">
@@ -391,12 +386,18 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <div v-if="item.event.description" class="timeline__text">{{
                     item.event.description
                   }}</div>
-                  <div v-for="claim in item.also" :key="claim.id" class="timeline__also">
-                    <n-icon :component="AlertCircle" size="13" />
-                    also recorded: <b>{{ claim.date?.display ?? 'no date' }}</b>
-                    <template v-if="claim.place_text">, {{ claim.place_text }}</template>
-                    <template v-if="claim.note"> · {{ claim.note }}</template>
-                  </div>
+                  <ToneChip
+                    v-for="claim in item.also"
+                    :key="claim.id"
+                    class="timeline__also"
+                    compact
+                    color="var(--fam-conflict)"
+                  >
+                    <template #leading><n-icon :component="AlertCircle" /></template>
+                    also recorded: {{ claim.date?.display ?? 'no date'
+                    }}<template v-if="claim.place_text">, {{ claim.place_text }}</template
+                    ><template v-if="claim.note"> · {{ claim.note }}</template>
+                  </ToneChip>
                 </div>
               </li>
             </ol>
@@ -468,7 +469,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     ><n-icon class="person-lock" :component="LockClosed" /></template
                   >
                 </InteractiveRow>
-                <div v-else-if="family.children.length" class="person-rel__group">Children</div>
+                <Eyebrow v-else-if="family.children.length" class="person-rel__group"
+                  >Children</Eyebrow
+                >
                 <InteractiveRow
                   v-for="child in family.children"
                   :key="`${family.family_id}-${child.person.id}`"
@@ -526,12 +529,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       <p class="person-confirm">{{ deleteText }}</p>
       <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
       <template #footer>
-        <div class="person-confirm__foot">
-          <SoftButton size="medium" @click="confirming = false">Cancel</SoftButton>
-          <SoftButton size="medium" tone="danger" :loading="deleting" @click="remove">
+        <ModalFooter>
+          <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
+          <SoftButton tone="danger" :loading="deleting" @click="remove">
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
-        </div>
+        </ModalFooter>
       </template>
     </ModalCard>
   </PageShell>
@@ -546,12 +549,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-head__copy {
   flex: 1 1 auto;
   min-width: 0;
-}
-.person-head__eyebrow {
-  font-size: 11px;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: var(--color-text-dim);
 }
 .person-head__name {
   margin: 3px 0 0;
@@ -582,16 +579,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   line-height: 1.5;
 }
 .person-head__or {
-  display: inline-flex;
-  margin: 0 2px 0 6px;
-  padding: 0 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  line-height: 18px;
-  color: var(--fam-conflict);
-  background: var(--fam-conflict-soft);
-  border: 1px solid var(--fam-conflict-ring);
-  border-radius: 5px;
+  margin-left: 6px;
   vertical-align: 1px;
 }
 .person-head__chips {
@@ -632,10 +620,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 .person-rel__group {
   margin: 8px 6px 2px;
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--color-text-dim);
 }
 .person-lock {
   color: var(--fam-living);
@@ -656,7 +640,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   font-size: 12.5px;
   color: var(--color-text-muted);
   background: transparent;
-  border: 1px dashed #46465a;
+  border: 1px dashed var(--color-border-strong);
   border-radius: 9px;
   cursor: pointer;
 }
@@ -670,11 +654,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin: 0 0 12px;
   font-size: 13.5px;
   line-height: 1.5;
-}
-.person-confirm__foot {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
 }
 
 .timeline {
@@ -757,21 +736,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   color: var(--color-text-muted);
 }
 .timeline__also {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-  width: fit-content;
   margin-top: 6px;
-  padding: 2px 8px;
-  font-size: 12px;
-  color: #e8c7bb;
-  background: var(--fam-conflict-soft);
-  border: 1px solid var(--fam-conflict-ring);
-  border-radius: 6px;
-}
-.timeline__also b {
-  color: var(--fam-conflict);
 }
 
 @media (max-width: 767px) {
