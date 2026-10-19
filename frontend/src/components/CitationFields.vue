@@ -2,8 +2,8 @@
 import { computed } from 'vue'
 import { NInput } from 'naive-ui'
 import { FormField, FormSelect, type FormSelectValue } from '@inator/ui-kit'
-import { type CitationDraft, sourceProblems } from '../lib/citations'
-import { CITATION_QUALITIES, type CitationQuality } from '../lib/sources'
+import type { CitationDraft } from '../lib/citations'
+import { CITATION_QUALITIES, type CitationQuality, problemsUnder } from '../lib/sources'
 import SourceFields from './SourceFields.vue'
 
 /**
@@ -34,13 +34,13 @@ function setQuality(value: FormSelectValue) {
   draft.value.quality = value === NOT_ASSESSED ? null : (value as CitationQuality)
 }
 
-const ownSource = computed(() => sourceProblems(props.problems))
+const ownSource = computed(() => problemsUnder(props.problems ?? {}, 'source'))
 const at = (path: string) => props.problems?.[path] ?? ''
 </script>
 
 <template>
   <div v-if="draft.source.mode === 'new'" class="fam-cite-fields__source">
-    <SourceFields v-model="draft.source.draft" compact :problems="ownSource" />
+    <SourceFields v-model="draft.source.draft" compact :problems="ownSource" :disabled="disabled" />
   </div>
   <div class="fam-cite-fields__grid">
     <FormField label="Page" optional :error="at('page')">

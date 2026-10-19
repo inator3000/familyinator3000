@@ -629,7 +629,8 @@ const deleteText = computed(() => {
                     :component="
                       evidenceOpen.has(child.person.id) ? ChevronDownOutline : ChevronForwardOutline
                     "
-                /></template>
+                  /></template
+                >
                 Evidence{{ child.citations.length ? ` · ${child.citations.length}` : '' }}
               </SoftButton>
               <div

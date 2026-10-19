@@ -5,6 +5,7 @@ import {
   type CitationQuality,
   emptySourceDraft,
   qualityLabel,
+  repositoryShort,
   type SourceDraft,
   sourceCreatePayload,
 } from './sources'
@@ -98,13 +99,9 @@ export function citationSummary(draft: CitationDraft): {
   return { label: 'New', title: source.draft.title.trim() || 'New source', meta }
 }
 
-/** Where a source is kept, in a results row: call number · archive. */
-export function sourceWhere(source: {
-  call_number: string | null
-  repository: { name: string; short_name: string | null } | null
-}): string {
-  const archive = source.repository ? source.repository.short_name || source.repository.name : ''
-  return [source.call_number, archive].filter(Boolean).join(' · ')
+/** Where a source is kept, in a results row: call number · repository. */
+export function sourceWhere(source: Pick<SourceRef, 'call_number' | 'repository'>): string {
+  return [source.call_number, repositoryShort(source.repository)].filter(Boolean).join(' · ')
 }
 
 // -- problems --------------------------------------------------------------------
@@ -183,21 +180,10 @@ export function draftProblems(drafts: readonly CitationDraft[]): CitationProblem
     const own: Record<string, string> = {}
     if (!source.title.trim()) own['source.title'] = 'Give the source a title'
     if (source.repository.mode === 'new' && !source.repository.name.trim())
-      own['source.repository.name'] = 'Name the archive'
+      own['source.repository.name'] = 'Name the repository'
     if (Object.keys(own).length) placed[draft.key] = own
   }
   return placed
-}
-
-/** The problems of one draft under `source.`, as `SourceFields` takes them. */
-export function sourceProblems(
-  problems: Record<string, string> | undefined,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.entries(problems ?? {})
-      .filter(([path]) => path.startsWith('source.'))
-      .map(([path, message]) => [path.slice('source.'.length), message]),
-  )
 }
 
 /** Both sets of messages, the first one's winning on the same field. */
