@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from uuid import UUID
 
 from inator_backend_kit import workspace_owned_row_or_error
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
@@ -28,6 +28,7 @@ from db.models import (
     PersonName,
     Repository,
     Source,
+    SourceCounter,
     utc_now,
 )
 
@@ -100,10 +101,12 @@ async def insert_repository(db: AsyncSession, workspace_id: UUID, payload: Repos
 async def _next_number(db: AsyncSession, workspace_id: UUID) -> int:
     """The next "S" number; callers hold the archive lock."""
 
-    highest = (
-        await db.execute(select(func.max(Source.number)).where(Source.workspace_id == workspace_id))
-    ).scalar_one()
-    return (highest or 0) + 1
+    counter = await db.get(SourceCounter, workspace_id)
+    if counter is None:
+        counter = SourceCounter(workspace_id=workspace_id, last_number=0)
+        db.add(counter)
+    counter.last_number += 1
+    return counter.last_number
 
 
 async def apply_source(

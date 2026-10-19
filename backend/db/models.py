@@ -460,6 +460,18 @@ class Source(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, 
     updated_at: Mapped[datetime] = _updated_at()
 
 
+class SourceCounter(Base):
+    """The last "S" number a workspace handed out, so a deleted source's
+    number is never given to another."""
+
+    __tablename__ = "source_counters"
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    last_number: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 class Citation(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
     """A source cited for one fact (GEDCOM SOUR @S@ with PAGE, QUAY, DATA TEXT).
 

@@ -81,15 +81,12 @@ async def citation_people(
                 principals[event_id].extend(graph.families[family_id].partners)
     owners: dict[UUID, UUID] = {}
     if name_ids:
-        owners = dict(
-            (
-                await db.execute(
-                    select(PersonName.id, PersonName.person_id).where(
-                        PersonName.workspace_id == workspace_id, PersonName.id.in_(name_ids)
-                    )
-                )
-            ).tuples()
+        rows = await db.execute(
+            select(PersonName.id, PersonName.person_id).where(
+                PersonName.workspace_id == workspace_id, PersonName.id.in_(name_ids)
+            )
         )
+        owners = {name_id: person_id for name_id, person_id in rows}
     found: dict[UUID, list[UUID]] = {}
     for citation in citations:
         kind = target_kind(citation)
@@ -118,7 +115,7 @@ async def _source_counts(db: AsyncSession, workspace_id: UUID) -> dict[UUID, int
         .where(Source.workspace_id == workspace_id, Source.repository_id.is_not(None))
         .group_by(Source.repository_id)
     )
-    return dict(rows.tuples())  # type: ignore[arg-type]
+    return {repository_id: count for repository_id, count in rows}
 
 
 def repository_out(repository: Repository, sources: int) -> dict:
@@ -292,6 +289,9 @@ async def source_page(db: AsyncSession, workspace_id: UUID, source_id: UUID) -> 
         db,
         workspace_id,
         person_ids=direct,
+        family_ids={
+            r.citation.family_id for r in cited.rows if r.citation.family_id in rows.graph.families
+        },
         event_ids={r.citation.event_id for r in cited.rows if r.citation.event_id},
         rows=rows,
     )

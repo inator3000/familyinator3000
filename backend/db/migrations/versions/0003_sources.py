@@ -28,6 +28,13 @@ def upgrade() -> None:
         "uq_person_names_id_workspace", "person_names", ["id", "workspace_id"]
     )
     op.create_table(
+        "source_counters",
+        sa.Column("workspace_id", sa.Uuid(), nullable=False),
+        sa.Column("last_number", sa.Integer(), server_default="0", nullable=False),
+        sa.ForeignKeyConstraint(["workspace_id"], ["workspaces.id"], ondelete="CASCADE"),
+        sa.PrimaryKeyConstraint("workspace_id"),
+    )
+    op.create_table(
         "repositories",
         sa.Column("name", sa.String(length=300), nullable=False),
         sa.Column("short_name", sa.String(length=50), nullable=True),
@@ -256,5 +263,6 @@ def downgrade() -> None:
     op.drop_table("sources")
     op.drop_index(op.f("ix_repositories_workspace_id"), table_name="repositories")
     op.drop_table("repositories")
+    op.drop_table("source_counters")
     op.drop_constraint("uq_person_names_id_workspace", "person_names", type_="unique")
     # ### end Alembic commands ###
