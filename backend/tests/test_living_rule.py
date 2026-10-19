@@ -123,6 +123,28 @@ def test_the_strongest_descendant_is_named():
     )
 
 
+def test_an_exact_tie_names_the_nearer_generation():
+    # 31 Dec 1925 for a child and 31 Dec 1940 for a grandchild bound the same day.
+    found = evidence(
+        descendants=[descendant("1940", 2, "grandchild"), descendant("1925", 1, "child")]
+    )
+    assert (found.relative, found.generations) == ("child", 1)
+    line = oldest_line(
+        None, [descendant("1990", 2, "grandchild"), descendant("1975", 1, "child")], TODAY
+    )
+    assert (line.ref, line.generations) == ("child", 1)
+
+
+def test_oldest_line_compares_by_the_day():
+    # The same year count (2026 − 1931 + 15 = 2026 − 1946 + 30), but the child's
+    # 1 Jan 1931, 15 years back, is 1 Jan 1916; the grandchild's 31 Dec 1946,
+    # 30 years back, is 31 Dec 1916.
+    line = oldest_line(
+        None, [descendant("1946", 2, "grandchild"), descendant("1 JAN 1931", 1, "child")], TODAY
+    )
+    assert (line.ref, line.latest) == ("child", date(1931, 1, 1))
+
+
 def test_death_and_burial_win_over_any_birth():
     death = EventFact("death", dates.parse("2020"), preferred=True)
     found = evidence([born("1990"), death])

@@ -330,6 +330,7 @@ describe('Add a relative', () => {
         person: { id: MYKOLA, display_name: 'Mykola Kovalenko' },
         year: 1921,
         date: '1921',
+        latest: '1921-12-31',
         generations: 0,
       },
     }

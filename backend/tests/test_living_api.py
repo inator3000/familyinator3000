@@ -102,6 +102,7 @@ async def test_chains_of_dateless_ancestors(api_database):
         "year": 1935,
         "generations": 1,
         "date": "1935",
+        "latest": "1935-12-31",
     }
     page = await alice.ok("GET", f"/api/people/{c35}")
     assert page["living_derived"]["reason"] == "born_recently"
@@ -110,6 +111,7 @@ async def test_chains_of_dateless_ancestors(api_database):
         "year": 1935,
         "generations": 0,
         "date": "1935",
+        "latest": "1935-12-31",
     }
     # The seventh ancestor's only dated descendant is out of reach for a new parent.
     assert (await alice.ok("GET", f"/api/people/{e[6]}"))["oldest_line"] is None
@@ -247,6 +249,7 @@ async def test_an_approximate_birth_names_its_date_and_its_latest_year(api_datab
         "year": 1895,
         "generations": 1,
         "date": "abt. 1890",
+        "latest": "1895-12-31",
     }
     own = (await alice.ok("GET", f"/api/people/{child}"))["living_derived"]
     assert (own["reason"], own["year"], own["date"]) == ("born_over_110", 1895, "abt. 1890")

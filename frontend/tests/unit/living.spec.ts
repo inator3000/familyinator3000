@@ -131,6 +131,7 @@ describe('what Auto predicts for a new person', () => {
             person: { id: 'm', display_name: 'Mykola Kovalenko' },
             year: 1930,
             date: '1930',
+            latest: '1930-12-31',
             generations: 0,
           },
         }),
@@ -146,6 +147,7 @@ describe('what Auto predicts for a new person', () => {
             person: { id: 'm', display_name: 'Mykola Kovalenko' },
             year: 1935,
             date: '1935',
+            latest: '1935-12-31',
             generations: 0,
           },
         }),
@@ -156,7 +158,15 @@ describe('what Auto predicts for a new person', () => {
       'a parent of a dateless person whose child was born 1945',
       {
         relation: 'parent',
-        anchor: mykola({ oldest_line: { person: ivan, year: 1945, date: '1945', generations: 1 } }),
+        anchor: mykola({
+          oldest_line: {
+            person: ivan,
+            year: 1945,
+            date: '1945',
+            latest: '1945-12-31',
+            generations: 1,
+          },
+        }),
       },
       'Deceased — grandchild Ivan Kovalenko born 1945',
     ],
@@ -164,7 +174,15 @@ describe('what Auto predicts for a new person', () => {
       'a parent of a dateless person whose child was born 1947',
       {
         relation: 'parent',
-        anchor: mykola({ oldest_line: { person: ivan, year: 1947, date: '1947', generations: 1 } }),
+        anchor: mykola({
+          oldest_line: {
+            person: ivan,
+            year: 1947,
+            date: '1947',
+            latest: '1947-12-31',
+            generations: 1,
+          },
+        }),
       },
       'Counts as living — no dates yet',
     ],
@@ -172,7 +190,15 @@ describe('what Auto predicts for a new person', () => {
       'a parent two dateless generations above a 1960 birth',
       {
         relation: 'parent',
-        anchor: mykola({ oldest_line: { person: ivan, year: 1960, date: '1960', generations: 2 } }),
+        anchor: mykola({
+          oldest_line: {
+            person: ivan,
+            year: 1960,
+            date: '1960',
+            latest: '1960-12-31',
+            generations: 2,
+          },
+        }),
       },
       'Deceased — great-grandchild Ivan Kovalenko born 1960',
     ],
@@ -181,7 +207,15 @@ describe('what Auto predicts for a new person', () => {
       {
         relation: 'parent',
         birth: '1960',
-        anchor: mykola({ oldest_line: { person: ivan, year: 1900, date: '1900', generations: 0 } }),
+        anchor: mykola({
+          oldest_line: {
+            person: ivan,
+            year: 1900,
+            date: '1900',
+            latest: '1900-12-31',
+            generations: 0,
+          },
+        }),
       },
       'Living — born 1960',
     ],
@@ -198,6 +232,38 @@ describe('what Auto predicts for a new person', () => {
     [
       'a partner of someone born 1950',
       { relation: 'partner', anchor: mykola({ birth: born(1950) }) },
+      'Counts as living — no dates yet',
+    ],
+    [
+      'a parent of someone born 1 Jan 1931: 95 years by the day, not by the year',
+      {
+        relation: 'parent',
+        anchor: mykola({
+          oldest_line: {
+            person: ivan,
+            year: 1931,
+            date: '1 Jan 1931',
+            latest: '1931-01-01',
+            generations: 0,
+          },
+        }),
+      },
+      'Deceased — child Ivan Kovalenko born 1 Jan 1931',
+    ],
+    [
+      'a parent of someone born 20 Oct 1931: not yet 95 years',
+      {
+        relation: 'parent',
+        anchor: mykola({
+          oldest_line: {
+            person: ivan,
+            year: 1931,
+            date: '20 Oct 1931',
+            latest: '1931-10-20',
+            generations: 0,
+          },
+        }),
+      },
       'Counts as living — no dates yet',
     ],
     [

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date as date_type
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
@@ -330,14 +331,17 @@ class LivingDerivedOut(StrictResponseModel):
 
 class OldestLineOut(StrictResponseModel):
     """The strongest evidence this person passes to a new ancestor: the
-    person (generations 0, own birth year) or a descendant g generations down
-    (g ≤ 6), maximising (today's year − year) + 15·g. A new parent of this
-    person is deceased when (today's year − year) > 110 − 15·(generations + 1)."""
+    person (generations 0, own birth) or a descendant g generations down
+    (g ≤ 6) whose latest birth day, 15 years earlier per generation, is the
+    earliest (ties: the nearer generation). A new parent of this person is
+    deceased when ``latest`` is more than 110 − 15·(generations + 1) years
+    before today, compared by the day."""
 
     person: PersonRefOut
     year: int = Field(description="Birth year (the latest year an approximate date can mean)")
     generations: int = Field(description="0 the person, 1 a child, 2 a grandchild, …")
     date: str = Field(description="Display form of that birth date: abt. 1890")
+    latest: date_type = Field(description="The last day that birth date can mean (Gregorian)")
 
 
 class PersonOut(PersonSummaryOut):

@@ -313,7 +313,10 @@ describe('Edit a family', () => {
     button('Natalia Petrenko1926–2009').click()
     await flushPromises()
 
-    expect(await sent('PATCH').at(-1)!.json()).toEqual({ partner2_id: NATALIA })
+    expect(await sent('PATCH').at(-1)!.json()).toEqual({
+      partner2_id: NATALIA,
+      children_relation: 'birth',
+    })
     expect(text()).toContain('These two are already partners in another family.')
     button('Open the existing family').click()
     await flushPromises()
@@ -321,7 +324,7 @@ describe('Edit a family', () => {
     expect(sent('GET').map(route)).toContain(`GET /families/${OTHER}`)
   })
 
-  it('sets the children’s relation to a newly linked partner before linking them', async () => {
+  it('links a partner and the children’s relation to them in one request', async () => {
     replies['GET /people'] = () =>
       Response.json({
         items: [summary(NATALIA, 'Natalia', 'Petrenko')],
@@ -346,13 +349,8 @@ describe('Edit a family', () => {
     await flushPromises()
 
     const changes = sent('PATCH')
-    expect(changes.map(route)).toEqual([
-      `PATCH /families/${FAMILY}/children/${IRYNA}`,
-      `PATCH /families/${FAMILY}/children/${ANDRII}`,
-      `PATCH /families/${FAMILY}`,
-    ])
-    expect(await changes[0]!.json()).toEqual({ relation2: 'step' })
-    expect(await changes[2]!.json()).toEqual({ partner2_id: NATALIA })
+    expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}`])
+    expect(await changes[0]!.json()).toEqual({ partner2_id: NATALIA, children_relation: 'step' })
   })
 
   it('closes when removing a child took the family with it', async () => {

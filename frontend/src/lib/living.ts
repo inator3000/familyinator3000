@@ -179,8 +179,11 @@ function typedDate(text: string): { year: number; latest: string | null } | null
   return part ? { year: part.year, latest: latestOf(part) } : null
 }
 
+/** The same day ``years`` earlier; 29 February becomes the 28th (the backend's `years_before`). */
 function cutoff(today: Date, years: number): string {
-  return ISO(today.getFullYear() - years, today.getMonth() + 1, today.getDate())
+  const year = today.getFullYear() - years
+  const month = today.getMonth() + 1
+  return ISO(year, month, Math.min(today.getDate(), lastDay(year, month)))
 }
 
 export interface Prediction {
@@ -211,7 +214,8 @@ export function predictLiving(input: Prediction, today = new Date()): string {
     const line = anchor.oldest_line
     const generations = line.generations + 1
     const limit = LIVING_MAX_YEARS - YEARS_PER_GENERATION * generations
-    if (generations <= MAX_GENERATIONS && today.getFullYear() - line.year > limit)
+    // By the day, like the backend: the latest birth day before the cutoff.
+    if (generations <= MAX_GENERATIONS && line.latest < cutoff(today, limit))
       return `Deceased — ${descendantWord(generations)} ${line.person.display_name} born ${line.date}`
   }
   if (anchor && (input.relation === 'partner' || input.relation === 'sibling')) {

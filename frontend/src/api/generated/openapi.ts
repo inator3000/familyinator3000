@@ -910,6 +910,8 @@ export interface components {
          * @description Only the fields sent change; a partner set to null leaves the family.
          */
         FamilyPatch: {
+            /** @description With exactly one partner set: every child's relation to that partner, changed and checked in the same command */
+            children_relation?: components["schemas"]["ChildRelation"] | null;
             kind?: components["schemas"]["FamilyKind"] | null;
             /** Note */
             note?: string | null;
@@ -1141,9 +1143,11 @@ export interface components {
         /**
          * OldestLineOut
          * @description The strongest evidence this person passes to a new ancestor: the
-         *     person (generations 0, own birth year) or a descendant g generations down
-         *     (g ≤ 6), maximising (today's year − year) + 15·g. A new parent of this
-         *     person is deceased when (today's year − year) > 110 − 15·(generations + 1).
+         *     person (generations 0, own birth) or a descendant g generations down
+         *     (g ≤ 6) whose latest birth day, 15 years earlier per generation, is the
+         *     earliest (ties: the nearer generation). A new parent of this person is
+         *     deceased when ``latest`` is more than 110 − 15·(generations + 1) years
+         *     before today, compared by the day.
          */
         OldestLineOut: {
             /**
@@ -1156,6 +1160,12 @@ export interface components {
              * @description 0 the person, 1 a child, 2 a grandchild, …
              */
             generations: number;
+            /**
+             * Latest
+             * Format: date
+             * @description The last day that birth date can mean (Gregorian)
+             */
+            latest: string;
             person: components["schemas"]["PersonRefOut"];
             /**
              * Year

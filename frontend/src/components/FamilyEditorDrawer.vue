@@ -256,17 +256,15 @@ function pick(person: PersonSummary) {
     )
     return
   }
-  const field: Relation = target === 'partner1' ? 'relation1' : 'relation2'
-  const others = children.value.filter((child) => child[field] !== relation)
-  void run('link', async (id) => {
-    // The children's relation to the slot first, so a step partner never counts as a
-    // third birth parent on the way in.
-    for (const child of others) await api.updateChild(id, child.person.id, { [field]: relation })
-    return api.updateFamily(
+  // One command: the partner and every child's relation to them, refused whole.
+  void run('link', (id) =>
+    api.updateFamily(
       id,
-      target === 'partner1' ? { partner1_id: person.id } : { partner2_id: person.id },
-    )
-  })
+      target === 'partner1'
+        ? { partner1_id: person.id, children_relation: relation }
+        : { partner2_id: person.id, children_relation: relation },
+    ),
+  )
 }
 
 function setRelation(child: FamilyMember, field: Relation, relation: ChildRelation) {

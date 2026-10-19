@@ -110,12 +110,14 @@ class LivingEvidence:
 @dataclass(frozen=True)
 class Line:
     """The strongest evidence a person passes up to a new ancestor: the person
-    themself (``generations`` 0) or a descendant, born in ``year``."""
+    themself (``generations`` 0) or a descendant, born in ``year`` (at the
+    latest on ``latest``)."""
 
     ref: object
     year: int
     generations: int
     date: GenealogicalDate
+    latest: date
 
 
 @dataclass(frozen=True)
@@ -155,14 +157,15 @@ def _born_before(birth: GenealogicalDate | None, cutoff: date) -> bool:
     return latest is not None and latest < cutoff
 
 
-def _evidence(birth: GenealogicalDate | None, generations: int, today: date) -> int | None:
-    """How strongly a birth bounds an ancestor: years since the latest year it
-    can mean plus 15 per generation (over 110: not alive)."""
+def _evidence(birth: GenealogicalDate | None, generations: int) -> date | None:
+    """How strongly a birth bounds an ancestor, by the day: the latest day it
+    can mean, 15 years earlier per generation (the earlier, the stronger; before
+    110 years ago: not alive)."""
 
     latest = _latest(birth)
     if latest is None:
         return None
-    return today.year - latest.year + GENERATION_MIN_YEARS * generations
+    return years_before(latest, GENERATION_MIN_YEARS * generations)
 
 
 Relatives = RelativeBirths | Callable[[], RelativeBirths]
@@ -196,15 +199,16 @@ def living_evidence(
         return LivingEvidence(True, "born_recently", year=latest.year, date=born)
     known = relatives() if callable(relatives) else relatives
     proof: tuple[int, RelativeBirth] | None = None
-    for descendant in known.descendants:
+    # Nearer generations first, so a tie names the nearer one.
+    for descendant in sorted(known.descendants, key=lambda item: item.generations):
         if not 1 <= descendant.generations <= DESCENDANT_GENERATIONS:
             continue
         cutoff = years_before(today, descendant_max_years(descendant.generations))
         if not _born_before(descendant.birth, cutoff):
             continue
-        strength = _evidence(descendant.birth, descendant.generations, today)
+        strength = _evidence(descendant.birth, descendant.generations)
         assert strength is not None
-        if proof is None or strength > proof[0]:
+        if proof is None or strength < proof[0]:
             proof = (strength, descendant)
     if proof is not None:
         descendant = proof[1]
@@ -258,24 +262,25 @@ def oldest_line(
 ) -> Line | None:
     """The strongest evidence a new parent of this person would inherit: the
     person's own birth (generations 0) or a descendant's that the parent can
-    still use (g ≤ 6, so the parent's g + 1 stays in the walk), maximising
-    (today.year − year) + 15·g; ties keep the nearer generation. A new parent
-    is not alive when (today.year − year) > 110 − 15·(generations + 1)."""
+    still use (g ≤ 6, so the parent's g + 1 stays in the walk) whose latest
+    birth day, 15 years earlier per generation, is the earliest; ties keep the
+    nearer generation. A new parent is not alive when ``latest`` lies more than
+    110 − 15·(generations + 1) years before today, by the day (``years_before``)."""
 
-    best: tuple[int, Line] | None = None
+    best: tuple[date, Line] | None = None
     candidates = [RelativeBirth(own_birth, ref, 0), *descendants]
-    for candidate in candidates:
+    for candidate in sorted(candidates, key=lambda item: item.generations):
         if not 0 <= candidate.generations < DESCENDANT_GENERATIONS:
             continue
-        strength = _evidence(candidate.birth, candidate.generations, today)
+        strength = _evidence(candidate.birth, candidate.generations)
         if strength is None:
             continue
-        if best is None or strength > best[0]:
-            assert candidate.birth is not None and candidate.birth.latest is not None
-            year = candidate.birth.latest.year
+        if best is None or strength < best[0]:
+            latest = _latest(candidate.birth)
+            assert candidate.birth is not None and latest is not None
             best = (
                 strength,
-                Line(candidate.ref, year, candidate.generations, candidate.birth),
+                Line(candidate.ref, latest.year, candidate.generations, candidate.birth, latest),
             )
     return best[1] if best else None
 

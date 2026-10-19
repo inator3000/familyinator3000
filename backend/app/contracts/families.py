@@ -68,13 +68,30 @@ class FamilyPatch(StrictRequestModel):
     partner2_id: UUID | None = None
     kind: FamilyKind | None = None
     note: OptionalNote = None
+    children_relation: ChildRelation | None = Field(
+        default=None,
+        description="With exactly one partner set: every child's relation to that partner, "
+        "changed and checked in the same command",
+    )
 
-    @field_validator("kind")
+    @field_validator("kind", "children_relation")
     @classmethod
     def _required_fields_are_not_cleared(cls, value: object) -> object:
         if value is None:
             raise ValueError("cannot be null")
         return value
+
+    @model_validator(mode="after")
+    def _relation_names_one_partner(self) -> Self:
+        if "children_relation" in self.model_fields_set:
+            linked = [
+                name
+                for name in ("partner1_id", "partner2_id")
+                if name in self.model_fields_set and getattr(self, name) is not None
+            ]
+            if len(linked) != 1:
+                raise ValueError("children_relation needs exactly one partner set in the patch")
+        return self
 
 
 class FamilyMemberOut(StrictResponseModel):

@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends
 from inator_backend_kit.context import OperationContext
 
-from app.application.archive.presenters import date_out
+from app.application.dates import queries
 from app.contracts.dates import DateIn, DateOut
 from app.transport.dependencies import get_member_context
 
@@ -20,4 +20,4 @@ async def preview_date(
     O.S.``). A date that cannot be read is the same 422 an event's date gets.
     Nothing is stored; any member, viewers too."""
 
-    return date_out(payload.value())
+    return await queries.preview_date(payload)

@@ -131,6 +131,7 @@ class Snapshot:
             "year": line.year,
             "generations": line.generations,
             "date": line.date.display,
+            "latest": line.latest,
         }
 
     def _person_ref(self, person_id: object) -> dict | None:

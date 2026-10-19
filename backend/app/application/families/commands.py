@@ -198,10 +198,26 @@ async def update_family(
             db, workspace_id, partner1_id, partner2_id, family_id=family_id, path=changed
         )
         node = replace(before, partner1_id=partner1_id, partner2_id=partner2_id)
+        if payload.children_relation is not None:
+            # The children's relation to the partner this patch links, in the same command:
+            # a refused partner leaves no relation changed.
+            field = "relation1" if "partner1_id" in patch and partner1_id else "relation2"
+            node = replace(
+                node,
+                children=tuple(
+                    replace(link, **{field: payload.children_relation.value})
+                    for link in node.children
+                ),
+            )
         graph = rows.graph.with_family(node)
+        if payload.children_relation is not None:
+            for link in node.children:
+                check_rules(graph, family_id, link.child_id, "children_relation")
         for partner_id, path in ((partner1_id, "partner1_id"), (partner2_id, "partner2_id")):
             if partner_id is not None:
                 check_rules(graph, family_id, partner_id, path)
+        if payload.children_relation is not None:
+            await _write_children(db, workspace_id, rows, node)
         family.set_partners(partner1_id, partner2_id)
         if payload.kind is not None:
             family.kind = payload.kind.value

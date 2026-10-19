@@ -1148,6 +1148,17 @@
         "additionalProperties": false,
         "description": "Only the fields sent change; a partner set to null leaves the family.",
         "properties": {
+          "children_relation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChildRelation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With exactly one partner set: every child's relation to that partner, changed and checked in the same command"
+          },
           "kind": {
             "anyOf": [
               {
@@ -1874,7 +1885,7 @@
       },
       "OldestLineOut": {
         "additionalProperties": false,
-        "description": "The strongest evidence this person passes to a new ancestor: the\nperson (generations 0, own birth year) or a descendant g generations down\n(g ≤ 6), maximising (today's year − year) + 15·g. A new parent of this\nperson is deceased when (today's year − year) > 110 − 15·(generations + 1).",
+        "description": "The strongest evidence this person passes to a new ancestor: the\nperson (generations 0, own birth) or a descendant g generations down\n(g ≤ 6) whose latest birth day, 15 years earlier per generation, is the\nearliest (ties: the nearer generation). A new parent of this person is\ndeceased when ``latest`` is more than 110 − 15·(generations + 1) years\nbefore today, compared by the day.",
         "properties": {
           "date": {
             "description": "Display form of that birth date: abt. 1890",
@@ -1885,6 +1896,12 @@
             "description": "0 the person, 1 a child, 2 a grandchild, …",
             "title": "Generations",
             "type": "integer"
+          },
+          "latest": {
+            "description": "The last day that birth date can mean (Gregorian)",
+            "format": "date",
+            "title": "Latest",
+            "type": "string"
           },
           "person": {
             "$ref": "#/components/schemas/PersonRefOut"
@@ -1899,7 +1916,8 @@
           "person",
           "year",
           "generations",
-          "date"
+          "date",
+          "latest"
         ],
         "title": "OldestLineOut",
         "type": "object"
