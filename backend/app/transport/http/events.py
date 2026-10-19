@@ -31,7 +31,10 @@ def _errors(*codes: str) -> dict:
 
 
 @router.post(
-    "/events", response_model=EventOut, status_code=201, responses=_errors(*_PARTICIPANT_ERRORS)
+    "/events",
+    response_model=EventOut,
+    status_code=201,
+    responses=_errors(errors.NOT_THIS_FACTS_CITATION, *_PARTICIPANT_ERRORS),
 )
 async def create_event(
     payload: EventCreate,
