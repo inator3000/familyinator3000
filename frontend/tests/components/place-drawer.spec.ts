@@ -298,7 +298,7 @@ describe('Place sheet', () => {
     await flushPromises()
     await open()
     await type('Name 1', 'Myrhorod')
-    answer(problem('names[0].name', 'Too long'))
+    answer(problem('names', 'Too long'))
     await flushPromises()
 
     expect(document.body.textContent).not.toContain('Too long')
