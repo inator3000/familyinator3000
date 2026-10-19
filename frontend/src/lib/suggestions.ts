@@ -1,6 +1,7 @@
 import type { Person, PersonEvent } from '../api/contracts'
 import { livingText } from './living'
 import { conflictTexts } from './people'
+import { placeShort } from './places'
 
 /** What a suggestion opens: the event sheet (new, or an existing event's edit sheet with
  * its sources), the add-relative sheet, the edit sheet or the competing records. */
@@ -43,7 +44,9 @@ function unsourcedVitals(person: Pick<Person, 'events'>): (PersonEvent & { type:
 }
 
 function recorded(event: PersonEvent & { type: Vital }): string {
-  const what = [event.date?.display, event.place_text].filter(Boolean).join(', ')
+  const what = [event.date?.display, placeShort(event.place, event.place_text)]
+    .filter(Boolean)
+    .join(', ')
   if (event.type === 'marriage') {
     const partner = event.family?.partner_name
     const head = partner ? `The marriage with ${partner}` : 'The marriage'

@@ -9,6 +9,7 @@ import type {
   Sibling,
   Vital,
 } from '../api/contracts'
+import { placeKeys, placeShort } from './places'
 
 /** What every person-shaped answer shares (summaries, tree people, the person page). */
 export type PersonLike = Pick<
@@ -78,7 +79,7 @@ export function otherNameLabel(name: OtherName, primaryScript = 'latin'): string
 
 export function vitalText(vital: Vital | null | undefined): string {
   if (!vital) return ''
-  return [vital.date?.display, vital.place_text].filter(Boolean).join(', ')
+  return [vital.date?.display, placeShort(vital.place, vital.place_text)].filter(Boolean).join(', ')
 }
 
 /** "14 May 1921, Velyki Sorochyntsi – 3 Feb 1998, Poltava", "b. 1952", "abt. 1865 – ?". */
@@ -110,7 +111,12 @@ export function conflictTexts(person: Pick<Person, 'conflicts' | 'events'>): str
       return `${noun} year ${years.join(' or ')}`
     }
     if (dates.length > 1) return `${noun} ${[...new Set(dates)].join(' or ')}`
-    const places = [...new Set(claims.map((claim) => claim.place_text).filter(Boolean))]
+    const byKey = new Map<string, string>()
+    for (const [index, key] of placeKeys(claims).entries()) {
+      const claim = claims[index]!
+      if (key && !byKey.has(key)) byKey.set(key, placeShort(claim.place, claim.place_text))
+    }
+    const places = [...byKey.values()]
     return places.length > 1 ? `${noun} place ${places.join(' or ')}` : `${noun}: competing records`
   })
 }

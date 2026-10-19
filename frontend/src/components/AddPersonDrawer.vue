@@ -24,13 +24,16 @@ import type {
   Person,
   PersonInput,
   PersonSummary,
+  PlaceRef,
   RelativeKind,
   Sex,
 } from '../api/contracts'
-import { errorAt, type FamilyRule, familyRule, fieldErrors } from '../lib/errors'
+import { errorAt, type FamilyRule, familyRule } from '../lib/errors'
 import { predictLiving } from '../lib/living'
 import { familyDates, SEX_OPTIONS, shortName } from '../lib/people'
+import { placeProblems } from '../lib/places'
 import LivingControl from './LivingControl.vue'
+import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
 
 export interface AddTarget {
@@ -55,9 +58,14 @@ const patronymic = ref('')
 const surname = ref('')
 const sex = ref<Sex>('unknown')
 const birthDate = ref('')
-const birthPlace = ref('')
+const birthPlace = ref<PlaceRef | null>(null)
 const deathDate = ref('')
-const deathPlace = ref('')
+const deathPlace = ref<PlaceRef | null>(null)
+/** A new place is being added in a place picker: the save waits for it. */
+const placesPending = ref({ birth: false, death: false })
+const placePending = computed(() => placesPending.value.birth || placesPending.value.death)
+/** Remounts the place pickers per opening. */
+const formKey = ref(0)
 const override = ref<boolean | null>(null)
 /** The anchor's full record: their families and what a new relative's Auto reads. */
 const anchorRecord = shallowRef<Person | null>(null)
@@ -126,9 +134,10 @@ function reset() {
   surname.value = ''
   sex.value = props.target.sex ?? 'unknown'
   birthDate.value = ''
-  birthPlace.value = ''
+  birthPlace.value = null
   deathDate.value = ''
-  deathPlace.value = ''
+  deathPlace.value = null
+  placesPending.value = { birth: false, death: false }
   override.value = null
   anchorRecord.value = null
   childRelation.value = 'birth'
@@ -179,7 +188,7 @@ async function loadContext() {
 let opening = 0
 watch(show, (open) => {
   if (!open) return
-  opening++
+  formKey.value = ++opening
   reset()
   void loadContext()
 })
@@ -208,7 +217,7 @@ const predicted = computed(() =>
   predictLiving({
     birth: birthDate.value,
     deathDate: deathDate.value,
-    deathPlace: deathPlace.value,
+    deathPlace: deathPlace.value?.name ?? '',
     relation: anchor.value ? relation.value : null,
     anchor: anchorRecord.value
       ? {
@@ -241,8 +250,8 @@ function dateIn(text: string) {
 }
 
 function personInput(): PersonInput {
-  const vital = (date: string, place: string) =>
-    date.trim() || place.trim() ? { date: dateIn(date), place_text: place.trim() || null } : null
+  const vital = (date: string, place: PlaceRef | null) =>
+    date.trim() || place ? { date: dateIn(date), place_id: place?.id ?? null } : null
   return {
     names: [
       {
@@ -261,8 +270,10 @@ function personInput(): PersonInput {
 
 // One save at a time: Enter and the button share the request in flight.
 const { pending: saving, run: save } = useAsyncAction(submit)
+const busy = computed(() => saving.value || placePending.value)
 
 async function submit() {
+  if (placePending.value) return
   const mine = opening
   touched.value = true
   failure.value = ''
@@ -303,7 +314,7 @@ async function submit() {
       rule.value = broken
       return
     }
-    const found = fieldErrors(error)
+    const found = placeProblems(error)
     errors.value = found
     const placed =
       errorAt(found, 'birth') ||
@@ -323,10 +334,10 @@ async function submit() {
     :subtitle="subtitle"
     :width="540"
     height-preset="viewport"
-    :closable="!saving"
-    :mask-closable="!saving"
-    :swipe-to-close="!saving"
-    :close-on-esc="!saving"
+    :closable="!busy"
+    :mask-closable="!busy"
+    :swipe-to-close="!busy"
+    :close-on-esc="!busy"
   >
     <form class="fam-add" @submit.prevent="save">
       <FormStack>
@@ -373,40 +384,38 @@ async function submit() {
               fit="content"
             />
           </FormField>
-          <div class="fam-add__grid">
-            <FormField surface label="Born" optional :error="errorAt(errors, 'birth', 'date')">
-              <n-input
-                v-model:value="birthDate"
-                placeholder="14 May 1921, abt. 1890"
-                maxlength="120"
-              />
-            </FormField>
-            <FormField
-              surface
-              label="Birth place"
-              optional
-              :error="errorAt(errors, 'birth', 'place_text')"
-            >
-              <n-input v-model:value="birthPlace" placeholder="Village, town" maxlength="300" />
-            </FormField>
-          </div>
-          <div class="fam-add__grid">
-            <FormField surface label="Died" optional :error="errorAt(errors, 'death', 'date')">
-              <n-input
-                v-model:value="deathDate"
-                placeholder="bef. 1920, 1941–1945"
-                maxlength="120"
-              />
-            </FormField>
-            <FormField
-              surface
-              label="Death place"
-              optional
-              :error="errorAt(errors, 'death', 'place_text')"
-            >
-              <n-input v-model:value="deathPlace" placeholder="Village, town" maxlength="300" />
-            </FormField>
-          </div>
+          <FormField surface label="Born" optional :error="errorAt(errors, 'birth', 'date')">
+            <n-input
+              v-model:value="birthDate"
+              placeholder="14 May 1921, abt. 1890"
+              maxlength="120"
+              :input-props="{ 'aria-label': 'Born' }"
+            />
+          </FormField>
+          <PlacePicker
+            :key="`birth-${formKey}`"
+            v-model="birthPlace"
+            label="Birth place"
+            :error="errorAt(errors, 'birth', 'place_id')"
+            :disabled="saving"
+            @pending="(value: boolean) => (placesPending.birth = value)"
+          />
+          <FormField surface label="Died" optional :error="errorAt(errors, 'death', 'date')">
+            <n-input
+              v-model:value="deathDate"
+              placeholder="bef. 1920, 1941–1945"
+              maxlength="120"
+              :input-props="{ 'aria-label': 'Died' }"
+            />
+          </FormField>
+          <PlacePicker
+            :key="`death-${formKey}`"
+            v-model="deathPlace"
+            label="Death place"
+            :error="errorAt(errors, 'death', 'place_id')"
+            :disabled="saving"
+            @pending="(value: boolean) => (placesPending.death = value)"
+          />
           <LivingControl
             v-model="override"
             :records="predicted"
@@ -492,8 +501,8 @@ async function submit() {
     </form>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" @click="save">Save</ActionButton>
+        <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
+        <ActionButton :loading="saving" :disabled="placePending" @click="save">Save</ActionButton>
       </ModalFooter>
     </template>
   </ResponsiveDrawer>

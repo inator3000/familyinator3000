@@ -21,6 +21,7 @@ import {
 import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { SourceRecord } from '../../api/contracts'
+import PlaceLines from '../../components/PlaceLines.vue'
 import SourceDrawer from '../../components/SourceDrawer.vue'
 import { count } from '../../lib/people'
 import { qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
@@ -78,7 +79,6 @@ const details = computed(() => {
     { label: 'Repository', value: repository.value },
     { label: 'Call number', value: record.call_number },
     { label: 'Date', value: record.date?.display },
-    { label: 'Place', value: record.place_text },
   ].filter((row): row is { label: string; value: string } => !!row.value)
 })
 const summary = computed(() => {
@@ -163,10 +163,14 @@ function saved(record: SourceRecord) {
             <div class="source-head__summary">{{ summary }}</div>
           </div>
         </div>
-        <dl v-if="details.length || s.url" class="source-head__details">
+        <dl v-if="details.length || s.place || s.place_text || s.url" class="source-head__details">
           <template v-for="row in details" :key="row.label">
             <dt>{{ row.label }}</dt>
             <dd>{{ row.value }}</dd>
+          </template>
+          <template v-if="s.place || s.place_text">
+            <dt>Place</dt>
+            <dd><PlaceLines :place="s.place" :text="s.place_text" /></dd>
           </template>
           <template v-if="s.url">
             <dt>Link</dt>

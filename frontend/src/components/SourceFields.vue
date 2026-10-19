@@ -2,6 +2,8 @@
 import { h, watch } from 'vue'
 import { NIcon, NInput } from 'naive-ui'
 import { FormField, FormSelect, FormStack } from '@inator/ui-kit'
+import type { PlaceAt, PlaceRef } from '../api/contracts'
+import PlacePicker from './PlacePicker.vue'
 import RepositoryPicker from './RepositoryPicker.vue'
 import {
   problemAt,
@@ -22,10 +24,16 @@ const props = withDefaults(
     /** Messages keyed by the path below the source: `title`, `repository.name`, `date`, … */
     problems?: Record<string, string>
     disabled?: boolean
+    /** The saved source's place as of its date (the picker's "then: …"). */
+    placeAt?: PlaceAt | null
   }>(),
-  { compact: false, problems: () => ({}), disabled: false },
+  { compact: false, problems: () => ({}), disabled: false, placeAt: null },
 )
-const emit = defineEmits<{ 'update:modelValue': [value: SourceDraft] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: SourceDraft]
+  /** A new place is being added in the place picker. */
+  pending: [pending: boolean]
+}>()
 
 // Two fields can change before the parent's value comes back (autofill, paste): build on
 // the last value sent, not on the prop.
@@ -111,13 +119,28 @@ const at = (key: string) => problemAt(props.problems, key)
           @update:value="(value: string) => set('date_text', value)"
         />
       </FormField>
-      <FormField surface label="Place" optional :error="at('place_text')">
+      <PlacePicker
+        :model-value="modelValue.place"
+        hint="where it was made"
+        :at="placeAt"
+        :error="problems.place_id ?? ''"
+        :disabled="disabled"
+        @update:model-value="(value: PlaceRef | null) => set('place', value)"
+        @pending="(value: boolean) => emit('pending', value)"
+      />
+      <FormField
+        surface
+        label="As written in the source"
+        optional
+        hint="the place in its own words"
+        :error="at('place_text')"
+      >
         <n-input
           :value="modelValue.place_text"
           :disabled="disabled"
-          placeholder="Where it was made"
+          placeholder="m. Poltava"
           maxlength="500"
-          :input-props="{ 'aria-label': 'Source place' }"
+          :input-props="{ 'aria-label': 'Source place as written' }"
           @update:value="(value: string) => set('place_text', value)"
         />
       </FormField>
