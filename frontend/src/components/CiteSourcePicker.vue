@@ -53,7 +53,7 @@ function create() {
 </script>
 
 <template>
-  <FormField group label="Cite a source" class="fam-cite-pick">
+  <FormField surface group label="Cite a source" class="fam-cite-pick">
     <SearchInput
       v-model="query"
       placeholder="Title, author, call number, archive"

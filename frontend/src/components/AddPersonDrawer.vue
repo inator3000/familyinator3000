@@ -330,7 +330,7 @@ async function submit() {
   >
     <form class="fam-add" @submit.prevent="save">
       <FormStack>
-        <FormField v-if="anchor" group label="Relation">
+        <FormField surface v-if="anchor" group label="Relation">
           <SegmentedPicker
             v-model="relation"
             :options="relationOptions"
@@ -338,7 +338,7 @@ async function submit() {
             size="small"
           />
         </FormField>
-        <FormField v-if="anchor" group label="Who">
+        <FormField surface v-if="anchor" group label="Who">
           <SegmentedPicker
             v-model="who"
             :options="whoOptions"
@@ -349,21 +349,22 @@ async function submit() {
 
         <template v-if="who === 'new'">
           <div class="fam-add__grid">
-            <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
+            <FormField surface label="Given name" :error="nameError || errorAt(errors, 'given')">
               <n-input v-model:value="given" placeholder="e.g. Mykola" maxlength="120" />
             </FormField>
-            <FormField label="Patronymic" optional>
+            <FormField surface label="Patronymic" optional>
               <n-input v-model:value="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
             </FormField>
           </div>
           <FormField
+            surface
             label="Birth surname"
             optional
             hint="The surname at birth; married names come later"
           >
             <n-input v-model:value="surname" placeholder="e.g. Kovalenko" maxlength="120" />
           </FormField>
-          <FormField group label="Sex">
+          <FormField surface group label="Sex">
             <SegmentedPicker
               v-model="sex"
               :options="SEX_OPTIONS"
@@ -373,26 +374,36 @@ async function submit() {
             />
           </FormField>
           <div class="fam-add__grid">
-            <FormField label="Born" optional :error="errorAt(errors, 'birth', 'date')">
+            <FormField surface label="Born" optional :error="errorAt(errors, 'birth', 'date')">
               <n-input
                 v-model:value="birthDate"
                 placeholder="14 May 1921, abt. 1890"
                 maxlength="120"
               />
             </FormField>
-            <FormField label="Birth place" optional :error="errorAt(errors, 'birth', 'place_text')">
+            <FormField
+              surface
+              label="Birth place"
+              optional
+              :error="errorAt(errors, 'birth', 'place_text')"
+            >
               <n-input v-model:value="birthPlace" placeholder="Village, town" maxlength="300" />
             </FormField>
           </div>
           <div class="fam-add__grid">
-            <FormField label="Died" optional :error="errorAt(errors, 'death', 'date')">
+            <FormField surface label="Died" optional :error="errorAt(errors, 'death', 'date')">
               <n-input
                 v-model:value="deathDate"
                 placeholder="bef. 1920, 1941–1945"
                 maxlength="120"
               />
             </FormField>
-            <FormField label="Death place" optional :error="errorAt(errors, 'death', 'place_text')">
+            <FormField
+              surface
+              label="Death place"
+              optional
+              :error="errorAt(errors, 'death', 'place_text')"
+            >
               <n-input v-model:value="deathPlace" placeholder="Village, town" maxlength="300" />
             </FormField>
           </div>
@@ -404,6 +415,7 @@ async function submit() {
         </template>
 
         <FormField
+          surface
           v-else
           group
           label="Person"
@@ -431,6 +443,7 @@ async function submit() {
         </FormField>
 
         <FormField
+          surface
           v-if="showsChildRelation"
           group
           label="Child relation"
@@ -444,6 +457,7 @@ async function submit() {
           />
         </FormField>
         <FormField
+          surface
           v-if="asksFamily"
           group
           label="Family"

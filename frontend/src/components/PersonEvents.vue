@@ -60,9 +60,7 @@ const timeline = computed<TimelineItem[]>(() => {
 const hint = computed(() => {
   const unsourced = timeline.value.filter((item) => item.event.proof === 'unconfirmed').length
   const shown = String(timeline.value.length)
-  return unsourced
-    ? `${shown} · ${count(unsourced, 'without a source', 'without a source')}`
-    : shown
+  return unsourced ? `${shown} · ${count(unsourced, 'unsourced', 'unsourced')}` : shown
 })
 const ROLE: Record<string, string> = {
   witness: 'witness',
@@ -131,24 +129,26 @@ function changed() {
         </div>
         <div class="timeline__body">
           <div class="timeline__head">
-            <span class="timeline__type">{{ item.event.label }}</span>
-            <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
-              othersText(item)
-            }}</span>
-            <span v-if="item.event.citations.length" class="timeline__badges">
+            <span class="timeline__title">
+              <span class="timeline__type">{{ item.event.label }}</span>
+              <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
+                othersText(item)
+              }}</span>
+            </span>
+            <span class="timeline__actions">
               <SourceBadge
                 v-for="source in citedSources(item.event.citations)"
                 :key="source.id"
                 :source="source"
               />
+              <SoftButton
+                class="timeline__edit"
+                size="tiny"
+                :aria-label="`Edit ${item.event.label.toLowerCase()}`"
+                @click="openEvent({ eventId: item.event.id })"
+                >Edit</SoftButton
+              >
             </span>
-            <SoftButton
-              class="timeline__edit"
-              size="tiny"
-              :aria-label="`Edit ${item.event.label.toLowerCase()}`"
-              @click="openEvent({ eventId: item.event.id })"
-              >Edit</SoftButton
-            >
           </div>
           <div v-if="item.event.place_text" class="timeline__place">
             <n-icon :component="LocationOutline" size="12" />{{ item.event.place_text }}
@@ -271,9 +271,19 @@ function changed() {
 }
 .timeline__head {
   display: flex;
-  align-items: baseline;
+  align-items: flex-start;
   gap: 8px;
   min-width: 0;
+}
+/* The title and its people wrap inside their column; the badges and Edit stay on the first line. */
+.timeline__title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 8px;
+  min-width: 0;
+  padding-top: 2px;
 }
 .timeline__type {
   font-size: 14px;
@@ -281,22 +291,18 @@ function changed() {
   white-space: nowrap;
 }
 .timeline__people {
+  max-width: 100%;
   font-size: 12.5px;
   color: var(--color-text-muted);
 }
-.timeline__badges {
+.timeline__actions {
   display: inline-flex;
   flex: 0 0 auto;
+  align-items: center;
   gap: 4px;
-  margin-left: auto;
-  align-self: center;
 }
 .timeline__edit {
-  flex: 0 0 auto;
-  margin-left: auto;
-}
-.timeline__badges + .timeline__edit {
-  margin-left: 0;
+  margin-left: 4px;
 }
 .timeline__note {
   display: flex;
@@ -388,9 +394,6 @@ function changed() {
   }
   .timeline__body {
     grid-column: 2;
-  }
-  .timeline__head {
-    flex-wrap: wrap;
   }
 }
 </style>

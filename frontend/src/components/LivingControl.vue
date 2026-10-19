@@ -28,7 +28,7 @@ const sentence = computed(() =>
 </script>
 
 <template>
-  <FormField group label="Living" :error="error">
+  <FormField surface group label="Living" :error="error">
     <SegmentedPicker v-model="choice" :options="options" aria-label="Living" size="small" />
     <p v-if="sentence" class="fam-living-control__why" aria-live="polite">{{ sentence }}</p>
   </FormField>

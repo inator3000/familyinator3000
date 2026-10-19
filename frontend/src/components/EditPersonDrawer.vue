@@ -351,18 +351,19 @@ async function submit() {
               </SoftButton>
             </span>
           </div>
-          <FormField label="Type" :error="fieldError(row, 'type')">
+          <FormField surface label="Type" :error="fieldError(row, 'type')">
             <FormSelect v-model:value="row.type" :options="TYPE_OPTIONS" aria-label="Name type" />
           </FormField>
           <div class="fam-edit__grid">
-            <FormField label="Given name" :error="fieldError(row, 'given')">
+            <FormField surface label="Given name" :error="fieldError(row, 'given')">
               <n-input v-model:value="row.given" placeholder="e.g. Hanna" maxlength="200" />
             </FormField>
-            <FormField label="Patronymic" optional :error="fieldError(row, 'patronymic')">
+            <FormField surface label="Patronymic" optional :error="fieldError(row, 'patronymic')">
               <n-input v-model:value="row.patronymic" placeholder="e.g. Ivanivna" maxlength="200" />
             </FormField>
           </div>
           <FormField
+            surface
             label="Surname"
             optional
             hint="Leave empty when unknown"
@@ -387,17 +388,17 @@ async function submit() {
           </SoftButton>
           <div v-if="row.more" :id="`fam-edit-more-${row.key}`" class="fam-edit__extra">
             <div class="fam-edit__grid">
-              <FormField label="Prefix" optional :error="fieldError(row, 'prefix')">
+              <FormField surface label="Prefix" optional :error="fieldError(row, 'prefix')">
                 <n-input v-model:value="row.prefix" placeholder="e.g. Rev." maxlength="100" />
               </FormField>
-              <FormField label="Suffix" optional :error="fieldError(row, 'suffix')">
+              <FormField surface label="Suffix" optional :error="fieldError(row, 'suffix')">
                 <n-input v-model:value="row.suffix" placeholder="e.g. Jr." maxlength="100" />
               </FormField>
             </div>
-            <FormField label="Nickname" optional :error="fieldError(row, 'nickname')">
+            <FormField surface label="Nickname" optional :error="fieldError(row, 'nickname')">
               <n-input v-model:value="row.nickname" placeholder="e.g. Hanusia" maxlength="200" />
             </FormField>
-            <FormField label="Note" optional :error="fieldError(row, 'note')">
+            <FormField surface label="Note" optional :error="fieldError(row, 'note')">
               <n-input
                 v-model:value="row.note"
                 type="textarea"
@@ -438,7 +439,7 @@ async function submit() {
           <template #icon><n-icon :component="AddOutline" /></template>Add name
         </SoftButton>
 
-        <FormField group label="Sex" :error="errors.sex">
+        <FormField surface group label="Sex" :error="errors.sex">
           <SegmentedPicker
             v-model="sex"
             :options="SEX_OPTIONS"
@@ -448,7 +449,7 @@ async function submit() {
           />
         </FormField>
         <LivingControl v-model="override" :records="records" :error="errors.living_override" />
-        <FormField label="Biography" optional :error="errors.biography">
+        <FormField surface label="Biography" optional :error="errors.biography">
           <n-input
             v-model:value="biography"
             type="textarea"

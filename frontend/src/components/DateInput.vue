@@ -103,7 +103,13 @@ function setQualifier(next: DateQualifier) {
 
 <template>
   <div class="fam-date">
-    <FormField group :label="label ?? 'Date'" hint="year, month or full date" :error="shownError">
+    <FormField
+      surface
+      group
+      :label="label ?? 'Date'"
+      hint="year, month or full date"
+      :error="shownError"
+    >
       <SegmentedPicker
         class="fam-date__qualifier"
         :model-value="draft.qualifier"
@@ -142,7 +148,7 @@ function setQualifier(next: DateQualifier) {
       description="Metric books before 1918 use the Julian calendar"
       size="small"
     />
-    <FormField v-if="keepsPhrase" label="Date phrase" optional hint="kept with the date">
+    <FormField surface v-if="keepsPhrase" label="Date phrase" optional hint="kept with the date">
       <n-input v-model:value="draft.phrase" maxlength="500" />
     </FormField>
   </div>

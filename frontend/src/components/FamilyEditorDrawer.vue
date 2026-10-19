@@ -455,7 +455,7 @@ const deleteText = computed(() => {
     <InlineNotice v-else-if="loadFailure" tone="error">{{ loadFailure }}</InlineNotice>
 
     <FormStack v-else-if="family">
-      <FormField group label="Relationship" :error="problemAt('kind')?.message">
+      <FormField surface group label="Relationship" :error="problemAt('kind')?.message">
         <SegmentedPicker
           :model-value="family.kind"
           :options="kindOptions"
@@ -466,7 +466,7 @@ const deleteText = computed(() => {
         />
       </FormField>
 
-      <FormField group label="Partners">
+      <FormField surface group label="Partners">
         <div v-for="entry in slots" :key="entry.slot" class="fam-family__slot">
           <div v-if="entry.person" class="fam-family__member">
             <Portrait :id="entry.person.id" :size="32" />
@@ -503,6 +503,7 @@ const deleteText = computed(() => {
 
       <section v-if="linking" class="fam-family__link" :aria-label="linkTitle">
         <FormField
+          surface
           v-if="linking === 'child' || children.length"
           group
           :label="linking === 'child' ? 'Child relation' : 'Their relation to the children'"
@@ -520,7 +521,7 @@ const deleteText = computed(() => {
             size="small"
           />
         </FormField>
-        <FormField group :label="linkTitle">
+        <FormField surface group :label="linkTitle">
           <SearchInput
             v-model="query"
             placeholder="Search by name, any script"
@@ -555,7 +556,7 @@ const deleteText = computed(() => {
         </div>
       </section>
 
-      <FormField group label="Children" hint="In birth order">
+      <FormField surface group label="Children" hint="In birth order">
         <p v-if="!children.length" class="fam-family__note">No children in this family.</p>
         <ol v-else class="fam-family__children">
           <li v-for="(child, index) in children" :key="child.person.id" class="fam-family__child">

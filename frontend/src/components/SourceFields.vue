@@ -55,7 +55,7 @@ const at = (key: string) => problemAt(props.problems, key)
 
 <template>
   <FormStack>
-    <FormField label="Title" :error="at('title')">
+    <FormField surface label="Title" :error="at('title')">
       <n-input
         :value="modelValue.title"
         :disabled="disabled"
@@ -65,7 +65,7 @@ const at = (key: string) => problemAt(props.problems, key)
         @update:value="(value: string) => set('title', value)"
       />
     </FormField>
-    <FormField label="Kind" :error="at('kind')">
+    <FormField surface label="Kind" :error="at('kind')">
       <FormSelect
         :value="modelValue.kind"
         :options="kindOptions"
@@ -74,7 +74,7 @@ const at = (key: string) => problemAt(props.problems, key)
         @update:value="(value) => set('kind', (value ?? 'other') as SourceKind)"
       />
     </FormField>
-    <FormField v-if="!compact" label="Author" optional :error="at('author')">
+    <FormField surface v-if="!compact" label="Author" optional :error="at('author')">
       <n-input
         :value="modelValue.author"
         :disabled="disabled"
@@ -90,7 +90,7 @@ const at = (key: string) => problemAt(props.problems, key)
       :disabled="disabled"
       @update:model-value="(value: RepositoryChoice) => set('repository', value)"
     />
-    <FormField label="Call number" optional :error="at('call_number')">
+    <FormField surface label="Call number" optional :error="at('call_number')">
       <n-input
         :value="modelValue.call_number"
         :disabled="disabled"
@@ -101,7 +101,7 @@ const at = (key: string) => problemAt(props.problems, key)
       />
     </FormField>
     <template v-if="!compact">
-      <FormField label="Date" optional hint="1921, spring 1947" :error="at('date')">
+      <FormField surface label="Date" optional hint="1921, spring 1947" :error="at('date')">
         <n-input
           :value="modelValue.date_text"
           :disabled="disabled"
@@ -111,7 +111,7 @@ const at = (key: string) => problemAt(props.problems, key)
           @update:value="(value: string) => set('date_text', value)"
         />
       </FormField>
-      <FormField label="Place" optional :error="at('place_text')">
+      <FormField surface label="Place" optional :error="at('place_text')">
         <n-input
           :value="modelValue.place_text"
           :disabled="disabled"
@@ -121,7 +121,7 @@ const at = (key: string) => problemAt(props.problems, key)
           @update:value="(value: string) => set('place_text', value)"
         />
       </FormField>
-      <FormField label="Link" optional :error="at('url')">
+      <FormField surface label="Link" optional :error="at('url')">
         <n-input
           :value="modelValue.url"
           :disabled="disabled"
@@ -131,7 +131,7 @@ const at = (key: string) => problemAt(props.problems, key)
           @update:value="(value: string) => set('url', value)"
         />
       </FormField>
-      <FormField label="Note" optional :error="at('note')">
+      <FormField surface label="Note" optional :error="at('note')">
         <n-input
           :value="modelValue.note"
           :disabled="disabled"

@@ -43,7 +43,7 @@ const at = (path: string) => props.problems?.[path] ?? ''
     <SourceFields v-model="draft.source.draft" compact :problems="ownSource" :disabled="disabled" />
   </div>
   <div class="fam-cite-fields__grid">
-    <FormField label="Page" optional :error="at('page')">
+    <FormField surface label="Page" optional :error="at('page')">
       <n-input
         v-model:value="draft.page"
         placeholder="ark. 45, p. 2"
@@ -52,7 +52,7 @@ const at = (path: string) => props.problems?.[path] ?? ''
         :input-props="{ 'aria-label': 'Page' }"
       />
     </FormField>
-    <FormField group label="Quality" :error="at('quality')">
+    <FormField surface group label="Quality" :error="at('quality')">
       <FormSelect
         :value="quality"
         :options="qualityOptions"
@@ -63,7 +63,7 @@ const at = (path: string) => props.problems?.[path] ?? ''
     </FormField>
   </div>
   <p class="fam-cite-fields__hint">{{ qualityHint }}</p>
-  <FormField label="Text of the record" optional :error="at('excerpt')">
+  <FormField surface label="Text of the record" optional :error="at('excerpt')">
     <n-input
       v-model:value="draft.excerpt"
       type="textarea"
@@ -74,7 +74,7 @@ const at = (path: string) => props.problems?.[path] ?? ''
       :input-props="{ 'aria-label': 'Text of the record' }"
     />
   </FormField>
-  <FormField label="Note" optional :error="at('note')">
+  <FormField surface label="Note" optional :error="at('note')">
     <n-input
       v-model:value="draft.note"
       type="textarea"

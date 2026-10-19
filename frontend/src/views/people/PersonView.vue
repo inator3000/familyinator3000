@@ -146,6 +146,12 @@ const proof = computed(() =>
 /** The first name is the display name (the heading); the rest are listed under it. */
 const primaryName = computed(() => p.value?.names[0] ?? null)
 const otherNames = computed(() => p.value?.names.slice(1) ?? [])
+// The name's last word and its proof mark wrap together, so the mark never sits alone on a line.
+const titleParts = computed(() => {
+  const name = p.value?.display_name ?? ''
+  const cut = p.value?.surname ? name.lastIndexOf(' ') + 1 : name.length
+  return { head: name.slice(0, cut), tail: name.slice(cut) }
+})
 const familySummary = computed(() => {
   if (!p.value) return ''
   const r = p.value.relatives
@@ -280,42 +286,51 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 · {{ p.birth_surname }} family</template
               >
             </Eyebrow>
-            <div class="person-head__title">
-              <h1 class="person-head__name">
-                {{ p.display_name
-                }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span>
-              </h1>
-              <span
-                v-if="primaryName && (primaryName.proof === 'unconfirmed' || primaryName.citations.length)"
-                class="person-head__proof"
+            <h1 class="person-head__name">
+              {{ titleParts.head
+              }}<span class="person-head__glue"
+                >{{ titleParts.tail
+                }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span
+                ><span
+                  v-if="
+                    primaryName &&
+                    (primaryName.proof === 'unconfirmed' || primaryName.citations.length)
+                  "
+                  class="person-head__proof"
+                >
+                  <ProofMark
+                    v-if="primaryName.proof === 'unconfirmed'"
+                    state="unconfirmed"
+                    :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                  />
+                  <SourceBadge
+                    v-for="source in citedSources(primaryName.citations)"
+                    :key="source.id"
+                    :source="source"
+                  />
+                </span></span
               >
-                <ProofMark
-                  v-if="primaryName.proof === 'unconfirmed'"
-                  state="unconfirmed"
-                  :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
-                />
-                <SourceBadge
-                  v-for="source in citedSources(primaryName.citations)"
-                  :key="source.id"
-                  :source="source"
-                />
-              </span>
-            </div>
+            </h1>
             <div v-for="name in otherNames" :key="name.id" class="person-head__other">
-              <span
-                >{{ name.display }}
-                <span class="person-head__type">· {{ otherNameLabel(name) }}</span></span
+              {{ name.display }}
+              <span class="person-head__glue"
+                ><span class="person-head__type">· {{ otherNameLabel(name) }}</span
+                ><span
+                  v-if="name.proof === 'unconfirmed' || name.citations.length"
+                  class="person-head__proof"
+                >
+                  <ProofMark
+                    v-if="name.proof === 'unconfirmed'"
+                    state="unconfirmed"
+                    :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                  />
+                  <SourceBadge
+                    v-for="source in citedSources(name.citations)"
+                    :key="source.id"
+                    :source="source"
+                  />
+                </span></span
               >
-              <ProofMark
-                v-if="name.proof === 'unconfirmed'"
-                state="unconfirmed"
-                :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
-              />
-              <SourceBadge
-                v-for="source in citedSources(name.citations)"
-                :key="source.id"
-                :source="source"
-              />
             </div>
             <div class="person-head__life">
               <div v-if="p.birth">
@@ -641,20 +656,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   flex: 1 1 auto;
   min-width: 0;
 }
-.person-head__title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 10px;
-  margin-top: 3px;
+.person-head__glue {
+  white-space: nowrap;
 }
 .person-head__proof {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  margin-left: 8px;
+  vertical-align: 3px;
+  font-size: 13px;
+  font-weight: 400;
 }
 .person-head__name {
-  margin: 0;
+  margin: 3px 0 0;
   font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
@@ -667,14 +682,14 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   white-space: nowrap;
 }
 .person-head__other {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 6px;
   margin-top: 2px;
   font-size: 13.5px;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
+}
+.person-head__other .person-head__proof {
+  margin-left: 6px;
+  vertical-align: 1px;
 }
 .person-head__type,
 .person-head__dim {

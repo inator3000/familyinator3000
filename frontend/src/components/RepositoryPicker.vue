@@ -90,7 +90,7 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
 </script>
 
 <template>
-  <FormField group label="Repository" optional hint="the archive or library that keeps it">
+  <FormField surface group label="Repository" optional hint="the archive or library that keeps it">
     <SegmentedPicker
       :model-value="modelValue.mode"
       :options="MODES"
@@ -118,7 +118,7 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
       </p>
     </template>
     <div v-else-if="modelValue.mode === 'new'" class="fam-repo__new">
-      <FormField label="Name" :error="problemAt(problems, 'repository.name')">
+      <FormField surface label="Name" :error="problemAt(problems, 'repository.name')">
         <n-input
           :value="modelValue.name"
           :disabled="disabled"
@@ -128,7 +128,12 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
           @update:value="(value: string) => setNew('name', value)"
         />
       </FormField>
-      <FormField label="Short name" optional :error="problemAt(problems, 'repository.short_name')">
+      <FormField
+        surface
+        label="Short name"
+        optional
+        :error="problemAt(problems, 'repository.short_name')"
+      >
         <n-input
           :value="modelValue.short_name"
           :disabled="disabled"

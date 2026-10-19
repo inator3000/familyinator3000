@@ -427,7 +427,7 @@ const busy = computed(() => saving.value || deleting.value)
   >
     <form class="fam-event" @submit.prevent="save">
       <FormStack>
-        <FormField label="Event type" :error="typeError">
+        <FormField surface label="Event type" :error="typeError">
           <FormSelect
             :value="choice"
             :options="typeOptions"
@@ -436,7 +436,7 @@ const busy = computed(() => saving.value || deleting.value)
             @update:value="(value) => (choice = value as TypeChoice)"
           />
         </FormField>
-        <FormField v-if="isCustom" label="Event name" :error="customError">
+        <FormField surface v-if="isCustom" label="Event name" :error="customError">
           <n-input v-model:value="customType" placeholder="e.g. Name day" maxlength="100" />
         </FormField>
 
@@ -447,14 +447,14 @@ const busy = computed(() => saving.value || deleting.value)
           :error="errorAt(errors, 'date')"
         />
 
-        <FormField label="Place" optional :error="errorAt(errors, 'place_text')">
+        <FormField surface label="Place" optional :error="errorAt(errors, 'place_text')">
           <n-input v-model:value="place" placeholder="Village, town" maxlength="500" />
         </FormField>
-        <FormField label="Description" optional :error="errorAt(errors, 'description')">
+        <FormField surface label="Description" optional :error="errorAt(errors, 'description')">
           <n-input v-model:value="description" placeholder="Fitter, Red Army, …" maxlength="500" />
         </FormField>
 
-        <FormField v-if="forFamily" group label="Family" :error="peopleError">
+        <FormField surface v-if="forFamily" group label="Family" :error="peopleError">
           <SegmentedPicker
             v-if="familyOptions.length > 1"
             v-model="familyId"
@@ -468,7 +468,14 @@ const busy = computed(() => saving.value || deleting.value)
             >Add a partner first: family events belong to a family.</p
           >
         </FormField>
-        <FormField v-else group label="People" hint="who the event is about" :error="peopleError">
+        <FormField
+          surface
+          v-else
+          group
+          label="People"
+          hint="who the event is about"
+          :error="peopleError"
+        >
           <div class="fam-chip-row">
             <span v-for="someone in principals" :key="someone.id" class="fam-event__chip">
               <Portrait :id="someone.id" :size="20" />
@@ -494,7 +501,13 @@ const busy = computed(() => saving.value || deleting.value)
           </div>
         </FormField>
 
-        <FormField group label="Others" optional hint="witnesses, godparents, officiant, informant">
+        <FormField
+          surface
+          group
+          label="Others"
+          optional
+          hint="witnesses, godparents, officiant, informant"
+        >
           <div class="fam-chip-row">
             <span v-for="other in others" :key="other.id" class="fam-event__chip">
               <Portrait :id="other.id" :size="20" />
@@ -522,6 +535,7 @@ const busy = computed(() => saving.value || deleting.value)
         </FormField>
 
         <FormField
+          surface
           v-if="picking"
           group
           :label="picking === 'principal' ? 'Add principal' : 'Add a witness or another role'"
@@ -564,7 +578,7 @@ const busy = computed(() => saving.value || deleting.value)
         />
         <CitationsEditor v-model="citations" :problems="shownCiteProblems" :disabled="busy" />
 
-        <FormField label="Note" optional :error="errorAt(errors, 'note')">
+        <FormField surface label="Note" optional :error="errorAt(errors, 'note')">
           <n-input
             v-model:value="note"
             type="textarea"
