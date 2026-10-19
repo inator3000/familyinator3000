@@ -136,13 +136,15 @@ def test_an_exact_tie_names_the_nearer_generation():
 
 
 def test_oldest_line_compares_by_the_day():
-    # The same year count (2026 − 1931 + 15 = 2026 − 1946 + 30), but the child's
-    # 1 Jan 1931, 15 years back, is 1 Jan 1916; the grandchild's 31 Dec 1946,
-    # 30 years back, is 31 Dec 1916.
+    # The same year count (2026 − 1946 + 15 = 2026 − 1961 + 30), but the child's
+    # 31 Dec 1946, 15 years back, is 31 Dec 1931 and the grandchild's 1 Jan 1961,
+    # 30 years back, is 1 Jan 1931: the grandchild is the stronger evidence.
     line = oldest_line(
-        None, [descendant("1946", 2, "grandchild"), descendant("1 JAN 1931", 1, "child")], TODAY
+        None,
+        [descendant("31 DEC 1946", 1, "child"), descendant("1 JAN 1961", 2, "grandchild")],
+        TODAY,
     )
-    assert (line.ref, line.latest) == ("child", date(1931, 1, 1))
+    assert (line.ref, line.latest) == ("grandchild", date(1961, 1, 1))
 
 
 def test_death_and_burial_win_over_any_birth():

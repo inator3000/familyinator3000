@@ -13,6 +13,23 @@ async def _person(alice, given: str) -> str:
     return (await alice.ok("POST", "/api/people", {"names": [name(given, "Rudenko")]}))["id"]
 
 
+async def test_linking_partner1_sets_only_the_relation_to_partner1(api_database):
+    alice = await member(api_database, "alice")
+    father, child, stepmother = [
+        await _person(alice, given) for given in ("Ivan", "Petro", "Oksana")
+    ]
+    family = await alice.ok(
+        "POST", "/api/families", {"partner2_id": father, "children": [{"person_id": child}]}
+    )
+    linked = await alice.ok(
+        "PATCH",
+        f"/api/families/{family['id']}",
+        {"partner1_id": stepmother, "children_relation": "step"},
+    )
+    assert linked["partner1"]["id"] == stepmother
+    assert [(c["relation1"], c["relation2"]) for c in linked["children"]] == [("step", "birth")]
+
+
 async def _relations(alice, family_id: str) -> tuple[str | None, list[str]]:
     family = await alice.ok("GET", f"/api/families/{family_id}")
     partner2 = family["partner2"]["id"] if family["partner2"] else None
