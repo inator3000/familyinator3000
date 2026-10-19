@@ -133,6 +133,18 @@ describe('facts without a source', () => {
     expect(peopleRequests().at(-1)?.searchParams.has('unsourced')).toBe(false)
   })
 
+  it('People writes the filter back with the next search', async () => {
+    const router = await mountAt('/people?unsourced=true')
+    const input = document.body.querySelector<HTMLInputElement>('input')!
+    input.value = 'Kov'
+    input.dispatchEvent(new Event('input'))
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await flushPromises()
+    expect(router.currentRoute.value.query).toMatchObject({ q: 'Kov', unsourced: 'true' })
+    const last = peopleRequests().at(-1)?.searchParams
+    expect([last?.get('q'), last?.get('unsourced')]).toEqual(['Kov', 'true'])
+  })
+
   it('a person row shows the hollow ring only for someone with no source', async () => {
     const router = routerAt()
     wrapper = mount(PersonRow, {
