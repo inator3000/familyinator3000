@@ -50,8 +50,13 @@ describe('the legend', () => {
       'Conflict',
       'Living',
     ])
-    const shapes = items.map((item) => shape(item.get('.fam-mark').element))
+    // Two icons (a check, a "!") and two drawn marks (a ring, a dot): no two alike.
+    const shapes = items.map((item) => {
+      const mark = item.get('.fam-mark').element
+      return mark.querySelector('svg')?.innerHTML ?? mark.className
+    })
     expect(new Set(shapes).size).toBe(4)
+    expect(shapes.filter((value) => value.startsWith('fam-mark'))).toHaveLength(2)
   })
 })
 
