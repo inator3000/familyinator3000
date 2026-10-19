@@ -2105,7 +2105,7 @@ export interface components {
             name_now: string;
             /**
              * Name Then
-             * @description With the places it lay in on the record's date (today's when the record has no date): Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia. Names and jurisdictions valid on the day: of several names the one used last wins; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             * @description With the places it lay in on the record's date (today's when the record has no date): Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
              */
             name_then: string;
             type: components["schemas"]["PlaceType"];
@@ -2267,7 +2267,7 @@ export interface components {
             other_names: string[];
             /**
              * Parents
-             * @description Jurisdictions over time, by start. Names and jurisdictions valid on the day: of several names the one used last wins; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             * @description Jurisdictions over time, by start. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
              */
             parents: components["schemas"]["PlaceParentOut"][];
             /**
@@ -2383,7 +2383,7 @@ export interface components {
             other_names: string[];
             /**
              * Parents
-             * @description Jurisdictions over time, by start. Names and jurisdictions valid on the day: of several names the one used last wins; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             * @description Jurisdictions over time, by start. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
              */
             parents: components["schemas"]["PlaceParentOut"][];
             /**
@@ -2439,7 +2439,7 @@ export interface components {
             current: boolean;
             /**
              * Name Then
-             * @description The parent with its own jurisdiction as it was at the start of the range (today's when the range has no start): Myrhorod uyezd, Poltava gubernia
+             * @description The parent with its own jurisdiction as it was at the start of the range (at its end when it has no start, today's when it has neither): Myrhorod uyezd, Poltava gubernia
              */
             name_then: string;
             parent: components["schemas"]["PlaceRefOut"];

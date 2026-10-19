@@ -10,9 +10,9 @@ from inator_backend_kit import StrictResponseModel
 from pydantic import Field
 
 PLACE_NAMES_RULE = (
-    "Names and jurisdictions valid on the day: of several names the one used last wins; in a "
-    "gap between names the last one before it; a jurisdiction chain stops where none is "
-    "recorded for the day"
+    "Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones "
+    "the one whose range started last; in a gap between names the last one before it; a "
+    "jurisdiction chain stops where none is recorded for the day"
 )
 
 

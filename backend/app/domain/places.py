@@ -9,8 +9,8 @@ raion, Poltava oblast" today.
 
 Rules:
 
-- Several names valid on a day: the one whose range started last wins (a
-  dated rename beats an undated name), then the first listed.
+- Several names valid on a day: a dated one beats an undated one, of dated
+  ones the one whose range started last wins, then the first listed.
 - No name valid on a day (a gap): the last name that ended before it, else
   the first that starts after it. A place always has a name.
 - Parents follow the same rule while one is valid; in a gap the chain stops
@@ -74,8 +74,10 @@ class PlaceNode:
 
 
 def _valid_rank(item: Dated) -> tuple:
-    # Latest start first (an open start is the oldest), then the first listed.
-    return (-(item.earliest or date.min).toordinal(), item.position)
+    # Dated first, then the latest start (an open start is the oldest), then
+    # the first listed.
+    undated = item.earliest is None and item.latest is None
+    return (undated, -(item.earliest or date.min).toordinal(), item.position)
 
 
 def valid_on[T: Dated](items: Sequence[T], day: date) -> T | None:

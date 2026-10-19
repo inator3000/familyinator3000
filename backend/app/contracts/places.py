@@ -143,7 +143,8 @@ class PlaceParentOut(StrictResponseModel):
     current: bool = Field(description="It lies in this place today")
     name_then: str = Field(
         description="The parent with its own jurisdiction as it was at the start of the range "
-        "(today's when the range has no start): Myrhorod uyezd, Poltava gubernia"
+        "(at its end when it has no start, today's when it has neither): Myrhorod uyezd, "
+        "Poltava gubernia"
     )
 
 
