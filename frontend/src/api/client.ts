@@ -26,6 +26,13 @@ import type {
   PersonListQuery,
   PersonPage,
   PersonPatch,
+  PlaceChanges,
+  PlaceDeleted,
+  PlaceInput,
+  PlaceListQuery,
+  PlaceMerged,
+  PlacePage,
+  PlaceRecord,
   PreferredInput,
   RegisterInput,
   RelativeAdded,
@@ -149,4 +156,16 @@ export const api = {
     request<Citation>('/citations', { method: 'POST', json: data }),
   deleteCitation: (id: string) =>
     request<CitationDeleted>(`/citations/${id}`, { method: 'DELETE' }),
+  places: (query: PlaceListQuery, init: ApiRequestOptions = {}) =>
+    request<PlacePage>('/places', { ...init, query }),
+  place: (id: string, init: ApiRequestOptions = {}) => request<PlaceRecord>(`/places/${id}`, init),
+  createPlace: (data: PlaceInput) =>
+    request<PlaceRecord>('/places', { method: 'POST', json: data }),
+  updatePlace: (id: string, data: PlaceChanges) =>
+    request<PlaceRecord>(`/places/${id}`, { method: 'PATCH', json: data }),
+  /** 409 `place.in_use` while events, sources or places inside use it. */
+  deletePlace: (id: string) => request<PlaceDeleted>(`/places/${id}`, { method: 'DELETE' }),
+  /** Moves names, jurisdictions, places inside, events and sources to `into`; deletes this one. */
+  mergePlace: (id: string, into: string) =>
+    request<PlaceMerged>(`/places/${id}/merge`, { method: 'POST', json: { into } }),
 }

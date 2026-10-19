@@ -43,7 +43,9 @@ export function isRanged(qualifier: DateQualifier): boolean {
 }
 
 /** {year 1921, month 5, day 14} → "14 May 1921"; "May 1921"; "1921". */
-function partText(part: { year: number; month: number | null; day: number | null } | null): string {
+export function partText(
+  part: { year: number; month: number | null; day: number | null } | null,
+): string {
   if (!part) return ''
   const pieces: string[] = []
   if (part.day !== null) pieces.push(String(part.day))

@@ -1,10 +1,717 @@
 <script setup lang="ts">
-import { PageHeader, PageShell } from '@inator/ui-kit'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { NIcon } from 'naive-ui'
+import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
+import {
+  ActionButton,
+  EmptyState,
+  Eyebrow,
+  FormField,
+  InlineNotice,
+  LoadingState,
+  ModalCard,
+  ModalFooter,
+  PageCard,
+  PageShell,
+  SectionHeader,
+  SoftButton,
+  ToneChip,
+  useAsyncAction,
+} from '@inator/ui-kit'
+import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+import { api } from '../../api/client'
+import type { PersonSummary, PlaceRecord, PlaceSummary } from '../../api/contracts'
+import PlaceDrawer from '../../components/PlaceDrawer.vue'
+import PlaceSearchPick from '../../components/PlaceSearchPick.vue'
+import ProofMark from '../../components/ProofMark.vue'
+import SourceBadge from '../../components/SourceBadge.vue'
+import { count } from '../../lib/people'
+import {
+  coordinatesText,
+  countsText,
+  jurisdictionChain,
+  placeJurisdiction,
+  placeLines,
+  placePath,
+  placeProblems,
+  placeInUse,
+  placeTypeIcon,
+  placeTypeLabel,
+  validText,
+} from '../../lib/places'
+import { PROOF_LABELS } from '../../lib/sources'
+
+const route = useRoute()
+const router = useRouter()
+
+const id = computed(() => String(route.params.id ?? ''))
+const place = shallowRef<PlaceRecord | null>(null)
+const loading = ref(true)
+const failure = ref('')
+const notFound = ref(false)
+const editing = ref(false)
+let generation = 0
+
+async function load() {
+  const mine = ++generation
+  loading.value = true
+  failure.value = ''
+  notFound.value = false
+  try {
+    const record = await api.place(id.value)
+    if (mine !== generation) return
+    place.value = record
+  } catch (error) {
+    if (mine !== generation) return
+    if (isNotFoundFailure(error)) notFound.value = true
+    else failure.value = requestFailureMessage(error, 'This place could not be loaded')
+  } finally {
+    if (mine === generation) loading.value = false
+  }
+}
+watch(
+  id,
+  () => {
+    place.value = null
+    void load()
+  },
+  { immediate: true },
+)
+
+const p = computed(() => place.value)
+const summary = computed(() => {
+  const record = p.value
+  if (!record) return ''
+  const parts = [count(record.events, 'event', 'events'), count(record.people, 'person', 'people')]
+  if (record.children) parts.push(count(record.children, 'place inside', 'places inside'))
+  return parts.join(' · ')
+})
+const chain = computed(() => jurisdictionChain(p.value?.parents ?? []))
+const lived = computed(() => {
+  const record = p.value
+  if (!record) return []
+  return [
+    { title: 'Born here', people: record.born_here },
+    { title: 'Married here', people: record.married_here },
+    { title: 'Died here', people: record.died_here },
+  ].filter((group) => group.people.length)
+})
+/** Nothing points at it: no events here or inside, no places inside, no sources made here. */
+const unused = computed(() => {
+  const record = p.value
+  return !!record && !record.events && !record.children && !record.sources.length
+})
+
+function eventPlace(event: PlaceRecord['people_here'][number]['events'][number]) {
+  return placeLines(event.place, event.place_text)
+}
+function personLine(person: PersonSummary): string {
+  return person.lifespan ? `${person.display_name}, ${person.lifespan}` : person.display_name
+}
+
+function saved(record: PlaceRecord) {
+  place.value = record
+}
+
+// -- delete -------------------------------------------------------------------------
+
+const confirming = ref(false)
+const deleteFailure = ref('')
+/** What uses it, from the server's 409 (the page was out of date). */
+const inUse = ref<{ events: number; sources: number; children: number } | null>(null)
+
+function askDelete() {
+  deleteFailure.value = ''
+  inUse.value = null
+  confirming.value = true
+}
+
+const deleteText = computed(() => {
+  const record = p.value
+  if (!record) return ''
+  const goes = countsText([
+    [record.names.length, 'name', 'names'],
+    [record.parents.length, 'jurisdiction', 'jurisdictions'],
+  ])
+  return `${record.name} goes with its ${goes}. Nothing uses it.`
+})
+
+const inUseText = computed(() => {
+  const found = inUse.value
+  if (!found) return ''
+  const what = countsText([
+    [found.events, 'event', 'events'],
+    [found.sources, 'source', 'sources'],
+    [found.children, 'place inside', 'places inside'],
+  ])
+  return `${p.value?.name ?? 'This place'} is in use: ${what || 'something points at it'}. Merge it into another place instead.`
+})
+
+const { pending: deleting, run: remove } = useAsyncAction(async () => {
+  const record = p.value
+  if (!record) return
+  deleteFailure.value = ''
+  try {
+    await api.deletePlace(record.id)
+    confirming.value = false
+    void router.push('/places')
+  } catch (error) {
+    const found = placeInUse(error)
+    if (found) {
+      inUse.value = found
+      await load()
+    } else {
+      deleteFailure.value = requestFailureMessage(error, 'The place could not be deleted')
+    }
+  }
+})
+
+function mergeInstead() {
+  confirming.value = false
+  askMerge()
+}
+
+// -- merge --------------------------------------------------------------------------
+
+const merging = ref(false)
+const target = shallowRef<PlaceSummary | null>(null)
+const mergeError = ref('')
+const mergeFailure = ref('')
+let mergeOpening = 0
+
+function askMerge() {
+  mergeOpening++
+  target.value = null
+  mergeError.value = ''
+  mergeFailure.value = ''
+  merging.value = true
+}
+function pickTarget(found: PlaceSummary) {
+  target.value = found
+  mergeError.value = ''
+}
+
+/** "3 names, 4 events, 1 source and 2 places inside move to Poltava; this place is deleted." */
+const mergeText = computed(() => {
+  const record = p.value
+  const into = target.value
+  if (!record) return ''
+  if (!into)
+    return 'Pick the place that stays. Everything of this one moves to it; this place is deleted.'
+  const parts: [number, string, string][] = [
+    [record.names.length, 'name', 'names'],
+    [record.events, 'event', 'events'],
+    [record.sources.length, 'source', 'sources'],
+    [record.children, 'place inside', 'places inside'],
+  ]
+  const moving = parts.filter(([n]) => n > 0)
+  const verb = moving.length === 1 && moving[0]![0] === 1 ? 'moves' : 'move'
+  return `${countsText(parts)} ${verb} to ${into.name}; this place is deleted.`
+})
+
+const { pending: mergePending, run: merge } = useAsyncAction(async () => {
+  const record = p.value
+  const into = target.value
+  if (!record || !into) return
+  const mine = mergeOpening
+  mergeError.value = ''
+  mergeFailure.value = ''
+  try {
+    const merged = await api.mergePlace(record.id, into.id)
+    if (mine !== mergeOpening) return
+    merging.value = false
+    await router.replace(placePath(merged.id))
+  } catch (error) {
+    if (mine !== mergeOpening) return
+    const at = placeProblems(error).into
+    if (at) mergeError.value = at
+    else mergeFailure.value = requestFailureMessage(error, 'The places could not be merged')
+  }
+})
 </script>
 
 <template>
-  <!-- PlaceView: filled in by its PR6 slice. -->
   <PageShell :padding-bottom="96">
-    <PageHeader title="PlaceView" />
+    <LoadingState v-if="loading && !p" label="Loading…" />
+    <PageCard v-else-if="notFound">
+      <EmptyState
+        title="Not in the archive"
+        description="This place may have been merged or deleted."
+      >
+        <template #actions><ActionButton to="/places">All places</ActionButton></template>
+      </EmptyState>
+    </PageCard>
+    <InlineNotice v-else-if="failure && !p" tone="error">{{ failure }}</InlineNotice>
+
+    <div v-else-if="p" class="fam-stack">
+      <PageCard>
+        <div class="place-head">
+          <span class="place-head__icon" aria-hidden="true">
+            <n-icon :component="placeTypeIcon(p.type)" size="22" />
+          </span>
+          <div class="place-head__copy">
+            <Eyebrow>Place · {{ placeTypeLabel(p.type) }}</Eyebrow>
+            <h1 class="place-head__title">{{ p.name }}</h1>
+            <div v-if="placeJurisdiction(p)" class="place-head__where">
+              {{ placeJurisdiction(p) }}
+            </div>
+            <div v-if="coordinatesText(p.latitude, p.longitude)" class="place-head__summary">
+              {{ coordinatesText(p.latitude, p.longitude) }}
+            </div>
+            <div class="place-head__summary">{{ summary }}</div>
+          </div>
+        </div>
+        <div class="fam-chip-row place-head__actions">
+          <SoftButton size="small" @click="editing = true">
+            <template #icon><n-icon :component="CreateOutline" /></template>Edit
+          </SoftButton>
+          <SoftButton size="small" @click="askMerge">
+            <template #icon><n-icon :component="GitMergeOutline" /></template>Merge into another
+            place
+          </SoftButton>
+          <SoftButton v-if="unused" size="small" tone="danger" @click="askDelete">
+            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          </SoftButton>
+        </div>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
+        <ul class="place-dated">
+          <li v-for="item in p.names" :key="item.position" class="place-dated__row">
+            <span class="place-dated__main">
+              <span class="place-dated__name">{{ item.name }}</span>
+              <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
+              <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
+                >Today</ToneChip
+              >
+            </span>
+            <span v-if="validText(item.valid)" class="place-dated__range">{{
+              validText(item.valid)
+            }}</span>
+          </li>
+        </ul>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader
+          title="Jurisdictions"
+          :hint="p.parents.length ? String(p.parents.length) : ''"
+          size="sm"
+        />
+        <p v-if="!p.parents.length" class="place-muted">
+          Not inside another place yet. Edit to say which district, region or parish it lay in.
+        </p>
+        <template v-else>
+          <p class="place-chain">{{ chain }}</p>
+          <ul class="place-dated">
+            <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
+              <span class="place-dated__main">
+                <router-link class="place-link" :to="placePath(item.parent.id)">{{
+                  item.name_then
+                }}</router-link>
+                <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
+                  >Today</ToneChip
+                >
+              </span>
+              <span v-if="validText(item.valid)" class="place-dated__range">{{
+                validText(item.valid)
+              }}</span>
+            </li>
+          </ul>
+        </template>
+      </PageCard>
+
+      <PageCard v-if="p.child_places.length">
+        <SectionHeader title="Places inside" :hint="String(p.child_places.length)" size="sm" />
+        <ul class="place-dated">
+          <li v-for="item in p.child_places" :key="item.place.id" class="place-dated__row">
+            <span class="place-dated__main">
+              <router-link class="place-link" :to="placePath(item.place.id)">{{
+                item.place.name
+              }}</router-link>
+              <span class="place-dated__lang">{{ placeTypeLabel(item.place.type) }}</span>
+            </span>
+            <span v-if="validText(item.valid)" class="place-dated__range">{{
+              validText(item.valid)
+            }}</span>
+          </li>
+        </ul>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader title="Events here" :hint="summary" size="sm" />
+        <p v-if="!p.people_here.length" class="place-muted">
+          No events here yet. Pick this place on an event or a source.
+        </p>
+        <section v-for="group in p.people_here" :key="group.person.id" class="place-person">
+          <h2 class="place-person__name">
+            <router-link :to="`/person/${group.person.id}`">{{
+              group.person.display_name
+            }}</router-link>
+            <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
+          </h2>
+          <ul class="place-events">
+            <li v-for="event in group.events" :key="event.id" class="place-event">
+              <span class="place-event__date">{{ event.date?.display ?? 'no date' }}</span>
+              <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
+              <span class="place-event__body">
+                <span class="place-event__label">{{ event.label }}</span>
+                <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
+                  eventPlace(event)!.main
+                }}</span>
+                <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
+                  >now: {{ eventPlace(event)!.now }}</span
+                >
+              </span>
+            </li>
+          </ul>
+        </section>
+      </PageCard>
+
+      <PageCard v-if="lived.length">
+        <SectionHeader title="Born, married, died here" size="sm" />
+        <section v-for="group in lived" :key="group.title" class="place-lived">
+          <h3 class="place-lived__title">{{ group.title }}</h3>
+          <ul class="place-lived__people">
+            <li v-for="person in group.people" :key="person.id">
+              <router-link
+                class="place-link"
+                :to="`/person/${person.id}`"
+                :aria-label="personLine(person)"
+                >{{
+                  person.display_name
+                }}</router-link
+              >
+              <span class="fam-years place-person__life">{{ person.lifespan }}</span>
+            </li>
+          </ul>
+        </section>
+      </PageCard>
+
+      <PageCard v-if="p.sources.length">
+        <SectionHeader title="Sources made here" :hint="String(p.sources.length)" size="sm" />
+        <ul class="place-sources">
+          <li v-for="source in p.sources" :key="source.id" class="place-source">
+            <SourceBadge :source="source" />
+            <router-link class="place-link" :to="`/sources/${source.id}`">{{
+              source.title
+            }}</router-link>
+          </li>
+        </ul>
+      </PageCard>
+
+      <PageCard v-if="p.note">
+        <SectionHeader title="Note" size="sm" />
+        <p class="place-note">{{ p.note }}</p>
+      </PageCard>
+    </div>
+
+    <PlaceDrawer v-if="p" v-model:show="editing" :place="p" @saved="saved" />
+
+    <ModalCard
+      :show="confirming"
+      :title="p ? `Delete ${p.name}?` : 'Delete place?'"
+      size="compact"
+      :busy="deleting"
+      @update:show="(value: boolean) => (confirming = value)"
+    >
+      <template v-if="inUse">
+        <InlineNotice tone="warning">{{ inUseText }}</InlineNotice>
+      </template>
+      <p v-else class="place-confirm">{{ deleteText }}</p>
+      <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
+      <template #footer>
+        <ModalFooter>
+          <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
+          <SoftButton v-if="inUse" @click="mergeInstead">
+            <template #icon><n-icon :component="GitMergeOutline" /></template>Merge into another
+            place
+          </SoftButton>
+          <SoftButton v-else tone="danger" :loading="deleting" @click="remove">
+            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          </SoftButton>
+        </ModalFooter>
+      </template>
+    </ModalCard>
+
+    <ModalCard
+      :show="merging"
+      :title="p ? `Merge ${p.name} into another place` : 'Merge into another place'"
+      size="compact"
+      :busy="mergePending"
+      @update:show="(value: boolean) => (merging = value)"
+    >
+      <div class="place-merge">
+        <FormField v-if="target" surface group label="The place that stays" :error="mergeError">
+          <div class="place-merge__picked">
+            <span class="place-merge__picked-name">
+              <span class="fam-row-title">{{ target.name }}</span>
+              <span v-if="placeJurisdiction(target)" class="fam-row-sub fam-ellipsis">{{
+                placeJurisdiction(target)
+              }}</span>
+            </span>
+            <SoftButton size="tiny" :disabled="mergePending" @click="target = null"
+              >Change</SoftButton
+            >
+          </div>
+        </FormField>
+        <PlaceSearchPick
+          v-else-if="p"
+          :key="`merge-${p.id}`"
+          label="The place that stays"
+          search-label="Search the place to merge into"
+          :exclude="[p.id]"
+          :disabled="mergePending"
+          :error="mergeError"
+          @pick="pickTarget"
+        />
+        <p class="place-confirm">{{ mergeText }}</p>
+        <InlineNotice v-if="mergeFailure" tone="error">{{ mergeFailure }}</InlineNotice>
+      </div>
+      <template #footer>
+        <ModalFooter>
+          <SoftButton :disabled="mergePending" @click="merging = false">Cancel</SoftButton>
+          <ActionButton :loading="mergePending" :disabled="!target" @click="merge">
+            Merge
+          </ActionButton>
+        </ModalFooter>
+      </template>
+    </ModalCard>
   </PageShell>
 </template>
+
+<style scoped>
+.place-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.place-head__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  border-radius: 12px;
+}
+.place-head__copy {
+  min-width: 0;
+}
+.place-head__title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+.place-head__where {
+  margin-top: 2px;
+  font-size: 13.5px;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.place-head__summary {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.place-head__actions {
+  margin-top: 16px;
+}
+.place-muted {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.place-chain {
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.place-dated {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.place-dated__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+}
+.place-dated__main {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  min-width: 0;
+}
+.place-dated__name {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+.place-dated__lang {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.place-dated__range {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.place-link {
+  font-size: 13.5px;
+  color: var(--color-text-strong);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+.place-link:hover,
+.place-link:focus-visible {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+.place-person {
+  padding: 12px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.place-person:first-of-type {
+  margin-top: 8px;
+}
+.place-person:last-of-type {
+  padding-bottom: 0;
+}
+.place-person__name {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.place-person__name a {
+  color: var(--color-text-strong);
+  text-decoration: none;
+}
+.place-person__name a:hover,
+.place-person__name a:focus-visible {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+.place-person__life {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.place-events {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.place-event {
+  display: grid;
+  grid-template-columns: 92px 12px minmax(0, 1fr);
+  gap: 0 8px;
+  align-items: baseline;
+}
+.place-event__date {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.place-event__body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.place-event__label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--color-text-strong);
+}
+.place-event__place {
+  overflow-wrap: anywhere;
+}
+.place-lived + .place-lived {
+  margin-top: 10px;
+}
+.place-lived__title {
+  margin: 10px 0 4px;
+  font-size: var(--inator-font-caption);
+  font-weight: 650;
+  color: var(--color-text-muted);
+}
+.place-lived__people,
+.place-sources {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.place-lived__people li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.place-sources {
+  margin-top: 10px;
+}
+.place-source {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  min-width: 0;
+}
+.place-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--color-text);
+}
+.place-confirm {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.place-merge {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.place-merge .place-confirm {
+  margin: 0;
+}
+.place-merge__picked {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.place-merge__picked-name {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+</style>
