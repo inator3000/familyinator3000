@@ -35,7 +35,6 @@ export function newCitationDraft(source: CitedSource): CitationDraft {
   return { key: nextKey++, id: null, source, page: '', quality: null, excerpt: '', note: '' }
 }
 
-
 export function citationDrafts(
   citations: readonly CitationOut[] | null | undefined,
 ): CitationDraft[] {
