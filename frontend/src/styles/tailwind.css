@@ -10,6 +10,9 @@
   /* States on nodes, chips and the timeline: distinct from the brand. */
   --fam-conflict: #f3774f;
   --fam-living: #c9c3b4;
+  /* Proof states: confirmed = filled green dot, no source = hollow ring. */
+  --fam-confirmed: #5fc98a;
+  --fam-unsourced: #8d8d98;
 }
 
 @theme {
