@@ -62,3 +62,63 @@ export const PROOF_LABELS: Record<ProofState, string> = {
   unconfirmed: 'No source',
   conflicting: 'Conflict',
 }
+
+type SourceCreate = components['schemas']['SourceCreate']
+
+/** Where a source is kept, as a form holds it. */
+export type RepositoryChoice =
+  | { mode: 'none' }
+  | { mode: 'existing'; id: string }
+  | { mode: 'new'; name: string; short_name: string }
+
+/** A source's fields as a form holds them (``SourceFields.vue``'s v-model). */
+export interface SourceDraft {
+  title: string
+  kind: SourceKind
+  author: string
+  repository: RepositoryChoice
+  call_number: string
+  date_text: string
+  place_text: string
+  url: string
+  note: string
+}
+
+export function emptySourceDraft(): SourceDraft {
+  return {
+    title: '',
+    kind: 'other',
+    author: '',
+    repository: { mode: 'none' },
+    call_number: '',
+    date_text: '',
+    place_text: '',
+    url: '',
+    note: '',
+  }
+}
+
+function text(value: string): string | null {
+  const trimmed = value.trim()
+  return trimmed ? trimmed : null
+}
+
+/** The body of ``POST /sources`` (or a citation's inline ``source``). */
+export function sourceCreatePayload(draft: SourceDraft): SourceCreate {
+  const repository = draft.repository
+  return {
+    title: draft.title.trim(),
+    kind: draft.kind,
+    author: text(draft.author),
+    repository_id: repository.mode === 'existing' ? repository.id : null,
+    repository:
+      repository.mode === 'new'
+        ? { name: repository.name.trim(), short_name: text(repository.short_name) }
+        : null,
+    call_number: text(draft.call_number),
+    date: text(draft.date_text) ? { text: draft.date_text.trim() } : null,
+    place_text: text(draft.place_text),
+    url: text(draft.url),
+    note: text(draft.note),
+  }
+}
