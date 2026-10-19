@@ -1,10 +1,10 @@
 import type { SourceRecord } from '../../src/api/contracts'
 
 export const DAPO = '01a1556d-0000-7000-8000-0000000000d1'
-export const CDIAK = '01a1556d-0000-7000-8000-0000000000d2'
+const CDIAK = '01a1556d-0000-7000-8000-0000000000d2'
 export const S1 = '01a1556d-0000-7000-8000-000000000051'
 export const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
-export const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
+const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
 
 export const repositories = [
   {
