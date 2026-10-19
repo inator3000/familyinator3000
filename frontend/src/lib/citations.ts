@@ -3,7 +3,6 @@ import type { components } from '../api/generated/openapi'
 import { fieldErrors } from './errors'
 import {
   type CitationQuality,
-  emptySourceDraft,
   qualityLabel,
   repositoryShort,
   type SourceDraft,
@@ -36,9 +35,6 @@ export function newCitationDraft(source: CitedSource): CitationDraft {
   return { key: nextKey++, id: null, source, page: '', quality: null, excerpt: '', note: '' }
 }
 
-export function newSourceCitation(): CitationDraft {
-  return newCitationDraft({ mode: 'new', draft: emptySourceDraft() })
-}
 
 export function citationDrafts(
   citations: readonly CitationOut[] | null | undefined,

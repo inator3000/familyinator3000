@@ -621,7 +621,6 @@ const deleteText = computed(() => {
                 variant="quiet"
                 :aria-expanded="evidenceOpen.has(child.person.id)"
                 :aria-controls="`fam-evidence-${child.person.id}`"
-                :aria-label="`Evidence for ${shortName(child.person)} as a child of this family`"
                 @click="toggleEvidence(child.person.id)"
               >
                 <template #icon

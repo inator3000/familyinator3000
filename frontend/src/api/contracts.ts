@@ -120,6 +120,5 @@ export type SourceChanges = JsonRequest<'/api/sources/{source_id}', 'patch'>
 export type SourceDeleted = SuccessJson<'/api/sources/{source_id}', 'delete'>
 export type SourceRef = Component<'SourceRefOut'>
 export type Citation = Component<'CitationOut'>
-export type CitationItem = Component<'CitationItemIn'>
 export type CitationInput = JsonRequest<'/api/citations', 'post'>
 export type CitationDeleted = SuccessJson<'/api/citations/{citation_id}', 'delete'>
