@@ -1,0 +1,36 @@
+services:
+  postgres:
+    image: postgres:18.4@sha256:3a82e1f56c8f0f5616a11103ac3d47e632c3938698946a7ad26da0df1334744a
+    environment:
+      POSTGRES_DB: postgres
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: release-gate
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql
+
+  backend-gate:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: backend-test
+      secrets:
+        - registry_user
+        - registry_password
+    environment:
+      DATABASE_URL: postgresql+asyncpg://postgres:release-gate@postgres:5432/postgres
+      JWT_SECRET: release-gate-only-secret-do-not-use-outside-ci
+    depends_on:
+      postgres:
+        condition: service_healthy
+    command: ["uv", "run", "python", "-m", "scripts.postgres_release_gate"]
+
+secrets:
+  registry_user:
+    environment: REGISTRY_USER
+  registry_password:
+    environment: REGISTRY_PASSWORD

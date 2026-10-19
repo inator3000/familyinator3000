@@ -1,0 +1,73 @@
+[project]
+name = "familyinator3000"
+version = "0.1.0"
+description = "Self-hosted family history: people, relationships, events, places, sources and photos"
+requires-python = ">=3.14"
+dependencies = [
+    "alembic==1.20.0",
+    "asyncpg==0.32.0",
+    "fastapi==0.143.2",
+    "inator-backend-kit==1.0.0",
+    "psycopg2-binary==2.9.13",
+    "python-dotenv==1.2.4",
+    "sqlalchemy[asyncio]==2.1.4",
+    "starlette==1.8.0",
+    "uvicorn[standard]==0.54.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "aiosqlite==0.22.1",
+    "inator-backend-kit[testing]==1.0.0",
+    "pytest==9.1.1",
+    "pytest-asyncio==1.4.0",
+    "pytest-xdist==3.8.0",
+    "ruff==0.16.8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+# Four workers: the kit check, the tagged release's `uv run pytest -q` and
+# the release gate's PostgreSQL leg read this; the image's collection pass
+# runs -n 0. Every PostgreSQL test has its own database (the kit's
+# postgres_database), every SQLite one its own file or :memory:.
+addopts = ["-n", "4"]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 100
+
+[tool.ruff.lint]
+exclude = ["db/migrations/versions/*.py"]
+ignore = ["BLE001", "PLC0414", "S110", "TRY004"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = [
+  "fastapi.Body",
+  "fastapi.Cookie",
+  "fastapi.Depends",
+  "fastapi.File",
+  "fastapi.Form",
+  "fastapi.Header",
+  "fastapi.Path",
+  "fastapi.Query",
+  "fastapi.Security",
+]
+
+[tool.uv]
+# Lock only releases at least 3 days old, transitive ones included: the
+# same age Renovate waits for the releases it proposes (ci-kit
+# docs/dependency-versions.md). The kits are ours, come from an index
+# without upload times, and are exempt.
+# A security fix younger than that: exempt it with `<package> = false`
+# in exclude-newer-package, re-lock, and drop it once it is 3 days old.
+exclude-newer = "3 days"
+exclude-newer-package = { inator-backend-kit = false }
+
+[tool.uv.sources]
+inator-backend-kit = { index = "inator" }
+
+[[tool.uv.index]]
+name = "inator"
+url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/"
+explicit = true

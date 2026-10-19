@@ -1,0 +1,99 @@
+# syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
+
+FROM gitea.misaka.ai/inator3000/python-builder:3.14.8-uv0.12.23-r6@sha256:85ef255c11b907f767b5454b4e69aab3d0da8dcdf3c097fc901a8fa061ab65af AS backend-base
+WORKDIR /app/backend
+COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
+RUN --mount=type=secret,id=registry_user,required=true \
+    --mount=type=secret,id=registry_password,required=true \
+    set -eu; \
+    UV_INDEX_INATOR_USERNAME="$(cat /run/secrets/registry_user)"; \
+    UV_INDEX_INATOR_PASSWORD="$(cat /run/secrets/registry_password)"; \
+    test -n "${UV_INDEX_INATOR_USERNAME}"; test -n "${UV_INDEX_INATOR_PASSWORD}"; \
+    export UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD; \
+    uv sync --no-dev --locked --no-cache; \
+    unset UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD
+
+FROM backend-base AS openapi-export
+COPY backend/app/ app/
+COPY backend/db/ db/
+COPY backend/scripts/ scripts/
+RUN .venv/bin/python -m scripts.export_openapi --output /tmp/openapi.json
+
+FROM gitea.misaka.ai/inator3000/node-builder:22.23.2-npm12.0.2-r5@sha256:2490412bc1d510f026631022ba5f3634ef1bf3c931a7e1baa07eae1008378f86 AS frontend
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN --mount=type=secret,id=registry_password,required=true \
+    set -eu; \
+    test "$(node --version)" = "v22.23.2"; \
+    test "$(npm --version)" = "12.0.2"; \
+    registry_password="$(cat /run/secrets/registry_password)"; \
+    test -n "${registry_password}"; \
+    npm_config="$(mktemp)"; trap 'rm -f "${npm_config}"' EXIT; chmod 600 "${npm_config}"; \
+    printf '%s\n' \
+      '@inator:registry=https://gitea.misaka.ai/api/packages/inator3000/npm/' \
+      "//gitea.misaka.ai/api/packages/inator3000/npm/:_authToken=${registry_password}" \
+      > "${npm_config}"; \
+    unset registry_password; \
+    NPM_CONFIG_USERCONFIG="${npm_config}" npm ci --ignore-scripts
+COPY frontend/ ./
+COPY .ci/frontend-tooling.json /app/.ci/frontend-tooling.json
+COPY docs/openapi.json /app/docs/openapi.json
+COPY Dockerfile.dev /app/Dockerfile.dev
+COPY --from=openapi-export /tmp/openapi.json /tmp/openapi.json
+RUN npm run test:node \
+ && npm run typecheck \
+ && npm run knip \
+ && npm run audit \
+ && npm run build
+
+FROM backend-base AS backend-test
+RUN --mount=type=secret,id=registry_user,required=true \
+    --mount=type=secret,id=registry_password,required=true \
+    set -eu; \
+    UV_INDEX_INATOR_USERNAME="$(cat /run/secrets/registry_user)"; \
+    UV_INDEX_INATOR_PASSWORD="$(cat /run/secrets/registry_password)"; \
+    test -n "${UV_INDEX_INATOR_USERNAME}"; test -n "${UV_INDEX_INATOR_PASSWORD}"; \
+    export UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD; \
+    uv sync --extra dev --locked --no-cache; \
+    unset UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD
+COPY backend/app/ app/
+COPY backend/db/ db/
+COPY backend/scripts/ scripts/
+COPY backend/tests/ tests/
+COPY backend/alembic.ini ./
+COPY backend/.python-version ./.python-version
+COPY docs/openapi.json /app/docs/openapi.json
+# The backend suite runs in the kit's backend check on every PR and in the
+# tagged release; this stage only proves the copied tree lints, collects and
+# compiles. The release gate runs the suite's PostgreSQL leg from this image.
+RUN uv run ruff check app db scripts tests \
+ && uv run ruff format --check app db scripts tests \
+ && uv run pytest -qq -n 0 --collect-only \
+ && uv run python -m compileall -q app db scripts tests \
+ && touch /tmp/backend-checks-passed
+
+FROM gitea.misaka.ai/inator3000/python-runtime:3.14.8-r6@sha256:455caae5bb5460f3ab20fb9b1f6f89d381c77fd1362c073571f39b0101b72873 AS runtime
+ARG APP_NAME=familyinator3000
+ARG APP_VERSION=0.0.0+local
+ARG APP_REVISION=unknown
+ARG APP_REF_NAME=local
+LABEL org.opencontainers.image.version="${APP_VERSION}" \
+      org.opencontainers.image.revision="${APP_REVISION}" \
+      org.opencontainers.image.ref.name="${APP_REF_NAME}" \
+      ai.misaka.inator.app="${APP_NAME}" \
+      ai.misaka.inator.python.runtime.digest="sha256:455caae5bb5460f3ab20fb9b1f6f89d381c77fd1362c073571f39b0101b72873" \
+      ai.misaka.inator.python.runtime.revision="1b75580dcb52d68b830440f22f28152d623243ee"
+USER root
+WORKDIR /app/backend
+RUN echo "${APP_VERSION}" > /app/VERSION \
+ && chmod 0444 /app/VERSION
+COPY --link=true --from=backend-base /app/backend/.venv /app/backend/.venv
+COPY --link=true backend/app/ app/
+COPY --link=true backend/db/ db/
+COPY --link=true backend/scripts/__init__.py backend/scripts/entrypoint.py scripts/
+COPY --link=true backend/alembic.ini ./
+COPY --link=true --from=backend-test /tmp/backend-checks-passed /tmp/backend-checks-passed
+COPY --link=true --from=frontend /app/frontend/dist /app/static
+EXPOSE 8000
+USER app
+CMD ["/app/backend/.venv/bin/python", "-m", "scripts.entrypoint", "--host", "0.0.0.0", "--port", "8000"]

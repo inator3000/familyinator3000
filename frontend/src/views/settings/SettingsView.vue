@@ -1,0 +1,244 @@
+<script setup lang="ts">
+import { onMounted } from 'vue'
+import { useMessage } from 'naive-ui'
+import {
+  AccountSettingsCard,
+  CreateTokenModal,
+  GenerateInviteModal,
+  InlineNotice,
+  InviteList,
+  InviteRevealModal,
+  PageHeader,
+  PageShell,
+  PasswordChangeButton,
+  RevokeInviteModal,
+  RevokeTokenModal,
+  SoftButton,
+  TokenList,
+  TokenRevealModal,
+  requestFailureMessage,
+  useInviteManager,
+  usePasswordChange,
+  useTokenManager,
+  type TokenCreatePayload,
+} from '@inator/ui-kit'
+import { kit, transport } from '../../api/client'
+import { useAuthStore } from '../../stores/auth'
+
+const auth = useAuthStore()
+const message = useMessage()
+const baseUrl = window.location.origin
+
+const tokenManager = useTokenManager({
+  ...kit.tokens,
+  // The dialog asks for the current password (require-current-password);
+  // the backend refuses a token without it.
+  create: (payload, context) => {
+    if (payload.currentPassword === undefined) throw new Error('Enter your current password')
+    return kit.tokens.create(payload, context)
+  },
+  errorMessage: (error, operation) =>
+    requestFailureMessage(
+      error,
+      operation === 'load'
+        ? 'Failed to load API tokens'
+        : operation === 'create'
+          ? 'Token creation failed'
+          : 'Token revocation failed',
+    ),
+})
+const {
+  tokens,
+  loading: tokensLoading,
+  loadError: tokensError,
+  createOpen: tokenCreateOpen,
+  creating: tokenCreateLoading,
+  reveal: tokenReveal,
+  revokeTarget: tokenRevoking,
+  revoking: tokenRevokeLoading,
+} = tokenManager
+
+const inviteManager = useInviteManager({
+  ...kit.invites,
+  errorMessage: (error, operation) =>
+    requestFailureMessage(
+      error,
+      operation === 'load'
+        ? 'Failed to load invite codes'
+        : operation === 'create'
+          ? 'Invite generation failed'
+          : 'Invite revocation failed',
+    ),
+})
+const {
+  invites,
+  loading: invitesLoading,
+  loadError: invitesError,
+  createOpen: inviteCreateOpen,
+  creating: inviteCreateLoading,
+  reveal: inviteReveal,
+  revokeTarget: inviteRevoking,
+  revoking: inviteRevokeLoading,
+} = inviteManager
+
+// The kit owns POST /auth/password: it signs out every other browser session.
+// API tokens survive unless the user ticks the dialog's "Also revoke all API
+// tokens" (backend kit >= 0.16 honours it).
+const passwordChange = usePasswordChange({ api: transport })
+
+async function createToken(payload: TokenCreatePayload) {
+  const result = await tokenManager.create(payload)
+  if (result.status === 'failed') {
+    message.error(tokenManager.createError.value || 'Token creation failed')
+  } else if (result.status === 'applied' && result.refresh.status === 'failed') {
+    message.warning('Token created, but the token list could not be refreshed.')
+  }
+}
+
+async function revokeToken() {
+  const result = await tokenManager.revoke()
+  if (result.status === 'failed') {
+    message.error(tokenManager.revokeError.value || 'Token revocation failed')
+  } else if (result.status === 'applied') {
+    message.success('Token revoked')
+    if (result.refresh.status === 'failed') {
+      message.warning('Token revoked, but the token list could not be refreshed.')
+    }
+  }
+}
+
+async function createInvite(payload: { note: string; expiresIn: string }) {
+  const result = await inviteManager.create(payload)
+  if (result.status === 'failed') {
+    message.error(inviteManager.createError.value || 'Invite generation failed')
+  } else if (result.status === 'applied' && result.refresh.status === 'failed') {
+    message.warning('Invite generated, but the invite list could not be refreshed.')
+  }
+}
+
+async function revokeInvite() {
+  const result = await inviteManager.revoke()
+  if (result.status === 'failed') {
+    message.error(inviteManager.revokeError.value || 'Invite revocation failed')
+  } else if (result.status === 'applied') {
+    message.success('Invite revoked')
+    if (result.refresh.status === 'failed') {
+      message.warning('Invite revoked, but the invite list could not be refreshed.')
+    }
+  }
+}
+
+onMounted(() => {
+  void tokenManager.load()
+  void inviteManager.load()
+})
+</script>
+
+<template>
+  <PageShell :padding-bottom="80">
+    <PageHeader title="Settings" />
+    <AccountSettingsCard
+      :username="auth.user?.username || 'Account'"
+      :secondary="auth.user?.email || ''"
+      :avatar-src="auth.user?.avatar_url || ''"
+    >
+      <template #actions>
+        <PasswordChangeButton
+          :manager="passwordChange"
+          :username="auth.user?.username"
+          offer-token-revocation
+          @changed="
+            ({ revokedApiTokens }) =>
+              message.success(
+                revokedApiTokens
+                  ? 'Password changed. Other devices were signed out and API tokens revoked.'
+                  : 'Password changed. Other devices were signed out.',
+              )
+          "
+        />
+      </template>
+    </AccountSettingsCard>
+
+    <TokenList
+      :tokens="tokens"
+      :loading="tokensLoading"
+      @create="tokenManager.openCreate"
+      @revoke="tokenManager.openRevoke"
+    />
+
+    <InviteList
+      :invites="invites"
+      :loading="invitesLoading"
+      :base-url="baseUrl"
+      @generate="inviteManager.openCreate"
+      @revoke="inviteManager.openRevoke"
+      @copy-code="() => message.success('Invite code copied')"
+      @copy-link="() => message.success('Invite link copied')"
+    />
+
+    <InlineNotice v-if="tokensError" tone="error">
+      {{ tokensError }}
+      <template #action>
+        <SoftButton size="tiny" :disabled="tokensLoading" @click="tokenManager.load">
+          Retry
+        </SoftButton>
+      </template>
+    </InlineNotice>
+
+    <InlineNotice v-if="invitesError" tone="error">
+      {{ invitesError }}
+      <template #action>
+        <SoftButton size="tiny" :disabled="invitesLoading" @click="inviteManager.load">
+          Retry
+        </SoftButton>
+      </template>
+    </InlineNotice>
+
+    <CreateTokenModal
+      v-if="tokenCreateOpen"
+      require-current-password
+      :loading="tokenCreateLoading"
+      @close="tokenManager.closeCreate"
+      @submit="createToken"
+    />
+
+    <TokenRevealModal
+      v-if="tokenReveal"
+      :token="tokenReveal.token"
+      :meta="tokenReveal.meta"
+      @close="tokenManager.closeReveal"
+    />
+
+    <RevokeTokenModal
+      v-if="tokenRevoking"
+      :token="tokenRevoking"
+      :loading="tokenRevokeLoading"
+      @close="tokenManager.closeRevoke"
+      @confirm="revokeToken"
+    />
+
+    <GenerateInviteModal
+      v-if="inviteCreateOpen"
+      :loading="inviteCreateLoading"
+      default-expiry="30d"
+      @close="inviteManager.closeCreate"
+      @submit="createInvite"
+    />
+
+    <InviteRevealModal
+      v-if="inviteReveal"
+      :code="inviteReveal.code"
+      :meta="inviteReveal.meta"
+      :base-url="baseUrl"
+      @close="inviteManager.closeReveal"
+    />
+
+    <RevokeInviteModal
+      v-if="inviteRevoking"
+      :invite="inviteRevoking"
+      :loading="inviteRevokeLoading"
+      @close="inviteManager.closeRevoke"
+      @confirm="revokeInvite"
+    />
+  </PageShell>
+</template>

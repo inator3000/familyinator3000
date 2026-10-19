@@ -1,0 +1,41 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import { installInatorRouterLifecycle, NotFoundPage } from '@inator/ui-kit'
+import { useAuthStore } from './stores/auth'
+
+export const router = createRouter({
+  history: createWebHistory(),
+  routes: [
+    {
+      path: '/login',
+      component: () => import('./views/auth/LoginView.vue'),
+      meta: { title: 'Sign in', public: true },
+    },
+    {
+      path: '/register',
+      component: () => import('./views/auth/RegisterView.vue'),
+      meta: { title: 'Create account', public: true },
+    },
+    {
+      path: '/',
+      component: () => import('./views/dashboard/DashboardView.vue'),
+      meta: { title: 'Home', requiresAuth: true },
+    },
+    {
+      path: '/settings',
+      component: () => import('./views/settings/SettingsView.vue'),
+      meta: { title: 'Settings', requiresAuth: true },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      component: NotFoundPage,
+      meta: { title: 'Not found', requiresAuth: true },
+    },
+  ],
+})
+
+installInatorRouterLifecycle({
+  router,
+  bootstrap: () => useAuthStore().bootstrap(),
+  isAuthenticated: () => useAuthStore().isAuthenticated,
+  appTitle: 'Familyinator3000',
+})

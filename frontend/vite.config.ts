@@ -1,0 +1,71 @@
+import { defineConfig } from 'vite'
+import vue from '@vitejs/plugin-vue'
+import tailwindcss from '@tailwindcss/vite'
+import { fileURLToPath, URL } from 'node:url'
+import { inatorBundleBudget } from '@inator/ui-kit/vite'
+import tooling from '../.ci/frontend-tooling.json'
+
+// The shared ui-kit is intentionally one cached application-shell chunk; the
+// limit is the ci-kit bundle budget's, read from the one place it is written.
+const MAX_JS_CHUNK_BYTES = tooling.bundle_budget.budgets.largest_initial_chunk_bytes
+
+function initialGroup(name: string, test: RegExp, priority: number) {
+  return {
+    name,
+    test,
+    priority,
+    tags: ['$initial' as const],
+    includeDependenciesRecursively: false,
+  }
+}
+
+export default defineConfig({
+  plugins: [vue(), tailwindcss(), inatorBundleBudget(tooling)],
+  resolve: {
+    alias: {
+      '@': fileURLToPath(new URL('./src', import.meta.url)),
+    },
+  },
+  server: {
+    host: '0.0.0.0',
+    proxy: {
+      '/api': {
+        target: 'http://localhost:8000',
+        changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    manifest: true,
+    chunkSizeWarningLimit: MAX_JS_CHUNK_BYTES / 1000,
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            // ui-kit 0.9.0 ships a module per file: the kit and naive-ui
+            // modules the first page loads statically go into one chunk
+            // each; what only a lazy view uses stays with that view. The kit
+            // stylesheet stays in the entry's one CSS file.
+            initialGroup(
+              'ui-kit-shell',
+              /node_modules[\\/]@inator[\\/]ui-kit[\\/](?!.*\.css$)/,
+              60,
+            ),
+            initialGroup('naive-ui-shell', /node_modules[\\/]naive-ui[\\/]/, 50),
+            { name: 'icons', test: /node_modules[\\/]@vicons[\\/]/, priority: 40 },
+            { name: 'dates', test: /node_modules[\\/]date-fns[\\/]/, priority: 40 },
+            { name: 'lodash', test: /node_modules[\\/]lodash-es[\\/]/, priority: 40 },
+            // naive-ui and the UI kit stay out of `vendor`: grouped there, every
+            // naive component a lazy view imports joined the initial load; the
+            // shell groups above take only what the first page loads statically.
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](?!naive-ui[\\/]|@inator[\\/]ui-kit[\\/])/,
+              priority: 10,
+            },
+          ],
+        },
+      },
+    },
+  },
+})

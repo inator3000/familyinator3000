@@ -1,0 +1,28 @@
+from app.main import app
+
+
+def test_shared_system_and_security_contracts_are_exposed():
+    schema = app.openapi()
+    assert str(app.url_path_for("readiness")) == "/api/ready"
+    assert "/api/health" in schema["paths"]
+    assert "/api/version" in schema["paths"]
+    assert schema["components"]["securitySchemes"]["HTTPBearer"] == {
+        "type": "http",
+        "scheme": "bearer",
+    }
+    assert schema["paths"]["/api/workspaces"]["get"]["security"] == [{"HTTPBearer": []}]
+
+
+def test_success_responses_have_typed_schemas():
+    schema = app.openapi()
+    for path, methods in schema["paths"].items():
+        for method, operation in methods.items():
+            if method.lower() not in {"get", "post", "put", "patch", "delete"}:
+                continue
+            responses = operation["responses"]
+            if "204" in responses:
+                continue
+            success = responses.get("200") or responses.get("201")
+            assert success is not None, f"{method.upper()} {path} has no success response"
+            response_schema = success["content"]["application/json"]["schema"]
+            assert response_schema, f"{method.upper()} {path} has an empty response schema"

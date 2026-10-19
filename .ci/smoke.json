@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "api": {
+    "security_scheme": "HTTPBearer",
+    "operation_security_schemes": {
+      "POST /api/auth/logout": "BrowserRefreshCookie",
+      "POST /api/auth/refresh": "BrowserRefreshCookie"
+    },
+    "public_operations": [
+      "GET /api/health",
+      "GET /api/version",
+      "POST /api/auth/login",
+      "POST /api/auth/register"
+    ],
+    "required_operations": [
+      "GET /api/auth/me",
+      "GET /api/workspaces",
+      "GET /api/tokens",
+      "GET /api/invites"
+    ]
+  },
+  "spa_paths": [
+    "/login",
+    "/register",
+    "/settings"
+  ],
+  "pwa": {
+    "manifest_path": "/manifest.webmanifest",
+    "name": "Familyinator",
+    "short_name": "Familyinator",
+    "icon_content_type": "image/png",
+    "assets": {
+      "/favicon.svg": "image/svg+xml",
+      "/apple-touch-icon.png": "image/png"
+    }
+  },
+  "sign_in": {
+    "refresh_cookie": "familyinator_refresh_token"
+  }
+}

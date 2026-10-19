@@ -1,0 +1,93 @@
+"""Run the Familyinator API or one-shot database release operations."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Mapping, Sequence
+from functools import cache
+from pathlib import Path
+
+import sqlalchemy as sa
+from inator_backend_kit import (
+    AlembicMigrationRuntime,
+    MetadataSchemaContract,
+    MigrationOperation,
+    MigrationPreflightContext,
+    MigrationRuntimeConfig,
+    app_starter,
+    run_migration_entrypoint,
+)
+
+from app.config import DATABASE_URL
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
+
+
+@cache
+def _head_schema_contract() -> MetadataSchemaContract:
+    import db.models  # noqa: F401  # register every runtime table
+    from db.base import Base
+
+    return MetadataSchemaContract.build(Base.metadata)
+
+
+def _assert_head_schema(connection: sa.Connection, expected_head: str) -> None:
+    """Validate that the migrated database matches the Familyinator runtime metadata."""
+
+    _head_schema_contract()(connection, expected_head)
+
+
+def _validate_preflight(
+    connection: sa.Connection,
+    context: MigrationPreflightContext,
+) -> None:
+    # The first migration is the whole schema, so a database is either empty
+    # or stamped; anything else is not this application's and stays untouched.
+    if context.is_empty:
+        return
+    if context.is_unstamped:
+        raise RuntimeError("Non-empty database is missing the Alembic revision table")
+
+
+def create_migration_runtime(
+    database_url: str | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> AlembicMigrationRuntime:
+    """Build the shared runtime with Familyinator-owned schema validators."""
+
+    return AlembicMigrationRuntime(
+        MigrationRuntimeConfig.from_env(
+            app_namespace="familyinator3000",
+            database_url=database_url or DATABASE_URL,
+            alembic_ini_path=ALEMBIC_INI,
+            environ=environ,
+        ),
+        head_schema_validator=_assert_head_schema,
+        preflight_validator=_validate_preflight,
+    )
+
+
+# The kit's uvicorn wrapper bounds the graceful shutdown, so a stop always
+# reaches the lifespan's pool disposal inside Docker's stop timeout.
+start_application = app_starter("app.main:app")
+
+
+def main(
+    argv: Sequence[str] | None = None,
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> MigrationOperation:
+    source = os.environ if environ is None else environ
+    return run_migration_entrypoint(
+        create_migration_runtime(environ=source),
+        start_application=start_application,
+        argv=argv,
+        environ=source,
+        description=__doc__ or "",
+    )
+
+
+if __name__ == "__main__":
+    main()

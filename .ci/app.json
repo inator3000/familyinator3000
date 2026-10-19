@@ -1,0 +1,37 @@
+{
+  "schema": 1,
+  "name": "familyinator3000",
+  "repository": "inator3000/familyinator3000",
+  "python": {
+    "version": "3.14.8",
+    "uv_version": "0.12.23",
+    "run_api_contracts": true
+  },
+  "node": {
+    "version": "22.23.2",
+    "run_frontend_tooling": true,
+    "run_knip": true
+  },
+  "compose": {
+    "deploy_dir": "/root/familyinator3000",
+    "project": "familyinator3000",
+    "image_name": "familyinator3000",
+    "production_image_repository": "gitea.misaka.ai/inator3000/familyinator3000",
+    "build_file": "docker-compose.build.yml",
+    "migration_service": "migrate",
+    "migration_preflight_service": "migration-preflight",
+    "deploy_state_file": ".env.deploy-state"
+  },
+  "release_gate": {
+    "immutable_paths": ["backend/db/migrations/versions"]
+  },
+  "deploy": {
+    "app_auto_migrate": false,
+    "local_base_url": "http://127.0.0.1:9100",
+    "image_scan_policy": "block-fixable-high-critical",
+    "image_scan_base_vex_policy": "required"
+  },
+  "smoke": {
+    "require_config": true
+  }
+}

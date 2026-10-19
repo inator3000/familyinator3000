@@ -1,0 +1,81 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+from inator_backend_kit import (
+    browser_session_config_from_env,
+    create_auth_bundle,
+    inator_spa_delivery,
+    setup_inator_app,
+)
+from inator_backend_kit.dependency_error_responses import (
+    DATABASE_BUSY_RESPONSE,
+    declare_dependency_error_responses,
+)
+from inator_backend_kit.http_errors import install_application_error_handler
+
+from app import config
+from app.transport.dependencies import (
+    _deps,
+    get_db,
+    get_jwt_workspace,
+    provision_personal_workspace,
+    workspace_me_extra,
+)
+from app.transport.http.router import router as api_router
+from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+from db.models import ApiToken, BrowserSession, InviteCode, User
+from db.session import dispose_database
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    try:
+        yield
+    finally:
+        await dispose_database()
+
+
+app = FastAPI(
+    title="familyinator3000",
+    lifespan=lifespan,
+)
+application_error_handler = install_application_error_handler(
+    app,
+    catalog=APPLICATION_ERROR_CATALOG,
+)
+app.include_router(api_router)
+# Statements are bounded unless DB_STATEMENT_TIMEOUT_SECONDS=0: one the database
+# cancels answers 503 database_busy with Retry-After, on any route that opens a
+# session. The kit answers it; this lists it in the OpenAPI document.
+declare_dependency_error_responses(get_db, DATABASE_BUSY_RESPONSE)
+
+auth = create_auth_bundle(
+    user_model=User,
+    invite_model=InviteCode,
+    token_model=ApiToken,
+    dependencies=_deps,
+    token_prefix="family_",
+    profile_fields=("avatar_url", "locale", "email"),
+    after_register_fn=provision_personal_workspace,
+    me_extra_fn=workspace_me_extra,
+    get_current_workspace=get_jwt_workspace,
+    # Minting an API token asks for the account's current password: a token
+    # outlives the browser session that creates it. Each attempt spends the
+    # client's login budget (the kit default, 30 a minute), which this needs.
+    token_requires_password=True,
+    browser_session=browser_session_config_from_env(
+        cookie_name="familyinator_refresh_token",
+        session_model=BrowserSession,
+    ),
+)
+setup_inator_app(
+    app,
+    auth=auth,
+    get_db=get_db,
+    invite_model=InviteCode,
+    log_prefix="[familyinator3000]",
+    static_dir=config.STATIC_DIR,
+    cors_origins=config.CORS_ORIGINS,
+    delivery=inator_spa_delivery(),
+)

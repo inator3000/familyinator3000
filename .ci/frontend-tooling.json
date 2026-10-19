@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "api_contracts": {
+    "backend_dir": "backend",
+    "frontend_dir": "frontend",
+    "tracked_openapi": "docs/openapi.json",
+    "tracked_types": "frontend/src/api/generated/openapi.ts",
+    "export_module": "scripts.export_openapi",
+    "typescript_cli": "frontend/node_modules/openapi-typescript/bin/cli.js"
+  },
+  "architecture": {
+    "frontend_dir": "frontend",
+    "router_files": ["src/router.ts"],
+    "view_globs": ["src/views/*.vue", "src/views/**/*.vue"],
+    "exclude_globs": ["src/api/generated/**"],
+    "aliases": {"@/": "src/"},
+    "transport_imports": ["src/transport/**", "package:axios"],
+    "transport_calls": ["fetch", "XMLHttpRequest"],
+    "import_rules": [
+      {
+        "name": "transport-does-not-own-views",
+        "from": ["src/api/**", "src/transport/**"],
+        "deny": ["src/views/**"],
+        "allow": [],
+        "include_type_imports": true
+      },
+      {
+        "name": "stores-do-not-own-views",
+        "from": ["src/stores/**"],
+        "deny": ["src/views/**"],
+        "allow": [],
+        "include_type_imports": true
+      }
+    ]
+  },
+  "bundle_budget": {
+    "dist_dir": "frontend/dist",
+    "manifest": ".vite/manifest.json",
+    "entry_key": "index.html",
+    "lazy_view_prefixes": ["src/views/"],
+    "kit_stylesheets": ["frontend/node_modules/@inator/ui-kit/dist/core.css"],
+    "budgets": {
+      "entry_bytes": 100000,
+      "largest_initial_chunk_bytes": 650000,
+      "total_initial_js_bytes": 1000000,
+      "total_initial_js_gzip_bytes": 275000,
+      "total_initial_css_bytes": 15700,
+      "total_initial_css_gzip_bytes": 3200,
+      "initial_js_requests": 9
+    }
+  }
+}

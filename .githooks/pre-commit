@@ -1,0 +1,177 @@
+#!/usr/bin/env bash
+# Format staged files with the fleet formatters, then hand over to the global
+# pre-commit hook.
+#
+# Consumers copy this file to .githooks/pre-commit and enable it once per clone:
+#
+#   git config core.hooksPath .githooks
+#
+# A repository hooksPath replaces the global one, so this hook runs the global
+# pre-commit hook itself; without that, enabling it would silently switch off
+# checks such as the commit identity allowlist.
+#
+# Only whole files are formatted and restaged. A file with unstaged edits is
+# refused instead, because restaging it would commit edits the author left out.
+# A formatter that is not installed is skipped with a notice; CI enforces the
+# format either way. With `git commit <path>` the formatted content reaches the
+# commit but not the real index; `git add <path>` afterwards clears the
+# leftover difference.
+#
+# The file patterns below mirror what CI checks: `ruff format` over backend
+# Python and `biome format .` over the frontend package.
+set -euo pipefail
+
+# Same Ruff as python-check's RUFF_VERSION; the kit's tests keep the two equal.
+ruff_version="0.16.8"
+
+root="$(git rev-parse --show-toplevel)"
+cd "${root}"
+
+# One trap for every snapshot directory: a second `trap ... EXIT` would replace
+# the first and leak the earlier directory.
+snapshots=()
+cleanup_snapshots() {
+  # An `[ ... ] && rm` here returns 1 when there is nothing to clean, and under
+  # `set -e` that failing trap would refuse every commit that formats nothing.
+  if [ "${#snapshots[@]}" -gt 0 ]; then
+    rm -rf -- "${snapshots[@]}"
+    snapshots=()
+  fi
+}
+trap cleanup_snapshots EXIT
+
+python_files=()
+frontend_files=()
+while IFS= read -r -d '' path; do
+  case "${path}" in
+    backend/*.py) python_files+=("${path}") ;;
+    frontend/*.js | frontend/*.mjs | frontend/*.cjs | frontend/*.ts | frontend/*.mts | \
+      frontend/*.cts | frontend/*.jsx | frontend/*.tsx | frontend/*.vue | frontend/*.json | \
+      frontend/*.jsonc | frontend/*.css | frontend/*.html)
+      frontend_files+=("${path}")
+      ;;
+  esac
+done < <(git diff --cached --name-only --diff-filter=ACMR -z)
+
+candidates=("${python_files[@]}" "${frontend_files[@]}")
+if [ "${#candidates[@]}" -gt 0 ]; then
+  partial="$(git diff --name-only -- "${candidates[@]}")"
+  if [ -n "${partial}" ]; then
+    printf 'pre-commit: these files have unstaged edits, stage or stash them first:\n%s\n' \
+      "${partial}" >&2
+    exit 1
+  fi
+fi
+
+if [ "${#python_files[@]}" -gt 0 ]; then
+  if command -v uvx >/dev/null 2>&1; then
+    # Ruff rewrites the files it can parse even when another one fails, so keep
+    # originals and put them all back rather than leave half of them formatted
+    # in the worktree but not in the commit.
+    python_originals="$(mktemp -d)"
+    snapshots+=("${python_originals}")
+    for path in "${python_files[@]#backend/}"; do
+      mkdir -p -- "${python_originals}/$(dirname -- "${path}")"
+      cp -- "backend/${path}" "${python_originals}/${path}"
+    done
+    if (cd backend && uvx --from "ruff==${ruff_version}" ruff format --force-exclude \
+      -- "${python_files[@]#backend/}"); then
+      git add -- "${python_files[@]}"
+    else
+      for path in "${python_files[@]#backend/}"; do
+        cp -- "${python_originals}/${path}" "backend/${path}"
+      done
+      echo "pre-commit: Ruff failed on the staged Python files; files restored" >&2
+      exit 1
+    fi
+  else
+    echo "pre-commit: uvx is not installed, Python files not formatted" >&2
+  fi
+fi
+
+if [ "${#frontend_files[@]}" -gt 0 ]; then
+  if [ ! -x frontend/node_modules/.bin/biome ]; then
+    echo "pre-commit: Biome is not installed in frontend/, frontend files not formatted" >&2
+  elif [ ! -f frontend/node_modules/vue/package.json ]; then
+    echo "pre-commit: vue is not installed in frontend/, frontend files not formatted" >&2
+  else
+    # Biome's Vue template formatting is still experimental, and it has been
+    # seen to insert rendered whitespace between an element and interpolated
+    # text. Keep the original of every .vue file and refuse the commit if a
+    # compiled template changed, so a formatter bug cannot reach the UI.
+    originals="$(mktemp -d)"
+    snapshots+=("${originals}")
+    vue_files=()
+    for path in "${frontend_files[@]#frontend/}"; do
+      mkdir -p -- "${originals}/$(dirname -- "${path}")"
+      cp -- "frontend/${path}" "${originals}/${path}"
+      case "${path}" in
+        *.vue) vue_files+=("${path}") ;;
+      esac
+    done
+    # Biome does not always settle a template in one pass (seen on a line
+    # ending in an interpolation and a word), and CI requires the settled form.
+    restore_frontend() {
+      for path in "${frontend_files[@]#frontend/}"; do
+        cp -- "${originals}/${path}" "frontend/${path}"
+      done
+    }
+    settled=false
+    for _ in 1 2 3; do
+      if ! (cd frontend && node_modules/.bin/biome format --write --no-errors-on-unmatched \
+        -- "${frontend_files[@]#frontend/}"); then
+        restore_frontend
+        echo "pre-commit: Biome failed on the staged frontend files; files restored" >&2
+        exit 1
+      fi
+      if (cd frontend && node_modules/.bin/biome format --no-errors-on-unmatched \
+        -- "${frontend_files[@]#frontend/}") >/dev/null 2>&1; then
+        settled=true
+        break
+      fi
+    done
+    if [ "${settled}" != true ]; then
+      restore_frontend
+      echo "pre-commit: Biome did not settle the frontend files in three passes; files restored" >&2
+      exit 1
+    fi
+    if [ "${#vue_files[@]}" -gt 0 ] &&
+      ! (cd frontend && node --input-type=module - "${originals}" "${vue_files[@]}" <<'EOF'
+import { readFileSync } from 'node:fs'
+import { parse, compileTemplate } from 'vue/compiler-sfc'
+
+const [originals, ...files] = process.argv.slice(2)
+const render = (source, filename) => {
+  const { template } = parse(source, { filename }).descriptor
+  return template ? compileTemplate({ source: template.content, filename, id: 'guard' }).code : ''
+}
+const changed = files.filter(
+  (file) =>
+    render(readFileSync(`${originals}/${file}`, 'utf8'), file) !==
+    render(readFileSync(file, 'utf8'), file),
+)
+for (const file of changed) {
+  console.error(`pre-commit: formatting changed the rendered template of frontend/${file}`)
+}
+process.exit(changed.length ? 1 : 0)
+EOF
+      ); then
+      restore_frontend
+      echo "pre-commit: frontend files restored; wrap the affected markup in" \
+        "<!-- biome-ignore format: whitespace is rendered here --> and commit again" >&2
+      exit 1
+    fi
+    git add -- "${frontend_files[@]}"
+  fi
+fi
+
+global_hooks="$(git config --global --get core.hooksPath || true)"
+if [ -n "${global_hooks}" ]; then
+  global_hooks="${global_hooks/#\~/${HOME}}"
+  global_hook="${global_hooks}/pre-commit"
+  if [ -x "${global_hook}" ] && [ ! "${global_hook}" -ef "$0" ]; then
+    # `exec` replaces this shell, so the EXIT trap never runs.
+    cleanup_snapshots
+    exec "${global_hook}" "$@"
+  fi
+fi

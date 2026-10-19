@@ -1,0 +1,39 @@
+name: deploy
+
+# A release tag has to reach production, otherwise `/api/version` keeps
+# reporting the commit-distance version and the tag names nothing that runs.
+# `resolve_version.py` reads `git describe`, so building at the tag yields the
+# exact version instead of `<base>+<distance>.g<sha>`.
+#
+# The tag patterns are ci-kit's canonical managed tag deploy and are read
+# literally by the fleet audit: anything broader is classified as a public
+# release workflow, which this is not.
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "[0-9]*.[0-9]*.[0-9]*"
+      - "v[0-9]*.[0-9]*.[0-9]*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: familyinator3000-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    uses: inator3000/ci-kit/.gitea/workflows/app-deploy.yml@d5c0ff596185a9ee4fd2908d60188b1c3e754608
+    with:
+      commit-sha: ${{ gitea.sha }}
+      branch: main
+      release-scope-profile: ${{ gitea.event_name == 'push' && gitea.ref == 'refs/heads/main' && 'vue-vite-v1' || 'disabled' }}
+    secrets:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      # ci-kit's alert job reports a failed or cancelled run to the Alerts
+      # topic. Org secrets reach a called workflow only when mapped here.
+      ALERTS_TELEGRAM_BOT_TOKEN: ${{ secrets.ALERTS_TELEGRAM_BOT_TOKEN }}

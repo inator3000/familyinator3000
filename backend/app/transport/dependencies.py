@@ -1,0 +1,47 @@
+from __future__ import annotations
+
+from inator_backend_kit import (
+    WorkspaceConfig,
+    create_backend_dependencies,
+    create_workspace_dependency_bundle,
+    make_workspace_operation_dependency,
+)
+
+from db.models import ApiToken, BrowserSession, User, Workspace, WorkspaceMembership
+from db.session import get_session
+
+_deps = create_backend_dependencies(
+    user_model=User,
+    token_model=ApiToken,
+    session_factory=get_session(),
+    browser_session_model=BrowserSession,
+)
+SECURITY = _deps.security
+get_db = _deps.get_db
+get_jwt_user = _deps.get_jwt_user
+get_current_user = _deps.get_current_user
+get_api_token_user = _deps.get_api_token_user
+
+_workspace_dependencies = create_workspace_dependency_bundle(
+    workspace_model=Workspace,
+    membership_model=WorkspaceMembership,
+    dependencies=_deps,
+    personal_workspace_name=lambda _user: "Personal",
+)
+
+jwt_workspace_config: WorkspaceConfig = _workspace_dependencies.jwt_config
+get_jwt_workspace = _workspace_dependencies.get_jwt_workspace
+get_current_workspace = _workspace_dependencies.get_current_workspace
+provision_personal_workspace = _workspace_dependencies.provision_personal_workspace
+workspace_me_extra = _workspace_dependencies.workspace_me_extra
+
+
+# The request policy of the workspace's own routes: every member reads, owners
+# and editors write.
+get_family_context = make_workspace_operation_dependency(
+    get_current_workspace,
+    get_db,
+    read_methods={"GET", "HEAD", "OPTIONS"},
+    write_roles={"owner", "editor"},
+    close_authorization_transaction=False,
+)

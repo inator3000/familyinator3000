@@ -1,0 +1,72 @@
+import { defineStore } from 'pinia'
+import type { EntityId } from '@inator/ui-kit'
+import { createAuthStoreController } from '@inator/ui-kit/api'
+import {
+  api,
+  clearTokens,
+  hasCredentials,
+  kit,
+  logoutSession,
+  restoreSession,
+  revokeAllSessions,
+  setTokensFromResponse,
+  workspaceStore,
+  type User,
+} from '../api/client'
+
+export const useAuthStore = defineStore('auth', () => {
+  const auth = createAuthStoreController<User, EntityId>({
+    loadUser: kit.me,
+    hasCredentials,
+    restoreSession,
+    clearCredentials: clearTokens,
+    logoutSession,
+    revokeAllSessions,
+    workspace: workspaceStore,
+    messages: {
+      restoreUnavailable: 'Couldn’t restore your session because the service is unavailable.',
+      retryRejected: 'Your saved session is no longer valid. Sign in again.',
+      authenticateUnavailable:
+        'Sign-in succeeded, but the service couldn’t finish loading your session.',
+      authenticateRejected:
+        'Sign-in succeeded, but the new session could not be verified. Try again.',
+      revokeUnavailable:
+        'Couldn’t revoke your sessions because the service is unavailable. Try again.',
+    },
+  })
+
+  async function login(username: string, password: string) {
+    return auth.authenticate(() => api.login({ username, password }), setTokensFromResponse)
+  }
+
+  async function register(payload: {
+    username: string
+    password: string
+    invite_code: string
+    email?: string
+  }) {
+    return auth.authenticate(() => api.register(payload), setTokensFromResponse, {
+      authenticateUnavailable:
+        'Your account was created, but the service couldn’t finish loading your session.',
+      authenticateRejected:
+        'Your account was created, but the new session could not be verified. Sign in.',
+    })
+  }
+
+  return {
+    user: auth.user,
+    activeWorkspaceId: auth.activeWorkspaceId,
+    ready: auth.ready,
+    sessionError: auth.sessionError,
+    isAuthenticated: auth.isAuthenticated,
+    applyUser: auth.applyUser,
+    setActiveWorkspace: auth.setActiveWorkspace,
+    bootstrap: auth.bootstrap,
+    retrySession: auth.retrySession,
+    login,
+    register,
+    refreshMe: auth.refreshUser,
+    logout: auth.logout,
+    logoutEverywhere: auth.logoutEverywhere,
+  }
+})
