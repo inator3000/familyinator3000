@@ -398,7 +398,8 @@ class PersonOut(PersonSummaryOut):
     )
     relatives: RelativesOut
     places: list[PlaceRefOut] = Field(
-        description="The places of the person's own events, each once, in order of the first "
+        description="The places of the person's own events, each once, in order of the first; "
+        "a church, cemetery or building counts as the settlement it lies in "
         "(Velyki Sorochyntsi → Lubny → Poltava)"
     )
     citations: list[CitationOut] = Field(description="Cited for the person in general")

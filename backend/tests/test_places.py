@@ -123,7 +123,9 @@ async def test_a_vital_with_a_place_and_the_person_places_line(api_database):
     )
     assert mykola["birth"]["place"]["name_then"].startswith("Velyki Sorochyntsi, Myrhorod uyezd")
     assert mykola["death"]["place"]["name_then"] == "Poltava, Poltava oblast"
-    await event_at(alice, mykola["id"], lubny["id"], "1946")
+    church = await place(alice, "Saint Nicholas Church", type="building", parents=[inside(lubny)])
+    await event_at(alice, mykola["id"], church["id"], "1946")
+    await event_at(alice, mykola["id"], lubny["id"], "1947")
     await event_at(alice, mykola["id"], city["id"], "1950")
     page = await alice.ok("GET", f"/api/people/{mykola['id']}")
     assert [p["name"] for p in page["places"]] == ["Velyki Sorochyntsi", "Lubny", "Poltava"]

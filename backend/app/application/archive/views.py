@@ -279,8 +279,11 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
     places: list[UUID] = []
     for event in events:
         place_id = by_id[event["id"]].place_id
-        if event["id"] in own_facts and place_id in snap.places and place_id not in places:
-            places.append(place_id)
+        if event["id"] not in own_facts or place_id not in snap.places:
+            continue
+        settlement = snap.places.settlement_of(place_id)
+        if settlement not in places:
+            places.append(settlement)
 
     names = snap.names.get(person_id, [])
     relatives = {

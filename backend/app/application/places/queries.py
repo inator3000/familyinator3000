@@ -246,9 +246,7 @@ async def place_page(db: AsyncSession, workspace_id: UUID, place_id: UUID) -> di
                 "position": row.position,
                 "valid": date_out(store.event_date(row)),  # type: ignore[arg-type]
                 "current": current_link is not None and current_link.id == row.id,
-                "name_then": index.full_name(
-                    row.parent_id, row.date_earliest or row.date_latest
-                ),
+                "name_then": index.full_name(row.parent_id, row.date_earliest or row.date_latest),
             }
             for row in links
             if row.parent_id in index

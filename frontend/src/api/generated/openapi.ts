@@ -1913,7 +1913,7 @@ export interface components {
             patronymic: string | null;
             /**
              * Places
-             * @description The places of the person's own events, each once, in order of the first (Velyki Sorochyntsi → Lubny → Poltava)
+             * @description The places of the person's own events, each once, in order of the first; a church, cemetery or building counts as the settlement it lies in (Velyki Sorochyntsi → Lubny → Poltava)
              */
             places: components["schemas"]["PlaceRefOut"][];
             relatives: components["schemas"]["RelativesOut"];
