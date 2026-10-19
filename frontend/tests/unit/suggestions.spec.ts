@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Person } from '../../src/api/contracts'
 import { suggestionsFor } from '../../src/lib/suggestions'
+import { citation, dateOf, personEvent, sourceRef } from '../support/proofFixtures'
 
 const date = (year: number) => ({
   qualifier: 'exact' as const,
@@ -103,6 +104,70 @@ describe('research suggestions', () => {
   it('does not ask for a death of the living', () => {
     expect(suggestionsFor(person({ birth: null }), known).map((item) => item.key)).toEqual([
       'birth',
+    ])
+  })
+})
+
+describe('source suggestions', () => {
+  const s1 = sourceRef(1, 'Metric book, Transfiguration Church')
+  const hanna = { id: 'f1', partner_id: 'h', partner_name: 'Hanna Shevchuk' }
+  const cases: [string, Parameters<typeof personEvent>[0], string | null][] = [
+    ['an unconfirmed birth', { type: 'birth', date: dateOf(1921) }, 'Find a source for the birth'],
+    [
+      'an unconfirmed marriage of a family',
+      { type: 'marriage', family: hanna, date: dateOf(1947, '12 Oct 1947') },
+      'Find a source for the marriage',
+    ],
+    ['an unconfirmed death', { type: 'death', date: dateOf(1998) }, 'Find a source for the death'],
+    ['a confirmed birth', { type: 'birth', citations: [citation(s1)] }, null],
+    ['a conflicting birth', { type: 'birth', proof: 'conflicting' }, null],
+    ['an unconfirmed birth that is not preferred', { type: 'birth', preferred: false }, null],
+    ['a birth the person only witnessed', { type: 'birth', role: 'witness' }, null],
+    ['an unconfirmed residence', { type: 'residence' }, null],
+  ]
+  it.each(cases)('%s', (_, fields, title) => {
+    const event = personEvent(fields)
+    const items = suggestionsFor(person({ events: [event] }), known)
+    const found = items.filter((item) => item.action.kind === 'source')
+    if (title === null) {
+      expect(found).toEqual([])
+      return
+    }
+    expect(found).toEqual([
+      expect.objectContaining({ title, action: { kind: 'source', eventId: event.id } }),
+    ])
+  })
+
+  it('names what is recorded, the partner for a marriage', () => {
+    const marriage = personEvent({
+      type: 'marriage',
+      family: hanna,
+      date: dateOf(1947, '12 Oct 1947'),
+      place_text: 'Lubny',
+    })
+    const [item] = suggestionsFor(person({ events: [marriage] }), known)
+    expect(item!.text).toBe(
+      'The marriage with Hanna Shevchuk (12 Oct 1947, Lubny) has no source yet: cite a record, a certificate, a letter or an interview.',
+    )
+  })
+
+  it('comes after the conflict and before the missing facts: birth, marriage, death', () => {
+    const death = personEvent({ type: 'death', date: dateOf(1998) })
+    const marriage = personEvent({ type: 'marriage', family: hanna, date: dateOf(1947) })
+    const births = [
+      personEvent({ id: 'b1', type: 'birth', date: dateOf(1921), proof: 'conflicting' }),
+      personEvent({ id: 'b2', type: 'birth', date: dateOf(1923), preferred: false }),
+    ]
+    const items = suggestionsFor(
+      person({ conflicts: ['birth'], events: [death, marriage, ...births], surname: null }),
+      { father: true, mother: false },
+    )
+    expect(items.map((item) => item.title)).toEqual([
+      'Choose the preferred record',
+      'Find a source for the marriage',
+      'Find a source for the death',
+      'Add father',
+      'Add the surname',
     ])
   })
 })

@@ -62,3 +62,16 @@
   border-radius: 999px;
   background: var(--fam-living);
 }
+/* A card title keeps its count on the same line on phones (the kit moves the hint to its own
+   line under 420 px): the hint shrinks from its end instead, the actions stay on the right. */
+@media (max-width: 420px) {
+  .fam-head-inline.inator-section-header {
+    align-items: center;
+  }
+  .fam-head-inline .inator-section-header__main {
+    flex-wrap: nowrap;
+  }
+  .fam-head-inline .inator-section-header__hint {
+    flex: 0 1 auto;
+  }
+}

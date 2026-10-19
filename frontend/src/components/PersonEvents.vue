@@ -14,7 +14,13 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
 import { competingClaims } from '../lib/events'
+import { count } from '../lib/people'
+import { citedSources, claimComparison } from '../lib/proof'
+import { PROOF_LABELS } from '../lib/sources'
 import EventDrawer, { type EventRequest } from './EventDrawer.vue'
+import ProofChip from './ProofChip.vue'
+import ProofMark from './ProofMark.vue'
+import SourceBadge from './SourceBadge.vue'
 
 /**
  * The person's timeline with its editing: "Add event", "Edit" on every row, and competing
@@ -50,6 +56,13 @@ const timeline = computed<TimelineItem[]>(() => {
   }
   const key = (item: TimelineItem) => item.event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
   return items.sort((a, b) => key(a) - key(b))
+})
+const hint = computed(() => {
+  const unsourced = timeline.value.filter((item) => item.event.proof === 'unconfirmed').length
+  const shown = String(timeline.value.length)
+  return unsourced
+    ? `${shown} · ${count(unsourced, 'without a source', 'without a source')}`
+    : shown
 })
 const ROLE: Record<string, string> = {
   witness: 'witness',
@@ -96,7 +109,7 @@ function changed() {
 
 <template>
   <PageCard id="person-events">
-    <SectionHeader title="Events" :hint="String(timeline.length)" size="sm">
+    <SectionHeader class="fam-head-inline" title="Events" :hint="hint" size="sm">
       <template #actions>
         <SoftButton size="tiny" @click="openEvent()">
           <template #icon><n-icon :component="AddOutline" /></template>Add event
@@ -110,16 +123,25 @@ function changed() {
         v-for="item in timeline"
         :key="item.event.id"
         class="timeline__item"
-        :class="{ 'timeline__item--conflict': item.claims.length }"
+        :class="`timeline__item--${item.event.proof}`"
       >
         <div class="timeline__date">{{ item.event.date?.display ?? 'no date' }}</div>
-        <div class="timeline__dot" aria-hidden="true" />
+        <div class="timeline__dot">
+          <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
+        </div>
         <div class="timeline__body">
           <div class="timeline__head">
             <span class="timeline__type">{{ item.event.label }}</span>
             <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
               othersText(item)
             }}</span>
+            <span v-if="item.event.citations.length" class="timeline__badges">
+              <SourceBadge
+                v-for="source in citedSources(item.event.citations)"
+                :key="source.id"
+                :source="source"
+              />
+            </span>
             <SoftButton
               class="timeline__edit"
               size="tiny"
@@ -134,11 +156,29 @@ function changed() {
           <div v-if="item.event.description" class="timeline__text">{{
             item.event.description
           }}</div>
+          <div v-if="item.event.proof === 'unconfirmed'" class="timeline__note">
+            <ProofChip state="unconfirmed" />
+          </div>
           <div v-if="item.claims.length" class="timeline__claims">
-            <ToneChip compact color="var(--fam-conflict)">
-              <template #leading><n-icon :component="AlertCircle" /></template>
-              Preferred of {{ item.claims.length + 1 }} records
-            </ToneChip>
+            <div class="timeline__compare">
+              <ToneChip compact color="var(--fam-conflict)">
+                <template #leading><n-icon :component="AlertCircle" /></template>
+                Preferred of {{ item.claims.length + 1 }} records
+              </ToneChip>
+              <span class="timeline__versus">
+                <template
+                  v-for="(side, index) in claimComparison([item.event, ...item.claims])"
+                  :key="side.id"
+                >
+                  <span v-if="index" class="timeline__vs">vs</span>
+                  <span class="timeline__side">
+                    {{ side.text }}
+                    <SourceBadge v-for="source in side.sources" :key="source.id" :source="source" />
+                    <SourceBadge v-if="!side.sources.length" />
+                  </span>
+                </template>
+              </span>
+            </div>
             <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
               <span class="timeline__claim-text">
                 <span class="timeline__claim-label">Also recorded</span>
@@ -213,14 +253,18 @@ function changed() {
 .timeline__dot {
   position: relative;
   z-index: 1;
-  width: 10px;
-  height: 10px;
-  margin: 5px 3px;
-  border-radius: 50%;
-  background: var(--color-brand);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
 }
-.timeline__item--conflict .timeline__dot {
-  background: var(--fam-conflict);
+/* The card's background behind the mark cuts the line, so the ring reads hollow. */
+.timeline__dot > * {
+  border-radius: 999px;
+  background: var(--inator-page-card-background, var(--color-surface-1));
+  box-shadow: 0 0 0 2px var(--inator-page-card-background, var(--color-surface-1));
 }
 .timeline__body {
   min-width: 0;
@@ -240,9 +284,45 @@ function changed() {
   font-size: 12.5px;
   color: var(--color-text-muted);
 }
+.timeline__badges {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 4px;
+  margin-left: auto;
+  align-self: center;
+}
 .timeline__edit {
   flex: 0 0 auto;
   margin-left: auto;
+}
+.timeline__badges + .timeline__edit {
+  margin-left: 0;
+}
+.timeline__note {
+  display: flex;
+  margin-top: 5px;
+}
+.timeline__compare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.timeline__versus {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: 12.5px;
+  color: var(--color-text);
+}
+.timeline__side {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.timeline__vs {
+  color: var(--color-text-dim);
 }
 .timeline__place {
   display: flex;

@@ -7,6 +7,7 @@ import {
   ChevronDownOutline,
   ChevronUpOutline,
   ExpandOutline,
+  InformationCircleOutline,
   LocateOutline,
   RemoveOutline,
 } from '@vicons/ionicons5'
@@ -25,6 +26,7 @@ import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import FocusPicker from '../../components/FocusPicker.vue'
 import PersonPanel from '../../components/PersonPanel.vue'
+import ProofLegend from '../../components/ProofLegend.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import { givenName, shortName } from '../../lib/people'
 import { useIsMobile } from '../../lib/viewport'
@@ -60,6 +62,8 @@ const missingFocus = ref(false)
 const selected = ref<string | null>(null)
 const detail = shallowRef<Person | null>(null)
 const expanded = ref(false)
+/** Phones keep the legend behind a button; from the tablet up it sits in the corner. */
+const legendOpen = ref(false)
 const canvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
 const panel = ref<InstanceType<typeof PersonPanel> | null>(null)
 const panelHeight = ref(0)
@@ -226,7 +230,7 @@ const coverBottom = computed(() =>
     ? panelHeight.value + 34
     : isMobile.value
       ? 24
-      : 0,
+      : 48,
 )
 const coverTop = computed(() => (isMobile.value ? 56 : 60))
 
@@ -365,6 +369,24 @@ const focusLabel = computed(() =>
         @select="selectRelative"
         @edit-family="editFamily"
       />
+      <div v-if="!isMobile" class="tree-legend">
+        <ProofLegend compact />
+      </div>
+      <div v-else class="tree-legend tree-legend--mobile">
+        <button
+          type="button"
+          class="tree-tool tree-tool--icon tree-legend__toggle"
+          aria-label="Legend"
+          :aria-expanded="legendOpen"
+          aria-controls="tree-legend"
+          @click="legendOpen = !legendOpen"
+        >
+          <n-icon :component="InformationCircleOutline" size="16" />
+        </button>
+        <div v-if="legendOpen" id="tree-legend" class="tree-legend__card">
+          <ProofLegend compact />
+        </div>
+      </div>
       <InlineNotice v-if="failure" class="tree-notice" tone="error">{{ failure }}</InlineNotice>
     </template>
 
@@ -534,7 +556,51 @@ const focusLabel = computed(() =>
 .tree-notice {
   position: absolute;
   left: 12px;
-  bottom: 12px;
+  bottom: 56px;
   z-index: 3;
+}
+.tree-page--mobile .tree-notice {
+  bottom: 12px;
+}
+.tree-legend {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+  padding: 7px 12px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.tree-legend--mobile {
+  left: auto;
+  right: 10px;
+  bottom: auto;
+  top: 54px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+.tree-legend__toggle {
+  width: 32px;
+  height: 32px;
+  color: var(--color-text-muted);
+}
+.tree-legend__card {
+  padding: 8px 10px;
+  background: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+.tree-legend__card :deep(.fam-legend) {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
 }
 </style>

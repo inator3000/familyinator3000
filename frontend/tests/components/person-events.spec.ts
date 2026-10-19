@@ -52,6 +52,9 @@ const event = (
   role: 'principal',
   preferred,
   family,
+  // Every record here is one of two competing ones.
+  proof: 'conflicting',
+  citations: [],
 })
 
 const hanna = { id: FAMILY, partner_id: 'h', partner_name: 'Hanna Shevchuk' }

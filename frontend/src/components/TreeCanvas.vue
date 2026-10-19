@@ -14,6 +14,7 @@ import {
   type TreeLayout,
 } from '../lib/treeLayout'
 import Portrait from './Portrait.vue'
+import ProofMark from './ProofMark.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -353,7 +354,14 @@ function place(node: PlacedNode) {
 function nodeLabel(node: PlacedNode) {
   const p = person(node.personId)
   if (!p) return ''
-  return `${p.display_name}, ${p.lifespan}${p.living ? ', living' : ''}`
+  const marks = [p.living ? 'living' : '', p.sourced === false ? 'no source' : '']
+  return [`${p.display_name}, ${p.lifespan}`, ...marks.filter(Boolean)].join(', ')
+}
+/** Marks at the node's corner: no source (hollow ring), conflict, living. */
+function glyphCount(node: PlacedNode): number {
+  const p = person(node.personId)
+  if (!p) return 0
+  return Number(p.sourced === false) + Number(p.conflict) + Number(p.living)
 }
 function ghostLines(node: PlacedNode): { label: string; sex: 'male' | 'female' | null }[] {
   if (node.missing === 1) {
@@ -483,17 +491,19 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
             <span class="fam-node__surname">{{ birthSurname(person(node.personId)!) }}</span>
             <span
               class="fam-node__years"
-              :class="{ 'fam-node__years--glyphs': person(node.personId)?.conflict || person(node.personId)?.living }"
+              :class="glyphCount(node) ? `fam-node__years--glyphs-${glyphCount(node)}` : ''"
               >{{
                 nodeYears(person(node.personId)!.lifespan)
               }}</span
             >
           </span>
-          <span
-            v-if="person(node.personId)?.conflict || person(node.personId)?.living"
-            class="fam-node__glyphs"
-            aria-hidden="true"
-          >
+          <!-- One row, so the ring, the "!" and the living dot never overlap. -->
+          <span v-if="glyphCount(node)" class="fam-node__glyphs" aria-hidden="true">
+            <ProofMark
+              v-if="person(node.personId)?.sourced === false"
+              state="unconfirmed"
+              :size="tiny ? 10 : 11"
+            />
             <n-icon
               v-if="person(node.personId)?.conflict"
               class="fam-glyph--conflict"
@@ -680,8 +690,14 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   color: var(--color-text-dim);
   font-variant-numeric: tabular-nums;
 }
-.fam-node__years--glyphs {
-  padding-right: 18px;
+.fam-node__years--glyphs-1 {
+  padding-right: 16px;
+}
+.fam-node__years--glyphs-2 {
+  padding-right: 28px;
+}
+.fam-node__years--glyphs-3 {
+  padding-right: 40px;
 }
 .fam-node__glyphs {
   position: absolute;
@@ -819,8 +835,14 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 .fam-tree--compact .fam-node__years {
   font-size: 9.5px;
 }
-.fam-tree--compact .fam-node__years--glyphs {
-  padding-right: 16px;
+.fam-tree--compact .fam-node__years--glyphs-1 {
+  padding-right: 14px;
+}
+.fam-tree--compact .fam-node__years--glyphs-2 {
+  padding-right: 25px;
+}
+.fam-tree--compact .fam-node__years--glyphs-3 {
+  padding-right: 36px;
 }
 .fam-tree--compact .fam-node__glyphs {
   right: 5px;
@@ -846,8 +868,14 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 .fam-tree--tiny .fam-node__years {
   font-size: 9px;
 }
-.fam-tree--tiny .fam-node__years--glyphs {
-  padding-right: 14px;
+.fam-tree--tiny .fam-node__years--glyphs-1 {
+  padding-right: 12px;
+}
+.fam-tree--tiny .fam-node__years--glyphs-2 {
+  padding-right: 22px;
+}
+.fam-tree--tiny .fam-node__years--glyphs-3 {
+  padding-right: 32px;
 }
 .fam-tree--tiny .fam-node__glyphs {
   right: 4px;

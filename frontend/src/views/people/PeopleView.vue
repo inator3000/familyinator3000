@@ -46,6 +46,7 @@ const fromAddress = () => ({
   missingParents: (firstQueryValue(route.query.missing_parents) === 'true' ? 'true' : '') as
     | ''
     | 'true',
+  unsourced: (firstQueryValue(route.query.unsourced) === 'true' ? 'true' : '') as '' | 'true',
   sort: pick<Sort>(firstQueryValue(route.query.sort), ['name', 'birth', 'updated'], 'name'),
 })
 const initial = fromAddress()
@@ -54,6 +55,7 @@ const living = ref(initial.living)
 const sex = ref(initial.sex)
 const conflicts = ref(initial.conflicts)
 const missingParents = ref(initial.missingParents)
+const unsourced = ref(initial.unsourced)
 const sort = ref(initial.sort)
 const filtersOpen = ref(false)
 const adding = ref(false)
@@ -82,7 +84,10 @@ const sortOptions: { value: Sort; label: string }[] = [
 ]
 
 const activeFilters = computed(
-  () => [living.value, sex.value, conflicts.value, missingParents.value].filter(Boolean).length,
+  () =>
+    [living.value, sex.value, conflicts.value, missingParents.value, unsourced.value].filter(
+      Boolean,
+    ).length,
 )
 const filtered = computed(() => !!query.value.trim() || activeFilters.value > 0)
 
@@ -91,6 +96,7 @@ function resetFilters() {
   sex.value = ''
   conflicts.value = ''
   missingParents.value = ''
+  unsourced.value = ''
 }
 
 const pager = useCursorPager<PersonSummary>({
@@ -102,6 +108,7 @@ const pager = useCursorPager<PersonSummary>({
         sex: sex.value || undefined,
         conflicts: conflicts.value ? true : undefined,
         missing_parents: missingParents.value ? true : undefined,
+        unsourced: unsourced.value ? true : undefined,
         sort: sort.value,
         limit: 50,
         cursor: cursor ?? undefined,
@@ -124,6 +131,7 @@ function reload() {
       sex: sex.value || undefined,
       conflicts: conflicts.value || undefined,
       missing_parents: missingParents.value || undefined,
+      unsourced: unsourced.value || undefined,
       sort: sort.value === 'name' ? undefined : sort.value,
     },
   })
@@ -135,7 +143,7 @@ watch(query, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(reload, 250)
 })
-watch([living, sex, conflicts, missingParents, sort], reload)
+watch([living, sex, conflicts, missingParents, unsourced, sort], reload)
 // The address can change under the page (the menu, back / forward): follow it. Values
 // equal to the current ones change nothing, so this view's own replace does not loop.
 watch(
@@ -147,6 +155,7 @@ watch(
     sex.value = next.sex
     conflicts.value = next.conflicts
     missingParents.value = next.missingParents
+    unsourced.value = next.unsourced
     sort.value = next.sort
   },
 )
@@ -202,6 +211,9 @@ onMounted(() => void pager.reset())
           </FilterField>
           <FilterField label="Missing a parent">
             <n-select v-model:value="missingParents" :options="yesNo" />
+          </FilterField>
+          <FilterField label="Without a source">
+            <n-select v-model:value="unsourced" :options="yesNo" />
           </FilterField>
           <template #trailing>
             <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
