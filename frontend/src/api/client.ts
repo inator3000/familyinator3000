@@ -26,6 +26,9 @@ import type {
   PersonListQuery,
   PersonPage,
   PersonPatch,
+  PlaceListQuery,
+  PlacePage,
+  PlaceRecord,
   PreferredInput,
   RegisterInput,
   RelativeAdded,
@@ -37,6 +40,9 @@ import type {
   SourceListQuery,
   SourcePage,
   SourceRecord,
+  TimelinePage,
+  TimelinePeople,
+  TimelineQuery,
   Tree,
   TreeQuery,
   User,
@@ -109,6 +115,17 @@ export const api = {
   setHomePerson: (personId: string) =>
     request<HomePerson>('/me/home-person', { method: 'PUT', json: { person_id: personId } }),
   dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
+  /** The family's events by date; the person defaults to the home person, scope to ancestors. */
+  timeline: (query: TimelineQuery, init: ApiRequestOptions = {}) =>
+    request<TimelinePage>('/timeline', { ...init, query }),
+  /** The lifespans of the people in scope, by generation from the focus. */
+  timelinePeople: (
+    query: Pick<TimelineQuery, 'person_id' | 'scope'>,
+    init: ApiRequestOptions = {},
+  ) => request<TimelinePeople>('/timeline/people', { ...init, query }),
+  places: (query: PlaceListQuery, init: ApiRequestOptions = {}) =>
+    request<PlacePage>('/places', { ...init, query }),
+  place: (id: string, init: ApiRequestOptions = {}) => request<PlaceRecord>(`/places/${id}`, init),
   createEvent: (data: EventInput) =>
     request<EventRecord>('/events', { method: 'POST', json: data }),
   updateEvent: (id: string, data: EventChanges) =>

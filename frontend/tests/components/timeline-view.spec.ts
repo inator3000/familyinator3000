@@ -1,0 +1,422 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { FilterToolbar, SelectChip } from '@inator/ui-kit'
+import { NSelect } from 'naive-ui'
+import { setTokensFromResponse } from '../../src/api/client'
+import type { Lifespan, TimelinePeople } from '../../src/api/contracts'
+import LifespanChart from '../../src/components/timeline/LifespanChart.vue'
+import TimelinePlaceFilter from '../../src/components/timeline/TimelinePlaceFilter.vue'
+import TimelineView from '../../src/views/timeline/TimelineView.vue'
+import { summary } from '../support/proofFixtures'
+import { path, requests } from '../support/sources'
+import { lifespan, timelineEvent } from '../support/timelineFixtures'
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+const mykola = lifespan(
+  'Mykola',
+  0,
+  { year: 1921, conflict: true },
+  { year: 1998 },
+  {
+    lifespan: '1921–1998',
+  },
+)
+const petro = lifespan('Petro', 1, { year: 1890, approx: true }, { year: 1933, approx: true })
+const hryhorii = lifespan('Hryhorii', 2, { year: 1860 }, null)
+const andrii = lifespan('Andrii', -2, { year: 1994 }, null, { living: true })
+const ancestors: TimelinePeople = { focus: mykola.person, people: [hryhorii, petro, mykola] }
+const everyone: TimelinePeople = { focus: mykola.person, people: [hryhorii, petro, mykola, andrii] }
+
+const page = (items: unknown[] = []) => ({
+  items,
+  total: items.length,
+  has_more: false,
+  next_cursor: null,
+})
+
+const sent = (route: string) =>
+  requests(mocks.fetcher.mock.calls)
+    .filter((request) => path(request.url) === route)
+    .map((request) => new URL(request.url).searchParams)
+
+type Answer = unknown | Promise<unknown>
+let answers: Record<string, (query: URLSearchParams) => Answer>
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
+describe('Timeline', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let router: ReturnType<typeof createRouter>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    mocks.fetcher.mockReset()
+    answers = {
+      '/timeline/people': () => ancestors,
+      '/timeline': () => page([timelineEvent(1921)]),
+      '/people': () => page([]),
+      '/places': () => page([]),
+    }
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+      const route = path(url.href)
+      const answer = answers[route]?.(url.searchParams)
+      if (answer === undefined) return Response.json({ detail: 'not mocked' }, { status: 500 })
+      const body = await answer
+      return body instanceof Response ? body : Response.json(body)
+    })
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/timeline', component: TimelineView },
+        { path: '/people/:id', component: { template: '<p>person page</p>' } },
+        { path: '/places/:id', component: { template: '<p>place page</p>' } },
+        { path: '/tree', component: { template: '<p>tree</p>' } },
+      ],
+    })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function visit(address: string) {
+    await router.push(address)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+
+  it('asks for the person, scope, types and place the address names', async () => {
+    await visit('/timeline?person=P1&scope=everyone&type=birth&type=death&place=PL1')
+
+    const chart = sent('/timeline/people').at(-1)!
+    expect(chart.get('person_id')).toBe('P1')
+    expect(chart.get('scope')).toBe('everyone')
+    // Types and place narrow the list only.
+    expect(chart.has('types')).toBe(false)
+    expect(chart.has('place_id')).toBe(false)
+
+    const list = sent('/timeline').at(-1)!
+    expect(list.get('person_id')).toBe('P1')
+    expect(list.get('scope')).toBe('everyone')
+    expect(list.getAll('types')).toEqual(['birth', 'death'])
+    expect(list.get('place_id')).toBe('PL1')
+  })
+
+  it('defaults to the server focus and ancestors, with nothing in the address', async () => {
+    await visit('/timeline')
+    const chart = sent('/timeline/people').at(-1)!
+    expect(chart.has('person_id')).toBe(false)
+    expect(chart.get('scope')).toBe('ancestors')
+    expect(document.body.textContent).toContain('Ancestors of Mykola Kovalenko')
+  })
+
+  it('writes the scope, the types, the place and the person back into the address', async () => {
+    await visit('/timeline')
+
+    wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', 'everyone')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ scope: 'everyone' })
+    expect(sent('/timeline/people').at(-1)!.get('scope')).toBe('everyone')
+
+    wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
+    await flushPromises()
+    wrapper!.findComponent(NSelect).vm.$emit('update:value', ['marriage', 'birth'])
+    await flushPromises()
+    wrapper!.findComponent(TimelinePlaceFilter).vm.$emit('update:modelValue', 'PL7')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({
+      scope: 'everyone',
+      type: ['marriage', 'birth'],
+      place: 'PL7',
+    })
+    expect(sent('/timeline').at(-1)!.getAll('types')).toEqual(['marriage', 'birth'])
+
+    answers['/people'] = () => page([summary({ id: 'P-HANNA', display_name: 'Hanna Kovalenko' })])
+    const search = document.body.querySelector<HTMLInputElement>(
+      'input[aria-label="Search people for the timeline"]',
+    )!
+    search.value = 'Hanna'
+    search.dispatchEvent(new Event('input'))
+    await wait(260)
+    await flushPromises()
+    document.body
+      .querySelector<HTMLElement>('[aria-label="Show the timeline of Hanna Kovalenko"]')!
+      .click()
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({
+      person: 'P-HANNA',
+      scope: 'everyone',
+      type: ['marriage', 'birth'],
+      place: 'PL7',
+    })
+    expect(sent('/timeline/people').at(-1)!.get('person_id')).toBe('P-HANNA')
+
+    // Back to the defaults: the reset clears types and place, ancestors leaves the address.
+    wrapper!.findComponent(FilterToolbar).vm.$emit('reset')
+    await flushPromises()
+    wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', 'ancestors')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ person: 'P-HANNA' })
+  })
+
+  it('keeps the newest filter when an older lifespans answer arrives late', async () => {
+    const slow = deferred<TimelinePeople>()
+    answers['/timeline/people'] = (query) =>
+      query.get('scope') === 'everyone' ? everyone : slow.promise
+    await visit('/timeline')
+
+    wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', 'everyone')
+    await flushPromises()
+    expect(document.body.querySelector('[aria-label^="Andrii Kovalenko"]')).not.toBeNull()
+
+    slow.resolve({ focus: mykola.person, people: [mykola] })
+    await flushPromises()
+    expect(document.body.querySelector('[aria-label^="Andrii Kovalenko"]')).not.toBeNull()
+    expect(document.body.querySelectorAll('.tl-row')).toHaveLength(4)
+  })
+
+  it('keeps the newest person search when an older one answers late', async () => {
+    const slow = deferred<unknown>()
+    answers['/people'] = (query) =>
+      query.get('q') === 'Myk'
+        ? slow.promise
+        : page([summary({ id: 'P-HANNA', display_name: 'Hanna Kovalenko' })])
+    await visit('/timeline')
+    const search = document.body.querySelector<HTMLInputElement>(
+      'input[aria-label="Search people for the timeline"]',
+    )!
+    search.value = 'Myk'
+    search.dispatchEvent(new Event('input'))
+    await wait(260)
+    search.value = 'Hanna'
+    search.dispatchEvent(new Event('input'))
+    await wait(260)
+    await flushPromises()
+
+    slow.resolve(page([summary({ id: 'P-MYKOLA', display_name: 'Mykola Kovalenko' })]))
+    await flushPromises()
+    const rows = [...document.body.querySelectorAll('[aria-label^="Show the timeline of"]')]
+    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Show the timeline of Hanna Kovalenko',
+    ])
+  })
+
+  it('does not reload when the page is left', async () => {
+    await visit('/timeline?scope=everyone')
+    const before = [sent('/timeline/people').length, sent('/timeline').length]
+    await router.push('/people/P1')
+    await flushPromises()
+    expect([sent('/timeline/people').length, sent('/timeline').length]).toEqual(before)
+  })
+
+  it('opens the person from their bar', async () => {
+    await visit('/timeline')
+    const bar = document.body.querySelector<HTMLAnchorElement>(
+      '[aria-label="Mykola Kovalenko, 1921–1998, conflicting dates"]',
+    )!
+    bar.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/people/${mykola.person.id}`)
+  })
+
+  it('lists events by decade with linked people and places, then and now', async () => {
+    answers['/timeline'] = () =>
+      page([
+        timelineEvent(1921, {
+          participants: [
+            {
+              display_name: 'Ivan Shevchuk',
+              role: 'godparent',
+              position: 0,
+              person_id: 'P-IVAN',
+              family_id: null,
+              preferred: true,
+            },
+            {
+              display_name: 'Mykola Kovalenko',
+              role: 'principal',
+              position: 1,
+              person_id: 'P-MYKOLA',
+              family_id: null,
+              preferred: true,
+            },
+          ],
+          place: {
+            id: 'PL-VS',
+            type: 'settlement',
+            name: 'Velyki Sorochyntsi',
+            name_then: 'Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
+            name_now: 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
+          },
+          proof: 'conflicting',
+        }),
+        timelineEvent(1933, { type: 'death', label: 'Death', place_text: 'Lubny' }),
+        timelineEvent(null, { type: 'residence', label: 'Residence' }),
+      ])
+    await visit('/timeline')
+
+    const decades = [...document.body.querySelectorAll('[data-decade] h3')].map((h) =>
+      h.textContent?.trim(),
+    )
+    expect(decades).toEqual(['1920s', '1930s', 'No date'])
+
+    const first = document.body.querySelector('[data-decade="1920"] .tl-event')!
+    const people = [...first.querySelectorAll('.tl-event__person')].map((p) =>
+      p.textContent?.replace(/\s+/g, ' ').trim(),
+    )
+    expect(people).toEqual(['Mykola Kovalenko', 'godparent Ivan Shevchuk'])
+    expect(first.querySelector('a[href="/people/P-MYKOLA"]')).not.toBeNull()
+    const placeLink = first.querySelector<HTMLAnchorElement>('a[href="/places/PL-VS"]')!
+    expect(placeLink.textContent).toBe('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia')
+    expect(first.textContent).toContain('now: Velyki Sorochyntsi, Myrhorod raion, Poltava oblast')
+    expect(
+      first.querySelector('[aria-label="Conflicting records"], .fam-mark--conflicting'),
+    ).not.toBeNull()
+
+    // A place only as written: plain text, no link.
+    const second = document.body.querySelector('[data-decade="1930"] .tl-event')!
+    expect(second.textContent).toContain('Lubny')
+    expect(second.querySelector('a[href^="/places/"]')).toBeNull()
+  })
+
+  it('says when there are no people yet', async () => {
+    answers['/timeline/people'] = () => ({ focus: null, people: [] })
+    answers['/timeline'] = () => page([])
+    await visit('/timeline')
+    expect(document.body.textContent).toContain('No people yet')
+    expect(document.body.querySelector('.tl-chart')).toBeNull()
+  })
+
+  it('says when nobody else is in scope', async () => {
+    answers['/timeline/people'] = () => ({ focus: mykola.person, people: [mykola] })
+    await visit('/timeline')
+    expect(document.body.textContent).toContain('No ancestors recorded')
+    expect(document.body.querySelector('.tl-chart')).toBeNull()
+  })
+
+  it('says when no events match the filters', async () => {
+    answers['/timeline'] = () => page([])
+    await visit('/timeline?type=divorce')
+    expect(document.body.textContent).toContain('No events match')
+  })
+
+  it('offers the home person when the address names someone not in the archive', async () => {
+    const gone = () =>
+      Response.json(
+        { detail: { code: 'person.not_found', message: 'Person not found' } },
+        { status: 404 },
+      )
+    answers['/timeline/people'] = gone
+    answers['/timeline'] = gone
+    await visit('/timeline?person=GONE')
+    expect(document.body.textContent).toContain('This person is not in the archive')
+  })
+})
+
+describe('Lifespan chart', () => {
+  const today = 2026
+  const people: Lifespan[] = [
+    lifespan('Hryhorii', 2, { year: 1860, approx: true }, { year: 1920, conflict: true }),
+    lifespan('Mariia', 2, null, null, { lifespan: 'no dates' }),
+    petro,
+    mykola,
+    lifespan('Liudmyla', null, { year: 1951 }, null, { living: true }),
+    andrii,
+  ]
+
+  function chart() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:any(.*)', component: { template: '<p />' } }],
+    })
+    return mount(LifespanChart, {
+      props: { people, focus: mykola.person, today },
+      global: { plugins: [router] },
+    })
+  }
+  const row = (root: ReturnType<typeof chart>, given: string) =>
+    root.find(`[aria-label^="${given} Kovalenko"]`)
+
+  it('groups the bars by generation from the focus', () => {
+    const root = chart()
+    const labels = root.findAll('[data-generation] h3').map((h) => h.text().replace(/\s+\d+$/, ''))
+    expect(labels).toEqual(['Grandparents', 'Parents', 'Mykola', 'Grandchildren', 'Not connected'])
+  })
+
+  it('marks approximate, conflicting, living and unknown ends', () => {
+    const root = chart()
+    const hryhorii = row(root, 'Hryhorii')
+    expect(hryhorii.attributes('data-start')).toBe('approx')
+    expect(hryhorii.attributes('data-end')).toBe('conflict')
+    expect(hryhorii.find('.tl-bar').classes()).toContain('tl-bar--start-approx')
+    expect(hryhorii.find('.tl-bar__hatch--end').exists()).toBe(true)
+    expect(hryhorii.find('.tl-bar__hatch--start').exists()).toBe(false)
+
+    const liudmyla = row(root, 'Liudmyla')
+    expect(liudmyla.attributes('data-end')).toBe('open')
+    expect(liudmyla.find('.tl-bar__tail').exists()).toBe(true)
+
+    expect(row(root, 'Mykola').find('.tl-bar__hatch--start').exists()).toBe(true)
+    expect(row(root, 'Petro').attributes('data-end')).toBe('approx')
+    expect(row(root, 'Petro').find('.tl-bar__tail').exists()).toBe(false)
+
+    const mariia = row(root, 'Mariia')
+    expect(mariia.attributes('data-start')).toBe('none')
+    expect(mariia.find('.tl-bar').exists()).toBe(false)
+    expect(mariia.text()).toContain('no dates')
+  })
+
+  it('draws the axis from before the earliest start to today', () => {
+    const root = chart()
+    const ticks = root.findAll('[data-tick]').map((tick) => Number(tick.text()))
+    expect(ticks[0]).toBe(1850)
+    expect(ticks.at(-1)).toBe(2020)
+    expect(root.find('.tl-chart__today-label').text()).toBe('today')
+    // The living bar ends at the today line; its tail starts there.
+    const liudmyla = row(root, 'Liudmyla')
+    const end =
+      Number.parseFloat(
+        liudmyla
+          .find('.tl-bar')
+          .attributes('style')!
+          .match(/left: ([\d.]+)%/)![1]!,
+      ) +
+      Number.parseFloat(
+        liudmyla
+          .find('.tl-bar')
+          .attributes('style')!
+          .match(/width: ([\d.]+)%/)![1]!,
+      )
+    const tail = Number.parseFloat(
+      liudmyla
+        .find('.tl-bar__tail')
+        .attributes('style')!
+        .match(/left: ([\d.]+)%/)![1]!,
+    )
+    expect(end).toBeCloseTo(tail, 3)
+  })
+})
