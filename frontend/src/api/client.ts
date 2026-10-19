@@ -5,6 +5,9 @@ import type {
   ChildAdd,
   ChildPatch,
   ChildRemoved,
+  Citation,
+  CitationDeleted,
+  CitationInput,
   Dashboard,
   DateRead,
   DateValue,
@@ -141,4 +144,8 @@ export const api = {
       method: 'DELETE',
       query: withCitations ? { with_citations: true } : undefined,
     }),
+  createCitation: (data: CitationInput) =>
+    request<Citation>('/citations', { method: 'POST', json: data }),
+  deleteCitation: (id: string) =>
+    request<CitationDeleted>(`/citations/${id}`, { method: 'DELETE' }),
 }

@@ -12,6 +12,18 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
+import {
+  buttonNamed,
+  citationOut,
+  control,
+  S1,
+  S4,
+  S4_ID,
+  settle,
+  sourcePage,
+  summaryOf,
+  typeInto,
+} from '../support/citations'
 
 const FAMILY = '01a1556d-0000-7000-8000-0000000000f1'
 const OTHER = '01a1556d-0000-7000-8000-0000000000f2'
@@ -42,11 +54,17 @@ const summary = (id: string, given: string, surname: string, sex = 'female') => 
   age_at_death: null,
   updated_at: '2026-10-19T00:00:00Z',
 })
-const member = (person: ReturnType<typeof summary>, position: number, relation2 = 'birth') => ({
+const member = (
+  person: ReturnType<typeof summary>,
+  position: number,
+  relation2 = 'birth',
+  citations: unknown[] = [],
+) => ({
   person,
   relation1: 'birth',
   relation2,
   position,
+  citations,
 })
 const event = (label: string, display: string) => ({
   id: `${label}-id`,
@@ -378,5 +396,156 @@ describe('Edit a family', () => {
     await flushPromises()
     expect(sent('DELETE').map(route)).toEqual([`DELETE /families/${FAMILY}`])
     expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+
+  describe('evidence for a child’s link', () => {
+    const CITED = '01a1556d-0000-7000-8000-0000000c0001'
+    const withEvidence = () =>
+      familyOut({
+        children: [
+          member(summary(IRYNA, 'Iryna', 'Kovalenko'), 0, 'adopted'),
+          member(summary(ANDRII, 'Andrii', 'Kovalenko', 'male'), 1, 'birth', [
+            citationOut(CITED, S1, { page: 'ark. 45', quality: 'primary' }),
+          ]),
+        ],
+      })
+    const andrii = () =>
+      [...document.body.querySelectorAll<HTMLElement>('.fam-family__child')].find((li) =>
+        li.textContent?.includes('Andrii'),
+      )!
+    const loads = () =>
+      sent('GET').filter((request) => route(request) === `GET /families/${FAMILY}`)
+
+    beforeEach(() => {
+      replies['GET /sources'] = () => sourcePage([summaryOf(S4)])
+    })
+
+    async function startAdding() {
+      buttonNamed('Evidence', andrii()).click()
+      await flushPromises()
+      buttonNamed('Add evidence', andrii()).click()
+      await flushPromises()
+    }
+    async function pickS4() {
+      await typeInto('Search sources', 'letter', andrii())
+      await settle()
+      andrii().querySelector<HTMLButtonElement>('.fam-cite-pick__results button')!.click()
+      await flushPromises()
+    }
+
+    it('adds a citation for the link, then reloads the family', async () => {
+      replies['POST /citations'] = () => Response.json({}, { status: 201 })
+      await open()
+      replies[`GET /families/${FAMILY}`] = () =>
+        Response.json(
+          familyOut({
+            children: [
+              member(summary(IRYNA, 'Iryna', 'Kovalenko'), 0, 'adopted'),
+              member(summary(ANDRII, 'Andrii', 'Kovalenko', 'male'), 1, 'birth', [
+                citationOut(CITED, S4, { page: 'ark. 12' }),
+              ]),
+            ],
+          }),
+        )
+      await startAdding()
+      expect(andrii().textContent).toContain('No record shows this link yet.')
+      await pickS4()
+      await typeInto('Page', 'ark. 12', andrii())
+      buttonNamed('Add evidence', andrii()).click()
+      await flushPromises()
+
+      const [request, ...more] = sent('POST')
+      expect(more).toEqual([])
+      expect(await request!.json()).toEqual({
+        source_id: S4_ID,
+        page: 'ark. 12',
+        quality: null,
+        excerpt: null,
+        note: null,
+        family_id: FAMILY,
+        child_id: ANDRII,
+      })
+      expect(loads()).toHaveLength(2)
+      expect(andrii().textContent).toContain('Evidence · 1')
+      expect(andrii().textContent).toContain('ark. 12')
+      expect(andrii().querySelector('.fam-family__evidence-form')).toBeNull()
+      expect(wrapper!.emitted('changed')).toEqual([[{ familyId: FAMILY, deleted: false }]])
+    })
+
+    it('sends one change at a time while evidence is being added', async () => {
+      const save = held()
+      replies['POST /citations'] = save.reply
+      await open()
+      await startAdding()
+      await pickS4()
+      buttonNamed('Add evidence', andrii()).click()
+      buttonNamed('Add evidence', andrii()).click()
+      button('Move Andrii Kovalenko up').click()
+      await flushPromises()
+      save.answer(Response.json({}, { status: 201 }))
+      await flushPromises()
+
+      expect(
+        sent()
+          .filter((request) => request.method !== 'GET')
+          .map(route),
+      ).toEqual(['POST /citations'])
+    })
+
+    it('asks for a new source’s title before sending', async () => {
+      await open()
+      await startAdding()
+      buttonNamed('New source', andrii()).click()
+      await flushPromises()
+      buttonNamed('Add evidence', andrii()).click()
+      await flushPromises()
+
+      expect(sent('POST')).toEqual([])
+      expect(
+        control('Source title', andrii()).closest('.inator-form-field')!.textContent,
+      ).toContain('Give the source a title')
+    })
+
+    it('shows the server’s message for a new source’s title on that field', async () => {
+      replies['POST /citations'] = () =>
+        Response.json(
+          { detail: [{ loc: ['body', 'source', 'title'], msg: 'Title is too long' }] },
+          { status: 422 },
+        )
+      await open()
+      await startAdding()
+      buttonNamed('New source', andrii()).click()
+      await flushPromises()
+      await typeInto('Source title', 'Metric book', andrii())
+      buttonNamed('Add evidence', andrii()).click()
+      await flushPromises()
+
+      const field = control('Source title', andrii()).closest('.inator-form-field')!
+      expect(field.textContent).toContain('Title is too long')
+      expect(andrii().querySelector('.fam-family__evidence-body > [role="alert"]')).toBeNull()
+    })
+
+    it('removes evidence after a confirmation that names it, then reloads', async () => {
+      replies[`GET /families/${FAMILY}`] = () => Response.json(withEvidence())
+      const done = held()
+      replies[`DELETE /citations/${CITED}`] = done.reply
+      await open()
+      buttonNamed('Evidence · 1', andrii()).click()
+      await flushPromises()
+      buttonNamed(`Remove the citation of S1 ${S1.title}`, andrii()).click()
+      await flushPromises()
+      expect(text()).toContain('S1, ark. 45 no longer shows Andrii Kovalenko as a child')
+      replies[`GET /families/${FAMILY}`] = () => Response.json(familyOut())
+      button('Remove').click()
+      button('Remove').click()
+      await flushPromises()
+      done.answer(Response.json({ ok: true }))
+      await flushPromises()
+
+      expect(sent('DELETE').map(route)).toEqual([`DELETE /citations/${CITED}`])
+      expect(loads()).toHaveLength(2)
+      expect(text()).not.toContain('no longer shows Andrii')
+      expect(andrii().textContent).toContain('No record shows this link yet.')
+    })
   })
 })

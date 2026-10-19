@@ -13,6 +13,19 @@ import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
 import { ResponsiveDrawer } from '@inator/ui-kit'
 import EventDrawer from '../../src/components/EventDrawer.vue'
+import {
+  buttonNamed,
+  citationOut,
+  control,
+  S1,
+  S1_ID,
+  S4,
+  S4_ID,
+  settle,
+  sourcePage,
+  summaryOf,
+  typeInto,
+} from '../support/citations'
 
 const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
 const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
@@ -186,6 +199,7 @@ describe('Event sheet', () => {
           next_cursor: null,
         })
       if (route === '/dates/preview') return Response.json({ display: 'abt. 1946' })
+      if (route === '/sources') return sourcePage([summaryOf(S4)])
       if (route.startsWith('/events')) return eventReply()
       return Response.json({})
     })
@@ -234,8 +248,153 @@ describe('Event sheet', () => {
         { person_id: MYKOLA, role: 'principal' },
         { person_id: HANNA, role: 'principal' },
       ],
+      citations: [],
     })
     expect(wrapper!.emitted('saved')).toHaveLength(1)
+  })
+
+  describe('sources', () => {
+    const CITED = '01a1556d-0000-7000-8000-0000000c0001'
+    const cited = {
+      ...residence,
+      citations: [citationOut(CITED, S1, { page: 'ark. 45', quality: 'primary' })],
+    }
+    async function openCited() {
+      wrapper = mount(EventDrawer, {
+        attachTo: document.body,
+        props: { person: { ...person, events: [cited] } as unknown as Person },
+      })
+      wrapper.vm.open({ eventId: RESIDENCE })
+      await flushPromises()
+    }
+    async function citeNewSource(title: string) {
+      buttonNamed('Cite a source').click()
+      await flushPromises()
+      buttonNamed('New source').click()
+      await flushPromises()
+      await typeInto('Source title', title)
+    }
+
+    it('sends a new event’s citations with it', async () => {
+      await open({ type: 'residence' })
+      buttonNamed('Cite a source').click()
+      await flushPromises()
+      await typeInto('Search sources', 'letter')
+      await settle()
+      document.body.querySelector<HTMLButtonElement>('.fam-cite-pick__results button')!.click()
+      await flushPromises()
+      await typeInto('Page', 'p. 2')
+      button('Save event').click()
+      await flushPromises()
+
+      expect((await sent('POST', '/events')[0]!.json()).citations).toEqual([
+        { source_id: S4_ID, page: 'p. 2', quality: null, excerpt: null, note: null },
+      ])
+    })
+
+    it('leaves the citations out of an edit that did not touch them', async () => {
+      eventReply = () => Response.json(cited)
+      await openCited()
+      await type('Village, town', 'Lubny, Poltava oblast')
+      button('Save event').click()
+      await flushPromises()
+
+      const body = await sent('PATCH', `/events/${RESIDENCE}`)[0]!.json()
+      expect(body).toMatchObject({ place_text: 'Lubny, Poltava oblast' })
+      expect(body).not.toHaveProperty('citations')
+    })
+
+    it('sends the whole list when one was edited, keeping the citation’s id', async () => {
+      eventReply = () => Response.json(cited)
+      await openCited()
+      buttonNamed(`Edit the citation of S1 ${S1.title}`).click()
+      await flushPromises()
+      await typeInto('Page', 'ark. 46')
+      button('Save event').click()
+      await flushPromises()
+
+      expect((await sent('PATCH', `/events/${RESIDENCE}`)[0]!.json()).citations).toEqual([
+        {
+          id: CITED,
+          source_id: S1_ID,
+          page: 'ark. 46',
+          quality: 'primary',
+          excerpt: null,
+          note: null,
+        },
+      ])
+    })
+
+    it('sends an empty list when the last citation is removed', async () => {
+      eventReply = () => Response.json(cited)
+      await openCited()
+      buttonNamed(`Remove the citation of S1 ${S1.title}`).click()
+      await flushPromises()
+      button('Save event').click()
+      await flushPromises()
+
+      expect((await sent('PATCH', `/events/${RESIDENCE}`)[0]!.json()).citations).toEqual([])
+    })
+
+    it('shows the server’s message for a new source’s title on that field', async () => {
+      eventReply = () =>
+        Response.json(
+          {
+            detail: [
+              {
+                loc: ['body', 'citations', 0, 'source', 'title'],
+                msg: 'String should have at most 500 characters',
+              },
+            ],
+          },
+          { status: 422 },
+        )
+      await open({ type: 'birth' })
+      await citeNewSource('Metric book')
+      button('Save event').click()
+      await flushPromises()
+
+      const titleField = control('Source title').closest('.inator-form-field')!
+      expect(titleField.textContent).toContain('String should have at most 500 characters')
+      expect(document.body.textContent).not.toContain('The event could not be saved')
+      expect(sheetOpen()).toBe(true)
+    })
+
+    it('says on its row that a cited source is gone', async () => {
+      eventReply = () =>
+        Response.json(
+          {
+            detail: {
+              code: 'source.not_found',
+              message: 'Source not found',
+              params: { path: 'citations[0].source_id' },
+            },
+          },
+          { status: 404 },
+        )
+      await openCited()
+      buttonNamed(`Edit the citation of S1 ${S1.title}`).click()
+      await flushPromises()
+      await typeInto('Page', 'ark. 46')
+      button('Save event').click()
+      await flushPromises()
+
+      const row = document.body.querySelector('.fam-cites__list > li')!
+      expect(row.textContent).toContain('This source is no longer in the archive.')
+      expect(document.body.textContent).not.toContain('The event could not be saved')
+    })
+
+    it('asks for a new source’s title before sending', async () => {
+      await open({ type: 'birth' })
+      await citeNewSource('  ')
+      button('Save event').click()
+      await flushPromises()
+
+      expect(sent('POST', '/events')).toEqual([])
+      expect(control('Source title').closest('.inator-form-field')!.textContent).toContain(
+        'Give the source a title',
+      )
+    })
   })
 
   it('sends the chosen family as the one principal of a marriage', async () => {

@@ -25,9 +25,21 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Name, NameType, Person, PersonPatch, Sex } from '../api/contracts'
+import {
+  type CitationDraft,
+  type CitationProblems,
+  citationDrafts,
+  citationItems,
+  citationProblems,
+  citationsChanged,
+  draftProblems,
+  mergeProblems,
+  pathProblems,
+} from '../lib/citations'
 import { fieldErrors } from '../lib/errors'
 import { livingText } from '../lib/living'
 import { SEX_OPTIONS } from '../lib/people'
+import CitationsEditor from './CitationsEditor.vue'
 import LivingControl from './LivingControl.vue'
 
 const props = defineProps<{ person: Person | null }>()
@@ -52,6 +64,10 @@ interface Row extends Record<TextField, string> {
   id: string | null
   type: NameType
   more: boolean
+  /** The name's citations as recorded (none for a new row) and as edited. */
+  recorded: Name['citations']
+  citations: CitationDraft[]
+  sources: boolean
 }
 
 const TYPE_OPTIONS: { label: string; value: NameType }[] = [
@@ -71,6 +87,8 @@ const failure = ref('')
 /** Server messages by row key and field; `''` is the row itself. */
 const rowErrors = ref<Record<number, Record<string, string>>>({})
 const errors = ref<Record<string, string>>({})
+/** The server's messages on each name's citations, by row key. */
+const citeErrors = ref<Record<number, CitationProblems>>({})
 let nextKey = 0
 
 function rowOf(name: Name | null): Row {
@@ -87,6 +105,9 @@ function rowOf(name: Name | null): Row {
     nickname: text(name?.nickname),
     note: text(name?.note),
     more: false,
+    recorded: name?.citations ?? [],
+    citations: citationDrafts(name?.citations),
+    sources: false,
   }
   // A row with any of the extra parts shows them: nothing recorded stays out of sight.
   row.more = MORE_FIELDS.some((field) => row[field].trim())
@@ -103,6 +124,7 @@ function reset() {
   failure.value = ''
   rowErrors.value = {}
   errors.value = {}
+  citeErrors.value = {}
 }
 
 // Each opening is a new form: an answer for an earlier one must not close or fill it.
@@ -126,9 +148,30 @@ function nameIn(row: Row): NameItem {
   return item
 }
 
+/** A row's citations go with it only when its list changed (a new row: when it has any). */
+function sourcesChanged(row: Row): boolean {
+  return citationsChanged(row.recorded, row.citations)
+}
+
+function namesItems(): NameItem[] {
+  return rows.value.map((row) => {
+    const item = nameIn(row)
+    if (sourcesChanged(row)) item.citations = citationItems(row.citations)
+    return item
+  })
+}
+
 function sameNames(): boolean {
   const before = (props.person?.names ?? []).map((name) => nameIn(rowOf(name)))
-  return JSON.stringify(before) === JSON.stringify(rows.value.map(nameIn))
+  return (
+    JSON.stringify(before) === JSON.stringify(rows.value.map(nameIn)) &&
+    !rows.value.some(sourcesChanged)
+  )
+}
+
+function rowCiteProblems(row: Row): CitationProblems {
+  const server = citeErrors.value[row.key] ?? {}
+  return touched.value ? mergeProblems(draftProblems(row.citations), server) : server
 }
 
 function missingName(row: Row): string {
@@ -185,11 +228,17 @@ async function submit() {
   failure.value = ''
   errors.value = {}
   rowErrors.value = {}
-  if (rows.value.some((row) => missingName(row))) return
+  citeErrors.value = {}
+  const unready = rows.value.filter((row) => Object.keys(draftProblems(row.citations)).length)
+  for (const row of unready) row.sources = true
+  if (rows.value.some((row) => missingName(row)) || unready.length) return
 
   const patch: PersonPatch = {}
   const sent = rows.value.map((row) => row.key)
-  if (!sameNames()) patch.names = rows.value.map(nameIn)
+  const sentCitations = new Map(
+    rows.value.map((row) => [row.key, row.citations.map((draft) => draft.key)]),
+  )
+  if (!sameNames()) patch.names = namesItems()
   if (sex.value !== person.sex) patch.sex = sex.value
   if (override.value !== person.living_override) patch.living_override = override.value
   if (clean(biography.value) !== (person.biography ?? null))
@@ -204,17 +253,27 @@ async function submit() {
     if (mine === opening) show.value = false
   } catch (error) {
     if (mine !== opening) return
+    const everything = pathProblems(error)
     const found = fieldErrors(error)
+    const cited: Record<number, CitationProblems> = {}
+    sent.forEach((key, index) => {
+      const own = citationProblems(everything, `names.${index}.citations`, sentCitations.get(key)!)
+      if (Object.keys(own).length) cited[key] = own
+    })
+    citeErrors.value = cited
+    for (const row of rows.value) if (cited[row.key]) row.sources = true
     const placed: Record<number, Record<string, string>> = {}
     const rest: Record<string, string> = {}
     for (const [path, message] of Object.entries(found)) {
+      if (/^names\.\d+\.citations\.\d+/.test(path)) continue
       const match = /^names\.(\d+)(?:\.(\w+))?/.exec(path)
       const key = match ? sent[Number(match[1])] : undefined
       if (key === undefined) {
         rest[path] = message
         continue
       }
-      const field = match![2] && match![2] !== 'id' ? match![2] : ''
+      // The list as a whole (`names[1].citations`) reads on the row, like its `id`.
+      const field = match![2] && !['id', 'citations'].includes(match![2]) ? match![2] : ''
       placed[key] = { ...placed[key], [field]: message }
       const row = rows.value.find((item) => item.key === key)
       if (row && MORE_FIELDS.includes(field as TextField)) row.more = true
@@ -223,7 +282,7 @@ async function submit() {
     errors.value = rest
     const shown = ['names', 'sex', 'living_override', 'biography']
     const unplaced = Object.keys(rest).some((path) => !shown.includes(path.split('.')[0]!))
-    if (unplaced || !Object.keys(found).length)
+    if (unplaced || (!Object.keys(found).length && !Object.keys(cited).length))
       failure.value = requestFailureMessage(error, 'The changes could not be saved')
   }
 }
@@ -346,6 +405,29 @@ async function submit() {
                 placeholder="Where this name comes from"
               />
             </FormField>
+          </div>
+          <SoftButton
+            size="tiny"
+            variant="quiet"
+            class="fam-edit__more"
+            :aria-expanded="row.sources"
+            :aria-controls="`fam-edit-sources-${row.key}`"
+            @click="row.sources = !row.sources"
+          >
+            <template #icon
+              ><n-icon
+                :component="row.sources ? ChevronDownOutline : ChevronForwardOutline"
+              /></template
+            >
+            Sources for this name{{ row.citations.length ? ` · ${row.citations.length}` : '' }}
+          </SoftButton>
+          <div v-if="row.sources" :id="`fam-edit-sources-${row.key}`">
+            <CitationsEditor
+              v-model="row.citations"
+              :problems="rowCiteProblems(row)"
+              :disabled="saving"
+              add-label="Cite a source for this name"
+            />
           </div>
           <InlineNotice v-if="rowErrors[row.key]?.['']" tone="error">{{
             rowErrors[row.key]?.['']

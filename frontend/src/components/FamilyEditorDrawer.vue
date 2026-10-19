@@ -2,8 +2,11 @@
 import { computed, ref, shallowRef, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import {
+  AddOutline,
   ArrowDownOutline,
   ArrowUpOutline,
+  ChevronDownOutline,
+  ChevronForwardOutline,
   CloseOutline,
   PersonAddOutline,
   TrashOutline,
@@ -29,13 +32,30 @@ import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type {
   ChildRelation,
+  Citation,
   Family,
   FamilyKind,
   FamilyMember,
   PersonSummary,
 } from '../api/contracts'
+import {
+  type CitationDraft,
+  type CitationProblems,
+  type CitedSource,
+  citationDrafts,
+  citationItem,
+  citationSummary,
+  draftProblems,
+  mergeProblems,
+  newCitationDraft,
+  pathProblems,
+  singleCitationProblems,
+} from '../lib/citations'
 import { familyRule } from '../lib/errors'
 import { count, familyDates, givenName, shortName } from '../lib/people'
+import CitationFields from './CitationFields.vue'
+import CitationRow from './CitationRow.vue'
+import CiteSourcePicker from './CiteSourcePicker.vue'
 import Portrait from './Portrait.vue'
 
 /** What a change did, so the page, panel or tree behind the editor can refetch. */
@@ -63,6 +83,13 @@ const results = ref<PersonSummary[]>([])
 const problem = ref<{ key: string; message: string; existingFamilyId: string | null } | null>(null)
 const busyKey = ref('')
 const confirming = ref(false)
+/** Children whose evidence is open; the child being given new evidence and its form. */
+const evidenceOpen = ref(new Set<string>())
+const evidenceFor = ref<string | null>(null)
+const evidenceDraft = ref<CitationDraft | null>(null)
+const evidenceProblems = ref<CitationProblems>({})
+const evidenceTouched = ref(false)
+const unciting = ref<{ child: FamilyMember; citation: Citation } | null>(null)
 
 const kindOptions: { label: string; value: FamilyKind }[] = [
   { label: 'Married', value: 'married' },
@@ -123,6 +150,9 @@ function reset() {
   problem.value = null
   busyKey.value = ''
   confirming.value = false
+  evidenceOpen.value = new Set()
+  closeEvidence()
+  unciting.value = null
 }
 
 // Each opening (and each switch to another family) is a new editor: an answer for an
@@ -204,8 +234,17 @@ const { pending, run } = useAsyncAction(
       }
       family.value = answer
       if (key === 'link') closeLink()
+      if (key.startsWith('evidence-add:')) closeEvidence()
+      if (key.startsWith('evidence-remove:')) unciting.value = null
     } catch (error) {
       if (mine !== opening) return
+      const draft = evidenceDraft.value
+      if (key.startsWith('evidence-add:') && draft) {
+        evidenceProblems.value = singleCitationProblems(pathProblems(error), draft.key)
+        // A message on a field of the form is enough.
+        const own = evidenceProblems.value[draft.key] ?? {}
+        if (Object.keys(own).some((path) => path !== '')) return
+      }
       const rule = familyRule(error)
       problem.value = {
         key,
@@ -301,6 +340,75 @@ function deleteFamily() {
     return 'deleted' as const
   })
 }
+
+// -- evidence for a child's link ---------------------------------------------------
+// Applied at once like the other controls: one request, then the family reloads.
+
+function toggleEvidence(childId: string) {
+  const next = new Set(evidenceOpen.value)
+  if (next.has(childId)) next.delete(childId)
+  else next.add(childId)
+  evidenceOpen.value = next
+  if (evidenceFor.value === childId && !next.has(childId)) closeEvidence()
+}
+
+function startEvidence(childId: string) {
+  evidenceFor.value = childId
+  evidenceDraft.value = null
+  evidenceProblems.value = {}
+  evidenceTouched.value = false
+  if (problem.value?.key.startsWith('evidence-')) problem.value = null
+}
+function closeEvidence() {
+  evidenceFor.value = null
+  evidenceDraft.value = null
+  evidenceProblems.value = {}
+  evidenceTouched.value = false
+}
+function pickEvidenceSource(source: CitedSource) {
+  evidenceDraft.value = newCitationDraft(source)
+}
+
+const shownEvidenceProblems = computed(() => {
+  const draft = evidenceDraft.value
+  if (!draft || !evidenceTouched.value) return evidenceProblems.value
+  return mergeProblems(draftProblems([draft]), evidenceProblems.value)
+})
+
+function addEvidence(child: FamilyMember) {
+  const draft = evidenceDraft.value
+  if (!draft) return
+  evidenceTouched.value = true
+  if (Object.keys(draftProblems([draft])).length) return
+  void run(`evidence-add:${child.person.id}`, async (id) => {
+    await api.createCitation({ ...citationItem(draft), family_id: id, child_id: child.person.id })
+    return api.family(id)
+  })
+}
+
+function removeEvidence() {
+  const target = unciting.value
+  if (!target) return
+  void run(`evidence-remove:${target.child.person.id}`, async (id) => {
+    await api.deleteCitation(target.citation.id)
+    return api.family(id)
+  })
+}
+
+const evidenceRows = (child: FamilyMember) =>
+  citationDrafts(child.citations).map((draft, index) => ({
+    citation: child.citations[index]!,
+    ...citationSummary(draft),
+  }))
+const evidenceProblem = (childId: string) =>
+  problemAt(`evidence-add:${childId}`) ?? problemAt(`evidence-remove:${childId}`)
+const uncitingBusy = computed(() => pending.value && busyKey.value.startsWith('evidence-remove:'))
+const uncitingText = computed(() => {
+  const target = unciting.value
+  if (!target) return ''
+  const where = [target.citation.source.label, target.citation.page].filter(Boolean).join(', ')
+  return `${where} no longer shows ${shortName(target.child.person)} as a child of this family. The page, quality and text of the record go with it; the source stays.`
+})
 
 function openExisting(id: string) {
   familyId.value = id
@@ -507,6 +615,92 @@ const deleteText = computed(() => {
             <p v-if="problemAt(`child:${child.person.id}`)" class="fam-family__error" role="alert">
               {{ problemAt(`child:${child.person.id}`)!.message }}
             </p>
+            <div class="fam-family__evidence">
+              <SoftButton
+                size="tiny"
+                variant="quiet"
+                :aria-expanded="evidenceOpen.has(child.person.id)"
+                :aria-controls="`fam-evidence-${child.person.id}`"
+                @click="toggleEvidence(child.person.id)"
+              >
+                <template #icon
+                  ><n-icon
+                    :component="
+                      evidenceOpen.has(child.person.id) ? ChevronDownOutline : ChevronForwardOutline
+                    "
+                  /></template
+                >
+                Evidence{{ child.citations.length ? ` · ${child.citations.length}` : '' }}
+              </SoftButton>
+              <div
+                v-if="evidenceOpen.has(child.person.id)"
+                :id="`fam-evidence-${child.person.id}`"
+                class="fam-family__evidence-body"
+              >
+                <p v-if="!child.citations.length" class="fam-family__note">
+                  No record shows this link yet.
+                </p>
+                <CitationRow
+                  v-for="row in evidenceRows(child)"
+                  :key="row.citation.id"
+                  :label="row.label"
+                  :title="row.title"
+                  :meta="row.meta"
+                  :disabled="pending"
+                  @remove="unciting = { child, citation: row.citation }"
+                />
+                <template v-if="evidenceFor === child.person.id">
+                  <CiteSourcePicker
+                    v-if="!evidenceDraft"
+                    :disabled="pending"
+                    @pick="pickEvidenceSource"
+                    @cancel="closeEvidence"
+                  />
+                  <section
+                    v-else
+                    class="fam-family__evidence-form"
+                    :aria-label="`New evidence for ${shortName(child.person)}`"
+                  >
+                    <CitationRow
+                      v-bind="citationSummary(evidenceDraft)"
+                      expanded
+                      :disabled="pending"
+                      @remove="evidenceDraft = null"
+                    >
+                      <CitationFields
+                        v-model="evidenceDraft"
+                        :problems="shownEvidenceProblems[evidenceDraft.key]"
+                        :disabled="pending"
+                      />
+                    </CitationRow>
+                    <div class="fam-family__evidence-actions">
+                      <SoftButton size="small" :disabled="pending" @click="closeEvidence"
+                        >Cancel</SoftButton
+                      >
+                      <ActionButton
+                        size="small"
+                        :loading="busyKey === `evidence-add:${child.person.id}`"
+                        :disabled="pending"
+                        @click="addEvidence(child)"
+                        >Add evidence</ActionButton
+                      >
+                    </div>
+                  </section>
+                </template>
+                <div v-else>
+                  <SoftButton
+                    size="small"
+                    :disabled="pending"
+                    @click="startEvidence(child.person.id)"
+                  >
+                    <template #icon><n-icon :component="AddOutline" /></template>Add evidence
+                  </SoftButton>
+                </div>
+                <p v-if="evidenceProblem(child.person.id)" class="fam-family__error" role="alert">
+                  {{ evidenceProblem(child.person.id)!.message }}
+                </p>
+              </div>
+            </div>
           </li>
         </ol>
         <div v-if="linking !== 'child'" class="fam-family__add">
@@ -526,6 +720,28 @@ const deleteText = computed(() => {
       </ModalFooter>
     </template>
   </ResponsiveDrawer>
+
+  <ModalCard
+    :show="Boolean(unciting)"
+    title="Remove this evidence?"
+    :subtitle="unciting?.citation.source.title"
+    size="compact"
+    :busy="uncitingBusy"
+    @update:show="(value: boolean) => !value && (unciting = null)"
+  >
+    <p class="fam-family__confirm">{{ uncitingText }}</p>
+    <InlineNotice v-if="unciting && evidenceProblem(unciting.child.person.id)" tone="error">{{
+      evidenceProblem(unciting.child.person.id)!.message
+    }}</InlineNotice>
+    <template #footer>
+      <ModalFooter>
+        <SoftButton :disabled="uncitingBusy" @click="unciting = null">Cancel</SoftButton>
+        <SoftButton tone="danger" :loading="uncitingBusy" @click="removeEvidence">
+          <template #icon><n-icon :component="TrashOutline" /></template>Remove
+        </SoftButton>
+      </ModalFooter>
+    </template>
+  </ModalCard>
 
   <ModalCard
     :show="confirming"
@@ -636,6 +852,25 @@ const deleteText = computed(() => {
   margin: 6px 0 0;
   font-size: var(--inator-font-label);
   color: var(--color-error);
+}
+.fam-family__evidence {
+  margin: 4px 0 0 32px;
+}
+.fam-family__evidence-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 4px 0 4px 6px;
+}
+.fam-family__evidence-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fam-family__evidence-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 .fam-family__confirm {
   margin: 0 0 10px;
