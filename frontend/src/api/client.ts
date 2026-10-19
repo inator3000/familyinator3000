@@ -27,6 +27,13 @@ import type {
   RegisterInput,
   RelativeAdded,
   RelativeInput,
+  RepositoryList,
+  SourceChanges,
+  SourceDeleted,
+  SourceInput,
+  SourceListQuery,
+  SourcePage,
+  SourceRecord,
   Tree,
   TreeQuery,
   User,
@@ -119,4 +126,19 @@ export const api = {
     request<Family>(`/families/${id}/children/${personId}`, { method: 'PATCH', json: data }),
   removeChild: (id: string, personId: string) =>
     request<ChildRemoved>(`/families/${id}/children/${personId}`, { method: 'DELETE' }),
+  repositories: (init: ApiRequestOptions = {}) => request<RepositoryList>('/repositories', init),
+  sources: (query: SourceListQuery, init: ApiRequestOptions = {}) =>
+    request<SourcePage>('/sources', { ...init, query }),
+  source: (id: string, init: ApiRequestOptions = {}) =>
+    request<SourceRecord>(`/sources/${id}`, init),
+  createSource: (data: SourceInput) =>
+    request<SourceRecord>('/sources', { method: 'POST', json: data }),
+  updateSource: (id: string, data: SourceChanges) =>
+    request<SourceRecord>(`/sources/${id}`, { method: 'PATCH', json: data }),
+  /** A cited source is 409 `source.cited` unless its citations go with it. */
+  deleteSource: (id: string, withCitations: boolean) =>
+    request<SourceDeleted>(`/sources/${id}`, {
+      method: 'DELETE',
+      query: withCitations ? { with_citations: true } : undefined,
+    }),
 }

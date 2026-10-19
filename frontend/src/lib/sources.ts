@@ -122,3 +122,69 @@ export function sourceCreatePayload(draft: SourceDraft): SourceCreate {
     note: text(draft.note),
   }
 }
+
+type SourcePatch = components['schemas']['SourcePatch']
+type SourceOut = components['schemas']['SourceOut']
+type RepositoryRef = components['schemas']['RepositoryRefOut']
+
+/** "DAPO" when the repository has a short name, else its name. */
+export function repositoryShort(repository: RepositoryRef | null | undefined): string {
+  if (!repository) return ''
+  return repository.short_name || repository.name
+}
+
+/** A saved source as the form holds it (the edit sheet's starting point). */
+export function sourceDraftFrom(source: SourceOut): SourceDraft {
+  return {
+    title: source.title,
+    kind: source.kind,
+    author: source.author ?? '',
+    repository: source.repository
+      ? { mode: 'existing', id: source.repository.id }
+      : { mode: 'none' },
+    call_number: source.call_number ?? '',
+    date_text: source.date ? (source.date.phrase ?? source.date.display) : '',
+    place_text: source.place_text ?? '',
+    url: source.url ?? '',
+    note: source.note ?? '',
+  }
+}
+
+/** The body of ``PATCH /sources/{id}``: only the fields that differ from ``before``. */
+export function sourcePatchPayload(before: SourceDraft, draft: SourceDraft): SourcePatch {
+  const was = sourceCreatePayload(before)
+  const now = sourceCreatePayload(draft)
+  const patch: SourcePatch = {}
+  if (now.title !== was.title) patch.title = now.title
+  if (now.kind !== was.kind) patch.kind = now.kind
+  for (const key of ['author', 'call_number', 'place_text', 'url', 'note'] as const) {
+    if (now[key] !== was[key]) patch[key] = now[key]
+  }
+  if ((now.date?.text ?? null) !== (was.date?.text ?? null)) patch.date = now.date
+  const repository = draft.repository
+  if (repository.mode === 'new') patch.repository = now.repository
+  else if (now.repository_id !== was.repository_id) patch.repository_id = now.repository_id
+  return patch
+}
+
+/** A form field's message: the exact path, or the first one below it (`date` ← `date.text`). */
+export function problemAt(problems: Record<string, string>, key: string): string {
+  if (problems[key]) return problems[key]
+  const below = Object.keys(problems).find((path) => path.startsWith(`${key}.`))
+  return below ? problems[below]! : ''
+}
+
+/**
+ * The messages below a prefix, keyed relative to it: `citations.0.source.title` under
+ * `citations.0.source` is `title` (what ``SourceFields`` takes as ``problems``).
+ */
+export function problemsUnder(
+  problems: Record<string, string>,
+  prefix: string,
+): Record<string, string> {
+  const found: Record<string, string> = {}
+  for (const [path, message] of Object.entries(problems)) {
+    if (path.startsWith(`${prefix}.`)) found[path.slice(prefix.length + 1)] = message
+  }
+  return found
+}
