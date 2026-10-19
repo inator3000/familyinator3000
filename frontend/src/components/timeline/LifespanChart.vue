@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Eyebrow } from '@inator/ui-kit'
 import type { Lifespan, PersonSummary } from '../../api/contracts'
@@ -12,6 +12,7 @@ import {
   chartAxis,
   generationLabel,
   groupByGeneration,
+  labelledTicks,
 } from '../../lib/timeline'
 import ProofMark from '../ProofMark.vue'
 
@@ -31,9 +32,46 @@ const PX_PER_YEAR = 4.5
 
 const axis = computed<Axis>(() => chartAxis(props.people, props.today))
 const x = (year: number) => axisPercent(axis.value, year)
-const canvasWidth = computed(
-  () => `${Math.round((axis.value.to - axis.value.from) * PX_PER_YEAR)}px`,
+const minWidth = computed(() => Math.round((axis.value.to - axis.value.from) * PX_PER_YEAR))
+
+// The frame's width sets the scale on a desktop; tick labels that would crowd are left out.
+const frame = ref<HTMLElement | null>(null)
+const frameWidth = ref(0)
+let observer: ResizeObserver | null = null
+onMounted(() => {
+  if (!frame.value || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(([entry]) => {
+    frameWidth.value = entry?.contentRect.width ?? 0
+  })
+  observer.observe(frame.value)
+})
+onBeforeUnmount(() => observer?.disconnect())
+const tickLabels = computed(() => {
+  const span = axis.value.to - axis.value.from
+  return new Set(labelledTicks(axis.value, Math.max(frameWidth.value, minWidth.value) / span))
+})
+
+/**
+ * When the chart is wider than its frame (a phone), bring the focus' bar start to about a
+ * quarter from the left edge: on mount and whenever the people (person, scope) change.
+ */
+function showFocus() {
+  const box = frame.value
+  const focusRow = props.people.find((lifespan) => lifespan.person.id === props.focus?.id)
+  const shape = focusRow ? barShape(focusRow, props.today) : null
+  if (!box || !shape) return
+  const view = box.clientWidth
+  const total = box.scrollWidth
+  if (total <= view) return
+  const start = (x(shape.from) / 100) * total
+  box.scrollLeft = Math.min(Math.max(start - view / 4, 0), total - view)
+}
+watch(
+  () => [props.people, props.focus?.id],
+  () => void nextTick(showFocus),
+  { flush: 'post' },
 )
+onMounted(showFocus)
 
 interface Row {
   lifespan: Lifespan
@@ -75,15 +113,16 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
 <template>
   <div class="tl-chart">
     <div
+      ref="frame"
       class="tl-chart__frame"
       role="region"
       tabindex="0"
       aria-label="Lifespans, scrolls sideways"
     >
-      <div class="tl-chart__canvas" :style="{ minWidth: canvasWidth }">
+      <div class="tl-chart__canvas" :style="{ minWidth: `${minWidth}px` }">
         <div class="tl-chart__axis" aria-hidden="true">
           <span
-            v-for="tick in axis.ticks"
+            v-for="tick in axis.ticks.filter((year) => tickLabels.has(year))"
             :key="tick"
             class="tl-chart__tick"
             data-tick
@@ -216,10 +255,6 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
   position: absolute;
   top: 6px;
   transform: translateX(-50%);
-}
-.tl-chart__tick:first-child {
-  transform: none;
-  padding-left: 2px;
 }
 .tl-chart__today-label {
   position: absolute;

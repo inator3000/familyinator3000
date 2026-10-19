@@ -337,6 +337,71 @@ describe('Timeline', () => {
   })
 })
 
+describe('Lifespan chart on a phone', () => {
+  const sizes = { client: 340, scroll: 819 }
+  const restore: (() => void)[] = []
+  function stub(name: 'clientWidth' | 'scrollWidth', value: () => number) {
+    const before = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name)
+    Object.defineProperty(HTMLElement.prototype, name, {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.classList.contains('tl-chart__frame') ? value() : 0
+      },
+    })
+    restore.push(() => {
+      if (before) Object.defineProperty(HTMLElement.prototype, name, before)
+      else delete (HTMLElement.prototype as unknown as Record<string, unknown>)[name]
+    })
+  }
+  beforeEach(() => {
+    stub('clientWidth', () => sizes.client)
+    stub('scrollWidth', () => sizes.scroll)
+  })
+  afterEach(() => {
+    for (const undo of restore.splice(0)) undo()
+  })
+
+  function mountChart(people: Lifespan[], focus = mykola.person) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:any(.*)', component: { template: '<p />' } }],
+    })
+    return mount(LifespanChart, {
+      props: { people, focus, today: 2026 },
+      global: { plugins: [router] },
+      attachTo: document.body,
+    })
+  }
+  const frame = (root: ReturnType<typeof mountChart>) =>
+    root.find('.tl-chart__frame').element as HTMLElement
+
+  it('scrolls the focus bar start to a quarter from the left edge', async () => {
+    sizes.scroll = 819
+    const root = mountChart([hryhorii, petro, mykola])
+    await flushPromises()
+    // Axis 1850–2032 over 819 px: 1921 sits at 319.5 px, less a quarter of 340.
+    expect(frame(root).scrollLeft).toBeCloseTo(319.5 - 85, 0)
+
+    // Another scope: the focus is found again.
+    const later = lifespan('Andrii', 0, { year: 1994 }, null, { living: true })
+    await root.setProps({ people: [mykola, later], focus: later.person })
+    await flushPromises()
+    const axisFrom = 1910 // 1921 − 5, floored to the decade
+    const start = ((1994 - axisFrom) / (2032 - axisFrom)) * 819
+    expect(frame(root).scrollLeft).toBeCloseTo(Math.min(start - 85, 819 - 340), 0)
+    root.unmount()
+  })
+
+  it('leaves the frame alone when everything fits', async () => {
+    sizes.scroll = 340
+    const root = mountChart([hryhorii, petro, mykola])
+    await flushPromises()
+    expect(frame(root).scrollLeft).toBe(0)
+    root.unmount()
+    sizes.scroll = 819
+  })
+})
+
 describe('Lifespan chart', () => {
   const today = 2026
   const people: Lifespan[] = [
@@ -392,9 +457,11 @@ describe('Lifespan chart', () => {
 
   it('draws the axis from before the earliest start to today', () => {
     const root = chart()
+    // At the phone's scale (4.5 px a year) 1850 would stick out and 2020, 2010 crowd "today".
     const ticks = root.findAll('[data-tick]').map((tick) => Number(tick.text()))
-    expect(ticks[0]).toBe(1850)
-    expect(ticks.at(-1)).toBe(2020)
+    expect(ticks[0]).toBe(1860)
+    expect(ticks.at(-1)).toBe(2000)
+    expect(root.findAll('.tl-chart__gridline')).toHaveLength(18)
     expect(root.find('.tl-chart__today-label').text()).toBe('today')
     // The living bar ends at the today line; its tail starts there.
     const liudmyla = row(root, 'Liudmyla')

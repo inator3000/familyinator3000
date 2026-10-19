@@ -126,6 +126,24 @@ export function chartAxis(people: readonly Lifespan[], today: number): Axis {
   return { from, today, to: today + TAIL_YEARS, ticks }
 }
 
+/** Half a tick label ("1920" at the axis' size), the "today" label, and the room kept before it. */
+const TICK_HALF_PX = 14
+const TODAY_LABEL_PX = 36
+const TODAY_GAP_PX = 32
+
+/**
+ * The decades that get a label at this scale: a label sits centred on its decade, so one
+ * that would stick out of the axis' start or come within ~32 px of "today" is left out
+ * (its grid line stays).
+ */
+export function labelledTicks(axis: Axis, pxPerYear: number): number[] {
+  const todayPx = (axis.today - axis.from) * pxPerYear
+  return axis.ticks.filter((tick) => {
+    const px = (tick - axis.from) * pxPerYear
+    return px - TICK_HALF_PX >= 0 && px + TICK_HALF_PX + TODAY_GAP_PX <= todayPx - TODAY_LABEL_PX
+  })
+}
+
 /** Where a year sits on the axis, in per cent of the chart's width. */
 export function axisPercent(axis: Axis, year: number): number {
   return ((year - axis.from) / (axis.to - axis.from)) * 100
