@@ -434,6 +434,15 @@ async def test_quick_added_adoptive_and_birth_parents_keep_their_own_families(ap
         frozenset({"Adoptive mother", "Adoptive father"}): {"adopted"},
         frozenset({"Birth father", "Birth mother"}): {"birth"},
     }
+    # Both adoptive slots taken: a third adoptive parent starts another family.
+    step_parent = await parent("Step-parent", "step")
+    third = await parent("Third adoptive parent", "adopted")
+    assert third["family"]["id"] not in {
+        adoptive_mother["family"]["id"],
+        birth_father["family"]["id"],
+        step_parent["family"]["id"],
+    }
+
     mother = await alice.ok("GET", f"/api/people/{adoptive_mother['person']['id']}")
     assert [f["partner"]["display_name"] for f in mother["relatives"]["families"]] == [
         "Adoptive father"
