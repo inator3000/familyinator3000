@@ -242,4 +242,60 @@ describe('Add a relative', () => {
       document.body.querySelector<HTMLInputElement>('input[placeholder="e.g. Mykola"]')?.value,
     ).toBe('Petro')
   })
+
+  it('keeps an earlier save’s 422 off a reopened sheet', async () => {
+    let answer: (response: Response) => void = () => {}
+    relativeReply = () => new Promise<Response>((resolve) => (answer = resolve))
+    await open()
+    await type('e.g. Mykola', 'Ivan')
+    await type('14 May 1921, abt. 1890', '14 Mai 1958')
+    button('Save').click()
+    await flushPromises()
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    await flushPromises()
+    answer(
+      Response.json(
+        {
+          detail: [
+            {
+              loc: ['body', 'person', 'birth', 'date'],
+              msg: "Value error, start.month: Unknown month 'Mai'",
+            },
+          ],
+        },
+        { status: 422 },
+      ),
+    )
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain("Unknown month 'Mai'")
+  })
+
+  it('cannot be dismissed while saving', async () => {
+    let answer: (response: Response) => void = () => {}
+    relativeReply = () => new Promise<Response>((resolve) => (answer = resolve))
+    await open()
+    await type('e.g. Mykola', 'Ivan')
+    button('Save').click()
+    await flushPromises()
+
+    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    await flushPromises()
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    answer(
+      Response.json(
+        {
+          person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
+          family: {},
+        },
+        { status: 201 },
+      ),
+    )
+    await flushPromises()
+  })
 })

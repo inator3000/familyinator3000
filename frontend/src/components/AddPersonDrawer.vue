@@ -269,6 +269,7 @@ async function submit() {
     :closable="!saving"
     :mask-closable="!saving"
     :swipe-to-close="!saving"
+    :close-on-esc="!saving"
   >
     <form class="fam-add" @submit.prevent="save">
       <FormStack>
