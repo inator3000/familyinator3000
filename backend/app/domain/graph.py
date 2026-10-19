@@ -186,6 +186,27 @@ class FamilyGraph:
     def descendants(self, person_id: UUID) -> set[UUID]:
         return self._walk(person_id, lambda pid: set(self.children_ids(pid)))
 
+    def descendant_generations(self, person_id: UUID, generations: int) -> list[tuple[UUID, int]]:
+        """``(descendant, g)`` for every descendant reached ``g`` generations
+        down, 1 ≤ g ≤ ``generations``, nearer generations first. Someone
+        reached along paths of several lengths (a cousin marriage) is listed
+        once per length; the bound keeps a loop in the data finite and the
+        person never counts as their own descendant."""
+
+        found: list[tuple[UUID, int]] = []
+        level: dict[UUID, None] = {person_id: None}
+        for depth in range(1, generations + 1):
+            level = {
+                child: None
+                for parent in level
+                for child in self.children_ids(parent)
+                if child != person_id
+            }
+            if not level:
+                break
+            found.extend((child, depth) for child in level)
+        return found
+
     @staticmethod
     def _walk(start: UUID, step) -> set[UUID]:
         seen: set[UUID] = set()

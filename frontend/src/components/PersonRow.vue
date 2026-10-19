@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
-import { AlertCircle, ChevronForwardOutline, LockClosed } from '@vicons/ionicons5'
+import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
@@ -56,20 +56,20 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
           v-if="person.living"
           class="fam-person-row__chip"
           compact
+          dot
           color="var(--fam-living)"
+          >Living</ToneChip
         >
-          <template #leading><n-icon :component="LockClosed" /></template>living
-        </ToneChip>
         <n-icon
           v-if="person.conflict"
           class="fam-person-row__glyph fam-person-row__glyph--conflict"
           :component="AlertCircle"
           aria-label="Conflicting records"
         />
-        <n-icon
+        <span
           v-if="person.living"
-          class="fam-person-row__glyph fam-person-row__glyph--living"
-          :component="LockClosed"
+          class="fam-person-row__glyph fam-living-dot"
+          role="img"
           aria-label="Living"
         />
         <n-icon :size="16" class="fam-person-row__chevron" :component="ChevronForwardOutline" />
@@ -120,9 +120,6 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
 .fam-person-row__glyph--conflict {
   color: var(--fam-conflict);
 }
-.fam-person-row__glyph--living {
-  color: var(--fam-living);
-}
 @media (max-width: 767px) {
   .fam-person-row__other,
   .fam-person-row__chip {
@@ -130,6 +127,9 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
   }
   .fam-person-row__glyph {
     display: inline-flex;
+  }
+  .fam-person-row__glyph.fam-living-dot {
+    display: inline-block;
   }
 }
 </style>

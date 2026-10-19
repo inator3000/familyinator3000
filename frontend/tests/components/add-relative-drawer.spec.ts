@@ -48,6 +48,8 @@ const family = (id: string, partner: ReturnType<typeof summary>) => ({
 })
 
 let relativeReply: () => Response | Promise<Response>
+let anchorExtra: Record<string, unknown> = {}
+let found: ReturnType<typeof summary>[] = []
 
 function path(input: unknown): string {
   const url = input instanceof Request ? input.url : String(input)
@@ -91,6 +93,8 @@ describe('Add a relative', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     mocks.fetcher.mockReset()
+    anchorExtra = {}
+    found = []
     relativeReply = () =>
       Response.json(
         {
@@ -104,7 +108,7 @@ describe('Add a relative', () => {
       if (route === '/me/home-person')
         return Response.json({ person: summary(MYKOLA, 'Mykola', 'Kovalenko') })
       if (route === '/people')
-        return Response.json({ items: [], total: 20, has_more: false, next_cursor: null })
+        return Response.json({ items: found, total: 20, has_more: false, next_cursor: null })
       if (route === `/people/${MYKOLA}` && (init?.method ?? 'GET') === 'GET') {
         return Response.json({
           ...summary(MYKOLA, 'Mykola', 'Kovalenko'),
@@ -116,6 +120,7 @@ describe('Add a relative', () => {
               family(OTHER_FAMILY, summary('l', 'Liudmyla', 'Sydorenko')),
             ],
           },
+          ...anchorExtra,
         })
       }
       if (route === `/people/${MYKOLA}/relatives`) return relativeReply()
@@ -128,14 +133,15 @@ describe('Add a relative', () => {
   afterEach(() => {
     wrapper?.unmount()
     wrapper = null
+    vi.useRealTimers()
   })
 
-  async function open() {
+  async function open(relation: 'child' | 'parent' = 'child') {
     wrapper = mount(AddPersonDrawer, {
       attachTo: document.body,
       props: {
         show: false,
-        target: { anchor: { id: MYKOLA, name: 'Mykola Kovalenko' }, relation: 'child' },
+        target: { anchor: { id: MYKOLA, name: 'Mykola Kovalenko' }, relation },
       },
     })
     await wrapper.setProps({ show: true })
@@ -297,5 +303,101 @@ describe('Add a relative', () => {
       ),
     )
     await flushPromises()
+  })
+
+  it('sends Auto as a null living_override and a hand-set value as it is', async () => {
+    await open()
+    await type('e.g. Mykola', 'Ivan')
+    button('Save').click()
+    await flushPromises()
+    expect(await sent()[0]!.json()).toMatchObject({ person: { living_override: null } })
+
+    mocks.fetcher.mockClear()
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    await flushPromises()
+    await type('e.g. Mykola', 'Ivan')
+    button('Deceased').click()
+    await flushPromises()
+    button('Save').click()
+    await flushPromises()
+    expect(await sent()[0]!.json()).toMatchObject({ person: { living_override: false } })
+  })
+
+  it('says what Auto will make of a new parent, and a typed death date wins', async () => {
+    anchorExtra = {
+      oldest_line: {
+        person: { id: MYKOLA, display_name: 'Mykola Kovalenko' },
+        year: 1921,
+        date: '1921',
+        generations: 0,
+      },
+    }
+    await open('parent')
+    expect(document.body.textContent).toContain('Deceased — child Mykola Kovalenko born 1921')
+    await type('bef. 1920, 1941–1945', '1944')
+    expect(document.body.textContent).toContain('Deceased — death date given')
+    expect(button('Auto').getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('says a linked partner already has a family with them and offers to open it', async () => {
+    const existing = '01a1556d-0000-7000-8000-0000000000f9'
+    found = [summary('01a1556d-0000-7000-8000-0000000000a9', 'Natalia', 'Petrenko')]
+    relativeReply = () =>
+      Response.json(
+        {
+          detail: {
+            code: 'family.duplicate_pair',
+            message: 'These two people are already partners in another family',
+            params: { family_id: existing, path: 'person_id' },
+          },
+        },
+        { status: 409 },
+      )
+    vi.useFakeTimers()
+    await open()
+    button('Partner').click()
+    button('Existing person').click()
+    await flushPromises()
+    await type('Search by name, any script', 'Nat')
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    button('Natalia Petrenko1926–2009').click()
+    await flushPromises()
+    button('Save').click()
+    await flushPromises()
+
+    const field = [...document.body.querySelectorAll('fieldset')].find((set) =>
+      set.querySelector('legend')?.textContent?.includes('Person'),
+    )!
+    expect(field.textContent).toContain('These two are already partners in another family.')
+    button('Open the existing family').click()
+    await flushPromises()
+    expect(wrapper!.emitted('openFamily')).toEqual([[existing]])
+    expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+
+  it('puts a graph rule on a new parent in words', async () => {
+    relativeReply = () =>
+      Response.json(
+        {
+          detail: {
+            code: 'family.full',
+            message: "The person's birth family already has two parents",
+            params: { family_id: HANNA_FAMILY },
+          },
+        },
+        { status: 409 },
+      )
+    await open()
+    button('Parent').click()
+    await flushPromises()
+    await type('e.g. Mykola', 'Ivan')
+    button('Save').click()
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('Their birth family already has two parents.')
+    expect(document.body.textContent).not.toContain('Open the existing family')
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
   })
 })

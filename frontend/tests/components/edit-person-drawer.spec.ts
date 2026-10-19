@@ -1,0 +1,343 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import type { Person } from '../../src/api/contracts'
+import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
+
+const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
+const MARRIED = '01a1556d-0000-7000-8000-0000000000b1'
+const BIRTH = '01a1556d-0000-7000-8000-0000000000b2'
+
+const name = (
+  id: string,
+  type: string,
+  given: string,
+  surname: string | null,
+  position: number,
+) => ({
+  id,
+  position,
+  type,
+  given,
+  patronymic: null,
+  surname,
+  prefix: null,
+  suffix: null,
+  nickname: null,
+  note: null,
+  script: 'latin',
+  display: [given, surname].filter(Boolean).join(' '),
+})
+
+function hanna(fields: Partial<Person> = {}): Person {
+  return {
+    id: HANNA,
+    display_name: 'Hanna Kovalenko',
+    given: 'Hanna',
+    patronymic: null,
+    surname: 'Kovalenko',
+    birth_surname: 'Shevchuk',
+    other_names: [],
+    sex: 'female',
+    living: false,
+    lifespan: '1926–2009',
+    birth: null,
+    death: null,
+    approx: false,
+    conflict: false,
+    conflicts: [],
+    occupation: null,
+    age: null,
+    age_at_death: null,
+    updated_at: '2026-10-19T00:00:00Z',
+    names: [
+      name(MARRIED, 'married', 'Hanna', 'Kovalenko', 0),
+      name(BIRTH, 'birth', 'Hanna', 'Shevchuk', 1),
+    ],
+    living_override: null,
+    biography: null,
+    events: [],
+    relatives: { parents: [], families: [], siblings: [] },
+    living_derived: {
+      living: false,
+      reason: 'death_recorded',
+      year: 2009,
+      relative: null,
+      relation: null,
+      generations: null,
+    },
+    oldest_line: null,
+    ...fields,
+  } as Person
+}
+
+let patchReply: () => Response | Promise<Response>
+
+function patches(): Request[] {
+  return mocks.fetcher.mock.calls
+    .map(
+      ([input, init]) =>
+        new Request(
+          new URL(
+            String(input instanceof Request ? input.url : input),
+            'https://family.example.test',
+          ),
+          init,
+        ),
+    )
+    .filter((request) => request.method === 'PATCH')
+}
+
+function button(label: string, root: ParentNode = document.body): HTMLButtonElement {
+  const found = [...root.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+  )
+  if (!found) throw new Error(`no ${label} button`)
+  return found
+}
+
+function row(label: string): HTMLElement {
+  const found = document.body.querySelector<HTMLElement>(`section[aria-label="${label}"]`)
+  if (!found) throw new Error(`no ${label} row`)
+  return found
+}
+
+async function type(root: ParentNode, placeholder: string, value: string) {
+  const input = root.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)
+  if (!input) throw new Error(`no ${placeholder} field`)
+  input.value = value
+  input.dispatchEvent(new Event('input'))
+  await flushPromises()
+}
+
+const saved = () => Response.json(hanna())
+
+describe('Edit a person', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    mocks.fetcher.mockReset()
+    patchReply = saved
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (init?.method === 'PATCH') return patchReply()
+      return Response.json({})
+    })
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function open(person = hanna()) {
+    wrapper = mount(EditPersonDrawer, {
+      attachTo: document.body,
+      props: { show: false, person },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+  }
+
+  async function pending() {
+    let answer: (response: Response) => void = () => {}
+    patchReply = () => new Promise<Response>((resolve) => (answer = resolve))
+    return (response: Response) => answer(response)
+  }
+
+  it('sends the reordered names with their ids and nothing that did not change', async () => {
+    await open()
+    button('Move name 2 up').click()
+    await flushPromises()
+    button('Add name').click()
+    await flushPromises()
+    await type(row('Name 3'), 'e.g. Hanna', 'Ганна')
+    button('Save').click()
+    await flushPromises()
+
+    const [request, ...more] = patches()
+    expect(more).toEqual([])
+    expect(new URL(request!.url).pathname).toBe(`/api/people/${HANNA}`)
+    const body = await request!.json()
+    expect(Object.keys(body)).toEqual(['names'])
+    expect(body.names.map((item: { id?: string }) => item.id ?? null)).toEqual([
+      BIRTH,
+      MARRIED,
+      null,
+    ])
+    expect(body.names[0]).toMatchObject({ type: 'birth', given: 'Hanna', surname: 'Shevchuk' })
+    expect(body.names[2]).not.toHaveProperty('id')
+    expect(body.names[2]).toMatchObject({ given: 'Ганна', surname: null })
+    expect(wrapper!.emitted('saved')).toHaveLength(1)
+    expect(wrapper!.emitted('update:show')?.at(-1)).toEqual([false])
+  })
+
+  it('keeps at least one name: the last one cannot be removed', async () => {
+    await open()
+    expect(button('Remove name 1').disabled).toBe(false)
+    button('Remove name 2').click()
+    await flushPromises()
+    expect(document.body.querySelector('section[aria-label="Name 2"]')).toBeNull()
+    expect(button('Remove name 1').disabled).toBe(true)
+  })
+
+  it('sends null for Auto and says what the records say', async () => {
+    await open(hanna({ living_override: true, living: true }))
+    expect(document.body.textContent).toContain(
+      'Set by hand; the records say: deceased — death recorded, 2009',
+    )
+    button('Auto').click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('Deceased — death recorded, 2009')
+    button('Save').click()
+    await flushPromises()
+
+    const body = await patches()[0]!.json()
+    expect(body).toEqual({ living_override: null })
+  })
+
+  it('shows a 422 on the name row and field it names', async () => {
+    patchReply = () =>
+      Response.json(
+        {
+          detail: [
+            {
+              loc: ['body', 'names', 1, 'given'],
+              msg: 'String should have at most 200 characters',
+            },
+          ],
+        },
+        { status: 422 },
+      )
+    await open()
+    await type(row('Name 2'), 'e.g. Hanna', 'H'.repeat(201))
+    button('Save').click()
+    await flushPromises()
+
+    expect(row('Name 2').textContent).toContain('String should have at most 200 characters')
+    expect(row('Display name').textContent).not.toContain('at most 200')
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+  })
+
+  it('shows a 422 on names.0.given on the display name row', async () => {
+    patchReply = () =>
+      Response.json(
+        { detail: [{ loc: ['body', 'names', 0, 'given'], msg: 'Value error, Too long' }] },
+        { status: 422 },
+      )
+    await open()
+    await type(row('Display name'), 'e.g. Hanna', 'Hanna Maria')
+    button('Save').click()
+    await flushPromises()
+
+    expect(row('Display name').textContent).toContain('Too long')
+    expect(row('Name 2').textContent).not.toContain('Too long')
+  })
+
+  it('shows the app’s own 422 for a name on that row', async () => {
+    patchReply = () =>
+      Response.json(
+        {
+          detail: {
+            code: 'name_not_found',
+            message: 'No such name of this person',
+            params: { path: 'names[1].id' },
+          },
+        },
+        { status: 422 },
+      )
+    await open()
+    await type(row('Name 2'), 'e.g. Hanna', 'Ганна')
+    button('Save').click()
+    await flushPromises()
+
+    expect(row('Name 2').textContent).toContain('No such name of this person')
+    expect(row('Display name').textContent).not.toContain('No such name')
+  })
+
+  it('sends one request when the form is submitted twice while saving', async () => {
+    const answer = await pending()
+    await open()
+    await type(row('Display name'), 'e.g. Hanna', 'Hanusia')
+    const form = document.body.querySelector('form')!
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    form.dispatchEvent(new Event('submit', { cancelable: true }))
+    button('Save').click()
+    await flushPromises()
+    answer(saved())
+    await flushPromises()
+
+    expect(patches()).toHaveLength(1)
+    expect(wrapper!.emitted('saved')).toHaveLength(1)
+  })
+
+  it('cannot be dismissed while saving', async () => {
+    const answer = await pending()
+    await open()
+    await type(row('Display name'), 'e.g. Hanna', 'Hanusia')
+    button('Save').click()
+    await flushPromises()
+
+    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(button('Cancel').disabled).toBe(true)
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    await flushPromises()
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    answer(saved())
+    await flushPromises()
+  })
+
+  it('leaves a sheet reopened during a save alone when the earlier answer lands', async () => {
+    const answer = await pending()
+    await open()
+    await type(row('Display name'), 'e.g. Hanna', 'Hanusia')
+    button('Save').click()
+    await flushPromises()
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    await flushPromises()
+    await type(row('Display name'), 'e.g. Hanna', 'Anna')
+    answer(saved())
+    await flushPromises()
+
+    expect(wrapper!.emitted('saved')).toHaveLength(1)
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    expect(
+      row('Display name').querySelector<HTMLInputElement>('input[placeholder="e.g. Hanna"]')?.value,
+    ).toBe('Anna')
+  })
+
+  it('keeps an earlier save’s 422 off a reopened sheet', async () => {
+    const answer = await pending()
+    await open()
+    await type(row('Display name'), 'e.g. Hanna', 'Hanusia')
+    button('Save').click()
+    await flushPromises()
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    await flushPromises()
+    answer(
+      Response.json(
+        { detail: [{ loc: ['body', 'biography'], msg: 'Value error, Too long' }] },
+        { status: 422 },
+      ),
+    )
+    await flushPromises()
+
+    expect(document.body.textContent).not.toContain('Too long')
+  })
+})

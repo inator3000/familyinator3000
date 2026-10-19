@@ -293,6 +293,8 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
             for name in names
         ],
         "living_override": person.living_override,
+        "living_derived": snap.living_derived(person_id),
+        "oldest_line": snap.oldest_line(person_id),
         "biography": person.biography,
         "events": events,
         "relatives": relatives,

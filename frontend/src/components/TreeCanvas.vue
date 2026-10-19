@@ -1,13 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon } from 'naive-ui'
-import {
-  AddOutline,
-  AlertCircle,
-  ArrowDownOutline,
-  ArrowUpOutline,
-  LockClosed,
-} from '@vicons/ionicons5'
+import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
 import { birthSurname, givenName, nodeYears } from '../lib/people'
 import {
@@ -359,7 +353,7 @@ function place(node: PlacedNode) {
 function nodeLabel(node: PlacedNode) {
   const p = person(node.personId)
   if (!p) return ''
-  return `${p.display_name}, ${p.lifespan}`
+  return `${p.display_name}, ${p.lifespan}${p.living ? ', living' : ''}`
 }
 function ghostLines(node: PlacedNode): { label: string; sex: 'male' | 'female' | null }[] {
   if (node.missing === 1) {
@@ -505,11 +499,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
               class="fam-glyph--conflict"
               :component="AlertCircle"
             />
-            <n-icon
-              v-if="person(node.personId)?.living"
-              class="fam-glyph--living"
-              :component="LockClosed"
-            />
+            <span v-if="person(node.personId)?.living" class="fam-living-dot fam-glyph--living" />
           </span>
         </button>
 
@@ -705,8 +695,9 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   color: var(--fam-conflict);
 }
 .fam-glyph--living {
-  color: var(--fam-living);
-  font-size: 11px;
+  align-self: center;
+  width: 7px;
+  height: 7px;
 }
 
 .fam-node--ref {

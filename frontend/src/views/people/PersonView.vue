@@ -5,11 +5,11 @@ import { NIcon } from 'naive-ui'
 import {
   AddOutline,
   AlertCircle,
+  CreateOutline,
   GitNetworkOutline,
   HomeOutline,
-  LocationOutline,
-  LockClosed,
   PersonAddOutline,
+  SearchOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
 import {
@@ -31,15 +31,12 @@ import {
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type {
-  Person,
-  PersonEvent,
-  PersonSummary,
-  RelativeKind,
-  Sex,
-  Tree,
-} from '../../api/contracts'
+import type { Person, PersonSummary, RelativeKind, Sex, Tree } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
+import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
+import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
+import PersonEvents from '../../components/PersonEvents.vue'
+import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import {
@@ -47,7 +44,6 @@ import {
   childLabel,
   claimsOf,
   conflictTexts,
-  familyDates,
   givenName,
   otherNameLabel,
   parentLabel,
@@ -56,6 +52,7 @@ import {
   siblingLabel,
   vitalText,
 } from '../../lib/people'
+import { type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import { familyScope } from '../../lib/treeScope'
 import { useIsMobile } from '../../lib/viewport'
 
@@ -71,10 +68,14 @@ const loading = ref(true)
 const failure = ref('')
 const notFound = ref(false)
 const adding = ref(false)
+const editing = ref(false)
 const target = ref<AddTarget>({ anchor: null, relation: null })
 const confirming = ref(false)
 const deleteFailure = ref('')
 const homeBusy = ref(false)
+const events = ref<InstanceType<typeof PersonEvents> | null>(null)
+const editingFamily = ref(false)
+const editedFamily = ref<string | null>(null)
 let generation = 0
 
 async function load() {
@@ -133,6 +134,7 @@ const missingParents = computed(() => {
     mother: !has('female') && !(unknownSex && has('male')),
   }
 })
+const suggestions = computed(() => (p.value ? suggestionsFor(p.value, missingParents.value) : []))
 const familySummary = computed(() => {
   if (!p.value) return ''
   const r = p.value.relatives
@@ -149,60 +151,26 @@ const familySummary = computed(() => {
   return parts.join(' · ')
 })
 
-// -- events -------------------------------------------------------------------
-
-interface TimelineItem {
-  event: PersonEvent
-  others: { name: string; role: string }[]
-  also: PersonEvent[]
-}
-const timeline = computed<TimelineItem[]>(() => {
-  if (!p.value) return []
-  const record = p.value
-  const competing = new Set(record.conflicts)
-  const items: TimelineItem[] = []
-  for (const event of record.events) {
-    if (
-      competing.has(event.type) &&
-      !event.family &&
-      event.role === 'principal' &&
-      !event.preferred
-    )
-      continue
-    const also =
-      competing.has(event.type) && event.preferred && !event.family
-        ? claimsOf(record.events, event.type).filter((claim) => claim.id !== event.id)
-        : []
-    const others = event.family
-      ? event.family.partner_name
-        ? [{ name: event.family.partner_name, role: 'with' }]
-        : []
-      : event.participants
-          .filter((participant) => participant.person_id !== record.id)
-          .map((participant) => ({ name: participant.display_name, role: participant.role }))
-    items.push({ event, others, also })
-  }
-  const key = (item: TimelineItem) => item.event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
-  return items.sort((a, b) => key(a) - key(b))
-})
-const ROLE: Record<string, string> = {
-  witness: 'witness',
-  godparent: 'godparent',
-  officiant: 'officiant',
-  informant: 'informant',
-  other: 'also',
-  principal: 'with',
-}
-function othersText(item: TimelineItem): string {
-  return item.others.map((other) => `${ROLE[other.role] ?? other.role} ${other.name}`).join(' · ')
-}
-
 // -- actions ------------------------------------------------------------------
 
 function openAdd(relation: RelativeKind, sex: Sex | null = null) {
   if (!p.value) return
   target.value = { anchor: { id: p.value.id, name: p.value.display_name }, relation, sex }
   adding.value = true
+}
+function follow(suggestion: Suggestion) {
+  const action = suggestion.action
+  if (action.kind === 'event') events.value?.openEvent({ type: action.type })
+  else if (action.kind === 'parents') openAdd('parent', action.sex)
+  else if (action.kind === 'edit') editing.value = true
+  else {
+    // The competing records sit on the timeline with their "Make preferred".
+    const card = document.getElementById('person-events')
+    card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    card
+      ?.querySelector<HTMLButtonElement>('.timeline__claim-actions button')
+      ?.focus({ preventScroll: true })
+  }
 }
 function addRelative() {
   openAdd(missingParents.value.father || missingParents.value.mother ? 'parent' : 'child')
@@ -258,6 +226,16 @@ function onMenu(key: string | number) {
 function saved(added: PersonSummary) {
   void added
   void load()
+}
+function edited(record: Person) {
+  // The answer is the saved record; the tree and the relatives refetch around it.
+  if (record.id === id.value) person.value = record
+  void load()
+}
+
+function editFamily(familyId: string) {
+  editedFamily.value = familyId
+  editingFamily.value = true
 }
 function openPerson(personId: string) {
   if (personId !== id.value) void router.push(`/person/${personId}`)
@@ -316,9 +294,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <ToneChip v-if="homeId === p.id" compact tone="brand">
                 <template #leading><n-icon :component="HomeOutline" /></template>Home person
               </ToneChip>
-              <ToneChip v-if="p.living" compact color="var(--fam-living)">
-                <template #leading><n-icon :component="LockClosed" /></template>Living
-              </ToneChip>
+              <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
               <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
                 <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
               </ToneChip>
@@ -330,6 +306,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <div class="person-head__actions">
             <SoftButton size="small" :to="{ path: '/tree', query: { focus: p.id } }">
               <template #icon><n-icon :component="GitNetworkOutline" /></template>Open in tree
+            </SoftButton>
+            <SoftButton size="small" @click="editing = true">
+              <template #icon><n-icon :component="CreateOutline" /></template>Edit
             </SoftButton>
             <ActionButton size="small" @click="addRelative">
               <template #icon><n-icon :component="PersonAddOutline" /></template>Add relative
@@ -361,46 +340,29 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 
       <div class="fam-grid fam-grid--wide">
         <div class="fam-stack">
-          <PageCard>
-            <SectionHeader title="Events" :hint="String(timeline.length)" size="sm" />
-            <p v-if="!timeline.length" class="person-note">No events recorded yet.</p>
-            <ol v-else class="timeline">
-              <li
-                v-for="item in timeline"
-                :key="item.event.id"
-                class="timeline__item"
-                :class="{ 'timeline__item--conflict': item.also.length }"
+          <PersonEvents ref="events" :person="p" :refresh="load" />
+          <PageCard v-if="suggestions.length">
+            <SectionHeader title="Research suggestions" hint="next steps" size="sm" />
+            <div class="fam-rows">
+              <InteractiveRow
+                v-for="(item, index) in suggestions"
+                :key="item.key"
+                :last="index === suggestions.length - 1"
               >
-                <div class="timeline__date">{{ item.event.date?.display ?? 'no date' }}</div>
-                <div class="timeline__dot" aria-hidden="true" />
-                <div class="timeline__body">
-                  <div class="timeline__head">
-                    <span class="timeline__type">{{ item.event.label }}</span>
-                    <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
-                      othersText(item)
-                    }}</span>
-                  </div>
-                  <div v-if="item.event.place_text" class="timeline__place">
-                    <n-icon :component="LocationOutline" size="12" />{{ item.event.place_text }}
-                  </div>
-                  <div v-if="item.event.description" class="timeline__text">{{
-                    item.event.description
-                  }}</div>
-                  <ToneChip
-                    v-for="claim in item.also"
-                    :key="claim.id"
-                    class="timeline__also"
-                    compact
-                    color="var(--fam-conflict)"
-                  >
-                    <template #leading><n-icon :component="AlertCircle" /></template>
-                    also recorded: {{ claim.date?.display ?? 'no date'
-                    }}<template v-if="claim.place_text">, {{ claim.place_text }}</template
-                    ><template v-if="claim.note"> · {{ claim.note }}</template>
-                  </ToneChip>
-                </div>
-              </li>
-            </ol>
+                <template v-if="!isMobile" #leading
+                  ><n-icon
+                    :component="SearchOutline"
+                    size="18"
+                    class="person-suggest__icon"
+                  /></template
+                >
+                <div class="fam-row-title">{{ item.title }}</div>
+                <div class="fam-row-sub">{{ item.text }}</div>
+                <template #trailing>
+                  <SoftButton size="tiny" @click="follow(item)">{{ item.button }}</SoftButton>
+                </template>
+              </InteractiveRow>
+            </div>
           </PageCard>
           <PageCard v-if="p.biography">
             <SectionHeader title="Biography" size="sm" />
@@ -432,9 +394,14 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <span class="fam-years">{{ parent.person.lifespan }}</span>
                   </span>
                   <template v-if="parent.person.living" #trailing
-                    ><n-icon class="person-lock" :component="LockClosed" /></template
+                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
                 </InteractiveRow>
+                <div class="person-rel__edit">
+                  <SoftButton size="tiny" variant="quiet" @click="editFamily(family.family_id)"
+                    >Edit parents' family</SoftButton
+                  >
+                </div>
               </template>
               <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
                 <button
@@ -461,14 +428,18 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <span class="fam-row-title fam-ellipsis">{{ shortName(family.partner) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ partnerLabel(family.partner.sex, family.kind) }}
-                    <template v-if="familyDates(family)"> · {{ familyDates(family) }}</template>
                     ·
                     <span class="fam-years">{{ family.partner.lifespan }}</span>
                   </span>
                   <template v-if="family.partner.living" #trailing
-                    ><n-icon class="person-lock" :component="LockClosed" /></template
+                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
                 </InteractiveRow>
+                <FamilyEventLinks
+                  v-if="family.partner"
+                  :family="family"
+                  @open="(request) => events?.openEvent(request)"
+                />
                 <Eyebrow v-else-if="family.children.length" class="person-rel__group"
                   >Children</Eyebrow
                 >
@@ -486,9 +457,14 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <span class="fam-years">{{ child.person.lifespan }}</span>
                   </span>
                   <template v-if="child.person.living" #trailing
-                    ><n-icon class="person-lock" :component="LockClosed" /></template
+                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
                 </InteractiveRow>
+                <div class="person-rel__edit">
+                  <SoftButton size="tiny" variant="quiet" @click="editFamily(family.family_id)"
+                    >Edit family</SoftButton
+                  >
+                </div>
               </template>
 
               <InteractiveRow
@@ -503,7 +479,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   · <span class="fam-years">{{ sibling.person.lifespan }}</span>
                 </span>
                 <template v-if="sibling.person.living" #trailing
-                  ><n-icon class="person-lock" :component="LockClosed" /></template
+                  ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                 >
               </InteractiveRow>
               <p
@@ -518,7 +494,18 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       </div>
     </template>
 
-    <AddPersonDrawer v-model:show="adding" :target="target" @saved="saved" />
+    <EditPersonDrawer v-model:show="editing" :person="p" @saved="edited" />
+    <AddPersonDrawer
+      v-model:show="adding"
+      :target="target"
+      @saved="saved"
+      @open-family="editFamily"
+    />
+    <FamilyEditorDrawer
+      v-model:show="editingFamily"
+      v-model:family-id="editedFamily"
+      @changed="load"
+    />
     <ModalCard
       :show="confirming"
       :title="`Delete ${p?.display_name ?? 'person'}?`"
@@ -621,8 +608,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-rel__group {
   margin: 8px 6px 2px;
 }
-.person-lock {
-  color: var(--fam-living);
+.person-suggest__icon {
+  color: var(--color-text-muted);
+}
+.person-rel__edit {
+  display: flex;
+  justify-content: flex-end;
+  margin: 0 6px 4px;
 }
 .person-ghosts {
   display: grid;
@@ -656,89 +648,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   line-height: 1.5;
 }
 
-.timeline {
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-.timeline__item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 92px 16px minmax(0, 1fr);
-  gap: 0 8px;
-  padding-bottom: 16px;
-}
-.timeline__item:last-child {
-  padding-bottom: 0;
-}
-.timeline__item::before {
-  content: '';
-  position: absolute;
-  left: calc(92px + 8px + 7px);
-  top: 14px;
-  bottom: -2px;
-  width: 2px;
-  background: var(--color-divider);
-}
-.timeline__item:last-child::before {
-  display: none;
-}
-.timeline__date {
-  padding-top: 2px;
-  overflow: hidden;
-  font-size: 12px;
-  color: var(--color-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font-variant-numeric: tabular-nums;
-}
-.timeline__dot {
-  position: relative;
-  z-index: 1;
-  width: 10px;
-  height: 10px;
-  margin: 5px 3px;
-  border-radius: 50%;
-  background: var(--color-brand);
-}
-.timeline__item--conflict .timeline__dot {
-  background: var(--fam-conflict);
-}
-.timeline__body {
-  min-width: 0;
-}
-.timeline__head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.timeline__type {
-  font-size: 14px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.timeline__people {
-  font-size: 12.5px;
-  color: var(--color-text-muted);
-}
-.timeline__place {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  font-size: 12.5px;
-  color: var(--color-text-muted);
-}
-.timeline__text {
-  margin-top: 3px;
-  font-size: 12.5px;
-  color: var(--color-text-muted);
-}
-.timeline__also {
-  margin-top: 6px;
-}
-
 @media (max-width: 767px) {
   .person-head__row {
     flex-wrap: wrap;
@@ -754,26 +663,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
     justify-content: flex-start;
     max-width: none;
     width: 100%;
-  }
-  .timeline__item {
-    grid-template-columns: 16px minmax(0, 1fr);
-  }
-  .timeline__item::before {
-    left: 7px;
-  }
-  .timeline__date {
-    grid-column: 2;
-    order: -1;
-    margin-bottom: 1px;
-  }
-  .timeline__dot {
-    grid-row: 1 / span 2;
-  }
-  .timeline__body {
-    grid-column: 2;
-  }
-  .timeline__head {
-    flex-wrap: wrap;
   }
 }
 </style>

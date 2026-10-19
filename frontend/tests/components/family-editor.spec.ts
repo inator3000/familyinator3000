@@ -1,0 +1,384 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { SelectChip } from '@inator/ui-kit'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
+
+const FAMILY = '01a1556d-0000-7000-8000-0000000000f1'
+const OTHER = '01a1556d-0000-7000-8000-0000000000f2'
+const PETRO = '01a1556d-0000-7000-8000-0000000000a1'
+const LIUDMYLA = '01a1556d-0000-7000-8000-0000000000a2'
+const IRYNA = '01a1556d-0000-7000-8000-0000000000c1'
+const ANDRII = '01a1556d-0000-7000-8000-0000000000c2'
+const NATALIA = '01a1556d-0000-7000-8000-0000000000a3'
+
+const summary = (id: string, given: string, surname: string, sex = 'female') => ({
+  id,
+  display_name: `${given} ${surname}`,
+  given,
+  surname,
+  birth_surname: surname,
+  patronymic: null,
+  other_names: [],
+  sex,
+  living: false,
+  lifespan: '1926–2009',
+  birth: null,
+  death: null,
+  approx: false,
+  conflict: false,
+  conflicts: [],
+  occupation: null,
+  age: null,
+  age_at_death: null,
+  updated_at: '2026-10-19T00:00:00Z',
+})
+const member = (person: ReturnType<typeof summary>, position: number, relation2 = 'birth') => ({
+  person,
+  relation1: 'birth',
+  relation2,
+  position,
+})
+const event = (label: string, display: string) => ({
+  id: `${label}-id`,
+  type: label.toLowerCase(),
+  custom_type: null,
+  label,
+  date: { display },
+  place_text: null,
+  description: null,
+  note: null,
+  participants: [],
+  created_at: '2026-10-19T00:00:00Z',
+  updated_at: '2026-10-19T00:00:00Z',
+})
+function familyOut(overrides: Record<string, unknown> = {}) {
+  return {
+    id: FAMILY,
+    partner1: summary(PETRO, 'Petro', 'Kovalenko', 'male'),
+    partner2: summary(LIUDMYLA, 'Liudmyla', 'Sydorenko'),
+    kind: 'married',
+    note: null,
+    children: [
+      member(summary(IRYNA, 'Iryna', 'Kovalenko'), 0, 'adopted'),
+      member(summary(ANDRII, 'Andrii', 'Kovalenko', 'male'), 1),
+    ],
+    marriage: { event_id: 'm', date: { display: '12 Oct 1947' }, place_text: null },
+    divorce: null,
+    ended: false,
+    events: [event('Marriage', '12 Oct 1947'), event('Divorce', '1980')],
+    created_at: '2026-10-19T00:00:00Z',
+    updated_at: '2026-10-19T00:00:00Z',
+    ...overrides,
+  }
+}
+const otherFamily = () =>
+  familyOut({
+    id: OTHER,
+    partner2: summary(NATALIA, 'Natalia', 'Petrenko'),
+    children: [],
+    events: [],
+    marriage: null,
+  })
+
+type Reply = (request: Request) => Response | Promise<Response>
+let replies: Record<string, Reply>
+
+function sent(method?: string): Request[] {
+  return mocks.fetcher.mock.calls
+    .map(
+      ([input, init]) =>
+        new Request(
+          new URL(
+            String(input instanceof Request ? input.url : input),
+            'https://family.example.test',
+          ),
+          init,
+        ),
+    )
+    .filter((request) => !method || request.method === method)
+}
+const route = (request: Request) =>
+  `${request.method} ${new URL(request.url).pathname.replace(/^\/api/, '')}`
+
+function button(label: string): HTMLButtonElement {
+  const found = [...document.body.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+  )
+  if (!found) throw new Error(`no ${label} button`)
+  return found
+}
+const text = () => document.body.textContent ?? ''
+const refusal = (status: number, code: string, params: Record<string, string> = {}) =>
+  Response.json({ detail: { code, message: 'server words', params } }, { status })
+function held() {
+  let answer: (response: Response) => void = () => {}
+  const reply: Reply = () => new Promise<Response>((resolve) => (answer = resolve))
+  return { reply, answer: (response: Response) => answer(response) }
+}
+
+describe('Edit a family', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    mocks.fetcher.mockReset()
+    replies = {
+      [`GET /families/${FAMILY}`]: () => Response.json(familyOut()),
+      [`GET /families/${OTHER}`]: () => Response.json(otherFamily()),
+    }
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const request = new Request(
+        new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
+        init,
+      )
+      const key = route(request)
+      const reply = replies[key] ?? (key.startsWith('GET /people') ? replies['GET /people'] : null)
+      return reply ? reply(request) : Response.json(familyOut())
+    })
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.useRealTimers()
+  })
+
+  async function open(familyId = FAMILY) {
+    wrapper = mount(FamilyEditorDrawer, {
+      attachTo: document.body,
+      props: { show: false, familyId },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+  }
+
+  it('shows partners, children in order and each child’s relation to each partner', async () => {
+    await open()
+    expect(text()).toContain('Petro Kovalenko')
+    expect(text()).toContain('Liudmyla Sydorenko')
+    expect(text().indexOf('Iryna Kovalenko')).toBeLessThan(text().indexOf('Andrii Kovalenko'))
+    const chips = wrapper!.findAllComponents(SelectChip)
+    expect(chips.map((chip) => chip.props('ariaLabel'))).toEqual([
+      'Iryna Kovalenko to Petro Kovalenko',
+      'Iryna Kovalenko to Liudmyla Sydorenko',
+      'Andrii Kovalenko to Petro Kovalenko',
+      'Andrii Kovalenko to Liudmyla Sydorenko',
+    ])
+    expect(chips.map((chip) => chip.props('modelValue'))).toEqual([
+      'birth',
+      'adopted',
+      'birth',
+      'birth',
+    ])
+  })
+
+  it('sends one change at a time: a second control while one is saving sends nothing', async () => {
+    const save = held()
+    replies[`PATCH /families/${FAMILY}/children/${ANDRII}`] = save.reply
+    await open()
+    button('Move Andrii Kovalenko up').click()
+    button('Move Iryna Kovalenko down').click()
+    button('Partners').click()
+    await flushPromises()
+    save.answer(Response.json(familyOut()))
+    await flushPromises()
+
+    const changes = sent().filter((request) => request.method !== 'GET')
+    expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}/children/${ANDRII}`])
+    expect(await changes[0]!.json()).toEqual({ position: 0 })
+    expect(wrapper!.emitted('changed')).toEqual([[{ familyId: FAMILY, deleted: false }]])
+  })
+
+  it('changes the relationship kind and a child’s relation to one partner', async () => {
+    await open()
+    button('Partners').click()
+    await flushPromises()
+    wrapper!.findAllComponents(SelectChip)[3]!.vm.$emit('update:modelValue', 'step')
+    await flushPromises()
+
+    const changes = sent().filter((request) => request.method === 'PATCH')
+    expect(changes.map(route)).toEqual([
+      `PATCH /families/${FAMILY}`,
+      `PATCH /families/${FAMILY}/children/${ANDRII}`,
+    ])
+    expect(await changes[0]!.json()).toEqual({ kind: 'partners' })
+    expect(await changes[1]!.json()).toEqual({ relation2: 'step' })
+  })
+
+  it('cannot be dismissed while a change is saving', async () => {
+    const save = held()
+    replies[`PATCH /families/${FAMILY}`] = save.reply
+    await open()
+    button('Remove Liudmyla Sydorenko from the family').click()
+    await flushPromises()
+
+    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    expect(button('Done').disabled).toBe(true)
+    await flushPromises()
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    save.answer(Response.json(familyOut({ partner2: null })))
+    await flushPromises()
+    expect(await sent('PATCH')[0]!.json()).toEqual({ partner2_id: null })
+  })
+
+  it('ignores an earlier family’s answer after switching to another family', async () => {
+    const save = held()
+    replies[`PATCH /families/${FAMILY}`] = save.reply
+    await open()
+    button('Partners').click()
+    await flushPromises()
+    await wrapper!.setProps({ familyId: OTHER })
+    await flushPromises()
+    save.answer(refusal(404, 'family.not_found'))
+    await flushPromises()
+
+    expect(text()).toContain('Natalia Petrenko')
+    expect(text()).not.toContain('Andrii Kovalenko')
+    expect(text()).not.toContain('no longer in the archive')
+  })
+
+  it('leaves a reopened editor alone when the earlier opening’s answer lands', async () => {
+    const save = held()
+    replies[`PATCH /families/${FAMILY}`] = save.reply
+    await open()
+    button('Remove Liudmyla Sydorenko from the family').click()
+    await flushPromises()
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    await flushPromises()
+    save.answer(Response.json(familyOut({ partner2: null, children: [] })))
+    await flushPromises()
+
+    // The reopened editor shows what it loaded itself, not the earlier answer.
+    expect(text()).toContain('Liudmyla Sydorenko')
+    expect(text()).toContain('Andrii Kovalenko')
+    // The archive did change: the page behind still refetches.
+    expect(wrapper!.emitted('changed')).toHaveLength(1)
+  })
+
+  it('says a graph rule in words on the control that caused it', async () => {
+    replies[`PATCH /families/${FAMILY}/children/${IRYNA}`] = () =>
+      refusal(422, 'family.too_many_birth_parents', { path: 'relation2' })
+    await open()
+    wrapper!.findAllComponents(SelectChip)[1]!.vm.$emit('update:modelValue', 'birth')
+    await flushPromises()
+
+    const iryna = [...document.body.querySelectorAll('li')].find((li) =>
+      li.textContent?.includes('Iryna'),
+    )!
+    expect(iryna.querySelector('[role="alert"]')?.textContent).toContain(
+      'That would give someone a third birth parent',
+    )
+    expect(text()).not.toContain('server words')
+  })
+
+  it('offers the existing family when a linked partner already has one with the other', async () => {
+    replies[`PATCH /families/${FAMILY}`] = () =>
+      refusal(409, 'family.duplicate_pair', { family_id: OTHER, path: 'partner2_id' })
+    replies['GET /people'] = () =>
+      Response.json({
+        items: [summary(NATALIA, 'Natalia', 'Petrenko')],
+        total: 1,
+        has_more: false,
+        next_cursor: null,
+      })
+    replies[`GET /families/${FAMILY}`] = () => Response.json(familyOut({ partner2: null }))
+    vi.useFakeTimers()
+    await open()
+    button('Link a partner').click()
+    await flushPromises()
+    const search = document.body.querySelector<HTMLInputElement>(
+      'input[placeholder="Search by name, any script"]',
+    )!
+    search.value = 'Nat'
+    search.dispatchEvent(new Event('input'))
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    button('Natalia Petrenko1926–2009').click()
+    await flushPromises()
+
+    expect(await sent('PATCH').at(-1)!.json()).toEqual({ partner2_id: NATALIA })
+    expect(text()).toContain('These two are already partners in another family.')
+    button('Open the existing family').click()
+    await flushPromises()
+    expect(wrapper!.emitted('update:familyId')).toEqual([[OTHER]])
+    expect(sent('GET').map(route)).toContain(`GET /families/${OTHER}`)
+  })
+
+  it('sets the children’s relation to a newly linked partner before linking them', async () => {
+    replies['GET /people'] = () =>
+      Response.json({
+        items: [summary(NATALIA, 'Natalia', 'Petrenko')],
+        total: 1,
+        has_more: false,
+        next_cursor: null,
+      })
+    replies[`GET /families/${FAMILY}`] = () => Response.json(familyOut({ partner2: null }))
+    vi.useFakeTimers()
+    await open()
+    button('Link a partner').click()
+    await flushPromises()
+    button('Step').click()
+    const search = document.body.querySelector<HTMLInputElement>(
+      'input[placeholder="Search by name, any script"]',
+    )!
+    search.value = 'Nat'
+    search.dispatchEvent(new Event('input'))
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    button('Natalia Petrenko1926–2009').click()
+    await flushPromises()
+
+    const changes = sent('PATCH')
+    expect(changes.map(route)).toEqual([
+      `PATCH /families/${FAMILY}/children/${IRYNA}`,
+      `PATCH /families/${FAMILY}/children/${ANDRII}`,
+      `PATCH /families/${FAMILY}`,
+    ])
+    expect(await changes[0]!.json()).toEqual({ relation2: 'step' })
+    expect(await changes[2]!.json()).toEqual({ partner2_id: NATALIA })
+  })
+
+  it('closes when removing a child took the family with it', async () => {
+    replies[`DELETE /families/${FAMILY}/children/${IRYNA}`] = () =>
+      Response.json({ ok: true, family_deleted: true })
+    await open()
+    button('Remove Iryna Kovalenko from the family').click()
+    await flushPromises()
+
+    expect(wrapper!.emitted('update:show')).toEqual([[false]])
+    expect(wrapper!.emitted('changed')).toEqual([[{ familyId: FAMILY, deleted: true }]])
+  })
+
+  it('names the events that go and the people who stay before deleting', async () => {
+    replies[`DELETE /families/${FAMILY}`] = () => Response.json({ ok: true })
+    await open()
+    button('Delete family').click()
+    await flushPromises()
+
+    expect(text()).toContain('Its events go with it: Marriage · 12 Oct 1947, Divorce · 1980.')
+    expect(text()).toContain(
+      'Petro and Liudmyla and their 2 children stay in the archive; only the links of this family go.',
+    )
+    button('Delete').click()
+    await flushPromises()
+    expect(sent('DELETE').map(route)).toEqual([`DELETE /families/${FAMILY}`])
+    expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+})

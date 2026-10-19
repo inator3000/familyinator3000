@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { NInput } from 'naive-ui'
 import {
   ActionButton,
@@ -21,13 +21,16 @@ import { api } from '../api/client'
 import type {
   ChildRelation,
   PartnerFamily,
+  Person,
   PersonInput,
   PersonSummary,
   RelativeKind,
   Sex,
 } from '../api/contracts'
-import { errorAt, fieldErrors } from '../lib/errors'
+import { errorAt, type FamilyRule, familyRule, fieldErrors } from '../lib/errors'
+import { predictLiving } from '../lib/living'
 import { familyDates, SEX_OPTIONS, shortName } from '../lib/people'
+import LivingControl from './LivingControl.vue'
 import Portrait from './Portrait.vue'
 
 export interface AddTarget {
@@ -39,7 +42,11 @@ export interface AddTarget {
 
 const props = defineProps<{ target: AddTarget }>()
 const show = defineModel<boolean>('show', { required: true })
-const emit = defineEmits<{ saved: [person: PersonSummary] }>()
+const emit = defineEmits<{
+  saved: [person: PersonSummary]
+  /** "Open the existing family" after a duplicate pair: the page opens the family editor. */
+  openFamily: [familyId: string]
+}>()
 
 const relation = ref<RelativeKind>('child')
 const who = ref<'new' | 'existing'>('new')
@@ -51,6 +58,9 @@ const birthDate = ref('')
 const birthPlace = ref('')
 const deathDate = ref('')
 const deathPlace = ref('')
+const override = ref<boolean | null>(null)
+/** The anchor's full record: their families and what a new relative's Auto reads. */
+const anchorRecord = shallowRef<Person | null>(null)
 const childRelation = ref<ChildRelation>('birth')
 const familyId = ref<string>('')
 const thisIsMe = ref(false)
@@ -61,6 +71,7 @@ const results = ref<PersonSummary[]>([])
 const picked = ref<PersonSummary | null>(null)
 const failure = ref('')
 const errors = ref<Record<string, string>>({})
+const rule = ref<FamilyRule | null>(null)
 const touched = ref(false)
 
 const anchor = computed(() => props.target.anchor)
@@ -118,6 +129,8 @@ function reset() {
   birthPlace.value = ''
   deathDate.value = ''
   deathPlace.value = ''
+  override.value = null
+  anchorRecord.value = null
   childRelation.value = 'birth'
   familyId.value = ''
   thisIsMe.value = false
@@ -128,6 +141,7 @@ function reset() {
   picked.value = null
   failure.value = ''
   errors.value = {}
+  rule.value = null
   touched.value = false
 }
 
@@ -152,6 +166,7 @@ async function loadContext() {
     try {
       const person = await api.person(anchor.value.id, { signal: request.signal })
       if (!request.isCurrent()) return
+      anchorRecord.value = person
       families.value = person.relatives.families
       if (families.value.length) familyId.value = families.value[0]!.family_id
     } catch {
@@ -188,6 +203,39 @@ watch(query, (text) => {
   }, 200)
 })
 
+// What Auto will say: a typed death or birth first, else what the anchor passes on.
+const predicted = computed(() =>
+  predictLiving({
+    birth: birthDate.value,
+    deathDate: deathDate.value,
+    deathPlace: deathPlace.value,
+    relation: anchor.value ? relation.value : null,
+    anchor: anchorRecord.value
+      ? {
+          display_name: anchorRecord.value.display_name,
+          birth: anchorRecord.value.birth,
+          oldest_line: anchorRecord.value.oldest_line ?? null,
+        }
+      : null,
+  }),
+)
+// A rule answer goes on the control it names: the picked person, the family, else the sheet.
+const personRule = computed(() =>
+  rule.value && who.value === 'existing' && rule.value.path.startsWith('person_id')
+    ? rule.value
+    : null,
+)
+const familyRuleText = computed(() =>
+  rule.value && asksFamily.value && rule.value.path === 'family_id' ? rule.value.message : null,
+)
+const otherRule = computed(() =>
+  rule.value && !personRule.value && !familyRuleText.value ? rule.value : null,
+)
+function openExisting(familyId: string) {
+  show.value = false
+  emit('openFamily', familyId)
+}
+
 function dateIn(text: string) {
   return text.trim() ? { text: text.trim() } : null
 }
@@ -205,6 +253,7 @@ function personInput(): PersonInput {
       },
     ],
     sex: sex.value,
+    living_override: override.value,
     birth: vital(birthDate.value, birthPlace.value),
     death: vital(deathDate.value, deathPlace.value),
   }
@@ -218,6 +267,7 @@ async function submit() {
   touched.value = true
   failure.value = ''
   errors.value = {}
+  rule.value = null
   if (nameError.value) return
   if (who.value === 'existing' && !picked.value) {
     failure.value = 'Choose who to link.'
@@ -247,12 +297,19 @@ async function submit() {
     if (mine === opening) show.value = false
   } catch (error) {
     if (mine !== opening) return
+    // Graph rules (a cycle, a third birth parent, a pair that already has a family) in words.
+    const broken = familyRule(error)
+    if (broken) {
+      rule.value = broken
+      return
+    }
     const found = fieldErrors(error)
     errors.value = found
     const placed =
       errorAt(found, 'birth') ||
       errorAt(found, 'death') ||
       errorAt(found, 'names') ||
+      errorAt(found, 'living_override') ||
       errorAt(found, 'family_id')
     if (!placed) failure.value = requestFailureMessage(error, 'The person could not be saved')
   }
@@ -339,9 +396,19 @@ async function submit() {
               <n-input v-model:value="deathPlace" placeholder="Village, town" maxlength="300" />
             </FormField>
           </div>
+          <LivingControl
+            v-model="override"
+            :records="predicted"
+            :error="errorAt(errors, 'living_override')"
+          />
         </template>
 
-        <FormField v-else group label="Person" :error="errorAt(errors, 'person_id')">
+        <FormField
+          v-else
+          group
+          label="Person"
+          :error="errorAt(errors, 'person_id') || (personRule ? personRule.message : '')"
+        >
           <SearchInput
             v-model="query"
             placeholder="Search by name, any script"
@@ -376,7 +443,12 @@ async function submit() {
             size="small"
           />
         </FormField>
-        <FormField v-if="asksFamily" group label="Family" :error="errorAt(errors, 'family_id')">
+        <FormField
+          v-if="asksFamily"
+          group
+          label="Family"
+          :error="errorAt(errors, 'family_id') || (familyRuleText ?? '')"
+        >
           <SegmentedPicker
             v-model="familyId"
             :options="familyOptions"
@@ -393,7 +465,14 @@ async function submit() {
           label="This is me"
           description="The tree opens on your home person"
         />
-        <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
+        <InlineNotice v-if="failure || otherRule" tone="error">{{
+          failure || otherRule?.message
+        }}</InlineNotice>
+        <div v-if="rule?.existingFamilyId">
+          <SoftButton size="small" @click="openExisting(rule.existingFamilyId)"
+            >Open the existing family</SoftButton
+          >
+        </div>
       </FormStack>
       <button type="submit" hidden />
     </form>

@@ -62,6 +62,31 @@ class SiblingKind(StrEnum):
     ADOPTIVE = "adoptive"
 
 
+class LivingReason(StrEnum):
+    DEATH_RECORDED = "death_recorded"
+    BORN_RECENTLY = "born_recently"
+    BORN_OVER_110 = "born_over_110"
+    DESCENDANT_BORN = "descendant_born"
+    RELATIVE_BORN = "relative_born"
+    NO_DATES = "no_dates"
+
+
+class LivingRelation(StrEnum):
+    PARTNER = "partner"
+    SIBLING = "sibling"
+
+
+# The rule in one place for every description that names it.
+LIVING_RULE = (
+    "Derived from the records unless living_override is set: deceased with any death, burial "
+    "or cremation; with a birth date, deceased when born more than 110 years ago; without "
+    "one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than "
+    "110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or "
+    "sibling more than 110 years ago; anyone else counts as living. Approximate dates count "
+    "at the latest day they can mean."
+)
+
+
 class PersonSort(StrEnum):
     NAME = "name"
     BIRTH = "birth"
@@ -122,7 +147,8 @@ class PersonCreate(StrictRequestModel):
     )
     sex: Sex = Sex.UNKNOWN
     living_override: bool | None = Field(
-        default=None, description="Null: derived from the records (living unless shown otherwise)"
+        default=None,
+        description="True living, false deceased; null: derived from the records. " + LIVING_RULE,
     )
     biography: Biography = None
     birth: VitalIn | None = None
@@ -137,7 +163,11 @@ class PersonPatch(StrictRequestModel):
         None
     )
     sex: Sex | None = None
-    living_override: bool | None = None
+    living_override: bool | None = Field(
+        default=None,
+        description="True living, false deceased; null (sent): derived from the records. "
+        + LIVING_RULE,
+    )
     biography: Biography = None
 
     @field_validator("names", "sex")
@@ -188,7 +218,7 @@ class PersonSummaryOut(StrictResponseModel):
     )
     other_names: list[OtherNameOut]
     sex: Sex
-    living: bool
+    living: bool = Field(description="living_override when set, else derived. " + LIVING_RULE)
     lifespan: str = Field(description="1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates")
     birth: VitalOut | None
     death: VitalOut | None
@@ -263,11 +293,65 @@ class PersonDeletedOut(StrictResponseModel):
     ok: bool
 
 
+class PersonRefOut(StrictResponseModel):
+    id: UUID
+    display_name: str
+
+
+class LivingDerivedOut(StrictResponseModel):
+    """What the records say about the person being alive, ignoring
+    living_override (what "Auto" means)."""
+
+    living: bool
+    reason: LivingReason = Field(
+        description="death_recorded: a death, burial or cremation; born_recently / born_over_110: "
+        "the own birth within / more than 110 years ago; descendant_born: a descendant g "
+        "generations down born more than 110 − 15·g years ago; relative_born: a partner or "
+        "sibling born more than 110 years ago; no_dates: nothing shows the person deceased"
+    )
+    year: int | None = Field(
+        description="The birth year the rule used (own, descendant's or relative's; the latest "
+        "year an approximate date can mean: abt. 1890 → 1895); for death_recorded the year of "
+        "the death if dated"
+    )
+    relative: PersonRefOut | None = Field(
+        description="The descendant (descendant_born) or the partner or sibling (relative_born)"
+    )
+    relation: LivingRelation | None = Field(description="relative_born only")
+    generations: int | None = Field(
+        description="descendant_born only: 1 child, 2 grandchild, 3 great-grandchild, …"
+    )
+    date: str | None = Field(
+        description="Display form of the date the reason rests on (the own, descendant's or "
+        "relative's preferred birth; the death, burial or cremation): abt. 1890; null when "
+        "none (no_dates, an undated death)"
+    )
+
+
+class OldestLineOut(StrictResponseModel):
+    """The strongest evidence this person passes to a new ancestor: the
+    person (generations 0, own birth year) or a descendant g generations down
+    (g ≤ 6), maximising (today's year − year) + 15·g. A new parent of this
+    person is deceased when (today's year − year) > 110 − 15·(generations + 1)."""
+
+    person: PersonRefOut
+    year: int = Field(description="Birth year (the latest year an approximate date can mean)")
+    generations: int = Field(description="0 the person, 1 a child, 2 a grandchild, …")
+    date: str = Field(description="Display form of that birth date: abt. 1890")
+
+
 class PersonOut(PersonSummaryOut):
     """A person's page: names, events, relatives."""
 
     names: list[NameOut]
-    living_override: bool | None
+    living_override: bool | None = Field(
+        description="True living, false deceased, null derived (living_derived). " + LIVING_RULE
+    )
+    living_derived: LivingDerivedOut
+    oldest_line: OldestLineOut | None = Field(
+        description="Null when neither the person nor a descendant up to 6 generations down "
+        "has a birth date"
+    )
     biography: str | None
     events: list[PersonEventOut] = Field(
         description="Own events and those of the person's families, by date"

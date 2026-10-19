@@ -141,6 +141,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dates/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Date
+         * @description How a date reads once saved: the same parser and normal forms as event
+         *     dates (``{"text": "ABT @#DJULIAN@ 21 Feb 1894"}`` → ``abt. 21 Feb 1894
+         *     O.S.``). A date that cannot be read is the same 422 an event's date gets.
+         *     Nothing is stored; any member, viewers too.
+         */
+        post: operations["preview_date_api_dates_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -967,6 +990,46 @@ export interface components {
              */
             status: "unused" | "redeemed" | "expired" | "revoked";
         };
+        /**
+         * LivingDerivedOut
+         * @description What the records say about the person being alive, ignoring
+         *     living_override (what "Auto" means).
+         */
+        LivingDerivedOut: {
+            /**
+             * Date
+             * @description Display form of the date the reason rests on (the own, descendant's or relative's preferred birth; the death, burial or cremation): abt. 1890; null when none (no_dates, an undated death)
+             */
+            date: string | null;
+            /**
+             * Generations
+             * @description descendant_born only: 1 child, 2 grandchild, 3 great-grandchild, …
+             */
+            generations: number | null;
+            /** Living */
+            living: boolean;
+            /** @description death_recorded: a death, burial or cremation; born_recently / born_over_110: the own birth within / more than 110 years ago; descendant_born: a descendant g generations down born more than 110 − 15·g years ago; relative_born: a partner or sibling born more than 110 years ago; no_dates: nothing shows the person deceased */
+            reason: components["schemas"]["LivingReason"];
+            /** @description relative_born only */
+            relation: components["schemas"]["LivingRelation"] | null;
+            /** @description The descendant (descendant_born) or the partner or sibling (relative_born) */
+            relative: components["schemas"]["PersonRefOut"] | null;
+            /**
+             * Year
+             * @description The birth year the rule used (own, descendant's or relative's; the latest year an approximate date can mean: abt. 1890 → 1895); for death_recorded the year of the death if dated
+             */
+            year: number | null;
+        };
+        /**
+         * LivingReason
+         * @enum {string}
+         */
+        LivingReason: "death_recorded" | "born_recently" | "born_over_110" | "descendant_born" | "relative_born" | "no_dates";
+        /**
+         * LivingRelation
+         * @enum {string}
+         */
+        LivingRelation: "partner" | "sibling";
         /** MissingParentsOut */
         MissingParentsOut: {
             /**
@@ -1075,6 +1138,31 @@ export interface components {
          * @enum {string}
          */
         NameType: "birth" | "married" | "also_known_as" | "religious" | "other";
+        /**
+         * OldestLineOut
+         * @description The strongest evidence this person passes to a new ancestor: the
+         *     person (generations 0, own birth year) or a descendant g generations down
+         *     (g ≤ 6), maximising (today's year − year) + 15·g. A new parent of this
+         *     person is deceased when (today's year − year) > 110 − 15·(generations + 1).
+         */
+        OldestLineOut: {
+            /**
+             * Date
+             * @description Display form of that birth date: abt. 1890
+             */
+            date: string;
+            /**
+             * Generations
+             * @description 0 the person, 1 a child, 2 a grandchild, …
+             */
+            generations: number;
+            person: components["schemas"]["PersonRefOut"];
+            /**
+             * Year
+             * @description Birth year (the latest year an approximate date can mean)
+             */
+            year: number;
+        };
         /**
          * OnThisDayKind
          * @enum {string}
@@ -1203,7 +1291,7 @@ export interface components {
             death?: components["schemas"]["VitalIn"] | null;
             /**
              * Living Override
-             * @description Null: derived from the records (living unless shown otherwise)
+             * @description True living, false deceased; null: derived from the records. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
              */
             living_override?: boolean | null;
             /**
@@ -1320,14 +1408,23 @@ export interface components {
              * @description 1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates
              */
             lifespan: string;
-            /** Living */
+            /**
+             * Living
+             * @description living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
+             */
             living: boolean;
-            /** Living Override */
+            living_derived: components["schemas"]["LivingDerivedOut"];
+            /**
+             * Living Override
+             * @description True living, false deceased, null derived (living_derived). Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
+             */
             living_override: boolean | null;
             /** Names */
             names: components["schemas"]["NameOut"][];
             /** Occupation */
             occupation: string | null;
+            /** @description Null when neither the person nor a descendant up to 6 generations down has a birth date */
+            oldest_line: components["schemas"]["OldestLineOut"] | null;
             /** Other Names */
             other_names: components["schemas"]["OtherNameOut"][];
             /** Patronymic */
@@ -1361,11 +1458,24 @@ export interface components {
         PersonPatch: {
             /** Biography */
             biography?: string | null;
-            /** Living Override */
+            /**
+             * Living Override
+             * @description True living, false deceased; null (sent): derived from the records. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
+             */
             living_override?: boolean | null;
             /** Names */
             names?: components["schemas"]["NameItemIn"][] | null;
             sex?: components["schemas"]["Sex"] | null;
+        };
+        /** PersonRefOut */
+        PersonRefOut: {
+            /** Display Name */
+            display_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /**
          * PersonSort
@@ -1417,7 +1527,10 @@ export interface components {
              * @description 1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates
              */
             lifespan: string;
-            /** Living */
+            /**
+             * Living
+             * @description living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
+             */
             living: boolean;
             /** Occupation */
             occupation: string | null;
@@ -1690,7 +1803,10 @@ export interface components {
              * @description 1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates
              */
             lifespan: string;
-            /** Living */
+            /**
+             * Living
+             * @description living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
+             */
             living: boolean;
             /** Occupation */
             occupation: string | null;
@@ -2817,6 +2933,169 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    preview_date_api_dates_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DateOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

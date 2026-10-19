@@ -148,6 +148,9 @@ export interface TreeLayout {
   personNode: Map<string, PlacedNode>
   /** People with hidden descendants and no "+N" pill: their node carries a badge. */
   downMarked: Set<string>
+  /** People with missing parents whose ghost slot is left out because its line would cross
+   * another family's children bar (a sibling bar passing over them). */
+  ghostless: Set<string>
   options: TreeLayoutOptions
 }
 
@@ -350,15 +353,23 @@ class Layout {
   readonly draws = new Map<string, FamilyDraw>()
   readonly line = new Map<string, 'up' | 'down' | 'side'>()
   readonly pilled = new Set<string>()
+  readonly ghostless = new Set<string>()
   private readonly upCache = new Map<string, Chain>()
   private seq = 0
 
   readonly tree: TreeInput
   readonly o: TreeLayoutOptions
 
-  constructor(tree: TreeInput, o: TreeLayoutOptions) {
+  /** People whose ghost slot is not drawn. */
+  private readonly unghosted: Set<string>
+  /** Families drawn from a ghost slot, with the people the ghosts stand for (`finish`). */
+  readonly ghostFamilies = new Map<string, string[]>()
+
+  constructor(tree: TreeInput, o: TreeLayoutOptions, unghosted = new Set<string>()) {
     this.tree = tree
     this.o = o
+    this.unghosted = unghosted
+    for (const id of unghosted) this.ghostless.add(id)
     for (const person of tree.people) this.people.set(person.id, person)
     tree.families.forEach((family, index) => {
       this.families.set(family.id, family)
@@ -533,7 +544,8 @@ class Layout {
     const p1 = family.partner1_id && this.people.has(family.partner1_id) ? family.partner1_id : null
     const p2 = family.partner2_id && this.people.has(family.partner2_id) ? family.partner2_id : null
     const gap = this.missing.get(member)
-    const ghostHere = !!gap && gap.direct && gap.family_id === family.id
+    const ghostHere =
+      !!gap && gap.direct && gap.family_id === family.id && !this.unghosted.has(member)
     if (p1 && p2) {
       const others = (id: string) =>
         this.freeCouples(id, family.id).some((f) =>
@@ -561,7 +573,13 @@ class Layout {
       if (ghostHere) {
         const sex = this.slotOf(only)
         const g = this.ghost(member, family.id, 1, sex)
-        if (p2) {
+        // The ghost takes the missing partner's place, unless the parent's other families
+        // would then land on the inner side (as a couple is mirrored).
+        const others = this.freeCouples(only, family.id).some((f) =>
+          f.children.some((c) => this.people.has(c.person_id)),
+        )
+        const ghostLeft = others && side !== 'both' ? side === 'right' : !!p2
+        if (ghostLeft) {
           chain.slots.push(g, claimed.key)
           chain.joins.push({ familyId: family.id, left: g, right: claimed.key })
           this.draw(family.id, [g, claimed.key])
@@ -752,18 +770,47 @@ class Layout {
         const specs: UpSpec[] = []
         if (primary) specs.push({ family: primary, dashed: false })
         for (const f of families) if (f !== primary) specs.push({ family: f, dashed: true })
+        // A ghost for both parents only above someone with no parents in the window at all.
         const gap = this.missing.get(id)
-        if (gap?.direct && gap.family_id === null) specs.push({ family: null, dashed: false })
-        return { key, id, specs }
+        if (gap?.direct && gap.family_id === null && !this.unghosted.has(id)) {
+          specs.push({ family: null, dashed: false })
+        }
+        return { key, id, specs, at: chain.slots.indexOf(key) }
       })
       .filter((entry) => entry.specs.length)
+    // What a sibling bar passing over a member costs: nothing when it hangs from the same
+    // family, leaving out its ghost (it has nothing else above it), crossing its parents'
+    // line, or crossing where either line is a ghost slot's.
+    const ghostly = (entry: (typeof plan)[number]) =>
+      entry.specs.some((spec) => {
+        const gap = this.missing.get(entry.id)
+        return spec.family && gap?.direct && gap.family_id === spec.family.id
+      })
+    const weight = (other: (typeof plan)[number], entry: (typeof plan)[number]) => {
+      const mine = new Set(entry.specs.map((spec) => spec.family?.id))
+      if (other.specs.every((spec) => spec.family && mine.has(spec.family.id))) return 0
+      if (other.specs.every((spec) => !spec.family)) return 1
+      return ghostly(other) || ghostly(entry) ? 4 : 2
+    }
     const sideOf = (index: number): Side => {
       if (chain.slots.length === 1) return 'both'
-      if (plan.length === 1) {
-        const at = chain.slots.indexOf(plan[0]!.key)
-        return at <= (chain.slots.length - 1) / 2 ? 'left' : 'right'
-      }
-      return index === plan.length - 1 ? 'right' : 'left'
+      const entry = plan[index]!
+      const fallback: Side =
+        plan.length === 1
+          ? entry.at <= (chain.slots.length - 1) / 2
+            ? 'left'
+            : 'right'
+          : index === plan.length - 1
+            ? 'right'
+            : 'left'
+      if (plan.length === 1) return fallback
+      // Siblings go out past the other members on their side: the side that costs less.
+      const cost = (side: 'left' | 'right') =>
+        plan
+          .filter((other) => (side === 'left' ? other.at < entry.at : other.at > entry.at))
+          .reduce((sum, other) => sum + weight(other, entry), 0)
+      const [left, right] = [cost('left'), cost('right')]
+      return left === right ? fallback : left < right ? 'left' : 'right'
     }
     const sides = plan.map((_, i) => sideOf(i))
     // Inner members first, so the outer ones' siblings land further out.
@@ -803,10 +850,18 @@ class Layout {
     const scratch = new Shape()
     scratch.absorb(core, 0)
     const row = chain.row
-    for (const i of [...leftOrder, ...rightOrder]) {
+    // Members a sibling bar passes over on its way out: their ghost would be crossed.
+    const passed = new Set<number>()
+    const ghostOnly = (i: number) => plan[i]!.specs.every((spec) => !spec.family)
+    const order = [...leftOrder, ...rightOrder]
+    for (const i of [...order.filter((i) => !ghostOnly(i)), ...order.filter(ghostOnly)]) {
       const entry = plan[i]!
       const side = sides[i]!
       const list: { shape: Shape; desired: number; side: Side }[] = []
+      if (ghostOnly(i) && passed.has(entry.at)) {
+        this.ghostless.add(entry.id)
+        continue
+      }
       for (const spec of entry.specs) {
         if (!spec.family) {
           const g = this.ghost(entry.id, null, this.missing.get(entry.id)!.missing)
@@ -870,6 +925,9 @@ class Layout {
               : (offsetRightOf(scratch, packed.shape, this.o.unitGap) ?? 0)
           scratch.absorb(packed.shape, at)
           groups.push({ side: groupSide, units, packed: packed.shape, offsets: packed.offsets })
+          for (let k = 0; k < chain.slots.length; k++) {
+            if (groupSide === 'left' ? k < entry.at : k > entry.at) passed.add(k)
+          }
           units.forEach((unit, k) => {
             if (unit.join.familyId === family.id) {
               drops.push(at + packed.offsets[k]! + this.centreOf(unit.shape, unit.key))
@@ -961,6 +1019,93 @@ function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
   else map.set(key, [value])
 }
 
+/** A family's horizontal line (its bar, or a dashed link to a child drawn elsewhere) waiting
+ * for its lane in the gap below the parents' row. */
+interface PendingBar {
+  connector: FamilyConnector
+  x1: number
+  x2: number
+  row: number
+  kind: 'bar' | 'link'
+  key?: string
+  childX?: number
+  childTop?: number
+  stemX: number
+}
+
+/** What a family's lines occupy in one gap, for stacking the lanes. */
+interface LaneShape {
+  x1: number
+  x2: number
+  /** The solid children bar. */
+  bar: [number, number] | null
+  /** The stem, when it is solid (the family draws children here). */
+  stem: number | null
+  /** The solid drops to the children. */
+  drops: number[]
+}
+
+function laneShape(group: PendingBar[], [x1, x2]: [number, number]): LaneShape {
+  const solid = group.find((bar) => bar.kind === 'bar')
+  return {
+    x1,
+    x2,
+    bar: solid && solid.x2 - solid.x1 > 0.01 ? [solid.x1, solid.x2] : null,
+    stem: solid ? solid.stemX : null,
+    drops: solid ? solid.connector.drops.map((drop) => drop.segment.x1) : [],
+  }
+}
+
+const under = (x: number, bar: [number, number] | null) =>
+  !!bar && x > bar[0] + 0.5 && x < bar[1] - 0.5
+
+/** Lines crossed when `upper`'s bar runs above `lower`'s: `lower`'s stem comes down through
+ * `upper`'s bar, `upper`'s drops go down through `lower`'s. */
+function laneCost(upper: LaneShape, lower: LaneShape): number {
+  const stem = lower.stem !== null && under(lower.stem, upper.bar) ? 1 : 0
+  return stem + upper.drops.filter((x) => under(x, lower.bar)).length
+}
+
+/** Lane indices (0 = highest) for the families of one gap, in left-to-right order: families
+ * whose lines overlap are stacked in the cheaper order, the rest left one above; a cycle of
+ * preferences is broken at the leftmost family. */
+function stackLanes(shapes: LaneShape[]): number[] {
+  const n = shapes.length
+  const overlaps = (a: LaneShape, b: LaneShape) => !(a.x2 < b.x1 - 6 || b.x2 < a.x1 - 6)
+  const above: boolean[][] = shapes.map(() => new Array<boolean>(n).fill(false))
+  const indegree = new Array<number>(n).fill(0)
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      if (!overlaps(shapes[i]!, shapes[j]!)) continue
+      const iAbove = laneCost(shapes[i]!, shapes[j]!)
+      const jAbove = laneCost(shapes[j]!, shapes[i]!)
+      if (iAbove === jAbove) continue
+      const [a, b] = iAbove < jAbove ? [i, j] : [j, i]
+      above[a]![b] = true
+      indegree[b]!++
+    }
+  }
+  const order: number[] = []
+  const done = new Array<boolean>(n).fill(false)
+  while (order.length < n) {
+    let next = indegree.findIndex((d, i) => !done[i] && d === 0)
+    if (next < 0) next = done.indexOf(false)
+    done[next] = true
+    order.push(next)
+    for (let j = 0; j < n; j++) if (above[next]![j] && !done[j]) indegree[j]!--
+  }
+  // In that order, each family takes the highest lane below the families it must run under
+  // that no overlapping family holds yet.
+  const lanes = new Array<number>(n).fill(0)
+  order.forEach((i, k) => {
+    const earlier = order.slice(0, k).filter((j) => overlaps(shapes[i]!, shapes[j]!))
+    let lane = Math.max(0, ...earlier.filter((j) => above[j]![i]).map((j) => lanes[j]! + 1))
+    while (earlier.some((j) => lanes[j] === lane)) lane++
+    lanes[i] = lane
+  })
+  return lanes
+}
+
 function emptyLayout(options: TreeLayoutOptions): TreeLayout {
   return {
     nodes: [],
@@ -969,6 +1114,7 @@ function emptyLayout(options: TreeLayoutOptions): TreeLayout {
     bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
     personNode: new Map(),
     downMarked: new Set(),
+    ghostless: new Set(),
     options,
   }
 }
@@ -979,12 +1125,48 @@ export function layoutTree(
 ): TreeLayout {
   const focus = tree.focus_id
   if (!focus || !tree.people.some((person) => person.id === focus)) return emptyLayout(options)
-  const layout = new Layout(tree, options)
-  const { core, chain } = layout.start(focus)
-  layout.claimLines(chain)
-  layout.attachUp(core, chain)
-  layout.placeOrphans(core)
-  return finish(layout, core, tree, options)
+  // A ghost slot whose line would cross another family's children bar is left out, and the
+  // window laid out again (rare: people in several families on both sides of a block).
+  const unghosted = new Set<string>()
+  for (let attempt = 0; ; attempt++) {
+    const layout = new Layout(tree, options, unghosted)
+    const { core, chain } = layout.start(focus)
+    layout.claimLines(chain)
+    layout.attachUp(core, chain)
+    layout.placeOrphans(core)
+    const result = finish(layout, core, tree, options)
+    const crossed = crossedGhosts(result, layout.ghostFamilies)
+    if (!crossed.length || attempt === 3) return result
+    for (const id of crossed) unghosted.add(id)
+  }
+}
+
+/** The people whose ghost slot's line (a ghost standing for both parents, or the stem between
+ * a single parent and the ghost of the other) crosses another family's solid children bar. */
+function crossedGhosts(layout: TreeLayout, ghostFamilies: Map<string, string[]>): string[] {
+  const crossed = new Set<string>()
+  const bars = layout.connectors.filter((c) => c.bar)
+  for (const c of layout.connectors) {
+    const people = ghostFamilies.get(c.familyId)
+    if (!people) continue
+    const lines = [...(c.stem && !c.stem.dashed ? [c.stem] : []), ...c.drops.map((d) => d.segment)]
+    const crosses = bars.some(
+      (other) =>
+        other !== c &&
+        lines.some((line) => {
+          const bar = other.bar!
+          const [top, bottom] = [Math.min(line.y1, line.y2), Math.max(line.y1, line.y2)]
+          return (
+            line.x1 > bar.x1 + 0.5 &&
+            line.x1 < bar.x2 - 0.5 &&
+            bar.y1 > top + 0.5 &&
+            bar.y1 < bottom - 0.5
+          )
+        }),
+    )
+    if (crosses) for (const id of people) crossed.add(id)
+  }
+  return [...crossed]
 }
 
 // ---------------------------------------------------------------------------
@@ -1039,22 +1221,13 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
   const connectors: FamilyConnector[] = []
   const labels: MarriageLabel[] = []
   // Bars of one gap share lanes so two families' bars never overlap.
-  type PendingBar = {
-    connector: FamilyConnector
-    x1: number
-    x2: number
-    row: number
-    kind: 'bar' | 'link'
-    key?: string
-    childX?: number
-    childTop?: number
-    stemX: number
-  }
   const pending: PendingBar[] = []
 
   for (const draw of layout.draws.values()) {
     const parents = draw.parents.map((key) => byKey.get(key)).filter((n): n is PlacedNode => !!n)
     if (!parents.length) continue
+    const ghosts = parents.filter((p) => p.kind === 'ghost').map((p) => p.personId!)
+    if (ghosts.length) layout.ghostFamilies.set(draw.familyId, ghosts)
     const family = families.get(draw.familyId)
     const row = parents[0]!.row
     const top = rowTop(row)
@@ -1127,24 +1300,45 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     connectors.push(connector)
   }
 
-  // Lanes per gap: the first free lane whose last bar ends before this one starts.
-  const byRow = new Map<number, PendingBar[]>()
-  for (const bar of pending) push(byRow, bar.row, bar)
+  // Lanes per gap: a family's bar and its dashed links share one lane; families whose lines
+  // overlap get different lanes, stacked in the order that crosses fewest lines (a family
+  // whose stem stands under another's bar goes above it, a family whose children sit under
+  // another's bar goes below it). Many lanes squeeze between the marriage labels and the
+  // children's row, so a bar never leaves its gap.
+  const byRow = new Map<number, PendingBar[][]>()
+  const perFamily = new Map<FamilyConnector, PendingBar[]>()
+  for (const bar of pending) {
+    const list = perFamily.get(bar.connector)
+    if (list) list.push(bar)
+    else {
+      perFamily.set(bar.connector, [bar])
+      push(byRow, bar.row, perFamily.get(bar.connector)!)
+    }
+  }
   const laneStep = Math.max(5, Math.round(o.gapY / 9))
-  for (const [row, bars] of byRow) {
-    bars.sort((a, b) => a.x1 - b.x1 || a.x2 - b.x2)
-    const laneEnds: number[] = []
+  for (const [row, groups] of byRow) {
+    const span = (group: PendingBar[]) => [
+      Math.min(...group.map((bar) => bar.x1)),
+      Math.max(...group.map((bar) => bar.x2)),
+    ]
+    groups.sort((a, b) => span(a)[0]! - span(b)[0]! || span(a)[1]! - span(b)[1]!)
+    const lanes = stackLanes(
+      groups.map((group) => laneShape(group, span(group) as [number, number])),
+    )
     const mid = rowTop(row) + o.nodeH + o.gapY / 2
-    for (const bar of bars) {
-      let lane = laneEnds.findIndex((end) => end < bar.x1 - 6)
-      if (lane < 0) {
-        lane = laneEnds.length
-        laneEnds.push(bar.x2)
-      } else laneEnds[lane] = bar.x2
-      const y = mid + lane * laneStep
+    const lowest = rowTop(row + 1) - laneStep
+    const highest = Math.min(mid, rowTop(row) + o.nodeH + Math.round(o.gapY * 0.36))
+    const count = Math.max(0, ...lanes) + 1
+    const laneY = (lane: number) =>
+      mid + (count - 1) * laneStep <= lowest
+        ? mid + lane * laneStep
+        : highest + (lane * (lowest - highest)) / (count - 1)
+    const flat = groups.flatMap((group, g) => group.map((bar) => ({ bar, lane: lanes[g]! })))
+    for (const { bar, lane } of flat) {
+      const y = laneY(lane)
       const c = bar.connector
       if (bar.kind === 'bar') {
-        c.bar = bar.x2 - bar.x1 > 0.5 ? { x1: bar.x1, y1: y, x2: bar.x2, y2: y } : null
+        c.bar = bar.x2 - bar.x1 > 0.01 ? { x1: bar.x1, y1: y, x2: bar.x2, y2: y } : null
         for (const drop of c.drops) drop.segment.y1 = y
         if (c.stem) c.stem.y2 = Math.max(c.stem.y2, y)
       } else {
@@ -1187,6 +1381,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     bounds: { minX, minY, maxX, maxY },
     personNode,
     downMarked,
+    ghostless: layout.ghostless,
     options: o,
   }
 }

@@ -5,14 +5,28 @@ import {
   AlertCircle,
   ChevronDownOutline,
   ChevronUpOutline,
+  CreateOutline,
   LocateOutline,
-  LockClosed,
   OpenOutline,
   PersonAddOutline,
 } from '@vicons/ionicons5'
-import { ActionButton, InteractiveRow, SectionHeader, SoftButton, ToneChip } from '@inator/ui-kit'
+import {
+  ActionButton,
+  ActionMenu,
+  InteractiveRow,
+  SectionHeader,
+  SoftButton,
+  ToneChip,
+} from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
-import { conflictHint, conflictTexts, lifeLine, relativeLines, shortName } from '../lib/people'
+import {
+  conflictHint,
+  conflictTexts,
+  familyChoices,
+  lifeLine,
+  relativeLines,
+  shortName,
+} from '../lib/people'
 import Portrait from './Portrait.vue'
 
 const props = defineProps<{
@@ -28,8 +42,10 @@ const expanded = defineModel<boolean>('expanded', { default: false })
 const emit = defineEmits<{
   open: []
   centre: []
+  edit: []
   add: [relation: RelativeKind]
   select: [personId: string]
+  editFamily: [familyId: string]
 }>()
 
 const quickAdd: { relation: RelativeKind; label: string }[] = [
@@ -49,6 +65,12 @@ const relatives = computed(() =>
   props.detail?.id === props.person.id ? relativeLines(props.detail) : [],
 )
 const loading = computed(() => props.detail?.id !== props.person.id)
+const families = computed(() =>
+  props.detail?.id === props.person.id ? familyChoices(props.detail) : [],
+)
+const familyMenu = computed(() =>
+  families.value.map((family) => ({ key: family.familyId, label: family.label })),
+)
 // The same name in another script (Микола Петрович Коваленко); the person page lists the rest.
 const otherScript = computed(() =>
   props.person.other_names
@@ -73,6 +95,16 @@ const otherScript = computed(() =>
         <div class="fam-panel__life">{{ lifeLine(person) }}</div>
       </div>
       <SoftButton
+        size="small"
+        variant="quiet"
+        icon-only
+        :aria-label="`Edit ${person.display_name}`"
+        :disabled="loading"
+        @click="emit('edit')"
+      >
+        <template #icon><n-icon :component="CreateOutline" /></template>
+      </SoftButton>
+      <SoftButton
         v-if="mobile"
         size="small"
         variant="quiet"
@@ -88,9 +120,7 @@ const otherScript = computed(() =>
       <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
         <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
       </ToneChip>
-      <ToneChip v-if="person.living" compact color="var(--fam-living)">
-        <template #leading><n-icon :component="LockClosed" /></template>Living
-      </ToneChip>
+      <ToneChip v-if="person.living" compact dot color="var(--fam-living)">Living</ToneChip>
     </div>
 
     <div class="fam-panel__quick">
@@ -113,7 +143,29 @@ const otherScript = computed(() =>
         :hint="loading || mobile ? '' : String(relatives.length)"
         size="sm"
         class="fam-panel__section"
-      />
+      >
+        <template v-if="families.length" #actions>
+          <SoftButton
+            v-if="families.length === 1"
+            size="tiny"
+            variant="quiet"
+            @click="emit('editFamily', families[0]!.familyId)"
+            >Edit family</SoftButton
+          >
+          <ActionMenu
+            v-else
+            :options="familyMenu"
+            aria-label="Edit which family"
+            @select="(key) => emit('editFamily', String(key))"
+          >
+            <template #trigger>
+              <SoftButton size="tiny" variant="quiet" aria-haspopup="menu">
+                Edit family…
+              </SoftButton>
+            </template>
+          </ActionMenu>
+        </template>
+      </SectionHeader>
       <div class="fam-panel__rows">
         <p v-if="loading && failed" class="fam-panel__note">Relatives could not be loaded.</p>
         <p v-else-if="loading" class="fam-panel__note">Loading relatives…</p>
@@ -132,7 +184,7 @@ const otherScript = computed(() =>
             <span class="fam-years">{{ line.person.lifespan }}</span>
           </span>
           <template v-if="line.person.living" #trailing>
-            <n-icon class="fam-panel__lock" :component="LockClosed" aria-label="Living" />
+            <span class="fam-living-dot" role="img" aria-label="Living" />
           </template>
         </InteractiveRow>
       </div>
@@ -270,9 +322,6 @@ const otherScript = computed(() =>
   margin: 8px 6px;
   font-size: 12.5px;
   color: var(--color-text-dim);
-}
-.fam-panel__lock {
-  color: var(--fam-living);
 }
 .fam-panel__foot {
   display: flex;

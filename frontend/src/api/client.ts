@@ -2,7 +2,19 @@ import { createInatorApiContext, createKitRoutes, type ApiRequestOptions } from 
 import type {
   ApiToken,
   AuthTokens,
+  ChildAdd,
+  ChildPatch,
+  ChildRemoved,
   Dashboard,
+  DateRead,
+  DateValue,
+  EventChanges,
+  EventDeleted,
+  EventInput,
+  EventRecord,
+  Family,
+  FamilyDeleted,
+  FamilyPatch,
   HomePerson,
   LoginInput,
   Person,
@@ -10,6 +22,8 @@ import type {
   PersonInput,
   PersonListQuery,
   PersonPage,
+  PersonPatch,
+  PreferredInput,
   RegisterInput,
   RelativeAdded,
   RelativeInput,
@@ -74,6 +88,8 @@ export const api = {
     request<PersonPage>('/people', { ...init, query }),
   person: (id: string, init: ApiRequestOptions = {}) => request<Person>(`/people/${id}`, init),
   createPerson: (data: PersonInput) => request<Person>('/people', { method: 'POST', json: data }),
+  updatePerson: (id: string, data: PersonPatch) =>
+    request<Person>(`/people/${id}`, { method: 'PATCH', json: data }),
   deletePerson: (id: string) => request<PersonDeleted>(`/people/${id}`, { method: 'DELETE' }),
   addRelative: (id: string, data: RelativeInput) =>
     request<RelativeAdded>(`/people/${id}/relatives`, { method: 'POST', json: data }),
@@ -83,4 +99,24 @@ export const api = {
   setHomePerson: (personId: string) =>
     request<HomePerson>('/me/home-person', { method: 'PUT', json: { person_id: personId } }),
   dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
+  createEvent: (data: EventInput) =>
+    request<EventRecord>('/events', { method: 'POST', json: data }),
+  updateEvent: (id: string, data: EventChanges) =>
+    request<EventRecord>(`/events/${id}`, { method: 'PATCH', json: data }),
+  deleteEvent: (id: string) => request<EventDeleted>(`/events/${id}`, { method: 'DELETE' }),
+  setPreferredEvent: (id: string, data: PreferredInput) =>
+    request<EventRecord>(`/events/${id}/preferred`, { method: 'POST', json: data }),
+  /** The normalised form of a typed date, or the parser's 422. */
+  previewDate: (data: DateValue, init: ApiRequestOptions = {}) =>
+    request<DateRead>('/dates/preview', { ...init, method: 'POST', json: data }),
+  family: (id: string, init: ApiRequestOptions = {}) => request<Family>(`/families/${id}`, init),
+  updateFamily: (id: string, data: FamilyPatch) =>
+    request<Family>(`/families/${id}`, { method: 'PATCH', json: data }),
+  deleteFamily: (id: string) => request<FamilyDeleted>(`/families/${id}`, { method: 'DELETE' }),
+  addChild: (id: string, data: ChildAdd) =>
+    request<Family>(`/families/${id}/children`, { method: 'POST', json: data }),
+  updateChild: (id: string, personId: string, data: ChildPatch) =>
+    request<Family>(`/families/${id}/children/${personId}`, { method: 'PATCH', json: data }),
+  removeChild: (id: string, personId: string) =>
+    request<ChildRemoved>(`/families/${id}/children/${personId}`, { method: 'DELETE' }),
 }

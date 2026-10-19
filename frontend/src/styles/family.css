@@ -52,3 +52,13 @@
   display: flex;
   flex-direction: column;
 }
+/* Living: a neutral filled dot, never a lock (a lock is for privacy, which comes later).
+   --fam-living (tailwind.css) is about 9:1 on --color-surface-2; the kit has no light theme. */
+.fam-living-dot {
+  display: inline-block;
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--fam-living);
+}

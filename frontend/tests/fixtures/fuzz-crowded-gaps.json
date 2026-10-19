@@ -1,0 +1,1780 @@
+{
+  "seed": 1063,
+  "focus_id": "00000000-0000-4000-8000-000000000028",
+  "people": [
+    {
+      "id": "00000000-0000-4000-8000-000000000028",
+      "given": "P28",
+      "sex": "male",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000004",
+      "given": "P4",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000007",
+      "given": "P7",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000012",
+      "given": "P12",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000036",
+      "given": "P36",
+      "sex": "female",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "given": "P13",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000016",
+      "given": "P16",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000017",
+      "given": "P17",
+      "sex": "female",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000018",
+      "given": "P18",
+      "sex": "female",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000037",
+      "given": "P37",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000041",
+      "given": "P41",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000052",
+      "given": "P52",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000053",
+      "given": "P53",
+      "sex": "female",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000054",
+      "given": "P54",
+      "sex": "female",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000055",
+      "given": "P55",
+      "sex": "male",
+      "generation": 0
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "given": "P1",
+      "sex": "female",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "given": "P2",
+      "sex": "female",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "given": "P3",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000042",
+      "given": "P42",
+      "sex": "unknown",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000019",
+      "given": "P19",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "given": "P5",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000040",
+      "given": "P40",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000006",
+      "given": "P6",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000044",
+      "given": "P44",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000011",
+      "given": "P11",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000014",
+      "given": "P14",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000025",
+      "given": "P25",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000058",
+      "given": "P58",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000026",
+      "given": "P26",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000027",
+      "given": "P27",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000039",
+      "given": "P39",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000056",
+      "given": "P56",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000057",
+      "given": "P57",
+      "sex": "unknown",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000008",
+      "given": "P8",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000009",
+      "given": "P9",
+      "sex": "female",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000043",
+      "given": "P43",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000010",
+      "given": "P10",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000020",
+      "given": "P20",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000021",
+      "given": "P21",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000034",
+      "given": "P34",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000022",
+      "given": "P22",
+      "sex": "female",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000023",
+      "given": "P23",
+      "sex": "male",
+      "generation": -1
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000035",
+      "given": "P35",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000038",
+      "given": "P38",
+      "sex": "male",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000015",
+      "given": "P15",
+      "sex": "unknown",
+      "generation": -3
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000032",
+      "given": "P32",
+      "sex": "female",
+      "generation": -2
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000024",
+      "given": "P24",
+      "sex": "male",
+      "generation": -3
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000033",
+      "given": "P33",
+      "sex": "female",
+      "generation": -3
+    }
+  ],
+  "families": [
+    {
+      "id": "f-002",
+      "partner1_id": "00000000-0000-4000-8000-000000000004",
+      "partner2_id": "00000000-0000-4000-8000-000000000007",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000028",
+          "relation1": "unknown",
+          "relation2": "adopted",
+          "position": 0
+        }
+      ],
+      "marriage": "2005",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-014",
+      "partner1_id": "00000000-0000-4000-8000-000000000004",
+      "partner2_id": "00000000-0000-4000-8000-000000000012",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000036",
+          "relation1": "foster",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "1996",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-007",
+      "partner1_id": "00000000-0000-4000-8000-000000000013",
+      "partner2_id": "00000000-0000-4000-8000-000000000016",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000028",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000017",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000018",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-015",
+      "partner1_id": "00000000-0000-4000-8000-000000000037",
+      "partner2_id": "00000000-0000-4000-8000-000000000013",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000018",
+          "relation1": "foster",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000028",
+          "relation1": "unknown",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": "2000",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-017",
+      "partner1_id": "00000000-0000-4000-8000-000000000041",
+      "partner2_id": "00000000-0000-4000-8000-000000000013",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000017",
+          "relation1": "unknown",
+          "relation2": "unknown",
+          "position": 0
+        }
+      ],
+      "marriage": "1996",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-023",
+      "partner1_id": "00000000-0000-4000-8000-000000000037",
+      "partner2_id": "00000000-0000-4000-8000-000000000052",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000053",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000054",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000055",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        }
+      ],
+      "marriage": "2005",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-001",
+      "partner1_id": "00000000-0000-4000-8000-000000000001",
+      "partner2_id": "00000000-0000-4000-8000-000000000002",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000003",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000042",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000007",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 3
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000019",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 4
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000005",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 5
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000040",
+          "relation1": "foster",
+          "relation2": "birth",
+          "position": 6
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000006",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 7
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000044",
+          "relation1": "unknown",
+          "relation2": "step",
+          "position": 8
+        }
+      ],
+      "marriage": "1968",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-004",
+      "partner1_id": "00000000-0000-4000-8000-000000000011",
+      "partner2_id": "00000000-0000-4000-8000-000000000001",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000012",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000013",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000014",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "relation1": "step",
+          "relation2": "birth",
+          "position": 3
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000007",
+          "relation1": "unknown",
+          "relation2": "birth",
+          "position": 4
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000005",
+          "relation1": "foster",
+          "relation2": "birth",
+          "position": 5
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000025",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 6
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000006",
+          "relation1": "step",
+          "relation2": "birth",
+          "position": 7
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-005",
+      "partner1_id": null,
+      "partner2_id": "00000000-0000-4000-8000-000000000001",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000005",
+          "relation1": "step",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "14 May 1968",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-018",
+      "partner1_id": null,
+      "partner2_id": "00000000-0000-4000-8000-000000000001",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000012",
+          "relation1": "adopted",
+          "relation2": "adopted",
+          "position": 0
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-019",
+      "partner1_id": "00000000-0000-4000-8000-000000000001",
+      "partner2_id": null,
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000006",
+          "relation1": "birth",
+          "relation2": "step",
+          "position": 0
+        }
+      ],
+      "marriage": "1967",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-025",
+      "partner1_id": "00000000-0000-4000-8000-000000000001",
+      "partner2_id": "00000000-0000-4000-8000-000000000058",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000014",
+          "relation1": "birth",
+          "relation2": "step",
+          "position": 0
+        }
+      ],
+      "marriage": "11 May 1975",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-010",
+      "partner1_id": "00000000-0000-4000-8000-000000000002",
+      "partner2_id": "00000000-0000-4000-8000-000000000011",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000019",
+          "relation1": "birth",
+          "relation2": "foster",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000026",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000027",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000039",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 3
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-024",
+      "partner1_id": "00000000-0000-4000-8000-000000000002",
+      "partner2_id": "00000000-0000-4000-8000-000000000056",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000057",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000040",
+          "relation1": "foster",
+          "relation2": "foster",
+          "position": 1
+        }
+      ],
+      "marriage": "1976",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-003",
+      "partner1_id": "00000000-0000-4000-8000-000000000008",
+      "partner2_id": "00000000-0000-4000-8000-000000000009",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000043",
+          "relation1": "birth",
+          "relation2": "foster",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000004",
+          "relation1": "unknown",
+          "relation2": "unknown",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000010",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        }
+      ],
+      "marriage": "1973",
+      "divorce": "1977",
+      "ended": true
+    },
+    {
+      "id": "f-008",
+      "partner1_id": "00000000-0000-4000-8000-000000000011",
+      "partner2_id": "00000000-0000-4000-8000-000000000020",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000021",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000034",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000022",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000023",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 3
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000003",
+          "relation1": "step",
+          "relation2": "foster",
+          "position": 4
+        }
+      ],
+      "marriage": "1974",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-013",
+      "partner1_id": "00000000-0000-4000-8000-000000000035",
+      "partner2_id": "00000000-0000-4000-8000-000000000011",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000012",
+          "relation1": "unknown",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "14 May 1977",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-016",
+      "partner1_id": "00000000-0000-4000-8000-000000000038",
+      "partner2_id": "00000000-0000-4000-8000-000000000011",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000021",
+          "relation1": "unknown",
+          "relation2": "unknown",
+          "position": 0
+        }
+      ],
+      "marriage": "1976",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-006",
+      "partner1_id": null,
+      "partner2_id": "00000000-0000-4000-8000-000000000015",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000002",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "00000000-0000-4000-8000-000000000032",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-009",
+      "partner1_id": "00000000-0000-4000-8000-000000000015",
+      "partner2_id": "00000000-0000-4000-8000-000000000024",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000011",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "f-012",
+      "partner1_id": "00000000-0000-4000-8000-000000000033",
+      "partner2_id": "00000000-0000-4000-8000-000000000015",
+      "children": [
+        {
+          "person_id": "00000000-0000-4000-8000-000000000002",
+          "relation1": "foster",
+          "relation2": "foster",
+          "position": 0
+        }
+      ],
+      "marriage": "21 May 1943",
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "00000000-0000-4000-8000-000000000016",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000037",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000052",
+      "family_id": null,
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000001",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000002",
+      "family_id": "f-006",
+      "missing": 1,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000044",
+      "family_id": null,
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000058",
+      "family_id": null,
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000056",
+      "family_id": null,
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000008",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000009",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000020",
+      "family_id": null,
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000035",
+      "family_id": "f-022",
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000038",
+      "family_id": null,
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000015",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000032",
+      "family_id": "f-006",
+      "missing": 1,
+      "direct": false
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000024",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000033",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [
+    {
+      "person_id": "00000000-0000-4000-8000-000000000041",
+      "hidden": 2
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000044",
+      "hidden": 1
+    }
+  ],
+  "more_down": [
+    {
+      "person_id": "00000000-0000-4000-8000-000000000025",
+      "hidden": 2
+    },
+    {
+      "person_id": "00000000-0000-4000-8000-000000000035",
+      "hidden": 3
+    }
+  ],
+  "up": 3,
+  "down": 3,
+  "archive": {
+    "people": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "given": "P1",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "given": "P2",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "given": "P3",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "given": "P4",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "given": "P5",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "given": "P6",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000007",
+        "given": "P7",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "given": "P8",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "given": "P9",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000010",
+        "given": "P10",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000011",
+        "given": "P11",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000012",
+        "given": "P12",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000013",
+        "given": "P13",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000014",
+        "given": "P14",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "given": "P15",
+        "sex": "unknown"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000016",
+        "given": "P16",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000017",
+        "given": "P17",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000018",
+        "given": "P18",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000019",
+        "given": "P19",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000020",
+        "given": "P20",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000021",
+        "given": "P21",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000022",
+        "given": "P22",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000023",
+        "given": "P23",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000024",
+        "given": "P24",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000025",
+        "given": "P25",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000026",
+        "given": "P26",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000027",
+        "given": "P27",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000028",
+        "given": "P28",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000029",
+        "given": "P29",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000030",
+        "given": "P30",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000031",
+        "given": "P31",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000032",
+        "given": "P32",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000033",
+        "given": "P33",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000034",
+        "given": "P34",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000035",
+        "given": "P35",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000036",
+        "given": "P36",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000037",
+        "given": "P37",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000038",
+        "given": "P38",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000039",
+        "given": "P39",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000040",
+        "given": "P40",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000041",
+        "given": "P41",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000042",
+        "given": "P42",
+        "sex": "unknown"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000043",
+        "given": "P43",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000044",
+        "given": "P44",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000045",
+        "given": "P45",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000046",
+        "given": "P46",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000047",
+        "given": "P47",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000048",
+        "given": "P48",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000049",
+        "given": "P49",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000050",
+        "given": "P50",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000051",
+        "given": "P51",
+        "sex": "unknown"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000052",
+        "given": "P52",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000053",
+        "given": "P53",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000054",
+        "given": "P54",
+        "sex": "female"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000055",
+        "given": "P55",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000056",
+        "given": "P56",
+        "sex": "male"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000057",
+        "given": "P57",
+        "sex": "unknown"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000058",
+        "given": "P58",
+        "sex": "male"
+      }
+    ],
+    "families": [
+      {
+        "id": "f-001",
+        "partner1_id": "00000000-0000-4000-8000-000000000001",
+        "partner2_id": "00000000-0000-4000-8000-000000000002",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000003",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000004",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000042",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000007",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000019",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000005",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000040",
+            "relation1": "foster",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000006",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000044",
+            "relation1": "unknown",
+            "relation2": "step"
+          }
+        ],
+        "marriage": "1968",
+        "divorce": null
+      },
+      {
+        "id": "f-002",
+        "partner1_id": "00000000-0000-4000-8000-000000000004",
+        "partner2_id": "00000000-0000-4000-8000-000000000007",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000028",
+            "relation1": "unknown",
+            "relation2": "adopted"
+          }
+        ],
+        "marriage": "2005",
+        "divorce": null
+      },
+      {
+        "id": "f-003",
+        "partner1_id": "00000000-0000-4000-8000-000000000008",
+        "partner2_id": "00000000-0000-4000-8000-000000000009",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000043",
+            "relation1": "birth",
+            "relation2": "foster"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000004",
+            "relation1": "unknown",
+            "relation2": "unknown"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000010",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "1973",
+        "divorce": "1977"
+      },
+      {
+        "id": "f-004",
+        "partner1_id": "00000000-0000-4000-8000-000000000011",
+        "partner2_id": "00000000-0000-4000-8000-000000000001",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000012",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000013",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000014",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000004",
+            "relation1": "step",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000007",
+            "relation1": "unknown",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000005",
+            "relation1": "foster",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000025",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000006",
+            "relation1": "step",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-005",
+        "partner1_id": null,
+        "partner2_id": "00000000-0000-4000-8000-000000000001",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000005",
+            "relation1": "step",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "14 May 1968",
+        "divorce": null
+      },
+      {
+        "id": "f-006",
+        "partner1_id": null,
+        "partner2_id": "00000000-0000-4000-8000-000000000015",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000002",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000032",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-007",
+        "partner1_id": "00000000-0000-4000-8000-000000000013",
+        "partner2_id": "00000000-0000-4000-8000-000000000016",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000028",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000017",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000018",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-008",
+        "partner1_id": "00000000-0000-4000-8000-000000000011",
+        "partner2_id": "00000000-0000-4000-8000-000000000020",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000021",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000034",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000022",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000023",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000003",
+            "relation1": "step",
+            "relation2": "foster"
+          }
+        ],
+        "marriage": "1974",
+        "divorce": null
+      },
+      {
+        "id": "f-009",
+        "partner1_id": "00000000-0000-4000-8000-000000000015",
+        "partner2_id": "00000000-0000-4000-8000-000000000024",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000011",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-010",
+        "partner1_id": "00000000-0000-4000-8000-000000000002",
+        "partner2_id": "00000000-0000-4000-8000-000000000011",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000019",
+            "relation1": "birth",
+            "relation2": "foster"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000026",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000027",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000039",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-011",
+        "partner1_id": "00000000-0000-4000-8000-000000000029",
+        "partner2_id": "00000000-0000-4000-8000-000000000025",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000030",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000031",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "18 May 2001",
+        "divorce": null
+      },
+      {
+        "id": "f-012",
+        "partner1_id": "00000000-0000-4000-8000-000000000033",
+        "partner2_id": "00000000-0000-4000-8000-000000000015",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000002",
+            "relation1": "foster",
+            "relation2": "foster"
+          }
+        ],
+        "marriage": "21 May 1943",
+        "divorce": null
+      },
+      {
+        "id": "f-013",
+        "partner1_id": "00000000-0000-4000-8000-000000000035",
+        "partner2_id": "00000000-0000-4000-8000-000000000011",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000012",
+            "relation1": "unknown",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "14 May 1977",
+        "divorce": null
+      },
+      {
+        "id": "f-014",
+        "partner1_id": "00000000-0000-4000-8000-000000000004",
+        "partner2_id": "00000000-0000-4000-8000-000000000012",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000036",
+            "relation1": "foster",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "1996",
+        "divorce": null
+      },
+      {
+        "id": "f-015",
+        "partner1_id": "00000000-0000-4000-8000-000000000037",
+        "partner2_id": "00000000-0000-4000-8000-000000000013",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000018",
+            "relation1": "foster",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000028",
+            "relation1": "unknown",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "2000",
+        "divorce": null
+      },
+      {
+        "id": "f-016",
+        "partner1_id": "00000000-0000-4000-8000-000000000038",
+        "partner2_id": "00000000-0000-4000-8000-000000000011",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000021",
+            "relation1": "unknown",
+            "relation2": "unknown"
+          }
+        ],
+        "marriage": "1976",
+        "divorce": null
+      },
+      {
+        "id": "f-017",
+        "partner1_id": "00000000-0000-4000-8000-000000000041",
+        "partner2_id": "00000000-0000-4000-8000-000000000013",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000017",
+            "relation1": "unknown",
+            "relation2": "unknown"
+          }
+        ],
+        "marriage": "1996",
+        "divorce": null
+      },
+      {
+        "id": "f-018",
+        "partner1_id": null,
+        "partner2_id": "00000000-0000-4000-8000-000000000001",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000012",
+            "relation1": "adopted",
+            "relation2": "adopted"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-019",
+        "partner1_id": "00000000-0000-4000-8000-000000000001",
+        "partner2_id": null,
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000006",
+            "relation1": "birth",
+            "relation2": "step"
+          }
+        ],
+        "marriage": "1967",
+        "divorce": null
+      },
+      {
+        "id": "f-020",
+        "partner1_id": "00000000-0000-4000-8000-000000000046",
+        "partner2_id": "00000000-0000-4000-8000-000000000045",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000029",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000047",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000041",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-021",
+        "partner1_id": "00000000-0000-4000-8000-000000000035",
+        "partner2_id": "00000000-0000-4000-8000-000000000048",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000049",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000050",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000051",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000044",
+            "relation1": "adopted",
+            "relation2": "adopted"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-022",
+        "partner1_id": null,
+        "partner2_id": null,
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000048",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000035",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": null,
+        "divorce": null
+      },
+      {
+        "id": "f-023",
+        "partner1_id": "00000000-0000-4000-8000-000000000037",
+        "partner2_id": "00000000-0000-4000-8000-000000000052",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000053",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000054",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000055",
+            "relation1": "birth",
+            "relation2": "birth"
+          }
+        ],
+        "marriage": "2005",
+        "divorce": null
+      },
+      {
+        "id": "f-024",
+        "partner1_id": "00000000-0000-4000-8000-000000000002",
+        "partner2_id": "00000000-0000-4000-8000-000000000056",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000057",
+            "relation1": "birth",
+            "relation2": "birth"
+          },
+          {
+            "person_id": "00000000-0000-4000-8000-000000000040",
+            "relation1": "foster",
+            "relation2": "foster"
+          }
+        ],
+        "marriage": "1976",
+        "divorce": null
+      },
+      {
+        "id": "f-025",
+        "partner1_id": "00000000-0000-4000-8000-000000000001",
+        "partner2_id": "00000000-0000-4000-8000-000000000058",
+        "children": [
+          {
+            "person_id": "00000000-0000-4000-8000-000000000014",
+            "relation1": "birth",
+            "relation2": "step"
+          }
+        ],
+        "marriage": "11 May 1975",
+        "divorce": null
+      }
+    ]
+  }
+}

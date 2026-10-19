@@ -1387,6 +1387,109 @@
         "title": "InviteOut",
         "type": "object"
       },
+      "LivingDerivedOut": {
+        "additionalProperties": false,
+        "description": "What the records say about the person being alive, ignoring\nliving_override (what \"Auto\" means).",
+        "properties": {
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Display form of the date the reason rests on (the own, descendant's or relative's preferred birth; the death, burial or cremation): abt. 1890; null when none (no_dates, an undated death)",
+            "title": "Date"
+          },
+          "generations": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "descendant_born only: 1 child, 2 grandchild, 3 great-grandchild, …",
+            "title": "Generations"
+          },
+          "living": {
+            "title": "Living",
+            "type": "boolean"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/LivingReason",
+            "description": "death_recorded: a death, burial or cremation; born_recently / born_over_110: the own birth within / more than 110 years ago; descendant_born: a descendant g generations down born more than 110 − 15·g years ago; relative_born: a partner or sibling born more than 110 years ago; no_dates: nothing shows the person deceased"
+          },
+          "relation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LivingRelation"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "relative_born only"
+          },
+          "relative": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PersonRefOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The descendant (descendant_born) or the partner or sibling (relative_born)"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The birth year the rule used (own, descendant's or relative's; the latest year an approximate date can mean: abt. 1890 → 1895); for death_recorded the year of the death if dated",
+            "title": "Year"
+          }
+        },
+        "required": [
+          "living",
+          "reason",
+          "year",
+          "relative",
+          "relation",
+          "generations",
+          "date"
+        ],
+        "title": "LivingDerivedOut",
+        "type": "object"
+      },
+      "LivingReason": {
+        "enum": [
+          "death_recorded",
+          "born_recently",
+          "born_over_110",
+          "descendant_born",
+          "relative_born",
+          "no_dates"
+        ],
+        "title": "LivingReason",
+        "type": "string"
+      },
+      "LivingRelation": {
+        "enum": [
+          "partner",
+          "sibling"
+        ],
+        "title": "LivingRelation",
+        "type": "string"
+      },
       "MissingParentsOut": {
         "additionalProperties": false,
         "properties": {
@@ -1768,6 +1871,38 @@
         ],
         "title": "NameType",
         "type": "string"
+      },
+      "OldestLineOut": {
+        "additionalProperties": false,
+        "description": "The strongest evidence this person passes to a new ancestor: the\nperson (generations 0, own birth year) or a descendant g generations down\n(g ≤ 6), maximising (today's year − year) + 15·g. A new parent of this\nperson is deceased when (today's year − year) > 110 − 15·(generations + 1).",
+        "properties": {
+          "date": {
+            "description": "Display form of that birth date: abt. 1890",
+            "title": "Date",
+            "type": "string"
+          },
+          "generations": {
+            "description": "0 the person, 1 a child, 2 a grandchild, …",
+            "title": "Generations",
+            "type": "integer"
+          },
+          "person": {
+            "$ref": "#/components/schemas/PersonRefOut"
+          },
+          "year": {
+            "description": "Birth year (the latest year an approximate date can mean)",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person",
+          "year",
+          "generations",
+          "date"
+        ],
+        "title": "OldestLineOut",
+        "type": "object"
       },
       "OnThisDayKind": {
         "enum": [
@@ -2185,7 +2320,7 @@
                 "type": "null"
               }
             ],
-            "description": "Null: derived from the records (living unless shown otherwise)",
+            "description": "True living, false deceased; null: derived from the records. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
             "title": "Living Override"
           },
           "names": {
@@ -2469,8 +2604,12 @@
             "type": "string"
           },
           "living": {
+            "description": "living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
             "title": "Living",
             "type": "boolean"
+          },
+          "living_derived": {
+            "$ref": "#/components/schemas/LivingDerivedOut"
           },
           "living_override": {
             "anyOf": [
@@ -2481,6 +2620,7 @@
                 "type": "null"
               }
             ],
+            "description": "True living, false deceased, null derived (living_derived). Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
             "title": "Living Override"
           },
           "names": {
@@ -2500,6 +2640,17 @@
               }
             ],
             "title": "Occupation"
+          },
+          "oldest_line": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OldestLineOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when neither the person nor a descendant up to 6 generations down has a birth date"
           },
           "other_names": {
             "items": {
@@ -2564,6 +2715,8 @@
           "updated_at",
           "names",
           "living_override",
+          "living_derived",
+          "oldest_line",
           "biography",
           "events",
           "relatives",
@@ -2636,6 +2789,7 @@
                 "type": "null"
               }
             ],
+            "description": "True living, false deceased; null (sent): derived from the records. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
             "title": "Living Override"
           },
           "names": {
@@ -2666,6 +2820,26 @@
           }
         },
         "title": "PersonPatch",
+        "type": "object"
+      },
+      "PersonRefOut": {
+        "additionalProperties": false,
+        "properties": {
+          "display_name": {
+            "title": "Display Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name"
+        ],
+        "title": "PersonRefOut",
         "type": "object"
       },
       "PersonSort": {
@@ -2772,6 +2946,7 @@
             "type": "string"
           },
           "living": {
+            "description": "living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
             "title": "Living",
             "type": "boolean"
           },
@@ -3500,6 +3675,7 @@
             "type": "string"
           },
           "living": {
+            "description": "living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
             "title": "Living",
             "type": "boolean"
           },
@@ -6536,6 +6712,482 @@
         "summary": "Get Dashboard",
         "tags": [
           "tree"
+        ]
+      }
+    },
+    "/api/dates/preview": {
+      "post": {
+        "description": "How a date reads once saved: the same parser and normal forms as event\ndates (``{\"text\": \"ABT @#DJULIAN@ 21 Feb 1894\"}`` → ``abt. 21 Feb 1894\nO.S.``). A date that cannot be read is the same 422 an event's date gets.\nNothing is stored; any member, viewers too.",
+        "operationId": "preview_date_api_dates_preview_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Workspace-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_id_invalid",
+                            "workspace_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "api_token_workspace_missing"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_mismatch",
+                            "workspace_read_only",
+                            "workspace_role_invalid",
+                            "workspace_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace does not exist or the user is not a member of it"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_timeout"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body was not received in time"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_too_large"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body is larger than 1048576 bytes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview Date",
+        "tags": [
+          "dates"
         ]
       }
     },

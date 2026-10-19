@@ -225,6 +225,26 @@ export function relativeLines(person: Pick<Person, 'relatives'>): RelativeLine[]
   return lines
 }
 
+export interface FamilyChoice {
+  familyId: string
+  label: string
+}
+
+/** The person's families as an "Edit family" menu names them: parents' first, then their own. */
+export function familyChoices(person: Pick<Person, 'relatives'>): FamilyChoice[] {
+  const parents = person.relatives.parents.map((family) => ({
+    familyId: family.family_id,
+    label: family.parents.length
+      ? `Parents: ${family.parents.map((parent) => givenName(parent.person)).join(' & ')}`
+      : 'Parents not recorded',
+  }))
+  const own = person.relatives.families.map((family) => ({
+    familyId: family.family_id,
+    label: family.partner ? `With ${shortName(family.partner)}` : 'Children, no partner recorded',
+  }))
+  return [...parents, ...own]
+}
+
 /** "1 person", "20 people": English words, the reader's digit grouping. */
 export function count(n: number, one: string, many: string): string {
   return formatCount(n, { unit: [one, many], copyLocale: 'en' })

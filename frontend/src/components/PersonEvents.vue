@@ -1,0 +1,316 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { NIcon } from 'naive-ui'
+import { AddOutline, AlertCircle, LocationOutline } from '@vicons/ionicons5'
+import {
+  InlineNotice,
+  PageCard,
+  SectionHeader,
+  SoftButton,
+  ToneChip,
+  useAsyncAction,
+} from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/api'
+import { api } from '../api/client'
+import type { Person, PersonEvent } from '../api/contracts'
+import { competingClaims } from '../lib/events'
+import EventDrawer, { type EventRequest } from './EventDrawer.vue'
+
+/**
+ * The person's timeline with its editing: "Add event", "Edit" on every row, and competing
+ * claims side by side with "Make preferred". `refresh` reloads the person (header, lifespan,
+ * diagram follow); `openEvent` opens the event sheet from elsewhere on the page.
+ */
+const props = defineProps<{ person: Person; refresh: () => Promise<unknown> }>()
+
+const drawer = ref<InstanceType<typeof EventDrawer> | null>(null)
+const failure = ref('')
+
+interface TimelineItem {
+  event: PersonEvent
+  others: { name: string; role: string }[]
+  claims: PersonEvent[]
+}
+
+const competing = computed(() => competingClaims(props.person.events, props.person.conflicts))
+const timeline = computed<TimelineItem[]>(() => {
+  const record = props.person
+  const shownWithPreferred = new Set([...competing.value.values()].flat().map((claim) => claim.id))
+  const items: TimelineItem[] = []
+  for (const event of record.events) {
+    if (shownWithPreferred.has(event.id)) continue
+    const others = event.family
+      ? event.family.partner_name
+        ? [{ name: event.family.partner_name, role: 'with' }]
+        : []
+      : event.participants
+          .filter((participant) => participant.person_id !== record.id)
+          .map((participant) => ({ name: participant.display_name, role: participant.role }))
+    items.push({ event, others, claims: competing.value.get(event.id) ?? [] })
+  }
+  const key = (item: TimelineItem) => item.event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
+  return items.sort((a, b) => key(a) - key(b))
+})
+const ROLE: Record<string, string> = {
+  witness: 'witness',
+  godparent: 'godparent',
+  officiant: 'officiant',
+  informant: 'informant',
+  other: 'also',
+  principal: 'with',
+}
+function othersText(item: TimelineItem): string {
+  return item.others.map((other) => `${ROLE[other.role] ?? other.role} ${other.name}`).join(' · ')
+}
+function claimText(claim: PersonEvent): string {
+  return [claim.date?.display ?? 'no date', claim.place_text, claim.description, claim.note]
+    .filter(Boolean)
+    .join(' · ')
+}
+
+function openEvent(request: EventRequest = {}) {
+  failure.value = ''
+  drawer.value?.open(request)
+}
+defineExpose({ openEvent })
+
+// One switch at a time; it ends once the person is reloaded, so the rows are current.
+const { pending: switching, run: makePreferred } = useAsyncAction(async (claim: PersonEvent) => {
+  failure.value = ''
+  try {
+    await api.setPreferredEvent(
+      claim.id,
+      claim.family ? { family_id: claim.family.id } : { person_id: props.person.id },
+    )
+  } catch (error) {
+    failure.value = requestFailureMessage(error, 'The record could not be made preferred')
+    return
+  }
+  await props.refresh()
+})
+
+function changed() {
+  void props.refresh()
+}
+</script>
+
+<template>
+  <PageCard id="person-events">
+    <SectionHeader title="Events" :hint="String(timeline.length)" size="sm">
+      <template #actions>
+        <SoftButton size="tiny" @click="openEvent()">
+          <template #icon><n-icon :component="AddOutline" /></template>Add event
+        </SoftButton>
+      </template>
+    </SectionHeader>
+    <InlineNotice v-if="failure" tone="error" class="timeline__notice">{{ failure }}</InlineNotice>
+    <p v-if="!timeline.length" class="timeline__empty">No events recorded yet.</p>
+    <ol v-else class="timeline">
+      <li
+        v-for="item in timeline"
+        :key="item.event.id"
+        class="timeline__item"
+        :class="{ 'timeline__item--conflict': item.claims.length }"
+      >
+        <div class="timeline__date">{{ item.event.date?.display ?? 'no date' }}</div>
+        <div class="timeline__dot" aria-hidden="true" />
+        <div class="timeline__body">
+          <div class="timeline__head">
+            <span class="timeline__type">{{ item.event.label }}</span>
+            <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
+              othersText(item)
+            }}</span>
+            <SoftButton
+              class="timeline__edit"
+              size="tiny"
+              :aria-label="`Edit ${item.event.label.toLowerCase()}`"
+              @click="openEvent({ eventId: item.event.id })"
+              >Edit</SoftButton
+            >
+          </div>
+          <div v-if="item.event.place_text" class="timeline__place">
+            <n-icon :component="LocationOutline" size="12" />{{ item.event.place_text }}
+          </div>
+          <div v-if="item.event.description" class="timeline__text">{{
+            item.event.description
+          }}</div>
+          <div v-if="item.claims.length" class="timeline__claims">
+            <ToneChip compact color="var(--fam-conflict)">
+              <template #leading><n-icon :component="AlertCircle" /></template>
+              Preferred of {{ item.claims.length + 1 }} records
+            </ToneChip>
+            <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
+              <span class="timeline__claim-text">
+                <span class="timeline__claim-label">Also recorded</span>
+                {{ claimText(claim) }}
+              </span>
+              <span class="timeline__claim-actions">
+                <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
+                  >Make preferred</SoftButton
+                >
+                <SoftButton
+                  size="tiny"
+                  :disabled="switching"
+                  :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
+                  @click="openEvent({ eventId: claim.id })"
+                  >Edit</SoftButton
+                >
+              </span>
+            </div>
+          </div>
+        </div>
+      </li>
+    </ol>
+    <EventDrawer ref="drawer" :person="person" @saved="changed" @deleted="changed" />
+  </PageCard>
+</template>
+
+<style scoped>
+.timeline__notice {
+  margin-top: 10px;
+}
+.timeline__empty {
+  margin: 10px 0 2px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.timeline {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.timeline__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 92px 16px minmax(0, 1fr);
+  gap: 0 8px;
+  padding-bottom: 16px;
+}
+.timeline__item:last-child {
+  padding-bottom: 0;
+}
+.timeline__item::before {
+  content: '';
+  position: absolute;
+  left: calc(92px + 8px + 7px);
+  top: 14px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--color-divider);
+}
+.timeline__item:last-child::before {
+  display: none;
+}
+.timeline__date {
+  padding-top: 2px;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+.timeline__dot {
+  position: relative;
+  z-index: 1;
+  width: 10px;
+  height: 10px;
+  margin: 5px 3px;
+  border-radius: 50%;
+  background: var(--color-brand);
+}
+.timeline__item--conflict .timeline__dot {
+  background: var(--fam-conflict);
+}
+.timeline__body {
+  min-width: 0;
+}
+.timeline__head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.timeline__type {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.timeline__people {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.timeline__edit {
+  flex: 0 0 auto;
+  margin-left: auto;
+}
+.timeline__place {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.timeline__text {
+  margin-top: 3px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.timeline__claims {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+}
+.timeline__claim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px dashed var(--fam-conflict);
+  border-radius: 10px;
+}
+.timeline__claim-text {
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.timeline__claim-label {
+  margin-right: 4px;
+  color: var(--color-text-muted);
+}
+.timeline__claim-actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+
+@media (max-width: 767px) {
+  .timeline__item {
+    grid-template-columns: 16px minmax(0, 1fr);
+  }
+  .timeline__item::before {
+    left: 7px;
+  }
+  .timeline__date {
+    grid-column: 2;
+    order: -1;
+    margin-bottom: 1px;
+  }
+  .timeline__dot {
+    grid-row: 1 / span 2;
+  }
+  .timeline__body {
+    grid-column: 2;
+  }
+  .timeline__head {
+    flex-wrap: wrap;
+  }
+}
+</style>

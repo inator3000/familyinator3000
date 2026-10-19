@@ -6,7 +6,7 @@ Pure functions over plain facts; the application layer gathers the facts
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -36,10 +36,22 @@ EVENT_TYPES = tuple(dict.fromkeys(INDIVIDUAL_EVENT_TYPES + FAMILY_EVENT_TYPES))
 SINGLE_EVENT_TYPES = ("birth", "baptism", "death", "burial", "cremation")
 DEATH_TYPES = ("death", "burial", "cremation")
 ENDING_TYPES = ("divorce", "annulment", "separation")
-# Nobody alive was born longer ago than this; a parent is not alive once a
-# child was born this long ago.
+# Nobody alive was born longer ago than this.
 LIVING_MAX_YEARS = 110
-PARENT_MAX_YEARS = 95
+# Each generation is at least this many years older than the next: an
+# ancestor g generations up is not alive once that descendant was born more
+# than 110 − 15·g years ago (a child 95, a grandchild 80, ...).
+GENERATION_MIN_YEARS = 15
+# How far down the walk looks: at 8 generations the bound (−10 years) would
+# make any birth at all proof of death.
+DESCENDANT_GENERATIONS = 7
+
+
+def descendant_max_years(generations: int) -> int:
+    """Years after which a descendant ``generations`` down proves the
+    ancestor dead (child 95, grandchild 80, great-grandchild 65, ...)."""
+
+    return LIVING_MAX_YEARS - GENERATION_MIN_YEARS * generations
 
 
 @dataclass(frozen=True)
@@ -56,12 +68,54 @@ class EventFact:
 
 
 @dataclass(frozen=True)
-class RelativeBirths:
-    """Preferred birth dates of the people whose ages bound this person's."""
+class RelativeBirth:
+    """A relative's preferred birth date; ``ref`` is what the caller knows
+    them by (their id)."""
 
-    children: Sequence[GenealogicalDate | None] = ()
-    partners: Sequence[GenealogicalDate | None] = ()
-    siblings: Sequence[GenealogicalDate | None] = ()
+    birth: GenealogicalDate | None
+    ref: object = field(default=None, compare=False)
+    # Descendants only: 1 a child, 2 a grandchild, ...
+    generations: int = 1
+
+
+@dataclass(frozen=True)
+class RelativeBirths:
+    """Preferred birth dates of the people whose ages bound this person's:
+    descendants up to ``DESCENDANT_GENERATIONS`` down (one entry per
+    generation count they are reached at), partners and siblings."""
+
+    descendants: Sequence[RelativeBirth] = ()
+    partners: Sequence[RelativeBirth] = ()
+    siblings: Sequence[RelativeBirth] = ()
+
+
+@dataclass(frozen=True)
+class LivingEvidence:
+    """What the records say about whether a person is living, ignoring the
+    override: the decision and the fact it rests on."""
+
+    living: bool
+    reason: str
+    # The birth year used (the latest year the date can mean), or the year of
+    # the recorded death.
+    year: int | None = None
+    relative: object = None
+    relation: str | None = None
+    generations: int | None = None
+    # The date the reason rests on (own, relative's or descendant's birth, or
+    # the death, burial or cremation).
+    date: GenealogicalDate | None = None
+
+
+@dataclass(frozen=True)
+class Line:
+    """The strongest evidence a person passes up to a new ancestor: the person
+    themself (``generations`` 0) or a descendant, born in ``year``."""
+
+    ref: object
+    year: int
+    generations: int
+    date: GenealogicalDate
 
 
 @dataclass(frozen=True)
@@ -92,35 +146,138 @@ def years_before(today: date, years: int) -> date:
         return today.replace(year=today.year - years, day=28)
 
 
+def _latest(birth: GenealogicalDate | None) -> date | None:
+    return birth.latest if birth is not None else None
+
+
 def _born_before(birth: GenealogicalDate | None, cutoff: date) -> bool:
-    return birth is not None and birth.latest is not None and birth.latest < cutoff
+    latest = _latest(birth)
+    return latest is not None and latest < cutoff
+
+
+def _evidence(birth: GenealogicalDate | None, generations: int, today: date) -> int | None:
+    """How strongly a birth bounds an ancestor: years since the latest year it
+    can mean plus 15 per generation (over 110: not alive)."""
+
+    latest = _latest(birth)
+    if latest is None:
+        return None
+    return today.year - latest.year + GENERATION_MIN_YEARS * generations
+
+
+Relatives = RelativeBirths | Callable[[], RelativeBirths]
+
+
+def living_evidence(
+    events: Sequence[EventFact], relatives: Relatives, today: date
+) -> LivingEvidence:
+    """Dead with any death, burial or cremation; with a birth date, dead when
+    born more than 110 years ago; without one, dead when a descendant g
+    generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago or a
+    partner or sibling more than 110. Anyone else counts as living (private).
+
+    ``relatives`` may be a function: it is called only when no own date
+    decides."""
+
+    for event_type in DEATH_TYPES:
+        death = preferred(events, event_type)
+        if death is not None and death.date is not None and death.date.start is not None:
+            return LivingEvidence(
+                False, "death_recorded", year=death.date.start.year, date=death.date
+            )
+    if any(event.type in DEATH_TYPES for event in events):
+        return LivingEvidence(False, "death_recorded")
+    birth = preferred(events, "birth")
+    born = birth.date if birth is not None else None
+    latest = _latest(born)
+    if latest is not None:
+        if latest < years_before(today, LIVING_MAX_YEARS):
+            return LivingEvidence(False, "born_over_110", year=latest.year, date=born)
+        return LivingEvidence(True, "born_recently", year=latest.year, date=born)
+    known = relatives() if callable(relatives) else relatives
+    proof: tuple[int, RelativeBirth] | None = None
+    for descendant in known.descendants:
+        if not 1 <= descendant.generations <= DESCENDANT_GENERATIONS:
+            continue
+        cutoff = years_before(today, descendant_max_years(descendant.generations))
+        if not _born_before(descendant.birth, cutoff):
+            continue
+        strength = _evidence(descendant.birth, descendant.generations, today)
+        assert strength is not None
+        if proof is None or strength > proof[0]:
+            proof = (strength, descendant)
+    if proof is not None:
+        descendant = proof[1]
+        return LivingEvidence(
+            False,
+            "descendant_born",
+            year=_latest(descendant.birth).year,  # type: ignore[union-attr]
+            relative=descendant.ref,
+            generations=descendant.generations,
+            date=descendant.birth,
+        )
+    oldest_living = years_before(today, LIVING_MAX_YEARS)
+    oldest: tuple[date, str, RelativeBirth] | None = None
+    for relation, group in (("partner", known.partners), ("sibling", known.siblings)):
+        for other in group:
+            other_latest = _latest(other.birth)
+            if other_latest is None or not other_latest < oldest_living:
+                continue
+            if oldest is None or other_latest < oldest[0]:
+                oldest = (other_latest, relation, other)
+    if oldest is not None:
+        return LivingEvidence(
+            False,
+            "relative_born",
+            year=oldest[0].year,
+            relative=oldest[2].ref,
+            relation=oldest[1],
+            date=oldest[2].birth,
+        )
+    return LivingEvidence(True, "no_dates")
 
 
 def is_living(
     events: Sequence[EventFact],
     living_override: bool | None,
-    relatives: RelativeBirths,
+    relatives: Relatives,
     today: date,
 ) -> bool:
-    """The override when set. Otherwise dead with any death, burial or
-    cremation, or a birth more than 110 years ago; without a birth date, dead
-    when a child was born more than 95 years ago or a partner or sibling more
-    than 110. Anyone else counts as living (private)."""
+    """The override when set, else what the records say (``living_evidence``)."""
 
     if living_override is not None:
         return living_override
-    if any(event.type in DEATH_TYPES for event in events):
-        return False
-    birth = preferred(events, "birth")
-    oldest_living = years_before(today, LIVING_MAX_YEARS)
-    if birth is not None and birth.date is not None and birth.date.latest is not None:
-        return not birth.date.latest < oldest_living
-    oldest_parent = years_before(today, PARENT_MAX_YEARS)
-    if any(_born_before(child, oldest_parent) for child in relatives.children):
-        return False
-    return not any(
-        _born_before(other, oldest_living) for other in (*relatives.partners, *relatives.siblings)
-    )
+    return living_evidence(events, relatives, today).living
+
+
+def oldest_line(
+    own_birth: GenealogicalDate | None,
+    descendants: Sequence[RelativeBirth],
+    today: date,
+    ref: object = None,
+) -> Line | None:
+    """The strongest evidence a new parent of this person would inherit: the
+    person's own birth (generations 0) or a descendant's that the parent can
+    still use (g ≤ 6, so the parent's g + 1 stays in the walk), maximising
+    (today.year − year) + 15·g; ties keep the nearer generation. A new parent
+    is not alive when (today.year − year) > 110 − 15·(generations + 1)."""
+
+    best: tuple[int, Line] | None = None
+    candidates = [RelativeBirth(own_birth, ref, 0), *descendants]
+    for candidate in candidates:
+        if not 0 <= candidate.generations < DESCENDANT_GENERATIONS:
+            continue
+        strength = _evidence(candidate.birth, candidate.generations, today)
+        if strength is None:
+            continue
+        if best is None or strength > best[0]:
+            assert candidate.birth is not None and candidate.birth.latest is not None
+            year = candidate.birth.latest.year
+            best = (
+                strength,
+                Line(candidate.ref, year, candidate.generations, candidate.birth),
+            )
+    return best[1] if best else None
 
 
 def conflicts(events: Sequence[EventFact]) -> list[str]:
@@ -178,7 +335,7 @@ def lifespan(
 def vitals(
     events: Sequence[EventFact],
     living_override: bool | None,
-    relatives: RelativeBirths,
+    relatives: Relatives,
     today: date,
 ) -> Vitals:
     birth = preferred(events, "birth")
@@ -213,18 +370,27 @@ def vitals(
 
 __all__ = [
     "DEATH_TYPES",
+    "DESCENDANT_GENERATIONS",
     "ENDING_TYPES",
     "EVENT_TYPES",
     "FAMILY_EVENT_TYPES",
+    "GENERATION_MIN_YEARS",
     "INDIVIDUAL_EVENT_TYPES",
+    "LIVING_MAX_YEARS",
     "SINGLE_EVENT_TYPES",
     "EventFact",
+    "Line",
+    "LivingEvidence",
+    "RelativeBirth",
     "RelativeBirths",
     "Vitals",
     "age_between",
     "conflicts",
+    "descendant_max_years",
     "is_living",
     "lifespan",
+    "living_evidence",
+    "oldest_line",
     "preferred",
     "vitals",
 ]

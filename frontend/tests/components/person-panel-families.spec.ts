@@ -1,0 +1,82 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { ActionMenu } from '@inator/ui-kit'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { Person, TreePerson } from '../../src/api/contracts'
+import PersonPanel from '../../src/components/PersonPanel.vue'
+import tree from '../fixtures/kovalenko-mykola-3-2.json'
+
+const mykola = tree.people[0] as unknown as TreePerson
+const relative = (given: string) => ({
+  id: `${given}-id`,
+  given,
+  birth_surname: 'Kovalenko',
+  display_name: `${given} Kovalenko`,
+  sex: 'female',
+  lifespan: '1926–2009',
+  living: false,
+})
+
+function detail(families: { family_id: string; partner: ReturnType<typeof relative> }[]) {
+  return {
+    id: mykola.id,
+    conflicts: [],
+    events: [],
+    relatives: {
+      parents: [
+        {
+          family_id: 'parents',
+          kind: 'married',
+          parents: [{ person: relative('Petro'), relation: 'birth' }],
+        },
+      ],
+      families: families.map((family) => ({
+        ...family,
+        kind: 'married',
+        marriage: null,
+        divorce: null,
+        ended: false,
+        children: [],
+      })),
+      siblings: [],
+    },
+  } as unknown as Person
+}
+
+describe('The tree panel opens the family editor', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  function mountPanel(record: Person | null) {
+    wrapper = mount(PersonPanel, {
+      attachTo: document.body,
+      props: { person: mykola, detail: record, mobile: false, isFocus: true },
+    })
+  }
+
+  it('offers each of the person’s families, parents’ first, and names the one chosen', async () => {
+    mountPanel(detail([{ family_id: 'hanna', partner: relative('Hanna') }]))
+    const menu = wrapper!.findComponent(ActionMenu)
+    expect(menu.props('options')).toEqual([
+      { key: 'parents', label: 'Parents: Petro' },
+      { key: 'hanna', label: 'With Hanna Kovalenko' },
+    ])
+    menu.vm.$emit('select', 'hanna', {})
+    await flushPromises()
+    expect(wrapper!.emitted('editFamily')).toEqual([['hanna']])
+  })
+
+  it('has no family action until the person’s record has loaded', () => {
+    mountPanel(null)
+    expect(wrapper!.text()).not.toContain('Edit family')
+  })
+
+  it('opens the only family straight away', async () => {
+    mountPanel(detail([]))
+    const edit = wrapper!.findAll('button').find((b) => b.text() === 'Edit family')!
+    await edit.trigger('click')
+    expect(wrapper!.emitted('editFamily')).toEqual([['parents']])
+  })
+})

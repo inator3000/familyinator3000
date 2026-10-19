@@ -2,7 +2,8 @@
 
 A ``Snapshot`` loads the family graph and, for the people it will show, their
 names, their principal events and the births of the relatives that bound
-whether they are living.
+whether they are living: descendants up to seven generations down, partners
+and siblings.
 """
 
 from __future__ import annotations
@@ -20,8 +21,12 @@ from app.application.archive import store
 from app.application.archive.presenters import date_out
 from app.domain import names as name_rules
 from app.domain import people as people_rules
-from app.domain.people import EventFact, RelativeBirths
+from app.domain.people import EventFact, RelativeBirth, RelativeBirths
 from db.models import Event, Person, PersonName
+
+# A partial snapshot reads its people by id; past this many it reads the
+# whole workspace instead.
+PARTIAL_SNAPSHOT_LIMIT = 2000
 
 
 def today_utc() -> date:
@@ -36,15 +41,24 @@ class Snapshot:
     facts: dict[UUID, list[EventFact]]
     today: date
     _cache: dict[UUID, dict] = field(default_factory=dict)
+    _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
 
     @property
     def graph(self):
         return self.rows.graph
 
     def relatives_for_living(self, person_id: UUID) -> set[UUID]:
+        """Everyone whose birth can bound whether the person is living, and
+        whose births a new ancestor of theirs would inherit."""
+
         graph = self.graph
         return {
-            *graph.children_ids(person_id),
+            *(
+                pid
+                for pid, _depth in graph.descendant_generations(
+                    person_id, people_rules.DESCENDANT_GENERATIONS
+                )
+            ),
             *graph.partner_ids(person_id),
             *(sibling.person_id for sibling in graph.siblings(person_id)),
         }
@@ -53,17 +67,76 @@ class Snapshot:
         birth = people_rules.preferred(self.facts.get(person_id, []), "birth")
         return birth.date if birth else None
 
-    def vitals(self, person_id: UUID) -> people_rules.Vitals:
-        person = self.people[person_id]
+    def relative_births(self, person_id: UUID) -> RelativeBirths:
+        """One walk down the loaded graph per person (cached)."""
+
+        if person_id in self._relatives:
+            return self._relatives[person_id]
         graph = self.graph
         relatives = RelativeBirths(
-            children=[self.birth_date(pid) for pid in graph.children_ids(person_id)],
-            partners=[self.birth_date(pid) for pid in graph.partner_ids(person_id)],
-            siblings=[self.birth_date(s.person_id) for s in graph.siblings(person_id)],
+            descendants=[
+                RelativeBirth(self.birth_date(pid), pid, depth)
+                for pid, depth in graph.descendant_generations(
+                    person_id, people_rules.DESCENDANT_GENERATIONS
+                )
+            ],
+            partners=[
+                RelativeBirth(self.birth_date(pid), pid) for pid in graph.partner_ids(person_id)
+            ],
+            siblings=[
+                RelativeBirth(self.birth_date(s.person_id), s.person_id)
+                for s in graph.siblings(person_id)
+            ],
         )
+        self._relatives[person_id] = relatives
+        return relatives
+
+    def vitals(self, person_id: UUID) -> people_rules.Vitals:
+        person = self.people[person_id]
         return people_rules.vitals(
-            self.facts.get(person_id, []), person.living_override, relatives, self.today
+            self.facts.get(person_id, []),
+            person.living_override,
+            lambda: self.relative_births(person_id),
+            self.today,
         )
+
+    def living_derived(self, person_id: UUID) -> dict:
+        """What the records say about the person being alive, ignoring the
+        override."""
+
+        evidence = people_rules.living_evidence(
+            self.facts.get(person_id, []), lambda: self.relative_births(person_id), self.today
+        )
+        return {
+            "living": evidence.living,
+            "reason": evidence.reason,
+            "year": evidence.year,
+            "relative": self._person_ref(evidence.relative),
+            "relation": evidence.relation,
+            "generations": evidence.generations,
+            "date": evidence.date.display if evidence.date is not None else None,
+        }
+
+    def oldest_line(self, person_id: UUID) -> dict | None:
+        line = people_rules.oldest_line(
+            self.birth_date(person_id),
+            self.relative_births(person_id).descendants,
+            self.today,
+            ref=person_id,
+        )
+        if line is None:
+            return None
+        return {
+            "person": self._person_ref(line.ref),
+            "year": line.year,
+            "generations": line.generations,
+            "date": line.date.display,
+        }
+
+    def _person_ref(self, person_id: object) -> dict | None:
+        if not isinstance(person_id, UUID):
+            return None
+        return {"id": person_id, "display_name": self.display_name(person_id)}
 
     def display_name(self, person_id: UUID) -> str:
         names = self.names.get(person_id, [])
@@ -179,7 +252,10 @@ async def snapshot(
         partial = Snapshot(rows, {}, {}, {}, today or today_utc())
         for person_id in targets:
             needed |= partial.relatives_for_living(person_id)
-        statement = statement.where(Person.id.in_(needed))
+        if len(needed) > PARTIAL_SNAPSHOT_LIMIT:
+            needed = None  # cheaper (and within bind-parameter limits) to read everyone
+        else:
+            statement = statement.where(Person.id.in_(needed))
     people = {
         person.id: person
         for person in (

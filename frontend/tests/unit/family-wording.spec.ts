@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from '@inator/ui-kit/api'
 import type { Person, Sibling } from '../../src/api/contracts'
-import { errorAt, fieldErrors } from '../../src/lib/errors'
-import { conflictTexts, lifeLine, parentLabel, siblingLabel } from '../../src/lib/people'
+import { errorAt, familyRule, fieldErrors } from '../../src/lib/errors'
+import {
+  conflictTexts,
+  familyChoices,
+  lifeLine,
+  parentLabel,
+  siblingLabel,
+} from '../../src/lib/people'
 import type { TreeInput } from '../../src/lib/treeLayout'
 import { familyScope } from '../../src/lib/treeScope'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
@@ -107,5 +113,52 @@ describe('family wording', () => {
     const errors = fieldErrors(error)
     expect(errorAt(errors, 'birth', 'date')).toBe("Unknown month 'Mai'")
     expect(errorAt(errors, 'death', 'date')).toBe('')
+  })
+})
+
+describe('family rules and choices', () => {
+  const refused = (status: number, code: string, params: Record<string, string>) =>
+    new ApiError(
+      new Response(null, { status }),
+      'refused',
+      { detail: { code, message: 'server words', params } },
+      'POST',
+    )
+
+  it('words each graph rule and keeps the existing family of a duplicate pair', () => {
+    expect(familyRule(refused(422, 'family.cycle', { path: 'person_id' }))).toEqual({
+      code: 'family.cycle',
+      message: 'That would make someone their own ancestor.',
+      path: 'person_id',
+      existingFamilyId: null,
+    })
+    expect(
+      familyRule(refused(409, 'family.duplicate_pair', { family_id: 'f2', path: 'partner2_id' })),
+    ).toMatchObject({ existingFamilyId: 'f2', path: 'partner2_id' })
+    expect(familyRule(refused(422, 'event.custom_type', { path: 'custom_type' }))).toBeNull()
+    expect(familyRule(new Error('offline'))).toBeNull()
+  })
+
+  it('lists parents’ families before the person’s own in the edit menu', () => {
+    const person = (given: string) => ({ given, birth_surname: 'Kovalenko', display_name: given })
+    const record = {
+      relatives: {
+        parents: [
+          { family_id: 'p', parents: [{ person: person('Petro') }, { person: person('Hanna') }] },
+          { family_id: 'none', parents: [] },
+        ],
+        families: [
+          { family_id: 'a', partner: person('Liudmyla') },
+          { family_id: 'b', partner: null },
+        ],
+        siblings: [],
+      },
+    } as unknown as Person
+    expect(familyChoices(record)).toEqual([
+      { familyId: 'p', label: 'Parents: Petro & Hanna' },
+      { familyId: 'none', label: 'Parents not recorded' },
+      { familyId: 'a', label: 'With Liudmyla Kovalenko' },
+      { familyId: 'b', label: 'Children, no partner recorded' },
+    ])
   })
 })

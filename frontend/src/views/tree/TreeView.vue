@@ -21,6 +21,8 @@ import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
+import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
+import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import FocusPicker from '../../components/FocusPicker.vue'
 import PersonPanel from '../../components/PersonPanel.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
@@ -62,7 +64,10 @@ const canvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
 const panel = ref<InstanceType<typeof PersonPanel> | null>(null)
 const panelHeight = ref(0)
 const adding = ref(false)
+const editing = ref(false)
 const target = ref<AddTarget>({ anchor: null, relation: null })
+const editingFamily = ref(false)
+const editedFamily = ref<string | null>(null)
 let pendingReveal: string | null = null
 let generation = 0
 
@@ -180,6 +185,17 @@ function saved(person: PersonSummary) {
   detail.value = null
   if (empty.value) go({ focus: person.id })
   else void load()
+}
+
+function edited(person: Person) {
+  // Names, dates and living show on nodes and in the panel: both refetch.
+  if (detail.value?.id === person.id) detail.value = person
+  void load()
+}
+
+function editFamily(familyId: string) {
+  editedFamily.value = familyId
+  editingFamily.value = true
 }
 
 function selectRelative(id: string) {
@@ -345,7 +361,9 @@ const focusLabel = computed(() =>
         @open="openProfile"
         @centre="refocus(selectedPerson.id)"
         @add="addRelative"
+        @edit="editing = true"
         @select="selectRelative"
+        @edit-family="editFamily"
       />
       <InlineNotice v-if="failure" class="tree-notice" tone="error">{{ failure }}</InlineNotice>
     </template>
@@ -377,6 +395,23 @@ const focusLabel = computed(() =>
     </div>
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="saved" />
+    <EditPersonDrawer
+      v-model:show="editing"
+      :person="detail?.id === selected ? detail : null"
+      @saved="edited"
+    />
+    <AddPersonDrawer
+      v-model:show="adding"
+      :target="target"
+      @saved="saved"
+      @open-family="editFamily"
+    />
+    <!-- After a change the tree and the panel's record refetch, like after an add. -->
+    <FamilyEditorDrawer
+      v-model:show="editingFamily"
+      v-model:family-id="editedFamily"
+      @changed="load"
+    />
   </div>
 </template>
 
