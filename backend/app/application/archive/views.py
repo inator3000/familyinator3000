@@ -16,6 +16,7 @@ from app.application.archive.citations import (
     proof_state,
     source_ref,
 )
+from app.application.archive.places import PlaceIndex
 from app.application.archive.presenters import date_out, event_label, event_out
 from app.application.archive.summaries import (
     Snapshot,
@@ -30,7 +31,8 @@ from db.models import Event, EventParticipant, Family
 class FamilyDates:
     """A family's preferred marriage and divorce, and whether it ended."""
 
-    def __init__(self, items: Iterable[store.Participation]) -> None:
+    def __init__(self, items: Iterable[store.Participation], places: PlaceIndex) -> None:
+        self.places = places
         self.by_family: dict[UUID, list[store.Participation]] = defaultdict(list)
         for item in items:
             if item.participant.family_id is not None and item.participant.role == "principal":
@@ -51,6 +53,7 @@ class FamilyDates:
         return {
             "event_id": item.event.id,
             "date": date_out(store.event_date(item.event)),
+            "place": self.places.of(item.event),
             "place_text": item.event.place_text,
         }
 
@@ -110,6 +113,7 @@ class View:
                 family_name=self.family_name,
                 event_date=store.event_date,
             ),
+            "place": self.snap.places.of(self.events[event_id]),
             "citations": self.citations.event(event_id),
             "proof": self.event_proof(event_id),
         }
@@ -197,7 +201,7 @@ async def load_view(
         family_ids=families,
         person_ids=cited_people,
     )
-    return View(snap, events, participants, FamilyDates(family_items), citations)
+    return View(snap, events, participants, FamilyDates(family_items, snap.places), citations)
 
 
 def fact_label_for_event(event: Event) -> str:
@@ -270,6 +274,13 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
             )
     by_id = {event.id: event for event in view.events.values()}
     events.sort(key=lambda item: store.event_order(by_id[item["id"]]))
+
+    own_facts = set(snap.fact_events(person_id))
+    places: list[UUID] = []
+    for event in events:
+        place_id = by_id[event["id"]].place_id
+        if event["id"] in own_facts and place_id in snap.places and place_id not in places:
+            places.append(place_id)
 
     names = snap.names.get(person_id, [])
     relatives = {
@@ -352,8 +363,9 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "biography": person.biography,
         "events": events,
         "relatives": relatives,
+        "places": [snap.places.ref(place_id) for place_id in places],
         "citations": view.citations.person(person_id),
-        "sources": person_sources(view, person_id, events, names, set(snap.fact_events(person_id))),
+        "sources": person_sources(view, person_id, events, names, own_facts),
         "created_at": person.created_at,
     }
 

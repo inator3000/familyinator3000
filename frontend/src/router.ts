@@ -41,6 +41,21 @@ export const router = createRouter({
       meta: { title: 'Source', requiresAuth: true },
     },
     {
+      path: '/places',
+      component: () => import('./views/places/PlacesView.vue'),
+      meta: { title: 'Places', requiresAuth: true },
+    },
+    {
+      path: '/places/:id([0-9a-fA-F-]{36})',
+      component: () => import('./views/places/PlaceView.vue'),
+      meta: { title: 'Place', requiresAuth: true },
+    },
+    {
+      path: '/timeline',
+      component: () => import('./views/timeline/TimelineView.vue'),
+      meta: { title: 'Timeline', requiresAuth: true },
+    },
+    {
       path: '/tree',
       component: () => import('./views/tree/TreeView.vue'),
       meta: { title: 'Tree', requiresAuth: true },

@@ -84,7 +84,12 @@ async def list_people(
     )
 
 
-@router.post("/people", response_model=PersonOut, status_code=201)
+@router.post(
+    "/people",
+    response_model=PersonOut,
+    status_code=201,
+    responses=_errors(errors.PLACE_NOT_FOUND),
+)
 async def create_person(
     payload: PersonCreate,
     workspace: OperationContext = Depends(get_family_context),
@@ -115,6 +120,7 @@ async def get_person(
         errors.NOT_THIS_FACTS_CITATION,
         errors.SOURCE_NOT_FOUND,
         errors.REPOSITORY_NOT_FOUND,
+        errors.PLACE_NOT_FOUND,
     ),
 )
 async def update_person(
@@ -162,6 +168,7 @@ async def delete_person(
         errors.DUPLICATE_PAIR,
         errors.FAMILY_REQUIRED,
         errors.NOT_A_PARTNER,
+        errors.PLACE_NOT_FOUND,
         *GRAPH_ERRORS,
     ),
 )

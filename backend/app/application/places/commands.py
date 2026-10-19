@@ -1,0 +1,241 @@
+"""Places: create, edit, delete, merge. Writers take the archive lock: the
+no-cycle rule is checked against every place of the workspace."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from inator_backend_kit.context import OperationContext
+from sqlalchemy import func, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application import errors
+from app.application.archive import store
+from app.application.archive.places import load_places
+from app.application.archive.summaries import today_utc
+from app.application.places import queries, writes
+from app.contracts.places import (
+    PlaceCreate,
+    PlaceDeletedOut,
+    PlaceMergedOut,
+    PlaceMergeIn,
+    PlaceOut,
+    PlacePatch,
+)
+from app.ports.persistence import UnitOfWorkFactory
+from db.models import Event, Place, PlaceName, PlaceParent, Source, utc_now
+
+_DATE_COLUMNS = (
+    "date_qualifier",
+    "date_calendar",
+    "date_start_year",
+    "date_start_month",
+    "date_start_day",
+    "date_end_year",
+    "date_end_month",
+    "date_end_day",
+    "date_phrase",
+    "date_earliest",
+    "date_latest",
+    "date_sort_key",
+)
+
+
+def _dated(row: PlaceName | PlaceParent) -> tuple:
+    return tuple(getattr(row, column) for column in _DATE_COLUMNS)
+
+
+async def create_place(
+    payload: PlaceCreate,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PlaceOut:
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        index = await load_places(db, workspace_id, today_utc())
+        place = Place(
+            workspace_id=workspace_id,
+            type=payload.type.value,
+            latitude=payload.latitude,
+            longitude=payload.longitude,
+            note=payload.note,
+        )
+        db.add(place)
+        await db.flush()
+        await writes.replace_names(db, workspace_id, place, payload.names)
+        await writes.replace_parents(db, workspace_id, place, payload.parents, index)
+        result = PlaceOut.model_validate(await queries.place_page(db, workspace_id, place.id))
+        await uow.commit()
+        return result
+
+
+async def update_place(
+    place_id: UUID,
+    payload: PlacePatch,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PlaceOut:
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        place = await writes.get_place(db, workspace_id, place_id)
+        fields = payload.model_dump(exclude_unset=True)
+        if payload.type is not None:
+            place.type = payload.type.value
+        for key in ("latitude", "longitude", "note"):
+            if key in fields:
+                setattr(place, key, fields[key])
+        if payload.names is not None:
+            await writes.replace_names(db, workspace_id, place, payload.names)
+        if payload.parents is not None:
+            index = await load_places(db, workspace_id, today_utc())
+            await writes.replace_parents(db, workspace_id, place, payload.parents, index)
+        place.updated_at = utc_now()
+        await db.flush()
+        result = PlaceOut.model_validate(await queries.place_page(db, workspace_id, place_id))
+        await uow.commit()
+        return result
+
+
+async def _count(db: AsyncSession, statement) -> int:
+    return (await db.execute(statement)).scalar_one()
+
+
+async def delete_place(
+    place_id: UUID,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PlaceDeletedOut:
+    """Only a place nothing uses: events, sources and places inside it make
+    it 409 ``place.in_use`` (merge it into another instead)."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        place = await writes.get_place(db, workspace_id, place_id)
+        used = {
+            "events": await _count(
+                db,
+                select(func.count()).where(
+                    Event.workspace_id == workspace_id, Event.place_id == place_id
+                ),
+            ),
+            "sources": await _count(
+                db,
+                select(func.count()).where(
+                    Source.workspace_id == workspace_id, Source.place_id == place_id
+                ),
+            ),
+            "children": await _count(
+                db,
+                select(func.count()).where(
+                    PlaceParent.workspace_id == workspace_id, PlaceParent.parent_id == place_id
+                ),
+            ),
+        }
+        if any(used.values()):
+            raise errors.place_in_use(**used)
+        await db.delete(place)
+        await db.flush()
+        await uow.commit()
+        return PlaceDeletedOut(ok=True)
+
+
+async def merge_places(
+    place_id: UUID,
+    payload: PlaceMergeIn,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PlaceMergedOut:
+    """Move everything of ``place_id`` to ``into`` and delete it: names
+    (after the target's, an identical name and range once), jurisdictions,
+    the places inside it, events and sources. A link that would put a place
+    inside itself is left out; a merge that would close a loop through
+    other places is refused (422 ``place.cycle``)."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        source = await writes.get_place(db, workspace_id, place_id)
+        target = await writes.get_place(db, workspace_id, payload.into, "into")
+        if source.id == target.id:
+            raise errors.place_merge_self()
+        index = await load_places(db, workspace_id, today_utc())
+
+        names = index.name_rows.get(target.id, [])
+        seen = {(row.name, row.lang, _dated(row)) for row in names}
+        position = max((row.position for row in names), default=-1) + 1
+        moved_names = 0
+        for row in index.name_rows.get(source.id, []):
+            key = (row.name, row.lang, _dated(row))
+            if key in seen:
+                await db.delete(row)
+                continue
+            seen.add(key)
+            row.place_id, row.position = target.id, position
+            position += 1
+            moved_names += 1
+
+        links = index.link_rows.get(target.id, [])
+        seen_links = {(row.parent_id, _dated(row)) for row in links}
+        position = max((row.position for row in links), default=-1) + 1
+        for row in index.link_rows.get(source.id, []):
+            key = (row.parent_id, _dated(row))
+            if row.parent_id == target.id or key in seen_links:
+                await db.delete(row)
+                continue
+            seen_links.add(key)
+            row.place_id, row.position = target.id, position
+            position += 1
+
+        moved_children = 0
+        for child_id, _link in index.places.children(source.id):
+            for row in index.link_rows.get(child_id, []):
+                if row.parent_id != source.id:
+                    continue
+                key = (target.id, _dated(row))
+                others = {
+                    (other.parent_id, _dated(other))
+                    for other in index.link_rows.get(child_id, [])
+                    if other is not row
+                }
+                if child_id == target.id or key in others:
+                    await db.delete(row)
+                    continue
+                row.parent_id = target.id
+                moved_children += 1
+        await db.flush()
+
+        moved = {}
+        for model, key in ((Event, "events"), (Source, "sources")):
+            moved[key] = (
+                await db.execute(
+                    update(model)
+                    .where(model.workspace_id == workspace_id, model.place_id == source.id)
+                    .values(place_id=target.id, updated_at=utc_now()),
+                    execution_options={"synchronize_session": False},
+                )
+            ).rowcount or 0
+        await db.delete(source)
+        target.updated_at = utc_now()
+        await db.flush()
+
+        after = await load_places(db, workspace_id, today_utc())
+        if any(pid in after.places.ancestors(pid) for pid in after.rows):
+            raise errors.place_cycle("into")
+        result = PlaceMergedOut.model_validate(
+            {
+                **await queries.place_page(db, workspace_id, target.id),
+                "moved_names": moved_names,
+                "moved_events": moved["events"],
+                "moved_sources": moved["sources"],
+                "moved_children": moved_children,
+            }
+        )
+        await uow.commit()
+        return result

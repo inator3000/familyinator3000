@@ -1,0 +1,62 @@
+"""The family timeline: events in date order and the lifespans of the people
+in scope."""
+
+from __future__ import annotations
+
+from enum import StrEnum
+from uuid import UUID
+
+from inator_backend_kit import StrictResponseModel
+from pydantic import Field
+
+from app.contracts.events import EventOut
+from app.contracts.people import PersonSummaryOut
+
+
+class TimelineScope(StrEnum):
+    SELF = "self"
+    ANCESTORS = "ancestors"
+    DESCENDANTS = "descendants"
+    EVERYONE = "everyone"
+
+
+SCOPE_RULE = (
+    "self: the person; ancestors: the person and their ancestors; descendants: the person and "
+    "their descendants; everyone: the whole archive. The person defaults to your home person "
+    "(else the last edited)"
+)
+
+
+class TimelinePageOut(StrictResponseModel):
+    focus_id: UUID | None = Field(description="The person the scope is taken from")
+    items: list[EventOut] = Field(
+        description="Events with a principal in scope, by date; undated ones last"
+    )
+    next_cursor: str | None
+    has_more: bool
+    total: int
+
+
+class LifeEndOut(StrictResponseModel):
+    year: int = Field(description="The year the date starts in")
+    approx: bool = Field(description="Not an exact date (abt., bef., bet. …): drawn faded")
+    conflict: bool = Field(description="Claims that cannot all be true: drawn hatched")
+
+
+class LifespanOut(StrictResponseModel):
+    person: PersonSummaryOut
+    generation: int | None = Field(
+        description="1 parents, 2 grandparents, … of the focus; -1 children; 0 the focus, "
+        "partners and siblings; null not connected"
+    )
+    start: LifeEndOut | None = Field(description="The preferred birth")
+    end: LifeEndOut | None = Field(
+        description="The preferred death; null for the living (open past today) or unknown"
+    )
+
+
+class TimelinePeopleOut(StrictResponseModel):
+    focus: PersonSummaryOut | None
+    people: list[LifespanOut] = Field(
+        description="Oldest generation first, then by birth year and name"
+    )

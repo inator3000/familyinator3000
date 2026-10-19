@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store, views
+from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
 from app.contracts.events import (
     EventCreate,
@@ -159,10 +160,12 @@ async def create_event(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         await _check_participants(db, workspace_id, payload.type.value, payload.participants)
+        await place_writes.check_place(db, workspace_id, payload.place_id)
         event = Event(
             workspace_id=workspace_id,
             type=payload.type.value,
             custom_type=payload.custom_type,
+            place_id=payload.place_id,
             place_text=payload.place_text,
             description=payload.description,
             note=payload.note,
@@ -213,8 +216,10 @@ async def update_event(
         else:
             replace_list = True
         await _check_participants(db, workspace_id, event_type, participants)
+        if "place_id" in patch:
+            await place_writes.check_place(db, workspace_id, payload.place_id)
         event.type, event.custom_type = event_type, custom_type
-        for field in ("place_text", "description", "note"):
+        for field in ("place_id", "place_text", "description", "note"):
             if field in patch:
                 setattr(event, field, patch[field])
         if "date" in patch:

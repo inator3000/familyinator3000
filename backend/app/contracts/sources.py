@@ -22,6 +22,7 @@ from inator_backend_kit import (
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
+from app.contracts.place_refs import PlaceAtOut
 
 
 class SourceKind(StrEnum):
@@ -164,6 +165,9 @@ class _SourceFields(StrictRequestModel):
     date: DateIn | None = Field(
         default=None, description="The source's own date: 1921, spring 1947"
     )
+    place_id: UUID | None = Field(
+        default=None, description="Where it was made (GET /api/places); null clears it"
+    )
     place_text: PlaceText = None
     url: Url = None
     note: LongText = None
@@ -210,6 +214,7 @@ class SourceSummaryOut(SourceRefOut):
 
     author: str | None
     date: DateOut | None
+    place: PlaceAtOut | None = Field(description="Where it was made, as of its date and today")
     citations: int
     people: int = Field(description="People the citations are about")
     last_cited_at: datetime | None

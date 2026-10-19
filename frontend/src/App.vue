@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArchiveOutline, GitNetworkOutline, PeopleOutline } from '@vicons/ionicons5'
+import {
+  ArchiveOutline,
+  GitNetworkOutline,
+  LocationOutline,
+  PeopleOutline,
+  TimeOutline,
+} from '@vicons/ionicons5'
 import { AppScaffold, createInatorTheme, InlineNotice, menuItem, navIcons } from '@inator/ui-kit'
 import '@inator/ui-kit/style/core.css'
 import { useAuthStore } from './stores/auth'
@@ -15,7 +21,9 @@ const isPublic = computed(() => !!route.meta.public)
 const menuOptions = [
   menuItem('Home', '/', navIcons.home),
   menuItem('Tree', '/tree', GitNetworkOutline),
+  menuItem('Timeline', '/timeline', TimeOutline),
   menuItem('People', '/people', PeopleOutline),
+  menuItem('Places', '/places', LocationOutline),
   menuItem('Sources', '/sources', ArchiveOutline),
 ]
 // A person's page belongs to People; the tree owns the whole canvas.
@@ -23,6 +31,7 @@ const menuValue = computed(() => {
   if (route.path.startsWith('/tree')) return '/tree'
   if (route.path.startsWith('/people') || route.path.startsWith('/person')) return '/people'
   if (route.path.startsWith('/sources')) return '/sources'
+  if (route.path.startsWith('/places')) return '/places'
   return route.path
 })
 const contentMode = computed(() => (route.path === '/tree' ? 'surface' : 'page'))

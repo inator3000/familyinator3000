@@ -34,7 +34,7 @@ async def _home_person_id(db: AsyncSession, workspace: OperationContext) -> UUID
     ).scalar_one_or_none()
 
 
-async def _default_focus(db: AsyncSession, workspace: OperationContext) -> UUID | None:
+async def default_focus(db: AsyncSession, workspace: OperationContext) -> UUID | None:
     home = await _home_person_id(db, workspace)
     if home is not None:
         return home
@@ -53,7 +53,7 @@ async def tree(
 ) -> TreeOut:
     workspace_id = workspace.workspace_id
     if focus is None:
-        focus = await _default_focus(db, workspace)
+        focus = await default_focus(db, workspace)
     else:
         await store.get_person(db, workspace_id, focus)
     empty = {
@@ -75,7 +75,8 @@ async def tree(
     dates = FamilyDates(
         await store.load_participations(
             db, workspace_id, person_ids=(), family_ids=set(window.families), principal_only=True
-        )
+        ),
+        snap.places,
     )
     in_window = window.generation
     missing = []
@@ -257,6 +258,7 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
             {
                 "event_id": event.id,
                 "date": store.event_date(event).display,  # type: ignore[union-attr]
+                "place": snap.places.of(event),
                 "place_text": event.place_text,
                 "years": years,
                 "people": [],

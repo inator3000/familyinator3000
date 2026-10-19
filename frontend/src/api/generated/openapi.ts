@@ -478,6 +478,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Places */
+        get: operations["list_places_api_places_get"];
+        put?: never;
+        /** Create Place */
+        post: operations["create_place_api_places_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{place_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Place */
+        get: operations["get_place_api_places__place_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Place
+         * @description A place in use (events, sources, places inside it) is 409; merge it instead.
+         */
+        delete: operations["delete_place_api_places__place_id__delete"];
+        options?: never;
+        head?: never;
+        /** Update Place */
+        patch: operations["update_place_api_places__place_id__patch"];
+        trace?: never;
+    };
+    "/api/places/{place_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Place
+         * @description Moves the place's names, jurisdictions, places inside it, events and
+         *     sources to ``into``, then deletes it; answers with ``into``.
+         */
+        post: operations["merge_place_api_places__place_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/repositories": {
         parameters: {
             query?: never;
@@ -556,6 +617,43 @@ export interface paths {
         head?: never;
         /** Update Source */
         patch: operations["update_source_api_sources__source_id__patch"];
+        trace?: never;
+    };
+    "/api/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Timeline */
+        get: operations["timeline_api_timeline_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/timeline/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Timeline People
+         * @description The lifespans of the people in scope, for the timeline's chart.
+         */
+        get: operations["timeline_people_api_timeline_people_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/tokens": {
@@ -999,7 +1097,15 @@ export interface components {
             note?: string | null;
             /** Participants */
             participants: components["schemas"]["ParticipantIn"][];
-            /** Place Text */
+            /**
+             * Place Id
+             * @description The place (GET /api/places)
+             */
+            place_id?: string | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
             place_text?: string | null;
             type: components["schemas"]["EventType"];
         };
@@ -1048,7 +1154,12 @@ export interface components {
             note: string | null;
             /** Participants */
             participants: components["schemas"]["ParticipantOut"][];
-            /** Place Text */
+            /** @description The place as of the event's date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
             place_text: string | null;
             /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
             proof: components["schemas"]["ProofState"];
@@ -1078,7 +1189,15 @@ export interface components {
             note?: string | null;
             /** Participants */
             participants?: components["schemas"]["ParticipantIn"][] | null;
-            /** Place Text */
+            /**
+             * Place Id
+             * @description The place; null clears it
+             */
+            place_id?: string | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
             place_text?: string | null;
             type?: components["schemas"]["EventType"] | null;
         };
@@ -1127,6 +1246,7 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+            place: components["schemas"]["PlaceAtOut"] | null;
             /** Place Text */
             place_text: string | null;
         };
@@ -1278,6 +1398,37 @@ export interface components {
              * @enum {string}
              */
             status: "unused" | "redeemed" | "expired" | "revoked";
+        };
+        /** LifeEndOut */
+        LifeEndOut: {
+            /**
+             * Approx
+             * @description Not an exact date (abt., bef., bet. …): drawn faded
+             */
+            approx: boolean;
+            /**
+             * Conflict
+             * @description Claims that cannot all be true: drawn hatched
+             */
+            conflict: boolean;
+            /**
+             * Year
+             * @description The year the date starts in
+             */
+            year: number;
+        };
+        /** LifespanOut */
+        LifespanOut: {
+            /** @description The preferred death; null for the living (open past today) or unknown */
+            end: components["schemas"]["LifeEndOut"] | null;
+            /**
+             * Generation
+             * @description 1 parents, 2 grandparents, … of the focus; -1 children; 0 the focus, partners and siblings; null not connected
+             */
+            generation: number | null;
+            person: components["schemas"]["PersonSummaryOut"];
+            /** @description The preferred birth */
+            start: components["schemas"]["LifeEndOut"] | null;
         };
         /**
          * LivingDerivedOut
@@ -1487,6 +1638,7 @@ export interface components {
             kind: components["schemas"]["OnThisDayKind"];
             /** People */
             people: components["schemas"]["PersonSummaryOut"][];
+            place: components["schemas"]["PlaceAtOut"] | null;
             /** Place Text */
             place_text: string | null;
             /** Years */
@@ -1656,7 +1808,12 @@ export interface components {
             note: string | null;
             /** Participants */
             participants: components["schemas"]["ParticipantOut"][];
-            /** Place Text */
+            /** @description The place as of the event's date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
             place_text: string | null;
             /** Preferred */
             preferred: boolean;
@@ -1754,6 +1911,11 @@ export interface components {
             other_names: components["schemas"]["OtherNameOut"][];
             /** Patronymic */
             patronymic: string | null;
+            /**
+             * Places
+             * @description The places of the person's own events, each once, in order of the first (Velyki Sorochyntsi → Lubny → Poltava)
+             */
+            places: components["schemas"]["PlaceRefOut"][];
             relatives: components["schemas"]["RelativesOut"];
             sex: components["schemas"]["Sex"];
             /**
@@ -1921,6 +2083,467 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * PlaceAtOut
+         * @description A place as of a record's date, and as it is called today.
+         */
+        PlaceAtOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description Its own name on the record's date: Velyki Sorochyntsi
+             */
+            name: string;
+            /**
+             * Name Now
+             * @description The same today: Velyki Sorochyntsi, Myrhorod raion, …
+             */
+            name_now: string;
+            /**
+             * Name Then
+             * @description With the places it lay in on the record's date (today's when the record has no date): Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia. Names and jurisdictions valid on the day: of several names the one used last wins; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             */
+            name_then: string;
+            type: components["schemas"]["PlaceType"];
+        };
+        /** PlaceChildOut */
+        PlaceChildOut: {
+            /** Current */
+            current: boolean;
+            place: components["schemas"]["PlaceRefOut"];
+            valid: components["schemas"]["DateOut"] | null;
+        };
+        /** PlaceCreate */
+        PlaceCreate: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /**
+             * Names
+             * @description In order; of two valid on a day the first listed wins
+             */
+            names: components["schemas"]["PlaceNameIn"][];
+            /** Note */
+            note?: string | null;
+            /**
+             * Parents
+             * @description The places it lay in over time; no cycles
+             */
+            parents?: components["schemas"]["PlaceParentIn"][];
+            /** @default settlement */
+            type?: components["schemas"]["PlaceType"];
+        };
+        /** PlaceDeletedOut */
+        PlaceDeletedOut: {
+            /** Ok */
+            ok: boolean;
+        };
+        /** PlaceEventOut */
+        PlaceEventOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Custom Type */
+            custom_type: string | null;
+            date: components["schemas"]["DateOut"] | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Label
+             * @description Birth, Military service, or the custom type
+             */
+            label: string;
+            /** Note */
+            note: string | null;
+            /** Participants */
+            participants: components["schemas"]["ParticipantOut"][];
+            /** @description The place as of the event's date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
+            place_text: string | null;
+            /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
+            proof: components["schemas"]["ProofState"];
+            /**
+             * Role
+             * @description The person's part; principal for a family's event
+             */
+            role: string;
+            type: components["schemas"]["EventType"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PlaceMergeIn */
+        PlaceMergeIn: {
+            /**
+             * Into
+             * Format: uuid
+             * @description The place that stays
+             */
+            into: string;
+        };
+        /** PlaceMergedOut */
+        PlaceMergedOut: {
+            /** Born Here */
+            born_here: components["schemas"]["PersonSummaryOut"][];
+            /** Child Places */
+            child_places: components["schemas"]["PlaceChildOut"][];
+            /**
+             * Children
+             * @description Places that lie or lay in it
+             */
+            children: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Died Here */
+            died_here: components["schemas"]["PersonSummaryOut"][];
+            /**
+             * Events
+             * @description Events here
+             */
+            events: number;
+            /**
+             * Full Name
+             * @description With the places it lies in today
+             */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Married Here */
+            married_here: components["schemas"]["PersonSummaryOut"][];
+            /** Moved Children */
+            moved_children: number;
+            /** Moved Events */
+            moved_events: number;
+            /** Moved Names */
+            moved_names: number;
+            /** Moved Sources */
+            moved_sources: number;
+            /**
+             * Name
+             * @description Its own name today
+             */
+            name: string;
+            /**
+             * Names
+             * @description Over time: undated first, then by start
+             */
+            names: components["schemas"]["PlaceNameOut"][];
+            /** Note */
+            note: string | null;
+            /**
+             * Other Names
+             * @description Its other names (earlier, later or in other languages), by time
+             */
+            other_names: string[];
+            /**
+             * Parents
+             * @description Jurisdictions over time, by start. Names and jurisdictions valid on the day: of several names the one used last wins; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             */
+            parents: components["schemas"]["PlaceParentOut"][];
+            /**
+             * People
+             * @description People with an event here (principals)
+             */
+            people: number;
+            /**
+             * People Here
+             * @description Events here (and at places inside it) by person, people by name
+             */
+            people_here: components["schemas"]["PlacePersonOut"][];
+            /**
+             * Sources
+             * @description Sources made here
+             */
+            sources: components["schemas"]["SourceRefOut"][];
+            type: components["schemas"]["PlaceType"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PlaceNameIn */
+        PlaceNameIn: {
+            /**
+             * Lang
+             * @description uk, ru, pl, … (optional)
+             */
+            lang?: string | null;
+            /**
+             * Name
+             * @description Velyki Sorochyntsi, Сорочинцы, Poltava gubernia
+             */
+            name: string;
+            /** @description When it held, a date like an event's: 'TO 1919' (until), 'FROM 1923' (since), 'FROM 1919 TO 1925', '1921'; none: always */
+            valid?: components["schemas"]["DateIn"] | null;
+        };
+        /** PlaceNameOut */
+        PlaceNameOut: {
+            /**
+             * Current
+             * @description The name today
+             */
+            current: boolean;
+            /** Lang */
+            lang: string | null;
+            /** Name */
+            name: string;
+            /** Position */
+            position: number;
+            valid: components["schemas"]["DateOut"] | null;
+        };
+        /**
+         * PlaceOut
+         * @description A place's page. Events "here" include those at places inside it.
+         */
+        PlaceOut: {
+            /** Born Here */
+            born_here: components["schemas"]["PersonSummaryOut"][];
+            /** Child Places */
+            child_places: components["schemas"]["PlaceChildOut"][];
+            /**
+             * Children
+             * @description Places that lie or lay in it
+             */
+            children: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Died Here */
+            died_here: components["schemas"]["PersonSummaryOut"][];
+            /**
+             * Events
+             * @description Events here
+             */
+            events: number;
+            /**
+             * Full Name
+             * @description With the places it lies in today
+             */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latitude */
+            latitude: number | null;
+            /** Longitude */
+            longitude: number | null;
+            /** Married Here */
+            married_here: components["schemas"]["PersonSummaryOut"][];
+            /**
+             * Name
+             * @description Its own name today
+             */
+            name: string;
+            /**
+             * Names
+             * @description Over time: undated first, then by start
+             */
+            names: components["schemas"]["PlaceNameOut"][];
+            /** Note */
+            note: string | null;
+            /**
+             * Other Names
+             * @description Its other names (earlier, later or in other languages), by time
+             */
+            other_names: string[];
+            /**
+             * Parents
+             * @description Jurisdictions over time, by start. Names and jurisdictions valid on the day: of several names the one used last wins; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             */
+            parents: components["schemas"]["PlaceParentOut"][];
+            /**
+             * People
+             * @description People with an event here (principals)
+             */
+            people: number;
+            /**
+             * People Here
+             * @description Events here (and at places inside it) by person, people by name
+             */
+            people_here: components["schemas"]["PlacePersonOut"][];
+            /**
+             * Sources
+             * @description Sources made here
+             */
+            sources: components["schemas"]["SourceRefOut"][];
+            type: components["schemas"]["PlaceType"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PlacePageOut */
+        PlacePageOut: {
+            /** Has More */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["PlaceSummaryOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** PlaceParentIn */
+        PlaceParentIn: {
+            /**
+             * Parent Id
+             * Format: uuid
+             * @description The place it lay in
+             */
+            parent_id: string;
+            /** @description When it held, a date like an event's: 'TO 1919' (until), 'FROM 1923' (since), 'FROM 1919 TO 1925', '1921'; none: always */
+            valid?: components["schemas"]["DateIn"] | null;
+        };
+        /** PlaceParentOut */
+        PlaceParentOut: {
+            /**
+             * Current
+             * @description It lies in this place today
+             */
+            current: boolean;
+            /**
+             * Name Then
+             * @description The parent with its own jurisdiction as it was at the start of the range (today's when the range has no start): Myrhorod uyezd, Poltava gubernia
+             */
+            name_then: string;
+            parent: components["schemas"]["PlaceRefOut"];
+            /** Position */
+            position: number;
+            valid: components["schemas"]["DateOut"] | null;
+        };
+        /**
+         * PlacePatch
+         * @description Only the fields sent change; ``names`` and ``parents`` are whole lists.
+         */
+        PlacePatch: {
+            /** Latitude */
+            latitude?: number | null;
+            /** Longitude */
+            longitude?: number | null;
+            /** Names */
+            names?: components["schemas"]["PlaceNameIn"][] | null;
+            /** Note */
+            note?: string | null;
+            /** Parents */
+            parents?: components["schemas"]["PlaceParentIn"][] | null;
+            type?: components["schemas"]["PlaceType"] | null;
+        };
+        /** PlacePersonOut */
+        PlacePersonOut: {
+            /**
+             * Events
+             * @description By date
+             */
+            events: components["schemas"]["PlaceEventOut"][];
+            person: components["schemas"]["PersonSummaryOut"];
+        };
+        /**
+         * PlaceRefOut
+         * @description A place by its names today.
+         */
+        PlaceRefOut: {
+            /**
+             * Full Name
+             * @description With the places it lies in today
+             */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description Its own name today
+             */
+            name: string;
+            type: components["schemas"]["PlaceType"];
+        };
+        /**
+         * PlaceSort
+         * @enum {string}
+         */
+        PlaceSort: "name" | "people";
+        /** PlaceSummaryOut */
+        PlaceSummaryOut: {
+            /**
+             * Children
+             * @description Places that lie or lay in it
+             */
+            children: number;
+            /**
+             * Events
+             * @description Events here
+             */
+            events: number;
+            /**
+             * Full Name
+             * @description With the places it lies in today
+             */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Name
+             * @description Its own name today
+             */
+            name: string;
+            /**
+             * Other Names
+             * @description Its other names (earlier, later or in other languages), by time
+             */
+            other_names: string[];
+            /**
+             * People
+             * @description People with an event here (principals)
+             */
+            people: number;
+            type: components["schemas"]["PlaceType"];
+        };
+        /**
+         * PlaceType
+         * @enum {string}
+         */
+        PlaceType: "country" | "region" | "district" | "settlement" | "parish" | "building" | "cemetery" | "other";
         /**
          * PreferredIn
          * @description The principal (exactly one of a person and a family) for whom this
@@ -2215,6 +2838,11 @@ export interface components {
             kind?: components["schemas"]["SourceKind"];
             /** Note */
             note?: string | null;
+            /**
+             * Place Id
+             * @description Where it was made (GET /api/places); null clears it
+             */
+            place_id?: string | null;
             /** Place Text */
             place_text?: string | null;
             /** @description A new repository made with the source */
@@ -2280,6 +2908,8 @@ export interface components {
              * @description People the citations are about
              */
             people: number;
+            /** @description Where it was made, as of its date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
             /** Place Text */
             place_text: string | null;
             repository: components["schemas"]["RepositoryRefOut"] | null;
@@ -2326,6 +2956,11 @@ export interface components {
             kind?: components["schemas"]["SourceKind"] | null;
             /** Note */
             note?: string | null;
+            /**
+             * Place Id
+             * @description Where it was made (GET /api/places); null clears it
+             */
+            place_id?: string | null;
             /** Place Text */
             place_text?: string | null;
             /** @description A new repository made with the source */
@@ -2401,6 +3036,8 @@ export interface components {
              * @description People the citations are about
              */
             people: number;
+            /** @description Where it was made, as of its date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
             repository: components["schemas"]["RepositoryRefOut"] | null;
             /** Title */
             title: string;
@@ -2410,6 +3047,39 @@ export interface components {
              */
             updated_at: string;
         };
+        /** TimelinePageOut */
+        TimelinePageOut: {
+            /**
+             * Focus Id
+             * @description The person the scope is taken from
+             */
+            focus_id: string | null;
+            /** Has More */
+            has_more: boolean;
+            /**
+             * Items
+             * @description Events with a principal in scope, by date; undated ones last
+             */
+            items: components["schemas"]["EventOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /** Total */
+            total: number;
+        };
+        /** TimelinePeopleOut */
+        TimelinePeopleOut: {
+            focus: components["schemas"]["PersonSummaryOut"] | null;
+            /**
+             * People
+             * @description Oldest generation first, then by birth year and name
+             */
+            people: components["schemas"]["LifespanOut"][];
+        };
+        /**
+         * TimelineScope
+         * @enum {string}
+         */
+        TimelineScope: "self" | "ancestors" | "descendants" | "everyone";
         /** TotalsOut */
         TotalsOut: {
             /** Events */
@@ -2617,6 +3287,11 @@ export interface components {
          */
         VitalIn: {
             date?: components["schemas"]["DateIn"] | null;
+            /**
+             * Place Id
+             * @description The place (GET /api/places)
+             */
+            place_id?: string | null;
             /** Place Text */
             place_text?: string | null;
         };
@@ -2628,6 +3303,7 @@ export interface components {
              * Format: uuid
              */
             event_id: string;
+            place: components["schemas"]["PlaceAtOut"] | null;
             /** Place Text */
             place_text: string | null;
         };
@@ -3682,7 +4358,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: event.not_found, family.child_not_found, family.not_found, person.not_found, person_name.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: event.not_found, family.child_not_found, family.not_found, person.not_found, person_name.not_found, place.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3691,7 +4367,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "event.not_found" | "family.child_not_found" | "family.not_found" | "person.not_found" | "person_name.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            code: "event.not_found" | "family.child_not_found" | "family.not_found" | "person.not_found" | "person_name.not_found" | "place.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -4546,7 +5222,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.not_found, person.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: family.not_found, person.not_found, place.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4555,7 +5231,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.not_found" | "person.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            code: "family.not_found" | "person.not_found" | "place.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -4961,7 +5637,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: event.not_found, family.not_found, person.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: event.not_found, family.not_found, person.not_found, place.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -4970,7 +5646,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "event.not_found" | "family.not_found" | "person.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            code: "event.not_found" | "family.not_found" | "person.not_found" | "place.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -7184,7 +7860,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The workspace does not exist or the user is not a member of it */
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7193,7 +7869,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "workspace_not_found";
+                            code: "place.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -7599,7 +8275,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: person.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: person.not_found, place.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7608,7 +8284,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "person.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            code: "person.not_found" | "place.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -7764,7 +8440,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.not_found, person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: family.not_found, person.not_found, place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -7773,7 +8449,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.not_found" | "person.not_found" | "workspace_not_found";
+                            code: "family.not_found" | "person.not_found" | "place.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -7810,6 +8486,898 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "family.duplicate_pair" | "family.full";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_places_api_places_get: {
+        parameters: {
+            query?: {
+                /** @description Words found in any of a place's names, of any time, any case, accents and script */
+                q?: string | null;
+                type?: components["schemas"]["PlaceType"] | null;
+                /** @description name (today's); people: most people with an event here (or inside) first */
+                sort?: components["schemas"]["PlaceSort"];
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePageOut"];
+                };
+            };
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    create_place_api_places_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_place_api_places__place_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    delete_place_api_places__place_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceDeletedOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.in_use */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.in_use";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_place_api_places__place_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    merge_place_api_places__place_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceMergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceMergedOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -8777,7 +10345,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: repository.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: place.not_found, repository.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -8786,7 +10354,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "repository.not_found" | "workspace_not_found";
+                            code: "place.not_found" | "repository.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -9215,7 +10783,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: place.not_found, repository.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -9224,7 +10792,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            code: "place.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -9261,6 +10829,270 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    timeline_api_timeline_get: {
+        parameters: {
+            query?: {
+                /** @description self: the person; ancestors: the person and their ancestors; descendants: the person and their descendants; everyone: the whole archive. The person defaults to your home person (else the last edited) */
+                person_id?: string | null;
+                scope?: components["schemas"]["TimelineScope"];
+                /** @description Only these event types */
+                types?: components["schemas"]["EventType"][];
+                /** @description Only events at this place or a place inside it (any time) */
+                place_id?: string | null;
+                /** @description Dated events that can fall in or after this year */
+                from_year?: number | null;
+                /** @description Dated events that can fall in or before this year */
+                to_year?: number | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinePageOut"];
+                };
+            };
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found, place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    timeline_people_api_timeline_people_get: {
+        parameters: {
+            query?: {
+                /** @description self: the person; ancestors: the person and their ancestors; descendants: the person and their descendants; everyone: the whole archive. The person defaults to your home person (else the last edited) */
+                person_id?: string | null;
+                scope?: components["schemas"]["TimelineScope"];
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelinePeopleOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

@@ -17,6 +17,7 @@ from inator_backend_kit import (
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
+from app.contracts.place_refs import PlaceAtOut
 from app.contracts.sources import PROOF_RULE, CitationList, CitationOut, ProofState
 
 
@@ -81,6 +82,8 @@ class ParticipantIn(StrictRequestModel):
         return self
 
 
+PLACE_TEXT_RULE = "The place as the record wrote it: Сорочинцы Миргородскаго уезда"
+
 Participants = Annotated[list[ParticipantIn], bounded_collection(min_length=1, max_length=50)]
 
 
@@ -100,7 +103,8 @@ class EventCreate(StrictRequestModel):
     type: EventType
     custom_type: CustomType = None
     date: DateIn | None = None
-    place_text: Text500 = None
+    place_id: UUID | None = Field(default=None, description="The place (GET /api/places)")
+    place_text: Text500 = Field(default=None, description=PLACE_TEXT_RULE)
     description: Text500 = Field(default=None, description="Fitter, Red Army, …")
     note: OptionalNote = None
     participants: Participants
@@ -120,7 +124,8 @@ class EventPatch(StrictRequestModel):
     type: EventType | None = None
     custom_type: CustomType = None
     date: DateIn | None = None
-    place_text: Text500 = None
+    place_id: UUID | None = Field(default=None, description="The place; null clears it")
+    place_text: Text500 = Field(default=None, description=PLACE_TEXT_RULE)
     description: Text500 = None
     note: OptionalNote = None
     participants: Participants | None = None
@@ -167,7 +172,8 @@ class EventOut(StrictResponseModel):
     custom_type: str | None
     label: str = Field(description="Birth, Military service, or the custom type")
     date: DateOut | None
-    place_text: str | None
+    place: PlaceAtOut | None = Field(description="The place as of the event's date and today")
+    place_text: str | None = Field(description=PLACE_TEXT_RULE)
     description: str | None
     note: str | None
     participants: list[ParticipantOut]

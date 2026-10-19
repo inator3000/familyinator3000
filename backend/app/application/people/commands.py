@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
 from app.application.errors import name_not_found
+from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
 from app.contracts.people import PersonCreate, PersonDeletedOut, PersonOut, PersonPatch, VitalIn
 from app.ports.persistence import UnitOfWorkFactory
@@ -23,7 +24,12 @@ async def insert_event(
     person_id: UUID,
     preferred: bool,
 ) -> Event:
-    event = Event(workspace_id=workspace_id, type=event_type, place_text=vital.place_text)
+    event = Event(
+        workspace_id=workspace_id,
+        type=event_type,
+        place_id=vital.place_id,
+        place_text=vital.place_text,
+    )
     store.write_date(event, vital.date.value() if vital.date else None)
     db.add(event)
     await db.flush()
@@ -57,6 +63,9 @@ async def insert_person(db: AsyncSession, workspace_id: UUID, payload: PersonCre
         db.add(name)
     for event_type, vital in (("birth", payload.birth), ("death", payload.death)):
         if vital is not None:
+            await place_writes.check_place(
+                db, workspace_id, vital.place_id, f"{event_type}.place_id"
+            )
             await insert_event(
                 db,
                 workspace_id,

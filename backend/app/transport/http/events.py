@@ -23,6 +23,7 @@ _PARTICIPANT_ERRORS = (
     errors.DUPLICATE_PARTICIPANT,
     errors.SOURCE_NOT_FOUND,
     errors.REPOSITORY_NOT_FOUND,
+    errors.PLACE_NOT_FOUND,
 )
 
 

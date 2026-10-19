@@ -144,7 +144,7 @@ async def list_sources(
     "/sources",
     response_model=SourceOut,
     status_code=201,
-    responses=_errors(errors.REPOSITORY_NOT_FOUND),
+    responses=_errors(errors.REPOSITORY_NOT_FOUND, errors.PLACE_NOT_FOUND),
 )
 async def create_source(
     payload: SourceCreate,
@@ -172,7 +172,7 @@ async def get_source(
 @router.patch(
     "/sources/{source_id}",
     response_model=SourceOut,
-    responses=_errors(errors.SOURCE_NOT_FOUND, errors.REPOSITORY_NOT_FOUND),
+    responses=_errors(errors.SOURCE_NOT_FOUND, errors.REPOSITORY_NOT_FOUND, errors.PLACE_NOT_FOUND),
 )
 async def update_source(
     source_id: UUID,
@@ -229,6 +229,7 @@ async def delete_source(
     responses=_errors(
         errors.SOURCE_NOT_FOUND,
         errors.REPOSITORY_NOT_FOUND,
+        errors.PLACE_NOT_FOUND,
         errors.EVENT_NOT_FOUND,
         errors.PERSON_NAME_NOT_FOUND,
         errors.FAMILY_NOT_FOUND,

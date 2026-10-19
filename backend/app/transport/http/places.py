@@ -1,0 +1,141 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from inator_backend_kit.context import OperationContext
+from inator_backend_kit.dependency_error_responses import cursor_error_responses
+from inator_backend_kit.http_error_responses import application_error_responses
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application import errors
+from app.application.places import commands, queries
+from app.contracts.place_refs import PlaceType
+from app.contracts.places import (
+    PlaceCreate,
+    PlaceDeletedOut,
+    PlaceMergedOut,
+    PlaceMergeIn,
+    PlaceOut,
+    PlacePageOut,
+    PlacePatch,
+    PlaceSort,
+)
+from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
+from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+
+router = APIRouter(tags=["places"])
+
+
+def _errors(*codes: str) -> dict:
+    return application_error_responses(APPLICATION_ERROR_CATALOG, *codes)
+
+
+@router.get("/places", response_model=PlacePageOut, responses=cursor_error_responses())
+async def list_places(
+    q: str | None = Query(
+        default=None,
+        max_length=200,
+        description="Words found in any of a place's names, of any time, any case, accents "
+        "and script",
+    ),
+    type: PlaceType | None = None,
+    sort: PlaceSort = Query(
+        default=PlaceSort.NAME,
+        description="name (today's); people: most people with an event here (or inside) first",
+    ),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None, max_length=2048),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.list_places(
+        q=q, type=type, sort=sort, limit=limit, cursor=cursor, workspace=workspace, db=db
+    )
+
+
+@router.post(
+    "/places",
+    response_model=PlaceOut,
+    status_code=201,
+    responses=_errors(errors.PLACE_NOT_FOUND, errors.PLACE_CYCLE),
+)
+async def create_place(
+    payload: PlaceCreate,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await commands.create_place(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.get(
+    "/places/{place_id}", response_model=PlaceOut, responses=_errors(errors.PLACE_NOT_FOUND)
+)
+async def get_place(
+    place_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.get_place(place_id=place_id, workspace=workspace, db=db)
+
+
+@router.patch(
+    "/places/{place_id}",
+    response_model=PlaceOut,
+    responses=_errors(errors.PLACE_NOT_FOUND, errors.PLACE_CYCLE),
+)
+async def update_place(
+    place_id: UUID,
+    payload: PlacePatch,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await commands.update_place(
+        place_id=place_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+    )
+
+
+@router.delete(
+    "/places/{place_id}",
+    response_model=PlaceDeletedOut,
+    responses=_errors(errors.PLACE_NOT_FOUND, errors.PLACE_IN_USE),
+)
+async def delete_place(
+    place_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """A place in use (events, sources, places inside it) is 409; merge it instead."""
+
+    return await commands.delete_place(
+        place_id=place_id, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.post(
+    "/places/{place_id}/merge",
+    response_model=PlaceMergedOut,
+    responses=_errors(errors.PLACE_NOT_FOUND, errors.PLACE_MERGE_SELF, errors.PLACE_CYCLE),
+)
+async def merge_place(
+    place_id: UUID,
+    payload: PlaceMergeIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Moves the place's names, jurisdictions, places inside it, events and
+    sources to ``into``, then deletes it; answers with ``into``."""
+
+    return await commands.merge_places(
+        place_id=place_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+    )

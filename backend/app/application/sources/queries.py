@@ -20,7 +20,8 @@ from app.application.archive.citations import (
     source_summary,
     target_kind,
 )
-from app.application.archive.summaries import name_display
+from app.application.archive.places import load_places
+from app.application.archive.summaries import name_display, today_utc
 from app.application.sources import writes
 from app.contracts.sources import (
     CitationOut,
@@ -247,13 +248,14 @@ async def list_sources(
         last = page[-1]
         next_cursor = codec.encode(*_sort_key(sort, last[1], citations[last[1].id]), query=query)
     graph = (await store.load_graph(db, workspace_id)).graph
+    places = await load_places(db, workspace_id, today_utc())
     people = await citation_people(
         db, workspace_id, (c for _k, s, _r in page for c in citations[s.id]), graph
     )
     items = []
     for _key, source, repository in page:
         about = {pid for c in citations[source.id] for pid in people.get(c.id, [])}
-        items.append(source_summary(source, repository, citations[source.id], len(about)))
+        items.append(source_summary(source, repository, citations[source.id], len(about), places))
     return SourcePageOut.model_validate(
         {"items": items, "next_cursor": next_cursor, "has_more": has_more, "total": total}
     )
@@ -335,7 +337,9 @@ async def source_page(db: AsyncSession, workspace_id: UUID, source_id: UUID) -> 
         )
     )
     return {
-        **source_summary(source, repository, [r.citation for r in cited.rows], len(groups)),
+        **source_summary(
+            source, repository, [r.citation for r in cited.rows], len(groups), view.snap.places
+        ),
         "place_text": source.place_text,
         "url": source.url,
         "note": source.note,

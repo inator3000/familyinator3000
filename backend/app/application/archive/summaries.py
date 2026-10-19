@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
 from app.application.archive.citations import CitedTargets, load_cited
+from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
 from app.domain import names as name_rules
 from app.domain import people as people_rules
@@ -43,6 +44,7 @@ class Snapshot:
     today: date
     family_events: dict[UUID, list[Event]] = field(default_factory=dict)
     cited: CitedTargets = field(default_factory=CitedTargets)
+    places: PlaceIndex = field(default_factory=lambda: PlaceIndex({}, {}, {}, today_utc()))
     _cache: dict[UUID, dict] = field(default_factory=dict)
     _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
 
@@ -210,8 +212,8 @@ class Snapshot:
             "sex": person.sex,
             "living": vitals.living,
             "lifespan": vitals.lifespan,
-            "birth": _vital(vitals.birth),
-            "death": _vital(vitals.death),
+            "birth": self._vital(vitals.birth),
+            "death": self._vital(vitals.death),
             "approx": vitals.approx,
             "conflict": bool(vitals.conflicts),
             "conflicts": vitals.conflicts,
@@ -224,12 +226,16 @@ class Snapshot:
         self._cache[person_id] = summary
         return summary
 
-
-def _vital(fact: EventFact | None) -> dict | None:
-    if fact is None:
-        return None
-    event: Event = fact.ref  # type: ignore[assignment]
-    return {"event_id": event.id, "date": date_out(fact.date), "place_text": event.place_text}
+    def _vital(self, fact: EventFact | None) -> dict | None:
+        if fact is None:
+            return None
+        event: Event = fact.ref  # type: ignore[assignment]
+        return {
+            "event_id": event.id,
+            "date": date_out(fact.date),
+            "place": self.places.of(event),
+            "place_text": event.place_text,
+        }
 
 
 def name_script(name: PersonName) -> str:
@@ -324,12 +330,14 @@ async def snapshot(
     for item in participations:
         if item.participant.family_id is not None:
             family_events[item.participant.family_id].append(item.event)
+    today = today or today_utc()
     return Snapshot(
         rows,
         people,
         names,
         facts_from(participations),
-        today or today_utc(),
+        today,
         family_events=family_events,
         cited=await load_cited(db, workspace_id),
+        places=await load_places(db, workspace_id, today),
     )

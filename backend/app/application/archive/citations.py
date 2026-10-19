@@ -14,6 +14,7 @@ from uuid import UUID
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.archive.places import PlaceIndex
 from app.application.archive.presenters import date_out
 from app.application.archive.store import event_date
 from db.models import Citation, Repository, Source
@@ -219,12 +220,17 @@ async def load_citations(
 
 
 def source_summary(
-    source: Source, repository: Repository | None, citations: list[Citation], people: int
+    source: Source,
+    repository: Repository | None,
+    citations: list[Citation],
+    people: int,
+    places: PlaceIndex,
 ) -> dict:
     return {
         **source_ref(source, repository),
         "author": source.author,
         "date": date_out(event_date(source)),  # type: ignore[arg-type]
+        "place": places.of(source),
         "citations": len(citations),
         "people": people,
         "last_cited_at": max((citation.created_at for citation in citations), default=None),

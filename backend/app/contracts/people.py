@@ -19,6 +19,7 @@ from pydantic import BeforeValidator, Field, field_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import PersonEventOut
+from app.contracts.place_refs import PlaceAtOut, PlaceRefOut
 from app.contracts.sources import (
     CitationList,
     CitationOut,
@@ -156,6 +157,7 @@ class VitalIn(StrictRequestModel):
     """A birth or death recorded with the person, as their preferred event."""
 
     date: DateIn | None = None
+    place_id: UUID | None = Field(default=None, description="The place (GET /api/places)")
     place_text: PlaceText = None
 
 
@@ -222,6 +224,7 @@ class OtherNameOut(StrictResponseModel):
 class VitalOut(StrictResponseModel):
     event_id: UUID
     date: DateOut | None
+    place: PlaceAtOut | None
     place_text: str | None
 
 
@@ -293,6 +296,7 @@ class FamilyChildOut(StrictResponseModel):
 class FamilyDateOut(StrictResponseModel):
     event_id: UUID
     date: DateOut | None
+    place: PlaceAtOut | None
     place_text: str | None
 
 
@@ -393,6 +397,10 @@ class PersonOut(PersonSummaryOut):
         description="Own events and those of the person's families, by date"
     )
     relatives: RelativesOut
+    places: list[PlaceRefOut] = Field(
+        description="The places of the person's own events, each once, in order of the first "
+        "(Velyki Sorochyntsi → Lubny → Poltava)"
+    )
     citations: list[CitationOut] = Field(description="Cited for the person in general")
     sources: list[PersonSourceOut] = Field(
         description="Every source cited for the person's own facts (the person, names, events "

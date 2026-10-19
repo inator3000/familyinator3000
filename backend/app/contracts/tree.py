@@ -10,6 +10,7 @@ from inator_backend_kit import StrictRequestModel, StrictResponseModel
 from pydantic import Field
 
 from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut
+from app.contracts.place_refs import PlaceAtOut
 
 
 class TreePersonOut(PersonSummaryOut):
@@ -100,6 +101,7 @@ class OnThisDayOut(StrictResponseModel):
     )
     event_id: UUID
     date: str
+    place: PlaceAtOut | None
     place_text: str | None
     years: int
     people: list[PersonSummaryOut]

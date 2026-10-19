@@ -33,6 +33,10 @@ PRINCIPAL_KIND = "event.principal_kind"
 DUPLICATE_PARTICIPANT = "event.duplicate_participant"
 NOT_A_PRINCIPAL = "event.not_a_principal"
 CUSTOM_TYPE = "event.custom_type"
+PLACE_NOT_FOUND = "place.not_found"
+PLACE_IN_USE = "place.in_use"
+PLACE_CYCLE = "place.cycle"
+PLACE_MERGE_SELF = "place.merge_self"
 
 NOT_FOUND_ERRORS = (
     PERSON_NOT_FOUND,
@@ -43,8 +47,9 @@ NOT_FOUND_ERRORS = (
     REPOSITORY_NOT_FOUND,
     SOURCE_NOT_FOUND,
     CITATION_NOT_FOUND,
+    PLACE_NOT_FOUND,
 )
-CONFLICT_ERRORS = (DUPLICATE_PAIR, FAMILY_FULL, SOURCE_CITED)
+CONFLICT_ERRORS = (DUPLICATE_PAIR, FAMILY_FULL, SOURCE_CITED, PLACE_IN_USE)
 # Answered 422 like a schema error: the request cannot be saved as sent.
 INPUT_ERRORS = (
     NAME_NOT_FOUND,
@@ -62,6 +67,8 @@ INPUT_ERRORS = (
     DUPLICATE_PARTICIPANT,
     NOT_A_PRINCIPAL,
     CUSTOM_TYPE,
+    PLACE_CYCLE,
+    PLACE_MERGE_SELF,
 )
 
 
@@ -219,3 +226,25 @@ def custom_type(*, required: bool) -> InvalidInputError:
         else "Only a custom event has a custom_type"
     )
     return InvalidInputError(CUSTOM_TYPE, message, params={"path": "custom_type"})
+
+
+def place_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(PLACE_NOT_FOUND, "Place not found", params=_path(path))
+
+
+def place_in_use(*, events: int, sources: int, children: int) -> ConflictError:
+    return ConflictError(
+        PLACE_IN_USE,
+        "Events, sources or other places use this place; merge it into another instead",
+        params={"events": str(events), "sources": str(sources), "children": str(children)},
+    )
+
+
+def place_cycle(path: str) -> InvalidInputError:
+    return InvalidInputError(PLACE_CYCLE, "A place cannot lie inside itself", params={"path": path})
+
+
+def place_merge_self() -> InvalidInputError:
+    return InvalidInputError(
+        PLACE_MERGE_SELF, "A place cannot be merged into itself", params={"path": "into"}
+    )

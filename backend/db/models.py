@@ -20,6 +20,7 @@ from sqlalchemy import (
     CheckConstraint,
     Date,
     DateTime,
+    Double,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -36,6 +37,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.domain.dates import CALENDARS, QUALIFIERS
 from app.domain.graph import CHILD_RELATIONS, FAMILY_KINDS
 from app.domain.people import EVENT_TYPES
+from app.domain.places import PLACE_TYPES
 from db.base import Base
 
 
@@ -267,17 +269,133 @@ class FamilyChild(WorkspaceOwnedMixin, Base):
     relation2: Mapped[str] = mapped_column(String(16), default="birth", server_default="birth")
 
 
+def _place_key(table: str, column: str = "place_id", *, cascade: bool = False):
+    """A place of the same workspace."""
+
+    return ForeignKeyConstraint(
+        [column, "workspace_id"],
+        ["places.id", "places.workspace_id"],
+        name=f"fk_{table}_{column.removesuffix('_id')}_workspace",
+        ondelete="CASCADE" if cascade else None,
+    )
+
+
+def _date_columns_checks(table: str) -> tuple:
+    return (
+        CheckConstraint(
+            "date_qualifier IS NULL OR " + _one_of("date_qualifier", QUALIFIERS),
+            name=f"ck_{table}_date_qualifier",
+        ),
+        CheckConstraint(
+            "(date_qualifier IS NULL) = (date_calendar IS NULL)", name=f"ck_{table}_date_calendar"
+        ),
+        CheckConstraint(
+            "date_calendar IS NULL OR " + _one_of("date_calendar", CALENDARS),
+            name=f"ck_{table}_date_calendar_value",
+        ),
+        CheckConstraint(
+            "date_earliest IS NULL OR date_latest IS NULL OR date_earliest <= date_latest",
+            name=f"ck_{table}_date_bounds",
+        ),
+    )
+
+
+class _DateColumns:
+    """A genealogical date stored like an event's (``app.domain.dates``)."""
+
+    date_qualifier: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_calendar: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_start_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_start_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_start_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_phrase: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    date_earliest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_latest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_sort_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class Place(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """A place (GEDCOM PLAC, Gramps' place): a settlement, a region, a church.
+    Its names and the places it lies in change over time
+    (``place_names``, ``place_parents``)."""
+
+    __tablename__ = "places"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_places_id_workspace"),
+        CheckConstraint(_one_of("type", PLACE_TYPES), name="ck_places_type"),
+        CheckConstraint(
+            "(latitude IS NULL) = (longitude IS NULL)", name="ck_places_coordinates_pair"
+        ),
+        CheckConstraint(
+            "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)", name="ck_places_latitude"
+        ),
+        CheckConstraint(
+            "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)",
+            name="ck_places_longitude",
+        ),
+    )
+
+    type: Mapped[str] = mapped_column(String(16), default="settlement", server_default="settlement")
+    latitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class PlaceName(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A name of a place over a range of days (the date columns; none: always)."""
+
+    __tablename__ = "place_names"
+    __table_args__ = (
+        _place_key("place_names", cascade=True),
+        CheckConstraint("position >= 0", name="ck_place_names_position"),
+        *_date_columns_checks("place_names"),
+        Index("ix_place_names_workspace_place", "workspace_id", "place_id", "position"),
+    )
+
+    place_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    position: Mapped[int] = mapped_column(Integer)
+    name: Mapped[str] = mapped_column(String(500))
+    lang: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class PlaceParent(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A place lying in another over a range of days (the date columns)."""
+
+    __tablename__ = "place_parents"
+    __table_args__ = (
+        _place_key("place_parents", cascade=True),
+        _place_key("place_parents", "parent_id", cascade=True),
+        CheckConstraint("place_id <> parent_id", name="ck_place_parents_not_self"),
+        CheckConstraint("position >= 0", name="ck_place_parents_position"),
+        *_date_columns_checks("place_parents"),
+        Index("ix_place_parents_workspace_place", "workspace_id", "place_id", "position"),
+        Index("ix_place_parents_workspace_parent", "workspace_id", "parent_id"),
+    )
+
+    place_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    parent_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    position: Mapped[int] = mapped_column(Integer)
+
+
 class Event(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
     """Something that happened to people or a family, with a genealogical date.
 
     The date is stored as its parts plus the derived proleptic-Gregorian
     bounds and sort key (``app.domain.dates``), so timelines and "on this day"
     query columns. No date at all: every ``date_*`` column is NULL.
+    ``place_id`` is the place; ``place_text`` the place as the record wrote it.
     """
 
     __tablename__ = "events"
     __table_args__ = (
         UniqueConstraint("id", "workspace_id", name="uq_events_id_workspace"),
+        _place_key("events"),
+        Index("ix_events_workspace_place", "workspace_id", "place_id"),
         CheckConstraint(_one_of("type", EVENT_TYPES), name="ck_events_type"),
         CheckConstraint(
             "(type = 'custom') = (custom_type IS NOT NULL)", name="ck_events_custom_type"
@@ -315,6 +433,7 @@ class Event(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, B
     date_earliest: Mapped[date | None] = mapped_column(Date, nullable=True)
     date_latest: Mapped[date | None] = mapped_column(Date, nullable=True)
     date_sort_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    place_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     place_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
     description: Mapped[str | None] = mapped_column(String(500), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -380,26 +499,6 @@ SOURCE_KINDS = (
 CITATION_QUALITIES = ("primary", "secondary", "questionable", "unreliable")
 
 
-def _date_columns_checks(table: str) -> tuple:
-    return (
-        CheckConstraint(
-            "date_qualifier IS NULL OR " + _one_of("date_qualifier", QUALIFIERS),
-            name=f"ck_{table}_date_qualifier",
-        ),
-        CheckConstraint(
-            "(date_qualifier IS NULL) = (date_calendar IS NULL)", name=f"ck_{table}_date_calendar"
-        ),
-        CheckConstraint(
-            "date_calendar IS NULL OR " + _one_of("date_calendar", CALENDARS),
-            name=f"ck_{table}_date_calendar_value",
-        ),
-        CheckConstraint(
-            "date_earliest IS NULL OR date_latest IS NULL OR date_earliest <= date_latest",
-            name=f"ck_{table}_date_bounds",
-        ),
-    )
-
-
 class Repository(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
     """Where sources are kept (GEDCOM REPO): an archive, a library, a family box."""
 
@@ -429,10 +528,12 @@ class Source(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, 
             ["repositories.id", "repositories.workspace_id"],
             name="fk_sources_repository_workspace",
         ),
+        _place_key("sources"),
         CheckConstraint(_one_of("kind", SOURCE_KINDS), name="ck_sources_kind"),
         CheckConstraint("number >= 1", name="ck_sources_number"),
         *_date_columns_checks("sources"),
         Index("ix_sources_workspace_repository", "workspace_id", "repository_id"),
+        Index("ix_sources_workspace_place", "workspace_id", "place_id"),
     )
 
     number: Mapped[int] = mapped_column(Integer)
@@ -453,6 +554,7 @@ class Source(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, 
     date_earliest: Mapped[date | None] = mapped_column(Date, nullable=True)
     date_latest: Mapped[date | None] = mapped_column(Date, nullable=True)
     date_sort_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    place_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
     place_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
     url: Mapped[str | None] = mapped_column(String(2000), nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)

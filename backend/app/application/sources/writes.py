@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store
+from app.application.places import writes as place_writes
 from app.contracts.sources import (
     CitationCreate,
     CitationItemIn,
@@ -132,6 +133,9 @@ async def apply_source(
                 db, workspace_id, payload.repository_id, _join(path, "repository_id")
             )
         source.repository_id = payload.repository_id
+    if "place_id" in fields:
+        await place_writes.check_place(db, workspace_id, payload.place_id, _join(path, "place_id"))
+        source.place_id = payload.place_id
     if "date" in fields:
         store.write_date(source, payload.date.value() if payload.date else None)  # type: ignore[arg-type]
 
