@@ -292,7 +292,7 @@ describe('Timeline', () => {
     expect(first.querySelector('a[href="/people/P-MYKOLA"]')).not.toBeNull()
     const placeLink = first.querySelector<HTMLAnchorElement>('a[href="/places/PL-VS"]')!
     expect(placeLink.textContent).toBe('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia')
-    expect(first.textContent).toContain('now: Velyki Sorochyntsi, Myrhorod raion, Poltava oblast')
+    expect(first.textContent).toContain('now: … Myrhorod raion, Poltava oblast')
     expect(
       first.querySelector('[aria-label="Conflicting records"], .fam-mark--conflicting'),
     ).not.toBeNull()

@@ -1,12 +1,12 @@
 import { flushPromises } from '@vue/test-utils'
 import type { PlaceAt, PlaceSummary } from '../../src/api/contracts'
 
-export const SOROCHYNTSI_ID = '01a1566f-0000-7000-8000-0000000000f1'
+const SOROCHYNTSI_ID = '01a1566f-0000-7000-8000-0000000000f1'
 export const LUBNY_ID = '01a1566f-0000-7000-8000-0000000000f2'
 export const POLTAVA_OBLAST_ID = '01a1566f-0000-7000-8000-0000000000f3'
 export const NEW_PLACE_ID = '01a1566f-0000-7000-8000-0000000000f9'
 
-export function placeSummary(fields: Partial<PlaceSummary> & { id: string; name: string }) {
+function placeSummary(fields: Partial<PlaceSummary> & { id: string; name: string }) {
   return {
     type: 'settlement',
     full_name: fields.name,

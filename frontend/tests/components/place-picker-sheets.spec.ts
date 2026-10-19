@@ -247,7 +247,7 @@ describe('places on the person page', () => {
     ])
     expect(lines[0]!.querySelector('a')!.getAttribute('href')).toBe(`/places/${SOROCHYNTSI.id}`)
     expect(lines.map((line) => line.querySelector('.fam-place-lines__now')?.textContent)).toEqual([
-      'now: Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
+      'now: … Myrhorod raion, Poltava oblast',
       undefined,
     ])
   })
