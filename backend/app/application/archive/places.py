@@ -77,6 +77,7 @@ class PlaceIndex:
             "id": place_id,
             "type": self.rows[place_id].type,
             "name": self.name(place_id, day),
+            "name_today": self.name(place_id),
             "name_then": self.full_name(place_id, day),
             "name_now": self.full_name(place_id),
         }

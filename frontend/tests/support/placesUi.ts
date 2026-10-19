@@ -140,6 +140,7 @@ export function sorochyntsi(overrides: Partial<PlaceRecord> = {}): PlaceRecord {
               id: SOROCHYNTSI,
               type: 'settlement',
               name: 'Velyki Sorochyntsi',
+              name_today: 'Velyki Sorochyntsi',
               name_then: 'Velyki Sorochyntsi, Myrhorod raion, Poltava gubernia',
               name_now: 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
             },

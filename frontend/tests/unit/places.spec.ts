@@ -3,7 +3,14 @@ import type { PlaceAt } from '../../src/api/contracts'
 import { placeLines } from '../../src/lib/places'
 
 function at(name_then: string, name_now: string): PlaceAt {
-  return { id: 'p1', type: 'settlement', name: name_then.split(', ')[0], name_then, name_now }
+  return {
+    id: 'p1',
+    type: 'settlement',
+    name: name_then.split(', ')[0] ?? name_then,
+    name_today: name_now.split(', ')[0] ?? name_now,
+    name_then,
+    name_now,
+  }
 }
 
 describe('placeLines', () => {

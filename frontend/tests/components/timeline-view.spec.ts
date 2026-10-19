@@ -269,6 +269,7 @@ describe('Timeline', () => {
             id: 'PL-VS',
             type: 'settlement',
             name: 'Velyki Sorochyntsi',
+            name_today: 'Velyki Sorochyntsi',
             name_then: 'Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
             name_now: 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
           },

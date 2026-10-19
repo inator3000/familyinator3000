@@ -73,19 +73,9 @@ export function placeWithin(place: Pick<PlaceRef, 'name' | 'full_name'>): string
   return full.startsWith(`${name}, `) ? full.slice(name.length + 2) : full
 }
 
-/**
- * A record's place as a picker holds it: by its names today. `PlaceAtOut` has no own name of
- * today, so it is read from the full name when the place was renamed since the record.
- */
+/** A record's place as a picker holds it: by its names today. */
 export function placeRefOf(at: PlaceAt): PlaceRef {
-  const now = at.name_now
-  const kept = now === at.name || now.startsWith(`${at.name}, `)
-  return {
-    id: at.id,
-    type: at.type,
-    name: kept ? at.name : (now.split(', ')[0] ?? now),
-    full_name: now,
-  }
+  return { id: at.id, type: at.type, name: at.name_today, full_name: at.name_now }
 }
 
 /** The "then: …" line of a picked place: the record's own reading, when it differs from today's. */

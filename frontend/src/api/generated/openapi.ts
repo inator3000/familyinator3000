@@ -2095,7 +2095,7 @@ export interface components {
             id: string;
             /**
              * Name
-             * @description Its own name on the record's date: Velyki Sorochyntsi
+             * @description Its own name on the record's date: Sorochintsy
              */
             name: string;
             /**
@@ -2108,6 +2108,11 @@ export interface components {
              * @description With the places it lay in on the record's date (today's when the record has no date): Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
              */
             name_then: string;
+            /**
+             * Name Today
+             * @description Its own name today: Velyki Sorochyntsi
+             */
+            name_today: string;
             type: components["schemas"]["PlaceType"];
         };
         /** PlaceChildOut */

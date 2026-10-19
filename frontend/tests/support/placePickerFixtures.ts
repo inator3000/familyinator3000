@@ -41,6 +41,7 @@ export function sorochyntsiAt(fields: Partial<PlaceAt> = {}): PlaceAt {
     id: SOROCHYNTSI_ID,
     type: 'settlement',
     name: 'Velyki Sorochyntsi',
+    name_today: 'Velyki Sorochyntsi',
     name_then: 'Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
     name_now: 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
     ...fields,

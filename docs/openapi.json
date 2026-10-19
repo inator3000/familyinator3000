@@ -3915,7 +3915,7 @@
             "type": "string"
           },
           "name": {
-            "description": "Its own name on the record's date: Velyki Sorochyntsi",
+            "description": "Its own name on the record's date: Sorochintsy",
             "title": "Name",
             "type": "string"
           },
@@ -3929,6 +3929,11 @@
             "title": "Name Then",
             "type": "string"
           },
+          "name_today": {
+            "description": "Its own name today: Velyki Sorochyntsi",
+            "title": "Name Today",
+            "type": "string"
+          },
           "type": {
             "$ref": "#/components/schemas/PlaceType"
           }
@@ -3937,6 +3942,7 @@
           "id",
           "type",
           "name",
+          "name_today",
           "name_then",
           "name_now"
         ],

@@ -32,7 +32,8 @@ class PlaceAtOut(StrictResponseModel):
 
     id: UUID
     type: PlaceType
-    name: str = Field(description="Its own name on the record's date: Velyki Sorochyntsi")
+    name: str = Field(description="Its own name on the record's date: Sorochintsy")
+    name_today: str = Field(description="Its own name today: Velyki Sorochyntsi")
     name_then: str = Field(
         description="With the places it lay in on the record's date (today's when the record "
         "has no date): Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia. " + PLACE_NAMES_RULE

@@ -82,10 +82,12 @@ async def test_an_event_shows_its_place_then_and_now(api_database):
         return (await event_at(alice, mykola["id"], village, when))["place"]
 
     then = await at("14 MAY 1921")
-    assert then["name"] == "Velyki Sorochyntsi"
+    assert (then["name"], then["name_today"]) == ("Velyki Sorochyntsi", "Velyki Sorochyntsi")
     assert then["name_then"] == "Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia"
     assert then["name_now"] == "Velyki Sorochyntsi, Myrhorod raion, Poltava oblast"
-    assert (await at("1900"))["name_then"] == "Sorochintsy, Myrhorod uyezd, Poltava gubernia"
+    old = await at("1900")
+    assert old["name_then"] == "Sorochintsy, Myrhorod uyezd, Poltava gubernia"
+    assert (old["name"], old["name_today"]) == ("Sorochintsy", "Velyki Sorochyntsi")
     # 1923: both jurisdictions hold; the one that started then wins.
     assert (await at("1923"))["name_then"] == "Velyki Sorochyntsi, Myrhorod raion, Poltava gubernia"
     # 1930: the region has no name recorded: the last one before the gap.
