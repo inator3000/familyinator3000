@@ -215,7 +215,7 @@ async def list_sources(
             )
             .where(Source.workspace_id == workspace_id)
         )
-    ).tuples()
+    ).all()
     citations: dict[UUID, list[Citation]] = defaultdict(list)
     every = list(
         (await db.execute(select(Citation).where(Citation.workspace_id == workspace_id))).scalars()
