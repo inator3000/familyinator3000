@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
+from inator_backend_kit import AsyncSessionBundle, create_async_session_bundle
 from sqlalchemy import make_url
 from sqlalchemy.dialects.sqlite import DATETIME as SQLITE_DATETIME
+from sqlalchemy.ext.asyncio import AsyncEngine
+
+from db.base import Base
 
 
 def refuse_non_scratch_database(database_url: str) -> None:
@@ -21,6 +28,66 @@ def refuse_non_scratch_database(database_url: str) -> None:
             f"Refusing to run the tests on {url.database!r}: they drop every table. "
             "Use a scratch database with a 'test' word in its name, e.g. family_test"
         )
+
+
+@asynccontextmanager
+async def fresh_database() -> AsyncIterator[AsyncSessionBundle]:
+    """A test's own engine on DATABASE_URL, with an empty schema.
+
+    The kit's engine turns SQLite foreign keys on for every connection, so the
+    composite tenant keys are enforced as on PostgreSQL. With DATABASE_URL on
+    a scratch PostgreSQL database the same tests run against it.
+    """
+
+    bundle = create_async_session_bundle(os.environ["DATABASE_URL"])
+    try:
+        async with empty_schema(bundle.engine):
+            yield bundle
+    finally:
+        await bundle.dispose()
+
+
+@asynccontextmanager
+async def database_bundle(database_url: str) -> AsyncIterator[AsyncSessionBundle]:
+    """An empty schema on ``database_url`` that every route of the app uses
+    for the length of the block, through its database dependency."""
+
+    from app.main import app
+    from app.transport.dependencies import get_db
+
+    bundle = create_async_session_bundle(database_url)
+
+    async def _db():
+        async with bundle.session_factory() as session:
+            yield session
+
+    try:
+        async with empty_schema(bundle.engine):
+            app.dependency_overrides[get_db] = _db
+            try:
+                yield bundle
+            finally:
+                app.dependency_overrides.pop(get_db, None)
+    finally:
+        await bundle.dispose()
+
+
+@asynccontextmanager
+async def empty_schema(engine: AsyncEngine) -> AsyncIterator[None]:
+    """Familyinator's tables, empty, on ``engine`` for the length of the block."""
+
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.drop_all)
+        await connection.run_sync(Base.metadata.create_all)
+    try:
+        yield
+    finally:
+        # An in-memory SQLite database goes with its pool. Dropping its
+        # tables would also run SQLite's implicit DELETE and fire the
+        # ON DELETE actions of the rows still in them.
+        if engine.dialect.name != "sqlite":
+            async with engine.begin() as connection:
+                await connection.run_sync(Base.metadata.drop_all)
 
 
 def store_sqlite_timestamps_like_postgresql() -> None:

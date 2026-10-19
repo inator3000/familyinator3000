@@ -1,0 +1,171 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from inator_backend_kit.context import OperationContext
+from inator_backend_kit.dependency_error_responses import cursor_error_responses
+from inator_backend_kit.http_error_responses import application_error_responses
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application import errors
+from app.application.families import commands as family_commands
+from app.application.people import commands, queries
+from app.contracts.families import RelativeIn, RelativeOut
+from app.contracts.people import (
+    PersonCreate,
+    PersonDeletedOut,
+    PersonOut,
+    PersonPageOut,
+    PersonPatch,
+    PersonSort,
+    Sex,
+)
+from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
+from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+
+router = APIRouter(tags=["people"])
+
+GRAPH_ERRORS = (
+    errors.CYCLE,
+    errors.BIRTH_PARENTS,
+    errors.CHILD_IS_PARTNER,
+    errors.SAME_PARTNER,
+    errors.DUPLICATE_CHILD,
+)
+
+
+def _errors(*codes: str) -> dict:
+    return application_error_responses(APPLICATION_ERROR_CATALOG, *codes)
+
+
+@router.get("/people", response_model=PersonPageOut, responses=cursor_error_responses())
+async def list_people(
+    q: str | None = Query(
+        default=None,
+        max_length=200,
+        description=(
+            "Words found in one name (given, patronymic, surname, nickname), any case, "
+            "accents and script: 'Kovalenko' finds 'Коваленко'"
+        ),
+    ),
+    living: bool | None = None,
+    sex: Sex | None = None,
+    conflicts: bool | None = Query(default=None, description="Only people with conflicting claims"),
+    missing_parents: bool | None = Query(
+        default=None, description="Only people whose birth family lacks a parent"
+    ),
+    sort: PersonSort = Query(
+        default=PersonSort.NAME,
+        description="name: surname, then given name; birth: oldest first; updated: newest first",
+    ),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None, max_length=2048),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.list_people(
+        q=q,
+        living=living,
+        sex=sex,
+        conflicts=conflicts,
+        missing=missing_parents,
+        sort=sort,
+        limit=limit,
+        cursor=cursor,
+        workspace=workspace,
+        db=db,
+    )
+
+
+@router.post("/people", response_model=PersonOut, status_code=201)
+async def create_person(
+    payload: PersonCreate,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await commands.create_person(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.get(
+    "/people/{person_id}", response_model=PersonOut, responses=_errors(errors.PERSON_NOT_FOUND)
+)
+async def get_person(
+    person_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.get_person(person_id=person_id, workspace=workspace, db=db)
+
+
+@router.patch(
+    "/people/{person_id}",
+    response_model=PersonOut,
+    responses=_errors(errors.PERSON_NOT_FOUND, errors.NAME_NOT_FOUND),
+)
+async def update_person(
+    person_id: UUID,
+    payload: PersonPatch,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await commands.update_person(
+        person_id=person_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+    )
+
+
+@router.delete(
+    "/people/{person_id}",
+    response_model=PersonDeletedOut,
+    responses=_errors(errors.PERSON_NOT_FOUND),
+)
+async def delete_person(
+    person_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """The person's part in every event goes (events left without a
+    principal go too), and so do their child links and partner slots;
+    families left with nobody are deleted."""
+
+    return await commands.delete_person(
+        person_id=person_id, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.post(
+    "/people/{person_id}/relatives",
+    response_model=RelativeOut,
+    status_code=201,
+    responses=_errors(
+        errors.PERSON_NOT_FOUND,
+        errors.FAMILY_NOT_FOUND,
+        errors.FAMILY_FULL,
+        errors.DUPLICATE_PAIR,
+        errors.FAMILY_REQUIRED,
+        errors.NOT_A_PARTNER,
+        *GRAPH_ERRORS,
+    ),
+)
+async def add_relative(
+    person_id: UUID,
+    payload: RelativeIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """409 ``family.full`` when a parent is added to a birth family that has
+    two; 422 ``family.required`` when a child could go into several families."""
+
+    return await family_commands.add_relative(
+        person_id=person_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+    )

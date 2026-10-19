@@ -1,0 +1,196 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from inator_backend_kit.context import OperationContext
+from sqlalchemy import delete, or_, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application.archive import store, views
+from app.application.errors import name_not_found
+from app.contracts.people import PersonCreate, PersonDeletedOut, PersonOut, PersonPatch, VitalIn
+from app.ports.persistence import UnitOfWorkFactory
+from db.models import Event, EventParticipant, Family, FamilyChild, Person, PersonName, utc_now
+
+
+async def insert_event(
+    db: AsyncSession,
+    workspace_id: UUID,
+    *,
+    event_type: str,
+    vital: VitalIn,
+    person_id: UUID,
+    preferred: bool,
+) -> Event:
+    event = Event(workspace_id=workspace_id, type=event_type, place_text=vital.place_text)
+    store.write_date(event, vital.date.value() if vital.date else None)
+    db.add(event)
+    await db.flush()
+    db.add(
+        EventParticipant(
+            workspace_id=workspace_id,
+            event_id=event.id,
+            person_id=person_id,
+            role="principal",
+            position=0,
+            preferred=preferred,
+        )
+    )
+    return event
+
+
+async def insert_person(db: AsyncSession, workspace_id: UUID, payload: PersonCreate) -> Person:
+    """A new person with their names and the birth / death they came with."""
+
+    person = Person(
+        workspace_id=workspace_id,
+        sex=payload.sex.value,
+        living_override=payload.living_override,
+        biography=payload.biography,
+    )
+    db.add(person)
+    await db.flush()
+    for position, name_in in enumerate(payload.names):
+        name = PersonName(workspace_id=workspace_id, person_id=person.id, position=position)
+        store.set_name_fields(name, name_in.model_dump())
+        db.add(name)
+    for event_type, vital in (("birth", payload.birth), ("death", payload.death)):
+        if vital is not None:
+            await insert_event(
+                db,
+                workspace_id,
+                event_type=event_type,
+                vital=vital,
+                person_id=person.id,
+                preferred=True,
+            )
+    await db.flush()
+    return person
+
+
+async def create_person(
+    payload: PersonCreate,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PersonOut:
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        person = await insert_person(db, workspace_id, payload)
+        result = PersonOut.model_validate(await views.person_page(db, workspace_id, person.id))
+        await uow.commit()
+        return result
+
+
+async def update_person(
+    person_id: UUID,
+    payload: PersonPatch,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PersonOut:
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        person = await store.get_person(db, workspace_id, person_id)
+        patch = payload.model_dump(exclude_unset=True)
+        if payload.sex is not None:
+            person.sex = payload.sex.value
+        for field in ("living_override", "biography"):
+            if field in patch:
+                setattr(person, field, patch[field])
+        if payload.names is not None:
+            current = {
+                name.id: name
+                for name in (await store.load_names(db, workspace_id, {person_id})).get(
+                    person_id, []
+                )
+            }
+            kept: set[UUID] = set()
+            for index, name_in in enumerate(payload.names):
+                if name_in.id is not None and (name_in.id not in current or name_in.id in kept):
+                    raise name_not_found(f"names[{index}].id")
+                if name_in.id is not None:
+                    kept.add(name_in.id)
+            await db.execute(
+                delete(PersonName).where(
+                    PersonName.workspace_id == workspace_id,
+                    PersonName.person_id == person_id,
+                    PersonName.id.not_in(kept) if kept else PersonName.id.is_not(None),
+                ),
+                execution_options={"synchronize_session": False},
+            )
+            for position, name_in in enumerate(payload.names):
+                fields = name_in.model_dump(exclude={"id"})
+                if name_in.id is not None:
+                    name = current[name_in.id]
+                else:
+                    name = PersonName(workspace_id=workspace_id, person_id=person_id)
+                    db.add(name)
+                name.position = position
+                store.set_name_fields(name, fields)
+        # Any edit, even one that leaves the row as it was, is an edit.
+        person.updated_at = utc_now()
+        await db.flush()
+        result = PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
+        await uow.commit()
+        return result
+
+
+async def delete_person(
+    person_id: UUID,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PersonDeletedOut:
+    """The person goes with their part in every event (events left without a
+    principal go too), their child links and their partner slots; families
+    left with nobody go too."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        person = await store.get_person(db, workspace_id, person_id)
+        rows = await store.load_graph(db, workspace_id)
+        graph = rows.graph
+        families = {family.id for family in graph.partner_families(person_id)} | {
+            family.id for family in graph.child_families(person_id)
+        }
+        relatives = (
+            set(graph.partner_ids(person_id))
+            | set(graph.children_ids(person_id))
+            | graph.parent_ids(person_id)
+        )
+        await store.remove_participations(db, workspace_id, person_id=person_id)
+        await db.execute(
+            delete(FamilyChild).where(
+                FamilyChild.workspace_id == workspace_id, FamilyChild.child_id == person_id
+            ),
+            execution_options={"synchronize_session": False},
+        )
+        for family in (
+            await db.execute(
+                select(Family)
+                .where(
+                    Family.workspace_id == workspace_id,
+                    or_(Family.partner1_id == person_id, Family.partner2_id == person_id),
+                )
+                .execution_options(populate_existing=True)
+            )
+        ).scalars():
+            family.set_partners(
+                None if family.partner1_id == person_id else family.partner1_id,
+                None if family.partner2_id == person_id else family.partner2_id,
+            )
+        await db.flush()
+        await store.delete_empty_families(db, workspace_id, families)
+        await db.execute(
+            delete(Person).where(Person.workspace_id == workspace_id, Person.id == person.id),
+            execution_options={"synchronize_session": False},
+        )
+        db.expunge(person)
+        await store.touch_people(db, workspace_id, relatives - {person_id})
+        await store.touch_families(db, workspace_id, families)
+        await uow.commit()
+        return PersonDeletedOut(ok=True)

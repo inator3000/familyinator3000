@@ -1,0 +1,299 @@
+"""The tree window, the home person and the dashboard."""
+
+from __future__ import annotations
+
+from datetime import date
+from uuid import UUID
+
+from inator_backend_kit.context import OperationContext
+from sqlalchemy import delete, func, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application.archive import store
+from app.application.archive.summaries import snapshot
+from app.application.archive.views import FamilyDates
+from app.contracts.tree import DashboardOut, HomePersonIn, HomePersonOut, TreeOut
+from app.domain.graph import FamilyGraph
+from app.ports.persistence import UnitOfWorkFactory
+from db.models import Event, HomePerson, Person
+
+ON_THIS_DAY = 5
+RECENT = 5
+COVERAGE_GENERATIONS = 5
+
+
+async def _home_person_id(db: AsyncSession, workspace: OperationContext) -> UUID | None:
+    return (
+        await db.execute(
+            select(HomePerson.person_id).where(
+                HomePerson.workspace_id == workspace.workspace_id,
+                HomePerson.user_id == workspace.actor_id,
+            )
+        )
+    ).scalar_one_or_none()
+
+
+async def _default_focus(db: AsyncSession, workspace: OperationContext) -> UUID | None:
+    home = await _home_person_id(db, workspace)
+    if home is not None:
+        return home
+    return (
+        await db.execute(
+            select(Person.id)
+            .where(Person.workspace_id == workspace.workspace_id)
+            .order_by(Person.updated_at.desc(), Person.id.desc())
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+
+
+async def tree(
+    *, focus: UUID | None, up: int, down: int, workspace: OperationContext, db: AsyncSession
+) -> TreeOut:
+    workspace_id = workspace.workspace_id
+    if focus is None:
+        focus = await _default_focus(db, workspace)
+    else:
+        await store.get_person(db, workspace_id, focus)
+    empty = {
+        "focus_id": focus,
+        "up": up,
+        "down": down,
+        "people": [],
+        "families": [],
+        "missing_parents": [],
+        "more_up": [],
+        "more_down": [],
+    }
+    if focus is None:
+        return TreeOut.model_validate(empty)
+    rows = await store.load_graph(db, workspace_id)
+    graph = rows.graph
+    window = graph.window(focus, up, down)
+    snap = await snapshot(db, workspace_id, window.generation, rows=rows)
+    dates = FamilyDates(
+        await store.load_participations(
+            db, workspace_id, person_ids=(), family_ids=set(window.families), principal_only=True
+        )
+    )
+    in_window = window.generation
+    missing = []
+    for person_id in in_window:
+        family = graph.birth_family(person_id)
+        lacking = 2 - len(family.partners) if family is not None else 2
+        if lacking:
+            missing.append(
+                {
+                    "person_id": person_id,
+                    "family_id": family.id if family else None,
+                    "missing": lacking,
+                    "direct": person_id in window.direct,
+                }
+            )
+    return TreeOut.model_validate(
+        {
+            **empty,
+            "people": [
+                {**snap.summary(person_id), "generation": level}
+                for person_id, level in in_window.items()
+            ],
+            "families": [
+                {
+                    "id": family_id,
+                    "partner1_id": graph.families[family_id].partner1_id,
+                    "partner2_id": graph.families[family_id].partner2_id,
+                    "kind": rows.families[family_id].kind,
+                    "children": [
+                        {
+                            "person_id": link.child_id,
+                            "relation1": link.relation1,
+                            "relation2": link.relation2,
+                            "position": link.position,
+                        }
+                        for link in graph.families[family_id].children
+                        if link.child_id in in_window
+                    ],
+                    "marriage": dates.display(family_id, "marriage"),
+                    "divorce": dates.display(family_id, "divorce"),
+                    "ended": dates.ended(family_id),
+                }
+                for family_id in window.families
+            ],
+            "missing_parents": missing,
+            "more_up": [
+                {"person_id": pid, "hidden": count} for pid, count in window.more_up.items()
+            ],
+            "more_down": [
+                {"person_id": pid, "hidden": count} for pid, count in window.more_down.items()
+            ],
+        }
+    )
+
+
+# -- home person -----------------------------------------------------------------
+
+
+async def get_home_person(workspace: OperationContext, db: AsyncSession) -> HomePersonOut:
+    person_id = await _home_person_id(db, workspace)
+    if person_id is None:
+        return HomePersonOut(person=None)
+    snap = await snapshot(db, workspace.workspace_id, {person_id})
+    return HomePersonOut.model_validate({"person": snap.summary(person_id)})
+
+
+async def set_home_person(
+    payload: HomePersonIn,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> HomePersonOut:
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.check_people(db, workspace_id, [(payload.person_id, "person_id")])
+        row = await db.get(HomePerson, (workspace_id, workspace.actor_id))
+        if row is None:
+            db.add(
+                HomePerson(
+                    workspace_id=workspace_id,
+                    user_id=workspace.actor_id,
+                    person_id=payload.person_id,
+                )
+            )
+        else:
+            row.person_id = payload.person_id
+        await db.flush()
+        snap = await snapshot(db, workspace_id, {payload.person_id})
+        result = HomePersonOut.model_validate({"person": snap.summary(payload.person_id)})
+        await uow.commit()
+        return result
+
+
+async def clear_home_person(
+    workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
+) -> HomePersonOut:
+    async with uow_factory() as uow:
+        await db.execute(
+            delete(HomePerson).where(
+                HomePerson.workspace_id == workspace.workspace_id,
+                HomePerson.user_id == workspace.actor_id,
+            ),
+            execution_options={"synchronize_session": False},
+        )
+        await uow.commit()
+        return HomePersonOut(person=None)
+
+
+# -- dashboard -------------------------------------------------------------------
+
+
+def _years(then: date, today: date) -> int:
+    return today.year - then.year
+
+
+def coverage(graph: FamilyGraph, home: UUID) -> list[dict]:
+    """Known birth ancestors of ``home`` per generation, out of 2^n."""
+
+    found = []
+    level = {home}
+    for generation in range(1, COVERAGE_GENERATIONS + 1):
+        level = {parent for person in level for parent in graph.birth_parents(person)}
+        found.append({"generation": generation, "known": len(level), "of": 2**generation})
+    return found
+
+
+async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardOut:
+    workspace_id = workspace.workspace_id
+    snap = await snapshot(db, workspace_id)
+    graph = snap.graph
+    summaries = {person_id: snap.summary(person_id) for person_id in snap.people}
+    events = (
+        await db.execute(
+            select(func.count()).select_from(Event).where(Event.workspace_id == workspace_id)
+        )
+    ).scalar_one()
+    birth_years = [
+        birth.start.year
+        for birth in (snap.birth_date(person_id) for person_id in snap.people)
+        if birth is not None and birth.start is not None
+    ]
+
+    home_id = await _home_person_id(db, workspace)
+    home = None
+    if home_id is not None and home_id in summaries:
+        home = {
+            "person": summaries[home_id],
+            "parents": len(graph.parent_ids(home_id)),
+            "partners": len(graph.partner_ids(home_id)),
+            "children": len(graph.children_ids(home_id)),
+        }
+
+    today = snap.today
+    principals = await store.load_participations(db, workspace_id, principal_only=True)
+    on_this_day: dict[UUID, dict] = {}
+    for item in principals:
+        event = item.event
+        if event.type not in ("birth", "marriage") or event.date_qualifier != "exact":
+            continue
+        day = event.date_earliest
+        if (
+            day is None
+            or day != event.date_latest
+            or (day.month, day.day) != (today.month, today.day)
+        ):
+            continue
+        years = _years(day, today)
+        if years <= 0:
+            continue
+        entry = on_this_day.setdefault(
+            event.id,
+            {
+                "event_id": event.id,
+                "date": store.event_date(event).display,  # type: ignore[union-attr]
+                "place_text": event.place_text,
+                "years": years,
+                "people": [],
+                "kind": "anniversary",
+            },
+        )
+        if item.participant.family_id is not None:
+            if event.type != "marriage":
+                continue
+            family = graph.families.get(item.participant.family_id)
+            entry["people"] += [summaries[pid] for pid in family.partners] if family else []
+        elif event.type == "birth" and item.participant.person_id in summaries:
+            summary = summaries[item.participant.person_id]
+            entry["people"].append(summary)
+            entry["kind"] = "birthday" if summary["living"] else "birth"
+    days = [entry for entry in on_this_day.values() if entry["people"]]
+    days.sort(key=lambda entry: (-entry["years"], str(entry["event_id"])))
+
+    recent = sorted(summaries.values(), key=lambda s: (s["updated_at"], str(s["id"])), reverse=True)
+    return DashboardOut.model_validate(
+        {
+            "totals": {
+                "people": len(snap.people),
+                "families": len(graph.families),
+                "events": events,
+                "living": sum(1 for summary in summaries.values() if summary["living"]),
+                "generations": graph.generations(),
+                "first_birth_year": min(birth_years, default=None),
+                "last_birth_year": max(birth_years, default=None),
+            },
+            "home": home,
+            "on_this_day": days[:ON_THIS_DAY],
+            "recent": [
+                {"person": summary, "updated_at": summary["updated_at"]}
+                for summary in recent[:RECENT]
+            ],
+            "research": {
+                "without_parents": sum(1 for pid in snap.people if not graph.parent_ids(pid)),
+                "without_birth_date": sum(
+                    1
+                    for pid in snap.people
+                    if (birth := snap.birth_date(pid)) is None or birth.start is None
+                ),
+                "with_conflicts": sum(1 for summary in summaries.values() if summary["conflict"]),
+            },
+            "coverage": coverage(graph, home_id) if home is not None else [],
+        }
+    )

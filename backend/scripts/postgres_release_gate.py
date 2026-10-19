@@ -16,7 +16,7 @@ from scripts.entrypoint import _assert_head_schema
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
-HEAD_REVISION = "0001_initial_schema"
+HEAD_REVISION = "0002_people"
 RELEASE_GATE_PASSWORD = "release-gate"
 RELEASE_GATE_HOSTS = frozenset({"postgres", "localhost", "127.0.0.1", "::1"})
 DATABASE_POLICY = PostgresTemporaryDatabasePolicy(
@@ -32,6 +32,13 @@ REQUIRED_TABLES = frozenset(
         "workspace_memberships",
         "api_tokens",
         "browser_sessions",
+        "people",
+        "person_names",
+        "families",
+        "family_children",
+        "events",
+        "event_participants",
+        "home_people",
     }
 )
 

@@ -1,18 +1,41 @@
 from __future__ import annotations
 
+from collections.abc import Iterable
+from datetime import UTC, date, datetime
 from uuid import UUID
 
 from inator_backend_kit import (
+    UUIDv7ActorAuditMixin,
     UUIDv7ApiTokenMixin,
     UUIDv7AuthUserMixin,
     UUIDv7BrowserSessionMixin,
     UUIDv7InviteCodeMixin,
+    UUIDv7PrimaryKeyMixin,
     UUIDv7UserWorkspaceMixin,
     UUIDv7WorkspaceMembershipMixin,
+    WorkspaceOwnedMixin,
 )
-from sqlalchemy import CheckConstraint, ForeignKey, ForeignKeyConstraint, Index, Uuid
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    Date,
+    DateTime,
+    ForeignKey,
+    ForeignKeyConstraint,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    false,
+    func,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from app.domain.dates import CALENDARS, QUALIFIERS
+from app.domain.graph import CHILD_RELATIONS, FAMILY_KINDS
+from app.domain.people import EVENT_TYPES
 from db.base import Base
 
 
@@ -89,3 +112,272 @@ class ApiToken(UUIDv7ApiTokenMixin, Base):
             ondelete="CASCADE",
         ),
     )
+
+
+SEXES = ("male", "female", "other", "unknown")
+NAME_TYPES = ("birth", "married", "also_known_as", "religious", "other")
+PARTICIPANT_ROLES = ("principal", "witness", "godparent", "officiant", "informant", "other")
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _one_of(column: str, values: Iterable[str]) -> str:
+    return f"{column} IN ({', '.join(repr(value) for value in values)})"
+
+
+def _created_at() -> Mapped[datetime]:
+    # Stamped in Python as well: SQLite's CURRENT_TIMESTAMP has whole seconds,
+    # and lists order by these instants.
+    return mapped_column(DateTime(timezone=True), default=utc_now, server_default=func.now())
+
+
+def _updated_at() -> Mapped[datetime]:
+    return mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now(), onupdate=utc_now
+    )
+
+
+def _person_key(column: str, table: str, *, cascade: bool) -> ForeignKeyConstraint:
+    """A person of the same workspace."""
+
+    return ForeignKeyConstraint(
+        [column, "workspace_id"],
+        ["people.id", "people.workspace_id"],
+        name=f"fk_{table}_{column.removesuffix('_id')}_workspace",
+        ondelete="CASCADE" if cascade else None,
+    )
+
+
+class Person(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """Someone in the archive (GEDCOM INDI). Names, events and family links
+    hang off it; ``updated_at`` moves with any of them."""
+
+    __tablename__ = "people"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_people_id_workspace"),
+        CheckConstraint(_one_of("sex", SEXES), name="ck_people_sex"),
+        Index("ix_people_workspace_updated", "workspace_id", "updated_at", "id"),
+    )
+
+    sex: Mapped[str] = mapped_column(String(16), default="unknown", server_default="unknown")
+    # NULL: derived from the records.
+    living_override: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    biography: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class PersonName(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """One name of a person (GEDCOM NAME); position 0 is the one shown."""
+
+    __tablename__ = "person_names"
+    __table_args__ = (
+        _person_key("person_id", "person_names", cascade=True),
+        CheckConstraint(_one_of("type", NAME_TYPES), name="ck_person_names_type"),
+        CheckConstraint("position >= 0", name="ck_person_names_position"),
+        Index("ix_person_names_person_position", "person_id", "position"),
+    )
+
+    person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    position: Mapped[int] = mapped_column(Integer)
+    type: Mapped[str] = mapped_column(String(16), default="birth", server_default="birth")
+    given: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    patronymic: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # NULL: unknown.
+    surname: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    prefix: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    suffix: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    nickname: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # ``app.domain.names.search_key`` of given, patronymic, surname and
+    # nickname: casefolded plus the KMU 2010 transliteration.
+    search_key: Mapped[str] = mapped_column(Text, default="", server_default="")
+
+
+class Family(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """A union (GEDCOM FAM) of up to two partners, with its children. No
+    gender rules; a family without partners holds children of unknown parents."""
+
+    __tablename__ = "families"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_families_id_workspace"),
+        # The unordered pair: ``"<lower id>:<higher id>"`` when both are set.
+        UniqueConstraint("workspace_id", "pair_key", name="uq_families_workspace_pair"),
+        _person_key("partner1_id", "families", cascade=False),
+        _person_key("partner2_id", "families", cascade=False),
+        CheckConstraint(_one_of("kind", FAMILY_KINDS), name="ck_families_kind"),
+        CheckConstraint(
+            "partner1_id IS NULL OR partner2_id IS NULL OR partner1_id <> partner2_id",
+            name="ck_families_distinct_partners",
+        ),
+        CheckConstraint(
+            "(pair_key IS NULL) = (partner1_id IS NULL OR partner2_id IS NULL)",
+            name="ck_families_pair_key",
+        ),
+        Index("ix_families_workspace_partner1", "workspace_id", "partner1_id"),
+        Index("ix_families_workspace_partner2", "workspace_id", "partner2_id"),
+    )
+
+    partner1_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    partner2_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    pair_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    kind: Mapped[str] = mapped_column(String(16), default="unknown", server_default="unknown")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+    def set_partners(self, partner1_id: UUID | None, partner2_id: UUID | None) -> None:
+        self.partner1_id, self.partner2_id = partner1_id, partner2_id
+        self.pair_key = pair_key(partner1_id, partner2_id)
+
+
+def pair_key(partner1_id: UUID | None, partner2_id: UUID | None) -> str | None:
+    if partner1_id is None or partner2_id is None:
+        return None
+    low, high = sorted((str(partner1_id), str(partner2_id)))
+    return f"{low}:{high}"
+
+
+class FamilyChild(WorkspaceOwnedMixin, Base):
+    """A child of a family (GEDCOM FAMC + PEDI); ``relation1`` / ``relation2``
+    are the child's relation to partner1 / partner2."""
+
+    __tablename__ = "family_children"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["family_id", "workspace_id"],
+            ["families.id", "families.workspace_id"],
+            name="fk_family_children_family_workspace",
+            ondelete="CASCADE",
+        ),
+        _person_key("child_id", "family_children", cascade=True),
+        CheckConstraint(_one_of("relation1", CHILD_RELATIONS), name="ck_family_children_relation1"),
+        CheckConstraint(_one_of("relation2", CHILD_RELATIONS), name="ck_family_children_relation2"),
+        CheckConstraint("position >= 0", name="ck_family_children_position"),
+        Index("ix_family_children_workspace_child", "workspace_id", "child_id"),
+    )
+
+    family_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    child_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    relation1: Mapped[str] = mapped_column(String(16), default="birth", server_default="birth")
+    relation2: Mapped[str] = mapped_column(String(16), default="birth", server_default="birth")
+
+
+class Event(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """Something that happened to people or a family, with a genealogical date.
+
+    The date is stored as its parts plus the derived proleptic-Gregorian
+    bounds and sort key (``app.domain.dates``), so timelines and "on this day"
+    query columns. No date at all: every ``date_*`` column is NULL.
+    """
+
+    __tablename__ = "events"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_events_id_workspace"),
+        CheckConstraint(_one_of("type", EVENT_TYPES), name="ck_events_type"),
+        CheckConstraint(
+            "(type = 'custom') = (custom_type IS NOT NULL)", name="ck_events_custom_type"
+        ),
+        CheckConstraint(
+            "date_qualifier IS NULL OR " + _one_of("date_qualifier", QUALIFIERS),
+            name="ck_events_date_qualifier",
+        ),
+        CheckConstraint(
+            "(date_qualifier IS NULL) = (date_calendar IS NULL)", name="ck_events_date_calendar"
+        ),
+        CheckConstraint(
+            "date_calendar IS NULL OR " + _one_of("date_calendar", CALENDARS),
+            name="ck_events_date_calendar_value",
+        ),
+        CheckConstraint(
+            "date_earliest IS NULL OR date_latest IS NULL OR date_earliest <= date_latest",
+            name="ck_events_date_bounds",
+        ),
+        Index("ix_events_workspace_sort", "workspace_id", "date_sort_key"),
+        Index("ix_events_workspace_type_latest", "workspace_id", "type", "date_latest"),
+    )
+
+    type: Mapped[str] = mapped_column(String(32))
+    custom_type: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    date_qualifier: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_calendar: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    date_start_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_start_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_start_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_end_day: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    date_phrase: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    date_earliest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_latest: Mapped[date | None] = mapped_column(Date, nullable=True)
+    date_sort_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    place_text: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    description: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class EventParticipant(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A person or a family in an event, in a role. A principal's
+    ``preferred`` marks the event its lifespan and the tree use among
+    several of the same type (competing claims)."""
+
+    __tablename__ = "event_participants"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["event_id", "workspace_id"],
+            ["events.id", "events.workspace_id"],
+            name="fk_event_participants_event_workspace",
+            ondelete="CASCADE",
+        ),
+        _person_key("person_id", "event_participants", cascade=True),
+        ForeignKeyConstraint(
+            ["family_id", "workspace_id"],
+            ["families.id", "families.workspace_id"],
+            name="fk_event_participants_family_workspace",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "(person_id IS NULL) <> (family_id IS NULL)", name="ck_event_participants_one_target"
+        ),
+        CheckConstraint(_one_of("role", PARTICIPANT_ROLES), name="ck_event_participants_role"),
+        CheckConstraint(
+            "NOT preferred OR role = 'principal'", name="ck_event_participants_preferred"
+        ),
+        UniqueConstraint("event_id", "person_id", name="uq_event_participants_event_person"),
+        UniqueConstraint("event_id", "family_id", name="uq_event_participants_event_family"),
+        Index("ix_event_participants_workspace_person", "workspace_id", "person_id"),
+        Index("ix_event_participants_workspace_family", "workspace_id", "family_id"),
+    )
+
+    event_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    person_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    family_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    role: Mapped[str] = mapped_column(String(16), default="principal", server_default="principal")
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    preferred: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class HomePerson(Base):
+    """A member's own place in the tree: the default focus."""
+
+    __tablename__ = "home_people"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["workspace_memberships.workspace_id", "workspace_memberships.user_id"],
+            name="fk_home_people_workspace_membership",
+            ondelete="CASCADE",
+        ),
+        _person_key("person_id", "home_people", cascade=True),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))

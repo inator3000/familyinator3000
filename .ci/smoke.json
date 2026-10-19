@@ -16,7 +16,11 @@
       "GET /api/auth/me",
       "GET /api/workspaces",
       "GET /api/tokens",
-      "GET /api/invites"
+      "GET /api/invites",
+      "GET /api/people",
+      "GET /api/tree",
+      "GET /api/me/home-person",
+      "GET /api/dashboard"
     ]
   },
   "spa_paths": [

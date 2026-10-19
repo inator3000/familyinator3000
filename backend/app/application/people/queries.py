@@ -1,0 +1,128 @@
+from __future__ import annotations
+
+from datetime import datetime
+from uuid import UUID
+
+from inator_backend_kit.context import OperationContext
+from inator_backend_kit.pagination import CursorCodec
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application.archive import views
+from app.application.archive.summaries import Snapshot, snapshot
+from app.contracts.people import PersonOut, PersonPageOut, PersonSort, Sex
+from app.domain import names as name_rules
+
+PERSON_CURSORS = {
+    PersonSort.NAME: CursorCodec(
+        namespace="familyinator.people", sort="name", key_types=(str, str, UUID)
+    ),
+    PersonSort.BIRTH: CursorCodec(
+        namespace="familyinator.people", sort="birth", key_types=(int, UUID)
+    ),
+    PersonSort.UPDATED: CursorCodec(
+        namespace="familyinator.people", sort="updated_desc", key_types=(datetime, UUID)
+    ),
+}
+# People without a birth date sort after everyone with one.
+_NO_BIRTH = 2**62
+
+
+async def get_person(person_id: UUID, workspace: OperationContext, db: AsyncSession) -> PersonOut:
+    return PersonOut.model_validate(await views.person_page(db, workspace.workspace_id, person_id))
+
+
+def matches(snap: Snapshot, person_id: UUID, words: list[list[str]]) -> bool:
+    """Every query word is in one name row, as written or transliterated."""
+
+    for name in snap.names.get(person_id, []):
+        if all(any(form in name.search_key for form in forms) for forms in words):
+            return True
+    return False
+
+
+def missing_parents(snap: Snapshot, person_id: UUID) -> bool:
+    family = snap.graph.birth_family(person_id)
+    return family is None or len(family.partners) < 2
+
+
+def _sort_key(snap: Snapshot, person_id: UUID, sort: PersonSort) -> tuple:
+    summary = snap.summary(person_id)
+    if sort is PersonSort.NAME:
+        surname = name_rules.sort_key(summary["surname"])
+        # Unknown surnames after the known ones.
+        return (f"0{surname}" if surname else "1", name_rules.sort_key(summary["given"]), person_id)
+    if sort is PersonSort.BIRTH:
+        birth = snap.birth_date(person_id)
+        key = birth.sort_key if birth is not None and birth.sort_key is not None else _NO_BIRTH
+        return (key, person_id)
+    return (summary["updated_at"], person_id)
+
+
+async def list_people(
+    *,
+    q: str | None,
+    living: bool | None,
+    sex: Sex | None,
+    conflicts: bool | None,
+    missing: bool | None,
+    sort: PersonSort,
+    limit: int,
+    cursor: str | None,
+    workspace: OperationContext,
+    db: AsyncSession,
+) -> PersonPageOut:
+    """Search, filters and sorts need what every summary derives (living,
+    conflicts), so the listing reads the workspace's archive and pages over
+    it in Python; a cursor holds the last row's sort key."""
+
+    codec = PERSON_CURSORS[sort]
+    query = {
+        "q": q,
+        "living": living,
+        "sex": sex.value if sex else None,
+        "conflicts": conflicts,
+        "missing_parents": missing,
+    }
+    after = codec.decode(cursor, query=query) if cursor else None
+    snap = await snapshot(db, workspace.workspace_id)
+    words = [name_rules.search_forms(word) for word in (q or "").split()]
+    words = [forms for forms in words if forms]
+    selected = []
+    for person_id in snap.people:
+        if words and not matches(snap, person_id, words):
+            continue
+        summary = snap.summary(person_id)
+        if sex is not None and summary["sex"] != sex.value:
+            continue
+        if living is not None and summary["living"] != living:
+            continue
+        if conflicts is not None and summary["conflict"] != conflicts:
+            continue
+        if missing is not None and missing_parents(snap, person_id) != missing:
+            continue
+        selected.append((_sort_key(snap, person_id, sort), person_id))
+    descending = sort is PersonSort.UPDATED
+    selected.sort(key=lambda item: _comparable(item[0]), reverse=descending)
+    total = len(selected)
+    if after is not None:
+        mark = _comparable(tuple(after))
+        selected = [
+            item
+            for item in selected
+            if (_comparable(item[0]) < mark if descending else _comparable(item[0]) > mark)
+        ]
+    page = selected[:limit]
+    has_more = len(selected) > limit
+    next_cursor = codec.encode(*page[-1][0], query=query) if has_more and page else None
+    return PersonPageOut.model_validate(
+        {
+            "items": [snap.summary(person_id) for _key, person_id in page],
+            "next_cursor": next_cursor,
+            "has_more": has_more,
+            "total": total,
+        }
+    )
+
+
+def _comparable(key: tuple) -> tuple:
+    return tuple(str(part) if isinstance(part, UUID) else part for part in key)

@@ -1,0 +1,83 @@
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, Query
+from inator_backend_kit.context import OperationContext
+from inator_backend_kit.http_error_responses import application_error_responses
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application import errors
+from app.application.tree import queries
+from app.contracts.tree import DashboardOut, HomePersonIn, HomePersonOut, TreeOut
+from app.domain.graph import MAX_WINDOW
+from app.transport.dependencies import (
+    get_db,
+    get_family_context,
+    get_member_context,
+    mutation_uow_factory,
+)
+from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+
+router = APIRouter(tags=["tree"])
+
+
+def _errors(*codes: str) -> dict:
+    return application_error_responses(APPLICATION_ERROR_CATALOG, *codes)
+
+
+@router.get("/tree", response_model=TreeOut, responses=_errors(errors.PERSON_NOT_FOUND))
+async def get_tree(
+    focus: UUID | None = Query(
+        default=None,
+        description="The person in the middle; the home person, else the most recently edited",
+    ),
+    up: int = Query(default=3, ge=0, le=MAX_WINDOW, description="Generations of ancestors"),
+    down: int = Query(default=2, ge=0, le=MAX_WINDOW, description="Generations of descendants"),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """A bounded subgraph around the focus, not a layout."""
+
+    return await queries.tree(focus=focus, up=up, down=down, workspace=workspace, db=db)
+
+
+@router.get("/me/home-person", response_model=HomePersonOut)
+async def get_home_person(
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.get_home_person(workspace=workspace, db=db)
+
+
+@router.put(
+    "/me/home-person", response_model=HomePersonOut, responses=_errors(errors.PERSON_NOT_FOUND)
+)
+async def set_home_person(
+    payload: HomePersonIn,
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Your own place in the tree (the default focus); viewers can set theirs."""
+
+    return await queries.set_home_person(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.delete("/me/home-person", response_model=HomePersonOut)
+async def clear_home_person(
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.clear_home_person(
+        workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.get("/dashboard", response_model=DashboardOut)
+async def get_dashboard(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.dashboard(workspace=workspace, db=db)

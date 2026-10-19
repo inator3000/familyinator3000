@@ -6,10 +6,14 @@ os.environ.setdefault("BROWSER_SESSION_PUBLIC_ORIGIN", "https://app.example.test
 
 from collections.abc import AsyncIterator
 
+import pytest
 import pytest_asyncio
+from inator_backend_kit import AsyncSessionBundle
+from sqlalchemy import make_url
 
 from db.session import get_engine
 from tests.databases import (
+    database_bundle,
     refuse_non_scratch_database,
     store_sqlite_timestamps_like_postgresql,
 )
@@ -28,3 +32,23 @@ async def _app_pool_per_test() -> AsyncIterator[None]:
     # stays: the app's dependencies hold its session factory.
     yield
     await get_engine().dispose()
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+def api_database_url(request, tmp_path) -> str:
+    """Where ``api_database`` builds its schema: a SQLite file, then the kit's
+    per-test PostgreSQL database (skipped without ``INATOR_TEST_POSTGRES_URL``).
+    Sync, because the kit creates and drops that database with ``asyncio.run``."""
+
+    if request.param == "postgresql":
+        url = make_url(request.getfixturevalue("postgres_database"))
+        return url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+    return f"sqlite+aiosqlite:///{tmp_path / 'family.db'}"
+
+
+@pytest_asyncio.fixture
+async def api_database(api_database_url: str) -> AsyncIterator[AsyncSessionBundle]:
+    """An empty schema the app's routes run on for this test, SQLite and PostgreSQL."""
+
+    async with database_bundle(api_database_url) as bundle:
+        yield bundle

@@ -1,0 +1,130 @@
+"""Schemas of the tree window, the home person and the dashboard."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID
+
+from inator_backend_kit import StrictRequestModel, StrictResponseModel
+from pydantic import Field
+
+from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut
+
+
+class TreePersonOut(PersonSummaryOut):
+    generation: int = Field(description="Relative to the focus; negative for ancestors")
+
+
+class TreeChildOut(StrictResponseModel):
+    person_id: UUID
+    relation1: ChildRelation
+    relation2: ChildRelation
+    position: int
+
+
+class TreeFamilyOut(StrictResponseModel):
+    id: UUID
+    partner1_id: UUID | None
+    partner2_id: UUID | None
+    kind: FamilyKind
+    children: list[TreeChildOut] = Field(description="The children inside the window")
+    marriage: str | None = Field(description="Display form of the marriage date")
+    divorce: str | None
+    ended: bool
+
+
+class MissingParentsOut(StrictResponseModel):
+    person_id: UUID
+    family_id: UUID | None = Field(description="The birth family to add into; null when none")
+    missing: int = Field(description="How many parents the birth family lacks: 1 or 2")
+    direct: bool = Field(
+        description="On the focus's or its partners' own lines (the tree's 'add parents' slots)"
+    )
+
+
+class HiddenRelativesOut(StrictResponseModel):
+    person_id: UUID
+    hidden: int = Field(description="Relatives beyond the window, for a '+N' pill")
+
+
+class TreeOut(StrictResponseModel):
+    """A bounded subgraph around the focus; laying it out is the client's job."""
+
+    focus_id: UUID | None = Field(description="Null when the archive has nobody yet")
+    up: int
+    down: int
+    people: list[TreePersonOut]
+    families: list[TreeFamilyOut]
+    missing_parents: list[MissingParentsOut]
+    more_up: list[HiddenRelativesOut]
+    more_down: list[HiddenRelativesOut]
+
+
+class HomePersonIn(StrictRequestModel):
+    person_id: UUID
+
+
+class HomePersonOut(StrictResponseModel):
+    person: PersonSummaryOut | None
+
+
+class TotalsOut(StrictResponseModel):
+    people: int
+    families: int
+    events: int
+    living: int
+    generations: int = Field(description="People in the longest parent-to-child line")
+    first_birth_year: int | None
+    last_birth_year: int | None
+
+
+class HomeSummaryOut(StrictResponseModel):
+    person: PersonSummaryOut
+    parents: int
+    partners: int
+    children: int
+
+
+class OnThisDayKind(StrEnum):
+    BIRTH = "birth"
+    BIRTHDAY = "birthday"
+    ANNIVERSARY = "anniversary"
+
+
+class OnThisDayOut(StrictResponseModel):
+    kind: OnThisDayKind = Field(
+        description="birth: would be N today (the dead); birthday: turns N (the living); "
+        "anniversary: a marriage N years ago"
+    )
+    event_id: UUID
+    date: str
+    place_text: str | None
+    years: int
+    people: list[PersonSummaryOut]
+
+
+class RecentPersonOut(StrictResponseModel):
+    person: PersonSummaryOut
+    updated_at: datetime
+
+
+class ResearchOut(StrictResponseModel):
+    without_parents: int
+    without_birth_date: int
+    with_conflicts: int
+
+
+class CoverageOut(StrictResponseModel):
+    generation: int = Field(description="1 parents, 2 grandparents, …")
+    known: int
+    of: int
+
+
+class DashboardOut(StrictResponseModel):
+    totals: TotalsOut
+    home: HomeSummaryOut | None
+    on_this_day: list[OnThisDayOut]
+    recent: list[RecentPersonOut]
+    research: ResearchOut
+    coverage: list[CoverageOut] = Field(description="Known ancestors of the home person")
