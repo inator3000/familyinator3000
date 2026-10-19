@@ -213,4 +213,33 @@ describe('Add a relative', () => {
     expect(sent()).toHaveLength(1)
     expect(wrapper!.emitted('saved')).toHaveLength(1)
   })
+
+  it('leaves a sheet reopened during a save alone when the earlier answer lands', async () => {
+    let answer: (response: Response) => void = () => {}
+    relativeReply = () => new Promise<Response>((resolve) => (answer = resolve))
+    await open()
+    await type('e.g. Mykola', 'Ivan')
+    button('Save').click()
+    await flushPromises()
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    await flushPromises()
+    await type('e.g. Mykola', 'Petro')
+    answer(
+      Response.json(
+        {
+          person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
+          family: {},
+        },
+        { status: 201 },
+      ),
+    )
+    await flushPromises()
+
+    expect(wrapper!.emitted('saved')).toHaveLength(1)
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    expect(
+      document.body.querySelector<HTMLInputElement>('input[placeholder="e.g. Mykola"]')?.value,
+    ).toBe('Petro')
+  })
 })

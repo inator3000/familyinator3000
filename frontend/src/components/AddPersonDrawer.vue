@@ -160,8 +160,11 @@ async function loadContext() {
   }
 }
 
+// Each opening is a new form: an answer for an earlier one must not close or fill it.
+let opening = 0
 watch(show, (open) => {
   if (!open) return
+  opening++
   reset()
   void loadContext()
 })
@@ -211,6 +214,7 @@ function personInput(): PersonInput {
 const { pending: saving, run: save } = useAsyncAction(submit)
 
 async function submit() {
+  const mine = opening
   touched.value = true
   failure.value = ''
   errors.value = {}
@@ -240,8 +244,9 @@ async function submit() {
       }
     }
     emit('saved', saved)
-    show.value = false
+    if (mine === opening) show.value = false
   } catch (error) {
+    if (mine !== opening) return
     const found = fieldErrors(error)
     errors.value = found
     const placed =
@@ -261,6 +266,9 @@ async function submit() {
     :subtitle="subtitle"
     :width="540"
     height-preset="viewport"
+    :closable="!saving"
+    :mask-closable="!saving"
+    :swipe-to-close="!saving"
   >
     <form class="fam-add" @submit.prevent="save">
       <FormStack>

@@ -141,7 +141,7 @@ const familySummary = computed(() => {
   const children = r.families.reduce((n, family) => n + family.children.length, 0)
   const halves = r.siblings.filter((s) => s.kind === 'half').length
   const siblings = r.siblings.length - halves
-  const parts = [parents ? count(parents, 'parent', 'parents') : 'parents unknown']
+  const parts = [parents ? count(parents, 'parent', 'parents') : 'Parents unknown']
   if (partners) parts.push(count(partners, 'partner', 'partners'))
   if (children) parts.push(count(children, 'child', 'children'))
   if (siblings) parts.push(count(siblings, 'sibling', 'siblings'))
