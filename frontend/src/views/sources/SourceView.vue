@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
@@ -155,7 +156,7 @@ function saved(record: SourceRecord) {
           <div class="source-head__copy">
             <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
             <h1 class="source-head__title">
-              <span class="fam-source-id source-head__label">{{ s.label }}</span>
+              <SourceBadge class="source-head__label" :source="s" :link="false" />
               {{ s.title }}
             </h1>
             <div class="source-head__summary">{{ summary }}</div>

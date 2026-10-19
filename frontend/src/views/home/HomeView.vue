@@ -33,6 +33,7 @@ import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, Tree } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
+import ProofMark from '../../components/ProofMark.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import { count, givenName, lifeLine, shortName } from '../../lib/people'
 import { familyScope } from '../../lib/treeScope'
@@ -113,24 +114,49 @@ function dayText(item: Dashboard['on_this_day'][number]): string {
   return `${shortName(first)} was born ${item.years} years ago`
 }
 
+interface ResearchItem {
+  key: 'parents' | 'conflicts' | 'unsourced' | 'birth'
+  count: number
+  /** The bold part: "3 people", "12 facts". */
+  lead: string
+  text: string
+  to: { path: string; query: Record<string, string> } | null
+}
 const research = computed(() => {
   const r = board.value?.research
   if (!r) return []
-  return [
+  const people = (n: number) => count(n, 'person', 'people')
+  const items: ResearchItem[] = [
     {
       key: 'parents',
       count: r.missing_parents,
+      lead: people(r.missing_parents),
       text: 'missing a parent',
       to: { path: '/people', query: { missing_parents: 'true' } },
     },
     {
       key: 'conflicts',
       count: r.with_conflicts,
+      lead: people(r.with_conflicts),
       text: 'with conflicting records',
       to: { path: '/people', query: { conflicts: 'true' } },
     },
-    { key: 'birth', count: r.without_birth_date, text: 'without a birth date', to: null },
+    {
+      key: 'unsourced',
+      count: r.unsourced_facts,
+      lead: count(r.unsourced_facts, 'fact', 'facts'),
+      text: `without a source · in ${people(r.unsourced_people)}`,
+      to: { path: '/people', query: { unsourced: 'true' } },
+    },
+    {
+      key: 'birth',
+      count: r.without_birth_date,
+      lead: people(r.without_birth_date),
+      text: 'without a birth date',
+      to: null,
+    },
   ]
+  return items
 })
 
 function search() {
@@ -281,7 +307,7 @@ function saved(person: PersonSummary) {
               <MetricCard label="Families" :value="totals.families" />
               <MetricCard label="Events" :value="totals.events" />
               <MetricCard label="Living" :value="totals.living" />
-              <MetricCard label="Generations" :value="totals.generations" />
+              <MetricCard label="Sources" :value="totals.sources" />
               <MetricCard label="Years" :value="years">
                 <template #meta>births {{ span }}</template>
               </MetricCard>
@@ -329,15 +355,17 @@ function saved(person: PersonSummary) {
                   @activate="router.push(item.to)"
                 >
                   <template #leading>
+                    <span v-if="item.key === 'unsourced'" class="home-mark"
+                      ><ProofMark state="unconfirmed" :size="16" /></span
+                    >
                     <n-icon
+                      v-else
                       :component="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
                       size="18"
                       :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
                     />
                   </template>
-                  <span class="fam-row-title"
-                    ><b>{{ count(item.count, 'person', 'people') }}</b> {{ item.text }}</span
-                  >
+                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
                   <template #trailing
                     ><n-icon
                       class="home-dim"
@@ -348,15 +376,17 @@ function saved(person: PersonSummary) {
                 </InteractiveRow>
                 <InteractiveRow v-else :last="index === research.length - 1" :interactive="false">
                   <template #leading>
+                    <span v-if="item.key === 'unsourced'" class="home-mark"
+                      ><ProofMark state="unconfirmed" :size="16" /></span
+                    >
                     <n-icon
+                      v-else
                       :component="item.key === 'conflicts' ? AlertCircleOutline : item.key === 'birth' ? CalendarOutline : PeopleOutline"
                       size="18"
                       class="home-dim"
                     />
                   </template>
-                  <span class="fam-row-title"
-                    ><b>{{ count(item.count, 'person', 'people') }}</b> {{ item.text }}</span
-                  >
+                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
                 </InteractiveRow>
               </template>
             </div>
@@ -468,6 +498,11 @@ function saved(person: PersonSummary) {
 }
 .home-rows {
   margin: 6px -6px 0;
+}
+.home-mark {
+  display: inline-flex;
+  width: 18px;
+  justify-content: center;
 }
 .home-totals {
   margin-top: 12px;

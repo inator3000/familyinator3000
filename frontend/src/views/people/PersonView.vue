@@ -38,6 +38,9 @@ import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
 import PersonEvents from '../../components/PersonEvents.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
+import ProofChip from '../../components/ProofChip.vue'
+import ProofMark from '../../components/ProofMark.vue'
+import SourceBadge from '../../components/SourceBadge.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import {
   count,
@@ -52,6 +55,8 @@ import {
   siblingLabel,
   vitalText,
 } from '../../lib/people'
+import { citedSources, proofCounts } from '../../lib/proof'
+import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import { familyScope } from '../../lib/treeScope'
 import { useIsMobile } from '../../lib/viewport'
@@ -135,6 +140,12 @@ const missingParents = computed(() => {
   }
 })
 const suggestions = computed(() => (p.value ? suggestionsFor(p.value, missingParents.value) : []))
+const proof = computed(() =>
+  p.value ? proofCounts(p.value) : { confirmed: 0, unconfirmed: 0, conflicting: 0 },
+)
+/** The first name is the display name (the heading); the rest are listed under it. */
+const primaryName = computed(() => p.value?.names[0] ?? null)
+const otherNames = computed(() => p.value?.names.slice(1) ?? [])
 const familySummary = computed(() => {
   if (!p.value) return ''
   const r = p.value.relatives
@@ -161,6 +172,7 @@ function openAdd(relation: RelativeKind, sex: Sex | null = null) {
 function follow(suggestion: Suggestion) {
   const action = suggestion.action
   if (action.kind === 'event') events.value?.openEvent({ type: action.type })
+  else if (action.kind === 'source') events.value?.openEvent({ eventId: action.eventId })
   else if (action.kind === 'parents') openAdd('parent', action.sex)
   else if (action.kind === 'edit') editing.value = true
   else {
@@ -268,12 +280,42 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 · {{ p.birth_surname }} family</template
               >
             </Eyebrow>
-            <h1 class="person-head__name">
-              {{ p.display_name
-              }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span>
-            </h1>
-            <div v-for="name in p.other_names" :key="name.display" class="person-head__other">
-              {{ name.display }} <span class="person-head__type">· {{ otherNameLabel(name) }}</span>
+            <div class="person-head__title">
+              <h1 class="person-head__name">
+                {{ p.display_name
+                }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span>
+              </h1>
+              <span
+                v-if="primaryName && (primaryName.proof === 'unconfirmed' || primaryName.citations.length)"
+                class="person-head__proof"
+              >
+                <ProofMark
+                  v-if="primaryName.proof === 'unconfirmed'"
+                  state="unconfirmed"
+                  :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                />
+                <SourceBadge
+                  v-for="source in citedSources(primaryName.citations)"
+                  :key="source.id"
+                  :source="source"
+                />
+              </span>
+            </div>
+            <div v-for="name in otherNames" :key="name.id" class="person-head__other">
+              <span
+                >{{ name.display }}
+                <span class="person-head__type">· {{ otherNameLabel(name) }}</span></span
+              >
+              <ProofMark
+                v-if="name.proof === 'unconfirmed'"
+                state="unconfirmed"
+                :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+              />
+              <SourceBadge
+                v-for="source in citedSources(name.citations)"
+                :key="source.id"
+                :source="source"
+              />
             </div>
             <div class="person-head__life">
               <div v-if="p.birth">
@@ -298,6 +340,16 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
                 <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
               </ToneChip>
+              <ProofChip
+                v-if="proof.confirmed"
+                state="confirmed"
+                :label="count(proof.confirmed, 'fact confirmed', 'facts confirmed')"
+              />
+              <ProofChip
+                v-if="proof.unconfirmed"
+                state="unconfirmed"
+                :label="count(proof.unconfirmed, 'without a source', 'without a source')"
+              />
               <ToneChip v-if="p.approx" compact>Dates approximate</ToneChip>
               <ToneChip v-if="ageChip" compact>{{ ageChip }}</ToneChip>
               <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
@@ -342,7 +394,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <div class="fam-stack">
           <PersonEvents ref="events" :person="p" :refresh="load" />
           <PageCard v-if="suggestions.length">
-            <SectionHeader title="Research suggestions" hint="next steps" size="sm" />
+            <SectionHeader
+              class="fam-head-inline"
+              title="Research suggestions"
+              hint="next steps"
+              size="sm"
+            />
             <div class="fam-rows">
               <InteractiveRow
                 v-for="(item, index) in suggestions"
@@ -372,7 +429,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 
         <div class="fam-stack">
           <PageCard>
-            <SectionHeader title="Relatives" size="sm">
+            <SectionHeader class="fam-head-inline" title="Relatives" size="sm">
               <template #actions>
                 <SoftButton size="tiny" @click="addRelative">
                   <template #icon><n-icon :component="AddOutline" /></template>Add
@@ -398,6 +455,14 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   >
                 </InteractiveRow>
                 <div class="person-rel__edit">
+                  <span v-if="family.citations.length" class="person-rel__evidence">
+                    Evidence
+                    <SourceBadge
+                      v-for="source in citedSources(family.citations)"
+                      :key="source.id"
+                      :source="source"
+                    />
+                  </span>
                   <SoftButton size="tiny" variant="quiet" @click="editFamily(family.family_id)"
                     >Edit parents' family</SoftButton
                   >
@@ -490,6 +555,45 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               </p>
             </div>
           </PageCard>
+
+          <PageCard>
+            <SectionHeader
+              class="fam-head-inline"
+              title="Sources"
+              :hint="p.sources.length ? String(p.sources.length) : ''"
+              size="sm"
+            />
+            <div v-if="p.sources.length" class="fam-rows person-sources">
+              <InteractiveRow
+                v-for="(item, index) in p.sources"
+                :key="item.source.id"
+                :last="index === p.sources.length - 1"
+                :aria-label="`${item.source.label}: ${item.source.title}`"
+                @activate="router.push(`/sources/${item.source.id}`)"
+              >
+                <template #leading><SourceBadge :source="item.source" :link="false" /></template>
+                <span class="fam-row-title person-sources__title">{{ item.source.title }}</span>
+                <span v-if="item.supports.length" class="fam-row-sub person-sources__supports">{{
+                  item.supports.join(', ')
+                }}</span>
+                <template #trailing>
+                  <n-icon
+                    :component="sourceKindIcon(item.source.kind)"
+                    size="16"
+                    class="person-sources__kind"
+                    role="img"
+                    :aria-label="sourceKindLabel(item.source.kind)"
+                  />
+                </template>
+              </InteractiveRow>
+            </div>
+            <div v-else class="person-sources__empty">
+              <p class="person-note">No sources yet.</p>
+              <p class="person-sources__hint">
+                Cite a metric book, a certificate, a letter or an interview from an event's Edit.
+              </p>
+            </div>
+          </PageCard>
         </div>
       </div>
     </template>
@@ -537,8 +641,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   flex: 1 1 auto;
   min-width: 0;
 }
+.person-head__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  margin-top: 3px;
+}
+.person-head__proof {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
 .person-head__name {
-  margin: 3px 0 0;
+  margin: 0;
   font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
@@ -551,6 +667,10 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   white-space: nowrap;
 }
 .person-head__other {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
   margin-top: 2px;
   font-size: 13.5px;
   color: var(--color-text-muted);
@@ -613,8 +733,46 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 .person-rel__edit {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: 4px 8px;
   margin: 0 6px 4px;
+}
+.person-rel__evidence {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.person-sources {
+  margin: 6px -6px 0;
+}
+.person-sources__title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+.person-sources__supports {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--color-text-muted);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+.person-sources__kind {
+  color: var(--color-text-dim);
+}
+.person-sources__hint {
+  margin: 4px 0 2px;
+  font-size: 12.5px;
+  color: var(--color-text-dim);
 }
 .person-ghosts {
   display: grid;

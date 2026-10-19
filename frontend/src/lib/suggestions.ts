@@ -1,11 +1,12 @@
-import type { Person } from '../api/contracts'
+import type { Person, PersonEvent } from '../api/contracts'
 import { livingText } from './living'
 import { conflictTexts } from './people'
 
-/** What a suggestion opens: the event sheet, the add-relative sheet, the edit sheet or
- * the competing records on the timeline. */
+/** What a suggestion opens: the event sheet (new, or an existing event's edit sheet with
+ * its sources), the add-relative sheet, the edit sheet or the competing records. */
 type SuggestionAction =
   | { kind: 'event'; type: 'birth' | 'death' }
+  | { kind: 'source'; eventId: string }
   | { kind: 'parents'; sex: 'male' | 'female' | null }
   | { kind: 'edit' }
   | { kind: 'claims' }
@@ -23,6 +24,34 @@ export interface MissingParents {
   mother: boolean
 }
 
+const VITALS = ['birth', 'marriage', 'death'] as const
+type Vital = (typeof VITALS)[number]
+
+/** The preferred birth, marriages (one per family) and death with no source yet. Conflicting
+ * records are left out: choosing the preferred one comes first. */
+function unsourcedVitals(person: Pick<Person, 'events'>): (PersonEvent & { type: Vital })[] {
+  const vitals = person.events.filter(
+    (event): event is PersonEvent & { type: Vital } =>
+      (VITALS as readonly string[]).includes(event.type) &&
+      event.preferred &&
+      event.role === 'principal' &&
+      event.proof === 'unconfirmed' &&
+      (event.type === 'marriage' ? !!event.family : !event.family),
+  )
+  const key = (event: PersonEvent) => event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
+  return vitals.sort((a, b) => VITALS.indexOf(a.type) - VITALS.indexOf(b.type) || key(a) - key(b))
+}
+
+function recorded(event: PersonEvent & { type: Vital }): string {
+  const what = [event.date?.display, event.place_text].filter(Boolean).join(', ')
+  if (event.type === 'marriage') {
+    const partner = event.family?.partner_name
+    const head = partner ? `The marriage with ${partner}` : 'The marriage'
+    return what ? `${head} (${what})` : head
+  }
+  return what ? `The ${event.type} (${what})` : `The ${event.type}`
+}
+
 /** Next steps for a sparse record, each one an action on this page. */
 export function suggestionsFor(person: Person, missing: MissingParents): Suggestion[] {
   const items: Suggestion[] = []
@@ -33,6 +62,15 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       text: `${text}: the header, the tree and the lifespan follow the preferred one.`,
       button: 'Choose',
       action: { kind: 'claims' },
+    })
+  }
+  for (const event of unsourcedVitals(person)) {
+    items.push({
+      key: `source-${event.id}`,
+      title: `Find a source for the ${event.type}`,
+      text: `${recorded(event)} has no source yet: cite a record, a certificate, a letter or an interview.`,
+      button: 'Add source',
+      action: { kind: 'source', eventId: event.id },
     })
   }
   if (!person.birth?.date) {

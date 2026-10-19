@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon, NSelect } from 'naive-ui'
@@ -209,7 +210,7 @@ onMounted(() => void pager.reset())
             </span>
           </template>
           <span class="fam-sources__title">
-            <span class="fam-source-id fam-sources__label">{{ source.label }}</span>
+            <SourceBadge class="fam-sources__label" :source="source" :link="false" />
             {{ source.title }}
           </span>
           <span v-if="where(source)" class="fam-row-sub fam-ellipsis">{{ where(source) }}</span>

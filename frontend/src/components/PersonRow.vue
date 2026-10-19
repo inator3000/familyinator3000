@@ -5,7 +5,9 @@ import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonSummary } from '../api/contracts'
+import { PROOF_LABELS } from '../lib/sources'
 import Portrait from './Portrait.vue'
+import ProofMark from './ProofMark.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -30,7 +32,14 @@ const line = computed(() => {
   const place = props.person.birth?.place_text
   return place ? `${props.person.lifespan} · ${place}` : props.person.lifespan
 })
-const label = computed(() => `${props.person.display_name}, ${props.person.lifespan}`)
+const label = computed(() =>
+  [
+    `${props.person.display_name}, ${props.person.lifespan}`,
+    props.person.sourced === false ? PROOF_LABELS.unconfirmed.toLowerCase() : '',
+  ]
+    .filter(Boolean)
+    .join(', '),
+)
 </script>
 
 <template>
@@ -71,6 +80,12 @@ const label = computed(() => `${props.person.display_name}, ${props.person.lifes
           class="fam-person-row__glyph fam-living-dot"
           role="img"
           aria-label="Living"
+        />
+        <!-- No source: the hollow ring at every width, as on the tree. -->
+        <ProofMark
+          v-if="person.sourced === false"
+          state="unconfirmed"
+          :label="PROOF_LABELS.unconfirmed"
         />
         <n-icon :size="16" class="fam-person-row__chevron" :component="ChevronForwardOutline" />
       </span>

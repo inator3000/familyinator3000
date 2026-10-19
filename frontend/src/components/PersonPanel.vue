@@ -28,6 +28,7 @@ import {
   shortName,
 } from '../lib/people'
 import Portrait from './Portrait.vue'
+import ProofChip from './ProofChip.vue'
 
 const props = defineProps<{
   person: TreePerson
@@ -116,11 +117,15 @@ const otherScript = computed(() =>
       </SoftButton>
     </header>
 
-    <div v-if="conflicts.length || person.living" class="fam-chip-row fam-panel__chips">
+    <div
+      v-if="conflicts.length || person.living || person.sourced === false"
+      class="fam-chip-row fam-panel__chips"
+    >
       <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
         <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
       </ToneChip>
       <ToneChip v-if="person.living" compact dot color="var(--fam-living)">Living</ToneChip>
+      <ProofChip v-if="person.sourced === false" state="unconfirmed" />
     </div>
 
     <div class="fam-panel__quick">
