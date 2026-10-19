@@ -5,6 +5,9 @@ import type {
   ChildAdd,
   ChildPatch,
   ChildRemoved,
+  Citation,
+  CitationDeleted,
+  CitationInput,
   Dashboard,
   DateRead,
   DateValue,
@@ -27,6 +30,8 @@ import type {
   RegisterInput,
   RelativeAdded,
   RelativeInput,
+  SourceListQuery,
+  SourcePage,
   Tree,
   TreeQuery,
   User,
@@ -119,4 +124,11 @@ export const api = {
     request<Family>(`/families/${id}/children/${personId}`, { method: 'PATCH', json: data }),
   removeChild: (id: string, personId: string) =>
     request<ChildRemoved>(`/families/${id}/children/${personId}`, { method: 'DELETE' }),
+  /** Sources by title, author, call number or archive (the citation pickers). */
+  sources: (query: SourceListQuery, init: ApiRequestOptions = {}) =>
+    request<SourcePage>('/sources', { ...init, query }),
+  createCitation: (data: CitationInput) =>
+    request<Citation>('/citations', { method: 'POST', json: data }),
+  deleteCitation: (id: string) =>
+    request<CitationDeleted>(`/citations/${id}`, { method: 'DELETE' }),
 }

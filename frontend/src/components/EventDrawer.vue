@@ -14,6 +14,7 @@ import {
   ModalFooter,
   ResponsiveDrawer,
   SearchInput,
+  SectionHeader,
   SegmentedPicker,
   SoftButton,
   useAsyncAction,
@@ -32,6 +33,17 @@ import type {
   PersonEvent,
   PersonSummary,
 } from '../api/contracts'
+import {
+  type CitationDraft,
+  type CitationProblems,
+  citationDrafts,
+  citationItems,
+  citationProblems,
+  citationsChanged,
+  draftProblems,
+  mergeProblems,
+  pathProblems,
+} from '../lib/citations'
 import { composeDate, dateKey, draftFromDate } from '../lib/dates'
 import { errorAt, fieldErrors } from '../lib/errors'
 import {
@@ -43,6 +55,7 @@ import {
   type TypeChoice,
 } from '../lib/events'
 import { familyDates, shortName } from '../lib/people'
+import CitationsEditor from './CitationsEditor.vue'
 import DateInput from './DateInput.vue'
 import Portrait from './Portrait.vue'
 
@@ -80,6 +93,8 @@ const note = ref('')
 const principals = ref<Someone[]>([])
 const familyId = ref('')
 const others = ref<Other[]>([])
+const citations = ref<CitationDraft[]>([])
+const citeProblems = ref<CitationProblems>({})
 const picking = ref<'principal' | 'other' | null>(null)
 const pickRole = ref<ParticipantRole>('witness')
 const query = ref('')
@@ -151,6 +166,13 @@ const peopleError = computed(() => {
   return errorAt(errors.value, 'participants')
 })
 
+/** What the form checks (a new source's title) over what the server said. */
+const shownCiteProblems = computed(() =>
+  touched.value
+    ? mergeProblems(draftProblems(citations.value), citeProblems.value)
+    : citeProblems.value,
+)
+
 const title = computed(() =>
   editing.value ? `Edit ${typeLabel.value.toLowerCase()}` : 'Add event',
 )
@@ -175,6 +197,8 @@ function reset() {
   principals.value = [self.value]
   familyId.value = families.value[0]?.family_id ?? ''
   others.value = []
+  citations.value = []
+  citeProblems.value = {}
   picking.value = null
   pickRole.value = 'witness'
   query.value = ''
@@ -203,6 +227,7 @@ function fill(event: PersonEvent) {
   others.value = event.participants
     .filter((x) => x.role !== 'principal' && x.person_id)
     .map((x) => ({ id: x.person_id!, name: x.display_name, role: x.role }))
+  citations.value = citationDrafts(event.citations)
 }
 
 /** Opens the sheet: blank, prefilled with a type and / or family, or on an existing event. */
@@ -292,7 +317,15 @@ async function submit() {
   touched.value = true
   failure.value = ''
   errors.value = {}
-  if (typeError.value || customError.value || peopleError.value || !choice.value) return
+  citeProblems.value = {}
+  if (
+    typeError.value ||
+    customError.value ||
+    peopleError.value ||
+    !choice.value ||
+    Object.keys(draftProblems(citations.value)).length
+  )
+    return
   const type: EventType = choice.value === 'family_custom' ? 'custom' : choice.value
   const fields = {
     type,
@@ -302,17 +335,26 @@ async function submit() {
     note: note.value.trim() || null,
     participants: participants(),
   }
+  const sentCitations = citations.value.map((draft) => draft.key)
   try {
     let saved: EventRecord
     if (editing.value) {
       const before = editing.value
       const dateChanged = dateKey(date.value) !== dateKey(composeDate(draftFromDate(before.date)))
-      saved = await api.updateEvent(
-        before.id,
-        dateChanged ? { ...fields, date: date.value } : fields,
-      )
+      saved = await api.updateEvent(before.id, {
+        ...fields,
+        ...(dateChanged ? { date: date.value } : {}),
+        // The whole list, and only when it changed: omitted keeps what the event has.
+        ...(citationsChanged(before.citations, citations.value)
+          ? { citations: citationItems(citations.value) }
+          : {}),
+      })
     } else {
-      saved = await api.createEvent({ ...fields, date: date.value })
+      saved = await api.createEvent({
+        ...fields,
+        date: date.value,
+        citations: citationItems(citations.value),
+      })
     }
     emit('saved', saved)
     if (mine === opening) show.value = false
@@ -320,6 +362,7 @@ async function submit() {
     if (mine !== opening) return
     const found = fieldErrors(error)
     errors.value = found
+    citeProblems.value = citationProblems(pathProblems(error), 'citations', sentCitations)
     const placed = [
       'type',
       'custom_type',
@@ -331,7 +374,9 @@ async function submit() {
     ]
       .map((part) => errorAt(found, part))
       .some(Boolean)
-    if (!placed) failure.value = requestFailureMessage(error, 'The event could not be saved')
+    const cited = Object.keys(citeProblems.value).length > 0
+    if (!placed && !cited)
+      failure.value = requestFailureMessage(error, 'The event could not be saved')
   }
 }
 
@@ -511,6 +556,14 @@ const busy = computed(() => saving.value || deleting.value)
           </div>
         </FormField>
 
+        <SectionHeader
+          title="Sources"
+          hint="Records that show this event"
+          size="sm"
+          class="fam-event__section"
+        />
+        <CitationsEditor v-model="citations" :problems="shownCiteProblems" :disabled="busy" />
+
         <FormField label="Note" optional :error="errorAt(errors, 'note')">
           <n-input
             v-model:value="note"
@@ -615,6 +668,9 @@ const busy = computed(() => saving.value || deleting.value)
   margin: 0;
   font-size: 12.5px;
   color: var(--color-text-muted);
+}
+.fam-event__section {
+  margin-bottom: -4px;
 }
 .fam-event__confirm {
   margin: 0 0 12px;

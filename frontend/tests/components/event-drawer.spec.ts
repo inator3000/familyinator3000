@@ -234,6 +234,7 @@ describe('Event sheet', () => {
         { person_id: MYKOLA, role: 'principal' },
         { person_id: HANNA, role: 'principal' },
       ],
+      citations: [],
     })
     expect(wrapper!.emitted('saved')).toHaveLength(1)
   })

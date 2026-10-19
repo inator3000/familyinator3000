@@ -42,11 +42,17 @@ const summary = (id: string, given: string, surname: string, sex = 'female') => 
   age_at_death: null,
   updated_at: '2026-10-19T00:00:00Z',
 })
-const member = (person: ReturnType<typeof summary>, position: number, relation2 = 'birth') => ({
+const member = (
+  person: ReturnType<typeof summary>,
+  position: number,
+  relation2 = 'birth',
+  citations: unknown[] = [],
+) => ({
   person,
   relation1: 'birth',
   relation2,
   position,
+  citations,
 })
 const event = (label: string, display: string) => ({
   id: `${label}-id`,
