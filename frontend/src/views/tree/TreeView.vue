@@ -17,6 +17,7 @@ import {
   firstQueryValue,
   InlineNotice,
   LoadingState,
+  PageCard,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -391,29 +392,37 @@ const focusLabel = computed(() =>
     </template>
 
     <div v-else class="tree-page__state">
-      <LoadingState
-        v-if="loading && !tree && !missingFocus && !failure"
-        label="Loading the tree…"
-      />
-      <InlineNotice v-else-if="failure" tone="error">{{ failure }}</InlineNotice>
-      <EmptyState
-        v-else-if="missingFocus"
-        title="This person is not in the archive"
-        description="They may have been deleted. The tree can open on your home person instead."
-      >
-        <template #actions
-          ><ActionButton @click="go({ focus: null })">Open the tree</ActionButton></template
+      <PageCard class="tree-page__state-card">
+        <LoadingState
+          v-if="loading && !tree && !missingFocus && !failure"
+          label="Loading the tree…"
+        />
+        <InlineNotice v-else-if="failure" tone="error" class="tree-page__state-bare">{{
+          failure
+        }}</InlineNotice>
+        <EmptyState
+          v-else-if="missingFocus"
+          class="tree-page__state-bare"
+          title="This person is not in the archive"
+          description="They may have been deleted. The tree can open on your home person instead."
         >
-      </EmptyState>
-      <EmptyState
-        v-else-if="empty"
-        title="No people yet"
-        description="Start with yourself or the oldest relative you know; the tree grows from there."
-      >
-        <template #actions>
-          <ActionButton @click="openAdd({ anchor: null, relation: null })">Add person</ActionButton>
-        </template>
-      </EmptyState>
+          <template #actions
+            ><ActionButton @click="go({ focus: null })">Open the tree</ActionButton></template
+          >
+        </EmptyState>
+        <EmptyState
+          v-else-if="empty"
+          class="tree-page__state-bare"
+          title="No people yet"
+          description="Start with yourself or the oldest relative you know; the tree grows from there."
+        >
+          <template #actions>
+            <ActionButton @click="openAdd({ anchor: null, relation: null })"
+              >Add person</ActionButton
+            >
+          </template>
+        </EmptyState>
+      </PageCard>
     </div>
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="saved" />
@@ -451,6 +460,20 @@ const focusLabel = computed(() =>
   justify-content: center;
   height: 100%;
   padding: 24px;
+}
+.tree-page__state-card {
+  --inator-page-card-padding: 28px;
+  width: min(390px, calc(100% - 40px));
+  text-align: center;
+}
+/* The card already supplies the surface; its content lays out bare. */
+.tree-page__state-card :deep(.tree-page__state-bare) {
+  display: block;
+  width: auto;
+  min-height: 0;
+  padding: 0;
+  border: none;
+  background: none;
 }
 .tree-toolbar {
   position: absolute;
