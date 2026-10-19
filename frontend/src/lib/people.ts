@@ -1,0 +1,225 @@
+import type {
+  ChildRelation,
+  OtherName,
+  Person,
+  PersonEvent,
+  PersonSummary,
+  Sex,
+  Sibling,
+  Vital,
+} from '../api/contracts'
+
+/** What every person-shaped answer shares (summaries, tree people, the person page). */
+export type PersonLike = Pick<
+  PersonSummary,
+  | 'id'
+  | 'display_name'
+  | 'given'
+  | 'surname'
+  | 'birth_surname'
+  | 'sex'
+  | 'living'
+  | 'lifespan'
+  | 'conflict'
+  | 'approx'
+  | 'other_names'
+  | 'birth'
+  | 'death'
+>
+
+export const SEX_OPTIONS: { label: string; value: Sex }[] = [
+  { label: 'Male', value: 'male' },
+  { label: 'Female', value: 'female' },
+  { label: 'Other', value: 'other' },
+  { label: 'Unknown', value: 'unknown' },
+]
+
+/** The first name a node shows; a person known only by surname shows that. */
+export function givenName(person: Pick<PersonLike, 'given' | 'display_name'>): string {
+  return person.given || person.display_name || 'Unnamed'
+}
+
+/** "unknown" when no birth surname was recorded. */
+export function birthSurname(person: Pick<PersonLike, 'birth_surname'>): string {
+  return person.birth_surname || 'unknown'
+}
+
+/** Given name with the birth surname: the short form rows and chips use. */
+export function shortName(
+  person: Pick<PersonLike, 'given' | 'birth_surname' | 'display_name'>,
+): string {
+  const surname =
+    person.birth_surname && person.birth_surname !== 'unknown' ? person.birth_surname : ''
+  return [person.given, surname].filter(Boolean).join(' ') || person.display_name
+}
+
+/** The lifespan as nodes show it: "abt." shortened to "c." so it fits beside the glyphs. */
+export function nodeYears(lifespan: string): string {
+  return lifespan
+    .replace(/abt\. /g, 'c.')
+    .replace(/est\. /g, 'c.')
+    .replace(/cal\. /g, 'c.')
+}
+
+const NAME_TYPE: Record<string, string> = {
+  birth: 'birth name',
+  married: 'married name',
+  also_known_as: 'also known as',
+  religious: 'religious name',
+  other: 'other name',
+}
+
+/** "Микола Петрович Коваленко" with what it is: the script when it differs, else the type. */
+export function otherNameLabel(name: OtherName, primaryScript = 'latin'): string {
+  if (name.script !== primaryScript && name.type === 'birth') return 'other script'
+  return NAME_TYPE[name.type] ?? name.type
+}
+
+export function vitalText(vital: Vital | null | undefined): string {
+  if (!vital) return ''
+  return [vital.date?.display, vital.place_text].filter(Boolean).join(', ')
+}
+
+/** "14 May 1921, Velyki Sorochyntsi – 3 Feb 1998, Poltava", "b. 1952", "abt. 1865 – ?". */
+export function lifeLine(person: Pick<PersonLike, 'birth' | 'death' | 'living'>): string {
+  const born = vitalText(person.birth)
+  const died = vitalText(person.death)
+  if (born && died) return `${born} – ${died}`
+  if (died) return `d. ${died}`
+  if (born) return person.living ? `b. ${born}` : `${born} – ?`
+  return person.living ? 'Living, no dates' : 'No dates recorded'
+}
+
+const EVENT_NOUN: Record<string, string> = {
+  birth: 'Birth',
+  baptism: 'Baptism',
+  death: 'Death',
+  burial: 'Burial',
+  cremation: 'Cremation',
+}
+
+/** Competing claims of each conflicting fact: preferred first ("Birth year 1921 or 1923"). */
+export function conflictTexts(person: Pick<Person, 'conflicts' | 'events'>): string[] {
+  return person.conflicts.map((type) => {
+    const claims = claimsOf(person.events, type)
+    const noun = EVENT_NOUN[type] ?? type
+    const years = claims.map((claim) => claim.date?.start?.year)
+    const dates = claims.map((claim) => claim.date?.display).filter((d): d is string => !!d)
+    if (years.every((year) => year !== undefined) && new Set(years).size === years.length) {
+      return `${noun} year ${years.join(' or ')}`
+    }
+    if (dates.length > 1) return `${noun} ${[...new Set(dates)].join(' or ')}`
+    const places = [...new Set(claims.map((claim) => claim.place_text).filter(Boolean))]
+    return places.length > 1 ? `${noun} place ${places.join(' or ')}` : `${noun}: competing records`
+  })
+}
+
+/** The person's own claims of one event type, the preferred one first. */
+export function claimsOf(events: PersonEvent[], type: string): PersonEvent[] {
+  return events
+    .filter((event) => event.type === type && event.role === 'principal' && !event.family)
+    .sort((a, b) => Number(b.preferred) - Number(a.preferred))
+}
+
+/** Short tree-node form of a conflict, for the summary only types are known. */
+export function conflictHint(conflicts: string[]): string {
+  if (!conflicts.length) return ''
+  return `Conflicting ${conflicts.map((type) => (EVENT_NOUN[type] ?? type).toLowerCase()).join(' and ')} records`
+}
+
+const KIND_MARK: Partial<Record<ChildRelation, string>> = {
+  adopted: 'adoptive',
+  step: 'step',
+  foster: 'foster',
+}
+
+export function parentLabel(sex: Sex, relation: ChildRelation): string {
+  const base = sex === 'male' ? 'Father' : sex === 'female' ? 'Mother' : 'Parent'
+  const mark = KIND_MARK[relation]
+  return mark ? `${capital(mark)} ${base.toLowerCase()}` : base
+}
+
+export function childLabel(sex: Sex, relation: ChildRelation): string {
+  const base = sex === 'male' ? 'Son' : sex === 'female' ? 'Daughter' : 'Child'
+  const mark = relation === 'adopted' ? 'adopted' : KIND_MARK[relation]
+  return mark ? `${capital(mark)} ${base.toLowerCase()}` : base
+}
+
+export function partnerLabel(sex: Sex, kind: string): string {
+  if (kind !== 'married') return 'Partner'
+  return sex === 'male' ? 'Husband' : sex === 'female' ? 'Wife' : 'Spouse'
+}
+
+export function siblingLabel(sibling: Sibling): string {
+  const sex = sibling.person.sex
+  const base = sex === 'male' ? 'brother' : sex === 'female' ? 'sister' : 'sibling'
+  if (sibling.kind === 'full') return capital(base)
+  if (sibling.kind === 'half') {
+    const via = sibling.through.map((parent) => givenName(parent)).join(' & ')
+    return via ? `Half-${base} · via ${via}` : `Half-${base}`
+  }
+  return `${capital(sibling.kind === 'adoptive' ? 'adoptive' : 'step')} ${base}`
+}
+
+/** "m. 1947", "m. 1972 · div. 1980", "partners" for a family line. */
+export function familyDates(family: {
+  kind: string
+  marriage: { date: { display: string } | null } | null
+  divorce: { date: { display: string } | null } | null
+  ended: boolean
+}): string {
+  const parts: string[] = []
+  const married = family.marriage?.date?.display
+  const divorced = family.divorce?.date?.display
+  if (married) parts.push(`m. ${married}`)
+  else if (family.kind === 'married') parts.push('married')
+  else if (family.kind === 'partners') parts.push('partners')
+  if (divorced) parts.push(`div. ${divorced}`)
+  else if (family.ended) parts.push('ended')
+  return parts.join(' · ')
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+export interface RelativeLine {
+  person: PersonSummary
+  role: string
+  /** A partner's family line ("m. 1947"). */
+  detail: string
+}
+
+/** Everyone the person page and the tree panel list, in reading order. */
+export function relativeLines(person: Pick<Person, 'relatives'>): RelativeLine[] {
+  const lines: RelativeLine[] = []
+  for (const family of person.relatives.parents) {
+    for (const parent of family.parents) {
+      lines.push({
+        person: parent.person,
+        role: parentLabel(parent.person.sex, parent.relation),
+        detail: '',
+      })
+    }
+  }
+  for (const family of person.relatives.families) {
+    if (family.partner) {
+      lines.push({
+        person: family.partner,
+        role: partnerLabel(family.partner.sex, family.kind),
+        detail: familyDates(family),
+      })
+    }
+    for (const child of family.children) {
+      lines.push({
+        person: child.person,
+        role: childLabel(child.person.sex, child.relation),
+        detail: '',
+      })
+    }
+  }
+  for (const sibling of person.relatives.siblings) {
+    lines.push({ person: sibling.person, role: siblingLabel(sibling), detail: '' })
+  }
+  return lines
+}

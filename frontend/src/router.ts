@@ -17,8 +17,23 @@ export const router = createRouter({
     },
     {
       path: '/',
-      component: () => import('./views/dashboard/DashboardView.vue'),
+      component: () => import('./views/home/HomeView.vue'),
       meta: { title: 'Home', requiresAuth: true },
+    },
+    {
+      path: '/people',
+      component: () => import('./views/people/PeopleView.vue'),
+      meta: { title: 'People', requiresAuth: true },
+    },
+    {
+      path: '/person/:id([0-9a-fA-F-]{36})',
+      component: () => import('./views/people/PersonView.vue'),
+      meta: { title: 'Person', requiresAuth: true },
+    },
+    {
+      path: '/tree',
+      component: () => import('./views/tree/TreeView.vue'),
+      meta: { title: 'Tree', requiresAuth: true },
     },
     {
       path: '/settings',

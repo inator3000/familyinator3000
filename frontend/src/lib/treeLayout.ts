@@ -1,0 +1,1131 @@
+/**
+ * Automatic layout of a `/api/tree` window: node rectangles, couple joins, family
+ * stems with their children bars, ghost slots, "+N" pills and the canvas bounds.
+ *
+ * One row per generation. The focus's block (the focus with its partners) is the
+ * core; descendants hang below it as a tidy tree, and every person of a block who
+ * has parents in the window gets a pedigree frame above, packed so ancestor lines
+ * never cross. Each person is drawn once: a second place gets a reference node.
+ * Pure: the same input gives the same layout.
+ */
+
+export interface TreeLayoutOptions {
+  nodeW: number
+  nodeH: number
+  /** Between two partners joined by a couple line. */
+  gapX: number
+  /** Between separate units in one row. */
+  unitGap: number
+  /** Between rows; marriage labels and children bars live here. */
+  gapY: number
+  refW: number
+  pillW: number
+  pillH: number
+}
+
+export const DESKTOP_LAYOUT: TreeLayoutOptions = {
+  nodeW: 140,
+  nodeH: 60,
+  gapX: 20,
+  unitGap: 28,
+  gapY: 56,
+  refW: 104,
+  pillW: 46,
+  pillH: 22,
+}
+
+export const COMPACT_LAYOUT: TreeLayoutOptions = {
+  nodeW: 116,
+  nodeH: 52,
+  gapX: 18,
+  unitGap: 22,
+  gapY: 44,
+  refW: 92,
+  pillW: 40,
+  pillH: 20,
+}
+
+/** The family card's diagram on a phone: small enough that three generations fit 390 px. */
+export const MINI_LAYOUT: TreeLayoutOptions = {
+  nodeW: 94,
+  nodeH: 46,
+  gapX: 8,
+  unitGap: 10,
+  gapY: 34,
+  refW: 76,
+  pillW: 34,
+  pillH: 18,
+}
+
+type Relation = 'birth' | 'adopted' | 'step' | 'foster' | 'unknown'
+
+interface TreeInputPerson {
+  id: string
+  generation: number
+  sex?: string
+}
+
+export interface TreeInputFamily {
+  id: string
+  partner1_id: string | null
+  partner2_id: string | null
+  children: { person_id: string; position: number; relation1: Relation; relation2: Relation }[]
+  marriage: string | null
+  divorce: string | null
+  ended: boolean
+}
+
+export interface TreeInput {
+  focus_id: string | null
+  people: TreeInputPerson[]
+  families: TreeInputFamily[]
+  missing_parents: {
+    person_id: string
+    family_id: string | null
+    missing: number
+    direct: boolean
+  }[]
+  more_up: { person_id: string; hidden: number }[]
+  more_down: { person_id: string; hidden: number }[]
+}
+
+type NodeKind = 'person' | 'ref' | 'ghost' | 'pill'
+
+export interface PlacedNode {
+  key: string
+  kind: NodeKind
+  /** person / ref: who; ghost: the child whose parents are missing; pill: whose relatives are hidden. */
+  personId: string | null
+  row: number
+  x: number
+  y: number
+  w: number
+  h: number
+  /** ghost: the family to complete, if it exists, and how many parents are missing. */
+  familyId?: string | null
+  missing?: number
+  /** ghost of one parent: the slot it stands for. */
+  slot?: 'father' | 'mother' | 'parent'
+  /** pill: how many relatives are hidden. */
+  hidden?: number
+  /** person: on the focus's ancestor line (extending `up` reveals more) or descendant line. */
+  line?: 'up' | 'down' | 'side'
+}
+
+export interface Segment {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+  dashed?: boolean
+}
+
+interface FamilyConnector {
+  familyId: string
+  /** The couple line between the partners. */
+  join: Segment | null
+  stem: Segment | null
+  bar: Segment | null
+  drops: { key: string; segment: Segment }[]
+  /** A child drawn under another family (adoptive, step): a dashed path to it. */
+  links: { key: string; segments: Segment[] }[]
+}
+
+interface MarriageLabel {
+  familyId: string
+  x: number
+  y: number
+  text: string
+  ended: boolean
+}
+
+export interface TreeLayout {
+  nodes: PlacedNode[]
+  connectors: FamilyConnector[]
+  labels: MarriageLabel[]
+  bounds: { minX: number; minY: number; maxX: number; maxY: number }
+  /** The drawn node of each person. */
+  personNode: Map<string, PlacedNode>
+  options: TreeLayoutOptions
+}
+
+// ---------------------------------------------------------------------------
+// Shapes: rigid groups of boxes with a per-row contour.
+
+interface Box {
+  key: string
+  row: number
+  x: number
+  w: number
+}
+
+class Shape {
+  boxes: Box[] = []
+  private index = new Map<string, Box>()
+  private rows: Map<number, [number, number]> | null = null
+
+  add(box: Box) {
+    this.boxes.push(box)
+    this.index.set(box.key, box)
+    this.rows = null
+  }
+
+  absorb(other: Shape, dx: number) {
+    for (const box of other.boxes) this.add({ ...box, x: box.x + dx })
+  }
+
+  get(key: string): Box | undefined {
+    return this.index.get(key)
+  }
+
+  contour(): Map<number, [number, number]> {
+    if (!this.rows) {
+      const rows = new Map<number, [number, number]>()
+      for (const box of this.boxes) {
+        const span = rows.get(box.row)
+        if (!span) rows.set(box.row, [box.x, box.x + box.w])
+        else {
+          span[0] = Math.min(span[0], box.x)
+          span[1] = Math.max(span[1], box.x + box.w)
+        }
+      }
+      this.rows = rows
+    }
+    return this.rows
+  }
+}
+
+/** The smallest offset that puts `right` to the right of `left` with `gap` in every shared row. */
+function offsetRightOf(left: Shape, right: Shape, gap: number): number | null {
+  const a = left.contour()
+  let best: number | null = null
+  for (const [row, [l]] of right.contour()) {
+    const span = a.get(row)
+    if (!span) continue
+    const need = span[1] + gap - l
+    best = best === null ? need : Math.max(best, need)
+  }
+  return best
+}
+
+/** Positions that keep the order and the gaps and stay as close as possible to `desired` (least squares). */
+function placeInOrder(shapes: Shape[], desired: number[], gap: number): number[] {
+  const separation: number[] = []
+  const acc = new Shape()
+  let previous = 0
+  shapes.forEach((shape, i) => {
+    if (i === 0) {
+      acc.absorb(shape, 0)
+      return
+    }
+    const need = offsetRightOf(acc, shape, gap)
+    const position = Math.max(need ?? previous, previous)
+    separation.push(position - previous)
+    acc.absorb(shape, position)
+    previous = position
+  })
+  // u_i = t_i - S_i must be non-decreasing: pool adjacent violators.
+  const prefix: number[] = [0]
+  for (const s of separation) prefix.push(prefix[prefix.length - 1]! + s)
+  const pools: { sum: number; count: number }[] = []
+  desired.forEach((d, i) => {
+    pools.push({ sum: d - prefix[i]!, count: 1 })
+    while (pools.length > 1) {
+      const last = pools[pools.length - 1]!
+      const before = pools[pools.length - 2]!
+      if (before.sum / before.count <= last.sum / last.count) break
+      before.sum += last.sum
+      before.count += last.count
+      pools.pop()
+    }
+  })
+  const result: number[] = []
+  for (const pool of pools) {
+    for (let k = 0; k < pool.count; k++) result.push(pool.sum / pool.count + prefix[result.length]!)
+  }
+  return result
+}
+
+/** Left-packed sequence of shapes. */
+function packRow(shapes: Shape[], gap: number): { shape: Shape; offsets: number[] } {
+  const shape = new Shape()
+  const offsets: number[] = []
+  let previous = 0
+  shapes.forEach((part, i) => {
+    const need = i === 0 ? 0 : offsetRightOf(shape, part, gap)
+    const position = i === 0 ? 0 : Math.max(need ?? previous, previous)
+    shape.absorb(part, position)
+    offsets.push(position)
+    previous = position
+  })
+  return { shape, offsets }
+}
+
+// ---------------------------------------------------------------------------
+
+interface NodeMeta {
+  kind: NodeKind
+  personId: string | null
+  w: number
+  familyId?: string | null
+  missing?: number
+  slot?: 'father' | 'mother' | 'parent'
+  hidden?: number
+}
+
+interface Join {
+  familyId: string
+  left: string | null
+  right: string | null
+}
+
+interface Chain {
+  row: number
+  slots: string[]
+  joins: Join[]
+}
+
+interface FamilyDraw {
+  familyId: string
+  /** Box keys of the drawn partners (or the ghost), left to right. */
+  parents: string[]
+  children: string[]
+  dashed: string[]
+}
+
+type Side = 'left' | 'right' | 'both'
+
+type UpSpec = { family: TreeInputFamily | null; dashed: boolean }
+
+const yearOf = (text: string | null): number => {
+  const match = text?.match(/\d{3,4}/)
+  return match ? Number(match[0]) : Number.POSITIVE_INFINITY
+}
+
+/** "12 Oct 1947" → "1947", "abt. Oct 1890" → "abt. 1890"; qualifiers and ranges stay. */
+function shortDate(display: string): string {
+  return display.replace(/(?:\b\d{1,2} )?\b[A-Z][a-z]{2} (\d{3,4})\b/g, '$1')
+}
+
+export function marriageText(family: Pick<TreeInputFamily, 'marriage' | 'divorce'>): string {
+  const married = family.marriage ? shortDate(family.marriage) : ''
+  const divorced = family.divorce ? shortDate(family.divorce) : ''
+  if (married && divorced) return `${married} ÷ ${divorced}`
+  if (divorced) return `÷ ${divorced}`
+  return married
+}
+
+class Layout {
+  private readonly people = new Map<string, TreeInputPerson>()
+  private readonly families = new Map<string, TreeInputFamily>()
+  private readonly familyIndex = new Map<string, number>()
+  private readonly partnerFamilies = new Map<string, TreeInputFamily[]>()
+  private readonly childFamilies = new Map<string, TreeInputFamily[]>()
+  private readonly primary = new Map<string, string>()
+  private readonly missing = new Map<string, TreeInput['missing_parents'][number]>()
+  private readonly moreDown = new Map<string, number>()
+
+  private readonly drawn = new Map<string, string>()
+  private readonly owned = new Set<string>()
+  readonly meta = new Map<string, NodeMeta>()
+  readonly draws = new Map<string, FamilyDraw>()
+  readonly line = new Map<string, 'up' | 'down' | 'side'>()
+  private readonly pilled = new Set<string>()
+  private readonly upCache = new Map<string, Chain>()
+  private seq = 0
+
+  readonly tree: TreeInput
+  readonly o: TreeLayoutOptions
+
+  constructor(tree: TreeInput, o: TreeLayoutOptions) {
+    this.tree = tree
+    this.o = o
+    for (const person of tree.people) this.people.set(person.id, person)
+    tree.families.forEach((family, index) => {
+      this.families.set(family.id, family)
+      this.familyIndex.set(family.id, index)
+      for (const partner of [family.partner1_id, family.partner2_id]) {
+        if (partner && this.people.has(partner)) push(this.partnerFamilies, partner, family)
+      }
+      for (const child of family.children) {
+        if (this.people.has(child.person_id)) push(this.childFamilies, child.person_id, family)
+      }
+    })
+    for (const list of this.partnerFamilies.values()) list.sort((a, b) => this.familyOrder(a, b))
+    for (const [childId, list] of this.childFamilies) {
+      const rank = (family: TreeInputFamily) => {
+        const link = family.children.find((child) => child.person_id === childId)!
+        const births = [link.relation1, link.relation2].filter((r) => r === 'birth').length
+        return -births
+      }
+      const best = [...list].sort((a, b) => rank(a) - rank(b) || this.familyOrder(a, b))[0]!
+      this.primary.set(childId, best.id)
+    }
+    for (const entry of tree.missing_parents) this.missing.set(entry.person_id, entry)
+    for (const entry of tree.more_down) this.moreDown.set(entry.person_id, entry.hidden)
+  }
+
+  private familyOrder(a: TreeInputFamily, b: TreeInputFamily): number {
+    return (
+      yearOf(a.marriage) - yearOf(b.marriage) ||
+      this.familyIndex.get(a.id)! - this.familyIndex.get(b.id)!
+    )
+  }
+
+  private gen(id: string): number {
+    return this.people.get(id)!.generation
+  }
+
+  // -- claims ----------------------------------------------------------------
+
+  /** The person's node if it is free and belongs in this row, else a reference node. */
+  private claim(
+    id: string,
+    row: number,
+    line: 'up' | 'down' | 'side',
+  ): { key: string; real: boolean } {
+    if (!this.drawn.has(id) && this.gen(id) === row) {
+      const key = `p:${id}`
+      this.drawn.set(id, key)
+      this.meta.set(key, { kind: 'person', personId: id, w: this.o.nodeW })
+      this.line.set(id, line)
+      return { key, real: true }
+    }
+    return { key: this.ref(id), real: false }
+  }
+
+  private ref(id: string): string {
+    const key = `r:${this.seq++}:${id}`
+    this.meta.set(key, { kind: 'ref', personId: id, w: this.o.refW })
+    return key
+  }
+
+  private ghost(
+    personId: string,
+    familyId: string | null,
+    missing: number,
+    slot?: NodeMeta['slot'],
+  ): string {
+    const key = `g:${this.seq++}:${personId}`
+    // A little narrower than a node, so two ghosts above a couple sit straight above it.
+    const w = this.o.nodeW - (this.o.unitGap - this.o.gapX)
+    this.meta.set(key, { kind: 'ghost', personId, w, familyId, missing, slot })
+    return key
+  }
+
+  private draw(familyId: string, parents: string[]): FamilyDraw {
+    let draw = this.draws.get(familyId)
+    if (!draw) {
+      draw = { familyId, parents, children: [], dashed: [] }
+      this.draws.set(familyId, draw)
+    }
+    return draw
+  }
+
+  private freeCouples(id: string, except?: string): TreeInputFamily[] {
+    return (this.partnerFamilies.get(id) ?? []).filter(
+      (family) => family.id !== except && !this.owned.has(family.id),
+    )
+  }
+
+  private other(family: TreeInputFamily, id: string): string | null {
+    const other = family.partner1_id === id ? family.partner2_id : family.partner1_id
+    return other && this.people.has(other) ? other : null
+  }
+
+  // -- chains ----------------------------------------------------------------
+
+  /** A person with their partners: one partner beside them in slot order, two in date order
+   * (first left), a third and later ones as reference units on the right. */
+  private downChain(id: string, key: string, row: number, line: 'up' | 'down' | 'side'): Chain {
+    const chain: Chain = { row, slots: [key], joins: [] }
+    const families = this.freeCouples(id)
+    for (const family of families) this.owned.add(family.id)
+    const couples = families.filter((family) => this.other(family, id))
+    for (const family of families.filter((f) => !this.other(f, id))) {
+      chain.joins.push({ familyId: family.id, left: key, right: null })
+      this.draw(family.id, [key])
+    }
+    couples.forEach((family, i) => {
+      const partner = this.other(family, id)!
+      const claimed = this.claim(partner, row, line === 'down' ? 'down' : 'side')
+      const leftOfMe = couples.length === 1 ? family.partner2_id === id : i === 0
+      if (i < 2 && leftOfMe) {
+        chain.slots.unshift(claimed.key)
+        chain.joins.push({ familyId: family.id, left: claimed.key, right: key })
+        this.draw(family.id, [claimed.key, key])
+        if (claimed.real) this.extend(chain, partner, claimed.key, 'left', line)
+      } else if (i < 2) {
+        chain.slots.push(claimed.key)
+        chain.joins.push({ familyId: family.id, left: key, right: claimed.key })
+        this.draw(family.id, [key, claimed.key])
+        if (claimed.real) this.extend(chain, partner, claimed.key, 'right', line)
+      } else {
+        const me = this.ref(id)
+        chain.slots.push(me, claimed.key)
+        chain.joins.push({ familyId: family.id, left: me, right: claimed.key })
+        this.draw(family.id, [me, claimed.key])
+        if (claimed.real) this.extend(chain, partner, claimed.key, 'right', line)
+      }
+    })
+    return chain
+  }
+
+  /** A chain end's other families continue the chain outward. */
+  private extend(
+    chain: Chain,
+    id: string,
+    key: string,
+    side: 'left' | 'right',
+    line: 'up' | 'down' | 'side',
+  ) {
+    const families = this.freeCouples(id)
+    for (const family of families) this.owned.add(family.id)
+    for (const family of families.filter((f) => !this.other(f, id))) {
+      chain.joins.push({ familyId: family.id, left: key, right: null })
+      this.draw(family.id, [key])
+    }
+    const couples = families.filter((family) => this.other(family, id))
+    const partnerLine = line === 'down' ? 'down' : 'side'
+    couples.forEach((family, i) => {
+      const partner = this.other(family, id)!
+      const claimed = this.claim(partner, chain.row, partnerLine)
+      const anchor = i === 0 ? key : this.ref(id)
+      if (side === 'left') {
+        if (i > 0) chain.slots.unshift(anchor)
+        chain.slots.unshift(claimed.key)
+        chain.joins.push({ familyId: family.id, left: claimed.key, right: anchor })
+        this.draw(family.id, [claimed.key, anchor])
+      } else {
+        if (i > 0) chain.slots.push(anchor)
+        chain.slots.push(claimed.key)
+        chain.joins.push({ familyId: family.id, left: anchor, right: claimed.key })
+        this.draw(family.id, [anchor, claimed.key])
+      }
+      if (claimed.real) this.extend(chain, partner, claimed.key, side, partnerLine)
+    })
+  }
+
+  /** The parents' block above `member`: partner1 left unless that would put a parent's
+   * other family (with children here) on the inner side. */
+  private upChain(family: TreeInputFamily, member: string, row: number, side: Side): Chain {
+    this.owned.add(family.id)
+    const chain: Chain = { row, slots: [], joins: [] }
+    const p1 = family.partner1_id && this.people.has(family.partner1_id) ? family.partner1_id : null
+    const p2 = family.partner2_id && this.people.has(family.partner2_id) ? family.partner2_id : null
+    const gap = this.missing.get(member)
+    const ghostHere = !!gap && gap.direct && gap.family_id === family.id
+    if (p1 && p2) {
+      const others = (id: string) =>
+        this.freeCouples(id, family.id).some((f) =>
+          f.children.some((c) => this.people.has(c.person_id)),
+        )
+      let [left, right] = [p1, p2]
+      if (
+        (side === 'left' && others(p2) && !others(p1)) ||
+        (side === 'right' && others(p1) && !others(p2))
+      ) {
+        ;[left, right] = [p2, p1]
+      }
+      const l = this.claim(left, row, 'up')
+      const r = this.claim(right, row, 'up')
+      chain.slots.push(l.key, r.key)
+      chain.joins.push({ familyId: family.id, left: l.key, right: r.key })
+      this.draw(family.id, [l.key, r.key])
+      if (l.real) this.extend(chain, left, l.key, 'left', 'side')
+      if (r.real) this.extend(chain, right, r.key, 'right', 'side')
+      return chain
+    }
+    const only = p1 ?? p2
+    if (only) {
+      const claimed = this.claim(only, row, 'up')
+      if (ghostHere) {
+        const sex = this.slotOf(only)
+        const g = this.ghost(member, family.id, 1, sex)
+        if (p2) {
+          chain.slots.push(g, claimed.key)
+          chain.joins.push({ familyId: family.id, left: g, right: claimed.key })
+          this.draw(family.id, [g, claimed.key])
+          if (claimed.real) this.extend(chain, only, claimed.key, 'right', 'side')
+        } else {
+          chain.slots.push(claimed.key, g)
+          chain.joins.push({ familyId: family.id, left: claimed.key, right: g })
+          this.draw(family.id, [claimed.key, g])
+          if (claimed.real) this.extend(chain, only, claimed.key, 'left', 'side')
+        }
+      } else {
+        chain.slots.push(claimed.key)
+        chain.joins.push({ familyId: family.id, left: claimed.key, right: null })
+        this.draw(family.id, [claimed.key])
+        if (claimed.real)
+          this.extend(chain, only, claimed.key, side === 'left' ? 'left' : 'right', 'side')
+      }
+      return chain
+    }
+    // Nobody known: the ghost stands for both parents, or an invisible anchor holds the bar.
+    let key: string
+    if (ghostHere) key = this.ghost(member, family.id, gap!.missing)
+    else {
+      key = `a:${this.seq++}`
+      this.meta.set(key, { kind: 'pill', personId: null, w: 0 })
+    }
+    chain.slots.push(key)
+    chain.joins.push({ familyId: family.id, left: key, right: null })
+    this.draw(family.id, [key])
+    return chain
+  }
+
+  /** The other parent's slot, from the known parent's sex. */
+  private slotOf(knownParent: string): NodeMeta['slot'] {
+    const sex = this.people.get(knownParent)?.sex
+    return sex === 'male' ? 'mother' : sex === 'female' ? 'father' : 'parent'
+  }
+
+  // -- shapes ----------------------------------------------------------------
+
+  private chainShape(chain: Chain): Shape {
+    const shape = new Shape()
+    const joined = new Set(
+      chain.joins.filter((j) => j.left && j.right).map((j) => `${j.left}|${j.right}`),
+    )
+    let x = 0
+    chain.slots.forEach((key, i) => {
+      const w = this.meta.get(key)!.w
+      shape.add({ key, row: chain.row, x, w })
+      const next = chain.slots[i + 1]
+      x += w + (next && joined.has(`${key}|${next}`) ? this.o.gapX : this.o.unitGap)
+    })
+    return shape
+  }
+
+  private stemX(shape: Shape, join: Join): number {
+    const left = join.left ? shape.get(join.left) : undefined
+    const right = join.right ? shape.get(join.right) : undefined
+    if (left && right) return (left.x + left.w + right.x) / 2
+    const only = (left ?? right)!
+    return only.x + only.w / 2
+  }
+
+  private centreOf(shape: Shape, key: string): number {
+    const box = shape.get(key)!
+    return box.x + box.w / 2
+  }
+
+  /** One child under `family` in `row`: its own block and descendants, a reference, or
+   * nothing when it is drawn under its primary family (a dashed link instead). */
+  private childUnit(
+    childId: string,
+    family: TreeInputFamily,
+    row: number,
+    line: 'down' | 'side',
+  ): { shape: Shape; key: string } | null {
+    const draw = this.draws.get(family.id)!
+    if (this.primary.get(childId) !== family.id) {
+      draw.dashed.push(childId)
+      return null
+    }
+    const claimed = this.claim(childId, row, line)
+    draw.children.push(claimed.key)
+    if (!claimed.real) {
+      const shape = new Shape()
+      shape.add({ key: claimed.key, row, x: 0, w: this.o.refW })
+      return { shape, key: claimed.key }
+    }
+    return {
+      shape: this.downShape(this.downChain(childId, claimed.key, row, line), line),
+      key: claimed.key,
+    }
+  }
+
+  private pill(personId: string, row: number): { shape: Shape; key: string } {
+    const key = `pill:${personId}`
+    this.pilled.add(personId)
+    this.meta.set(key, {
+      kind: 'pill',
+      personId,
+      w: this.o.pillW,
+      hidden: this.moreDown.get(personId),
+    })
+    const shape = new Shape()
+    shape.add({ key, row, x: 0, w: this.o.pillW })
+    return { shape, key }
+  }
+
+  /** A block and its descendants: each family's children centred under its stem. */
+  downShape(chain: Chain, line: 'down' | 'side'): Shape {
+    const shape = this.chainShape(chain)
+    const groups: Shape[] = []
+    const desired: number[] = []
+    const joins = [...chain.joins].sort((a, b) => this.stemX(shape, a) - this.stemX(shape, b))
+    for (const join of joins) {
+      const family = this.families.get(join.familyId)!
+      const units = [...family.children]
+        .sort((a, b) => a.position - b.position)
+        .map((child) => this.childUnit(child.person_id, family, chain.row + 1, line))
+        .filter((unit): unit is { shape: Shape; key: string } => unit !== null)
+      if (!units.length) {
+        // One pill per couple, counting the partner with more hidden descendants.
+        const partners = [join.left, join.right]
+          .filter((key): key is string => !!key?.startsWith('p:'))
+          .map((key) => this.meta.get(key)!.personId!)
+        const hiddenOwner = partners
+          .filter((id) => this.moreDown.has(id) && !this.pilled.has(id))
+          .sort((a, b) => this.moreDown.get(b)! - this.moreDown.get(a)!)[0]
+        if (hiddenOwner) {
+          for (const id of partners) if (this.moreDown.has(id)) this.pilled.add(id)
+          const pill = this.pill(hiddenOwner, chain.row + 1)
+          this.draws.get(family.id)!.children.push(pill.key)
+          units.push(pill)
+        }
+      }
+      if (!units.length) continue
+      const packed = packRow(
+        units.map((unit) => unit.shape),
+        this.o.unitGap,
+      )
+      const first = this.centreOf(units[0]!.shape, units[0]!.key) + packed.offsets[0]!
+      const lastUnit = units[units.length - 1]!
+      const last = this.centreOf(lastUnit.shape, lastUnit.key) + packed.offsets[units.length - 1]!
+      groups.push(packed.shape)
+      desired.push(this.stemX(shape, join) - (first + last) / 2)
+    }
+    // Hidden descendants of someone without a family in the window: a pill under them.
+    for (const key of chain.slots) {
+      const id = this.meta.get(key)!.personId
+      if (
+        !id ||
+        this.meta.get(key)!.kind !== 'person' ||
+        !this.moreDown.has(id) ||
+        this.pilled.has(id)
+      )
+        continue
+      const pill = this.pill(id, chain.row + 1)
+      this.draw(`pill:${id}`, [key]).children.push(pill.key)
+      groups.push(pill.shape)
+      desired.push(this.centreOf(shape, key) - this.o.pillW / 2)
+    }
+    if (groups.length) {
+      const order = groups.map((_, i) => i)
+      const positions = placeInOrder(
+        order.map((i) => groups[i]!),
+        order.map((i) => desired[i]!),
+        this.o.unitGap,
+      )
+      order.forEach((i, k) => shape.absorb(groups[i]!, positions[k]!))
+    }
+    return shape
+  }
+
+  /** Who in `chain` gets a frame above, and on which side their siblings go. */
+  private upPlan(chain: Chain) {
+    const members = chain.slots.filter((key) => this.meta.get(key)!.kind === 'person')
+    const plan = members
+      .map((key) => {
+        const id = this.meta.get(key)!.personId!
+        const families = (this.childFamilies.get(id) ?? []).filter(
+          (f) => this.upCache.has(f.id) || !this.owned.has(f.id),
+        )
+        const primary = families.find((f) => f.id === this.primary.get(id))
+        const specs: UpSpec[] = []
+        if (primary) specs.push({ family: primary, dashed: false })
+        for (const f of families) if (f !== primary) specs.push({ family: f, dashed: true })
+        const gap = this.missing.get(id)
+        if (gap?.direct && gap.family_id === null) specs.push({ family: null, dashed: false })
+        return { key, id, specs }
+      })
+      .filter((entry) => entry.specs.length)
+    const sideOf = (index: number): Side => {
+      if (chain.slots.length === 1) return 'both'
+      if (plan.length === 1) {
+        const at = chain.slots.indexOf(plan[0]!.key)
+        return at <= (chain.slots.length - 1) / 2 ? 'left' : 'right'
+      }
+      return index === plan.length - 1 ? 'right' : 'left'
+    }
+    const sides = plan.map((_, i) => sideOf(i))
+    // Inner members first, so the outer ones' siblings land further out.
+    const leftOrder = plan
+      .map((_, i) => i)
+      .filter((i) => sides[i] !== 'right')
+      .reverse()
+    const rightOrder = plan.map((_, i) => i).filter((i) => sides[i] === 'right')
+    return { plan, sides, leftOrder, rightOrder }
+  }
+
+  /** The ancestor lines claim their people first, so a person reached again through a
+   * sibling's family is the reference, not the ancestor. */
+  claimLines(chain: Chain) {
+    const { plan, sides, leftOrder, rightOrder } = this.upPlan(chain)
+    for (const i of [...leftOrder, ...rightOrder]) {
+      const entry = plan[i]!
+      for (const spec of entry.specs) {
+        if (!spec.family || this.upCache.has(spec.family.id)) continue
+        const up = this.upChain(spec.family, entry.id, chain.row - 1, sides[i]!)
+        this.upCache.set(spec.family.id, up)
+        this.claimLines(up)
+      }
+    }
+  }
+
+  /** Parents' frames above every person of `chain` who has them, and the siblings those
+   * families bring into the chain's row, packed beside `core`. */
+  attachUp(core: Shape, chain: Chain) {
+    const { plan, sides, leftOrder, rightOrder } = this.upPlan(chain)
+    if (!plan.length) return
+    type Extra = { shape: Shape; key: string; join: Join }
+    type Group = { side: 'left' | 'right'; units: Extra[]; packed: Shape; offsets: number[] }
+    const frames = new Map<number, { shape: Shape; desired: number }[]>()
+    const groups: Group[] = []
+    // The core with every sibling group at its nearest place, to centre the frames on.
+    const scratch = new Shape()
+    scratch.absorb(core, 0)
+    const row = chain.row
+    for (const i of [...leftOrder, ...rightOrder]) {
+      const entry = plan[i]!
+      const side = sides[i]!
+      const list: { shape: Shape; desired: number }[] = []
+      for (const spec of entry.specs) {
+        if (!spec.family) {
+          const g = this.ghost(entry.id, null, this.missing.get(entry.id)!.missing)
+          const ghostChain: Chain = { row: row - 1, slots: [g], joins: [] }
+          const familyId = `ghost:${entry.id}`
+          ghostChain.joins.push({ familyId, left: g, right: null })
+          this.draw(familyId, [g]).children.push(entry.key)
+          const shape = this.chainShape(ghostChain)
+          list.push({ shape, desired: this.centreOf(core, entry.key) - this.centreOf(shape, g) })
+          continue
+        }
+        const family = spec.family
+        const up = this.upCache.get(family.id) ?? this.upChain(family, entry.id, row - 1, side)
+        this.upCache.delete(family.id)
+        const frame = this.chainShape(up)
+        const draw = this.draws.get(family.id)!
+        if (spec.dashed) draw.dashed.push(entry.id)
+        // Siblings and half-siblings in the member's row, in stem order.
+        const joins = [...up.joins].sort((a, b) => this.stemX(frame, a) - this.stemX(frame, b))
+        const mainAt = joins.findIndex((j) => j.familyId === family.id)
+        const left: Extra[] = []
+        const right: Extra[] = []
+        joins.forEach((join, j) => {
+          const fam = this.families.get(join.familyId)!
+          const kids = [...fam.children].sort((a, b) => a.position - b.position)
+          const viaAt = fam === family ? kids.findIndex((c) => c.person_id === entry.id) : -1
+          kids.forEach((child, k) => {
+            if (fam === family && child.person_id === entry.id) {
+              if (!spec.dashed) draw.children.push(entry.key)
+              return
+            }
+            const unit = this.childUnit(child.person_id, fam, row, 'side')
+            if (!unit) return
+            // An adoptive or step family's own children stay on its side, outside the primary one.
+            const goesLeft =
+              side === 'left' ||
+              (side === 'both' && !spec.dashed && (j < mainAt || (j === mainAt && k < viaAt)))
+            ;(goesLeft ? left : right).push({ ...unit, join })
+          })
+        })
+        // The family's own children (the member unless dashed, and siblings at their nearest place).
+        const drops: number[] = spec.dashed ? [] : [this.centreOf(core, entry.key)]
+        for (const [groupSide, units] of [
+          ['left', left],
+          ['right', right],
+        ] as const) {
+          if (!units.length) continue
+          const packed = packRow(
+            units.map((unit) => unit.shape),
+            this.o.unitGap,
+          )
+          const at =
+            groupSide === 'left'
+              ? -(offsetRightOf(packed.shape, scratch, this.o.unitGap) ?? 0)
+              : (offsetRightOf(scratch, packed.shape, this.o.unitGap) ?? 0)
+          scratch.absorb(packed.shape, at)
+          groups.push({ side: groupSide, units, packed: packed.shape, offsets: packed.offsets })
+          units.forEach((unit, k) => {
+            if (unit.join.familyId === family.id) {
+              drops.push(at + packed.offsets[k]! + this.centreOf(unit.shape, unit.key))
+            }
+          })
+        }
+        if (!drops.length) drops.push(this.centreOf(core, entry.key))
+        this.attachUp(frame, up)
+        const main = up.joins.find((j) => j.familyId === family.id)!
+        const middle = (Math.min(...drops) + Math.max(...drops)) / 2
+        list.push({ shape: frame, desired: middle - this.stemX(frame, main) })
+      }
+      // Secondary families sit outside the primary one.
+      frames.set(i, side === 'left' ? list.reverse() : list)
+    }
+    const ordered = plan.flatMap((_, i) => frames.get(i) ?? [])
+    const positions = placeInOrder(
+      ordered.map((f) => f.shape),
+      ordered.map((f) => f.desired),
+      this.o.unitGap,
+    )
+    ordered.forEach((frame, k) => core.absorb(frame.shape, positions[k]!))
+    // Siblings beside the core, as far out as their own parents' stems ask for.
+    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
+    for (const group of groups) {
+      const drops = group.units.map(
+        (unit, k) => this.centreOf(unit.shape, unit.key) + group.offsets[k]!,
+      )
+      const stems = group.units.map((unit) => this.stemX(core, unit.join))
+      const desired = mean(stems) - mean(drops)
+      if (group.side === 'left') {
+        const limit = -(offsetRightOf(group.packed, core, this.o.unitGap) ?? 0)
+        core.absorb(group.packed, Math.min(limit, desired))
+      } else {
+        const limit = offsetRightOf(core, group.packed, this.o.unitGap) ?? 0
+        core.absorb(group.packed, Math.max(limit, desired))
+      }
+    }
+  }
+
+  /** People the walk did not reach (odd generations, pedigree loops) at the end of their row. */
+  placeOrphans(core: Shape) {
+    for (const person of this.tree.people) {
+      if (this.drawn.has(person.id)) continue
+      const claimed = this.claim(person.id, person.generation, 'side')
+      const chain = this.downChain(person.id, claimed.key, person.generation, 'side')
+      const shape = this.downShape(chain, 'side')
+      this.attachUp(shape, chain)
+      core.absorb(shape, offsetRightOf(core, shape, this.o.unitGap) ?? 0)
+    }
+  }
+
+  start(focus: string): { core: Shape; chain: Chain } {
+    const key = `p:${focus}`
+    this.drawn.set(focus, key)
+    this.meta.set(key, { kind: 'person', personId: focus, w: this.o.nodeW })
+    this.line.set(focus, 'down')
+    const chain = this.downChain(focus, key, this.gen(focus), 'down')
+    for (const slot of chain.slots) {
+      const id = this.meta.get(slot)!.personId
+      if (id && this.meta.get(slot)!.kind === 'person') this.line.set(id, 'down')
+    }
+    const core = this.downShape(chain, 'down')
+    return { core, chain }
+  }
+}
+
+function push<K, V>(map: Map<K, V[]>, key: K, value: V) {
+  const list = map.get(key)
+  if (list) list.push(value)
+  else map.set(key, [value])
+}
+
+function emptyLayout(options: TreeLayoutOptions): TreeLayout {
+  return {
+    nodes: [],
+    connectors: [],
+    labels: [],
+    bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 },
+    personNode: new Map(),
+    options,
+  }
+}
+
+export function layoutTree(
+  tree: TreeInput,
+  options: TreeLayoutOptions = DESKTOP_LAYOUT,
+): TreeLayout {
+  const focus = tree.focus_id
+  if (!focus || !tree.people.some((person) => person.id === focus)) return emptyLayout(options)
+  const layout = new Layout(tree, options)
+  const { core, chain } = layout.start(focus)
+  layout.claimLines(chain)
+  layout.attachUp(core, chain)
+  layout.placeOrphans(core)
+  return finish(layout, core, tree, options)
+}
+
+// ---------------------------------------------------------------------------
+// Coordinates and connectors.
+
+function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptions): TreeLayout {
+  const rowTop = (row: number) => row * (o.nodeH + o.gapY)
+  const nodes: PlacedNode[] = []
+  const byKey = new Map<string, PlacedNode>()
+  const personNode = new Map<string, PlacedNode>()
+  for (const box of core.boxes) {
+    const meta = layout.meta.get(box.key)!
+    if (box.key.startsWith('a:')) {
+      byKey.set(box.key, {
+        key: box.key,
+        kind: 'pill',
+        personId: null,
+        row: box.row,
+        x: box.x,
+        y: rowTop(box.row),
+        w: 0,
+        h: o.nodeH,
+      })
+      continue
+    }
+    const pill = meta.kind === 'pill'
+    const node: PlacedNode = {
+      key: box.key,
+      kind: meta.kind,
+      personId: meta.personId,
+      row: box.row,
+      x: box.x,
+      y: rowTop(box.row),
+      w: box.w,
+      h: pill ? o.pillH : o.nodeH,
+    }
+    if (meta.kind === 'ghost') {
+      node.familyId = meta.familyId ?? null
+      node.missing = meta.missing
+      if (meta.slot) node.slot = meta.slot
+    }
+    if (pill) node.hidden = meta.hidden
+    if (meta.kind === 'person' && meta.personId) {
+      node.line = layout.line.get(meta.personId) ?? 'side'
+      personNode.set(meta.personId, node)
+    }
+    nodes.push(node)
+    byKey.set(box.key, node)
+  }
+
+  const families = new Map(tree.families.map((family) => [family.id, family]))
+  const connectors: FamilyConnector[] = []
+  const labels: MarriageLabel[] = []
+  // Bars of one gap share lanes so two families' bars never overlap.
+  type PendingBar = {
+    connector: FamilyConnector
+    x1: number
+    x2: number
+    row: number
+    kind: 'bar' | 'link'
+    key?: string
+    childX?: number
+    childTop?: number
+    stemX: number
+  }
+  const pending: PendingBar[] = []
+
+  for (const draw of layout.draws.values()) {
+    const parents = draw.parents.map((key) => byKey.get(key)).filter((n): n is PlacedNode => !!n)
+    if (!parents.length) continue
+    const family = families.get(draw.familyId)
+    const row = parents[0]!.row
+    const top = rowTop(row)
+    const connector: FamilyConnector = {
+      familyId: draw.familyId,
+      join: null,
+      stem: null,
+      bar: null,
+      drops: [],
+      links: [],
+    }
+    let stemX: number
+    let stemTop: number
+    if (parents.length === 2) {
+      const [l, r] = parents as [PlacedNode, PlacedNode]
+      const y = top + o.nodeH / 2
+      connector.join = { x1: l.x + l.w, y1: y, x2: r.x, y2: y, dashed: !!family?.ended }
+      stemX = (l.x + l.w + r.x) / 2
+      stemTop = y
+      const text = family ? marriageText(family) : ''
+      if (text)
+        labels.push({
+          familyId: draw.familyId,
+          x: stemX,
+          y: top + o.nodeH + (o.gapY < 50 ? 3 : 4),
+          text,
+          ended: !!family?.ended,
+        })
+    } else {
+      const p = parents[0]!
+      stemX = p.x + p.w / 2
+      stemTop = p.w === 0 ? top + o.nodeH : top + (p.kind === 'pill' ? o.pillH : o.nodeH)
+    }
+    const children = draw.children
+      .map((key) => byKey.get(key))
+      .filter((n): n is PlacedNode => !!n && n.row === row + 1)
+    const dashed = draw.dashed
+      .map((id) => personNode.get(id))
+      .filter((n): n is PlacedNode => !!n && n.row === row + 1)
+    if (!children.length && !dashed.length) {
+      if (connector.join) connectors.push(connector)
+      continue
+    }
+    if (children.length) {
+      const xs = [stemX, ...children.map((c) => c.x + c.w / 2)]
+      pending.push({ connector, x1: Math.min(...xs), x2: Math.max(...xs), row, kind: 'bar', stemX })
+      for (const child of children) {
+        connector.drops.push({
+          key: child.key,
+          segment: { x1: child.x + child.w / 2, y1: 0, x2: child.x + child.w / 2, y2: child.y },
+        })
+      }
+    }
+    for (const child of dashed) {
+      const toward = stemX < child.x + child.w / 2 ? -1 : 1
+      const childX = child.x + child.w / 2 + toward * Math.min(14, child.w / 4)
+      pending.push({
+        connector,
+        x1: Math.min(stemX, childX),
+        x2: Math.max(stemX, childX),
+        row,
+        kind: 'link',
+        key: child.key,
+        childX,
+        childTop: child.y,
+        stemX,
+      })
+    }
+    connector.stem = { x1: stemX, y1: stemTop, x2: stemX, y2: stemTop, dashed: !children.length }
+    connectors.push(connector)
+  }
+
+  // Lanes per gap: the first free lane whose last bar ends before this one starts.
+  const byRow = new Map<number, PendingBar[]>()
+  for (const bar of pending) push(byRow, bar.row, bar)
+  const laneStep = Math.max(5, Math.round(o.gapY / 9))
+  for (const [row, bars] of byRow) {
+    bars.sort((a, b) => a.x1 - b.x1 || a.x2 - b.x2)
+    const laneEnds: number[] = []
+    const mid = rowTop(row) + o.nodeH + o.gapY / 2
+    for (const bar of bars) {
+      let lane = laneEnds.findIndex((end) => end < bar.x1 - 6)
+      if (lane < 0) {
+        lane = laneEnds.length
+        laneEnds.push(bar.x2)
+      } else laneEnds[lane] = bar.x2
+      const y = mid + lane * laneStep
+      const c = bar.connector
+      if (bar.kind === 'bar') {
+        c.bar = bar.x2 - bar.x1 > 0.5 ? { x1: bar.x1, y1: y, x2: bar.x2, y2: y } : null
+        for (const drop of c.drops) drop.segment.y1 = y
+        if (c.stem) c.stem.y2 = Math.max(c.stem.y2, y)
+      } else {
+        c.links.push({
+          key: bar.key!,
+          segments: [
+            { x1: bar.stemX, y1: y, x2: bar.childX!, y2: y, dashed: true },
+            { x1: bar.childX!, y1: y, x2: bar.childX!, y2: bar.childTop!, dashed: true },
+          ],
+        })
+        if (c.stem) c.stem.y2 = Math.max(c.stem.y2, y)
+      }
+    }
+  }
+
+  let minX = Number.POSITIVE_INFINITY
+  let minY = Number.POSITIVE_INFINITY
+  let maxX = Number.NEGATIVE_INFINITY
+  let maxY = Number.NEGATIVE_INFINITY
+  for (const node of nodes) {
+    minX = Math.min(minX, node.x)
+    minY = Math.min(minY, node.y)
+    maxX = Math.max(maxX, node.x + node.w)
+    maxY = Math.max(maxY, node.y + node.h)
+  }
+  for (const label of labels) {
+    const half = label.text.length * 3.4 + 8
+    minX = Math.min(minX, label.x - half)
+    maxX = Math.max(maxX, label.x + half)
+  }
+  return { nodes, connectors, labels, bounds: { minX, minY, maxX, maxY }, personNode, options: o }
+}

@@ -1,0 +1,725 @@
+{
+  "focus_id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
+  "up": 1,
+  "down": 1,
+  "people": [
+    {
+      "id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
+      "display_name": "Taras Hnatiuk",
+      "given": "Taras",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "male",
+      "living": false,
+      "lifespan": "1948–2019",
+      "birth": {
+        "event_id": "01a1556d-240b-723b-923e-75cc0a833cf6",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1948,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1948",
+          "gedcom": "1948",
+          "earliest": "1948-01-01",
+          "latest": "1948-12-31",
+          "sort_key": 7111272
+        },
+        "place_text": null
+      },
+      "death": {
+        "event_id": "01a1556d-240c-7709-a6bc-e9d181c72c9a",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 2019,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "2019",
+          "gedcom": "2019",
+          "earliest": "2019-01-01",
+          "latest": "2019-12-31",
+          "sort_key": 7370602
+        },
+        "place_text": null
+      },
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.582332Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2413-712f-a4b2-bec468756bc7",
+      "display_name": "Oksana Lysenko",
+      "given": "Oksana",
+      "patronymic": null,
+      "surname": "Lysenko",
+      "birth_surname": "Lysenko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1950",
+      "birth": {
+        "event_id": "01a1556d-2413-712f-a4b2-bec50290ee58",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1950,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1950",
+          "gedcom": "1950",
+          "earliest": "1950-01-01",
+          "latest": "1950-12-31",
+          "sort_key": 7118582
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.546850Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2428-75ae-8dd9-4d6f4a6f9c9c",
+      "display_name": "Vira Hnatiuk",
+      "given": "Vira",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1977",
+      "birth": {
+        "event_id": "01a1556d-2428-75ae-8dd9-4d707d53d1b3",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1977,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1977",
+          "gedcom": "1977",
+          "earliest": "1977-01-01",
+          "latest": "1977-12-31",
+          "sort_key": 7217202
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.537775Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-242f-7245-8399-5e4142472857",
+      "display_name": "Yurii Hnatiuk",
+      "given": "Yurii",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1978",
+      "birth": {
+        "event_id": "01a1556d-2430-7639-af81-fcfb0bd82f1e",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1978,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1978",
+          "gedcom": "1978",
+          "earliest": "1978-01-01",
+          "latest": "1978-12-31",
+          "sort_key": 7220852
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.537775Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-241a-77a6-b9df-837f1aade216",
+      "display_name": "Maryna Tkachenko",
+      "given": "Maryna",
+      "patronymic": null,
+      "surname": "Tkachenko",
+      "birth_surname": "Tkachenko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1955",
+      "birth": {
+        "event_id": "01a1556d-241a-77a6-b9df-8380174b5236",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1955,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1955",
+          "gedcom": "1955",
+          "earliest": "1955-01-01",
+          "latest": "1955-12-31",
+          "sort_key": 7136842
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.564084Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2436-760a-8650-ccdcd2f860b0",
+      "display_name": "Olena Hnatiuk",
+      "given": "Olena",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1983",
+      "birth": {
+        "event_id": "01a1556d-2436-760a-8650-ccdd63375155",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1983,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1983",
+          "gedcom": "1983",
+          "earliest": "1983-01-01",
+          "latest": "1983-12-31",
+          "sort_key": 7239112
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.555530Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-243d-72ba-a88f-7a77dedc89e4",
+      "display_name": "Denys Hnatiuk",
+      "given": "Denys",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1984",
+      "birth": {
+        "event_id": "01a1556d-243d-72ba-a88f-7a78abc30e19",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1984,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1984",
+          "gedcom": "1984",
+          "earliest": "1984-01-01",
+          "latest": "1984-12-31",
+          "sort_key": 7242762
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.555530Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-2443-73f2-97f5-9969ef422a10",
+      "display_name": "Bohdan Hnatiuk",
+      "given": "Bohdan",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1985",
+      "birth": {
+        "event_id": "01a1556d-2443-73f2-97f5-996ae44fcd2a",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1985,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1985",
+          "gedcom": "1985",
+          "earliest": "1985-01-01",
+          "latest": "1985-12-31",
+          "sort_key": 7246422
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.555530Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-2422-767c-b898-eb84db78c19b",
+      "display_name": "Daryna Moroz",
+      "given": "Daryna",
+      "patronymic": null,
+      "surname": "Moroz",
+      "birth_surname": "Moroz",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1962",
+      "birth": {
+        "event_id": "01a1556d-2422-767c-b898-eb8532ae4204",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1962,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1962",
+          "gedcom": "1962",
+          "earliest": "1962-01-01",
+          "latest": "1962-12-31",
+          "sort_key": 7162412
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.582332Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-244a-70b2-9bac-ececeffc6be3",
+      "display_name": "Bohdan Hnatiuk",
+      "given": "Bohdan",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1989",
+      "birth": {
+        "event_id": "01a1556d-244a-70b2-9bac-eceda2f1aded",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1989,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1989",
+          "gedcom": "1989",
+          "earliest": "1989-01-01",
+          "latest": "1989-12-31",
+          "sort_key": 7261032
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.572103Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-2450-76ba-b089-fcadb954f230",
+      "display_name": "Iryna Hnatiuk",
+      "given": "Iryna",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1990",
+      "birth": {
+        "event_id": "01a1556d-2451-701b-afd0-6a3efc78ade1",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1990,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1990",
+          "gedcom": "1990",
+          "earliest": "1990-01-01",
+          "latest": "1990-12-31",
+          "sort_key": 7264682
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.572103Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-23fb-7444-80a1-a998d81a4f7d",
+      "display_name": "Ostap Hnatiuk",
+      "given": "Ostap",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "male",
+      "living": false,
+      "lifespan": "1920–1990",
+      "birth": {
+        "event_id": "01a1556d-23fc-7236-9cf7-4ae60bba93d4",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1920,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1920",
+          "gedcom": "1920",
+          "earliest": "1920-01-01",
+          "latest": "1920-12-31",
+          "sort_key": 7009002
+        },
+        "place_text": null
+      },
+      "death": {
+        "event_id": "01a1556d-23fc-7236-9cf7-4ae8038badac",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1990,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1990",
+          "gedcom": "1990",
+          "earliest": "1990-01-01",
+          "latest": "1990-12-31",
+          "sort_key": 7264682
+        },
+        "place_text": null
+      },
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.529673Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-2404-7000-9a71-81099acbe828",
+      "display_name": "Yevdokiia Hnatiuk",
+      "given": "Yevdokiia",
+      "patronymic": null,
+      "surname": "Hnatiuk",
+      "birth_surname": "Hnatiuk",
+      "other_names": [],
+      "sex": "female",
+      "living": false,
+      "lifespan": "1924–1999",
+      "birth": {
+        "event_id": "01a1556d-2404-7000-9a71-810ae53ca35f",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1924,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1924",
+          "gedcom": "1924",
+          "earliest": "1924-01-01",
+          "latest": "1924-12-31",
+          "sort_key": 7023612
+        },
+        "place_text": null
+      },
+      "death": {
+        "event_id": "01a1556d-2404-7000-9a71-810ca1f75480",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1999,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1999",
+          "gedcom": "1999",
+          "earliest": "1999-01-01",
+          "latest": "1999-12-31",
+          "sort_key": 7297552
+        },
+        "place_text": null
+      },
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.529673Z",
+      "generation": -1
+    }
+  ],
+  "families": [
+    {
+      "id": "01a1556d-2469-706b-a5ef-cbc2c70b0215",
+      "partner1_id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
+      "partner2_id": "01a1556d-2413-712f-a4b2-bec468756bc7",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-2428-75ae-8dd9-4d6f4a6f9c9c",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-242f-7245-8399-5e4142472857",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": "1969",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-247a-774a-8f6c-0e09142a6887",
+      "partner1_id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
+      "partner2_id": "01a1556d-241a-77a6-b9df-837f1aade216",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-2436-760a-8650-ccdcd2f860b0",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-243d-72ba-a88f-7a77dedc89e4",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "01a1556d-2443-73f2-97f5-9969ef422a10",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        }
+      ],
+      "marriage": "1977",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-248b-72cd-b7e8-ccb08d79cc38",
+      "partner1_id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
+      "partner2_id": "01a1556d-2422-767c-b898-eb84db78c19b",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-244a-70b2-9bac-ececeffc6be3",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-2450-76ba-b089-fcadb954f230",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": "1985",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-2458-7354-a0f1-dcff6c933c1e",
+      "partner1_id": "01a1556d-23fb-7444-80a1-a998d81a4f7d",
+      "partner2_id": "01a1556d-2404-7000-9a71-81099acbe828",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "1946",
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a1556d-2413-712f-a4b2-bec468756bc7",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-241a-77a6-b9df-837f1aade216",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2422-767c-b898-eb84db78c19b",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-23fb-7444-80a1-a998d81a4f7d",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2404-7000-9a71-81099acbe828",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [],
+  "more_down": []
+}

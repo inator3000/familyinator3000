@@ -1,0 +1,843 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { NIcon } from 'naive-ui'
+import { AddOutline, AlertCircle, ArrowUpOutline, LockClosed } from '@vicons/ionicons5'
+import type { Tree, TreePerson } from '../api/contracts'
+import { birthSurname, givenName, nodeYears } from '../lib/people'
+import {
+  COMPACT_LAYOUT,
+  DESKTOP_LAYOUT,
+  layoutTree,
+  MINI_LAYOUT,
+  type PlacedNode,
+  type Segment,
+  type TreeLayout,
+} from '../lib/treeLayout'
+import Portrait from './Portrait.vue'
+
+const props = withDefaults(
+  defineProps<{
+    tree: Tree
+    /** canvas: the pan / zoom tree page; mini: a family diagram scaled to its card. */
+    mode?: 'canvas' | 'mini'
+    /** Phone sizes. */
+    compact?: boolean
+    selected?: string | null
+    /** Canvas parts covered by the docked panel, the bottom card and the toolbar. */
+    coverRight?: number
+    coverBottom?: number
+    coverTop?: number
+  }>(),
+  { mode: 'canvas', compact: false, selected: null, coverRight: 0, coverBottom: 0, coverTop: 0 },
+)
+
+const emit = defineEmits<{
+  select: [personId: string]
+  refocus: [personId: string]
+  addParents: [request: { childId: string; sex: 'male' | 'female' | null }]
+  expand: [request: { personId: string; direction: 'up' | 'down'; extend: boolean }]
+}>()
+
+const options = computed(() =>
+  props.mode === 'mini'
+    ? props.compact
+      ? MINI_LAYOUT
+      : DESKTOP_LAYOUT
+    : props.compact
+      ? COMPACT_LAYOUT
+      : DESKTOP_LAYOUT,
+)
+const tiny = computed(() => props.mode === 'mini' && props.compact)
+const layout = computed<TreeLayout>(() => layoutTree(props.tree, options.value))
+const people = computed(() => new Map(props.tree.people.map((person) => [person.id, person])))
+const moreUp = computed(
+  () => new Map(props.tree.more_up.map((entry) => [entry.person_id, entry.hidden])),
+)
+const person = (id: string | null): TreePerson | undefined =>
+  id ? people.value.get(id) : undefined
+
+// -- connectors ---------------------------------------------------------------
+
+function path(segments: Segment[]): string {
+  return segments
+    .map((s) => (s.x1 === s.x2 ? `M${s.x1} ${s.y1}V${s.y2}` : `M${s.x1} ${s.y1}H${s.x2}`))
+    .join('')
+}
+const wires = computed(() => {
+  const solid: Segment[] = []
+  const dashed: Segment[] = []
+  for (const c of layout.value.connectors) {
+    const all = [
+      ...(c.join ? [c.join] : []),
+      ...(c.stem ? [c.stem] : []),
+      ...(c.bar ? [c.bar] : []),
+      ...c.drops.map((d) => d.segment),
+      ...c.links.flatMap((l) => l.segments),
+    ]
+    for (const s of all) (s.dashed ? dashed : solid).push(s)
+  }
+  return { solid: path(solid), dashed: path(dashed) }
+})
+const PAD = 2
+const box = computed(() => {
+  const b = layout.value.bounds
+  return {
+    x: b.minX - PAD,
+    y: b.minY - PAD,
+    w: b.maxX - b.minX + PAD * 2,
+    h: b.maxY - b.minY + PAD * 2,
+  }
+})
+
+// -- viewport -------------------------------------------------------------------
+
+const host = ref<HTMLElement | null>(null)
+const size = ref({ w: 0, h: 0 })
+const view = ref({ x: 0, y: 0, k: 1 })
+const animating = ref(false)
+let animationTimer: ReturnType<typeof setTimeout> | undefined
+let observer: ResizeObserver | null = null
+const MIN_ZOOM = 0.05
+const MAX_ZOOM = 2
+
+const clampZoom = (k: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k))
+
+function area() {
+  const left = 0
+  const top = props.coverTop
+  const right = Math.max(left + 80, size.value.w - props.coverRight)
+  const bottom = Math.max(top + 80, size.value.h - props.coverBottom)
+  return { left, top, right, bottom, w: right - left, h: bottom - top }
+}
+
+function setView(next: { x: number; y: number; k: number }, animate = false) {
+  if (animate) {
+    animating.value = true
+    clearTimeout(animationTimer)
+    animationTimer = setTimeout(() => (animating.value = false), 260)
+  }
+  view.value = next
+}
+
+function fit(animate = true) {
+  const b = layout.value.bounds
+  const a = area()
+  const margin = props.compact ? 16 : 40
+  const k = clampZoom(
+    Math.min((a.w - margin * 2) / (b.maxX - b.minX), (a.h - margin * 2) / (b.maxY - b.minY), 1.25),
+  )
+  setView(
+    {
+      k,
+      x: a.left + a.w / 2 - ((b.minX + b.maxX) / 2) * k,
+      y: a.top + a.h / 2 - ((b.minY + b.maxY) / 2) * k,
+    },
+    animate,
+  )
+}
+
+function centreOn(personId: string | null | undefined, animate = true, k = view.value.k) {
+  const node = personId ? layout.value.personNode.get(personId) : undefined
+  if (!node) return
+  const a = area()
+  setView(
+    {
+      k,
+      x: a.left + a.w / 2 - (node.x + node.w / 2) * k,
+      y: a.top + a.h / 2 - (node.y + node.h / 2) * k,
+    },
+    animate,
+  )
+}
+
+/** Pan just enough to bring a person fully into the visible part of the canvas. */
+function reveal(personId: string) {
+  const node = layout.value.personNode.get(personId)
+  if (!node) return
+  const { x, y, k } = view.value
+  const a = area()
+  const margin = 24
+  const left = x + node.x * k
+  const top = y + node.y * k
+  const right = left + node.w * k
+  const bottom = top + node.h * k
+  let dx = 0
+  let dy = 0
+  if (left < a.left + margin) dx = a.left + margin - left
+  else if (right > a.right - margin) dx = a.right - margin - right
+  if (top < a.top + margin) dy = a.top + margin - top
+  else if (bottom > a.bottom - margin) dy = a.bottom - margin - bottom
+  if (dx || dy) setView({ k, x: x + dx, y: y + dy }, true)
+}
+
+function zoomAt(factor: number, screenX: number, screenY: number, animate = false) {
+  const { x, y, k } = view.value
+  const next = clampZoom(k * factor)
+  const wx = (screenX - x) / k
+  const wy = (screenY - y) / k
+  setView({ k: next, x: screenX - wx * next, y: screenY - wy * next }, animate)
+}
+
+function zoomBy(factor: number) {
+  const a = area()
+  zoomAt(factor, a.left + a.w / 2, a.top + a.h / 2, true)
+}
+
+/** The whole window when it still reads, else the focus at a readable zoom. */
+function initialView() {
+  const b = layout.value.bounds
+  const a = area()
+  const margin = props.compact ? 32 : 80
+  const fits = Math.min((a.w - margin) / (b.maxX - b.minX), (a.h - margin) / (b.maxY - b.minY))
+  if (fits >= (props.compact ? 0.8 : 0.65)) fit(false)
+  else centreOn(props.tree.focus_id, false, props.compact ? 1 : 0.85)
+}
+
+// A new window keeps the focus where it was on screen (zoom and pan stay sensible).
+let previous: TreeLayout | null = null
+watch(
+  layout,
+  (next) => {
+    if (props.mode !== 'canvas' || !size.value.w) return
+    const focus = props.tree.focus_id
+    const before = focus ? previous?.personNode.get(focus) : undefined
+    const after = focus ? next.personNode.get(focus) : undefined
+    previous = next
+    if (!before || !after) {
+      initialView()
+      return
+    }
+    const { x, y, k } = view.value
+    setView({ k, x: x + (before.x - after.x) * k, y: y + (before.y - after.y) * k })
+    const a = area()
+    const sx = view.value.x + (after.x + after.w / 2) * k
+    const sy = view.value.y + (after.y + after.h / 2) * k
+    if (sx < a.left || sx > a.right || sy < a.top || sy > a.bottom) centreOn(focus, true)
+  },
+  { flush: 'post' },
+)
+
+onMounted(() => {
+  if (!host.value) return
+  size.value = { w: host.value.clientWidth, h: host.value.clientHeight }
+  observer = new ResizeObserver(([entry]) => {
+    if (!entry) return
+    const first = !size.value.w
+    size.value = { w: entry.contentRect.width, h: entry.contentRect.height }
+    if (first && props.mode === 'canvas') {
+      previous = layout.value
+      initialView()
+    }
+  })
+  observer.observe(host.value)
+  if (props.mode === 'canvas' && size.value.w) {
+    previous = layout.value
+    initialView()
+  }
+})
+onBeforeUnmount(() => {
+  observer?.disconnect()
+  clearTimeout(animationTimer)
+})
+
+// -- pointer: drag to pan, pinch and wheel to zoom ----------------------------
+
+const pointers = new Map<number, { x: number; y: number }>()
+let gesture: {
+  start: { x: number; y: number; k: number }
+  points: { x: number; y: number }[]
+  moved: boolean
+} | null = null
+let suppressClick = false
+
+function localPoint(event: PointerEvent | WheelEvent) {
+  const rect = host.value!.getBoundingClientRect()
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+}
+
+function startGesture() {
+  gesture = {
+    start: { ...view.value },
+    points: [...pointers.values()].map((p) => ({ ...p })),
+    moved: false,
+  }
+}
+
+function onPointerDown(event: PointerEvent) {
+  if (props.mode !== 'canvas' || event.button > 0) return
+  pointers.set(event.pointerId, localPoint(event))
+  startGesture()
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (!gesture || !pointers.has(event.pointerId)) return
+  pointers.set(event.pointerId, localPoint(event))
+  const now = [...pointers.values()]
+  const { start, points } = gesture
+  if (now.length === 1 && points.length === 1) {
+    const dx = now[0]!.x - points[0]!.x
+    const dy = now[0]!.y - points[0]!.y
+    if (!gesture.moved && Math.hypot(dx, dy) < 5) return
+    if (!gesture.moved) host.value?.setPointerCapture(event.pointerId)
+    gesture.moved = true
+    setView({ k: start.k, x: start.x + dx, y: start.y + dy })
+  } else if (now.length >= 2 && points.length >= 2) {
+    gesture.moved = true
+    const [a0, b0] = points as [{ x: number; y: number }, { x: number; y: number }]
+    const [a1, b1] = now as [{ x: number; y: number }, { x: number; y: number }]
+    const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y) || 1
+    const d1 = Math.hypot(b1.x - a1.x, b1.y - a1.y)
+    const m0 = { x: (a0.x + b0.x) / 2, y: (a0.y + b0.y) / 2 }
+    const m1 = { x: (a1.x + b1.x) / 2, y: (a1.y + b1.y) / 2 }
+    const k = clampZoom(start.k * (d1 / d0))
+    const wx = (m0.x - start.x) / start.k
+    const wy = (m0.y - start.y) / start.k
+    setView({ k, x: m1.x - wx * k, y: m1.y - wy * k })
+  }
+}
+
+function onPointerUp(event: PointerEvent) {
+  if (!pointers.has(event.pointerId)) return
+  pointers.delete(event.pointerId)
+  if (gesture?.moved) suppressClick = true
+  if (pointers.size) startGesture()
+  else gesture = null
+}
+
+function onClickCapture(event: MouseEvent) {
+  if (suppressClick) {
+    event.stopPropagation()
+    event.preventDefault()
+  }
+  suppressClick = false
+}
+
+function onWheel(event: WheelEvent) {
+  if (props.mode !== 'canvas') return
+  event.preventDefault()
+  const point = localPoint(event)
+  const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
+  zoomAt(Math.exp(-delta * 0.0015), point.x, point.y)
+}
+
+// -- mini: scale the whole diagram to the card --------------------------------
+
+const miniScale = computed(() => {
+  if (props.mode !== 'mini' || !size.value.w) return 1
+  return Math.min(1, size.value.w / box.value.w)
+})
+
+const layerStyle = computed(() => {
+  if (props.mode === 'mini') {
+    const s = miniScale.value
+    return {
+      transform: `translate(${(size.value.w - box.value.w * s) / 2 - box.value.x * s}px, ${-box.value.y * s}px) scale(${s})`,
+    }
+  }
+  const { x, y, k } = view.value
+  return { transform: `translate(${x}px, ${y}px) scale(${k})` }
+})
+const hostStyle = computed(() => {
+  if (props.mode === 'mini') return { height: `${Math.ceil(box.value.h * miniScale.value)}px` }
+  const { x, y, k } = view.value
+  return { backgroundSize: `${24 * k}px ${24 * k}px`, backgroundPosition: `${x}px ${y}px` }
+})
+
+const zoomPercent = computed(() => Math.round(view.value.k * 100))
+
+// -- nodes --------------------------------------------------------------------
+
+function place(node: PlacedNode) {
+  return { left: `${node.x}px`, top: `${node.y}px`, width: `${node.w}px`, height: `${node.h}px` }
+}
+function nodeLabel(node: PlacedNode) {
+  const p = person(node.personId)
+  if (!p) return ''
+  return `${p.display_name}, ${p.lifespan}`
+}
+function ghostLines(node: PlacedNode): { label: string; sex: 'male' | 'female' | null }[] {
+  if (node.missing === 1) {
+    if (node.slot === 'father') return [{ label: 'Add father', sex: 'male' }]
+    if (node.slot === 'mother') return [{ label: 'Add mother', sex: 'female' }]
+    return [{ label: 'Add parent', sex: null }]
+  }
+  if (props.compact) return [{ label: 'Parents', sex: null }]
+  return [
+    { label: 'Add father', sex: 'male' },
+    { label: 'Add mother', sex: 'female' },
+  ]
+}
+/** Where the person's own node is, seen from a reference to them. */
+function refHint(node: PlacedNode) {
+  const real = node.personId ? layout.value.personNode.get(node.personId) : undefined
+  if (!real) return 'elsewhere'
+  if (real.row < node.row) return 'see above'
+  if (real.row > node.row) return 'see below'
+  return real.x < node.x ? 'see left' : 'see right'
+}
+function selectRef(node: PlacedNode) {
+  if (!node.personId) return
+  emit('select', node.personId)
+  if (props.mode === 'canvas') centreOn(node.personId)
+}
+// The family cards are previews: hidden ancestors are the tree's business.
+const badges = computed(() =>
+  props.mode === 'mini'
+    ? []
+    : layout.value.nodes
+        .filter(
+          (node) => node.kind === 'person' && node.personId && moreUp.value.has(node.personId),
+        )
+        .map((node) => ({ node, hidden: moreUp.value.get(node.personId!)! })),
+)
+
+// Growing the window only helps on the focus's own lines at its edge; anywhere else
+// the relatives come into view by refocusing on that person.
+function expandDown(node: PlacedNode) {
+  const owner = node.personId ? layout.value.personNode.get(node.personId) : undefined
+  const extend = !!owner && owner.line === 'down' && owner.row === props.tree.down
+  emit('expand', { personId: node.personId!, direction: 'down', extend })
+}
+function expandUp(node: PlacedNode) {
+  const onLine = node.line === 'up' || (node.row === 0 && node.line === 'down')
+  emit('expand', {
+    personId: node.personId!,
+    direction: 'up',
+    extend: onLine && node.row === -props.tree.up,
+  })
+}
+
+defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
+</script>
+
+<template>
+  <div
+    ref="host"
+    class="fam-tree"
+    :class="[`fam-tree--${mode}`, { 'fam-tree--compact': compact, 'fam-tree--tiny': tiny }]"
+    :style="hostStyle"
+    @pointerdown="onPointerDown"
+    @pointermove="onPointerMove"
+    @pointerup="onPointerUp"
+    @pointercancel="onPointerUp"
+    @click.capture="onClickCapture"
+    @wheel="onWheel"
+  >
+    <div
+      class="fam-tree__layer"
+      :class="{ 'fam-tree__layer--animate': animating }"
+      :style="layerStyle"
+    >
+      <svg
+        class="fam-tree__wires"
+        :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }"
+        :viewBox="`${box.x} ${box.y} ${box.w} ${box.h}`"
+        aria-hidden="true"
+      >
+        <path :d="wires.solid" />
+        <path :d="wires.dashed" stroke-dasharray="4 3" />
+      </svg>
+
+      <span
+        v-for="label in layout.labels"
+        :key="`m-${label.familyId}`"
+        class="fam-tree__marriage"
+        :class="{ 'fam-tree__marriage--ended': label.ended }"
+        :style="{ left: `${label.x}px`, top: `${label.y}px` }"
+        >{{
+          label.text
+        }}</span
+      >
+
+      <template v-for="node in layout.nodes" :key="node.key">
+        <button
+          v-if="node.kind === 'person'"
+          type="button"
+          class="fam-node"
+          :class="{
+            'fam-node--focus': node.personId === tree.focus_id,
+            'fam-node--selected': node.personId === selected,
+            'fam-node--living': person(node.personId)?.living,
+          }"
+          :style="place(node)"
+          :aria-label="nodeLabel(node)"
+          :aria-pressed="node.personId === selected"
+          @click="emit('select', node.personId!)"
+          @dblclick="emit('refocus', node.personId!)"
+        >
+          <Portrait :id="node.personId!" :size="tiny ? 16 : compact ? 24 : 28" />
+          <span class="fam-node__text">
+            <span class="fam-node__given">{{ givenName(person(node.personId)!) }}</span>
+            <span class="fam-node__surname">{{ birthSurname(person(node.personId)!) }}</span>
+            <span
+              class="fam-node__years"
+              :class="{ 'fam-node__years--glyphs': person(node.personId)?.conflict || person(node.personId)?.living }"
+              >{{
+                nodeYears(person(node.personId)!.lifespan)
+              }}</span
+            >
+          </span>
+          <span
+            v-if="person(node.personId)?.conflict || person(node.personId)?.living"
+            class="fam-node__glyphs"
+            aria-hidden="true"
+          >
+            <n-icon
+              v-if="person(node.personId)?.conflict"
+              class="fam-glyph--conflict"
+              :component="AlertCircle"
+            />
+            <n-icon
+              v-if="person(node.personId)?.living"
+              class="fam-glyph--living"
+              :component="LockClosed"
+            />
+          </span>
+        </button>
+
+        <button
+          v-else-if="node.kind === 'ref'"
+          type="button"
+          class="fam-node fam-node--ref"
+          :style="place(node)"
+          :aria-label="`${person(node.personId)?.display_name}: shown elsewhere in the tree`"
+          @click="selectRef(node)"
+        >
+          <span class="fam-node__ref-mark" aria-hidden="true">↗</span>
+          <span class="fam-node__text">
+            <span class="fam-node__given">{{ givenName(person(node.personId)!) }}</span>
+            <span class="fam-node__years">{{ refHint(node) }}</span>
+          </span>
+        </button>
+
+        <div
+          v-else-if="node.kind === 'ghost'"
+          class="fam-node fam-node--ghost"
+          :style="place(node)"
+        >
+          <button
+            v-for="line in ghostLines(node)"
+            :key="line.label"
+            type="button"
+            class="fam-node__add"
+            :aria-label="`${line.label === 'Parents' ? 'Add parents' : line.label} of ${person(node.personId)?.display_name}`"
+            @click="emit('addParents', { childId: node.personId!, sex: line.sex })"
+          >
+            <n-icon :component="AddOutline" />{{ line.label }}
+          </button>
+        </div>
+
+        <button
+          v-else-if="node.kind === 'pill'"
+          type="button"
+          class="fam-pill"
+          :style="place(node)"
+          :aria-label="`Show ${node.hidden} more descendants of ${person(node.personId)?.display_name}`"
+          @click="expandDown(node)"
+        >
+          +{{ node.hidden }}
+        </button>
+      </template>
+
+      <button
+        v-for="badge in badges"
+        :key="`up-${badge.node.key}`"
+        type="button"
+        class="fam-badge"
+        :style="{ left: `${badge.node.x + badge.node.w - 6}px`, top: `${badge.node.y}px` }"
+        :aria-label="`Show ${badge.hidden} more ancestors of ${person(badge.node.personId)?.display_name}`"
+        @click="expandUp(badge.node)"
+      >
+        <n-icon :component="ArrowUpOutline" />{{ badge.hidden }}
+      </button>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.fam-tree {
+  --fam-wire: #4c4c5c;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  user-select: none;
+}
+.fam-tree--canvas {
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+  background-color: var(--color-surface-0, #121215);
+  background-image: radial-gradient(
+    circle at 1px 1px,
+    rgba(255, 255, 255, 0.05) 1px,
+    transparent 1.5px
+  );
+}
+.fam-tree--canvas:active {
+  cursor: grabbing;
+}
+.fam-tree__layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+.fam-tree__layer--animate {
+  transition: transform 0.24s ease-out;
+}
+.fam-tree__wires {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: var(--fam-wire);
+  stroke-width: 1.5;
+}
+
+.fam-node {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 8px 0 9px;
+  font: inherit;
+  text-align: left;
+  color: var(--color-text-strong, #e2e3e5);
+  background: var(--color-surface-2, #26262c);
+  border: 1px solid #3c3c48;
+  border-radius: 9px;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}
+.fam-node:hover {
+  border-color: #5a5a70;
+}
+.fam-node:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+.fam-node--living {
+  background: #232329;
+}
+.fam-node--focus {
+  border-color: rgba(139, 158, 247, 0.55);
+  background: #282b3c;
+}
+.fam-node--selected {
+  border-color: var(--color-brand);
+  box-shadow:
+    0 0 0 3px rgba(139, 158, 247, 0.32),
+    0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.fam-node__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.22;
+}
+.fam-node__given,
+.fam-node__surname,
+.fam-node__years {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fam-node__given {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.fam-node__surname {
+  font-size: 11.5px;
+  color: var(--color-text-muted, #a0a0a8);
+}
+.fam-node__years {
+  margin-top: 1px;
+  font-size: 10px;
+  color: var(--color-text-dim, #75757f);
+  font-variant-numeric: tabular-nums;
+}
+.fam-node__years--glyphs {
+  padding-right: 18px;
+}
+.fam-node__glyphs {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  display: flex;
+  gap: 3px;
+  font-size: 12px;
+}
+.fam-glyph--conflict {
+  color: var(--fam-conflict);
+}
+.fam-glyph--living {
+  color: var(--fam-living);
+  font-size: 11px;
+}
+
+.fam-node--ref {
+  gap: 6px;
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-text-muted, #a0a0a8);
+}
+.fam-node__ref-mark {
+  font-size: 15px;
+  color: var(--color-brand);
+}
+
+.fam-node--ghost {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 6px;
+  background: transparent;
+  border: 1px dashed #4c4c5c;
+  box-shadow: none;
+  cursor: default;
+}
+.fam-node__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--color-text-muted, #a0a0a8);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.fam-node__add:hover,
+.fam-node__add:focus-visible {
+  color: var(--color-text-strong, #fff);
+  background: var(--color-brand-soft);
+}
+
+.fam-pill {
+  position: absolute;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-muted, #a0a0a8);
+  background: var(--color-surface-2, #26262c);
+  border: 1px solid #3c3c48;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fam-pill:hover {
+  color: var(--color-text-strong, #fff);
+  border-color: #5a5a70;
+}
+.fam-badge {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 18px;
+  padding: 0 6px 0 4px;
+  transform: translate(-100%, -50%);
+  font: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--color-text-muted, #a0a0a8);
+  background: var(--color-surface-1, #1c1c21);
+  border: 1px solid #44444f;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fam-badge:hover {
+  color: var(--color-text-strong, #fff);
+  border-color: var(--color-brand);
+}
+
+.fam-tree__marriage {
+  position: absolute;
+  transform: translateX(-50%);
+  padding: 1px 7px;
+  font-size: 10.5px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: var(--color-text-muted, #a0a0a8);
+  background: var(--color-surface-1, #1c1c21);
+  border: 1px solid #3c3c48;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.fam-tree__marriage--ended {
+  border-style: dashed;
+  color: var(--color-text-dim, #75757f);
+}
+
+.fam-tree--compact .fam-node {
+  gap: 6px;
+  padding: 0 6px 0 7px;
+  border-radius: 8px;
+}
+.fam-tree--compact .fam-node__given {
+  font-size: 11.5px;
+}
+.fam-tree--compact .fam-node__surname {
+  font-size: 10.5px;
+}
+.fam-tree--compact .fam-node__years {
+  font-size: 9.5px;
+}
+.fam-tree--compact .fam-node__years--glyphs {
+  padding-right: 16px;
+}
+.fam-tree--compact .fam-node__glyphs {
+  right: 5px;
+  bottom: 5px;
+  font-size: 11px;
+}
+.fam-tree--compact .fam-tree__marriage {
+  font-size: 9.5px;
+  line-height: 13px;
+  padding: 0 6px;
+}
+.fam-tree--tiny .fam-node {
+  gap: 5px;
+  padding: 0 5px 0 6px;
+  border-radius: 7px;
+}
+.fam-tree--tiny .fam-node__given {
+  font-size: 10.5px;
+}
+.fam-tree--tiny .fam-node__surname {
+  font-size: 9.5px;
+}
+.fam-tree--tiny .fam-node__years {
+  font-size: 9px;
+}
+.fam-tree--tiny .fam-node__years--glyphs {
+  padding-right: 14px;
+}
+.fam-tree--tiny .fam-node__glyphs {
+  right: 4px;
+  bottom: 4px;
+  font-size: 10px;
+}
+.fam-tree--tiny .fam-node__add {
+  font-size: 10px;
+  min-height: 18px;
+}
+.fam-tree--tiny .fam-tree__marriage {
+  font-size: 9px;
+  line-height: 12px;
+  padding: 0 5px;
+}
+</style>

@@ -1,0 +1,293 @@
+{
+  "focus_id": "01a1556d-2230-72a9-8ca3-6969e1feaae5",
+  "up": 1,
+  "down": 1,
+  "people": [
+    {
+      "id": "01a1556d-2230-72a9-8ca3-6969e1feaae5",
+      "display_name": "Paraskeviia",
+      "given": "Paraskeviia",
+      "patronymic": null,
+      "surname": null,
+      "birth_surname": "unknown",
+      "other_names": [],
+      "sex": "female",
+      "living": false,
+      "lifespan": "abt. 1865–?",
+      "birth": {
+        "event_id": "01a1556d-2230-72a9-8ca3-696a57d83619",
+        "date": {
+          "qualifier": "about",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1865,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "abt. 1865",
+          "gedcom": "ABT 1865",
+          "earliest": "1860-01-01",
+          "latest": "1870-12-31",
+          "sort_key": 6808132
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": true,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.109298Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-221f-761a-8607-28bf7bf005c2",
+      "display_name": "Hryhorii Kovalenko",
+      "given": "Hryhorii",
+      "patronymic": null,
+      "surname": "Kovalenko",
+      "birth_surname": "Kovalenko",
+      "other_names": [],
+      "sex": "male",
+      "living": false,
+      "lifespan": "abt. 1860–bef. 1920",
+      "birth": {
+        "event_id": "01a1556d-2220-7341-97f9-9d69ec108707",
+        "date": {
+          "qualifier": "about",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1860,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "abt. 1860",
+          "gedcom": "ABT 1860",
+          "earliest": "1855-01-01",
+          "latest": "1865-12-31",
+          "sort_key": 6789862
+        },
+        "place_text": null
+      },
+      "death": {
+        "event_id": "01a1556d-2222-773f-947f-89a10e76127c",
+        "date": {
+          "qualifier": "before",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1920,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "bef. 1920",
+          "gedcom": "BEF 1920",
+          "earliest": null,
+          "latest": "1919-12-31",
+          "sort_key": 7009000
+        },
+        "place_text": null
+      },
+      "approx": true,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.109298Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-224a-71d8-967f-aa30d9d935a8",
+      "display_name": "Petro Hryhorovych Kovalenko",
+      "given": "Petro",
+      "patronymic": "Hryhorovych",
+      "surname": "Kovalenko",
+      "birth_surname": "Kovalenko",
+      "other_names": [],
+      "sex": "male",
+      "living": false,
+      "lifespan": "abt. 1890–1933",
+      "birth": {
+        "event_id": "01a1556d-224a-71d8-967f-aa312d935f3e",
+        "date": {
+          "qualifier": "about",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1890,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "abt. 1890",
+          "gedcom": "ABT 1890",
+          "earliest": "1885-01-01",
+          "latest": "1895-12-31",
+          "sort_key": 6899442
+        },
+        "place_text": "Velyki Sorochyntsi"
+      },
+      "death": {
+        "event_id": "01a1556d-224b-764d-a8bc-4407e01e8447",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1933,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1933",
+          "gedcom": "1933",
+          "earliest": "1933-01-01",
+          "latest": "1933-12-31",
+          "sort_key": 7056492
+        },
+        "place_text": "Velyki Sorochyntsi"
+      },
+      "approx": true,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.126885Z",
+      "generation": 1
+    },
+    {
+      "id": "01a1556d-2251-72f5-bc6d-4d2d0a4b2736",
+      "display_name": "Kateryna Fedorivna Bondar",
+      "given": "Kateryna",
+      "patronymic": "Fedorivna",
+      "surname": "Bondar",
+      "birth_surname": "Marchenko",
+      "other_names": [
+        {
+          "type": "birth",
+          "script": "latin",
+          "display": "Kateryna Fedorivna Marchenko"
+        }
+      ],
+      "sex": "female",
+      "living": false,
+      "lifespan": "1895–1971",
+      "birth": {
+        "event_id": "01a1556d-2252-71e8-b75b-bfef1faf3f73",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1895,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1895",
+          "gedcom": "1895",
+          "earliest": "1895-01-01",
+          "latest": "1895-12-31",
+          "sort_key": 6917702
+        },
+        "place_text": null
+      },
+      "death": {
+        "event_id": "01a1556d-2253-72c4-95fe-0edd84744454",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1971,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1971",
+          "gedcom": "1971",
+          "earliest": "1971-01-01",
+          "latest": "1971-12-31",
+          "sort_key": 7195282
+        },
+        "place_text": null
+      },
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:38.189931Z",
+      "generation": 1
+    }
+  ],
+  "families": [
+    {
+      "id": "01a1556d-22bb-70a6-98f0-9c6860942697",
+      "partner1_id": "01a1556d-221f-761a-8607-28bf7bf005c2",
+      "partner2_id": "01a1556d-2230-72a9-8ca3-6969e1feaae5",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-224a-71d8-967f-aa30d9d935a8",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-22ce-707e-920a-bef70851a841",
+      "partner1_id": "01a1556d-224a-71d8-967f-aa30d9d935a8",
+      "partner2_id": "01a1556d-2251-72f5-bc6d-4d2d0a4b2736",
+      "kind": "married",
+      "children": [],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a1556d-2230-72a9-8ca3-6969e1feaae5",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-221f-761a-8607-28bf7bf005c2",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [
+    {
+      "person_id": "01a1556d-2251-72f5-bc6d-4d2d0a4b2736",
+      "hidden": 2
+    }
+  ],
+  "more_down": [
+    {
+      "person_id": "01a1556d-2251-72f5-bc6d-4d2d0a4b2736",
+      "hidden": 8
+    },
+    {
+      "person_id": "01a1556d-224a-71d8-967f-aa30d9d935a8",
+      "hidden": 7
+    }
+  ]
+}

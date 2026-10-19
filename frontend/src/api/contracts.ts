@@ -55,3 +55,31 @@ export type ApiToken = DeclaredFields<Component<'WorkspaceApiTokenOut'>>
  * @public
  */
 export const sameInvite: KitInvite = {} as Component<'InviteOut'>
+
+type Query<Path extends keyof paths> = paths[Path] extends {
+  get: { parameters: { query?: infer Q } }
+}
+  ? NonNullable<Q>
+  : never
+
+export type Vital = Component<'VitalOut'>
+export type OtherName = Component<'OtherNameOut'>
+export type Sex = Component<'Sex'>
+export type ChildRelation = Component<'ChildRelation'>
+export type RelativeKind = Component<'RelativeKind'>
+export type PersonSummary = Component<'PersonSummaryOut'>
+export type Person = SuccessJson<'/api/people/{person_id}', 'get'>
+export type PersonEvent = Component<'PersonEventOut'>
+export type PartnerFamily = Component<'PartnerFamilyOut'>
+export type Sibling = Component<'SiblingOut'>
+export type PersonPage = SuccessJson<'/api/people', 'get'>
+export type PersonListQuery = Query<'/api/people'>
+export type PersonInput = JsonRequest<'/api/people', 'post'>
+export type RelativeInput = JsonRequest<'/api/people/{person_id}/relatives', 'post'>
+export type RelativeAdded = SuccessJson<'/api/people/{person_id}/relatives', 'post'>
+export type PersonDeleted = SuccessJson<'/api/people/{person_id}', 'delete'>
+export type Tree = SuccessJson<'/api/tree', 'get'>
+export type TreePerson = Component<'TreePersonOut'>
+export type TreeQuery = Query<'/api/tree'>
+export type HomePerson = SuccessJson<'/api/me/home-person', 'get'>
+export type Dashboard = SuccessJson<'/api/dashboard', 'get'>

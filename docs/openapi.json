@@ -3076,6 +3076,11 @@
       "ResearchOut": {
         "additionalProperties": false,
         "properties": {
+          "missing_parents": {
+            "description": "People whose birth family lacks a parent: the count of `GET /api/people?missing_parents=true`",
+            "title": "Missing Parents",
+            "type": "integer"
+          },
           "with_conflicts": {
             "title": "With Conflicts",
             "type": "integer"
@@ -3085,12 +3090,14 @@
             "type": "integer"
           },
           "without_parents": {
+            "description": "People with no parent recorded at all",
             "title": "Without Parents",
             "type": "integer"
           }
         },
         "required": [
           "without_parents",
+          "missing_parents",
           "without_birth_date",
           "with_conflicts"
         ],

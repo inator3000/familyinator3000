@@ -1,0 +1,414 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { NInput } from 'naive-ui'
+import {
+  ActionButton,
+  FormField,
+  FormStack,
+  InlineNotice,
+  InteractiveRow,
+  ResponsiveDrawer,
+  SearchInput,
+  SegmentedPicker,
+  SoftButton,
+  ToggleField,
+} from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/api'
+import { api } from '../api/client'
+import type {
+  ChildRelation,
+  PartnerFamily,
+  PersonInput,
+  PersonSummary,
+  RelativeKind,
+  Sex,
+} from '../api/contracts'
+import { errorAt, fieldErrors } from '../lib/errors'
+import { familyDates, SEX_OPTIONS, shortName } from '../lib/people'
+import Portrait from './Portrait.vue'
+
+export interface AddTarget {
+  /** Whose relative; none adds a person on their own. */
+  anchor: { id: string; name: string } | null
+  relation: RelativeKind | null
+  sex?: Sex | null
+}
+
+const props = defineProps<{ target: AddTarget }>()
+const show = defineModel<boolean>('show', { required: true })
+const emit = defineEmits<{ saved: [person: PersonSummary] }>()
+
+const relation = ref<RelativeKind>('child')
+const who = ref<'new' | 'existing'>('new')
+const given = ref('')
+const patronymic = ref('')
+const surname = ref('')
+const sex = ref<Sex>('unknown')
+const birthDate = ref('')
+const birthPlace = ref('')
+const deathDate = ref('')
+const deathPlace = ref('')
+const childRelation = ref<ChildRelation>('birth')
+const familyId = ref<string>('')
+const thisIsMe = ref(false)
+const offerMe = ref(false)
+const families = ref<PartnerFamily[]>([])
+const query = ref('')
+const results = ref<PersonSummary[]>([])
+const picked = ref<PersonSummary | null>(null)
+const saving = ref(false)
+const failure = ref('')
+const errors = ref<Record<string, string>>({})
+const touched = ref(false)
+
+const anchor = computed(() => props.target.anchor)
+const relationOptions: { label: string; value: RelativeKind }[] = [
+  { label: 'Parent', value: 'parent' },
+  { label: 'Partner', value: 'partner' },
+  { label: 'Child', value: 'child' },
+  { label: 'Sibling', value: 'sibling' },
+]
+const whoOptions = [
+  { label: 'New person', value: 'new' as const },
+  { label: 'Existing person', value: 'existing' as const },
+]
+const childRelationOptions: { label: string; value: ChildRelation }[] = [
+  { label: 'Birth', value: 'birth' },
+  { label: 'Adopted', value: 'adopted' },
+  { label: 'Step', value: 'step' },
+  { label: 'Foster', value: 'foster' },
+]
+const title = computed(() => {
+  if (!anchor.value) return 'New person'
+  return `Add ${relation.value}`
+})
+const subtitle = computed(() => (anchor.value ? `Relative of ${anchor.value.name}` : ''))
+const showsChildRelation = computed(() => !!anchor.value && relation.value !== 'partner')
+const familyOptions = computed(() =>
+  families.value.map((family) => ({
+    value: family.family_id,
+    label: family.partner ? `With ${shortName(family.partner)}` : 'Without a partner',
+    hint: familyDates(family),
+  })),
+)
+const asksFamily = computed(() => relation.value === 'child' && families.value.length > 1)
+const nameError = computed(() =>
+  touched.value && who.value === 'new' && !given.value.trim() && !surname.value.trim()
+    ? 'A given name or a surname'
+    : '',
+)
+const relationText = computed(() => {
+  if (relation.value === 'child' && families.value.length === 1) {
+    const partner = families.value[0]!.partner
+    return partner ? `Child of ${anchor.value?.name} and ${shortName(partner)}` : ''
+  }
+  return ''
+})
+
+function reset() {
+  relation.value = props.target.relation ?? 'child'
+  who.value = 'new'
+  given.value = ''
+  patronymic.value = ''
+  surname.value = ''
+  sex.value = props.target.sex ?? 'unknown'
+  birthDate.value = ''
+  birthPlace.value = ''
+  deathDate.value = ''
+  deathPlace.value = ''
+  childRelation.value = 'birth'
+  familyId.value = ''
+  thisIsMe.value = false
+  offerMe.value = false
+  families.value = []
+  query.value = ''
+  results.value = []
+  picked.value = null
+  failure.value = ''
+  errors.value = {}
+  touched.value = false
+}
+
+async function loadContext() {
+  try {
+    const [home, any] = await Promise.all([api.homePerson(), api.people({ limit: 1 })])
+    offerMe.value = !home.person
+    thisIsMe.value = !home.person && any.total === 0
+  } catch {
+    // Without the answer the toggle stays hidden; adding still works.
+  }
+  if (anchor.value) {
+    try {
+      const person = await api.person(anchor.value.id)
+      families.value = person.relatives.families
+      if (families.value.length) familyId.value = families.value[0]!.family_id
+    } catch {
+      // A child of a person with several families then gets the server's question.
+    }
+  }
+}
+
+watch(show, (open) => {
+  if (!open) return
+  reset()
+  void loadContext()
+})
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(query, (text) => {
+  clearTimeout(searchTimer)
+  if (!text.trim()) {
+    results.value = []
+    return
+  }
+  searchTimer = setTimeout(async () => {
+    try {
+      const page = await api.people({ q: text.trim(), limit: 8 })
+      results.value = page.items.filter((item) => item.id !== anchor.value?.id)
+    } catch {
+      results.value = []
+    }
+  }, 200)
+})
+
+function dateIn(text: string) {
+  return text.trim() ? { text: text.trim() } : null
+}
+
+function personInput(): PersonInput {
+  const vital = (date: string, place: string) =>
+    date.trim() || place.trim() ? { date: dateIn(date), place_text: place.trim() || null } : null
+  return {
+    names: [
+      {
+        type: 'birth',
+        given: given.value.trim() || null,
+        patronymic: patronymic.value.trim() || null,
+        surname: surname.value.trim() || null,
+      },
+    ],
+    sex: sex.value,
+    birth: vital(birthDate.value, birthPlace.value),
+    death: vital(deathDate.value, deathPlace.value),
+  }
+}
+
+async function save() {
+  touched.value = true
+  failure.value = ''
+  errors.value = {}
+  if (nameError.value) return
+  if (who.value === 'existing' && !picked.value) {
+    failure.value = 'Choose who to link.'
+    return
+  }
+  saving.value = true
+  try {
+    let saved: PersonSummary
+    if (anchor.value) {
+      const answer = await api.addRelative(anchor.value.id, {
+        relation: relation.value,
+        child_relation: showsChildRelation.value ? childRelation.value : 'birth',
+        family_id: relation.value === 'child' && familyId.value ? familyId.value : null,
+        ...(who.value === 'existing' ? { person_id: picked.value!.id } : { person: personInput() }),
+      })
+      saved = answer.person
+    } else {
+      saved = await api.createPerson(personInput())
+    }
+    if (thisIsMe.value && offerMe.value) {
+      try {
+        await api.setHomePerson(saved.id)
+      } catch {
+        // The person is saved; the home person can be set from their page.
+      }
+    }
+    emit('saved', saved)
+    show.value = false
+  } catch (error) {
+    const found = fieldErrors(error)
+    errors.value = found
+    const placed =
+      errorAt(found, 'birth') ||
+      errorAt(found, 'death') ||
+      errorAt(found, 'names') ||
+      errorAt(found, 'family_id')
+    if (!placed) failure.value = requestFailureMessage(error, 'The person could not be saved')
+  } finally {
+    saving.value = false
+  }
+}
+</script>
+
+<template>
+  <ResponsiveDrawer
+    v-model="show"
+    :title="title"
+    :subtitle="subtitle"
+    :width="540"
+    height-preset="viewport"
+  >
+    <form class="fam-add" @submit.prevent="save">
+      <FormStack>
+        <FormField v-if="anchor" group label="Relation">
+          <SegmentedPicker
+            v-model="relation"
+            :options="relationOptions"
+            aria-label="Relation"
+            size="small"
+          />
+        </FormField>
+        <FormField v-if="anchor" group label="Who">
+          <SegmentedPicker
+            v-model="who"
+            :options="whoOptions"
+            aria-label="New or existing person"
+            size="small"
+          />
+        </FormField>
+
+        <template v-if="who === 'new'">
+          <div class="fam-add__grid">
+            <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
+              <n-input v-model:value="given" placeholder="e.g. Mykola" maxlength="120" />
+            </FormField>
+            <FormField label="Patronymic" optional>
+              <n-input v-model:value="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
+            </FormField>
+          </div>
+          <FormField
+            label="Birth surname"
+            optional
+            hint="The surname at birth; married names come later"
+          >
+            <n-input v-model:value="surname" placeholder="e.g. Kovalenko" maxlength="120" />
+          </FormField>
+          <FormField group label="Sex">
+            <SegmentedPicker
+              v-model="sex"
+              :options="SEX_OPTIONS"
+              aria-label="Sex"
+              size="small"
+              fit="content"
+            />
+          </FormField>
+          <div class="fam-add__grid">
+            <FormField label="Born" optional :error="errorAt(errors, 'birth', 'date')">
+              <n-input
+                v-model:value="birthDate"
+                placeholder="14 May 1921, abt. 1890"
+                maxlength="120"
+              />
+            </FormField>
+            <FormField label="Birth place" optional :error="errorAt(errors, 'birth', 'place_text')">
+              <n-input v-model:value="birthPlace" placeholder="Village, town" maxlength="300" />
+            </FormField>
+          </div>
+          <div class="fam-add__grid">
+            <FormField label="Died" optional :error="errorAt(errors, 'death', 'date')">
+              <n-input
+                v-model:value="deathDate"
+                placeholder="bef. 1920, 1941–1945"
+                maxlength="120"
+              />
+            </FormField>
+            <FormField label="Death place" optional :error="errorAt(errors, 'death', 'place_text')">
+              <n-input v-model:value="deathPlace" placeholder="Village, town" maxlength="300" />
+            </FormField>
+          </div>
+        </template>
+
+        <FormField v-else group label="Person" :error="errorAt(errors, 'person_id')">
+          <SearchInput
+            v-model="query"
+            placeholder="Search by name, any script"
+            aria-label="Search people"
+          />
+          <div v-if="results.length" class="fam-add__results">
+            <InteractiveRow
+              v-for="(item, index) in results"
+              :key="item.id"
+              :last="index === results.length - 1"
+              :class="{ 'fam-add__picked': picked?.id === item.id }"
+              @activate="picked = item"
+            >
+              <template #leading><Portrait :id="item.id" :size="28" /></template>
+              <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
+              <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
+            </InteractiveRow>
+          </div>
+          <p v-else-if="query.trim()" class="fam-add__empty">Nobody by that name yet.</p>
+        </FormField>
+
+        <FormField
+          v-if="showsChildRelation"
+          group
+          label="Child relation"
+          hint="How the child belongs to the family"
+        >
+          <SegmentedPicker
+            v-model="childRelation"
+            :options="childRelationOptions"
+            aria-label="Child relation"
+            size="small"
+          />
+        </FormField>
+        <FormField v-if="asksFamily" group label="Family" :error="errorAt(errors, 'family_id')">
+          <SegmentedPicker
+            v-model="familyId"
+            :options="familyOptions"
+            aria-label="Which family"
+            size="small"
+            fit="content"
+          />
+        </FormField>
+        <p v-else-if="relationText" class="fam-add__empty">{{ relationText }}</p>
+
+        <ToggleField
+          v-if="offerMe && who === 'new'"
+          v-model="thisIsMe"
+          label="This is me"
+          description="The tree opens on your home person"
+        />
+        <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
+      </FormStack>
+      <button type="submit" hidden />
+    </form>
+    <template #footer>
+      <div class="fam-add__footer">
+        <SoftButton size="medium" @click="show = false">Cancel</SoftButton>
+        <ActionButton :loading="saving" @click="save">Save</ActionButton>
+      </div>
+    </template>
+  </ResponsiveDrawer>
+</template>
+
+<style scoped>
+.fam-add__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+}
+.fam-add__results {
+  margin-top: 8px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.fam-add__picked {
+  background: var(--color-brand-soft);
+}
+.fam-add__empty {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.fam-add__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.fam-add__footer > :last-child {
+  min-width: 120px;
+}
+</style>

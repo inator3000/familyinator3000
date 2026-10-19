@@ -110,7 +110,11 @@ class RecentPersonOut(StrictResponseModel):
 
 
 class ResearchOut(StrictResponseModel):
-    without_parents: int
+    without_parents: int = Field(description="People with no parent recorded at all")
+    missing_parents: int = Field(
+        description="People whose birth family lacks a parent: the count of "
+        "`GET /api/people?missing_parents=true`"
+    )
     without_birth_date: int
     with_conflicts: int
 

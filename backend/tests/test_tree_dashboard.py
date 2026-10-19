@@ -169,9 +169,30 @@ async def test_dashboard_from_the_fixture(api_database):
         # Hryhorii, Paraskeviia, Fedir, Mariia, Stepan, Ivan Shevchuk,
         # Oleksandra, Liudmyla, Natalia, and the two new people.
         "without_parents": 11,
+        "missing_parents": 11,
         "without_birth_date": 1,
         "with_conflicts": 1,
     }
     recent = [item["person"]["id"] for item in board["recent"]]
     assert len(recent) == 5
     assert recent[0] in {centenarian["id"], family["hryhorii"], family["fedir"], family["mariia"]}
+
+
+async def test_research_count_matches_the_missing_parents_filter(api_database):
+    """Home's research card links to the filtered People list: both count a
+    person with one known parent, only the old count skips them."""
+
+    alice = await member(api_database, "alice")
+    mother = await alice.person(name("Larysa", "Romaniuk"), sex="female")
+    child = await alice.ok(
+        "POST",
+        f"/api/people/{mother['id']}/relatives",
+        {"relation": "child", "person": {"names": [name("Artem", "Romaniuk")]}},
+    )
+    await alice.person(name("Marta"))
+
+    research = (await alice.ok("GET", "/api/dashboard"))["research"]
+    listed = await alice.ok("GET", "/api/people", missing_parents="true")
+    assert research["missing_parents"] == listed["total"] == 3
+    assert {item["id"] for item in listed["items"]} >= {child["person"]["id"]}
+    assert research["without_parents"] == 2

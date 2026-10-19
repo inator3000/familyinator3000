@@ -1,0 +1,177 @@
+{
+  "focus_id": "01a1556d-294b-727c-be15-ef858026980a",
+  "up": 1,
+  "down": 0,
+  "people": [
+    {
+      "id": "01a1556d-294b-727c-be15-ef858026980a",
+      "display_name": "Artem Romaniuk",
+      "given": "Artem",
+      "patronymic": null,
+      "surname": "Romaniuk",
+      "birth_surname": "Romaniuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1995",
+      "birth": {
+        "event_id": "01a1556d-294b-727c-be15-ef865b81f781",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1995,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1995",
+          "gedcom": "1995",
+          "earliest": "1995-01-01",
+          "latest": "1995-12-31",
+          "sort_key": 7282942
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.803734Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2944-7155-a5e7-d5e1414b145d",
+      "display_name": "Larysa Romaniuk",
+      "given": "Larysa",
+      "patronymic": null,
+      "surname": "Romaniuk",
+      "birth_surname": "Romaniuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1970",
+      "birth": {
+        "event_id": "01a1556d-2944-7155-a5e7-d5e26e018332",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1970,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1970",
+          "gedcom": "1970",
+          "earliest": "1970-01-01",
+          "latest": "1970-12-31",
+          "sort_key": 7191632
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.803734Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-2952-758c-8101-0d8c8348b475",
+      "display_name": "Dana Romaniuk",
+      "given": "Dana",
+      "patronymic": null,
+      "surname": "Romaniuk",
+      "birth_surname": "Romaniuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1998",
+      "birth": {
+        "event_id": "01a1556d-2953-71f7-9bf6-eae30e1ba912",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1998,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1998",
+          "gedcom": "1998",
+          "earliest": "1998-01-01",
+          "latest": "1998-12-31",
+          "sort_key": 7293902
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.803734Z",
+      "generation": 0
+    }
+  ],
+  "families": [
+    {
+      "id": "01a1556d-295a-73f8-87f1-6a988a006744",
+      "partner1_id": null,
+      "partner2_id": "01a1556d-2944-7155-a5e7-d5e1414b145d",
+      "kind": "unknown",
+      "children": [
+        {
+          "person_id": "01a1556d-294b-727c-be15-ef858026980a",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-2952-758c-8101-0d8c8348b475",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a1556d-294b-727c-be15-ef858026980a",
+      "family_id": "01a1556d-295a-73f8-87f1-6a988a006744",
+      "missing": 1,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2944-7155-a5e7-d5e1414b145d",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2952-758c-8101-0d8c8348b475",
+      "family_id": "01a1556d-295a-73f8-87f1-6a988a006744",
+      "missing": 1,
+      "direct": false
+    }
+  ],
+  "more_up": [],
+  "more_down": []
+}

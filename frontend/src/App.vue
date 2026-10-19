@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { GitNetworkOutline, PeopleOutline } from '@vicons/ionicons5'
 import { AppScaffold, createInatorTheme, InlineNotice, menuItem, navIcons } from '@inator/ui-kit'
 import '@inator/ui-kit/style/core.css'
 import { useAuthStore } from './stores/auth'
@@ -10,8 +11,19 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
-// Tree, People and Import join the menu with their pages.
-const menuOptions = [menuItem('Home', '/', navIcons.home)]
+// Import joins the menu with its page (PR7).
+const menuOptions = [
+  menuItem('Home', '/', navIcons.home),
+  menuItem('Tree', '/tree', GitNetworkOutline),
+  menuItem('People', '/people', PeopleOutline),
+]
+// A person's page belongs to People; the tree owns the whole canvas.
+const menuValue = computed(() => {
+  if (route.path.startsWith('/tree')) return '/tree'
+  if (route.path.startsWith('/people') || route.path.startsWith('/person')) return '/people'
+  return route.path
+})
+const contentMode = computed(() => (route.path === '/tree' ? 'surface' : 'page'))
 const bottomMenuOptions = [
   menuItem('Settings', '/settings', navIcons.settings),
   menuItem('Sign out', '__logout', navIcons.logout),
@@ -33,6 +45,8 @@ async function onMenuSelect(key: string) {
     :authenticated="auth.isAuthenticated"
     :public-page="isPublic"
     :menu-options="menuOptions"
+    :menu-value="menuValue"
+    :content-mode="contentMode"
     :bottom-menu-options="bottomMenuOptions"
     :sign-out="auth.logout"
     brand-name="Family"

@@ -1,5 +1,22 @@
 import { createInatorApiContext, createKitRoutes, type ApiRequestOptions } from '@inator/ui-kit/api'
-import type { ApiToken, AuthTokens, LoginInput, RegisterInput, User } from './contracts'
+import type {
+  ApiToken,
+  AuthTokens,
+  Dashboard,
+  HomePerson,
+  LoginInput,
+  Person,
+  PersonDeleted,
+  PersonInput,
+  PersonListQuery,
+  PersonPage,
+  RegisterInput,
+  RelativeAdded,
+  RelativeInput,
+  Tree,
+  TreeQuery,
+  User,
+} from './contracts'
 
 export type * from './contracts'
 
@@ -53,4 +70,17 @@ export const api = {
       auth: false,
       workspace: false,
     }),
+  people: (query: PersonListQuery, init: ApiRequestOptions = {}) =>
+    request<PersonPage>('/people', { ...init, query }),
+  person: (id: string, init: ApiRequestOptions = {}) => request<Person>(`/people/${id}`, init),
+  createPerson: (data: PersonInput) => request<Person>('/people', { method: 'POST', json: data }),
+  deletePerson: (id: string) => request<PersonDeleted>(`/people/${id}`, { method: 'DELETE' }),
+  addRelative: (id: string, data: RelativeInput) =>
+    request<RelativeAdded>(`/people/${id}/relatives`, { method: 'POST', json: data }),
+  tree: (query: TreeQuery, init: ApiRequestOptions = {}) =>
+    request<Tree>('/tree', { ...init, query }),
+  homePerson: (init: ApiRequestOptions = {}) => request<HomePerson>('/me/home-person', init),
+  setHomePerson: (personId: string) =>
+    request<HomePerson>('/me/home-person', { method: 'PUT', json: { person_id: personId } }),
+  dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
 }

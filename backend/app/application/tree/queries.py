@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.archive import store
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
+from app.application.people.queries import missing_parents
 from app.contracts.tree import DashboardOut, HomePersonIn, HomePersonOut, TreeOut
 from app.domain.graph import FamilyGraph
 from app.ports.persistence import UnitOfWorkFactory
@@ -287,6 +288,7 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
             ],
             "research": {
                 "without_parents": sum(1 for pid in snap.people if not graph.parent_ids(pid)),
+                "missing_parents": sum(1 for pid in snap.people if missing_parents(snap, pid)),
                 "without_birth_date": sum(
                     1
                     for pid in snap.people

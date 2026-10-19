@@ -1,0 +1,223 @@
+<script setup lang="ts">
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { NIcon, NSelect } from 'naive-ui'
+import { AddOutline } from '@vicons/ionicons5'
+import {
+  ActionButton,
+  AutoLoadMore,
+  EmptyState,
+  FilterField,
+  FilterToolbar,
+  firstQueryValue,
+  InlineNotice,
+  LoadingState,
+  PageCard,
+  PageHeader,
+  PageShell,
+  ResponsivePageAction,
+  SelectChip,
+  useCursorPager,
+} from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/api'
+import { api } from '../../api/client'
+import type { PersonSummary, Sex } from '../../api/contracts'
+import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
+import PersonRow from '../../components/PersonRow.vue'
+
+const route = useRoute()
+const router = useRouter()
+
+type Sort = 'name' | 'birth' | 'updated'
+const SEXES: readonly string[] = ['male', 'female', 'other', 'unknown']
+const pick = <T extends string>(
+  value: string | null | undefined,
+  allowed: readonly string[],
+  fallback: T,
+): T => (value && allowed.includes(value) ? (value as T) : fallback)
+
+// Filters live in the address, so Home's research links and back / forward work.
+const query = ref(firstQueryValue(route.query.q) ?? '')
+const living = ref<'' | 'true' | 'false'>(
+  pick(firstQueryValue(route.query.living), ['true', 'false'], ''),
+)
+const sex = ref<'' | Sex>(pick(firstQueryValue(route.query.sex), SEXES, ''))
+const conflicts = ref<'' | 'true'>(firstQueryValue(route.query.conflicts) === 'true' ? 'true' : '')
+const missingParents = ref<'' | 'true'>(
+  firstQueryValue(route.query.missing_parents) === 'true' ? 'true' : '',
+)
+const sort = ref<Sort>(
+  pick(firstQueryValue(route.query.sort), ['name', 'birth', 'updated'], 'name'),
+)
+const filtersOpen = ref(false)
+const adding = ref(false)
+const target: AddTarget = { anchor: null, relation: null }
+
+const livingOptions = [
+  { value: '', label: 'Anyone' },
+  { value: 'true', label: 'Living' },
+  { value: 'false', label: 'Deceased' },
+]
+const sexOptions = [
+  { value: '', label: 'Any' },
+  { value: 'male', label: 'Male' },
+  { value: 'female', label: 'Female' },
+  { value: 'other', label: 'Other' },
+  { value: 'unknown', label: 'Unknown' },
+]
+const yesNo = [
+  { value: '', label: 'Everyone' },
+  { value: 'true', label: 'Only those' },
+]
+const sortOptions: { value: Sort; label: string }[] = [
+  { value: 'name', label: 'Name' },
+  { value: 'birth', label: 'Birth' },
+  { value: 'updated', label: 'Recently updated' },
+]
+
+const activeFilters = computed(
+  () => [living.value, sex.value, conflicts.value, missingParents.value].filter(Boolean).length,
+)
+const filtered = computed(() => !!query.value.trim() || activeFilters.value > 0)
+
+function resetFilters() {
+  living.value = ''
+  sex.value = ''
+  conflicts.value = ''
+  missingParents.value = ''
+}
+
+const pager = useCursorPager<PersonSummary>({
+  fetchPage: (cursor, { signal }) =>
+    api.people(
+      {
+        q: query.value.trim() || undefined,
+        living: living.value ? living.value === 'true' : undefined,
+        sex: sex.value || undefined,
+        conflicts: conflicts.value ? true : undefined,
+        missing_parents: missingParents.value ? true : undefined,
+        sort: sort.value,
+        limit: 50,
+        cursor: cursor ?? undefined,
+      },
+      { signal },
+    ),
+  errorMessage: (error, phase) =>
+    requestFailureMessage(
+      error,
+      phase === 'reset' ? 'People could not be loaded' : 'More people could not be loaded',
+    ),
+})
+const { items, loading, loadError, total } = pager
+
+function reload() {
+  void router.replace({
+    query: {
+      q: query.value.trim() || undefined,
+      living: living.value || undefined,
+      sex: sex.value || undefined,
+      conflicts: conflicts.value || undefined,
+      missing_parents: missingParents.value || undefined,
+      sort: sort.value === 'name' ? undefined : sort.value,
+    },
+  })
+  void pager.reset()
+}
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined
+watch(query, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(reload, 250)
+})
+watch([living, sex, conflicts, missingParents, sort], reload)
+
+const subtitle = computed(() => {
+  if (total.value === null || total.value === undefined) return ''
+  const count = `${total.value} ${total.value === 1 ? 'person' : 'people'}`
+  return filtered.value ? `${count} match` : count
+})
+
+function added(person: PersonSummary) {
+  void router.push(`/person/${person.id}`)
+}
+
+onMounted(() => void pager.reset())
+</script>
+
+<template>
+  <PageShell :padding-bottom="96">
+    <PageHeader title="People" :subtitle="subtitle">
+      <template #mobile-actions>
+        <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
+      </template>
+      <template #actions>
+        <ResponsivePageAction label="Add person" :floating-hidden="adding" @click="adding = true">
+          <template #icon
+            ><n-icon><AddOutline /></n-icon></template
+          >
+        </ResponsivePageAction>
+      </template>
+    </PageHeader>
+
+    <div class="fam-stack">
+      <PageCard compact>
+        <FilterToolbar
+          v-model:search="query"
+          v-model:show-filters="filtersOpen"
+          search-placeholder="Search names in any script…"
+          search-aria-label="Search people"
+          :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
+          :active-count="activeFilters"
+          @reset="resetFilters"
+        >
+          <FilterField label="Living">
+            <n-select v-model:value="living" :options="livingOptions" />
+          </FilterField>
+          <FilterField label="Sex">
+            <n-select v-model:value="sex" :options="sexOptions" />
+          </FilterField>
+          <FilterField label="Conflicting records">
+            <n-select v-model:value="conflicts" :options="yesNo" />
+          </FilterField>
+          <FilterField label="Missing a parent">
+            <n-select v-model:value="missingParents" :options="yesNo" />
+          </FilterField>
+          <template #trailing>
+            <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
+          </template>
+        </FilterToolbar>
+      </PageCard>
+
+      <InlineNotice v-if="loadError" tone="error">{{ loadError }}</InlineNotice>
+      <LoadingState v-if="loading && !items.length" label="Loading people…" />
+      <PageCard v-else-if="!items.length && !loadError">
+        <EmptyState
+          v-if="filtered"
+          title="Nobody matches"
+          description="Try another spelling or script, or clear a filter."
+          size="compact"
+        />
+        <EmptyState
+          v-else
+          title="No people yet"
+          description="Start with yourself or the oldest relative you know."
+        >
+          <template #actions
+            ><ActionButton @click="adding = true">Add person</ActionButton></template
+          >
+        </EmptyState>
+      </PageCard>
+      <PageCard v-else flush>
+        <PersonRow
+          v-for="(person, index) in items"
+          :key="person.id"
+          :person="person"
+          :last="index === items.length - 1"
+        />
+      </PageCard>
+      <AutoLoadMore :pager="pager" />
+    </div>
+
+    <AddPersonDrawer v-model:show="adding" :target="target" @saved="added" />
+  </PageShell>
+</template>

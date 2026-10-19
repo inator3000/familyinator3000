@@ -1,0 +1,197 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
+
+const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
+const HANNA_FAMILY = '01a1556d-0000-7000-8000-00000000000a'
+const OTHER_FAMILY = '01a1556d-0000-7000-8000-00000000000b'
+
+const summary = (id: string, given: string, surname: string) => ({
+  id,
+  display_name: `${given} ${surname}`,
+  given,
+  surname,
+  birth_surname: surname,
+  patronymic: null,
+  other_names: [],
+  sex: 'female',
+  living: false,
+  lifespan: '1926–2009',
+  birth: null,
+  death: null,
+  approx: false,
+  conflict: false,
+  conflicts: [],
+  occupation: null,
+  age: null,
+  age_at_death: null,
+  updated_at: '2026-10-19T00:00:00Z',
+})
+const family = (id: string, partner: ReturnType<typeof summary>) => ({
+  family_id: id,
+  kind: 'married',
+  partner,
+  marriage: null,
+  divorce: null,
+  ended: false,
+  children: [],
+})
+
+let relativeReply: () => Response
+
+function path(input: unknown): string {
+  const url = input instanceof Request ? input.url : String(input)
+  return new URL(url, 'https://family.example.test').pathname.replace(/^\/api/, '')
+}
+
+function sent(): Request[] {
+  return mocks.fetcher.mock.calls
+    .map(
+      ([input, init]) =>
+        new Request(
+          new URL(
+            String(input instanceof Request ? input.url : input),
+            'https://family.example.test',
+          ),
+          init,
+        ),
+    )
+    .filter((request) => request.method === 'POST')
+}
+
+function button(label: string): HTMLButtonElement {
+  const found = [...document.body.querySelectorAll('button')].find(
+    (b) => b.textContent?.trim() === label,
+  )
+  if (!found) throw new Error(`no ${label} button`)
+  return found
+}
+
+async function type(placeholder: string, value: string) {
+  const input = document.body.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)
+  if (!input) throw new Error(`no ${placeholder} field`)
+  input.value = value
+  input.dispatchEvent(new Event('input'))
+  await flushPromises()
+}
+
+describe('Add a relative', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    mocks.fetcher.mockReset()
+    relativeReply = () =>
+      Response.json(
+        {
+          person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
+          family: {},
+        },
+        { status: 201 },
+      )
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const route = path(input)
+      if (route === '/me/home-person')
+        return Response.json({ person: summary(MYKOLA, 'Mykola', 'Kovalenko') })
+      if (route === '/people')
+        return Response.json({ items: [], total: 20, has_more: false, next_cursor: null })
+      if (route === `/people/${MYKOLA}` && (init?.method ?? 'GET') === 'GET') {
+        return Response.json({
+          ...summary(MYKOLA, 'Mykola', 'Kovalenko'),
+          relatives: {
+            parents: [],
+            siblings: [],
+            families: [
+              family(HANNA_FAMILY, summary('h', 'Hanna', 'Shevchuk')),
+              family(OTHER_FAMILY, summary('l', 'Liudmyla', 'Sydorenko')),
+            ],
+          },
+        })
+      }
+      if (route === `/people/${MYKOLA}/relatives`) return relativeReply()
+      return Response.json({})
+    })
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function open() {
+    wrapper = mount(AddPersonDrawer, {
+      attachTo: document.body,
+      props: {
+        show: false,
+        target: { anchor: { id: MYKOLA, name: 'Mykola Kovalenko' }, relation: 'child' },
+      },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+  }
+
+  it('asks which family a child of someone with two partners joins, and sends it', async () => {
+    await open()
+    expect(button('With Hanna Shevchuk')).toBeTruthy()
+    button('With Liudmyla Sydorenko').click()
+    await flushPromises()
+    console.log(
+      'DEBUG',
+      [...document.body.querySelectorAll('[role=radio]')]
+        .map((b) => `${b.textContent?.trim()}=${b.getAttribute('aria-checked')}`)
+        .join(' | '),
+    )
+    await type('e.g. Mykola', 'Ivan')
+    await type('14 May 1921, abt. 1890', 'abt. 1958')
+    button('Save').click()
+    await flushPromises()
+
+    const [request, ...more] = sent()
+    expect(more).toEqual([])
+    expect(new URL(request!.url).pathname).toBe(`/api/people/${MYKOLA}/relatives`)
+    const body = await request!.json()
+    expect(body).toMatchObject({
+      relation: 'child',
+      child_relation: 'birth',
+      family_id: OTHER_FAMILY,
+      person: { names: [{ type: 'birth', given: 'Ivan' }], birth: { date: { text: 'abt. 1958' } } },
+    })
+    expect(wrapper!.emitted('saved')?.[0]?.[0]).toMatchObject({ given: 'Ivan' })
+  })
+
+  it('shows the server’s date message on the Born field and keeps the sheet open', async () => {
+    relativeReply = () =>
+      Response.json(
+        {
+          detail: [
+            {
+              loc: ['body', 'person', 'birth', 'date'],
+              msg: "Value error, start.month: Unknown month 'Mai'",
+            },
+          ],
+        },
+        { status: 422 },
+      )
+    await open()
+    await type('e.g. Mykola', 'Ivan')
+    await type('14 May 1921, abt. 1890', '14 Mai 1958')
+    button('Save').click()
+    await flushPromises()
+
+    expect(document.body.textContent).toContain("Unknown month 'Mai'")
+    expect(wrapper!.emitted('saved')).toBeUndefined()
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+  })
+})

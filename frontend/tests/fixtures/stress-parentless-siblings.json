@@ -1,0 +1,183 @@
+{
+  "focus_id": "01a1556d-296a-72cf-939a-4b9c02c4a7da",
+  "up": 1,
+  "down": 0,
+  "people": [
+    {
+      "id": "01a1556d-296a-72cf-939a-4b9c02c4a7da",
+      "display_name": "Marta Dovzhenko",
+      "given": "Marta",
+      "patronymic": null,
+      "surname": "Dovzhenko",
+      "birth_surname": "Dovzhenko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1932",
+      "birth": {
+        "event_id": "01a1556d-296a-72cf-939a-4b9d4f603a2e",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1932,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1932",
+          "gedcom": "1932",
+          "earliest": "1932-01-01",
+          "latest": "1932-12-31",
+          "sort_key": 7052832
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.833847Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2962-754f-b300-7a0e9149bcc6",
+      "display_name": "Yaroslav Dovzhenko",
+      "given": "Yaroslav",
+      "patronymic": null,
+      "surname": "Dovzhenko",
+      "birth_surname": "Dovzhenko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1930",
+      "birth": {
+        "event_id": "01a1556d-2962-754f-b300-7a0fd7e3e4e8",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1930,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1930",
+          "gedcom": "1930",
+          "earliest": "1930-01-01",
+          "latest": "1930-12-31",
+          "sort_key": 7045532
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.833847Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2970-769a-aaa3-34aabdeea5ac",
+      "display_name": "Ilko Dovzhenko",
+      "given": "Ilko",
+      "patronymic": null,
+      "surname": "Dovzhenko",
+      "birth_surname": "Dovzhenko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1936",
+      "birth": {
+        "event_id": "01a1556d-2971-739f-9c0c-8797594c2693",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1936,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1936",
+          "gedcom": "1936",
+          "earliest": "1936-01-01",
+          "latest": "1936-12-31",
+          "sort_key": 7067442
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.833847Z",
+      "generation": 0
+    }
+  ],
+  "families": [
+    {
+      "id": "01a1556d-2979-71c0-a99b-3633fce8e49f",
+      "partner1_id": null,
+      "partner2_id": null,
+      "kind": "unknown",
+      "children": [
+        {
+          "person_id": "01a1556d-2962-754f-b300-7a0e9149bcc6",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-296a-72cf-939a-4b9c02c4a7da",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        },
+        {
+          "person_id": "01a1556d-2970-769a-aaa3-34aabdeea5ac",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 2
+        }
+      ],
+      "marriage": null,
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a1556d-296a-72cf-939a-4b9c02c4a7da",
+      "family_id": "01a1556d-2979-71c0-a99b-3633fce8e49f",
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2962-754f-b300-7a0e9149bcc6",
+      "family_id": "01a1556d-2979-71c0-a99b-3633fce8e49f",
+      "missing": 2,
+      "direct": false
+    },
+    {
+      "person_id": "01a1556d-2970-769a-aaa3-34aabdeea5ac",
+      "family_id": "01a1556d-2979-71c0-a99b-3633fce8e49f",
+      "missing": 2,
+      "direct": false
+    }
+  ],
+  "more_up": [],
+  "more_down": []
+}

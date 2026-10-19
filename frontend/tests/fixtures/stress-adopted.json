@@ -1,0 +1,323 @@
+{
+  "focus_id": "01a1556d-299c-7444-bc33-fed78204517f",
+  "up": 2,
+  "down": 0,
+  "people": [
+    {
+      "id": "01a1556d-299c-7444-bc33-fed78204517f",
+      "display_name": "Kostiantyn Marchuk",
+      "given": "Kostiantyn",
+      "patronymic": null,
+      "surname": "Marchuk",
+      "birth_surname": "Marchuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1985",
+      "birth": {
+        "event_id": "01a1556d-299c-7444-bc33-fed804ad1c1c",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1985,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1985",
+          "gedcom": "1985",
+          "earliest": "1985-01-01",
+          "latest": "1985-12-31",
+          "sort_key": 7246422
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.900910Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-2980-75f4-ba9b-1e7bd0533636",
+      "display_name": "Viktor Pavlenko",
+      "given": "Viktor",
+      "patronymic": null,
+      "surname": "Pavlenko",
+      "birth_surname": "Pavlenko",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1960",
+      "birth": {
+        "event_id": "01a1556d-2980-75f4-ba9b-1e7c7ff91e80",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1960,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1960",
+          "gedcom": "1960",
+          "earliest": "1960-01-01",
+          "latest": "1960-12-31",
+          "sort_key": 7155102
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.893205Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-2987-731c-bca4-1f7391a98b41",
+      "display_name": "Inna Pavlenko",
+      "given": "Inna",
+      "patronymic": null,
+      "surname": "Pavlenko",
+      "birth_surname": "Pavlenko",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1962",
+      "birth": {
+        "event_id": "01a1556d-2987-731c-bca4-1f7452e47528",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1962,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1962",
+          "gedcom": "1962",
+          "earliest": "1962-01-01",
+          "latest": "1962-12-31",
+          "sort_key": 7162412
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.893205Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-298e-7107-a15e-a68c7afe62b8",
+      "display_name": "Serhii Marchuk",
+      "given": "Serhii",
+      "patronymic": null,
+      "surname": "Marchuk",
+      "birth_surname": "Marchuk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1955",
+      "birth": {
+        "event_id": "01a1556d-298e-7107-a15e-a68d4e2d0a69",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1955,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1955",
+          "gedcom": "1955",
+          "earliest": "1955-01-01",
+          "latest": "1955-12-31",
+          "sort_key": 7136842
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.910178Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-2995-730c-bbce-ec3964a55762",
+      "display_name": "Alla Marchuk",
+      "given": "Alla",
+      "patronymic": null,
+      "surname": "Marchuk",
+      "birth_surname": "Marchuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1957",
+      "birth": {
+        "event_id": "01a1556d-2996-7122-9266-5492ed65d2cb",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1957,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1957",
+          "gedcom": "1957",
+          "earliest": "1957-01-01",
+          "latest": "1957-12-31",
+          "sort_key": 7144152
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.910178Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-29a4-7270-ad1d-62e34a8fb1fb",
+      "display_name": "Lesia Marchuk",
+      "given": "Lesia",
+      "patronymic": null,
+      "surname": "Marchuk",
+      "birth_surname": "Marchuk",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1982",
+      "birth": {
+        "event_id": "01a1556d-29a4-7270-ad1d-62e4cea8d6fd",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1982,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1982",
+          "gedcom": "1982",
+          "earliest": "1982-01-01",
+          "latest": "1982-12-31",
+          "sort_key": 7235462
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.900910Z",
+      "generation": 0
+    }
+  ],
+  "families": [
+    {
+      "id": "01a1556d-29ab-7074-a09d-7fcc27017d0e",
+      "partner1_id": "01a1556d-2980-75f4-ba9b-1e7bd0533636",
+      "partner2_id": "01a1556d-2987-731c-bca4-1f7391a98b41",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-299c-7444-bc33-fed78204517f",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "1984",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-29bc-768d-8a9b-756694540228",
+      "partner1_id": "01a1556d-298e-7107-a15e-a68c7afe62b8",
+      "partner2_id": "01a1556d-2995-730c-bbce-ec3964a55762",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-29a4-7270-ad1d-62e34a8fb1fb",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-299c-7444-bc33-fed78204517f",
+          "relation1": "adopted",
+          "relation2": "adopted",
+          "position": 1
+        }
+      ],
+      "marriage": "1980",
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a1556d-2980-75f4-ba9b-1e7bd0533636",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2987-731c-bca4-1f7391a98b41",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-298e-7107-a15e-a68c7afe62b8",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-2995-730c-bbce-ec3964a55762",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [],
+  "more_down": []
+}

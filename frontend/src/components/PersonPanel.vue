@@ -1,0 +1,297 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import { NIcon } from 'naive-ui'
+import {
+  AlertCircle,
+  ChevronDownOutline,
+  ChevronUpOutline,
+  LocateOutline,
+  LockClosed,
+  OpenOutline,
+  PersonAddOutline,
+} from '@vicons/ionicons5'
+import { ActionButton, InteractiveRow, SectionHeader, SoftButton } from '@inator/ui-kit'
+import type { Person, RelativeKind, TreePerson } from '../api/contracts'
+import { conflictHint, conflictTexts, lifeLine, relativeLines, shortName } from '../lib/people'
+import Portrait from './Portrait.vue'
+
+const props = defineProps<{
+  person: TreePerson
+  /** The full record, once loaded: relatives and the competing claims. */
+  detail: Person | null
+  mobile: boolean
+  isFocus: boolean
+}>()
+const expanded = defineModel<boolean>('expanded', { default: false })
+const emit = defineEmits<{
+  open: []
+  centre: []
+  add: [relation: RelativeKind]
+  select: [personId: string]
+}>()
+
+const quickAdd: { relation: RelativeKind; label: string }[] = [
+  { relation: 'parent', label: 'Parent' },
+  { relation: 'partner', label: 'Partner' },
+  { relation: 'child', label: 'Child' },
+  { relation: 'sibling', label: 'Sibling' },
+]
+const conflicts = computed(() =>
+  props.detail?.id === props.person.id
+    ? conflictTexts(props.detail)
+    : props.person.conflict
+      ? [conflictHint(props.person.conflicts)]
+      : [],
+)
+const relatives = computed(() =>
+  props.detail?.id === props.person.id ? relativeLines(props.detail) : [],
+)
+const loading = computed(() => props.detail?.id !== props.person.id)
+// The same name in another script (Микола Петрович Коваленко); the person page lists the rest.
+const otherScript = computed(() =>
+  props.person.other_names
+    .filter((name) => name.type === 'birth' && name.script !== 'latin')
+    .slice(0, props.mobile ? 1 : 2),
+)
+</script>
+
+<template>
+  <aside
+    class="fam-panel"
+    :class="{ 'fam-panel--mobile': mobile, 'fam-panel--expanded': mobile && expanded }"
+    :aria-label="`Selected: ${person.display_name}`"
+  >
+    <header class="fam-panel__head">
+      <Portrait :id="person.id" :size="mobile ? 42 : 52" shape="rounded" />
+      <div class="fam-panel__title">
+        <h2 class="fam-panel__name">{{ person.display_name }}</h2>
+        <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
+          name.display
+        }}</div>
+        <div class="fam-panel__life">{{ lifeLine(person) }}</div>
+      </div>
+      <SoftButton
+        v-if="mobile"
+        size="small"
+        variant="quiet"
+        icon-only
+        aria-label="Open profile"
+        @click="emit('open')"
+      >
+        <template #icon><n-icon :component="OpenOutline" /></template>
+      </SoftButton>
+    </header>
+
+    <div v-if="conflicts.length || person.living" class="fam-chip-row fam-panel__chips">
+      <span v-for="text in conflicts" :key="text" class="fam-chip fam-chip--conflict">
+        <n-icon :component="AlertCircle" />{{ text }}
+      </span>
+      <span v-if="person.living" class="fam-chip fam-chip--living"
+        ><n-icon :component="LockClosed" />Living</span
+      >
+    </div>
+
+    <div class="fam-panel__quick">
+      <button
+        v-for="item in quickAdd"
+        :key="item.relation"
+        type="button"
+        class="fam-panel__add"
+        :aria-label="`Add ${item.relation} of ${person.display_name}`"
+        @click="emit('add', item.relation)"
+      >
+        <n-icon :component="PersonAddOutline" size="16" />
+        <span>{{ item.label }}</span>
+      </button>
+    </div>
+
+    <template v-if="!mobile || expanded">
+      <SectionHeader
+        title="Relatives"
+        :hint="loading || mobile ? '' : String(relatives.length)"
+        size="sm"
+        class="fam-panel__section"
+      />
+      <div class="fam-panel__rows">
+        <p v-if="loading" class="fam-panel__note">Loading relatives…</p>
+        <p v-else-if="!relatives.length" class="fam-panel__note">No relatives recorded yet.</p>
+        <InteractiveRow
+          v-for="(line, index) in relatives"
+          :key="`${line.person.id}-${line.role}`"
+          :last="index === relatives.length - 1"
+          @activate="emit('select', line.person.id)"
+        >
+          <template #leading><Portrait :id="line.person.id" :size="28" /></template>
+          <span class="fam-row-title fam-ellipsis">{{ shortName(line.person) }}</span>
+          <span class="fam-row-sub fam-ellipsis">
+            {{ line.role }}<template v-if="line.detail"> · {{ line.detail }}</template>
+            ·
+            <span class="fam-years">{{ line.person.lifespan }}</span>
+          </span>
+          <template v-if="line.person.living" #trailing>
+            <n-icon class="fam-panel__lock" :component="LockClosed" aria-label="Living" />
+          </template>
+        </InteractiveRow>
+      </div>
+      <div class="fam-panel__foot">
+        <ActionButton size="small" @click="emit('open')">Open profile</ActionButton>
+        <SoftButton size="small" @click="emit('centre')">
+          <template #icon><n-icon :component="LocateOutline" /></template>
+          {{ isFocus ? 'Centre' : 'Centre here' }}
+        </SoftButton>
+      </div>
+    </template>
+
+    <button
+      v-if="mobile"
+      type="button"
+      class="fam-panel__toggle"
+      :aria-expanded="expanded"
+      @click="expanded = !expanded"
+    >
+      <n-icon :component="expanded ? ChevronDownOutline : ChevronUpOutline" />
+      {{ expanded ? 'Less' : 'Relatives and more' }}
+    </button>
+  </aside>
+</template>
+
+<style scoped>
+.fam-panel {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 328px;
+  padding: 16px;
+  background: var(--inator-page-card-background, var(--color-surface-1));
+  border: 1px solid var(--inator-page-card-border, var(--color-border));
+  border-radius: var(--inator-page-card-radius, 14px);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+.fam-panel--mobile {
+  top: auto;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  width: auto;
+  max-height: calc(100% - 70px);
+  padding: 12px 12px 6px;
+}
+.fam-panel__head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.fam-panel__title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.fam-panel__name {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.fam-panel__other {
+  margin-top: 2px;
+  overflow: hidden;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fam-panel__life {
+  margin-top: 4px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
+.fam-panel--mobile .fam-panel__life {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.fam-panel__chips {
+  margin-top: 10px;
+}
+.fam-panel__quick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 12px;
+}
+.fam-panel__add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 8px 2px 7px;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  background: transparent;
+  border: 1px dashed #46465a;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.fam-panel__add:hover,
+.fam-panel__add:focus-visible {
+  color: var(--color-text-strong);
+  background: var(--color-brand-soft);
+  border-color: var(--color-brand);
+}
+.fam-panel--mobile .fam-panel__add {
+  flex-direction: row;
+  justify-content: center;
+  padding: 7px 2px;
+}
+.fam-panel__section {
+  margin-top: 16px;
+}
+.fam-panel__rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 4px -6px 0;
+  overflow-y: auto;
+}
+.fam-panel__note {
+  margin: 8px 6px;
+  font-size: 12.5px;
+  color: var(--color-text-dim);
+}
+.fam-panel__lock {
+  color: var(--fam-living);
+}
+.fam-panel__foot {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fam-panel__foot > :first-child {
+  flex: 1 1 auto;
+}
+.fam-panel__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px 0 4px;
+  font: inherit;
+  font-size: 12px;
+  color: var(--color-text-dim);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+</style>

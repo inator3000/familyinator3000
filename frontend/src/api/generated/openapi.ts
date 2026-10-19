@@ -1519,11 +1519,19 @@ export interface components {
         };
         /** ResearchOut */
         ResearchOut: {
+            /**
+             * Missing Parents
+             * @description People whose birth family lacks a parent: the count of `GET /api/people?missing_parents=true`
+             */
+            missing_parents: number;
             /** With Conflicts */
             with_conflicts: number;
             /** Without Birth Date */
             without_birth_date: number;
-            /** Without Parents */
+            /**
+             * Without Parents
+             * @description People with no parent recorded at all
+             */
             without_parents: number;
         };
         /**

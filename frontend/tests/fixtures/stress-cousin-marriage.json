@@ -1,0 +1,480 @@
+{
+  "focus_id": "01a1556d-28f9-745f-9240-14eefa4bb0b7",
+  "up": 3,
+  "down": 0,
+  "people": [
+    {
+      "id": "01a1556d-28f9-745f-9240-14eefa4bb0b7",
+      "display_name": "Nazar Melnyk",
+      "given": "Nazar",
+      "patronymic": null,
+      "surname": "Melnyk",
+      "birth_surname": "Melnyk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1975",
+      "birth": {
+        "event_id": "01a1556d-28f9-745f-9240-14ef3fd8517a",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1975,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1975",
+          "gedcom": "1975",
+          "earliest": "1975-01-01",
+          "latest": "1975-12-31",
+          "sort_key": 7209892
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.764693Z",
+      "generation": 0
+    },
+    {
+      "id": "01a1556d-28eb-7021-93fe-492e667ba2bd",
+      "display_name": "Oleh Melnyk",
+      "given": "Oleh",
+      "patronymic": null,
+      "surname": "Melnyk",
+      "birth_surname": "Melnyk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1950",
+      "birth": {
+        "event_id": "01a1556d-28eb-7021-93fe-492fa3124be4",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1950,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1950",
+          "gedcom": "1950",
+          "earliest": "1950-01-01",
+          "latest": "1950-12-31",
+          "sort_key": 7118582
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.773664Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-28f1-7206-8ae9-60815ca950ef",
+      "display_name": "Zoia Hrytsai",
+      "given": "Zoia",
+      "patronymic": null,
+      "surname": "Hrytsai",
+      "birth_surname": "Hrytsai",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1952",
+      "birth": {
+        "event_id": "01a1556d-28f2-75ef-bad4-bdc31746ce7a",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1952,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1952",
+          "gedcom": "1952",
+          "earliest": "1952-01-01",
+          "latest": "1952-12-31",
+          "sort_key": 7125882
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.773664Z",
+      "generation": -1
+    },
+    {
+      "id": "01a1556d-28ce-70e5-9059-755350f76bd7",
+      "display_name": "Pavlo Melnyk",
+      "given": "Pavlo",
+      "patronymic": null,
+      "surname": "Melnyk",
+      "birth_surname": "Melnyk",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1925",
+      "birth": {
+        "event_id": "01a1556d-28cf-707b-80c5-9d51ec3b4539",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1925,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1925",
+          "gedcom": "1925",
+          "earliest": "1925-01-01",
+          "latest": "1925-12-31",
+          "sort_key": 7027272
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.739853Z",
+      "generation": -2
+    },
+    {
+      "id": "01a1556d-28d6-72fa-9e19-da4a42977656",
+      "display_name": "Liubov Koval",
+      "given": "Liubov",
+      "patronymic": null,
+      "surname": "Koval",
+      "birth_surname": "Koval",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1927",
+      "birth": {
+        "event_id": "01a1556d-28d6-72fa-9e19-da4b654f671e",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1927,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1927",
+          "gedcom": "1927",
+          "earliest": "1927-01-01",
+          "latest": "1927-12-31",
+          "sort_key": 7034572
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.739853Z",
+      "generation": -2
+    },
+    {
+      "id": "01a1556d-28e4-713f-af5d-60c0550dbdfc",
+      "display_name": "Mykola Hrytsai",
+      "given": "Mykola",
+      "patronymic": null,
+      "surname": "Hrytsai",
+      "birth_surname": "Hrytsai",
+      "other_names": [],
+      "sex": "male",
+      "living": true,
+      "lifespan": "b. 1926",
+      "birth": {
+        "event_id": "01a1556d-28e4-713f-af5d-60c14da28819",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1926,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1926",
+          "gedcom": "1926",
+          "earliest": "1926-01-01",
+          "latest": "1926-12-31",
+          "sort_key": 7030922
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.757119Z",
+      "generation": -2
+    },
+    {
+      "id": "01a1556d-28dd-7101-a668-1ff13140aa17",
+      "display_name": "Halyna Hrytsai",
+      "given": "Halyna",
+      "patronymic": null,
+      "surname": "Hrytsai",
+      "birth_surname": "Hrytsai",
+      "other_names": [],
+      "sex": "female",
+      "living": true,
+      "lifespan": "b. 1928",
+      "birth": {
+        "event_id": "01a1556d-28dd-7101-a668-1ff21ba19523",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1928,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1928",
+          "gedcom": "1928",
+          "earliest": "1928-01-01",
+          "latest": "1928-12-31",
+          "sort_key": 7038222
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.757119Z",
+      "generation": -2
+    },
+    {
+      "id": "01a1556d-28c0-746a-a621-910a0d80f6d0",
+      "display_name": "Danylo Melnyk",
+      "given": "Danylo",
+      "patronymic": null,
+      "surname": "Melnyk",
+      "birth_surname": "Melnyk",
+      "other_names": [],
+      "sex": "male",
+      "living": false,
+      "lifespan": "1900–?",
+      "birth": {
+        "event_id": "01a1556d-28c1-7043-b2c2-fe811bb5410c",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1900,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1900",
+          "gedcom": "1900",
+          "earliest": "1900-01-01",
+          "latest": "1900-12-31",
+          "sort_key": 6935962
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.723326Z",
+      "generation": -3
+    },
+    {
+      "id": "01a1556d-28c7-751b-8a9a-e4832991ec85",
+      "display_name": "Ustyna Melnyk",
+      "given": "Ustyna",
+      "patronymic": null,
+      "surname": "Melnyk",
+      "birth_surname": "Melnyk",
+      "other_names": [],
+      "sex": "female",
+      "living": false,
+      "lifespan": "1903–?",
+      "birth": {
+        "event_id": "01a1556d-28c7-751b-8a9a-e484219e339a",
+        "date": {
+          "qualifier": "exact",
+          "calendar": "gregorian",
+          "start": {
+            "year": 1903,
+            "month": null,
+            "day": null
+          },
+          "end": null,
+          "phrase": null,
+          "display": "1903",
+          "gedcom": "1903",
+          "earliest": "1903-01-01",
+          "latest": "1903-12-31",
+          "sort_key": 6946912
+        },
+        "place_text": null
+      },
+      "death": null,
+      "approx": false,
+      "conflict": false,
+      "conflicts": [],
+      "occupation": null,
+      "age": null,
+      "age_at_death": null,
+      "updated_at": "2026-10-19T18:29:39.723326Z",
+      "generation": -3
+    }
+  ],
+  "families": [
+    {
+      "id": "01a1556d-2934-74c4-9000-a4a9e6e8c72b",
+      "partner1_id": "01a1556d-28eb-7021-93fe-492e667ba2bd",
+      "partner2_id": "01a1556d-28f1-7206-8ae9-60815ca950ef",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-28f9-745f-9240-14eefa4bb0b7",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "1973",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-2912-7553-9285-145d1e2a18a0",
+      "partner1_id": "01a1556d-28ce-70e5-9059-755350f76bd7",
+      "partner2_id": "01a1556d-28d6-72fa-9e19-da4a42977656",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-28eb-7021-93fe-492e667ba2bd",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "1948",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-2923-77bb-9041-22373346d909",
+      "partner1_id": "01a1556d-28e4-713f-af5d-60c0550dbdfc",
+      "partner2_id": "01a1556d-28dd-7101-a668-1ff13140aa17",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-28f1-7206-8ae9-60815ca950ef",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        }
+      ],
+      "marriage": "1949",
+      "divorce": null,
+      "ended": false
+    },
+    {
+      "id": "01a1556d-2901-7253-ab96-f4834b32ec13",
+      "partner1_id": "01a1556d-28c0-746a-a621-910a0d80f6d0",
+      "partner2_id": "01a1556d-28c7-751b-8a9a-e4832991ec85",
+      "kind": "married",
+      "children": [
+        {
+          "person_id": "01a1556d-28ce-70e5-9059-755350f76bd7",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 0
+        },
+        {
+          "person_id": "01a1556d-28dd-7101-a668-1ff13140aa17",
+          "relation1": "birth",
+          "relation2": "birth",
+          "position": 1
+        }
+      ],
+      "marriage": "1922",
+      "divorce": null,
+      "ended": false
+    }
+  ],
+  "missing_parents": [
+    {
+      "person_id": "01a1556d-28d6-72fa-9e19-da4a42977656",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-28e4-713f-af5d-60c0550dbdfc",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-28c0-746a-a621-910a0d80f6d0",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    },
+    {
+      "person_id": "01a1556d-28c7-751b-8a9a-e4832991ec85",
+      "family_id": null,
+      "missing": 2,
+      "direct": true
+    }
+  ],
+  "more_up": [],
+  "more_down": []
+}
