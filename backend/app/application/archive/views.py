@@ -353,19 +353,24 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "events": events,
         "relatives": relatives,
         "citations": view.citations.person(person_id),
-        "sources": person_sources(view, person_id, events, names),
+        "sources": person_sources(view, person_id, events, names, set(snap.fact_events(person_id))),
         "created_at": person.created_at,
     }
 
 
-def person_sources(view: View, person_id: UUID, events: list[dict], names: list) -> list[dict]:
-    """The sources cited for the person, in order of the first fact each
-    supports: events by date, then names, families, links as a child, the
-    person in general."""
+def person_sources(
+    view: View, person_id: UUID, events: list[dict], names: list, own_events: set[UUID]
+) -> list[dict]:
+    """The sources cited for the person's own facts, in order of the first
+    fact each supports: events by date, then names, families, links as a
+    child, the person in general. Events where the person is only a witness,
+    godparent or the like are left out, by the same rule as ``sourced``."""
 
     graph = view.graph
     facts: list[tuple[str, list]] = []
     for event in events:
+        if event["id"] not in own_events:
+            continue
         facts.append(
             (view.event_fact_label(event["id"]), view.citations.rows_for("event", event["id"]))
         )

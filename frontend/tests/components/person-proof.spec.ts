@@ -157,6 +157,26 @@ describe('proof on the person page', () => {
     expect(other.querySelector('[aria-label="Name: no source"]')).not.toBeNull()
   })
 
+  it('leaves a godparent part out of the counts, the hint and the No source chip', async () => {
+    const names = [personName({ citations: [citation(S1)] })]
+    const events = [
+      personEvent({ type: 'birth', citations: [citation(S1)] }),
+      personEvent({ type: 'baptism', role: 'godparent' }),
+      personEvent({ type: 'marriage', role: 'godparent', citations: [citation(S3)] }),
+    ]
+    await open(personRecord({ names, events }))
+
+    const chips = [...document.body.querySelectorAll('.person-head__chips .inator-tone-chip')]
+    const words = chips.map((chip) => chip.textContent?.trim())
+    // The birth and the name: the godparent's baptism and marriage are other people's facts.
+    expect(words).toContain('2 facts confirmed')
+    expect(words.some((word) => word?.includes('without a source'))).toBe(false)
+    const timeline = card('Events')
+    expect(timeline.querySelectorAll('.timeline__item')).toHaveLength(3)
+    expect(text(timeline.querySelector('.inator-section-header')!)).not.toContain('unsourced')
+    expect(timeline.querySelector('.timeline__note')).toBeNull()
+  })
+
   it('lists the sources in the order the API gives, with what each supports', async () => {
     const sources = [
       personSource(S3, ['Marriage · 12 Oct 1947']),

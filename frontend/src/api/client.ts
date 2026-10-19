@@ -138,11 +138,12 @@ export const api = {
     request<SourceRecord>('/sources', { method: 'POST', json: data }),
   updateSource: (id: string, data: SourceChanges) =>
     request<SourceRecord>(`/sources/${id}`, { method: 'PATCH', json: data }),
-  /** A cited source is 409 `source.cited` unless its citations go with it. */
-  deleteSource: (id: string, withCitations: boolean) =>
+  /** A cited source is 409 `source.cited` unless its citations go with it — exactly the
+   * `citations` the confirm named; another count now is 409 too. */
+  deleteSource: (id: string, citations: number) =>
     request<SourceDeleted>(`/sources/${id}`, {
       method: 'DELETE',
-      query: withCitations ? { with_citations: true } : undefined,
+      query: citations ? { with_citations: true, citations } : undefined,
     }),
   createCitation: (data: CitationInput) =>
     request<Citation>('/citations', { method: 'POST', json: data }),

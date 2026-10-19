@@ -102,7 +102,10 @@ describe('Source page', () => {
     await flushPromises()
 
     expect(deletes()).toHaveLength(1)
-    expect(new URL(deletes()[0]!.url).searchParams.get('with_citations')).toBe('true')
+    const params = new URL(deletes()[0]!.url).searchParams
+    expect(params.get('with_citations')).toBe('true')
+    // Only the citations the confirm named may go: the server refuses another count.
+    expect(params.get('citations')).toBe('4')
     expect(router.currentRoute.value.path).toBe('/sources')
   })
 

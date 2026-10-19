@@ -140,9 +140,11 @@ async def delete_source(
     workspace: OperationContext,
     db: AsyncSession,
     uow_factory: UnitOfWorkFactory,
+    expected_citations: int | None = None,
 ) -> SourceDeletedOut:
     """A cited source is refused (409) unless ``with_citations``; then its
-    citations go with it."""
+    citations go with it — and only the ones the person confirmed: when
+    ``expected_citations`` is given and the count differs, 409 as well."""
 
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
@@ -158,6 +160,8 @@ async def delete_source(
             ).scalars()
         )
         if cited and not with_citations:
+            raise errors.source_cited(len(cited))
+        if with_citations and expected_citations is not None and expected_citations != len(cited):
             raise errors.source_cited(len(cited))
         touched: set[UUID] = set()
         for citation in cited:

@@ -118,13 +118,14 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
   if (!record) return
   deleteFailure.value = ''
   try {
-    await api.deleteSource(record.id, record.citations > 0)
+    await api.deleteSource(record.id, record.citations)
     confirming.value = false
     void router.push('/sources')
   } catch (error) {
     if (isCited(error)) {
-      // Cited since the page loaded: show what would go now and ask again.
-      deleteFailure.value = 'It was cited meanwhile. The list is updated; delete again to confirm.'
+      // Cited or uncited since the page loaded: show what would go now and ask again.
+      deleteFailure.value =
+        'Its citations changed meanwhile. The list is updated; delete again to confirm.'
       await load()
     } else {
       deleteFailure.value = requestFailureMessage(error, 'The source could not be deleted')

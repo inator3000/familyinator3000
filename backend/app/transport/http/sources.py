@@ -199,12 +199,20 @@ async def delete_source(
     with_citations: bool = Query(
         default=False, description="Also delete its citations; without it a cited source is 409"
     ),
+    citations: int | None = Query(
+        default=None,
+        ge=0,
+        le=1_000_000,
+        description="With with_citations: how many citations the confirm named. Another count "
+        "at delete time (cited or uncited since) is 409 source.cited with the current count",
+    ),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
     return await commands.delete_source(
         source_id=source_id,
         with_citations=with_citations,
+        expected_citations=citations,
         workspace=workspace,
         db=db,
         uow_factory=mutation_uow_factory(db),

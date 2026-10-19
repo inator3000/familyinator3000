@@ -1763,7 +1763,7 @@ export interface components {
             sourced: boolean;
             /**
              * Sources
-             * @description Every source cited on this page (the person, names, events, families, their links as a child), in order of the first fact each supports
+             * @description Every source cited for the person's own facts (the person, names, events where they are a principal and their families' events, families, their links as a child), in order of the first fact each supports; a witness or godparent part is left out, as it is from sourced
              */
             sources: components["schemas"]["PersonSourceOut"][];
             /** Surname */
@@ -8992,6 +8992,8 @@ export interface operations {
             query?: {
                 /** @description Also delete its citations; without it a cited source is 409 */
                 with_citations?: boolean;
+                /** @description With with_citations: how many citations the confirm named. Another count at delete time (cited or uncited since) is 409 source.cited with the current count */
+                citations?: number | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;

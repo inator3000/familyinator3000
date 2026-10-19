@@ -395,7 +395,9 @@ class PersonOut(PersonSummaryOut):
     relatives: RelativesOut
     citations: list[CitationOut] = Field(description="Cited for the person in general")
     sources: list[PersonSourceOut] = Field(
-        description="Every source cited on this page (the person, names, events, families, their "
-        "links as a child), in order of the first fact each supports"
+        description="Every source cited for the person's own facts (the person, names, events "
+        "where they are a principal and their families' events, families, their links as a "
+        "child), in order of the first fact each supports; a witness or godparent part is left "
+        "out, as it is from sourced"
     )
     created_at: datetime

@@ -136,6 +136,37 @@ async def test_sourced_reaches_the_person_through_a_child_link(api_database):
     }
 
 
+async def test_a_godparent_part_does_not_source_the_godparent(api_database):
+    """The person page lists sources by the same rule as sourced: only the
+    person's own facts count, not a part as witness or godparent."""
+
+    alice = await member(api_database, "alice")
+    family = await kovalenko(alice)
+    s1 = await alice.ok("POST", "/api/sources", {"title": "Metric book"})
+    await alice.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "baptism",
+            "date": {"text": "1925"},
+            "participants": [
+                {"person_id": family["lidiia"]},
+                {"person_id": family["olha"], "role": "godparent"},
+            ],
+            "citations": [{"source_id": s1["id"]}],
+        },
+    )
+
+    godparent = await alice.ok("GET", f"/api/people/{family['olha']}")
+    baptism = next(e for e in godparent["events"] if e["type"] == "baptism")
+    assert baptism["role"] == "godparent" and baptism["proof"] == "confirmed"
+    assert godparent["sources"] == []
+    assert godparent["sourced"] is False
+    child = await alice.ok("GET", f"/api/people/{family['lidiia']}")
+    assert [s["supports"] for s in child["sources"]] == [["Baptism · 1925"]]
+    assert child["sourced"] is True
+
+
 async def test_dashboard_counts_and_the_unsourced_filter_agree(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko(alice)

@@ -15,7 +15,7 @@ import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
 import { competingClaims } from '../lib/events'
 import { count } from '../lib/people'
-import { citedSources, claimComparison } from '../lib/proof'
+import { citedSources, claimComparison, isOwnFact } from '../lib/proof'
 import { PROOF_LABELS } from '../lib/sources'
 import EventDrawer, { type EventRequest } from './EventDrawer.vue'
 import ProofChip from './ProofChip.vue'
@@ -57,8 +57,10 @@ const timeline = computed<TimelineItem[]>(() => {
   const key = (item: TimelineItem) => item.event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
   return items.sort((a, b) => key(a) - key(b))
 })
+// Only the person's own facts count as "without a source"; a godparent's part does not.
+const unsourcedOwn = (event: PersonEvent) => event.proof === 'unconfirmed' && isOwnFact(event)
 const hint = computed(() => {
-  const unsourced = timeline.value.filter((item) => item.event.proof === 'unconfirmed').length
+  const unsourced = timeline.value.filter((item) => unsourcedOwn(item.event)).length
   const shown = String(timeline.value.length)
   return unsourced ? `${shown} · ${count(unsourced, 'unsourced', 'unsourced')}` : shown
 })
@@ -156,7 +158,7 @@ function changed() {
           <div v-if="item.event.description" class="timeline__text">{{
             item.event.description
           }}</div>
-          <div v-if="item.event.proof === 'unconfirmed'" class="timeline__note">
+          <div v-if="unsourcedOwn(item.event)" class="timeline__note">
             <ProofChip state="unconfirmed" />
           </div>
           <div v-if="item.claims.length" class="timeline__claims">

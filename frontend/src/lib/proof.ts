@@ -27,10 +27,19 @@ export function citedSources(citations: readonly Citation[] | null | undefined):
   return sources
 }
 
-/** The facts on the person page (every event on the timeline and every name) by state. */
+/**
+ * One of the person's own facts: an event where they are a principal (their families' events
+ * come as principal too). A part as witness or godparent is on the timeline but is not their
+ * fact — the same rule as `sourced`, `unsourced_events` and the People `unsourced` filter.
+ */
+export function isOwnFact(event: Pick<PersonEvent, 'role'>): boolean {
+  return event.role === 'principal'
+}
+
+/** The person's own facts (their events and every name) by state. */
 export function proofCounts(person: Pick<Person, 'events' | 'names'>): Record<ProofState, number> {
   const counts: Record<ProofState, number> = { confirmed: 0, unconfirmed: 0, conflicting: 0 }
-  for (const fact of [...person.events, ...person.names]) counts[fact.proof] += 1
+  for (const fact of [...person.events.filter(isOwnFact), ...person.names]) counts[fact.proof] += 1
   return counts
 }
 

@@ -149,7 +149,16 @@ async def test_a_cited_source_is_kept_unless_its_citations_go_too(api_database):
     assert (status, code, params.get("citations")) == (409, "source.cited", "2")
     assert (await alice.ok("GET", f"/api/citations/{first['id']}"))["id"] == first["id"]
 
-    deleted = await alice.ok("DELETE", f"/api/sources/{s1['id']}", with_citations="true")
+    # The confirm named one citation, but two cite it now: nothing goes.
+    status, code, params = await alice.refused(
+        "DELETE", f"/api/sources/{s1['id']}", with_citations="true", citations="1"
+    )
+    assert (status, code, params.get("citations")) == (409, "source.cited", "2")
+    assert (await alice.ok("GET", f"/api/citations/{first['id']}"))["id"] == first["id"]
+
+    deleted = await alice.ok(
+        "DELETE", f"/api/sources/{s1['id']}", with_citations="true", citations="2"
+    )
     assert deleted == {"ok": True, "citations_deleted": 2}
     status, _code, _params = await alice.refused("GET", f"/api/citations/{first['id']}")
     assert status == 404
@@ -249,6 +258,23 @@ async def test_an_events_and_a_names_citations_save_with_them(api_database):
         {"citations": [{"id": other["id"], "source_id": s4["id"]}]},
     )
     assert (status, code, params.get("path")) == (422, "citation.not_on_fact", "citations[0].id")
+    # One kept citation listed twice would become two different items: refused, nothing saved.
+    kept = updated["citations"][0]
+    status, code, params = await alice.refused(
+        "PATCH",
+        f"/api/events/{created['id']}",
+        {
+            "citations": [
+                {"id": kept["id"], "source_id": s4["id"], "page": "a"},
+                {"id": kept["id"], "source_id": s4["id"], "page": "b"},
+            ]
+        },
+    )
+    assert (status, code, params.get("path")) == (422, "citation.not_on_fact", "citations[1].id")
+    still = await alice.ok("GET", f"/api/events/{created['id']}")
+    assert [(c["id"], c["page"]) for c in still["citations"]] == [
+        (c["id"], c["page"]) for c in updated["citations"]
+    ]
     status, _code, params = await alice.refused(
         "PATCH",
         f"/api/events/{created['id']}",

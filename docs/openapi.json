@@ -3328,7 +3328,7 @@
             "type": "boolean"
           },
           "sources": {
-            "description": "Every source cited on this page (the person, names, events, families, their links as a child), in order of the first fact each supports",
+            "description": "Every source cited for the person's own facts (the person, names, events where they are a principal and their families' events, families, their links as a child), in order of the first fact each supports; a witness or godparent part is left out, as it is from sourced",
             "items": {
               "$ref": "#/components/schemas/PersonSourceOut"
             },
@@ -23455,6 +23455,26 @@
               "description": "Also delete its citations; without it a cited source is 409",
               "title": "With Citations",
               "type": "boolean"
+            }
+          },
+          {
+            "description": "With with_citations: how many citations the confirm named. Another count at delete time (cited or uncited since) is 409 source.cited with the current count",
+            "in": "query",
+            "name": "citations",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 1000000,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "With with_citations: how many citations the confirm named. Another count at delete time (cited or uncited since) is 409 source.cited with the current count",
+              "title": "Citations"
             }
           },
           {
