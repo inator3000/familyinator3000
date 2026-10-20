@@ -17,6 +17,7 @@ import { summary } from '../support/proofFixtures'
 
 let familySides = true
 const dashboard = {
+  today: '2026-10-21',
   totals: {
     people: mykolaTree.people.length,
     families: mykolaTree.families.length,
