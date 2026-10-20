@@ -241,6 +241,16 @@ async def test_the_ceiling_cuts_the_farther_side_first_and_ancestors_on_a_tie():
     asked = graph.window(focus, 5, 8, "direct", cap=16)
     assert (asked.up, asked.down) == (4, 8)
 
+    # The mirror: three up, five down, so the descendants go first and the ancestors'
+    # side stays whole (null, or the bound asked for).
+    graph, focus = two_way_line(3, 5)
+    assert len(graph.window(focus, None, None, "direct", cap=10**6).generation) == 17
+    cut = graph.window(focus, None, None, "direct", cap=16)
+    assert (cut.up, cut.down) == (None, 4)
+    assert min(cut.generation.values()) == -3 and max(cut.generation.values()) == 4
+    asked = graph.window(focus, 6, None, "direct", cap=16)
+    assert (asked.up, asked.down) == (6, 4)
+
 
 async def test_explicit_bounds_inside_the_ceiling_are_not_cut():
     graph, people = village(generations=10, couples=40)
