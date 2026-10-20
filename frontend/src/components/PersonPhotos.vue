@@ -125,7 +125,13 @@ function uploadClosed(value: boolean) {
       @update:show="uploadClosed"
       @uploaded="onUploaded"
     />
-    <CropEditor v-model:show="cropping" :media="cropMedia" :person="who" @saved="portraitSaved" />
+    <CropEditor
+      v-model:show="cropping"
+      :media="cropMedia"
+      :person="who"
+      :start="person.portrait?.media_id === cropMedia?.id ? person.portrait?.crop : null"
+      @saved="portraitSaved"
+    />
   </PageCard>
 </template>
 

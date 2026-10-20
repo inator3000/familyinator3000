@@ -38,32 +38,37 @@ const src = useAuthedImage(computed(() => (show.value ? props.media?.preview_url
 const width = computed(() => props.media?.width ?? 1)
 const height = computed(() => props.media?.height ?? 1)
 
-watch(show, (open) => {
-  if (!open || !props.media) return
-  failure.value = ''
-  // Start on where the person is on the photo when that is known.
-  const region = props.media.links.find(
-    (link) => link.target.kind === 'person' && link.target.id === props.person?.id,
-  )?.region
-  if (props.start) {
-    square.value = boxToSquare(props.start, width.value, height.value)
-  } else if (region) {
-    const across = region.w * width.value
-    const down = region.h * height.value
-    const side = Math.max(across, down) * 1.15
-    square.value = fitSquare(
-      {
-        x: region.x * width.value + across / 2 - side / 2,
-        y: region.y * height.value + down / 2 - side / 2,
-        side,
-      },
-      width.value,
-      height.value,
-    )
-  } else {
-    square.value = initialSquare(width.value, height.value)
-  }
-})
+// After the render: the photo and its start crop arrive with the same opening.
+watch(
+  show,
+  (open) => {
+    if (!open || !props.media) return
+    failure.value = ''
+    // Start on where the person is on the photo when that is known.
+    const region = props.media.links.find(
+      (link) => link.target.kind === 'person' && link.target.id === props.person?.id,
+    )?.region
+    if (props.start) {
+      square.value = boxToSquare(props.start, width.value, height.value)
+    } else if (region) {
+      const across = region.w * width.value
+      const down = region.h * height.value
+      const side = Math.max(across, down) * 1.15
+      square.value = fitSquare(
+        {
+          x: region.x * width.value + across / 2 - side / 2,
+          y: region.y * height.value + down / 2 - side / 2,
+          side,
+        },
+        width.value,
+        height.value,
+      )
+    } else {
+      square.value = initialSquare(width.value, height.value)
+    }
+  },
+  { flush: 'post' },
+)
 
 // The whole photo fits: as wide as the frame, or as tall as 56 % of the screen.
 const stageStyle = computed(() => ({

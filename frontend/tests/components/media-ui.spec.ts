@@ -252,3 +252,25 @@ describe('the portrait', () => {
     expect(wrapper.find('svg').exists()).toBe(true)
   })
 })
+
+describe('the crop editor', () => {
+  it('opens on the saved crop of this photo', async () => {
+    const CropEditor = (await import('../../src/components/CropEditor.vue')).default
+    wrapper = mount(CropEditor, {
+      props: {
+        show: false,
+        media: mediaRecord(),
+        person: { id: MYKOLA, name: 'Mykola Kovalenko' },
+        start: { x: 0.35, y: 0.275, w: 0.125, h: 0.1875 },
+      },
+      attachTo: document.body,
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    const box = document.body.querySelector<HTMLElement>('.fam-crop__box')!
+    // 300 x 300 px of 2400 x 1600: 12.5 % across, 18.75 % down, from 35 % / 27.5 %.
+    expect(Number.parseFloat(box.style.left)).toBeCloseTo(35, 6)
+    expect(Number.parseFloat(box.style.top)).toBeCloseTo(27.5, 6)
+    expect(Number.parseFloat(box.style.width)).toBeCloseTo(12.5, 6)
+  })
+})

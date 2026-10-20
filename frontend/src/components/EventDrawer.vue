@@ -645,7 +645,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
         <template v-if="editing">
           <SectionHeader
             title="Photos & scans"
-            hint="Of this event: a certificate, the wedding photo"
+            hint="certificates, photos"
             size="sm"
             class="fam-event__section"
           />
