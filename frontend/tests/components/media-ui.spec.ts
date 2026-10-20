@@ -493,12 +493,19 @@ describe('after the review', () => {
     await galleryAt('/photos')
     expect(buttons('Upload')).toHaveLength(0)
     wrapper!.unmount()
+    // The empty gallery too: its empty state offers no Upload either.
+    answers['GET /media'] = () => page([])
+    await galleryAt('/photos')
+    expect(document.body.textContent).toContain('No photos yet')
+    expect(buttons('Upload')).toHaveLength(0)
+    wrapper!.unmount()
     wrapper = mount(PersonPhotos, {
       props: { person: mykolaWithout },
       attachTo: document.body,
       global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
-    expect(buttons('Add')).toHaveLength(0)
-    expect(document.body.textContent).toContain('No photos yet')
+    // No button at all: neither the header's Add nor the empty card's "No photos yet · Add".
+    expect(document.body.querySelectorAll('.fam-photos__none')).toHaveLength(1)
+    expect(document.body.querySelector('button')).toBeNull()
   })
 })
