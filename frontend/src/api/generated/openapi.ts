@@ -1496,6 +1496,12 @@ export interface components {
             /** Recent */
             recent: components["schemas"]["RecentPersonOut"][];
             research: components["schemas"]["ResearchOut"];
+            /**
+             * Today
+             * Format: date
+             * @description The day On this day matched and ages count to: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
+             */
+            today: string;
             totals: components["schemas"]["TotalsOut"];
         };
         /**

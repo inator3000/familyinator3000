@@ -92,3 +92,19 @@ export function composeDate(draft: DateDraft): DateValue | null {
 export function dateKey(value: DateValue | null): string {
   return value ? JSON.stringify([value.text ?? null, value.phrase ?? null]) : ''
 }
+
+/** The browser's calendar date, "2026-10-21". */
+export function localDay(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+/** "2026-10-21" → "21 October": the day as given, whatever the browser's zone. */
+export function dayAndMonth(day: string): string {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(Date.UTC(year!, month! - 1, date!)).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  })
+}

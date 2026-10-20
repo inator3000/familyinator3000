@@ -14,6 +14,8 @@ dependencies = [
     "python-multipart==0.0.32",
     "sqlalchemy[asyncio]==2.1.4",
     "starlette==1.8.0",
+    # zoneinfo's zones (X-Timezone), whatever the runtime image ships.
+    "tzdata==2026.3",
     "uvicorn[standard]==0.54.0",
 ]
 

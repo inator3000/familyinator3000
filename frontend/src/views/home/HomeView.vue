@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -36,6 +36,7 @@ import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawe
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
+import { dayAndMonth, localDay } from '../../lib/dates'
 import { count, givenName, lifeLine, shortName } from '../../lib/people'
 import { placeShort } from '../../lib/places'
 import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
@@ -57,10 +58,13 @@ const query = ref('')
 const adding = ref(false)
 const target: AddTarget = { anchor: null, relation: null }
 const choosing = ref<string | null>(null)
+// The browser's date when the board was asked for; the server answers for it.
+let loadedDay = ''
 
 async function load() {
   loading.value = true
   failure.value = ''
+  loadedDay = localDay()
   try {
     const [answer] = await Promise.all([api.dashboard(), treeSettings.ensure()])
     board.value = answer
@@ -74,6 +78,13 @@ async function load() {
   }
 }
 onMounted(load)
+
+// A page left open past midnight asks again when it is looked at.
+function onVisible() {
+  if (document.visibilityState === 'visible' && localDay() !== loadedDay) void load()
+}
+onMounted(() => document.addEventListener('visibilitychange', onVisible))
+onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
 
 const empty = computed(() => board.value?.totals.people === 0)
 const home = computed(() => board.value?.home ?? null)
@@ -105,7 +116,8 @@ const counts = computed(() => {
     count(h.children, 'child', 'children'),
   ].join(' · ')
 })
-const today = new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })
+// The day the server matched On this day to, so the header and the list agree.
+const today = computed(() => (board.value ? dayAndMonth(board.value.today) : ''))
 
 function dayText(item: Dashboard['on_this_day'][number]): string {
   const [first, second] = item.people

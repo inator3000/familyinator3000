@@ -12,11 +12,11 @@ from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application import clock
 from app.application.archive import store, views
 from app.application.archive.citations import source_ref
 from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
-from app.application.archive.summaries import today_utc
 from app.application.places import writes
 from app.contracts.place_refs import PlaceType
 from app.contracts.places import PlaceOut, PlacePageOut, PlaceSort
@@ -130,7 +130,7 @@ async def list_places(
     codec = PLACE_CURSORS[sort]
     query = {"q": q, "type": type.value if type else None}
     after = codec.decode(cursor, query=query) if cursor else None
-    index = await load_places(db, workspace_id, today_utc())
+    index = await load_places(db, workspace_id, clock.today())
     usage = await load_usage(db, workspace_id)
     graph = (await store.load_graph(db, workspace_id)).graph
     words = [name_rules.search_forms(word) for word in (q or "").split()]
@@ -171,7 +171,7 @@ def _dated_order(row) -> tuple:
 
 async def place_page(db: AsyncSession, workspace_id: UUID, place_id: UUID) -> dict:
     place = await writes.get_place(db, workspace_id, place_id)
-    today = today_utc()
+    today = clock.today()
     index = await load_places(db, workspace_id, today)
     node = index.places.nodes[place_id]
     current_name = place_rules.name_on(node.names, today)

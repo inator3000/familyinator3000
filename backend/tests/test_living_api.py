@@ -4,10 +4,11 @@ dashboard read the same answer, also when they load only a few people."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime, time
 
 import pytest
 
+from app.application import clock
 from app.application.archive import summaries
 from tests.family_support import Member, member, name, vital
 
@@ -18,7 +19,7 @@ TODAY = date(2026, 6, 15)
 
 @pytest.fixture(autouse=True)
 def _fixed_today(monkeypatch):
-    monkeypatch.setattr(summaries, "today_utc", lambda: TODAY)
+    monkeypatch.setattr(clock, "now", lambda: datetime.combine(TODAY, time(12), UTC))
 
 
 async def person(alice: Member, given: str, birth: str | None = None, **fields) -> str:

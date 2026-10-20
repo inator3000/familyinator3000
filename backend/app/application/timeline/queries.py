@@ -12,10 +12,10 @@ from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application import errors
+from app.application import clock, errors
 from app.application.archive import store, views
 from app.application.archive.places import load_places
-from app.application.archive.summaries import snapshot, today_utc
+from app.application.archive.summaries import snapshot
 from app.application.tree.queries import default_focus
 from app.contracts.events import EventType
 from app.contracts.timeline import TimelinePageOut, TimelinePeopleOut, TimelineScope
@@ -115,7 +115,7 @@ async def timeline(
     people = in_scope(graph, focus, scope)
     places = None
     if place_id is not None:
-        index = await load_places(db, workspace_id, today_utc())
+        index = await load_places(db, workspace_id, clock.today())
         if place_id not in index:
             raise errors.place_not_found("place_id")
         places = index.within(place_id)

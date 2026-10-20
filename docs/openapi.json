@@ -885,11 +885,18 @@
           "research": {
             "$ref": "#/components/schemas/ResearchOut"
           },
+          "today": {
+            "description": "The day On this day matched and ages count to: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one",
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          },
           "totals": {
             "$ref": "#/components/schemas/TotalsOut"
           }
         },
         "required": [
+          "today",
           "totals",
           "home",
           "on_this_day",

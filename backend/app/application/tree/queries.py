@@ -353,6 +353,7 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
     recent = sorted(summaries.values(), key=lambda s: (s["updated_at"], str(s["id"])), reverse=True)
     return DashboardOut.model_validate(
         {
+            "today": today,
             "totals": {
                 "people": len(snap.people),
                 "families": len(graph.families),

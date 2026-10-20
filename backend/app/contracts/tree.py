@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from uuid import UUID
 
@@ -196,6 +196,10 @@ class CoverageOut(StrictResponseModel):
 
 
 class DashboardOut(StrictResponseModel):
+    today: date = Field(
+        description="The day On this day matched and ages count to: today in the time zone "
+        "the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one"
+    )
     totals: TotalsOut
     home: HomeSummaryOut | None
     on_this_day: list[OnThisDayOut]

@@ -24,6 +24,7 @@ const peopleRequests = () =>
     .filter((url) => url.pathname === '/api/people')
 
 const dashboard = {
+  today: '2026-10-21',
   totals: {
     people: 14,
     families: 6,

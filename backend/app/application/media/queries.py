@@ -12,9 +12,8 @@ from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application import errors
+from app.application import clock, errors
 from app.application.archive.places import load_places
-from app.application.archive.summaries import today_utc
 from app.application.media import decode, reads
 from app.application.media.presenters import is_image, media_out, media_summary
 from app.contracts.media import MediaKind, MediaOut, MediaPageOut, MediaSort
@@ -41,7 +40,7 @@ class StoredFile:
 
 
 async def media_pages(db: AsyncSession, workspace_id: UUID, rows: list[Media]) -> list[dict]:
-    places = await load_places(db, workspace_id, today_utc())
+    places = await load_places(db, workspace_id, clock.today())
     found = await reads.links_of(db, workspace_id, (media.id for media in rows))
     labels = await reads.target_labels(db, workspace_id, (l for v in found.values() for l in v))
     portraits = await reads.portraits_of_media(db, workspace_id, (media.id for media in rows))
@@ -167,7 +166,7 @@ async def list_media(
     page = [media for _key, media in keyed[:limit]]
     has_more = len(keyed) > limit
     next_cursor = codec.encode(*_sort_key(sort, page[-1]), query=query) if has_more else None
-    places = await load_places(db, workspace_id, today_utc())
+    places = await load_places(db, workspace_id, clock.today())
     found = await reads.links_of(db, workspace_id, (media.id for media in page))
     labels = await reads.target_labels(db, workspace_id, (l for v in found.values() for l in v))
     return MediaPageOut.model_validate(

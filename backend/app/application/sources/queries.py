@@ -12,6 +12,7 @@ from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application import clock
 from app.application.archive import store, views
 from app.application.archive.citations import (
     citation_out,
@@ -21,7 +22,7 @@ from app.application.archive.citations import (
     target_kind,
 )
 from app.application.archive.places import load_places
-from app.application.archive.summaries import name_display, today_utc
+from app.application.archive.summaries import name_display
 from app.application.media import reads as media_reads
 from app.application.sources import writes
 from app.contracts.sources import (
@@ -249,7 +250,7 @@ async def list_sources(
         last = page[-1]
         next_cursor = codec.encode(*_sort_key(sort, last[1], citations[last[1].id]), query=query)
     graph = (await store.load_graph(db, workspace_id)).graph
-    places = await load_places(db, workspace_id, today_utc())
+    places = await load_places(db, workspace_id, clock.today())
     people = await citation_people(
         db, workspace_id, (c for _k, s, _r in page for c in citations[s.id]), graph
     )

@@ -20,6 +20,8 @@ class Member:
     token: str
     # Each member signs in from its own client: the kit counts sign-ins per peer.
     host: str
+    # The browser's IANA zone, sent as X-Timezone; None sends none.
+    zone: str | None = None
 
     async def call(self, method: str, path: str, payload: dict | None = None, **query):
         if query:
@@ -28,7 +30,10 @@ class Member:
             method,
             path,
             payload=payload,
-            headers={"authorization": f"Bearer {self.token}"},
+            headers={
+                "authorization": f"Bearer {self.token}",
+                **({"x-timezone": self.zone} if self.zone is not None else {}),
+            },
             client_host=self.host,
         )
 

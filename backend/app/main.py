@@ -32,6 +32,7 @@ from app.transport.dependencies import (
 )
 from app.transport.http.router import router as api_router
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+from app.transport.timezone import ViewerZoneMiddleware
 from db.models import ApiToken, BrowserSession, InviteCode, User
 from db.session import dispose_database, get_session
 
@@ -85,6 +86,8 @@ application_error_handler = install_application_error_handler(
     catalog=APPLICATION_ERROR_CATALOG,
 )
 app.include_router(api_router)
+# "Today" is the viewer's date: the browser's zone in X-Timezone, else UTC.
+app.add_middleware(ViewerZoneMiddleware)
 # Statements are bounded unless DB_STATEMENT_TIMEOUT_SECONDS=0: one the database
 # cancels answers 503 database_busy with Retry-After, on any route that opens a
 # session. The kit answers it; this lists it in the OpenAPI document.

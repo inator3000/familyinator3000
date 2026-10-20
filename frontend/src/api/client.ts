@@ -75,9 +75,24 @@ export type * from './contracts'
 // intentionally same-origin in production and through Vite's development proxy.
 const BASE = '/api'
 
+/** The browser's IANA time zone ("Europe/Kyiv"), or '' when it has none. */
+function viewerZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
+  } catch {
+    return ''
+  }
+}
+
 const apiContext = createInatorApiContext({
   baseUrl: BASE,
   storageNamespace: 'familyinator',
+  // "Today" on the server (On this day, ages, living, today's place names) is
+  // the date in this zone; read per request, so a changed zone counts at once.
+  defaultHeaders: (): Record<string, string> => {
+    const zone = viewerZone()
+    return zone ? { 'X-Timezone': zone } : {}
+  },
   session: {
     timeoutMs: 15_000,
     paths: ['/auth/me', '/auth/logout', '/auth/revoke-all'],

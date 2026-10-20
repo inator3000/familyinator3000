@@ -9,10 +9,9 @@ from inator_backend_kit.context import OperationContext
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application import errors
+from app.application import clock, errors
 from app.application.archive import store
 from app.application.archive.places import load_places
-from app.application.archive.summaries import today_utc
 from app.application.places import queries, writes
 from app.contracts.places import (
     PlaceCreate,
@@ -54,7 +53,7 @@ async def create_place(
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
-        index = await load_places(db, workspace_id, today_utc())
+        index = await load_places(db, workspace_id, clock.today())
         place = Place(
             workspace_id=workspace_id,
             type=payload.type.value,
@@ -91,7 +90,7 @@ async def update_place(
         if payload.names is not None:
             await writes.replace_names(db, workspace_id, place, payload.names)
         if payload.parents is not None:
-            index = await load_places(db, workspace_id, today_utc())
+            index = await load_places(db, workspace_id, clock.today())
             await writes.replace_parents(db, workspace_id, place, payload.parents, index)
         place.updated_at = utc_now()
         await db.flush()
@@ -171,7 +170,7 @@ async def merge_places(
         target = await writes.get_place(db, workspace_id, payload.into, "into")
         if source.id == target.id:
             raise errors.place_merge_self()
-        index = await load_places(db, workspace_id, today_utc())
+        index = await load_places(db, workspace_id, clock.today())
 
         names = index.name_rows.get(target.id, [])
         seen = {(row.name, row.lang, _dated(row)) for row in names}
@@ -231,7 +230,7 @@ async def merge_places(
         target.updated_at = utc_now()
         await db.flush()
 
-        after = await load_places(db, workspace_id, today_utc())
+        after = await load_places(db, workspace_id, clock.today())
         if any(pid in after.places.ancestors(pid) for pid in after.rows):
             raise errors.place_cycle("into")
         result = PlaceMergedOut.model_validate(

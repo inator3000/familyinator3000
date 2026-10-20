@@ -11,12 +11,13 @@ from __future__ import annotations
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application import clock
 from app.application.archive import store
 from app.application.archive.citations import CitedTargets, load_cited
 from app.application.archive.places import PlaceIndex, load_places
@@ -33,10 +34,6 @@ from db.models import Event, Person, PersonName, Portrait
 PARTIAL_SNAPSHOT_LIMIT = 2000
 
 
-def today_utc() -> date:
-    return datetime.now(UTC).date()
-
-
 @dataclass
 class Snapshot:
     rows: store.GraphRows
@@ -46,7 +43,7 @@ class Snapshot:
     today: date
     family_events: dict[UUID, list[Event]] = field(default_factory=dict)
     cited: CitedTargets = field(default_factory=CitedTargets)
-    places: PlaceIndex = field(default_factory=lambda: PlaceIndex({}, {}, {}, today_utc()))
+    places: PlaceIndex = field(default_factory=lambda: PlaceIndex({}, {}, {}, clock.today()))
     portraits: dict[UUID, Portrait] = field(default_factory=dict)
     _cache: dict[UUID, dict] = field(default_factory=dict)
     _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
@@ -306,7 +303,7 @@ async def snapshot(
     if person_ids is not None:
         targets = set(person_ids)
         needed = set(targets)
-        partial = Snapshot(rows, {}, {}, {}, today or today_utc())
+        partial = Snapshot(rows, {}, {}, {}, today or clock.today())
         for person_id in targets:
             needed |= partial.relatives_for_living(person_id)
         if len(needed) > PARTIAL_SNAPSHOT_LIMIT:
@@ -336,7 +333,7 @@ async def snapshot(
     for item in participations:
         if item.participant.family_id is not None:
             family_events[item.participant.family_id].append(item.event)
-    today = today or today_utc()
+    today = today or clock.today()
     return Snapshot(
         rows,
         people,

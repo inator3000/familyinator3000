@@ -32,9 +32,9 @@ from uuid import UUID
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application import clock
 from app.application.archive.places import PlaceIndex, load_places, record_day
 from app.application.archive.store import event_date
-from app.application.archive.summaries import today_utc
 from app.application.imports.places import place_type
 from app.application.media import decode
 from app.domain import dates
@@ -233,7 +233,7 @@ async def load(db: AsyncSession, workspace_id: UUID) -> Snapshot:
         missing=await _all(db, MissingMedia, workspace_id, MissingMedia.id),
         kept=kept,
         records=records,
-        places=await load_places(db, workspace_id, today_utc()),
+        places=await load_places(db, workspace_id, clock.today()),
     )
     # Plain objects from here on: the response streams after the session ends.
     db.expunge_all()
