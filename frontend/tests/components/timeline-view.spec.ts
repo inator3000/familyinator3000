@@ -88,7 +88,7 @@ describe('Timeline', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/timeline', component: TimelineView },
-        { path: '/people/:id', component: { template: '<p>person page</p>' } },
+        { path: '/person/:id', component: { template: '<p>person page</p>' } },
         { path: '/places/:id', component: { template: '<p>place page</p>' } },
         { path: '/tree', component: { template: '<p>tree</p>' } },
       ],
@@ -259,7 +259,7 @@ describe('Timeline', () => {
   it('does not reload when the page is left', async () => {
     await visit('/timeline?scope=everyone')
     const before = [sent('/timeline/people').length, sent('/timeline').length]
-    await router.push('/people/P1')
+    await router.push('/person/P1')
     await flushPromises()
     expect([sent('/timeline/people').length, sent('/timeline').length]).toEqual(before)
   })
@@ -271,7 +271,7 @@ describe('Timeline', () => {
     )!
     bar.click()
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/people/${mykola.person.id}`)
+    expect(router.currentRoute.value.path).toBe(`/person/${mykola.person.id}`)
   })
 
   it('lists events by decade with linked people and places, then and now', async () => {
@@ -321,7 +321,7 @@ describe('Timeline', () => {
       p.textContent?.replace(/\s+/g, ' ').trim(),
     )
     expect(people).toEqual(['Mykola Kovalenko', 'godparent Ivan Shevchuk'])
-    expect(first.querySelector('a[href="/people/P-MYKOLA"]')).not.toBeNull()
+    expect(first.querySelector('a[href="/person/P-MYKOLA"]')).not.toBeNull()
     const placeLink = first.querySelector<HTMLAnchorElement>('a[href="/places/PL-VS"]')!
     expect(placeLink.textContent).toBe('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia')
     expect(first.textContent).toContain('now: … Myrhorod raion, Poltava oblast')
@@ -343,11 +343,18 @@ describe('Timeline', () => {
     expect(document.body.querySelector('.tl-chart')).toBeNull()
   })
 
-  it('says when nobody else is in scope', async () => {
+  it('says when nobody else is in scope, with an action back to the focus', async () => {
     answers['/timeline/people'] = () => ({ focus: mykola.person, people: [mykola] })
     await visit('/timeline')
     expect(document.body.textContent).toContain('No ancestors recorded')
     expect(document.body.querySelector('.tl-chart')).toBeNull()
+
+    const open = [...document.body.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Open'),
+    )!
+    open.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/person/${mykola.person.id}`)
   })
 
   it('says when no events match the filters', async () => {

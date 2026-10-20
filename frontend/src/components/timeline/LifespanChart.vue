@@ -174,7 +174,7 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
                 <RouterLink
                   class="tl-row"
                   :class="{ 'is-focus': row.lifespan.person.id === focus?.id }"
-                  :to="`/people/${row.lifespan.person.id}`"
+                  :to="`/person/${row.lifespan.person.id}`"
                   :aria-label="row.label"
                   :data-start="row.shape?.start ?? 'none'"
                   :data-end="row.shape?.end ?? 'none'"
