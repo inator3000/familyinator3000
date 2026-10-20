@@ -413,18 +413,17 @@ class FamilyGraph:
                 at_down -= 1
             steps.append((at_up, at_down))
         # Each step shows a subset of the one before: the first that fits, by bisection.
+        # ``best`` is always the window of ``steps[high]``; the last step stands even
+        # when it does not fit (the focus's own generation is never dropped).
         low, high = 1, len(steps) - 1
         best = self._line_window(focus, *steps[high], mode)
-        best_at = high
         while low < high:
             middle = (low + high) // 2
             candidate = self._line_window(focus, *steps[middle], mode)
             if len(candidate.generation) <= cap:
-                best, best_at, high = candidate, middle, middle
+                best, high = candidate, middle
             else:
                 low = middle + 1
-        if best_at != high:
-            best = self._line_window(focus, *steps[high], mode)
         cut_up, cut_down = steps[high]
         best.up = up if cut_up >= reached_up else cut_up
         best.down = down if cut_down >= reached_down else cut_down

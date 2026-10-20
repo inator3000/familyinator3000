@@ -86,6 +86,13 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
     return loading
   }
 
+  /** Loads the settings again, even when they were loaded: another device may have changed
+   * them, and a tree request that leaves a limit out is answered from what the server keeps. */
+  function refresh(): Promise<void> {
+    if (loadedFor.value === scope.value) loadedFor.value = null
+    return ensure()
+  }
+
   /** Shows the change at once and saves it, one save after another so the server keeps the
    * last one; resolves false when the save failed. */
   function update(patch: Partial<TreeSettings>): Promise<boolean> {
@@ -123,6 +130,7 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
     /** Generations of descendants the tree shows; null is all of them. */
     descendants: computed(() => shown.value.descendants),
     ensure,
+    refresh,
     update,
     settled,
   }

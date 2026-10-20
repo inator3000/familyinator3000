@@ -58,6 +58,12 @@ async def test_generation_limits_default_to_all_and_save_on_their_own(api_databa
     assert (saved["mode"], saved["ancestors"], saved["descendants"]) == ("blood", 2, 0)
     saved = await alice.ok("PATCH", "/api/me/tree-settings", {"ancestors": None})
     assert (saved["ancestors"], saved["descendants"]) == (None, 0)
+    saved = await alice.ok("PATCH", "/api/me/tree-settings", {"ancestors": 5, "descendants": 3})
+    assert (saved["ancestors"], saved["descendants"]) == (5, 3)
+    saved = await alice.ok("PATCH", "/api/me/tree-settings", {"descendants": None})
+    assert (saved["ancestors"], saved["descendants"]) == (5, None)
+    settings = await alice.ok("GET", "/api/me/tree-settings")
+    assert (settings["ancestors"], settings["descendants"]) == (5, None)
     saved = await alice.ok("PATCH", "/api/me/tree-settings", {"ancestors": 8, "descendants": 8})
     assert (saved["ancestors"], saved["descendants"]) == (8, 8)
     settings = await alice.ok("GET", "/api/me/tree-settings")
@@ -194,6 +200,46 @@ async def test_the_ceiling_drops_whole_outer_generations_and_leaves_their_marker
         hidden = set(full.generation) - set(window.generation)
         marked = sum(window.more_up.values()) + sum(window.more_down.values())
         assert hidden and marked, mode
+
+
+def two_way_line(up: int, down: int) -> tuple[FamilyGraph, UUID]:
+    """A single line, ``up`` generations above the focus and ``down`` below, every
+    parent married; the graph and the focus."""
+
+    line = [uuid4() for _ in range(up + down + 1)]
+    families = [
+        FamilyNode(
+            id=uuid4(),
+            partner1_id=line[n],
+            partner2_id=uuid4(),
+            children=(ChildLink(line[n + 1], 0),),
+            order=n,
+        )
+        for n in range(up + down)
+    ]
+    return FamilyGraph(families), line[up]
+
+
+async def test_the_ceiling_cuts_the_farther_side_first_and_ancestors_on_a_tie():
+    # Five up, three down: two people a generation, one in the youngest. The ancestors
+    # are farther: they go first until both sides reach as far, then ancestors again on
+    # the tie.
+    graph, focus = two_way_line(5, 3)
+    assert len(graph.window(focus, None, None, "direct", cap=10**6).generation) == 17
+    cuts = {cap: graph.window(focus, None, None, "direct", cap=cap) for cap in (16, 14, 12, 10)}
+    assert {cap: (w.up, w.down) for cap, w in cuts.items()} == {
+        16: (4, None),  # one ancestor generation gone; the descendants' side untouched
+        14: (3, None),  # both sides now reach 3: the tie is next
+        12: (2, None),  # the tie went to the ancestors
+        10: (2, 2),  # then the descendants, the farther side again
+    }
+    for cap, window in cuts.items():
+        levels = set(window.generation.values())
+        assert min(levels) == -window.up, cap
+        assert max(levels) == (3 if window.down is None else window.down), cap
+    # A side the cut left whole keeps the bound asked for.
+    asked = graph.window(focus, 5, 8, "direct", cap=16)
+    assert (asked.up, asked.down) == (4, 8)
 
 
 async def test_explicit_bounds_inside_the_ceiling_are_not_cut():

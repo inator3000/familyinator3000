@@ -35,6 +35,10 @@ let total: number | null
 let slowMode: string | null
 /** What the tree answers beyond the fixture: the window it reached, "+N" markers. */
 let answer: Record<string, unknown>
+/** A save of these fields answers late (after a later request, unless the app waits). */
+let slowFields: string[]
+/** What the server saw, in order: the saves as they landed and the tree requests. */
+let served: string[]
 
 function requests(path: string, method = 'GET'): { url: URL; body: unknown }[] {
   return mocks.fetcher.mock.calls
@@ -64,8 +68,10 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
       if (saveFails) return Response.json({ detail: 'down' }, { status: 503 })
       const patch = JSON.parse(String(init?.body))
       // A slow save: the server applies it after a later one unless the app waits.
-      if (patch.mode === slowMode) await new Promise((done) => setTimeout(done, 30))
+      if (patch.mode === slowMode || Object.keys(patch).some((key) => slowFields.includes(key)))
+        await new Promise((done) => setTimeout(done, 30))
       stored = { ...stored, ...patch }
+      served.push(`saved ${JSON.stringify(patch)}`)
       return Response.json(stored)
     }
     if (settingsFail) return Response.json({ detail: 'down' }, { status: 503 })
@@ -75,6 +81,9 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
     const mode = url.searchParams.get('mode') ?? stored.mode
     const bound = (key: string, saved: number | null) =>
       url.searchParams.has(key) ? Number(url.searchParams.get(key)) : saved
+    served.push(
+      `tree up=${bound('up', stored.ancestors)} down=${bound('down', stored.descendants)}`,
+    )
     return Response.json({
       ...mykola,
       mode,
@@ -111,6 +120,8 @@ describe('the tree view settings', () => {
       descendants: null,
     }
     answer = {}
+    slowFields = []
+    served = []
     saveFails = false
     settingsFail = false
     total = null
@@ -218,13 +229,30 @@ describe('the tree view settings', () => {
     expect(patches()).toEqual([{ ancestors: 4 }])
     expect(treeWindows().at(-1)).toEqual(['4', '0'])
 
+    // All generations leaves the bound out, so the server answers from the saved settings:
+    // the tree is asked for only after that save has landed, however slow it is.
+    slowFields = ['descendants']
+    served = []
     limitField('descendants').vm.$emit('update:value', 'all')
+    await new Promise((done) => setTimeout(done, 80))
     await flushPromises()
     expect(patches().at(-1)).toEqual({ descendants: null })
-    expect(stored.descendants).toBeNull()
     expect(limitField('descendants').props('value')).toBe('all')
-    // All generations: the bound is left out, after the save it depends on has landed.
     expect(treeWindows().at(-1)).toEqual(['4', null])
+    expect(served).toEqual(['saved {"descendants":null}', 'tree up=4 down=null'])
+  })
+
+  it('reads the saved view afresh each time the tree opens', async () => {
+    await open()
+    expect(treeWindows()).toEqual([[null, null]])
+    wrapper!.unmount()
+    wrapper = null
+    // Another device saved a limit in the meantime; the same tab opens the tree again.
+    stored = { ...stored, ancestors: 2 }
+    await open()
+    expect(treeWindows().at(-1)).toEqual(['2', null])
+    await openView()
+    expect(limitField('ancestors').props('value')).toBe(2)
   })
 
   it('"+N" at the edge of a limited window saves one generation more', async () => {
@@ -246,6 +274,7 @@ describe('the tree view settings', () => {
       [3, 2],
     ] as const) {
       mocks.fetcher.mockClear()
+      setActivePinia(createPinia())
       stored = { ...stored, ancestors }
       answer = { up: reached, more_up: [{ person_id: idOf('Hryhorii'), hidden: 2 }] }
       await open()

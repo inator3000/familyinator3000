@@ -128,6 +128,8 @@ watch([focusParam, () => settings.mode, () => settings.ancestors, () => settings
 onMounted(() => {
   // The generations moved into the view settings: an old link's up / down are dropped.
   if ('up' in route.query || 'down' in route.query) go({})
+  // What the controls show is what the server answers from: read the settings afresh.
+  void settings.refresh()
   void load()
 })
 
