@@ -44,7 +44,7 @@ withDefaults(defineProps<{ compact?: boolean; lines?: boolean }>(), {
 }
 .fam-legend__line {
   fill: none;
-  stroke: color-mix(in srgb, var(--color-brand) 65%, transparent);
+  stroke: var(--color-border-strong);
   stroke-width: 2;
 }
 .fam-legend--compact {

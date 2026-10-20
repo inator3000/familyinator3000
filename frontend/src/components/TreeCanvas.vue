@@ -464,7 +464,13 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           stroke-dasharray="0 4"
           stroke-linecap="round"
         />
-        <path class="fam-tree__wire--quiet" :d="wires.quietDashed" stroke-dasharray="4 3" />
+        <!-- Dash and dot: an ended marriage or a child drawn elsewhere, not by blood. -->
+        <path
+          class="fam-tree__wire--quiet"
+          :d="wires.quietDashed"
+          stroke-dasharray="4 5 0 5"
+          stroke-linecap="round"
+        />
       </svg>
 
       <span
@@ -604,7 +610,6 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 <style scoped>
 .fam-tree {
   --fam-wire: var(--color-border-strong);
-  --fam-wire-quiet: color-mix(in srgb, var(--color-brand) 65%, transparent);
   position: relative;
   overflow: hidden;
   width: 100%;
@@ -643,9 +648,8 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   stroke: var(--fam-wire);
   stroke-width: 1.5;
 }
-/* Dots in a quieter hue: not the dashes of an ended marriage or a child drawn elsewhere. */
+/* Non-blood lines: the same neutral wire, told apart by their dots alone (no accent hue). */
 .fam-tree__wire--quiet {
-  stroke: var(--fam-wire-quiet);
   stroke-width: 2;
 }
 
