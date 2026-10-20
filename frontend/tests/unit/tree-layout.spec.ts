@@ -497,25 +497,30 @@ describe('tree layout', () => {
     }
   })
 
-  it("never presses a couple aside over another family in its children's row (fuzz window 108)", () => {
-    // The couple of f-017 is pushed left by the couples beside it; its line must stop at the
-    // card next to its child's run (the focus's partner's reference), not run over it.
-    const { tree } = fuzzWindow(108)
-    const layout = layoutTree(tree, DESKTOP_LAYOUT)
-    const c = layout.connectors.find((item) => item.familyId === 'f-017')!
-    const kids = c.drops.map((d) => layout.nodes.find((n) => n.key === d.key)!)
-    const row = layout.nodes.filter((n) => n.row === kids[0]!.row).sort((a, b) => a.x - b.x)
-    // The run with the partners and gaps of a couple beside it, and the nearest card past it.
-    let [from, to] = [Math.min(...kids.map((n) => n.x)), Math.max(...kids.map((n) => n.x + n.w))]
-    for (const n of row) if (n.x >= to && n.x - to <= DESKTOP_LAYOUT.gapX + 0.5) to = n.x + n.w
-    for (const n of [...row].reverse()) {
-      if (n.x + n.w <= from && from - (n.x + n.w) <= DESKTOP_LAYOUT.gapX + 0.5) from = n.x
+  it("never presses a couple aside over another family in its children's row (fuzz windows 108, 1130)", () => {
+    // Pressed left (108: f-017 beside the focus's partner's reference) or right (1130: f-001),
+    // a couple's line stops at the card next to its child's run instead of running over it.
+    for (const [seed, familyId] of [
+      [108, 'f-017'],
+      [1130, 'f-001'],
+    ] as const) {
+      const { tree } = fuzzWindow(seed)
+      const layout = layoutTree(tree, DESKTOP_LAYOUT)
+      const c = layout.connectors.find((item) => item.familyId === familyId)!
+      const kids = c.drops.map((d) => layout.nodes.find((n) => n.key === d.key)!)
+      const row = layout.nodes.filter((n) => n.row === kids[0]!.row).sort((a, b) => a.x - b.x)
+      // The run with the partners and gaps of a couple beside it, and the nearest cards past it.
+      let [from, to] = [Math.min(...kids.map((n) => n.x)), Math.max(...kids.map((n) => n.x + n.w))]
+      for (const n of row) if (n.x >= to && n.x - to <= DESKTOP_LAYOUT.gapX + 0.5) to = n.x + n.w
+      for (const n of [...row].reverse()) {
+        if (n.x + n.w <= from && from - (n.x + n.w) <= DESKTOP_LAYOUT.gapX + 0.5) from = n.x
+      }
+      const before = row.filter((n) => n.x + n.w <= from).map((n) => n.x + n.w)
+      const after = row.filter((n) => n.x >= to).map((n) => n.x)
+      const stem = c.stem!.x1
+      if (before.length) expect(stem, `${seed}`).toBeGreaterThanOrEqual(Math.max(...before))
+      if (after.length) expect(stem, `${seed}`).toBeLessThanOrEqual(Math.min(...after))
     }
-    const before = row.filter((n) => n.x + n.w <= from)
-    const after = row.filter((n) => n.x >= to)
-    expect(before.length).toBeGreaterThan(0)
-    expect(c.stem!.x1).toBeGreaterThanOrEqual(Math.max(...before.map((n) => n.x + n.w)))
-    if (after.length) expect(c.stem!.x1).toBeLessThanOrEqual(Math.min(...after.map((n) => n.x)))
   })
 
   it('lays out 300 people in under 50 ms', () => {
