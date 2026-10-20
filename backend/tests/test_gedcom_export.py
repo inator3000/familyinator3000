@@ -224,14 +224,18 @@ def test_the_7_0_checker_finds_what_breaks_the_rules(rows, message):
 
 
 @pytest.mark.asyncio
-async def test_one_export_is_written_at_a_time(owner, api_database, stores):
+async def test_one_export_is_built_at_a_time_and_a_client_that_leaves_holds_nothing(
+    owner, api_database, stores
+):
+    import anyio
+
     from app.application.exports import files
+    from app.main import app
     from tests.app_http import app_request_raw
 
     await imported(owner, api_database, stores, ftb_bytes())
-    # An export streaming: another is refused.
-    for _ in range(files.MAX_EXPORTS):
-        assert files._SLOTS.acquire(blocking=False)
+    # An export being built: another is refused.
+    assert files._SLOTS.acquire(blocking=False)
     try:
         status, _headers, body = await app_request_raw(
             "GET",
@@ -242,15 +246,100 @@ async def test_one_export_is_written_at_a_time(owner, api_database, stores):
         assert status == 409, body[:200]
         assert b"export.busy" in body
     finally:
-        for _ in range(files.MAX_EXPORTS):
-            files._SLOTS.release()
-    # A stream the client left half-read gives its slot back when it is closed.
-    assert files._SLOTS.acquire(blocking=False)
-    stream = files._holding(iter([b"0 HEAD\n", b"0 TRLR\n"]))
-    assert next(stream) == b"0 HEAD\n"
-    stream.close()
-    held = [files._SLOTS.acquire(blocking=False) for _ in range(files.MAX_EXPORTS)]
-    assert held == [True] * files.MAX_EXPORTS
-    for _ in held:
         files._SLOTS.release()
+
+    # A client gone before the first byte (the disconnect is already waiting).
+    messages: list[dict] = []
+    asked = False
+
+    async def receive() -> dict:
+        nonlocal asked
+        if asked:
+            return {"type": "http.disconnect"}
+        asked = True
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def send(message: dict) -> None:
+        messages.append(message)
+
+    scope = {
+        "type": "http", "asgi": {"version": "3.0", "spec_version": "2.3"}, "http_version": "1.1",
+        "method": "GET", "scheme": "https", "path": "/api/export/gedcom",
+        "raw_path": b"/api/export/gedcom", "query_string": b"version=5.5.1", "root_path": "",
+        "headers": [(b"authorization", f"Bearer {owner.token}".encode()),
+                    (b"host", b"app.example.test")],
+        "client": (owner.host, 1234), "server": ("app.example.test", 443),
+    }  # fmt: skip
+    with anyio.fail_after(10):
+        await app(scope, receive, send)
+    assert messages[0]["status"] == 200
+    # Nothing it held stays held: the next export is written.
     assert (await export(owner)).startswith(b"0 HEAD")
+
+
+@pytest.mark.asyncio
+async def test_a_date_phrase_never_breaks_the_5_5_1_file(owner, api_database, stores):
+    await imported(owner, api_database, stores, ftb_bytes())
+    people = (await owner.ok("GET", "/api/people"))["items"]
+    phrase = "spring\n0 @I999@ INDI\n1 NAME Injected /Person/"
+    await owner.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "residence",
+            "date": {"phrase": phrase},
+            "participants": [{"person_id": people[0]["id"]}],
+        },
+    )
+    for version, expected in (("5.5.1", " ".join(phrase.split())), ("7.0", phrase)):
+        data = await export(owner, version)
+        assert b"\n0 @I999@" not in data
+        other = await member(api_database, f"phrase-{version}".replace(".", ""))
+        done = await imported(other, api_database, stores, data, "export.ged")
+        assert done["result"]["people"] == len(people), done["result"]
+        found, _text = await describe(api_database, await workspace_of(other), version)
+        phrases = [
+            event[0][2]
+            for person in found["people"].values()
+            for event in person["events"]
+            if event[0][0] == "residence"
+        ]
+        assert phrases == [f"({expected})"]
+
+
+@pytest.mark.asyncio
+async def test_an_attached_missing_file_keeps_what_its_record_said(owner, api_database, stores):
+    from tests.app_http import app_request_raw
+
+    rows = (
+        "0 HEAD", "1 GEDC", "2 VERS 7.0",
+        "0 @I1@ INDI", "1 NAME Scanned /Once/", "1 OBJE @O1@",
+        "0 @O1@ OBJE", "1 FILE scans/page.jpg", "2 FORM image/jpeg", "2 TITL Page 7",
+        "1 _KIND scan", "1 _DATE 1921", "1 _PLAC Poltava, Ukraine",
+        "0 TRLR",
+    )  # fmt: skip
+    text = "".join(f"{row}\n" for row in rows)
+    await imported(owner, api_database, stores, text.encode())
+    boundary = "xBOUNDARYx"
+    body = (
+        (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="page.jpg"\r\n'
+            "Content-Type: image/jpeg\r\n\r\n"
+        ).encode()
+        + photo(300, 400)
+        + f"\r\n--{boundary}--\r\n".encode()
+    )
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/missing-media/files",
+        body=body,
+        content_type=f"multipart/form-data; boundary={boundary}",
+        headers={"authorization": f"Bearer {owner.token}"},
+        client_host=owner.host,
+    )
+    assert status == 200 and b'"attached":1' in raw, raw
+    exported = (await export(owner)).decode("utf-8")
+    record = exported.split("0 @O1@ OBJE\n", 1)[1].split("\n0 ", 1)[0]
+    assert "1 _KIND scan" in record
+    assert "1 _DATE 1921" in record
+    assert "1 _PLAC Poltava, Ukraine" in record

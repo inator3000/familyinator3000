@@ -2,21 +2,28 @@
 with the media files (GEDZIP ``.gdz`` for 7.0, a ``.zip`` like Family Tree
 Builder's for 5.5.1).
 
-The archive is read in one go before anything is sent; the file is then
-written as it is sent, never held whole: GEDCOM text in pieces of about a
-mebibyte, each media file read from the file store when its turn comes.
-The ZIP is written as a stream (data descriptors, no seeking).
+Two steps. Building reads the archive and writes the GEDCOM text to a
+temporary file: it holds the whole archive in memory for a few seconds, so
+a process builds one export at a time (another gets 409 ``export.busy``),
+and the archive is let go before anything is sent. Sending reads that file
+in pieces and, for a ZIP, each media file from the store when its turn
+comes (the ZIP written as a stream, data descriptors, no seeking): a slow
+or vanished client holds a file handle, not the archive or the slot.
 """
 
 from __future__ import annotations
 
 import io
+import tempfile
 import threading
 import zipfile
 from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from typing import IO
+from uuid import UUID
 
+import anyio
 from inator_backend_kit.context import OperationContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,11 +38,10 @@ GEDCOM_MEMBER = "gedcom.ged"
 _PIECE = 1024 * 1024
 # Formats that are compressed already: stored in the ZIP as they are.
 _STORED = ("image/", "application/pdf")
-# Each export holds its archive in memory while it streams: a process
-# writes one at a time and answers 409 to another (a 20 000-person archive
-# takes about 600 MiB while it streams).
-MAX_EXPORTS = 1
-_SLOTS = threading.BoundedSemaphore(MAX_EXPORTS)
+# Building holds the archive in memory (a 20 000-person one takes about
+# 600 MiB): one build per process at a time.
+MAX_BUILDS = 1
+_SLOTS = threading.BoundedSemaphore(MAX_BUILDS)
 
 
 @dataclass
@@ -43,6 +49,16 @@ class ExportFile:
     file_name: str
     media_type: str
     chunks: Iterator[bytes]
+
+
+@dataclass(frozen=True)
+class _File:
+    """What the ZIP needs of one media item once the archive is let go."""
+
+    media_id: UUID
+    path: str
+    created_at: datetime | None
+    content_type: str
 
 
 class _Sink(io.RawIOBase):
@@ -66,34 +82,50 @@ class _Sink(io.RawIOBase):
         return out
 
 
-def _text(exporter: Exporter) -> Iterator[bytes]:
-    pending: list[str] = []
-    size = 0
-    for line in exporter.text_lines():
-        pending.append(line)
-        size += len(line) + 1
-        if size >= _PIECE:
-            yield ("\n".join(pending) + "\n").encode("utf-8")
-            pending, size = [], 0
-    if pending:
-        yield ("\n".join(pending) + "\n").encode("utf-8")
+def _write_text(exporter: Exporter) -> IO[bytes]:
+    """The GEDCOM text in a temporary file, at its start."""
+
+    handle = tempfile.TemporaryFile()  # noqa: SIM115 - the stream closes it
+    try:
+        pending: list[str] = []
+        size = 0
+        for line in exporter.text_lines():
+            pending.append(line)
+            size += len(line) + 1
+            if size >= _PIECE:
+                handle.write(("\n".join(pending) + "\n").encode("utf-8"))
+                pending, size = [], 0
+        if pending:
+            handle.write(("\n".join(pending) + "\n").encode("utf-8"))
+        handle.seek(0)
+    except BaseException:
+        handle.close()
+        raise
+    return handle
 
 
-def _zip(exporter: Exporter, store: FileStore) -> Iterator[bytes]:
-    snapshot = exporter.snapshot
+def _text(handle: IO[bytes]) -> Iterator[bytes]:
+    with handle:
+        while piece := handle.read(_PIECE):
+            yield piece
+
+
+def _zip(
+    handle: IO[bytes], workspace_id: UUID, files: list[_File], store: FileStore
+) -> Iterator[bytes]:
     sink = _Sink()
-    with zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED) as archive:
-        with archive.open(GEDCOM_MEMBER, "w") as handle:
-            for piece in _text(exporter):
-                handle.write(piece)
+    with handle, zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED) as archive:
+        with archive.open(GEDCOM_MEMBER, "w") as member:
+            while piece := handle.read(_PIECE):
+                member.write(piece)
                 if sink.size >= _PIECE:
                     yield sink.drain()
-        for media in snapshot.media:
-            data = store.read(snapshot.workspace_id, media.id, Variant.ORIGINAL)
+        for item in files:
+            data = store.read(workspace_id, item.media_id, Variant.ORIGINAL)
             if data is None:
                 continue
-            info = zipfile.ZipInfo(exporter.media_paths[media.id], _zip_time(media.created_at))
-            stored = media.content_type.startswith(_STORED)
+            info = zipfile.ZipInfo(item.path, _zip_time(item.created_at))
+            stored = item.content_type.startswith(_STORED)
             info.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
             del data
@@ -117,12 +149,22 @@ def exporter_for(snapshot, version: str, with_media: bool, now: datetime) -> Exp
     return Exporter(snapshot, version, with_media=with_media, now=now, media_paths=paths)
 
 
-def _holding(chunks: Iterator[bytes]) -> Iterator[bytes]:
-    """The chunks, with this export's slot given back when they end, fail
-    or the client goes away (the stream is closed then)."""
+async def _build(
+    version: str, with_media: bool, workspace_id: UUID, db: AsyncSession, stamp: datetime
+) -> tuple[IO[bytes], list[_File]]:
+    """Read the archive, write its text; the file and the media to add."""
 
+    if not _SLOTS.acquire(blocking=False):
+        raise errors.export_busy()
     try:
-        yield from chunks
+        snapshot = await load(db, workspace_id)
+        exporter = exporter_for(snapshot, version, with_media, stamp)
+        handle = await anyio.to_thread.run_sync(_write_text, exporter)
+        files = [
+            _File(media.id, exporter.media_paths[media.id], media.created_at, media.content_type)
+            for media in snapshot.media
+        ] if with_media else []  # fmt: skip
+        return handle, files
     finally:
         _SLOTS.release()
 
@@ -134,24 +176,15 @@ async def export_gedcom(
     db: AsyncSession,
     store: FileStore,
 ) -> ExportFile:
-    if not _SLOTS.acquire(blocking=False):
-        raise errors.export_busy()
-    try:
-        snapshot = await load(db, workspace.workspace_id)
-        stamp = datetime.now(UTC)
-        exporter = exporter_for(snapshot, version, with_media, stamp)
-    except BaseException:
-        _SLOTS.release()
-        raise
+    stamp = datetime.now(UTC)
+    handle, files = await _build(version, with_media, workspace.workspace_id, db, stamp)
     day = stamp.strftime("%Y-%m-%d")
     if not with_media:
-        name, media_type, chunks = f"familyinator-{day}.ged", GEDCOM_TYPE, _text(exporter)
-    elif version == "7.0":
-        name, media_type, chunks = f"familyinator-{day}.gdz", GEDZIP_TYPE, _zip(exporter, store)
-    else:
-        name, media_type = f"familyinator-{day}-gedcom-5.5.1.zip", ZIP_TYPE
-        chunks = _zip(exporter, store)
-    return ExportFile(name, media_type, _holding(chunks))
+        return ExportFile(f"familyinator-{day}.ged", GEDCOM_TYPE, _text(handle))
+    chunks = _zip(handle, workspace.workspace_id, files, store)
+    if version == "7.0":
+        return ExportFile(f"familyinator-{day}.gdz", GEDZIP_TYPE, chunks)
+    return ExportFile(f"familyinator-{day}-gedcom-5.5.1.zip", ZIP_TYPE, chunks)
 
 
 __all__ = [

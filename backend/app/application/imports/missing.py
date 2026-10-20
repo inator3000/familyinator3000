@@ -27,12 +27,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.archive import store
 from app.application.imports import package as packages
+from app.application.imports.places import Resolver
 from app.application.imports.preview import ACTIVE, is_active
 from app.application.imports.writer import date_columns
 from app.application.media import decode, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
 from app.domain import dates
 from app.domain.gedcom.lines import GedcomError
+from app.domain.gedcom.mapping import PlaceRef
 from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import (
@@ -106,6 +108,13 @@ async def _refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
         raise errors.import_in_progress()
 
 
+def _place(text: str | None) -> PlaceRef | None:
+    """The place its record gave it (as the GEDCOM jurisdiction text)."""
+
+    parts = [part.strip() for part in (text or "").split(",") if part.strip()]
+    return PlaceRef(text=text, parts=parts[:16]) if parts and text else None
+
+
 def _date(text: str | None) -> dates.GenealogicalDate | None:
     """The date the missing file's record gave it (as GEDCOM text)."""
 
@@ -117,11 +126,14 @@ def _date(text: str | None) -> dates.GenealogicalDate | None:
         return None
 
 
-def _prepare(data: bytes, scan: bool) -> tuple[decode.Stored, str]:
-    kind = "scan" if scan else "photo"
+def _prepare(data: bytes, kind: str) -> tuple[decode.Stored, str]:
+    """The decoded file as ``kind`` (photo, scan, document), else as a document."""
+
     try:
         return decode.classify(data, kind), kind
     except ApplicationError:
+        if kind == "document":
+            raise
         return decode.classify(data, "document"), "document"
 
 
@@ -140,9 +152,12 @@ async def _attach(
     refused: list[str] = []
     for entries, name, data in pairs:
         scan = all(link.get("target") == "source" for entry in entries for link in entry.links)
-        scan = scan or (entries[0].data or {}).get("kind") == "scan"
+        # The kind its record gave it (``_KIND``), else by where it is shown.
+        kept_kind = (entries[0].data or {}).get("kind")
+        kind = kept_kind if kept_kind in ("photo", "scan", "document") else None
+        kind = kind or ("scan" if scan else "photo")
         try:
-            stored, kind = await anyio.to_thread.run_sync(_prepare, data, scan)
+            stored, kind = await anyio.to_thread.run_sync(_prepare, data, kind)
         except ApplicationError:
             refused.append(name)
             continue
@@ -170,6 +185,7 @@ async def _attach(
             if await reads.count_media(db, workspace_id) + len(prepared) > limits.media_max:
                 raise errors.media_limit(limits.media_max)
             attached = 0
+            resolver = await Resolver.load(db, workspace_id, workspace.actor_id)
             for media_id, entries, name, data, stored, kind in prepared:
                 ids = [entry.id for entry in entries]
                 still = set(
@@ -190,6 +206,7 @@ async def _attach(
                 first = alive[0]
                 title = first.title or posixpath.splitext(file_key(name))[0] or kind
                 facts = first.data or {}
+                place_id = await resolver.resolve(db, _place(facts.get("place")))
                 db.add(
                     Media(
                         id=media_id,
@@ -205,6 +222,7 @@ async def _attach(
                         created_by_id=workspace.actor_id,
                         updated_by_id=workspace.actor_id,
                         description=facts.get("note"),
+                        place_id=place_id,
                         **date_columns(_date(facts.get("date"))),
                     )
                 )

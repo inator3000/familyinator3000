@@ -24,7 +24,7 @@ import posixpath
 import re
 from collections import defaultdict
 from collections.abc import Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from urllib.parse import quote
 from uuid import UUID
@@ -139,6 +139,7 @@ _V7_TAG = re.compile(r"^_?[A-Z0-9_]+$")
 _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:(?!\\)")
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
 NO_PART = UUID(int=0)
+_CALENDAR_ESCAPE = re.compile(r"(@#D[A-Z ]+@)")
 _URL_SAFE = "/%?#[]@!$&'()*+,;=:~"
 
 
@@ -487,7 +488,7 @@ class Exporter:
             if phrase:
                 found.add("PHRASE", phrase)
             return found
-        found = line.add(tag, dates.gedcom(value), verbatim=True)
+        found = line.add(tag, _date_551(value), verbatim=True)
         if value.phrase and value.start is not None and value.qualifier != "exact":
             found.add("PHRASE", value.phrase)
         return found
@@ -1190,6 +1191,20 @@ class Exporter:
     def text_lines(self) -> Iterator[str]:
         for record in self.records():
             yield from lines([record], v7=self.v7)
+
+
+def _date_551(value: dates.GenealogicalDate) -> str:
+    """The 5.5.1 DATE payload. It is written as it is (its ``@#DJULIAN@``
+    must stay single), so the user's phrase inside it is made safe here: on
+    one line (a line break would start a line of its own) and with every
+    other ``@`` doubled."""
+
+    if value.phrase and value.phrase != " ".join(value.phrase.split()):
+        value = replace(value, phrase=" ".join(value.phrase.split()))
+    parts = _CALENDAR_ESCAPE.split(dates.gedcom(value))
+    return "".join(
+        part if _CALENDAR_ESCAPE.fullmatch(part) else part.replace("@", "@@") for part in parts
+    )
 
 
 def _parses(value) -> bool:
