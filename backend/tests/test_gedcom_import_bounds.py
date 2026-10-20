@@ -413,3 +413,39 @@ async def test_missing_files_wait_while_an_import_runs(owner, api_database, stor
     )
     assert status == 409, raw
     assert b"import.in_progress" in raw
+
+
+@pytest.mark.asyncio
+async def test_a_job_whose_attempts_ran_out_does_not_block_missing_files(
+    owner, api_database, stores
+):
+    from uuid import UUID
+
+    from sqlalchemy import update
+
+    from db.models import GedcomImport
+    from tests.app_http import app_request_raw
+
+    await imported(owner, api_database, stores, ftb_bytes())
+    status, job = await upload(owner, lines("0 @I1@ INDI", "1 NAME Stuck /Job/").encode())
+    assert status == 201, job
+    await owner.ok("POST", f"/api/imports/{job['id']}/start")
+    # What the lease queue leaves after the last failed attempt.
+    async with api_database.session_factory() as db:
+        await db.execute(
+            update(GedcomImport)
+            .where(GedcomImport.id == UUID(job["id"]))
+            .values(status="running", available_at=None, attempt_count=3)
+        )
+        await db.commit()
+    assert (await owner.ok("GET", f"/api/imports/{job['id']}"))["status"] == "failed"
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/missing-media/zip",
+        body=zipped({"Pictures/Родина/mykola.jpg": photo(300, 300)}),
+        content_type="application/zip",
+        headers={"authorization": f"Bearer {owner.token}"},
+        client_host=owner.host,
+    )
+    assert status == 200, raw
+    assert b'"attached":1' in raw

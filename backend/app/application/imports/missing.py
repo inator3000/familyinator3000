@@ -27,6 +27,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.archive import store
 from app.application.imports import package as packages
+from app.application.imports.preview import ACTIVE, is_active
 from app.application.imports.writer import date_columns
 from app.application.media import decode, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
@@ -90,15 +91,17 @@ async def list_missing(workspace: OperationContext, db: AsyncSession) -> dict:
 
 
 async def _refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
-    running = await db.scalar(
-        select(func.count())
-        .select_from(GedcomImport)
-        .where(
-            GedcomImport.workspace_id == workspace_id,
-            GedcomImport.status.in_(("queued", "running")),
+    """409 while an import or undo of the archive is active, by the same rule
+    as everywhere else (a job whose attempts ran out is not)."""
+
+    jobs = (
+        await db.execute(
+            select(GedcomImport).where(
+                GedcomImport.workspace_id == workspace_id, GedcomImport.status.in_(ACTIVE)
+            )
         )
-    )
-    if running:
+    ).scalars()
+    if any(is_active(job) for job in jobs):
         raise errors.import_in_progress()
 
 
