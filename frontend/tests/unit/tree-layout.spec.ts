@@ -500,9 +500,9 @@ describe('tree layout', () => {
   it("never presses a couple aside over another family in its children's row (fuzz windows 108, 1130)", () => {
     // Pressed left (108: f-017 beside the focus's partner's reference) or right (1130: f-001),
     // a couple's line stops at the card next to its child's run instead of running over it.
-    for (const [seed, familyId] of [
-      [108, 'f-017'],
-      [1130, 'f-001'],
+    for (const [seed, familyId, pressed] of [
+      [108, 'f-017', 'left'],
+      [1130, 'f-001', 'right'],
     ] as const) {
       const { tree } = fuzzWindow(seed)
       const layout = layoutTree(tree, DESKTOP_LAYOUT)
@@ -518,6 +518,8 @@ describe('tree layout', () => {
       const before = row.filter((n) => n.x + n.w <= from).map((n) => n.x + n.w)
       const after = row.filter((n) => n.x >= to).map((n) => n.x)
       const stem = c.stem!.x1
+      // The side it is pressed toward has a card to stop at.
+      expect((pressed === 'left' ? before : after).length, `${seed}`).toBeGreaterThan(0)
       if (before.length) expect(stem, `${seed}`).toBeGreaterThanOrEqual(Math.max(...before))
       if (after.length) expect(stem, `${seed}`).toBeLessThanOrEqual(Math.min(...after))
     }
