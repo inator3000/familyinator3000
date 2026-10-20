@@ -193,6 +193,16 @@ describe('Timeline', () => {
     expect(document.body.querySelectorAll('.tl-event')).toHaveLength(0)
   })
 
+  it("never shows the previous scope's events when the next scope's fail", async () => {
+    await visit('/timeline?person=P-PETRO')
+    expect(document.body.querySelectorAll('.tl-event')).toHaveLength(1)
+
+    answers['/timeline'] = () => Response.json({ detail: 'down' }, { status: 503 })
+    await router.push('/timeline?person=P-PETRO&scope=descendants')
+    await flushPromises()
+    expect(document.body.querySelectorAll('.tl-event')).toHaveLength(0)
+  })
+
   it('keeps the events on screen while a narrower filter loads', async () => {
     await visit('/timeline')
     const slow = deferred<Response>()
