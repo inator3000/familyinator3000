@@ -117,9 +117,10 @@ const { pending: uploading, run: send } = useAsyncAction(async (file: File) => {
 })
 watch(picked, (files) => {
   if (files.length && !uploading.value) void send(files[0]!)
-  // The file was removed from the dropzone: stop sending it.
-  else if (!files.length) controller?.abort()
 })
+function cancelUpload() {
+  controller?.abort()
+}
 onBeforeUnmount(() => controller?.abort())
 
 // -- review actions ---------------------------------------------------------------------
@@ -239,7 +240,7 @@ watch(missingPicked, (files) => {
           ? 'Parsed and ready to review. Nothing is written until you import.'
           : 'Bring in a family tree from another program: a .ged file, or a ZIP with its photos.'
       "
-    > </PageHeader>
+    />
 
     <LoadingState v-if="loading" label="Loading…" />
     <InlineNotice v-else-if="loadFailure" tone="error">
@@ -360,9 +361,12 @@ watch(missingPicked, (files) => {
             :height="6"
             :aria-label="`Uploaded ${Math.round(progress * 100)}%`"
           />
-          <span class="fam-row-sub">
-            {{ progress < 1 ? `Uploading… ${Math.round(progress * 100)}%` : 'Reading the file…' }}
-          </span>
+          <div class="import-upload__line">
+            <span class="fam-row-sub">
+              {{ progress < 1 ? `Uploading… ${Math.round(progress * 100)}%` : 'Reading the file…' }}
+            </span>
+            <SoftButton v-if="progress < 1" size="tiny" @click="cancelUpload"> Cancel </SoftButton>
+          </div>
         </div>
         <InlineNotice v-if="uploadFailure" tone="error">{{ uploadFailure }}</InlineNotice>
       </PageCard>
@@ -446,6 +450,12 @@ watch(missingPicked, (files) => {
   flex-direction: column;
   gap: 6px;
   margin-top: 12px;
+}
+.import-upload__line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
 }
 .import-missing__text {
   margin: 4px 0 12px;

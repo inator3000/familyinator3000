@@ -36,6 +36,7 @@ from app.ports.persistence import UnitOfWorkFactory
 from db.models import (
     Event,
     Family,
+    GedcomImport,
     GedcomRecord,
     Media,
     MediaLink,
@@ -88,6 +89,19 @@ async def list_missing(workspace: OperationContext, db: AsyncSession) -> dict:
     }
 
 
+async def _refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
+    running = await db.scalar(
+        select(func.count())
+        .select_from(GedcomImport)
+        .where(
+            GedcomImport.workspace_id == workspace_id,
+            GedcomImport.status.in_(("queued", "running")),
+        )
+    )
+    if running:
+        raise errors.import_in_progress()
+
+
 def _prepare(data: bytes, scan: bool) -> tuple[decode.Stored, str]:
     kind = "scan" if scan else "photo"
     try:
@@ -135,6 +149,8 @@ async def _attach(
         skipped.clear()
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
+            # A running import still writes the entries' links: not now.
+            await _refuse_while_importing(db, workspace_id)
             if await reads.count_media(db, workspace_id) + len(prepared) > limits.media_max:
                 raise errors.media_limit(limits.media_max)
             attached = 0
@@ -302,6 +318,7 @@ async def attach_file(
 ) -> dict:
     """One uploaded file for the missing entries with its name."""
 
+    await _refuse_while_importing(db, workspace.workspace_id)
     key = file_key(name)
     entries = [
         entry for entry in await _entries(db, workspace.workspace_id) if entry.file_key == key
@@ -337,6 +354,7 @@ async def attach_zip(
 ) -> dict:
     """A ZIP searched for every missing entry's path; one file per entry."""
 
+    await _refuse_while_importing(db, workspace.workspace_id)
     entries = await _entries(db, workspace.workspace_id)
     await close_clean_read_transaction(db)
     try:

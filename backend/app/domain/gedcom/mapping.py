@@ -551,7 +551,7 @@ class _Mapper:
                 return None
             cite.inline_title = title
         excerpts = []
-        notes = []
+        notes: list[Node] = []
         for child in node.children:
             if child.tag == "PAGE":
                 cite.page = self.cut(child.value, PAGE, "citation page")
@@ -573,13 +573,11 @@ class _Mapper:
             elif child.tag == "TEXT" and child.value:
                 excerpts.append(child.value)
             elif child.tag in ("NOTE", "SNOTE"):
-                text = self.note_text(child)
-                if text:
-                    notes.append(text)
+                notes.append(child)
             else:
                 self.keep(cite, child, where)
         cite.excerpt = self.cut("\n\n".join(excerpts), NOTE, "citation text") if excerpts else None
-        cite.note = self.cut("\n\n".join(notes), NOTE, "citation note") if notes else None
+        cite.note = self.cut(self.notes(notes), NOTE, "citation note")
         return cite
 
     def citations(self, nodes: list[Node], where: str) -> list[CitationRec]:
@@ -1235,6 +1233,28 @@ def _link_both_ways(people: list[PersonRec], families: list[FamilyRec], report: 
     by_xref = {family.xref: family for family in families}
     children = {family.xref: set(family.children) for family in families}
     sex = {person.xref: person.sex for person in people}
+    by_person = {person.xref: person for person in people}
+    # FTM / Legacy write a child's relations to each partner under FAM.CHIL:
+    # they count unless the child's own FAMC says otherwise.
+    for family in families:
+        for child_xref, lines in ((family.orig.get("chil_ext") or {}).items()):
+            relations = {
+                line["t"]: PEDIGREE.get(str(line.get("v") or "").strip().upper())
+                for line in lines
+                if line.get("t") in ("_FREL", "_MREL")
+            }
+            relations = {tag: value for tag, value in relations.items() if value}
+            person = by_person.get(child_xref)
+            if not relations or person is None:
+                continue
+            link = next((l for l in person.child_of if l.family_xref == family.xref), None)
+            if link is None:
+                link = ChildOf(family_xref=family.xref)
+                person.child_of.append(link)
+            elif any(key in link.orig for key in ("pedi", "_frel", "_mrel")):
+                continue
+            link.relation1 = relations.get("_FREL", link.relation1)
+            link.relation2 = relations.get("_MREL", link.relation2)
     for person in people:
         for link in person.child_of:
             family = by_xref.get(link.family_xref)

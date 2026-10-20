@@ -99,6 +99,7 @@ async def upload_gedcom(
 _ATTACH_ERRORS = application_error_responses(
     APPLICATION_ERROR_CATALOG,
     errors.MEDIA_LIMIT,
+    errors.IMPORT_IN_PROGRESS,
     errors.FILE_MISSING,
     errors.FILE_TOO_LARGE,
     errors.TOO_MANY_FILES,
@@ -168,6 +169,7 @@ async def attach_missing_file(
     responses=application_error_responses(
         APPLICATION_ERROR_CATALOG,
         errors.MEDIA_LIMIT,
+        errors.IMPORT_IN_PROGRESS,
         errors.IMPORT_TOO_LARGE,
         errors.IMPORT_UNREADABLE,
         INSUFFICIENT_STORAGE,

@@ -129,8 +129,8 @@ const items = computed<ReviewItem[]>(() => {
       key: 'living',
       icon: PeopleOutline,
       tone: 'neutral',
-      title: n(p.living.count, 'living person', 'living people'),
-      text: 'No death on record and born within 110 years. The archive decides "living" from the records, as for everyone else.',
+      title: n(p.living.count, 'person possibly living', 'people possibly living'),
+      text: 'Counted from their own dates only: no death on record and no birth over 110 years ago. Once imported, the archive decides "living" from the whole family, as for everyone else.',
       examples: p.living.examples,
     })
   }
@@ -183,7 +183,7 @@ const after = computed(() => {
   const c = preview.value.counts
   // People, families, events and sources are the metrics above.
   return [
-    { label: 'Living', value: String(preview.value.living.count), note: 'people' },
+    { label: 'Possibly living', value: String(preview.value.living.count), note: 'own dates' },
     { label: 'Citations', value: String(c.citations), note: '' },
     { label: 'Repositories', value: String(c.repositories), note: '' },
     { label: 'Places', value: String(preview.value.places.places_to_create), note: 'new' },

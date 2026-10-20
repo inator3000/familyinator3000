@@ -183,10 +183,11 @@ def _check_directory(path: Path, max_entries: int) -> None:
         if found < 0 or len(tail) - found < 22:
             raise GedcomError("bad_zip", "The ZIP file cannot be read")
         entries, directory = struct.unpack("<HI", tail[found + 10 : found + 16])
-        if entries == 0xFFFF or directory == 0xFFFFFFFF:
-            locator = found - 20
-            if locator < 0 or tail[locator : locator + 4] != b"PK\x06\x07":
-                raise GedcomError("bad_zip", "The ZIP file cannot be read")
+        marked = entries == 0xFFFF or directory == 0xFFFFFFFF
+        locator = found - 20
+        # ``zipfile`` takes the zip64 record whenever its locator stands
+        # before the end record, marked or not: so does this check.
+        if locator >= 0 and tail[locator : locator + 4] == b"PK\x06\x07":
             (offset,) = struct.unpack("<Q", tail[locator + 8 : locator + 16])
             if offset > size - 56:
                 raise GedcomError("bad_zip", "The ZIP file cannot be read")
@@ -194,7 +195,10 @@ def _check_directory(path: Path, max_entries: int) -> None:
             record = handle.read(56)
             if len(record) < 56 or record[:4] != b"PK\x06\x06":
                 raise GedcomError("bad_zip", "The ZIP file cannot be read")
-            entries, directory = struct.unpack("<QQ", record[32:48])
+            entries64, directory64 = struct.unpack("<QQ", record[32:48])
+            entries, directory = max(entries, entries64), max(directory, directory64)
+        elif marked:
+            raise GedcomError("bad_zip", "The ZIP file cannot be read")
     if entries > max_entries or directory > max_entries * _DIRECTORY_PER_ENTRY:
         raise GedcomError("zip_too_many_entries", "The ZIP holds more files than allowed")
 

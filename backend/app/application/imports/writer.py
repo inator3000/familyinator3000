@@ -312,6 +312,8 @@ class Writer:
             )
             for kind, record_id, xref, data in rows:
                 data = data or {}
+                # An xref too long for the column waits in ``orig``.
+                xref = xref or (data.get("orig") or {}).get("xref")
                 if kind == "person" and xref:
                     self.ids.people[xref] = record_id
                 elif kind == "family" and xref:

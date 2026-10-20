@@ -11948,7 +11948,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: media.limit_reached */
+            /** @description Application error: import.in_progress, media.limit_reached */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11957,7 +11957,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "media.limit_reached";
+                            code: "import.in_progress" | "media.limit_reached";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -12165,7 +12165,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: media.limit_reached */
+            /** @description Application error: import.in_progress, media.limit_reached */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12174,7 +12174,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "media.limit_reached";
+                            code: "import.in_progress" | "media.limit_reached";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

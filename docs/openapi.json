@@ -30680,6 +30680,7 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "import.in_progress",
                             "media.limit_reached"
                           ],
                           "type": "string"
@@ -30724,7 +30725,7 @@
                 }
               }
             },
-            "description": "Application error: media.limit_reached"
+            "description": "Application error: import.in_progress, media.limit_reached"
           },
           "413": {
             "content": {
@@ -31327,6 +31328,7 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "import.in_progress",
                             "media.limit_reached"
                           ],
                           "type": "string"
@@ -31371,7 +31373,7 @@
                 }
               }
             },
-            "description": "Application error: media.limit_reached"
+            "description": "Application error: import.in_progress, media.limit_reached"
           },
           "413": {
             "content": {

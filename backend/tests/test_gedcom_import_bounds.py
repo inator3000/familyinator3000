@@ -41,7 +41,10 @@ async def test_a_zip_declaring_too_many_entries_is_refused_before_it_is_read(own
 
 
 @pytest.mark.asyncio
-async def test_a_zip64_end_record_is_read_for_its_entry_count(owner, stores):
+@pytest.mark.parametrize("marked", [True, False])
+async def test_a_zip64_end_record_is_read_for_its_entry_count(owner, stores, marked):
+    # zipfile reads a zip64 record whenever its locator stands before the
+    # end record, whether the end record points to it or not.
     data = bytearray(zipped({"family.ged": ftb_bytes()}))
     end = data.rfind(b"PK\x05\x06")
     directory_size, directory_offset = struct.unpack_from("<II", data, end + 12)
@@ -51,7 +54,8 @@ async def test_a_zip64_end_record_is_read_for_its_entry_count(owner, stores):
     )  # fmt: skip
     locator = struct.pack("<4sIQI", b"PK\x06\x07", 0, end, 1)
     tail = bytearray(data[end:])
-    struct.pack_into("<HH", tail, 8, 0xFFFF, 0xFFFF)
+    if marked:
+        struct.pack_into("<HH", tail, 8, 0xFFFF, 0xFFFF)
     data = data[:end] + record + locator + tail
     status, job = await upload(owner, bytes(data), "family.zip")
     assert status == 422, job
@@ -306,3 +310,106 @@ def test_the_sweep_removes_leftover_uploads_and_parts_only(tmp_path):
     assert archives.path(workspace, kept).exists()
     assert archives.path(workspace, fresh).exists()  # too young to be a leftover
     assert not archives.path(workspace, orphan).exists() and not part.exists()
+
+
+@pytest.mark.asyncio
+async def test_a_shared_note_under_citations_is_copied_only_to_the_column_limit(owner, stores):
+    note = "z" * 1_000_000
+    text = lines(
+        "0 @N1@ NOTE " + note,
+        "0 @S1@ SOUR",
+        "1 TITL Register",
+        "0 @I1@ INDI",
+        "1 NAME Cited /Often/",
+        "1 SOUR @S1@",
+        *["2 NOTE @N1@"] * 300,
+    )
+    started = time.monotonic()
+    status, job = await upload(owner, text.encode())
+    assert status == 201, job
+    assert time.monotonic() - started < 20
+    (cut,) = [w for w in job["preview"]["warnings"] if w["code"] == "value_cut"]
+    assert any(example.startswith("citation note") for example in cut["examples"])
+
+
+@pytest.mark.asyncio
+async def test_relations_written_under_the_family_child_line_count(owner, api_database, stores):
+    from sqlalchemy import select
+
+    from db.models import FamilyChild
+
+    text = lines(
+        "0 @I1@ INDI", "1 NAME Father /Ftm/", "1 SEX M",
+        "0 @I2@ INDI", "1 NAME Mother /Ftm/", "1 SEX F",
+        "0 @I3@ INDI", "1 NAME Adopted /Ftm/",
+        "0 @I4@ INDI", "1 NAME Own /Ftm/", "1 FAMC @F1@", "2 _FREL Foster",
+        "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@",
+        "1 CHIL @I3@", "2 _FREL Adopted", "2 _MREL Natural",
+        "1 CHIL @I4@", "2 _FREL Adopted",
+    )  # fmt: skip
+    done = await imported(owner, api_database, stores, text.encode())
+    assert done["status"] == "done", done
+    async with api_database.session_factory() as db:
+        rows = (await db.execute(select(FamilyChild.relation1, FamilyChild.relation2))).all()
+    # FAM.CHIL counts; the child's own FAMC wins where it says something.
+    assert sorted(rows) == [("adopted", "birth"), ("foster", "birth")]
+
+
+@pytest.mark.asyncio
+async def test_a_retried_import_keeps_links_of_records_with_long_xrefs(
+    owner, api_database, stores, monkeypatch
+):
+    from sqlalchemy import select, update
+
+    from db.models import Family, GedcomImport
+
+    husband, wife = "@" + "H" * 70 + "@", "@" + "W" * 70 + "@"
+    text = lines(
+        f"0 {husband} INDI", "1 NAME Long /Husband/",
+        f"0 {wife} INDI", "1 NAME Long /Wife/",
+        "0 @F1@ FAM", f"1 HUSB {husband}", f"1 WIFE {wife}",
+    )  # fmt: skip
+    status, job = await upload(owner, text.encode())
+    assert status == 201, job
+    await owner.ok("POST", f"/api/imports/{job['id']}/start")
+    original = Writer._families
+    failures = []
+
+    async def fail_once(self, chunk):
+        if not failures:
+            failures.append(True)
+            raise RuntimeError("the database went away")
+        await original(self, chunk)
+
+    monkeypatch.setattr(Writer, "_families", fail_once)
+    await run_worker(api_database, stores[1], stores[0])
+    async with api_database.session_factory() as db:
+        await db.execute(update(GedcomImport).values(available_at=GedcomImport.updated_at))
+        await db.commit()
+    await run_worker(api_database, stores[1], stores[0])
+    after = await owner.ok("GET", f"/api/imports/{job['id']}")
+    assert after["status"] == "done", after
+    async with api_database.session_factory() as db:
+        ((partner1, partner2),) = (
+            await db.execute(select(Family.partner1_id, Family.partner2_id))
+        ).all()
+    assert partner1 is not None and partner2 is not None
+
+
+@pytest.mark.asyncio
+async def test_missing_files_wait_while_an_import_runs(owner, api_database, stores):
+    from tests.app_http import app_request_raw
+
+    status, job = await upload(owner, ftb_bytes())
+    assert status == 201, job
+    await owner.ok("POST", f"/api/imports/{job['id']}/start")
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/missing-media/zip",
+        body=zipped({"mykola.jpg": photo()}),
+        content_type="application/zip",
+        headers={"authorization": f"Bearer {owner.token}"},
+        client_host=owner.host,
+    )
+    assert status == 409, raw
+    assert b"import.in_progress" in raw
