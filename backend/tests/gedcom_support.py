@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import io
 import zipfile
+from io import BytesIO
 from pathlib import Path
 
 from inator_backend_kit import AsyncSessionBundle
+from PIL import Image
 
 from app.application.imports import runner
 from app.ports.files import FileLimits
@@ -177,3 +179,22 @@ async def run_worker(database: AsyncSessionBundle, archives, store) -> int:
         ran += 1
         assert ran < 50
     return ran
+
+
+def photo(width: int = 400, height: int = 300) -> bytes:
+    buffer = BytesIO()
+    Image.new("RGB", (width, height), (120, 90, 60)).save(buffer, "JPEG")
+    return buffer.getvalue()
+
+
+async def imported(owner: Member, api_database, stores, data: bytes, name="family.ged") -> dict:
+    status, job = await upload(owner, data, name)
+    assert status == 201, job
+    await owner.ok("POST", f"/api/imports/{job['id']}/start")
+    await run_worker(api_database, stores[1], stores[0])
+    return await owner.ok("GET", f"/api/imports/{job['id']}")
+
+
+def lines(*rows: str, version: str = "5.5.1", char: str = "UTF-8") -> str:
+    head = f"0 HEAD\n1 GEDC\n2 VERS {version}\n1 CHAR {char}\n"
+    return head + "\n".join(rows) + "\n0 TRLR\n"

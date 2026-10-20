@@ -32,6 +32,7 @@ from app.application.imports.preview import (
 )
 from app.application.imports.runner import undo_counts
 from app.application.media.decode import clean_name
+from app.contracts.imports import ImportOut
 from app.domain.gedcom.encoding import ENCODINGS
 from app.domain.gedcom.lines import GedcomError
 from app.ports.files import FileLimits
@@ -134,6 +135,9 @@ def _read(path, override: str | None, limits: ImportLimits) -> packages.Read:
         return packages.read(path, override, packages.limits_from(limits))
     except GedcomError as error:
         raise errors.import_unreadable(error.code, str(error), error.line) from error
+    except FileNotFoundError as error:
+        # Discarded (or undone) while this request read it.
+        raise errors.import_not_found() from error
     except (MemoryError, RecursionError) as error:
         raise errors.import_unreadable("too_complex", "The file is too complex to read") from error
 
@@ -167,7 +171,7 @@ async def create_import(
     archives: ImportArchives,
     limits: ImportLimits,
     file_limits: FileLimits,
-) -> dict:
+) -> ImportOut:
     """Read the received file for its preview and record it as ``ready``;
     earlier uploads that were never imported are discarded."""
 
@@ -200,7 +204,8 @@ async def create_import(
             db.add(job)
             await db.flush()
             await db.refresh(job)
-            (result,) = await _out(db, [job])
+            (out,) = await _out(db, [job])
+            result = ImportOut.model_validate(out)
             await uow.commit()
     except BaseException:
         with anyio.CancelScope(shield=True):
@@ -220,7 +225,7 @@ async def change_encoding(
     archives: ImportArchives,
     limits: ImportLimits,
     file_limits: FileLimits,
-) -> dict:
+) -> ImportOut:
     """Read a previewed file again in another character set (None: detect)."""
 
     workspace_id = workspace.workspace_id
@@ -240,14 +245,15 @@ async def change_encoding(
         job.total = total
         await db.flush()
         await db.refresh(job)
-        (result,) = await _out(db, [job])
+        (out,) = await _out(db, [job])
+        result = ImportOut.model_validate(out)
         await uow.commit()
         return result
 
 
 async def start_import(
     import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
-) -> dict:
+) -> ImportOut:
     """Queue a previewed import for the background worker."""
 
     workspace_id = workspace.workspace_id
@@ -272,14 +278,15 @@ async def start_import(
         job.finished_at = None
         await db.flush()
         await db.refresh(job)
-        (result,) = await _out(db, [job])
+        (out,) = await _out(db, [job])
+        result = ImportOut.model_validate(out)
         await uow.commit()
         return result
 
 
 async def cancel_import(
     import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
-) -> dict:
+) -> ImportOut:
     """Ask a queued or running import to stop; it removes what it wrote."""
 
     async with uow_factory() as uow:
@@ -290,7 +297,8 @@ async def cancel_import(
         job.cancel_requested = True
         await db.flush()
         await db.refresh(job)
-        (result,) = await _out(db, [job])
+        (out,) = await _out(db, [job])
+        result = ImportOut.model_validate(out)
         await uow.commit()
         return result
 
@@ -306,7 +314,7 @@ async def undo_preview(import_id: UUID, workspace: OperationContext, db: AsyncSe
 
 async def undo_import(
     import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
-) -> dict:
+) -> ImportOut:
     """Queue the undo of a finished import for the background worker."""
 
     workspace_id = workspace.workspace_id
@@ -331,7 +339,8 @@ async def undo_import(
         job.last_error = None
         await db.flush()
         await db.refresh(job)
-        (result,) = await _out(db, [job])
+        (out,) = await _out(db, [job])
+        result = ImportOut.model_validate(out)
         await uow.commit()
         return result
 

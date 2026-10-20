@@ -29,7 +29,8 @@ from app.application.archive import store
 from app.application.imports import package as packages
 from app.application.imports.writer import date_columns
 from app.application.media import decode, reads
-from app.application.media.cleanup import store_then_commit
+from app.application.media.cleanup import remove_stored, store_then_commit
+from app.domain.gedcom.lines import GedcomError
 from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import (
@@ -126,7 +127,12 @@ async def _attach(
             contents[Variant.PREVIEW] = stored.picture.preview
         files[media_id] = contents
 
+    # Items whose entries were attached or removed meanwhile: their files
+    # are written but get no row, so they go again after the commit.
+    skipped: list[UUID] = []
+
     async def commit() -> int:
+        skipped.clear()
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
             if await reads.count_media(db, workspace_id) + len(prepared) > limits.media_max:
@@ -146,6 +152,7 @@ async def _attach(
                 )
                 alive = [entry for entry in entries if entry.id in still]
                 if not alive:
+                    skipped.append(media_id)
                     continue
                 picture = stored.picture
                 first = alive[0]
@@ -192,6 +199,7 @@ async def _attach(
             return attached
 
     attached = await store_then_commit(store_, workspace_id, files, commit)
+    await remove_stored(store_, workspace_id, skipped)
     return attached, refused
 
 
@@ -307,6 +315,17 @@ async def attach_file(
     return {"attached": attached, "unmatched": [], "refused": refused}
 
 
+def _match(package: packages.Package, entries: list[Entry]) -> tuple[dict, dict]:
+    by_member: dict[str, list[Entry]] = {}
+    members = {}
+    for entry in entries:
+        member = package.find(entry.path)
+        if member is not None:
+            by_member.setdefault(member.filename, []).append(entry)
+            members[member.filename] = member
+    return by_member, members
+
+
 async def attach_zip(
     path: Path,
     workspace: OperationContext,
@@ -320,15 +339,12 @@ async def attach_zip(
 
     entries = await _entries(db, workspace.workspace_id)
     await close_clean_read_transaction(db)
-    package = await anyio.to_thread.run_sync(packages.open_media_zip, path, entries_max)
     try:
-        by_member: dict[str, list[Entry]] = {}
-        members = {}
-        for entry in entries:
-            member = package.find(entry.path)
-            if member is not None:
-                by_member.setdefault(member.filename, []).append(entry)
-                members[member.filename] = member
+        package = await anyio.to_thread.run_sync(packages.open_media_zip, path, entries_max)
+    except GedcomError as error:
+        raise errors.import_unreadable(error.code, str(error), error.line) from error
+    try:
+        by_member, members = await anyio.to_thread.run_sync(_match, package, entries)
         attached = 0
         refused: list[str] = []
         names = sorted(by_member)

@@ -228,6 +228,21 @@ describe('the import page', () => {
     expect(document.body.textContent).toContain('Stopping and removing what was written')
   })
 
+  it('follows a running import each second and stops once the page is left', async () => {
+    vi.useFakeTimers()
+    list = [job({ status: 'running', done: 125 }), finished()]
+    await visit()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(sent('GET', `/imports/${READY}`)).toHaveLength(1)
+    expect(document.body.textContent).toContain('50% · 250 of 500 records')
+    // Left while the next poll is in flight: nothing polls after it.
+    vi.advanceTimersByTime(1000)
+    wrapper!.unmount()
+    wrapper = null
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(sent('GET', `/imports/${READY}`)).toHaveLength(2)
+  })
+
   it('names what an undo deletes and leaves out what it would not touch', async () => {
     await visit()
     const undo = buttons(/Undo this import/)

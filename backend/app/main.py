@@ -1,4 +1,5 @@
 import asyncio
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -40,8 +41,13 @@ workers = SupervisedWorkers()
 
 
 async def import_worker() -> None:
-    """Run queued imports and undos one after another (one process, one worker)."""
+    """Run queued imports and undos one after another (one process, one worker),
+    after removing uploads a killed process left behind."""
 
+    try:
+        await import_runner.sweep_uploads(get_session(), get_import_archives())
+    except Exception:
+        logging.getLogger(__name__).warning("Could not sweep import uploads", exc_info=True)
     while True:
         ran = await import_runner.run_next(
             get_session(),

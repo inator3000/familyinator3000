@@ -41,6 +41,7 @@ from db.models import (
     GedcomImport,
     GedcomRecord,
     Media,
+    MediaLink,
     MissingMedia,
     Person,
     Place,
@@ -97,6 +98,7 @@ async def run_next(
     try:
         if job_kind == "undo":
             await _undo_job(session_factory, lease, job_id, workspace_id, actor_id, store_)
+            await anyio.to_thread.run_sync(archives.remove, workspace_id, job_id)
         else:
             lease = await _import_job(
                 session_factory,
@@ -174,11 +176,43 @@ async def _import_job(
         assert job is not None
         override, done, result = job.encoding, job.done, dict(job.result or {})
         await db.rollback()
-    path = archives.path(workspace_id, job_id)
+    # The parsed file is held until the import ends: so is the slot that
+    # bounds how many parsed files one process holds.
     async with packages.read_slot():
-        read = await anyio.to_thread.run_sync(
-            packages.read, path, override, packages.limits_from(import_limits)
+        return await _import_run(
+            session_factory,
+            lease,
+            job_id,
+            workspace_id,
+            actor_id,
+            archives,
+            store_,
+            file_limits,
+            import_limits,
+            override,
+            done,
+            result,
         )
+
+
+async def _import_run(
+    session_factory: SessionFactory,
+    lease: Lease,
+    job_id: UUID,
+    workspace_id: UUID,
+    actor_id: UUID | None,
+    archives: ImportArchives,
+    store_: FileStore,
+    file_limits: FileLimits,
+    import_limits: ImportLimits,
+    override: str | None,
+    done: int,
+    result: dict,
+) -> Lease:
+    path = archives.path(workspace_id, job_id)
+    read = await anyio.to_thread.run_sync(
+        packages.read, path, override, packages.limits_from(import_limits)
+    )
     state = {"lease": lease, "done": done}
 
     async def progress(db: AsyncSession, units: int) -> None:
@@ -216,37 +250,53 @@ async def _import_job(
     try:
         try:
             await writer.run(done)
+            await _finish(session_factory, state["lease"], job_id, writer, read)
         except Cancelled:
-            await _undo(session_factory, job_id, workspace_id, store_, final_status="cancelled")
-            async with session_factory() as db:
-                await QUEUE.complete(db, state["lease"], values={"status": "cancelled"})
-                await db.commit()
+            await _undo(
+                session_factory,
+                job_id,
+                workspace_id,
+                store_,
+                lease=state["lease"],
+                values={"status": "cancelled", "done": 0},
+            )
             await anyio.to_thread.run_sync(archives.remove, workspace_id, job_id)
             return state["lease"]
-        report = read.archive.report
-        result = dict(writer.result)
-        result["warnings_during_import"] = {
-            code: count
-            for code, count in report.counts.items()
-            if code in ("participant_skipped", "portrait_failed")
-        }
-        result.pop("media_refused", None)
-        async with session_factory() as db:
-            job = await db.get(GedcomImport, job_id)
-            assert job is not None
-            job.result = result
-            job.done = state["done"]
-            await db.flush()
-            completed = await QUEUE.complete(
-                db, state["lease"], values={"status": "done", "finished_at": utc_now()}
-            )
-            if not completed:
-                raise LeaseLost
-            await db.commit()
     finally:
         read.package.close()
     await anyio.to_thread.run_sync(archives.remove, workspace_id, job_id)
     return state["lease"]
+
+
+async def _finish(
+    session_factory: SessionFactory, lease: Lease, job_id: UUID, writer: Writer, read
+) -> None:
+    """Close a written import as ``done``, unless a cancel arrived after its
+    last chunk: then ``Cancelled`` (and the caller removes what it wrote)."""
+
+    report = read.archive.report
+    result = dict(writer.result)
+    result["warnings_during_import"] = {
+        code: count
+        for code, count in report.counts.items()
+        if code in ("participant_skipped", "portrait_failed")
+    }
+    result.pop("media_refused", None)
+    async with session_factory() as db:
+        job = await db.get(GedcomImport, job_id)
+        assert job is not None
+        await db.refresh(job, ["cancel_requested"])
+        if job.cancel_requested:
+            await db.rollback()
+            raise Cancelled
+        job.result = result
+        await db.flush()
+        completed = await QUEUE.complete(
+            db, lease, values={"status": "done", "finished_at": utc_now()}
+        )
+        if not completed:
+            raise LeaseLost
+        await db.commit()
 
 
 async def _undo_job(
@@ -257,28 +307,46 @@ async def _undo_job(
     actor_id: UUID | None,
     store_: FileStore,
 ) -> None:
-    await _undo(session_factory, job_id, workspace_id, store_, final_status="undone")
-    async with session_factory() as db:
-        await QUEUE.complete(
-            db, lease, values={"status": "undone", "undone_at": utc_now(), "undone_by_id": actor_id}
-        )
-        await db.commit()
+    await _undo(
+        session_factory,
+        job_id,
+        workspace_id,
+        store_,
+        lease=lease,
+        values={"status": "undone", "undone_at": utc_now(), "undone_by_id": actor_id},
+    )
 
 
 def _batches(ids: list[UUID]) -> list[list[UUID]]:
     return [ids[start : start + ID_BATCH] for start in range(0, len(ids), ID_BATCH)]
 
 
-async def _ids(db: AsyncSession, job_id: UUID, kind: str) -> list[UUID]:
-    return list(
-        (
-            await db.execute(
-                select(GedcomRecord.record_id).where(
-                    GedcomRecord.import_id == job_id, GedcomRecord.kind == kind
-                )
-            )
-        ).scalars()
+async def _ids(db: AsyncSession, job_id: UUID, kind: str, *, created: bool = False) -> list[UUID]:
+    """The records of ``kind`` the import made. Place rows also name places it
+    only gave coordinates to; ``created`` keeps the ones it made."""
+
+    rows = await db.execute(
+        select(GedcomRecord.record_id, GedcomRecord.data).where(
+            GedcomRecord.import_id == job_id, GedcomRecord.kind == kind
+        )
     )
+    return [record_id for record_id, data in rows if not created or (data or {}).get("created")]
+
+
+async def _coordinates(db: AsyncSession, job_id: UUID) -> list[tuple[UUID, float, float]]:
+    """Existing places the import gave coordinates to, with the values it set."""
+
+    rows = await db.execute(
+        select(GedcomRecord.record_id, GedcomRecord.data).where(
+            GedcomRecord.import_id == job_id, GedcomRecord.kind == "place"
+        )
+    )
+    found = []
+    for record_id, data in rows:
+        value = (data or {}).get("coordinates")
+        if value and not data.get("created"):
+            found.append((record_id, float(value[0]), float(value[1])))
+    return found
 
 
 async def undo_counts(db: AsyncSession, job_id: UUID) -> dict[str, int]:
@@ -294,7 +362,7 @@ async def undo_counts(db: AsyncSession, job_id: UUID) -> dict[str, int]:
         ("place", Place),
         ("media", Media),
     ):
-        ids = await _ids(db, job_id, kind)
+        ids = await _ids(db, job_id, kind, created=kind == "place")
         total = 0
         for batch in _batches(ids):
             total += len(
@@ -317,11 +385,22 @@ async def _undo(
     workspace_id: UUID,
     store_: FileStore,
     *,
-    final_status: str,
+    lease: Lease,
+    values: dict,
 ) -> None:
-    """Delete what the import created; the media files after the commit."""
+    """Delete what the import created and close the job with ``values``, in
+    one transaction fenced by the lease; the media files after the commit.
+
+    The lease is extended first: that holds the job's row, so no other
+    worker claims it while the deletes run, and a lease already lost stops
+    the undo before it deletes anything."""
 
     async with session_factory() as db:
+        extended = await QUEUE.extend(db, lease)
+        if extended is None:
+            await db.rollback()
+            raise LeaseLost
+        lease = extended
         await store.lock_archive(db, workspace_id)
         counts = await undo_counts(db, job_id)
         people = await _ids(db, job_id, "person")
@@ -329,7 +408,8 @@ async def _undo(
         events = await _ids(db, job_id, "event")
         sources = await _ids(db, job_id, "source")
         repositories = await _ids(db, job_id, "repository")
-        places = await _ids(db, job_id, "place")
+        places = await _ids(db, job_id, "place", created=True)
+        coordinates = await _coordinates(db, job_id)
         media = await _ids(db, job_id, "media")
         kept: dict[str, int] = {}
 
@@ -405,13 +485,24 @@ async def _undo(
                 delete(Media).where(Media.workspace_id == workspace_id, Media.id.in_(batch)),
                 execution_options=opts(),
             )
-        # Sources someone still cites stay; then repositories nobody's source uses.
+        # Sources someone still cites, or shows media of their own on (the
+        # import's media are gone by now), stay; then repositories nobody's
+        # source uses.
         for batch in _batches(sources):
             cited = set(
                 (
                     await db.execute(
                         select(Citation.source_id).where(
                             Citation.workspace_id == workspace_id, Citation.source_id.in_(batch)
+                        )
+                    )
+                ).scalars()
+            )
+            cited.update(
+                (
+                    await db.execute(
+                        select(MediaLink.source_id).where(
+                            MediaLink.workspace_id == workspace_id, MediaLink.source_id.in_(batch)
                         )
                     )
                 ).scalars()
@@ -478,6 +569,19 @@ async def _undo(
                 )
             remaining -= set(removable)
         kept["places"] = len(remaining)
+        # Coordinates it gave to places of the archive go, unless changed since.
+        for place_id, latitude, longitude in coordinates:
+            await db.execute(
+                update(Place)
+                .where(
+                    Place.workspace_id == workspace_id,
+                    Place.id == place_id,
+                    Place.latitude == latitude,
+                    Place.longitude == longitude,
+                )
+                .values(latitude=None, longitude=None),
+                execution_options=opts(),
+            )
         await db.execute(
             delete(MissingMedia).where(MissingMedia.import_id == job_id), execution_options=opts()
         )
@@ -490,10 +594,35 @@ async def _undo(
         result = dict(job.result or {})
         result["undo"] = {"deleted": counts, "kept": kept}
         job.result = result
-        job.status = final_status
         job.cancel_requested = False
+        await db.flush()
+        if not await QUEUE.complete(db, lease, values=values):
+            await db.rollback()
+            raise LeaseLost
         await db.commit()
     await remove_stored(store_, workspace_id, media + portrait_ids)
 
 
-__all__ = ["QUEUE", "run_next", "undo_counts"]
+# An upload or a received part this old with no import that needs it is a
+# leftover (a killed process, a commit that never followed).
+SWEEP_AFTER_SECONDS = 6 * 3600
+_NEEDS_UPLOAD = ("ready", "queued", "running", "failed")
+
+
+async def sweep_uploads(session_factory: SessionFactory, archives: ImportArchives) -> int:
+    """Remove uploads and received parts no import still needs (at worker start)."""
+
+    async with session_factory() as db:
+        keep = {
+            (workspace_id, import_id)
+            for import_id, workspace_id in await db.execute(
+                select(GedcomImport.id, GedcomImport.workspace_id).where(
+                    GedcomImport.status.in_(_NEEDS_UPLOAD)
+                )
+            )
+        }
+        await db.rollback()
+    return await anyio.to_thread.run_sync(archives.sweep, keep, SWEEP_AFTER_SECONDS)
+
+
+__all__ = ["QUEUE", "run_next", "sweep_uploads", "undo_counts"]

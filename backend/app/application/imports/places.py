@@ -77,6 +77,9 @@ class Resolver:
     coordinates: set[UUID] = field(default_factory=set)
     created: list[UUID] = field(default_factory=list)
     matched: set[UUID] = field(default_factory=set)
+    # Places of the archive (not created here) this import gave coordinates
+    # to, with the values: undo takes them away again.
+    coordinated: list[tuple[UUID, float, float]] = field(default_factory=list)
     _chains: dict[tuple[str, ...], UUID] = field(default_factory=dict)
 
     @classmethod
@@ -126,12 +129,19 @@ class Resolver:
             parent = place_id = found
         assert place_id is not None
         if ref.latitude is not None and place_id not in self.coordinates:
+            # Only a place without coordinates gets the file's.
             await db.execute(
                 Place.__table__.update()
-                .where(Place.id == place_id)
-                .values(latitude=ref.latitude, longitude=ref.longitude)
+                .where(
+                    Place.workspace_id == self.workspace_id,
+                    Place.id == place_id,
+                    Place.latitude.is_(None),
+                )
+                .values(latitude=ref.latitude, longitude=ref.longitude, updated_by_id=self.actor_id)
             )
             self.coordinates.add(place_id)
+            if place_id not in self.created:
+                self.coordinated.append((place_id, ref.latitude, ref.longitude))
         self._chains[chain] = place_id
         return place_id
 

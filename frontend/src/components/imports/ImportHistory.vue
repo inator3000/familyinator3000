@@ -110,7 +110,11 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
 
 <template>
   <PageCard>
-    <SectionHeader title="Import history" :hint="history.length ? '' : 'No imports yet'" />
+    <SectionHeader
+      size="sm"
+      title="Import history"
+      :hint="history.length ? '' : 'No imports yet'"
+    />
     <ul v-if="history.length" class="import-history">
       <li v-for="job in history" :key="job.id" class="import-history__row">
         <div class="import-history__copy">
@@ -177,7 +181,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
   align-items: center;
   justify-content: space-between;
   padding: 12px 0;
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-top: 1px solid var(--color-divider);
 }
 .import-history__row:first-child {
   border-top: 0;
@@ -194,7 +198,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
   gap: 8px;
 }
 .import-history__error {
-  color: var(--color-danger, #f07178);
+  color: var(--color-danger, #ff8fa1);
 }
 .import-history__confirm {
   margin: 0 0 12px;

@@ -266,6 +266,7 @@ class Writer:
             ("participants", [None], 1, self._participants),
             ("missing", [None], 1, self._missing_rest),
             ("portraits", self._portrait_people(), PORTRAIT_CHUNK, self._portraits),
+            ("records", archive.other_records, SMALL_CHUNK, self._other_records),
         ]
 
     @staticmethod
@@ -279,6 +280,7 @@ class Writer:
             + len(plan_families(archive)[0])
             + 2
             + primaries
+            + len(archive.other_records)
         )
 
     async def run(self, done: int) -> None:
@@ -358,8 +360,19 @@ class Writer:
                 await body(db)
                 for place_id in self.resolver.created:
                     self._record("place", place_id, None, None, {"created": True})
+                for place_id, latitude, longitude in self.resolver.coordinated:
+                    # Keyed apart from a place's "created" row (part_id).
+                    self._record(
+                        "place",
+                        place_id,
+                        None,
+                        None,
+                        {"coordinates": [latitude, longitude]},
+                        part_id=self.import_id,
+                    )
                 self._count("places_created", len(self.resolver.created))
                 self.resolver.created.clear()
+                self.resolver.coordinated.clear()
                 await self._flush_records(db)
                 await self._flush_missing(db)
                 await self.progress(db, units)
@@ -1043,6 +1056,19 @@ class Writer:
             self._count("participants", len(rows))
 
         await self._chunk(1, body)
+
+    # -- records of other kinds ------------------------------------------------------
+
+    async def _other_records(self, chunk: list[mapping.Raw]) -> None:
+        """Records the archive has no kind for (SUBM, a program's ``_xxx``),
+        kept whole for the export."""
+
+        async def body(_db: AsyncSession) -> None:
+            for record in chunk:
+                self._record("record", uuid7(), record.get("x"), None, {"raw": record})
+            self._count("other_records", len(chunk))
+
+        await self._chunk(len(chunk), body)
 
     # -- portraits ------------------------------------------------------------------------------
 

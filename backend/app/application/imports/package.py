@@ -13,12 +13,13 @@ from __future__ import annotations
 import asyncio
 import posixpath
 import re
+import struct
 import unicodedata
 import weakref
 import zipfile
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -32,6 +33,14 @@ _ZIP_MAGIC = b"PK\x03\x04"
 _GEDCOM_SUFFIXES = (".ged", ".gedcom")
 _CHUNK = 1024 * 1024
 _DRIVE = re.compile(r"^[a-zA-Z]:/")
+# The central directory a ZIP may declare per allowed entry, in bytes: a
+# long Cyrillic path with its extra fields fits, while a directory of
+# millions of minimal entries is refused before anything parses it.
+_DIRECTORY_PER_ENTRY = 512
+# Path tails a member is found by, at most this many segments long.
+_TAIL_SEGMENTS = 16
+# Errors ``zipfile`` raises on a corrupt or unusual archive.
+_ZIP_ERRORS = (zipfile.BadZipFile, OSError, ValueError, NotImplementedError, EOFError, struct.error)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,6 +88,8 @@ class Package:
     # Normalised member path (case-folded) → the member, and base name → members.
     members: dict[str, zipfile.ZipInfo]
     by_name: dict[str, list[zipfile.ZipInfo]]
+    # Every path tail (``b/c.jpg`` of ``a/b/c.jpg``, the whole path too) → members.
+    tails: dict[str, list[zipfile.ZipInfo]] = field(default_factory=dict)
 
     @property
     def is_zip(self) -> bool:
@@ -99,13 +110,8 @@ class Package:
             if member is not None:
                 return member
             parts = candidate.split("/")
-            for start in range(1, len(parts) - 1):
-                tail = "/".join(parts[start:])
-                matches = [
-                    member
-                    for key, member in self.members.items()
-                    if key == tail or key.endswith("/" + tail)
-                ]
+            for start in range(max(1, len(parts) - _TAIL_SEGMENTS), len(parts) - 1):
+                matches = self.tails.get("/".join(parts[start:]), ())
                 if len(matches) == 1:
                     return matches[0]
             found = self.by_name.get(parts[-1], [])
@@ -162,6 +168,50 @@ def _read_capped(archive: zipfile.ZipFile, member: zipfile.ZipInfo, max_bytes: i
     return b"".join(parts)
 
 
+def _check_directory(path: Path, max_entries: int) -> None:
+    """Refuse a ZIP whose end record declares more entries, or a larger
+    central directory, than ``max_entries`` allow, before ``zipfile``
+    builds an object per entry."""
+
+    with path.open("rb") as handle:
+        handle.seek(0, 2)
+        size = handle.tell()
+        start = max(0, size - (65_535 + 22))
+        handle.seek(start)
+        tail = handle.read()
+        found = tail.rfind(b"PK\x05\x06")
+        if found < 0 or len(tail) - found < 22:
+            raise GedcomError("bad_zip", "The ZIP file cannot be read")
+        entries, directory = struct.unpack("<HI", tail[found + 10 : found + 16])
+        if entries == 0xFFFF or directory == 0xFFFFFFFF:
+            locator = found - 20
+            if locator < 0 or tail[locator : locator + 4] != b"PK\x06\x07":
+                raise GedcomError("bad_zip", "The ZIP file cannot be read")
+            (offset,) = struct.unpack("<Q", tail[locator + 8 : locator + 16])
+            if offset > size - 56:
+                raise GedcomError("bad_zip", "The ZIP file cannot be read")
+            handle.seek(offset)
+            record = handle.read(56)
+            if len(record) < 56 or record[:4] != b"PK\x06\x06":
+                raise GedcomError("bad_zip", "The ZIP file cannot be read")
+            entries, directory = struct.unpack("<QQ", record[32:48])
+    if entries > max_entries or directory > max_entries * _DIRECTORY_PER_ENTRY:
+        raise GedcomError("zip_too_many_entries", "The ZIP holds more files than allowed")
+
+
+def _open_zip(path: Path, max_entries: int) -> tuple[zipfile.ZipFile, list[zipfile.ZipInfo]]:
+    _check_directory(path, max_entries)
+    try:
+        archive = zipfile.ZipFile(path)
+    except _ZIP_ERRORS as error:
+        raise GedcomError("bad_zip", "The ZIP file cannot be read") from error
+    infos = archive.infolist()
+    if len(infos) > max_entries:
+        archive.close()
+        raise GedcomError("zip_too_many_entries", "The ZIP holds more files than allowed")
+    return archive, infos
+
+
 def _is_gedcom(name: str) -> bool:
     base = posixpath.basename(name)
     return (
@@ -182,14 +232,8 @@ def open_package(path: Path, limits: PackageLimits = PackageLimits()) -> tuple[P
             raise GedcomError("gedcom_too_large", "The GEDCOM file is larger than allowed")
         data = path.read_bytes()
         return Package(path, path.name, len(data), None, {}, {}), data
+    archive, infos = _open_zip(path, limits.max_entries)
     try:
-        archive = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError) as error:
-        raise GedcomError("bad_zip", "The ZIP file cannot be read") from error
-    try:
-        infos = archive.infolist()
-        if len(infos) > limits.max_entries:
-            raise GedcomError("zip_too_many_entries", "The ZIP holds more files than allowed")
         files = [info for info in infos if not info.is_dir()]
         gedcoms = [info for info in files if _is_gedcom(info.filename)]
         if not gedcoms:
@@ -210,9 +254,9 @@ def open_package(path: Path, limits: PackageLimits = PackageLimits()) -> tuple[P
                     "gedcom_too_large", "The GEDCOM file is larger than allowed"
                 ) from error
             raise GedcomError("bad_zip", "The GEDCOM file in the ZIP cannot be read") from error
-        members, by_name = _index(files, gedcom)
+        members, by_name, tails = _index(files, gedcom)
         package = Package(
-            path, posixpath.basename(gedcom.filename), len(data), archive, members, by_name
+            path, posixpath.basename(gedcom.filename), len(data), archive, members, by_name, tails
         )
         return package, data
     except BaseException:
@@ -223,31 +267,31 @@ def open_package(path: Path, limits: PackageLimits = PackageLimits()) -> tuple[P
 def _index(files: list[zipfile.ZipInfo], skip: zipfile.ZipInfo | None = None):
     members: dict[str, zipfile.ZipInfo] = {}
     by_name: dict[str, list[zipfile.ZipInfo]] = {}
+    tails: dict[str, list[zipfile.ZipInfo]] = {}
     for info in files:
         if info is skip or info.filename.startswith("__MACOSX/"):
             continue
         key = _fold(posixpath.normpath("/" + info.filename.replace("\\", "/")).lstrip("/"))
-        members.setdefault(key, info)
+        if key in members:
+            continue
+        members[key] = info
         by_name.setdefault(posixpath.basename(key), []).append(info)
-    return members, by_name
+        parts = key.split("/")
+        for start in range(max(0, len(parts) - _TAIL_SEGMENTS), len(parts) - 1):
+            tails.setdefault("/".join(parts[start:]), []).append(info)
+    return members, by_name, tails
 
 
 def open_media_zip(path: Path, max_entries: int) -> Package:
     """A ZIP of media files for missing entries (no GEDCOM needed)."""
 
+    archive, infos = _open_zip(path, max_entries)
     try:
-        archive = zipfile.ZipFile(path)
-    except (zipfile.BadZipFile, OSError) as error:
-        raise GedcomError("bad_zip", "The ZIP file cannot be read") from error
-    try:
-        infos = archive.infolist()
-        if len(infos) > max_entries:
-            raise GedcomError("zip_too_many_entries", "The ZIP holds more files than allowed")
-        members, by_name = _index([info for info in infos if not info.is_dir()])
+        members, by_name, tails = _index([info for info in infos if not info.is_dir()])
     except BaseException:
         archive.close()
         raise
-    return Package(path, "", 0, archive, members, by_name)
+    return Package(path, "", 0, archive, members, by_name, tails)
 
 
 @dataclass

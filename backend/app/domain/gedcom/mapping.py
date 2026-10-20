@@ -20,7 +20,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from app.domain import dates, names
-from app.domain.gedcom.lines import Node, Parsed, is_v7
+from app.domain.gedcom.lines import GedcomError, Node, Parsed, is_v7
 from app.domain.people import SINGLE_EVENT_TYPES
 
 # Column sizes and contract maxima the import clamps to.
@@ -41,6 +41,14 @@ REPOSITORY_NAME = 300
 ADDRESS = 1000
 URL = 2000
 FILE_PATH = 1000
+# FILE lines read per OBJE, media links per owner and per file: every
+# pointer to an OBJE links each of its files, so both are bounded.
+MAX_FILES = 10
+MAX_MEDIA_REFS = 200
+MAX_MEDIA_REFS_TOTAL = 200_000
+# The text the mapping may keep in total, in characters: a shared NOTE is
+# copied onto every record that points to it.
+MAX_MAPPED_TEXT = 96 * 1024 * 1024
 # Examples kept per warning.
 EXAMPLES = 5
 
@@ -417,6 +425,8 @@ class _Mapper:
         self.media_order: list[MediaRec] = []
         self.header = Header()
         self._inline_media = 0
+        self._media_refs = 0
+        self._text = 0
 
     # -- small values --------------------------------------------------------
 
@@ -428,7 +438,10 @@ class _Mapper:
             return None
         if len(text) > limit:
             self.report.warn("value_cut", f"{what}: {text[:40]}…")
-            return text[:limit].rstrip()
+            text = text[:limit].rstrip()
+        self._text += len(text)
+        if self._text > MAX_MAPPED_TEXT:
+            raise GedcomError("too_much_text", "The file holds more text than allowed")
         return text
 
     def keep(self, target: Kept, node: Node, where: str) -> None:
@@ -451,8 +464,20 @@ class _Mapper:
             return None
         return record.value
 
-    def notes(self, nodes: list[Node]) -> str | None:
-        texts = [text for node in nodes if (text := self.note_text(node))]
+    def notes(self, nodes: list[Node], limit: int = NOTE) -> str | None:
+        """The notes' texts joined, up to a little over ``limit`` characters
+        (the caller cuts to it)."""
+
+        texts: list[str] = []
+        size = 0
+        for node in nodes:
+            text = self.note_text(node)
+            if not text:
+                continue
+            texts.append(text[: limit + 1])
+            size += len(texts[-1]) + 2
+            if size > limit:
+                break
         return "\n\n".join(texts) if texts else None
 
     def date(
@@ -570,6 +595,9 @@ class _Mapper:
         form = node.text("FORM")
         note = self.notes(node.all("NOTE") + node.all("SNOTE"))
         files = node.all("FILE")
+        if len(files) > MAX_FILES:
+            self.report.warn("too_many_files", xref or "inline OBJE")
+            files = files[:MAX_FILES]
         # A reference's own lines (crop, primary) are read by ``media_ref``.
         mapped = ("FILE", "TITL", "FORM", "NOTE", "SNOTE")
         if xref is None:
@@ -662,7 +690,15 @@ class _Mapper:
                 self.keep(ref, child, where)
 
     def media_refs(self, nodes: list[Node], where: str) -> list[MediaRef]:
-        return [ref for node in nodes for ref in self.media_ref(node, where)]
+        refs: list[MediaRef] = []
+        for node in nodes:
+            if len(refs) >= MAX_MEDIA_REFS or self._media_refs >= MAX_MEDIA_REFS_TOTAL:
+                self.report.warn("too_many_media_links", where)
+                break
+            found = self.media_ref(node, where)[: MAX_MEDIA_REFS - len(refs)]
+            self._media_refs += len(found)
+            refs.extend(found)
+        return refs
 
     # -- events --------------------------------------------------------------------
 
@@ -911,7 +947,7 @@ class _Mapper:
         if len(person.names) > MAX_NAMES:
             self.report.warn("too_many_names", where)
             person.names = person.names[:MAX_NAMES]
-        person.biography = self.cut(self.notes(notes), BIOGRAPHY, "biography")
+        person.biography = self.cut(self.notes(notes, BIOGRAPHY), BIOGRAPHY, "biography")
         person.citations = self.citations(cites, where)
         person.media = self.media_refs(objes, where)
         for asso in assos:
@@ -972,6 +1008,7 @@ class _Mapper:
     def family(self, node: Node) -> FamilyRec:
         family = FamilyRec(xref=node.xref or "")
         where = node.xref or f"line {node.line}"
+        seen_children: set[str] = set()
         notes: list[Node] = []
         cites: list[Node] = []
         objes: list[Node] = []
@@ -994,8 +1031,9 @@ class _Mapper:
                 if self.index.get(child.pointer) is None or self.index[child.pointer].tag != "INDI":
                     self.report.warn("broken_pointer", f"{where}: CHIL {child.value}")
                     continue
-                if child.pointer in family.children:
+                if child.pointer in seen_children:
                     continue
+                seen_children.add(child.pointer)
                 family.children.append(child.pointer)
                 if child.children:
                     family.orig.setdefault("chil_ext", {})[child.pointer] = [
@@ -1195,6 +1233,7 @@ def _link_both_ways(people: list[PersonRec], families: list[FamilyRec], report: 
     wrote only one side."""
 
     by_xref = {family.xref: family for family in families}
+    children = {family.xref: set(family.children) for family in families}
     sex = {person.xref: person.sex for person in people}
     for person in people:
         for link in person.child_of:
@@ -1202,7 +1241,8 @@ def _link_both_ways(people: list[PersonRec], families: list[FamilyRec], report: 
             if family is None:
                 report.warn("broken_pointer", f"{person.xref}: FAMC {link.family_xref}")
                 continue
-            if person.xref not in family.children:
+            if person.xref not in children[family.xref]:
+                children[family.xref].add(person.xref)
                 family.children.append(person.xref)
                 report.warn("one_sided_link", f"{person.xref} FAMC {family.xref}")
         for xref in person.partner_in:
@@ -1235,7 +1275,11 @@ def _split_name(value: str) -> tuple[str | None, str | None, str | None]:
         return value or None, None, None
     before, _, rest = value.partition("/")
     surname, _, after = rest.partition("/")
-    return before.strip() or None, surname.strip() or None, after.strip() or None
+    before, after = before.strip(), after.strip()
+    if not before and after:
+        # Surname first (``/Kovács/ János``), as 5.5.1 allows: the rest is given.
+        return after, surname.strip() or None, None
+    return before or None, surname.strip() or None, after or None
 
 
 def _strip_slashes(value: str) -> str:
@@ -1314,13 +1358,17 @@ def single_conflicts(person: PersonRec) -> list[str]:
 
     found = []
     for event_type in SINGLE_EVENT_TYPES:
-        dated = [event.date for event in person.events if event.type == event_type and event.date]
-        dated = [value for value in dated if not value.phrase_only]
-        if any(
-            not dates.intersects(first, second)
-            for index, first in enumerate(dated)
-            for second in dated[index + 1 :]
-        ):
+        # Two claims cannot both be true when one ends before another starts:
+        # the latest start against the earliest end (linear, any count).
+        lows, highs = [], []
+        for event in person.events:
+            if event.type == event_type and event.date and not event.date.phrase_only:
+                low, high = dates.bounds(event.date)
+                if low is not None:
+                    lows.append(low)
+                if high is not None:
+                    highs.append(high)
+        if lows and highs and max(lows) > min(highs):
             found.append(event_type)
     return found
 

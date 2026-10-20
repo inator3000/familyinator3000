@@ -50,6 +50,10 @@ SPACING = {
     0xC6: "¡",  # ¡
     0xC7: "ß",  # ß
     0xC8: "€",  # €
+    # GEDCOM's additions (5.5 Appendix D): midline e and o, es zet.
+    0xCD: "e",  # midline e
+    0xCE: "o",  # midline o
+    0xCF: "ß",  # ß (PAF-era files)
 }
 
 COMBINING = {

@@ -49,7 +49,7 @@ const preview = computed(() => props.job.preview!)
 const file = computed(() => preview.value.file)
 
 const encodingOptions = computed(() => [
-  { label: `Detected: ${file.value.encoding_label}`, value: '' },
+  { label: 'Detect automatically', value: '' },
   ...preview.value.encodings.map((value) => ({ label: ENCODING_LABELS[value] ?? value, value })),
 ])
 const encodingValue = computed(() => props.job.encoding ?? '')
@@ -181,23 +181,11 @@ const items = computed<ReviewItem[]>(() => {
 
 const after = computed(() => {
   const c = preview.value.counts
+  // People, families, events and sources are the metrics above.
   return [
-    {
-      label: 'People',
-      value: String(c.people),
-      note: preview.value.living.count ? `${preview.value.living.count} living` : '',
-    },
-    { label: 'Families', value: String(c.families), note: '' },
-    {
-      label: 'Events',
-      value: String(c.events),
-      note: preview.value.conflicts.count ? `${preview.value.conflicts.count} conflicting` : '',
-    },
-    {
-      label: 'Sources',
-      value: String(c.sources),
-      note: c.citations ? `${c.citations} citations` : '',
-    },
+    { label: 'Living', value: String(preview.value.living.count), note: 'people' },
+    { label: 'Citations', value: String(c.citations), note: '' },
+    { label: 'Repositories', value: String(c.repositories), note: '' },
     { label: 'Places', value: String(preview.value.places.places_to_create), note: 'new' },
     {
       label: 'Media',
@@ -243,6 +231,7 @@ const after = computed(() => {
         <div class="import-encoding">
           <FormField label="Character set" :hint="encodingNote" surface>
             <FormSelect
+              aria-label="Character set"
               :value="encodingValue"
               :options="encodingOptions"
               :disabled="busy"
@@ -254,6 +243,7 @@ const after = computed(() => {
 
       <PageCard>
         <SectionHeader
+          size="sm"
           title="To review"
           :hint="items.length ? `${n(items.length, 'item')} · none blocks the import` : 'Nothing to review'"
         />
@@ -282,7 +272,7 @@ const after = computed(() => {
 
     <div class="fam-stack">
       <PageCard>
-        <SectionHeader title="After import" />
+        <SectionHeader size="sm" title="After import" />
         <dl class="import-after">
           <template v-for="row in after" :key="row.label">
             <dt>{{ row.label }}</dt>
@@ -315,7 +305,7 @@ const after = computed(() => {
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: var(--color-surface-3, rgba(255, 255, 255, 0.06));
+  background: var(--color-surface-2);
   color: var(--color-brand, #8b9cff);
 }
 .import-file > :last-child {
@@ -348,7 +338,7 @@ const after = computed(() => {
   display: flex;
   gap: 12px;
   padding: 12px 0;
-  border-top: 1px solid var(--color-border-subtle, rgba(255, 255, 255, 0.06));
+  border-top: 1px solid var(--color-divider);
 }
 .import-review__item:first-child {
   border-top: 0;
@@ -360,17 +350,17 @@ const after = computed(() => {
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  background: var(--color-surface-3, rgba(255, 255, 255, 0.06));
+  background: var(--color-surface-2);
   color: var(--color-text-muted);
 }
 .import-review__icon--warning {
-  color: var(--color-warning, #e6b450);
+  color: var(--color-warning, #fbbf24);
 }
 .import-review__icon--danger {
-  color: var(--color-danger, #f07178);
+  color: var(--color-danger, #ff8fa1);
 }
 .import-review__icon--info {
-  color: var(--color-info, #73b8ff);
+  color: var(--color-info, #7dd3fc);
 }
 .import-review__copy {
   min-width: 0;
@@ -394,7 +384,7 @@ const after = computed(() => {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-family: var(--font-mono, ui-monospace, monospace);
+  font-family: 'JetBrains Mono', ui-monospace, Menlo, monospace;
   font-size: 11.5px;
   color: var(--color-text-dim);
 }

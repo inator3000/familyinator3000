@@ -21,6 +21,7 @@ LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _LINE = re.compile(r"^\s*(\d{1,3})\s+(?:(@[^@\s]+@)\s+)?([A-Za-z0-9_]+)(?:[ \t](.*))?$")
 POINTER = re.compile(r"^@[^@#\s][^@\s]*@$")
 # Text nobody can store: NUL, and halves of surrogate pairs.
+_V7_ESCAPE = re.compile(r"(^|\n)@@")
 _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")
 
 
@@ -239,8 +240,8 @@ def _unescape(records: list[Node], version: str | None) -> None:
         value = node.value
         if value is not None and "@@" in value and not POINTER.match(value):
             if seven:
-                if value.startswith("@@"):
-                    node.value = value[1:]
+                # 7.0 escapes a leading @ of the line and of each CONT line.
+                node.value = _V7_ESCAPE.sub(r"\1@", value)
             else:
                 node.value = value.replace("@@", "@")
         if node.value is not None and node.value.strip() == "":

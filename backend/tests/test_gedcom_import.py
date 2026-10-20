@@ -6,58 +6,12 @@ PostgreSQL database; each has its own file store and upload directory.
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from io import BytesIO
-from pathlib import Path
-
 import pytest
-import pytest_asyncio
-from inator_backend_kit import DiskSpaceGuard
-from PIL import Image
 
-from app.infrastructure.file_store import DiskFileStore, get_file_store
-from app.infrastructure.import_archives import DiskImportArchives, get_import_archives
-from app.transport.dependencies import get_file_limits, get_import_limits
 from tests.family_support import Member, member
-from tests.gedcom_support import FILE_LIMITS, LIMITS, ftb_bytes, run_worker, upload, zipped
+from tests.gedcom_support import ftb_bytes, imported, lines, photo, run_worker, upload, zipped
 
 pytestmark = pytest.mark.asyncio
-
-
-@pytest.fixture
-def stores(tmp_path: Path) -> Iterator[tuple[DiskFileStore, DiskImportArchives]]:
-    from app.main import app
-
-    store = DiskFileStore(tmp_path / "family-files", DiskSpaceGuard(tmp_path, 0))
-    archives = DiskImportArchives(tmp_path / "family-files" / ".imports", store.guard)
-    app.dependency_overrides[get_file_store] = lambda: store
-    app.dependency_overrides[get_import_archives] = lambda: archives
-    app.dependency_overrides[get_import_limits] = lambda: LIMITS
-    app.dependency_overrides[get_file_limits] = lambda: FILE_LIMITS
-    try:
-        yield store, archives
-    finally:
-        for dependency in (get_file_store, get_import_archives, get_import_limits, get_file_limits):
-            app.dependency_overrides.pop(dependency, None)
-
-
-@pytest_asyncio.fixture
-async def owner(api_database) -> Member:
-    return await member(api_database, "importer")
-
-
-def photo(width: int = 400, height: int = 300) -> bytes:
-    buffer = BytesIO()
-    Image.new("RGB", (width, height), (120, 90, 60)).save(buffer, "JPEG")
-    return buffer.getvalue()
-
-
-async def imported(owner: Member, api_database, stores, data: bytes, name="family.ged") -> dict:
-    status, job = await upload(owner, data, name)
-    assert status == 201, job
-    await owner.ok("POST", f"/api/imports/{job['id']}/start")
-    await run_worker(api_database, stores[1], stores[0])
-    return await owner.ok("GET", f"/api/imports/{job['id']}")
 
 
 async def people_named(owner: Member, query: str) -> list[dict]:
@@ -115,11 +69,6 @@ async def test_ftb_file_preview_import_and_undo(owner, api_database, stores):
     assert await people_named(owner, "Коваленко") == []
     places = await owner.ok("GET", "/api/places")
     assert places["items"] == []
-
-
-def lines(*rows: str, version: str = "5.5.1", char: str = "UTF-8") -> str:
-    head = f"0 HEAD\n1 GEDC\n2 VERS {version}\n1 CHAR {char}\n"
-    return head + "\n".join(rows) + "\n0 TRLR\n"
 
 
 async def given_names(owner: Member) -> list[str]:
@@ -278,7 +227,7 @@ async def test_hostile_files_are_refused_or_bounded(owner, api_database, stores)
     assert "value_cut" in codes  # the 1.2 MB note is cut to the biography's limit
     await owner.ok("DELETE", f"/api/imports/{job['id']}")
 
-    garbage = b"0 HEAD\n1 CHAR ANSEL\n0 @I1@ INDI\n1 NAME \x80\x99\xff /\xa0\xcf/\n0 TRLR\n"
+    garbage = b"0 HEAD\n1 CHAR ANSEL\n0 @I1@ INDI\n1 NAME \x80\x99\xff /\xa0\xbb/\n0 TRLR\n"
     status, job = await upload(owner, garbage)
     assert status == 201, job
     codes = {warning["code"] for warning in job["preview"]["warnings"]}
@@ -305,8 +254,10 @@ async def test_hostile_files_are_refused_or_bounded(owner, api_database, stores)
     done = await imported(owner, api_database, stores, loop.encode())
     assert done["status"] == "done"
     assert done["result"]["people"] == 3
-    warnings = {w["code"] for w in done["preview"]["warnings"]}
+    warnings = {w["code"]: w for w in done["preview"]["warnings"]}
     assert "one_sided_link" not in warnings
+    # The link that closes the loop (Grand as Son's child) is the one left out.
+    assert warnings["link_cycle"]["examples"] == ["@I1@ in @F2@"]
 
 
 async def test_zip_members_over_the_limit_are_never_read(owner, api_database, stores):

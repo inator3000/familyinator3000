@@ -55,3 +55,36 @@ async def api_database(api_database_url: str) -> AsyncIterator[AsyncSessionBundl
 
     async with database_bundle(api_database_url) as bundle:
         yield bundle
+
+
+# -- GEDCOM import: a file store and upload directory per test, one owner ------
+
+
+@pytest.fixture
+def stores(tmp_path):
+    from inator_backend_kit import DiskSpaceGuard
+
+    from app.infrastructure.file_store import DiskFileStore, get_file_store
+    from app.infrastructure.import_archives import DiskImportArchives, get_import_archives
+    from app.main import app
+    from app.transport.dependencies import get_file_limits, get_import_limits
+    from tests.gedcom_support import FILE_LIMITS, LIMITS
+
+    store = DiskFileStore(tmp_path / "family-files", DiskSpaceGuard(tmp_path, 0))
+    archives = DiskImportArchives(tmp_path / "family-files" / ".imports", store.guard)
+    app.dependency_overrides[get_file_store] = lambda: store
+    app.dependency_overrides[get_import_archives] = lambda: archives
+    app.dependency_overrides[get_import_limits] = lambda: LIMITS
+    app.dependency_overrides[get_file_limits] = lambda: FILE_LIMITS
+    try:
+        yield store, archives
+    finally:
+        for dependency in (get_file_store, get_import_archives, get_import_limits, get_file_limits):
+            app.dependency_overrides.pop(dependency, None)
+
+
+@pytest_asyncio.fixture
+async def owner(api_database):
+    from tests.family_support import member
+
+    return await member(api_database, "importer")

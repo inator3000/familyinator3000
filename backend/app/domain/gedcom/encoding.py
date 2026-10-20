@@ -114,16 +114,16 @@ def _is_utf8(data: bytes) -> bool:
     return True
 
 
-def _mostly_utf8(data: bytes) -> bool:
-    """Valid UTF-8 apart from a few bytes: at most one bad byte in a hundred
-    of those above 0x7F."""
+def _mostly_utf8(data: bytes, bad_per: int = 100) -> bool:
+    """Valid UTF-8 apart from a few bytes: at most one bad byte in
+    ``bad_per`` of those above 0x7F."""
 
     sample = data[: 4 * 1024 * 1024]
     high = len(sample) - len(sample.translate(None, _HIGH_BYTES))
     if high == 0:
         return True
     bad = sample.decode("utf-8", errors="replace").count("\ufffd")
-    return bad * 100 <= high
+    return bad * bad_per <= high
 
 
 def looks_cp1251(data: bytes) -> bool:
@@ -172,8 +172,9 @@ def detect(data: bytes, override: str | None = None) -> tuple[str, str | None, s
     wanted = _normalised(declared) if declared else None
     has_high = _HIGH.search(data) is not None
     if wanted == "utf-8":
-        if _is_utf8(data) or _mostly_utf8(data):
-            # A few stray bytes in a UTF-8 file stay UTF-8 (they are counted).
+        if _is_utf8(data) or _mostly_utf8(data, bad_per=4):
+            # A declared UTF-8 file stays UTF-8 unless most of its bytes
+            # above 0x7F fail; stray ones (a Word apostrophe) are counted.
             return "utf-8", declared, "declared"
         return ("windows-1251" if looks_cp1251(data) else "windows-1252"), declared, "detected"
     if has_high and (_is_utf8(data) or wanted is None and _mostly_utf8(data)):

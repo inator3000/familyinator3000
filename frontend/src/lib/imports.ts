@@ -115,6 +115,8 @@ const WARNING_LABELS: Record<string, string> = {
   too_many_names: 'people with more than 50 names (the rest left out)',
   too_many_children: 'families with more than 100 children (the rest left out)',
   too_many_citations: 'facts with more than 50 citations (the rest left out)',
+  too_many_files: 'media records with more than 10 files (the rest left out)',
+  too_many_media_links: 'records with more than 200 media links (the rest left out)',
   media_without_file: 'media records without a file',
   empty_citation: 'empty citations',
   bad_coordinates: 'place coordinates that could not be read',

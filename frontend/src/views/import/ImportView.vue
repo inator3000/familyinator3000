@@ -15,6 +15,7 @@ import {
   SectionHeader,
   SoftButton,
   useAsyncAction,
+  usePolling,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -72,32 +73,16 @@ async function load() {
 
 // -- polling while a job runs ------------------------------------------------------
 
-let timer: ReturnType<typeof setTimeout> | null = null
-function schedule() {
-  if (timer) clearTimeout(timer)
-  timer = null
-  if (!jobs.value.some(isActive)) return
-  timer = setTimeout(async () => {
-    const running = jobs.value.filter(isActive)
-    try {
-      for (const job of running) adopt(await api.importJob(job.id))
-      if (!jobs.value.some(isActive)) {
-        missingTotal.value = (await api.missingMedia()).total
-      }
-    } catch {
-      // A missed poll is retried on the next tick.
-    }
-    schedule()
-  }, POLL_MS)
+async function poll() {
+  const running = jobs.value.filter(isActive)
+  if (!running.length) return
+  for (const job of running) adopt(await api.importJob(job.id))
+  if (!jobs.value.some(isActive)) missingTotal.value = (await api.missingMedia()).total
 }
-watch(anyActive, (active) => active && schedule())
-onMounted(async () => {
-  await load()
-  schedule()
-})
-onBeforeUnmount(() => {
-  if (timer) clearTimeout(timer)
-})
+// Each second while a job runs (an idle tick sends nothing); a missed poll
+// is retried on the next tick, a hidden tab does not poll.
+usePolling(poll, { intervalMs: POLL_MS, immediate: false })
+onMounted(load)
 
 // -- upload --------------------------------------------------------------------------
 
@@ -132,7 +117,10 @@ const { pending: uploading, run: send } = useAsyncAction(async (file: File) => {
 })
 watch(picked, (files) => {
   if (files.length && !uploading.value) void send(files[0]!)
+  // The file was removed from the dropzone: stop sending it.
+  else if (!files.length) controller?.abort()
 })
+onBeforeUnmount(() => controller?.abort())
 
 // -- review actions ---------------------------------------------------------------------
 
@@ -251,13 +239,7 @@ watch(missingPicked, (files) => {
           ? 'Parsed and ready to review. Nothing is written until you import.'
           : 'Bring in a family tree from another program: a .ged file, or a ZIP with its photos.'
       "
-    >
-      <template v-if="current?.status === 'ready' && auth.canWrite" #actions>
-        <ActionButton :loading="starting" :disabled="busy || anyActive" @click="start">
-          {{ peopleLabel }}
-        </ActionButton>
-      </template>
-    </PageHeader>
+    > </PageHeader>
 
     <LoadingState v-if="loading" label="Loading…" />
     <InlineNotice v-else-if="loadFailure" tone="error">
@@ -286,6 +268,7 @@ watch(missingPicked, (files) => {
       <!-- Progress -->
       <PageCard v-else-if="current && isActive(current)">
         <SectionHeader
+          size="sm"
           :title="current.status === 'undoing' ? 'Undoing the import' : 'Importing'"
           :hint="current.file_name"
         />
@@ -324,7 +307,7 @@ watch(missingPicked, (files) => {
 
       <!-- Result -->
       <PageCard v-else-if="current && current.status === 'done'">
-        <SectionHeader title="Imported" :hint="current.file_name" />
+        <SectionHeader size="sm" title="Imported" :hint="current.file_name" />
         <MetricGrid :columns="4" :mobile-columns="2">
           <MetricCard label="People" :value="resultNumber(current, 'people')" tone="brand" />
           <MetricCard label="Families" :value="resultNumber(current, 'families')" />
@@ -358,7 +341,11 @@ watch(missingPicked, (files) => {
         <InlineNotice v-else-if="current?.status === 'cancelled'" tone="info">
           The import of {{ current.file_name }} was cancelled; nothing of it stays.
         </InlineNotice>
+        <InlineNotice v-if="anyActive" tone="info">
+          An import or an undo is running. You can upload the next file when it ends.
+        </InlineNotice>
         <FileDropzone
+          v-else-if="!uploading"
           v-model="picked"
           :accept="GEDCOM_ACCEPT"
           title="Drop a GEDCOM file or a ZIP here, or click to choose"
@@ -385,6 +372,7 @@ watch(missingPicked, (files) => {
         v-if="missingTotal && auth.canWrite && !(current && (isActive(current) || current.status === 'ready'))"
       >
         <SectionHeader
+          size="sm"
           :title="count(missingTotal, 'media file is missing', 'media files are missing')"
           hint="Imported records point to them by path"
         />

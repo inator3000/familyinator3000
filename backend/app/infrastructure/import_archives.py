@@ -15,6 +15,7 @@ import contextlib
 import logging
 import os
 import secrets
+import time
 from functools import lru_cache
 from pathlib import Path
 from uuid import UUID
@@ -93,6 +94,40 @@ class DiskImportArchives:
             path.unlink(missing_ok=True)
         except OSError:
             LOGGER.warning("Could not remove an import archive path=%s", path, exc_info=True)
+
+    def sweep(self, keep: set[tuple[UUID, UUID]], older_than_seconds: float) -> int:
+        """Remove uploads no import row names and received parts a killed
+        process left, if older than ``older_than_seconds``; how many went."""
+
+        removed = 0
+        cutoff = time.time() - older_than_seconds
+        if not self.root.is_dir():
+            return 0
+        for folder in self.root.iterdir():
+            try:
+                workspace_id = UUID(hex=folder.name)
+            except ValueError:
+                continue
+            if not folder.is_dir() or folder.is_symlink():
+                continue
+            for path in folder.iterdir():
+                name = path.name
+                if name.endswith(".part"):
+                    orphan = True
+                elif name.endswith(".upload"):
+                    try:
+                        orphan = (workspace_id, UUID(hex=name.removesuffix(".upload"))) not in keep
+                    except ValueError:
+                        continue
+                else:
+                    continue
+                try:
+                    if orphan and path.lstat().st_mtime < cutoff:
+                        path.unlink()
+                        removed += 1
+                except OSError:
+                    LOGGER.warning("Could not sweep an import archive path=%s", path)
+        return removed
 
 
 @lru_cache(maxsize=1)

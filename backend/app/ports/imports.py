@@ -45,5 +45,9 @@ class ImportArchives(Protocol):
     def remove(self, workspace_id: UUID, import_id: UUID) -> None:
         """Remove the upload; a missing one is already gone."""
 
+    def sweep(self, keep: set[tuple[UUID, UUID]], older_than_seconds: float) -> int:
+        """Remove uploads of no import in ``keep`` (workspace, import) and
+        left-over received parts older than ``older_than_seconds``."""
+
 
 __all__ = ["ArchiveWriter", "ImportArchives", "ImportLimits"]

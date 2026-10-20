@@ -13,6 +13,7 @@ import datetime as dt
 from collections import Counter
 from uuid import UUID
 
+import anyio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -133,6 +134,17 @@ def _warnings(report: mapping.Report, read: packages.Read) -> list[dict]:
 async def measure(
     db: AsyncSession, workspace_id: UUID, read: packages.Read, file_limits_max: int
 ) -> dict:
+    """What the review screen shows. The archive is read here; the counting
+    runs in a worker thread, off the event loop."""
+
+    resolver = await Resolver.load(db, workspace_id, None)
+    known = await _archive_keys(db, workspace_id)
+    return await anyio.to_thread.run_sync(_measure, read, resolver, known, file_limits_max)
+
+
+def _measure(
+    read: packages.Read, resolver: Resolver, known: dict[tuple, str], file_limits_max: int
+) -> dict:
     archive = read.archive
     report = archive.report
     this_year = dt.datetime.now(dt.UTC).year
@@ -181,13 +193,11 @@ async def measure(
         ]
         + [source.place for source in archive.sources if source.place is not None]
     )
-    resolver = await Resolver.load(db, workspace_id, None)
     places = preview_places(resolver, place_refs)
 
     living = [person for person in people if mapping.living_guess(person, this_year)]
     conflicts = [person for person in people if mapping.single_conflicts(person)]
 
-    known = await _archive_keys(db, workspace_id)
     in_file: dict[tuple, str] = {}
     duplicates: list[str] = []
     duplicate_count = 0
