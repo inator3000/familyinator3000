@@ -26,10 +26,39 @@ async def app_request(
 ) -> tuple[int, dict, dict[str, str]]:
     """``client_host`` is the peer the rate limiters count (the kit allows 30
     sign-ins a minute per client)."""
-    body = json.dumps(payload).encode() if payload is not None else b""
+    body = json.dumps(payload).encode() if payload is not None else None
+    status, response_headers, response_body = await app_request_raw(
+        method,
+        path,
+        body=body,
+        content_type="application/json" if payload is not None else None,
+        headers=headers,
+        client_host=client_host,
+    )
+    cookies: dict[str, str] = {}
+    for name, value in response_headers:
+        if name.lower() == "set-cookie":
+            cookie = SimpleCookie()
+            cookie.load(value)
+            cookies.update({key: morsel.value for key, morsel in cookie.items()})
+    payload_out = json.loads(response_body) if response_body else {}
+    return status, payload_out, cookies
+
+
+async def app_request_raw(
+    method: str,
+    path: str,
+    *,
+    body: bytes | None = None,
+    content_type: str | None = None,
+    headers: dict[str, str] | None = None,
+    client_host: str = "test",
+) -> tuple[int, list[tuple[str, str]], bytes]:
+    """One request with a raw body; the status, the response headers and bytes."""
+    body = body or b""
     request_headers = {"host": _PUBLIC_URL.netloc, "origin": PUBLIC_ORIGIN, **(headers or {})}
-    if payload is not None:
-        request_headers["content-type"] = "application/json"
+    if content_type is not None:
+        request_headers["content-type"] = content_type
         request_headers["content-length"] = str(len(body))
 
     path, _, query = path.partition("?")
@@ -75,11 +104,7 @@ async def app_request(
     response_body = b"".join(
         message.get("body", b"") for message in messages if message["type"] == "http.response.body"
     )
-    cookies: dict[str, str] = {}
-    for name, value in start["headers"]:
-        if name.decode("latin-1").lower() == "set-cookie":
-            cookie = SimpleCookie()
-            cookie.load(value.decode("latin-1"))
-            cookies.update({key: morsel.value for key, morsel in cookie.items()})
-    payload_out = json.loads(response_body) if response_body else {}
-    return start["status"], payload_out, cookies
+    response_headers = [
+        (name.decode("latin-1"), value.decode("latin-1")) for name, value in start["headers"]
+    ]
+    return start["status"], response_headers, response_body

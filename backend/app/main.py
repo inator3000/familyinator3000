@@ -15,6 +15,7 @@ from inator_backend_kit.dependency_error_responses import (
 from inator_backend_kit.http_errors import install_application_error_handler
 
 from app import config
+from app.infrastructure.file_store import get_file_store
 from app.transport.dependencies import (
     _deps,
     get_db,
@@ -30,6 +31,12 @@ from db.session import dispose_database
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    # Compose mounts the directory; a local run gets it created. A failure
+    # here is left to /api/ready, which checks the directory's free space.
+    try:
+        get_file_store().ensure_root()
+    except OSError:
+        pass
     try:
         yield
     finally:
@@ -78,4 +85,6 @@ setup_inator_app(
     static_dir=config.STATIC_DIR,
     cors_origins=config.CORS_ORIGINS,
     delivery=inator_spa_delivery(),
+    # 503 while the file store's filesystem is below DISK_RESERVE_BYTES.
+    readiness_checks=(get_file_store().guard.readiness_check,),
 )

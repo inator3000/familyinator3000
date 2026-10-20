@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from functools import lru_cache
+
 from inator_backend_kit import (
     SQLAlchemyUnitOfWorkFactory,
     WorkspaceConfig,
@@ -9,6 +11,8 @@ from inator_backend_kit import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app import config
+from app.ports.files import FileLimits
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import ApiToken, BrowserSession, User, Workspace, WorkspaceMembership
 from db.session import get_session
@@ -64,3 +68,14 @@ def mutation_uow_factory(db: AsyncSession) -> UnitOfWorkFactory:
     """Compose the request session with the shared SQLAlchemy UoW adapter."""
 
     return SQLAlchemyUnitOfWorkFactory(db)
+
+
+@lru_cache(maxsize=1)
+def get_file_limits() -> FileLimits:
+    """The deployment's file limits, read once (a dependency tests may override)."""
+
+    return FileLimits(
+        max_bytes=config.FAMILY_FILE_MAX_BYTES,
+        media_max=config.FAMILY_MEDIA_MAX,
+        upload_files_max=config.FAMILY_UPLOAD_FILES_MAX,
+    )

@@ -20,7 +20,8 @@
     "build_file": "docker-compose.build.yml",
     "migration_service": "migrate",
     "migration_preflight_service": "migration-preflight",
-    "deploy_state_file": ".env.deploy-state"
+    "deploy_state_file": ".env.deploy-state",
+    "persistent_paths": [".env", ".env.deploy-state", "family-files"]
   },
   "release_gate": {
     "immutable_paths": ["backend/db/migrations/versions"]

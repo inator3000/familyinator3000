@@ -193,4 +193,5 @@ class PlaceMergedOut(PlaceOut):
     moved_names: int
     moved_events: int
     moved_sources: int
+    moved_media: int
     moved_children: int

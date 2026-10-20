@@ -21,10 +21,12 @@ from app.application.archive import store
 from app.application.archive.citations import CitedTargets, load_cited
 from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
+from app.application.media import reads as media_reads
+from app.application.media.presenters import portrait_url
 from app.domain import names as name_rules
 from app.domain import people as people_rules
 from app.domain.people import EventFact, RelativeBirth, RelativeBirths
-from db.models import Event, Person, PersonName
+from db.models import Event, Person, PersonName, Portrait
 
 # A partial snapshot reads its people by id; past this many it reads the
 # whole workspace instead.
@@ -45,6 +47,7 @@ class Snapshot:
     family_events: dict[UUID, list[Event]] = field(default_factory=dict)
     cited: CitedTargets = field(default_factory=CitedTargets)
     places: PlaceIndex = field(default_factory=lambda: PlaceIndex({}, {}, {}, today_utc()))
+    portraits: dict[UUID, Portrait] = field(default_factory=dict)
     _cache: dict[UUID, dict] = field(default_factory=dict)
     _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
 
@@ -221,6 +224,9 @@ class Snapshot:
             "age": vitals.age,
             "age_at_death": vitals.age_at_death,
             **self.sources_state(person_id),
+            "portrait_url": (
+                portrait_url(self.portraits[person_id]) if person_id in self.portraits else None
+            ),
             "updated_at": person.updated_at,
         }
         self._cache[person_id] = summary
@@ -340,4 +346,5 @@ async def snapshot(
         family_events=family_events,
         cited=await load_cited(db, workspace_id),
         places=await load_places(db, workspace_id, today),
+        portraits=await media_reads.portraits_by_person(db, workspace_id),
     )

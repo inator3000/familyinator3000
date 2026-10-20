@@ -16,7 +16,7 @@ from scripts.entrypoint import _assert_head_schema
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
-HEAD_REVISION = "0004_places"
+HEAD_REVISION = "0005_media"
 RELEASE_GATE_PASSWORD = "release-gate"
 RELEASE_GATE_HOSTS = frozenset({"postgres", "localhost", "127.0.0.1", "::1"})
 DATABASE_POLICY = PostgresTemporaryDatabasePolicy(
@@ -46,6 +46,9 @@ REQUIRED_TABLES = frozenset(
         "places",
         "place_names",
         "place_parents",
+        "media",
+        "media_links",
+        "portraits",
     }
 )
 

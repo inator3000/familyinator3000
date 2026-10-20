@@ -19,6 +19,7 @@ from pydantic import BeforeValidator, Field, field_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import PersonEventOut
+from app.contracts.media import MediaRefOut
 from app.contracts.place_refs import PlaceAtOut, PlaceRefOut
 from app.contracts.sources import (
     CitationList,
@@ -259,6 +260,9 @@ class PersonSummaryOut(StrictResponseModel):
         description="Own events (as a principal) and their families' events without a citation"
     )
     unsourced_names: int = Field(description="Names without a citation")
+    portrait_url: str | None = Field(
+        description="The person's 256 px square portrait; null: show the placeholder"
+    )
     updated_at: datetime
 
 
@@ -409,4 +413,5 @@ class PersonOut(PersonSummaryOut):
         "child), in order of the first fact each supports; a witness or godparent part is left "
         "out, as it is from sourced"
     )
+    media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     created_at: datetime

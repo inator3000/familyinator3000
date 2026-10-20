@@ -11,6 +11,7 @@ from inator_backend_kit import StrictRequestModel, StrictResponseModel, bounded_
 from pydantic import Field, field_validator, model_validator
 
 from app.contracts.events import EventOut
+from app.contracts.media import MediaRefOut
 from app.contracts.people import (
     ChildRelation,
     FamilyDateOut,
@@ -115,6 +116,7 @@ class FamilyOut(StrictResponseModel):
     ended: bool = Field(description="A divorce, annulment or separation is recorded")
     events: list[EventOut]
     citations: list[CitationOut] = Field(description="Cited for the family itself (GEDCOM FAM)")
+    media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     created_at: datetime
     updated_at: datetime
 

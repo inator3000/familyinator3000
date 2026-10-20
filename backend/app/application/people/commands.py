@@ -8,9 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
 from app.application.errors import name_not_found
+from app.application.media import reads as media_reads
+from app.application.media.cleanup import remove_stored
 from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
 from app.contracts.people import PersonCreate, PersonDeletedOut, PersonOut, PersonPatch, VitalIn
+from app.ports.files import FileStore
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import Event, EventParticipant, Family, FamilyChild, Person, PersonName, utc_now
 
@@ -167,6 +170,7 @@ async def delete_person(
     workspace: OperationContext,
     db: AsyncSession,
     uow_factory: UnitOfWorkFactory,
+    file_store: FileStore,
 ) -> PersonDeletedOut:
     """The person goes with their part in every event (events left without a
     principal go too), their child links and their partner slots; families
@@ -186,6 +190,7 @@ async def delete_person(
             | set(graph.children_ids(person_id))
             | graph.parent_ids(person_id)
         )
+        portraits = await media_reads.portrait_ids(db, workspace_id, person_ids=[person_id])
         await store.remove_participations(db, workspace_id, person_id=person_id)
         await db.execute(
             delete(FamilyChild).where(
@@ -217,4 +222,5 @@ async def delete_person(
         await store.touch_people(db, workspace_id, relatives - {person_id})
         await store.touch_families(db, workspace_id, families)
         await uow.commit()
-        return PersonDeletedOut(ok=True)
+    await remove_stored(file_store, workspace_id, portraits)
+    return PersonDeletedOut(ok=True)

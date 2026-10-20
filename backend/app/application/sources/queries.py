@@ -22,6 +22,7 @@ from app.application.archive.citations import (
 )
 from app.application.archive.places import load_places
 from app.application.archive.summaries import name_display, today_utc
+from app.application.media import reads as media_reads
 from app.application.sources import writes
 from app.contracts.sources import (
     CitationOut,
@@ -344,6 +345,9 @@ async def source_page(db: AsyncSession, workspace_id: UUID, source_id: UUID) -> 
         "url": source.url,
         "note": source.note,
         "shows": shows,
+        "media": (
+            await media_reads.load_refs(db, workspace_id, view.snap.places, source_ids={source.id})
+        ).of("source", source.id),
         "created_at": source.created_at,
     }
 

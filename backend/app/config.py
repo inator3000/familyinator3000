@@ -12,6 +12,15 @@ CORS_ORIGINS = [
     origin.strip() for origin in os.getenv("CORS_ORIGINS", "").split(",") if origin.strip()
 ]
 
+# Photos and scans. The directory is the Compose bind mount
+# (``FAMILY_FILES_HOST_DIR`` on the host); paths below it come from generated
+# ids only. The free-space reserve is the kit's ``DISK_RESERVE_BYTES``.
+MiB = 1024 * 1024
+FAMILY_FILES_DIR = os.getenv("FAMILY_FILES_DIR", "/app/family-files")
+FAMILY_FILE_MAX_BYTES = int(os.getenv("FAMILY_FILE_MAX_BYTES", str(25 * MiB)))
+FAMILY_MEDIA_MAX = int(os.getenv("FAMILY_MEDIA_MAX", "20000"))
+FAMILY_UPLOAD_FILES_MAX = int(os.getenv("FAMILY_UPLOAD_FILES_MAX", "10"))
+
 
 # Familyinator's defaults for the kit's DB_POOL_SIZE, DB_MAX_OVERFLOW,
 # DB_STATEMENT_TIMEOUT_SECONDS and DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS

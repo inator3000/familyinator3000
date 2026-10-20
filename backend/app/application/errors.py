@@ -37,6 +37,23 @@ PLACE_NOT_FOUND = "place.not_found"
 PLACE_IN_USE = "place.in_use"
 PLACE_CYCLE = "place.cycle"
 PLACE_MERGE_SELF = "place.merge_self"
+MEDIA_NOT_FOUND = "media.not_found"
+MEDIA_LINK_NOT_FOUND = "media_link.not_found"
+MEDIA_FILE_NOT_FOUND = "media.file_not_found"
+PORTRAIT_NOT_FOUND = "portrait.not_found"
+MEDIA_LIMIT = "media.limit_reached"
+MEDIA_LINK_DUPLICATE = "media_link.duplicate"
+FILE_MISSING = "file.missing"
+FILE_UNSUPPORTED = "file.unsupported_type"
+FILE_TOO_LARGE = "file.too_large"
+TOO_MANY_FILES = "file.too_many"
+NOT_MULTIPART = "file.not_multipart"
+PORTRAIT_NOT_LINKED = "portrait.not_linked"
+PORTRAIT_NOT_IMAGE = "portrait.not_an_image"
+PORTRAIT_NOT_SQUARE = "portrait.not_square"
+REGION_NEEDS_IMAGE = "media_link.region_needs_image"
+REGION_NEEDS_PERSON = "media_link.region_needs_person"
+MEDIA_KIND_MISMATCH = "media.kind_mismatch"
 
 NOT_FOUND_ERRORS = (
     PERSON_NOT_FOUND,
@@ -48,8 +65,23 @@ NOT_FOUND_ERRORS = (
     SOURCE_NOT_FOUND,
     CITATION_NOT_FOUND,
     PLACE_NOT_FOUND,
+    MEDIA_NOT_FOUND,
+    MEDIA_LINK_NOT_FOUND,
+    MEDIA_FILE_NOT_FOUND,
+    PORTRAIT_NOT_FOUND,
 )
-CONFLICT_ERRORS = (DUPLICATE_PAIR, FAMILY_FULL, SOURCE_CITED, PLACE_IN_USE)
+CONFLICT_ERRORS = (
+    DUPLICATE_PAIR,
+    FAMILY_FULL,
+    SOURCE_CITED,
+    PLACE_IN_USE,
+    MEDIA_LIMIT,
+    MEDIA_LINK_DUPLICATE,
+)
+# Answered 413: the request body is larger than allowed.
+TOO_LARGE_ERRORS = (FILE_TOO_LARGE, TOO_MANY_FILES)
+# Answered 415: not a multipart upload.
+MEDIA_TYPE_ERRORS = (NOT_MULTIPART,)
 # Answered 422 like a schema error: the request cannot be saved as sent.
 INPUT_ERRORS = (
     NAME_NOT_FOUND,
@@ -69,6 +101,14 @@ INPUT_ERRORS = (
     CUSTOM_TYPE,
     PLACE_CYCLE,
     PLACE_MERGE_SELF,
+    FILE_MISSING,
+    FILE_UNSUPPORTED,
+    PORTRAIT_NOT_LINKED,
+    PORTRAIT_NOT_IMAGE,
+    PORTRAIT_NOT_SQUARE,
+    REGION_NEEDS_IMAGE,
+    REGION_NEEDS_PERSON,
+    MEDIA_KIND_MISMATCH,
 )
 
 
@@ -232,11 +272,16 @@ def place_not_found(path: str | None = None) -> NotFoundError:
     return NotFoundError(PLACE_NOT_FOUND, "Place not found", params=_path(path))
 
 
-def place_in_use(*, events: int, sources: int, children: int) -> ConflictError:
+def place_in_use(*, events: int, sources: int, children: int, media: int) -> ConflictError:
     return ConflictError(
         PLACE_IN_USE,
-        "Events, sources or other places use this place; merge it into another instead",
-        params={"events": str(events), "sources": str(sources), "children": str(children)},
+        "Events, sources, media or other places use this place; merge it into another instead",
+        params={
+            "events": str(events),
+            "sources": str(sources),
+            "children": str(children),
+            "media": str(media),
+        },
     )
 
 
@@ -247,4 +292,114 @@ def place_cycle(path: str) -> InvalidInputError:
 def place_merge_self() -> InvalidInputError:
     return InvalidInputError(
         PLACE_MERGE_SELF, "A place cannot be merged into itself", params={"path": "into"}
+    )
+
+
+def media_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(MEDIA_NOT_FOUND, "Media not found", params=_path(path))
+
+
+def media_link_not_found(path: str | None = None) -> NotFoundError:
+    return NotFoundError(MEDIA_LINK_NOT_FOUND, "Media link not found", params=_path(path))
+
+
+def media_file_not_found() -> NotFoundError:
+    return NotFoundError(MEDIA_FILE_NOT_FOUND, "This media has no such file")
+
+
+def portrait_not_found() -> NotFoundError:
+    return NotFoundError(PORTRAIT_NOT_FOUND, "Portrait not found")
+
+
+def media_limit(limit: int) -> ConflictError:
+    return ConflictError(
+        MEDIA_LIMIT,
+        "This family archive already has as many media as allowed",
+        params={"limit": str(limit)},
+    )
+
+
+def media_link_duplicate(link_id: UUID, path: str) -> ConflictError:
+    return ConflictError(
+        MEDIA_LINK_DUPLICATE,
+        "The media is already linked to this target",
+        params={"link_id": str(link_id), "path": path},
+    )
+
+
+def file_missing() -> InvalidInputError:
+    return InvalidInputError(
+        FILE_MISSING, "Send the files as multipart fields named 'file'", params={"path": "file"}
+    )
+
+
+def unsupported_file(index: int | None = None) -> InvalidInputError:
+    return InvalidInputError(
+        FILE_UNSUPPORTED,
+        "The file is not a photo, scan or document of an accepted type",
+        params=_file_path(index),
+    )
+
+
+def file_too_large(max_bytes: int, index: int | None = None) -> InvalidInputError:
+    return InvalidInputError(
+        FILE_TOO_LARGE,
+        "The file is larger than allowed",
+        params={"max_bytes": str(max_bytes), **_file_path(index)},
+    )
+
+
+def too_many_files(limit: int) -> InvalidInputError:
+    return InvalidInputError(
+        TOO_MANY_FILES,
+        "Too many files in one upload",
+        params={"limit": str(limit), "path": "file"},
+    )
+
+
+def not_multipart() -> InvalidInputError:
+    return InvalidInputError(NOT_MULTIPART, "Send the upload as multipart/form-data")
+
+
+def _file_path(index: int | None) -> dict:
+    return {"path": f"file.{index}"} if index is not None else {}
+
+
+def portrait_not_linked() -> InvalidInputError:
+    return InvalidInputError(
+        PORTRAIT_NOT_LINKED,
+        "A portrait is cut from a photo linked to the person",
+        params={"path": "media_id"},
+    )
+
+
+def portrait_not_an_image() -> InvalidInputError:
+    return InvalidInputError(
+        PORTRAIT_NOT_IMAGE, "A portrait is cut from an image", params={"path": "media_id"}
+    )
+
+
+def portrait_not_square(path: str = "crop") -> InvalidInputError:
+    return InvalidInputError(
+        PORTRAIT_NOT_SQUARE,
+        "The crop is not a square inside the photo",
+        params={"path": path},
+    )
+
+
+def region_needs_image(path: str = "region") -> InvalidInputError:
+    return InvalidInputError(REGION_NEEDS_IMAGE, "Only an image has regions", params={"path": path})
+
+
+def region_needs_person() -> InvalidInputError:
+    return InvalidInputError(
+        REGION_NEEDS_PERSON, "Only a person's link has a region", params={"path": "region"}
+    )
+
+
+def unsupported_kind() -> InvalidInputError:
+    return InvalidInputError(
+        MEDIA_KIND_MISMATCH,
+        "This file cannot be of that kind (a text document is neither a photo nor a scan)",
+        params={"path": "kind"},
     )

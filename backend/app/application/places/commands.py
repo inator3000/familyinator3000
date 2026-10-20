@@ -23,7 +23,7 @@ from app.contracts.places import (
     PlacePatch,
 )
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, Place, PlaceName, PlaceParent, Source, utc_now
+from db.models import Event, Media, Place, PlaceName, PlaceParent, Source, utc_now
 
 _DATE_COLUMNS = (
     "date_qualifier",
@@ -110,7 +110,7 @@ async def delete_place(
     db: AsyncSession,
     uow_factory: UnitOfWorkFactory,
 ) -> PlaceDeletedOut:
-    """Only a place nothing uses: events, sources and places inside it make
+    """Only a place nothing uses: events, sources, media and places inside it make
     it 409 ``place.in_use`` (merge it into another instead)."""
 
     workspace_id = workspace.workspace_id
@@ -136,6 +136,12 @@ async def delete_place(
                     PlaceParent.workspace_id == workspace_id, PlaceParent.parent_id == place_id
                 ),
             ),
+            "media": await _count(
+                db,
+                select(func.count()).where(
+                    Media.workspace_id == workspace_id, Media.place_id == place_id
+                ),
+            ),
         }
         if any(used.values()):
             raise errors.place_in_use(**used)
@@ -154,7 +160,7 @@ async def merge_places(
 ) -> PlaceMergedOut:
     """Move everything of ``place_id`` to ``into`` and delete it: names
     (after the target's, an identical name and range once), jurisdictions,
-    the places inside it, events and sources. A link that would put a place
+    the places inside it, events, sources and media. A link that would put a place
     inside itself is left out; a merge that would close a loop through
     other places is refused (422 ``place.cycle``)."""
 
@@ -212,7 +218,7 @@ async def merge_places(
         await db.flush()
 
         moved = {}
-        for model, key in ((Event, "events"), (Source, "sources")):
+        for model, key in ((Event, "events"), (Source, "sources"), (Media, "media")):
             moved[key] = (
                 await db.execute(
                     update(model)
@@ -234,6 +240,7 @@ async def merge_places(
                 "moved_names": moved_names,
                 "moved_events": moved["events"],
                 "moved_sources": moved["sources"],
+                "moved_media": moved["media"],
                 "moved_children": moved_children,
             }
         )

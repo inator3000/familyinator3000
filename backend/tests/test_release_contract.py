@@ -24,5 +24,9 @@ def test_success_responses_have_typed_schemas():
                 continue
             success = responses.get("200") or responses.get("201")
             assert success is not None, f"{method.upper()} {path} has no success response"
-            response_schema = success["content"]["application/json"]["schema"]
+            content = success["content"]
+            # A download describes its bytes under their media types instead.
+            response_schema = content.get("application/json", next(iter(content.values())))[
+                "schema"
+            ]
             assert response_schema, f"{method.upper()} {path} has an empty response schema"

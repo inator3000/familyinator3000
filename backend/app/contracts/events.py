@@ -17,6 +17,7 @@ from inator_backend_kit import (
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
+from app.contracts.media import MediaRefOut
 from app.contracts.place_refs import PlaceAtOut
 from app.contracts.sources import PROOF_RULE, CitationList, CitationOut, ProofState
 
@@ -179,6 +180,7 @@ class EventOut(StrictResponseModel):
     participants: list[ParticipantOut]
     citations: list[CitationOut]
     proof: ProofState = Field(description=PROOF_RULE)
+    media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     created_at: datetime
     updated_at: datetime
 

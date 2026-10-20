@@ -247,7 +247,7 @@ async def test_a_used_place_is_not_deleted(api_database):
     assert (status, code, params) == (
         409,
         "place.in_use",
-        {"events": "1", "sources": "0", "children": "0"},
+        {"events": "1", "sources": "0", "children": "0", "media": "0"},
     )
     status, code, params = await alice.refused("DELETE", f"/api/places/{region['id']}")
     assert (status, params["children"]) == (409, "1")

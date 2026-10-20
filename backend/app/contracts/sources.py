@@ -22,6 +22,7 @@ from inator_backend_kit import (
 from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
+from app.contracts.media import MediaRefOut
 from app.contracts.place_refs import PlaceAtOut
 
 
@@ -355,6 +356,7 @@ class SourceOut(SourceSummaryOut):
         description="Its citations by person (a family's or family event's under each partner, "
         "a child link's under the child), people by name"
     )
+    media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     created_at: datetime
 
 

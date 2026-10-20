@@ -1,8 +1,11 @@
 import os
+import tempfile
 
 os.environ.setdefault("DATABASE_URL", "sqlite+aiosqlite:///:memory:")
 os.environ.setdefault("JWT_SECRET", "familyinator-tests-only-secret-not-for-production")
 os.environ.setdefault("BROWSER_SESSION_PUBLIC_ORIGIN", "https://app.example.test")
+# The app's file store; each test that writes files gets its own (``file_store``).
+os.environ.setdefault("FAMILY_FILES_DIR", tempfile.mkdtemp(prefix="family-files-tests-"))
 
 from collections.abc import AsyncIterator
 

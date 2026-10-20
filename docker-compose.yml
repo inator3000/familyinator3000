@@ -3,7 +3,9 @@ x-runtime: &runtime
   env_file: .env
   read_only: true
   tmpfs:
-    - /tmp:rw,noexec,nosuid,size=64m
+    # Every command runs as 10001:10001 after the launcher (the API after its
+    # handoff), so /tmp belongs to that identity instead of root.
+    - /tmp:rw,noexec,nosuid,nodev,size=64m,uid=10001,gid=10001,mode=0700
   cap_drop:
     - ALL
   security_opt:
@@ -22,19 +24,40 @@ services:
     <<: *runtime
     ports:
       - "${APP_BIND_ADDRESS:-127.0.0.1}:9100:8000"
+    # The image runs as 10001:10001. Compose starts only its small launcher
+    # as root, with these four capabilities, so it can hand the file store's
+    # mount (root-owned when Docker has just created it) to 10001:10001; the
+    # launcher then drops every capability before it execs the API.
+    user: "0:0"
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    # Photos and scans: a plain directory next to this file, back it up with
+    # the database. FAMILY_FILES_HOST_DIR moves it.
+    volumes:
+      - ${FAMILY_FILES_HOST_DIR:-./family-files}:/app/family-files
     environment:
+      FAMILY_FILES_DIR: /app/family-files
       # Existing self-hosted installs keep one-command pull/up upgrades. The
       # managed ci-kit deployment explicitly exports AUTO_MIGRATE=0.
       AUTO_MIGRATE: ${AUTO_MIGRATE:-1}
       FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1,172.16.0.0/12}
       BROWSER_SESSION_PUBLIC_ORIGIN: ${BROWSER_SESSION_PUBLIC_ORIGIN:?set BROWSER_SESSION_PUBLIC_ORIGIN in .env}
     healthcheck:
+      # Runs as the container's root user: drop to the API's identity first.
       test:
         - CMD
-        - python
+        - /usr/local/bin/python
+        - -I
+        - -S
         - -c
         - >-
-          import urllib.request;
+          import os,urllib.request;
+          os.setgroups([]) if os.geteuid() == 0 else None;
+          os.setgid(10001) if os.geteuid() == 0 else None;
+          os.setuid(10001) if os.geteuid() == 0 else None;
           urllib.request.urlopen('http://127.0.0.1:8000/api/ready', timeout=3).read()
       interval: 10s
       timeout: 5s

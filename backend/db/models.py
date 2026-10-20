@@ -16,6 +16,7 @@ from inator_backend_kit import (
     WorkspaceOwnedMixin,
 )
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     Date,
@@ -669,3 +670,166 @@ class HomePerson(Base):
     )
     user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
     person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+
+
+MEDIA_KINDS = ("photo", "scan", "document")
+
+
+def _region_checks(table: str, prefix: str) -> tuple:
+    """A rectangle in fractions of the upright image (all four or none)."""
+
+    columns = [f"{prefix}_{part}" for part in ("x", "y", "w", "h")]
+    return (
+        CheckConstraint(
+            " AND ".join(f"{column} IS NULL" for column in columns)
+            + " OR "
+            + " AND ".join(f"{column} IS NOT NULL" for column in columns),
+            name=f"ck_{table}_{prefix}_all_or_none",
+        ),
+        CheckConstraint(
+            f"{prefix}_x IS NULL OR ({prefix}_x >= 0 AND {prefix}_y >= 0"
+            f" AND {prefix}_w > 0 AND {prefix}_h > 0"
+            f" AND {prefix}_x + {prefix}_w <= 1.000001 AND {prefix}_y + {prefix}_h <= 1.000001)",
+            name=f"ck_{table}_{prefix}_inside",
+        ),
+    )
+
+
+class Media(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """A photo, a document scan or another document (GEDCOM OBJE). The stored
+    bytes live in the file store under the row's id (``app.ports.files``);
+    ``created_by_id`` is who uploaded it."""
+
+    __tablename__ = "media"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_media_id_workspace"),
+        _place_key("media"),
+        CheckConstraint(_one_of("kind", MEDIA_KINDS), name="ck_media_kind"),
+        CheckConstraint("size_bytes >= 0", name="ck_media_size"),
+        CheckConstraint("(width IS NULL) = (height IS NULL)", name="ck_media_dimensions_pair"),
+        *_date_columns_checks("media"),
+        Index("ix_media_workspace_sort", "workspace_id", "date_sort_key"),
+        Index("ix_media_workspace_created", "workspace_id", "created_at"),
+        Index("ix_media_workspace_place", "workspace_id", "place_id"),
+    )
+
+    kind: Mapped[str] = mapped_column(String(16))
+    title: Mapped[str] = mapped_column(String(500))
+    description: Mapped[str | None] = mapped_column(Text, nullable=True)
+    place_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    # The uploaded file's name, as display metadata only (never a path).
+    file_name: Mapped[str] = mapped_column(String(255))
+    content_type: Mapped[str] = mapped_column(String(64))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    sha256: Mapped[str] = mapped_column(String(64))
+    # The upright image's size; NULL for a PDF or a text document.
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class MediaLink(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A media item shown with one person, event, source or family, at a
+    position among that target's media. A person's link may name where they
+    are on the photo (``region_*``)."""
+
+    __tablename__ = "media_links"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_media_links_id_workspace"),
+        ForeignKeyConstraint(
+            ["media_id", "workspace_id"],
+            ["media.id", "media.workspace_id"],
+            name="fk_media_links_media_workspace",
+            ondelete="CASCADE",
+        ),
+        _person_key("person_id", "media_links", cascade=True),
+        ForeignKeyConstraint(
+            ["event_id", "workspace_id"],
+            ["events.id", "events.workspace_id"],
+            name="fk_media_links_event_workspace",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["source_id", "workspace_id"],
+            ["sources.id", "sources.workspace_id"],
+            name="fk_media_links_source_workspace",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["family_id", "workspace_id"],
+            ["families.id", "families.workspace_id"],
+            name="fk_media_links_family_workspace",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "(CASE WHEN person_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN event_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN source_id IS NULL THEN 0 ELSE 1 END)"
+            " + (CASE WHEN family_id IS NULL THEN 0 ELSE 1 END) = 1",
+            name="ck_media_links_one_target",
+        ),
+        CheckConstraint(
+            "region_x IS NULL OR person_id IS NOT NULL", name="ck_media_links_region_person"
+        ),
+        *_region_checks("media_links", "region"),
+        CheckConstraint("position >= 0", name="ck_media_links_position"),
+        UniqueConstraint("media_id", "person_id", name="uq_media_links_media_person"),
+        UniqueConstraint("media_id", "event_id", name="uq_media_links_media_event"),
+        UniqueConstraint("media_id", "source_id", name="uq_media_links_media_source"),
+        UniqueConstraint("media_id", "family_id", name="uq_media_links_media_family"),
+        Index("ix_media_links_workspace_media", "workspace_id", "media_id"),
+        Index("ix_media_links_workspace_person", "workspace_id", "person_id", "position"),
+        Index("ix_media_links_workspace_event", "workspace_id", "event_id", "position"),
+        Index("ix_media_links_workspace_source", "workspace_id", "source_id", "position"),
+        Index("ix_media_links_workspace_family", "workspace_id", "family_id", "position"),
+    )
+
+    media_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    person_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    event_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    source_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    family_id: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    position: Mapped[int] = mapped_column(Integer)
+    region_x: Mapped[float | None] = mapped_column(Double, nullable=True)
+    region_y: Mapped[float | None] = mapped_column(Double, nullable=True)
+    region_w: Mapped[float | None] = mapped_column(Double, nullable=True)
+    region_h: Mapped[float | None] = mapped_column(Double, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Portrait(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A person's portrait: a square crop of a photo linked to them. Each
+    change is a new row (a new id), and the rendered square is stored in the
+    file store under that id; deleting the link (with its person or its
+    media) deletes the portrait."""
+
+    __tablename__ = "portraits"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "person_id", name="uq_portraits_workspace_person"),
+        _person_key("person_id", "portraits", cascade=True),
+        ForeignKeyConstraint(
+            ["link_id", "workspace_id"],
+            ["media_links.id", "media_links.workspace_id"],
+            name="fk_portraits_link_workspace",
+            ondelete="CASCADE",
+        ),
+        ForeignKeyConstraint(
+            ["media_id", "workspace_id"],
+            ["media.id", "media.workspace_id"],
+            name="fk_portraits_media_workspace",
+            ondelete="CASCADE",
+        ),
+        *_region_checks("portraits", "crop"),
+        CheckConstraint("crop_x IS NOT NULL", name="ck_portraits_crop_required"),
+        Index("ix_portraits_workspace_media", "workspace_id", "media_id"),
+    )
+
+    person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    media_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    link_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    crop_x: Mapped[float] = mapped_column(Double)
+    crop_y: Mapped[float] = mapped_column(Double)
+    crop_w: Mapped[float] = mapped_column(Double)
+    crop_h: Mapped[float] = mapped_column(Double)
+    created_at: Mapped[datetime] = _created_at()

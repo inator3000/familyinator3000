@@ -13,6 +13,60 @@ services:
     tmpfs:
       - /var/lib/postgresql
 
+  # The first deploy's file store: a brand-new root-owned directory (this
+  # volume, root:root like a bind-mount source Docker creates). The runtime
+  # image, started as Compose starts the API, must hand it to 10001:10001,
+  # drop every capability and then store, read and remove a file in it.
+  storage-gate:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: runtime
+      args:
+        APP_NAME: familyinator3000
+        APP_VERSION: 0.0.0+release-gate
+        APP_REVISION: 0000000000000000000000000000000000000000
+      secrets:
+        - registry_user
+        - registry_password
+    user: "0:0"
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001,mode=0700
+    volumes:
+      - release-family-files:/app/family-files
+    environment:
+      # The probe imports the application's settings; it opens no database.
+      DATABASE_URL: postgresql+asyncpg://unused:unused@127.0.0.1:1/unused
+    network_mode: none
+    command:
+      - /app/backend/.venv/bin/python
+      - -m
+      - scripts.storage_probe
+      - --hold-ready-file
+      - /tmp/storage-probe.ready
+    healthcheck:
+      test:
+        - CMD
+        - /usr/local/bin/python
+        - -I
+        - -S
+        - -c
+        - "import os; raise SystemExit(not os.path.isfile('/tmp/storage-probe.ready'))"
+      interval: 2s
+      timeout: 3s
+      retries: 120
+      start_period: 5s
+
   backend-gate:
     build:
       context: .
@@ -27,6 +81,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      storage-gate:
+        condition: service_healthy
     command: ["uv", "run", "python", "-m", "scripts.postgres_release_gate"]
 
 secrets:
@@ -34,3 +90,6 @@ secrets:
     environment: REGISTRY_USER
   registry_password:
     environment: REGISTRY_PASSWORD
+
+volumes:
+  release-family-files:

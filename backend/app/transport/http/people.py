@@ -21,6 +21,8 @@ from app.contracts.people import (
     PersonSort,
     Sex,
 )
+from app.infrastructure.file_store import get_file_store
+from app.ports.files import FileStore
 from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
 
@@ -147,13 +149,19 @@ async def delete_person(
     person_id: UUID,
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
+    store: FileStore = Depends(get_file_store),
 ):
     """The person's part in every event goes (events left without a
     principal go too), and so do their child links and partner slots;
-    families left with nobody are deleted."""
+    families left with nobody are deleted. Their media stay, without the
+    links to them; their portrait goes."""
 
     return await commands.delete_person(
-        person_id=person_id, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+        person_id=person_id,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+        file_store=store,
     )
 
 

@@ -24,6 +24,8 @@ from app.application.archive.summaries import (
     name_script,
     snapshot,
 )
+from app.application.media import reads as media_reads
+from app.application.media.reads import MediaRefs
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
 
@@ -74,12 +76,14 @@ class View:
         participants: dict[UUID, list[EventParticipant]],
         family_dates: FamilyDates,
         citations: CitationRows,
+        media: MediaRefs,
     ) -> None:
         self.snap = snap
         self.events = events
         self.participants = participants
         self.family_dates = family_dates
         self.citations = citations
+        self.media = media
 
     @property
     def graph(self):
@@ -116,6 +120,7 @@ class View:
             "place": self.snap.places.of(self.events[event_id]),
             "citations": self.citations.event(event_id),
             "proof": self.event_proof(event_id),
+            "media": self.media.of("event", event_id),
         }
 
     def event_fact_label(self, event_id: UUID) -> str:
@@ -151,6 +156,7 @@ class View:
             "ended": self.family_dates.ended(family_id),
             "events": [self.event(event.id) for event in family_events],
             "citations": self.citations.family(family_id),
+            "media": self.media.of("family", family_id),
             "created_at": row.created_at,
             "updated_at": row.updated_at,
         }
@@ -167,6 +173,7 @@ async def load_view(
     rows: store.GraphRows | None = None,
     name_ids: Iterable[UUID] = (),
     cited_people: Iterable[UUID] = (),
+    media_people: Iterable[UUID] = (),
 ) -> View:
     """Everything shown about these people, families (with their partners,
     children and events) and events (with their participants)."""
@@ -201,7 +208,17 @@ async def load_view(
         family_ids=families,
         person_ids=cited_people,
     )
-    return View(snap, events, participants, FamilyDates(family_items, snap.places), citations)
+    media = await media_reads.load_refs(
+        db,
+        workspace_id,
+        snap.places,
+        person_ids=media_people,
+        event_ids=events,
+        family_ids=families,
+    )
+    return View(
+        snap, events, participants, FamilyDates(family_items, snap.places), citations, media
+    )
 
 
 def fact_label_for_event(event: Event) -> str:
@@ -241,6 +258,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         rows=rows,
         name_ids={name.id for name in own_names},
         cited_people={person_id},
+        media_people={person_id},
     )
     snap = view.snap
     summary = snap.summary(person_id)
@@ -369,6 +387,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "places": [snap.places.ref(place_id) for place_id in places],
         "citations": view.citations.person(person_id),
         "sources": person_sources(view, person_id, events, names, own_facts),
+        "media": view.media.of("person", person_id),
         "created_at": person.created_at,
     }
 
