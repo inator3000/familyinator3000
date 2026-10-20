@@ -649,7 +649,8 @@ describe('tree layout', () => {
     // Taras with his parents (his father's link of unknown relation), his father's parents,
     // brother and nephew; his mother's second husband with a son of his own (Taras's
     // step-brother) and a son with her (Taras's half-brother), each with hidden descendants;
-    // Taras's adopted son (with a son of his own), a birth son and a son of unknown relation.
+    // Taras's adopted son (with a son of his own), a birth son and a son of unknown relation;
+    // his partner's later husband, Lev's step-father; an adoptive mother with her parents.
     const person = (id: string, generation: number) => ({ id, generation, given: id })
     const child = (person_id: string, relation1: string, relation2: string, position: number) =>
       ({
@@ -661,12 +662,16 @@ describe('tree layout', () => {
     const family = (
       id: string,
       partner1_id: string,
-      partner2_id: string,
+      partner2_id: string | null,
       children: TreeInput['families'][number]['children'],
     ) => ({ id, partner1_id, partner2_id, children, marriage: null, divorce: null, ended: false })
     const tree: TreeInput = {
       focus_id: 'Taras',
       people: [
+        person('Yurii', -2),
+        person('Zoia', -2),
+        person('Hanna', -1),
+        person('Maksym', 0),
         person('Hnat', -2),
         person('Odarka', -2),
         person('Pavlo', -1),
@@ -702,6 +707,9 @@ describe('tree layout', () => {
           child('Marko', 'unknown', 'unknown', 2),
         ]),
         family('adopted', 'Ostap', 'Iryna', [child('Yarko', 'birth', 'birth', 0)]),
+        family('later', 'Maksym', 'Daryna', [child('Lev', 'step', 'birth', 0)]),
+        family('hannas', 'Yurii', 'Zoia', [child('Hanna', 'birth', 'birth', 0)]),
+        family('adoptive', 'Hanna', null, [child('Taras', 'adopted', 'adopted', 0)]),
       ],
       missing_parents: [],
       more_up: [],
@@ -722,6 +730,14 @@ describe('tree layout', () => {
       expect(drop('own', card('Ostap')).quiet).toBe(true)
       expect(drop('adopted', card('Yarko')).quiet).toBe(true)
       expect(drop('pill:Stepan', 'pill:Stepan').quiet).toBe(true)
+      // Lev by birth of Daryna, who is not Taras's blood relative: her later family's line to
+      // him is quiet. So are the adoptive mother's line to Taras and her parents' line to her.
+      const link = (familyId: string, key: string) =>
+        byFamily.get(familyId)!.links.find((l) => l.key === key)!.segments
+      expect(link('later', card('Lev')).every((x) => x.quiet)).toBe(true)
+      expect(byFamily.get('later')!.stem!.quiet).toBe(true)
+      expect(link('adoptive', card('Taras')).every((x) => x.quiet && x.dashed)).toBe(true)
+      expect(drop('hannas', card('Hanna')).quiet).toBe(true)
       // Birth and unknown links, through the father's link of unknown relation to his parents,
       // brother and nephew; a pill under the half-brother.
       for (const [familyId, given] of [
@@ -742,6 +758,112 @@ describe('tree layout', () => {
         expect(byFamily.get(id)!.stem!.quiet, id).toBeFalsy()
       }
       expect(byFamily.get('adopted')!.join!.quiet).toBe(true)
+    }
+  })
+
+  it('grows the birth family of a child drawn as a dashed link beside the family it hangs from', () => {
+    // Daryna and Taras adopted Ostap, drawn under his birth parents Bohdan and Vira (who have no
+    // other place here). Taras's brother Roman's family stands on the right, so the near end is
+    // the left one, beside Daryna.
+    const person = (id: string, generation: number) => ({ id, generation, given: id })
+    const child = (person_id: string, relation: string, position: number) =>
+      ({
+        person_id,
+        relation1: relation,
+        relation2: relation,
+        position,
+      }) as TreeInput['families'][number]['children'][number]
+    const family = (
+      id: string,
+      partner1_id: string,
+      partner2_id: string,
+      children: TreeInput['families'][number]['children'],
+    ) => ({ id, partner1_id, partner2_id, children, marriage: null, divorce: null, ended: false })
+    const tree: TreeInput = {
+      focus_id: 'Taras',
+      people: [
+        person('Bohdan', 0),
+        person('Vira', 0),
+        person('Ostap', 1),
+        person('Ivan', -1),
+        person('Olena', -1),
+        person('Taras', 0),
+        person('Daryna', 0),
+        person('Lev', 1),
+        person('Roman', 0),
+        person('Alla', 0),
+        person('Kyrylo', 1),
+        person('Marta', 1),
+      ],
+      families: [
+        family('birth', 'Bohdan', 'Vira', [child('Ostap', 'birth', 0)]),
+        family('parents', 'Ivan', 'Olena', [
+          child('Taras', 'birth', 0),
+          child('Roman', 'birth', 1),
+        ]),
+        family('own', 'Daryna', 'Taras', [child('Lev', 'birth', 0), child('Ostap', 'adopted', 1)]),
+        family('roman', 'Roman', 'Alla', [child('Kyrylo', 'birth', 0), child('Marta', 'birth', 1)]),
+      ],
+      missing_parents: [],
+      more_up: [],
+      more_down: [],
+    }
+    for (const newerOnTop of [false, true]) {
+      const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+      const at = (given: string) => layout.personNode.get(given)!
+      expect(unconnectedCards(tree, layout)).toEqual([])
+      expect(at('Vira').x + at('Vira').w).toBeLessThan(at('Daryna').x)
+      const byFamily = new Map(layout.connectors.map((c) => [c.familyId, c]))
+      expect(byFamily.get('birth')!.drops.map((d) => d.key)).toEqual([at('Ostap').key])
+      expect(byFamily.get('own')!.links.map((l) => l.key)).toEqual([at('Ostap').key])
+      expect(layout.nodes.filter((n) => n.kind === 'ref')).toEqual([])
+    }
+  })
+
+  it("grows an in-law's family with no parent in the window from her sister", () => {
+    // Taras's brother Roman married Alla; her family is known only by her sister Sofiia.
+    const person = (id: string, generation: number) => ({ id, generation, given: id })
+    const birth = (person_id: string, position: number) =>
+      ({
+        person_id,
+        relation1: 'birth',
+        relation2: 'birth',
+        position,
+      }) as TreeInput['families'][number]['children'][number]
+    const family = (
+      id: string,
+      partner1_id: string | null,
+      partner2_id: string | null,
+      children: TreeInput['families'][number]['children'],
+    ) => ({ id, partner1_id, partner2_id, children, marriage: null, divorce: null, ended: false })
+    const tree: TreeInput = {
+      focus_id: 'Taras',
+      people: [
+        person('Ivan', -1),
+        person('Olena', -1),
+        person('Taras', 0),
+        person('Roman', 0),
+        person('Alla', 0),
+        person('Sofiia', 0),
+      ],
+      families: [
+        family('parents', 'Ivan', 'Olena', [birth('Taras', 0), birth('Roman', 1)]),
+        family('roman', 'Roman', 'Alla', []),
+        family('sisters', null, null, [birth('Alla', 0), birth('Sofiia', 1)]),
+      ],
+      missing_parents: [],
+      more_up: [],
+      more_down: [],
+    }
+    for (const newerOnTop of [false, true]) {
+      const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+      const alla = layout.personNode.get('Alla')!
+      expect(unconnectedCards(tree, layout)).toEqual([])
+      expect(layout.nodes.filter((n) => n.kind === 'ref')).toEqual([])
+      const sisters = layout.connectors.find((c) => c.familyId === 'sisters')!
+      expect(sisters.drops.map((d) => d.key)).toEqual([layout.personNode.get('Sofiia')!.key])
+      expect(sisters.links.map((l) => l.key)).toEqual([alla.key])
+      expect(sisters.links[0]!.segments.every((x) => x.quiet && !x.dashed)).toBe(true)
     }
   })
 

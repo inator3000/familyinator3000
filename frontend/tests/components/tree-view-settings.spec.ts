@@ -211,4 +211,24 @@ describe('the tree view settings', () => {
     expect(useTreeSettingsStore().mode).toBe('all')
     expect(treeModes().at(-1)).toBe('all')
   })
+
+  it("names the dotted non-blood lines in the tree's legend, on a phone too", async () => {
+    await open()
+    expect(document.body.querySelector('.tree-legend')!.textContent).toContain('Non-blood')
+    wrapper!.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    happy.setViewport({ width: 390, height: 844 })
+    try {
+      await open()
+      const toggle = document.body.querySelector<HTMLElement>('.tree-legend__toggle')!
+      toggle.click()
+      await flushPromises()
+      expect(document.body.querySelector('#tree-legend')!.textContent).toContain('Non-blood')
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
+  })
 })
