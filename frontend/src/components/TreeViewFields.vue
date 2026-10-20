@@ -5,7 +5,7 @@ import { FormField, FormStack, SegmentedPicker, ToggleField } from '@inator/ui-k
 import type { TreeMode } from '../api/contracts'
 import { TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
 
-/** The tree's view settings: which relatives and which way up. A change applies at once and
+/** The tree's view settings: which relatives, which way up and the family-side colours. A change applies at once and
  * is saved as the member's default in this archive. */
 const settings = useTreeSettingsStore()
 const message = useMessage()
@@ -15,7 +15,7 @@ const explanation = computed(
   () => TREE_MODES.find((mode) => mode.value === settings.mode)?.description ?? '',
 )
 
-async function save(patch: { mode?: TreeMode; newer_on_top?: boolean }) {
+async function save(patch: { mode?: TreeMode; newer_on_top?: boolean; family_sides?: boolean }) {
   if (!(await settings.update(patch))) message.error('Couldn’t save the tree view. Try again.')
 }
 
@@ -26,6 +26,10 @@ const mode = computed({
 const newerOnTop = computed({
   get: () => settings.newerOnTop,
   set: (value: boolean) => void save({ newer_on_top: value }),
+})
+const familySides = computed({
+  get: () => settings.familySides,
+  set: (value: boolean) => void save({ family_sides: value }),
 })
 </script>
 
@@ -45,6 +49,11 @@ const newerOnTop = computed({
       v-model="newerOnTop"
       label="Newer generations on top"
       description="Children above, ancestors below. Off: ancestors on top."
+    />
+    <ToggleField
+      v-model="familySides"
+      label="Colour by family side"
+      description="A stripe on each card: father’s side, mother’s side, and the partner’s."
     />
   </FormStack>
 </template>

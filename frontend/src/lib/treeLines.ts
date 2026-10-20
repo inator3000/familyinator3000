@@ -75,8 +75,14 @@ function hopping(h: Segment, xs: number[], radius: number, junctions: number[]):
   return `${d}H${right}`
 }
 
+/** How far each of a double line's two strands runs from its centre line. */
+export const doubleOffset = (radius: number) => Math.max(1.5, radius * 0.5)
+
 /** A layout's lines as SVG path data, with jumps of `radius`, one path per style: solid and
- * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed. */
+ * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed.
+ * A double line (a marriage, an adopted child's drop) is two strands either side of its
+ * centre line, hopping where the centre line hops; a double drop's strands are joined across
+ * its top, so they meet the bar or the stem they hang from. */
 export function wirePaths(
   layout: TreeLayout,
   radius: number,
@@ -101,13 +107,27 @@ export function wirePaths(
     quiet: [] as string[],
     quietDashed: [] as string[],
   }
-  for (const s of all) {
-    const xs = hops.get(s)
-    const d = xs
-      ? hopping(s, xs, radius, junctionsOn(s))
+  const draw = (s: Segment, xs: number[] | undefined, junctions: () => number[]) =>
+    xs
+      ? hopping(s, xs, radius, junctions())
       : s.x1 === s.x2
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`
+  const offset = doubleOffset(radius)
+  for (const s of all) {
+    const xs = hops.get(s)
+    let d: string
+    if (!s.double) d = draw(s, xs, () => junctionsOn(s))
+    else if (s.x1 === s.x2) {
+      d =
+        `M${s.x1 - offset} ${s.y1}H${s.x1 + offset}` +
+        draw({ ...s, x1: s.x1 - offset, x2: s.x1 - offset }, undefined, () => []) +
+        draw({ ...s, x1: s.x1 + offset, x2: s.x1 + offset }, undefined, () => [])
+    } else {
+      d =
+        draw({ ...s, y1: s.y1 - offset, y2: s.y1 - offset }, xs, () => junctionsOn(s)) +
+        draw({ ...s, y1: s.y1 + offset, y2: s.y1 + offset }, xs, () => junctionsOn(s))
+    }
     paths[s.quiet ? (s.dashed ? 'quietDashed' : 'quiet') : s.dashed ? 'dashed' : 'solid'].push(d)
   }
   return {

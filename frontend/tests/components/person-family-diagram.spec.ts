@@ -18,6 +18,7 @@ import { personRecord } from '../support/proofFixtures'
 
 let record: Person
 let newerOnTop: boolean
+let familySides = true
 let wrapper: ReturnType<typeof mount> | null = null
 
 function respond(input: unknown): Response {
@@ -28,7 +29,7 @@ function respond(input: unknown): Response {
   if (url.pathname === '/api/tree')
     return Response.json({ ...mykolaTree, mode: 'family', total: mykolaTree.people.length })
   if (url.pathname === '/api/me/tree-settings')
-    return Response.json({ mode: 'all', newer_on_top: newerOnTop })
+    return Response.json({ mode: 'all', newer_on_top: newerOnTop, family_sides: familySides })
   if (url.pathname === '/api/me/home-person') return Response.json({ person: null })
   if (url.pathname === `/api/people/${record.id}`) return Response.json(record)
   return Response.json({ detail: 'not here' }, { status: 404 })
@@ -39,12 +40,13 @@ const treeRequests = () =>
     .map(([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x'))
     .filter((url) => url.pathname === '/api/tree')
 
-const topOf = (given: string) =>
-  Number.parseFloat(
-    [...document.body.querySelectorAll<HTMLElement>('.person-mini button.fam-node')].find((node) =>
-      node.getAttribute('aria-label')?.startsWith(given),
-    )!.style.top,
-  )
+const miniNode = (given: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('.person-mini button.fam-node')].find((node) =>
+    node.getAttribute('aria-label')?.startsWith(given),
+  )!
+const topOf = (given: string) => Number.parseFloat(miniNode(given).style.top)
+const stripeOf = (given: string) =>
+  miniNode(given).querySelector<HTMLElement>('.fam-node__stripe')?.style.background ?? null
 
 async function open() {
   record = personRecord({ id: mykolaTree.focus_id })
@@ -100,5 +102,22 @@ describe('the family diagram on a person’s page', () => {
     newerOnTop = false
     await open()
     expect(topOf('Kateryna')).toBeLessThan(topOf('Mykola'))
+  })
+
+  it('marks the family sides from the person, unless the member turned them off', async () => {
+    newerOnTop = true
+    familySides = true
+    await open()
+    expect(stripeOf('Petro Hryhorovych')).toBe('var(--fam-side-paternal)')
+    expect(stripeOf('Kateryna')).toBe('var(--fam-side-maternal)')
+    expect(stripeOf('Lidiia')).toBe('var(--fam-side-maternal)')
+    expect(stripeOf('Mykola')).toBeNull()
+    wrapper?.unmount()
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    familySides = false
+    await open()
+    expect(document.body.querySelectorAll('.person-mini .fam-node__stripe')).toHaveLength(0)
+    familySides = true
   })
 })

@@ -20,7 +20,7 @@ import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
-type Settings = { mode: string; newer_on_top: boolean }
+type Settings = { mode: string; newer_on_top: boolean; family_sides: boolean }
 let stored: Settings
 let saveFails: boolean
 let settingsFail: boolean
@@ -82,7 +82,7 @@ describe('the tree view settings', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
-    stored = { mode: 'direct', newer_on_top: true }
+    stored = { mode: 'direct', newer_on_top: true, family_sides: true }
     saveFails = false
     settingsFail = false
     total = null
@@ -127,7 +127,7 @@ describe('the tree view settings', () => {
     )!
 
   it('opens in the saved view: its relatives, newer generations on top', async () => {
-    stored = { mode: 'blood', newer_on_top: true }
+    stored = { mode: 'blood', newer_on_top: true, family_sides: true }
     await open()
     expect(treeModes()).toEqual(['blood'])
     // Children above Mykola, his parents below; the steppers read top to bottom.
@@ -184,7 +184,7 @@ describe('the tree view settings', () => {
 
   it('falls back to the defaults when the settings cannot load', async () => {
     settingsFail = true
-    stored = { mode: 'all', newer_on_top: false }
+    stored = { mode: 'all', newer_on_top: false, family_sides: false }
     await open()
     expect(treeModes()).toEqual(['direct'])
     expect(topOf('Petro Mykolaiovych')).toBeLessThan(topOf('Mykola'))
@@ -210,6 +210,59 @@ describe('the tree view settings', () => {
     expect(stored.mode).toBe('all')
     expect(useTreeSettingsStore().mode).toBe('all')
     expect(treeModes().at(-1)).toBe('all')
+  })
+
+  const stripeOf = (given: string) =>
+    nodeOf(given).querySelector<HTMLElement>('.fam-node__stripe')?.style.background ?? null
+  const legendSides = () =>
+    [...document.body.querySelectorAll('.tree-legend [aria-label="Family sides"] li')].map((li) =>
+      li.textContent?.trim(),
+    )
+
+  it('marks each card with its family side and names the sides in the legend', async () => {
+    await open()
+    // Mykola's father's parents, his mother with her second husband and their daughter, his
+    // wife's parents; Mykola, his wife and their children stay plain.
+    expect(stripeOf('Hryhorii')).toBe('var(--fam-side-paternal)')
+    expect(stripeOf('Petro Hryhorovych')).toBe('var(--fam-side-paternal)')
+    expect(stripeOf('Kateryna')).toBe('var(--fam-side-maternal)')
+    expect(stripeOf('Stepan')).toBe('var(--fam-side-maternal)')
+    expect(stripeOf('Lidiia')).toBe('var(--fam-side-maternal)')
+    expect(stripeOf('Ivan Petrovych')).toBe('var(--fam-side-partner-paternal)')
+    expect(stripeOf('Oleksandra')).toBe('var(--fam-side-partner-maternal)')
+    for (const given of ['Mykola', 'Hanna', 'Petro Mykolaiovych', 'Olha']) {
+      expect(stripeOf(given), given).toBeNull()
+    }
+    expect(nodeOf('Kateryna').getAttribute('aria-label')).toContain('mother’s side')
+    expect(legendSides()).toEqual([
+      'Father’s side',
+      'Mother’s side',
+      'Hanna’s father’s side',
+      'Hanna’s mother’s side',
+    ])
+  })
+
+  it('turns the family-side colours off and keeps that as the default', async () => {
+    await open()
+    await openView()
+    const toggle = [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].at(-1)!
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    toggle.click()
+    await flushPromises()
+    expect(patches()).toEqual([{ family_sides: false }])
+    expect(stored.family_sides).toBe(false)
+    expect(stripeOf('Kateryna')).toBeNull()
+    expect(document.body.querySelectorAll('.fam-node__stripe')).toHaveLength(0)
+    expect(legendSides()).toEqual([])
+    // Only the drawing changes: no new request for the tree.
+    expect(treeModes()).toEqual(['direct'])
+  })
+
+  it('opens without the colours when they were turned off', async () => {
+    stored = { mode: 'direct', newer_on_top: true, family_sides: false }
+    await open()
+    expect(document.body.querySelectorAll('.fam-node__stripe')).toHaveLength(0)
+    expect(document.body.querySelector('.tree-legend')!.textContent).not.toContain('side')
   })
 
   it("names the dotted non-blood lines in the tree's legend, on a phone too", async () => {

@@ -161,8 +161,14 @@ async def tree(
 async def _tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeSettingsOut:
     row = await db.get(TreeSettings, (workspace.workspace_id, workspace.actor_id))
     if row is None:
-        return TreeSettingsOut(mode=TreeMode.DIRECT, newer_on_top=True)
-    return TreeSettingsOut(mode=TreeMode(row.mode), newer_on_top=row.newer_on_top)
+        return TreeSettingsOut(mode=TreeMode.DIRECT, newer_on_top=True, family_sides=True)
+    return _settings_out(row)
+
+
+def _settings_out(row: TreeSettings) -> TreeSettingsOut:
+    return TreeSettingsOut(
+        mode=TreeMode(row.mode), newer_on_top=row.newer_on_top, family_sides=row.family_sides
+    )
 
 
 async def get_tree_settings(workspace: OperationContext, db: AsyncSession) -> TreeSettingsOut:
@@ -180,15 +186,21 @@ async def update_tree_settings(
         row = await db.get(TreeSettings, key)
         if row is None:
             row = TreeSettings(
-                workspace_id=key[0], user_id=key[1], mode=TreeMode.DIRECT.value, newer_on_top=True
+                workspace_id=key[0],
+                user_id=key[1],
+                mode=TreeMode.DIRECT.value,
+                newer_on_top=True,
+                family_sides=True,
             )
             db.add(row)
         if payload.mode is not None:
             row.mode = payload.mode.value
         if payload.newer_on_top is not None:
             row.newer_on_top = payload.newer_on_top
+        if payload.family_sides is not None:
+            row.family_sides = payload.family_sides
         await db.flush()
-        result = TreeSettingsOut(mode=TreeMode(row.mode), newer_on_top=row.newer_on_top)
+        result = _settings_out(row)
         await uow.commit()
         return result
 

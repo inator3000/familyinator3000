@@ -105,6 +105,10 @@ class TreeSettingsOut(StrictResponseModel):
     newer_on_top: bool = Field(
         description="Draw descendants above and ancestors below (the default); false: ancestors on top"
     )
+    family_sides: bool = Field(
+        description="Mark each relative's family side (the focus's father's and mother's, the"
+        " partner's father's and mother's) with a coloured stripe; on by default"
+    )
 
 
 class TreeSettingsPatch(StrictRequestModel):
@@ -112,6 +116,7 @@ class TreeSettingsPatch(StrictRequestModel):
 
     mode: TreeMode | None = None
     newer_on_top: bool | None = None
+    family_sides: bool | None = None
 
 
 class HomePersonIn(StrictRequestModel):

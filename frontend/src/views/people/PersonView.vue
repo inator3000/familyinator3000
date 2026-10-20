@@ -413,6 +413,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             :compact="isMobile"
             :selected="p.id"
             :newer-on-top="treeSettings.newerOnTop"
+            :sides="treeSettings.familySides"
             @select="openPerson"
             @refocus="openPerson"
             @add-parents="miniAddParents"

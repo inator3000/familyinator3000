@@ -35,6 +35,7 @@ import ProofLegend from '../../components/ProofLegend.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
+import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile } from '../../lib/viewport'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 
@@ -296,6 +297,24 @@ const capped = computed(() =>
     ? `Showing ${formatCount(tree.value.people.length)} of ${formatCount(tree.value.total)} relatives — fewer generations show everyone.`
     : '',
 )
+/** The family sides drawn on this tree, for the legend; the partner's by their name. */
+const sideEntries = computed(() => {
+  if (!settings.familySides || !tree.value) return []
+  const { partnerId, sides } = familySides(tree.value)
+  const shown = new Set([...sides.values()].flat())
+  const partner = tree.value.people.find((person) => person.id === partnerId)
+  const theirs = partner ? `${givenName(partner)}’s` : 'Partner’s'
+  const labels: Record<FamilySide, string> = {
+    paternal: 'Father’s side',
+    maternal: 'Mother’s side',
+    'partner-paternal': `${theirs} father’s side`,
+    'partner-maternal': `${theirs} mother’s side`,
+  }
+  return FAMILY_SIDES.filter((side) => shown.has(side)).map((side) => ({
+    side,
+    label: labels[side],
+  }))
+})
 const focusLabel = computed(() =>
   focusPerson.value
     ? {
@@ -320,6 +339,7 @@ const focusLabel = computed(() =>
         :cover-bottom="coverBottom"
         :cover-top="coverTop"
         :newer-on-top="settings.newerOnTop"
+        :sides="settings.familySides"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"
@@ -442,7 +462,7 @@ const focusLabel = computed(() =>
         @edit-family="editFamily"
       />
       <div v-if="!isMobile" class="tree-legend">
-        <ProofLegend compact lines />
+        <ProofLegend compact lines :sides="sideEntries" />
       </div>
       <div
         v-else
@@ -473,7 +493,7 @@ const focusLabel = computed(() =>
           </button>
         </div>
         <div v-if="legendOpen" id="tree-legend" class="tree-legend__card">
-          <ProofLegend compact lines />
+          <ProofLegend compact lines :sides="sideEntries" />
         </div>
       </div>
       <InlineNotice v-if="failure" class="tree-notice" tone="error">{{ failure }}</InlineNotice>
@@ -737,8 +757,9 @@ const focusLabel = computed(() =>
   border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
+/* Two columns, the same in every group of the legend. */
 .tree-legend__card :deep(.fam-legend) {
   display: grid;
-  grid-template-columns: repeat(2, auto);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 </style>

@@ -3,6 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Tree } from '../../src/api/contracts'
 import ProofLegend from '../../src/components/ProofLegend.vue'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
+import { DESKTOP_LAYOUT } from '../../src/lib/treeLayout'
+import { doubleOffset } from '../../src/lib/treeLines'
 import lysenkoAll from '../fixtures/lysenko-taras-all-3-2.json'
 import lysenkoBlood from '../fixtures/lysenko-taras-blood-3-2.json'
 
@@ -39,5 +41,41 @@ describe('non-blood lines', () => {
     wrapper.unmount()
     wrapper = mount(ProofLegend)
     expect(wrapper.text()).not.toContain('Non-blood')
+  })
+
+  it('names the koseki lines in the legend: marriage, birth child, adopted / foster, non-blood', () => {
+    wrapper = mount(ProofLegend, { props: { lines: true } })
+    expect(
+      wrapper
+        .find('[aria-label="Lines"]')
+        .findAll('li')
+        .map((li) => li.text()),
+    ).toEqual(['Marriage', 'Birth child', 'Adopted / foster', 'Non-blood'])
+    // Two strands for a marriage and an adoption, one for a birth child.
+    const strokes = wrapper
+      .find('[aria-label="Lines"]')
+      .findAll('path')
+      .map((path) => (path.attributes('d')!.match(/[VH]/g) ?? []).length)
+    expect(strokes.slice(0, 3)).toEqual([2, 1, 3])
+  })
+
+  it('draws a married couple with two strands on the canvas', () => {
+    wrapper = mount(TreeCanvas, { props: { tree: lysenkoBlood as unknown as Tree } })
+    const solid = wrapper.find('.fam-tree__wires path').attributes('d')!
+    // The married couples' lines between their cards: each twice, two offsets apart.
+    const lines = [...solid.matchAll(/M([\d.-]+) ([\d.-]+)H([\d.-]+)/g)].map((m) => ({
+      x1: Number(m[1]),
+      y: Number(m[2]),
+      x2: Number(m[3]),
+    }))
+    const pairs = lines.filter((a) =>
+      lines.some(
+        (b) =>
+          b.x1 === a.x1 &&
+          b.x2 === a.x2 &&
+          Math.abs(b.y - a.y - 2 * doubleOffset(DESKTOP_LAYOUT.jump)) < 0.01,
+      ),
+    )
+    expect(pairs.length).toBeGreaterThan(0)
   })
 })

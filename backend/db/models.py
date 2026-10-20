@@ -697,6 +697,7 @@ class TreeSettings(Base):
     user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
     mode: Mapped[str] = mapped_column(String(16), default="direct", server_default="direct")
     newer_on_top: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    family_sides: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 MEDIA_KINDS = ("photo", "scan", "document")

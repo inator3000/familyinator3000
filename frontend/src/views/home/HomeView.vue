@@ -270,6 +270,7 @@ function saved(person: PersonSummary) {
                 :compact="isMobile"
                 :selected="home.person.id"
                 :newer-on-top="treeSettings.newerOnTop"
+                :sides="treeSettings.familySides"
                 @select="(id) => router.push(`/person/${id}`)"
                 @refocus="(id) => router.push(`/person/${id}`)"
                 @add-parents="router.push(`/person/${home.person.id}`)"

@@ -78,6 +78,8 @@ export interface TreeInputFamily {
   partner1_id: string | null
   partner2_id: string | null
   children: { person_id: string; position: number; relation1: Relation; relation2: Relation }[]
+  /** A married couple's line is double (koseki style); partners' and unknown ones single. */
+  kind?: 'married' | 'partners' | 'unknown'
   marriage: string | null
   divorce: string | null
   ended: boolean
@@ -127,10 +129,15 @@ export interface Segment {
   y2: number
   dashed?: boolean
   /** Not a blood line of the focus: a line to someone who is not a blood relative's child by
-   * birth (an in-law's parents to the in-law and their brothers and sisters, a step, adoptive or
-   * foster link; a link of unknown relation counts as birth), or a couple line between two people
-   * neither of whom is the focus's blood relative. */
+   * birth (an in-law's parents to the in-law and their brothers and sisters, a step link; a link
+   * of unknown relation counts as birth; an adopted or foster child's line is a family line when
+   * a partner who adopted them is a blood relative), or a couple line between two people neither
+   * of whom is the focus's blood relative. */
   quiet?: boolean
+  /** Koseki style: a married couple's line (not ended), and the drop to an adopted or foster
+   * child (no parent there by birth), are drawn as two parallel lines. The segment is their
+   * centre line. */
+  double?: boolean
 }
 
 interface FamilyConnector {
@@ -420,6 +427,35 @@ export function marriageText(family: Pick<TreeInputFamily, 'marriage' | 'divorce
   if (married && divorced) return `${married} ÷ ${divorced}`
   if (divorced) return `÷ ${divorced}`
   return married
+}
+
+/** A couple drawn with the double line: married (or of unknown kind with a marriage date)
+ * and not ended. An ended marriage keeps its dashed line; partners' line is single. */
+function marriedLine(family: Pick<TreeInputFamily, 'kind' | 'marriage' | 'ended'>): boolean {
+  if (family.ended) return false
+  return family.kind === 'married' || (family.kind !== 'partners' && !!family.marriage)
+}
+
+/** How a child hangs from a family: `birth` when a partner there is their parent by birth or
+ * of unknown relation (one drop line), `adopted` when none is but one adopted or fosters
+ * them (a double line), `step` otherwise (a non-blood line). */
+function childLine(
+  family: Pick<TreeInputFamily, 'partner1_id' | 'partner2_id'>,
+  child: Pick<TreeInputFamily['children'][number], 'relation1' | 'relation2'>,
+): 'birth' | 'adopted' | 'step' {
+  const relations = (
+    [
+      [family.partner1_id, child.relation1],
+      [family.partner2_id, child.relation2],
+    ] as const
+  )
+    .filter(([id]) => id)
+    .map(([, relation]) => relation)
+  // A family with no partner known: whatever either relation says.
+  if (!relations.length) relations.push(child.relation1, child.relation2)
+  if (relations.some((r) => r === 'birth' || r === 'unknown')) return 'birth'
+  if (relations.some((r) => r === 'adopted' || r === 'foster')) return 'adopted'
+  return 'step'
 }
 
 class Layout {
@@ -1633,6 +1669,8 @@ interface PendingBar {
   /** link: a dashed path to a child drawn under another family, else a plain one. */
   dashed?: boolean
   quiet?: boolean
+  /** link: to an adopted or foster child, its drop to the child is double. */
+  double?: boolean
   key?: string
   childX?: number
   childTop?: number
@@ -1913,6 +1951,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
       const [l, r] = parents as [PlacedNode, PlacedNode]
       const y = top + o.nodeH / 2
       connector.join = { x1: l.x + l.w, y1: y, x2: r.x, y2: y, dashed: !!family?.ended }
+      if (family && marriedLine(family)) connector.join.double = true
       if (partners.length && !partners.some((id) => layout.kin.has(id))) connector.join.quiet = true
       stemX = (l.x + l.w + r.x) / 2
       stemTop = y
@@ -1940,9 +1979,30 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     const linked = draw.linked
       .map((id) => personNode.get(id))
       .filter((n): n is PlacedNode => !!n && n.row === row + 1)
-    // A "+N" pill hangs from its owner.
-    const lineOf = (node: PlacedNode) =>
-      node.kind === 'pill' ? layout.kin.has(node.personId ?? '') : blood(node.personId)
+    // An adopted or foster child's line is a family line when a partner who adopted or
+    // fosters them is the focus's blood relative. A "+N" pill hangs from its owner.
+    const linkOf = (node: PlacedNode) =>
+      node.kind === 'pill'
+        ? undefined
+        : family?.children.find((child) => child.person_id === node.personId)
+    const adopted = (node: PlacedNode) => {
+      const link = linkOf(node)
+      return !!family && !!link && childLine(family, link) === 'adopted'
+    }
+    const lineOf = (node: PlacedNode) => {
+      if (node.kind === 'pill') return layout.kin.has(node.personId ?? '')
+      const link = linkOf(node)
+      if (!family || !link || !adopted(node)) return blood(node.personId)
+      return (
+        [
+          [family.partner1_id, link.relation1],
+          [family.partner2_id, link.relation2],
+        ] as const
+      ).some(
+        ([id, relation]) =>
+          !!id && (relation === 'adopted' || relation === 'foster') && layout.kin.has(id),
+      )
+    }
     const anyBlood = [...children, ...dashed, ...linked].some(lineOf)
     if (!children.length && !dashed.length && !linked.length) {
       if (connector.join) connectors.push(connector)
@@ -1967,6 +2027,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
           y2: child.y,
         }
         if (!lineOf(child)) segment.quiet = true
+        if (adopted(child)) segment.double = true
         connector.drops.push({ key: child.key, segment })
       }
     }
@@ -1985,6 +2046,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
           kind: 'link',
           dashed: isDashed,
           quiet: !lineOf(child),
+          double: adopted(child),
           key: child.key,
           childX,
           childTop: child.y,
@@ -2052,7 +2114,14 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
           key: bar.key!,
           segments: [
             { x1: bar.stemX, y1: y, x2: bar.childX!, y2: y, ...style },
-            { x1: bar.childX!, y1: y, x2: bar.childX!, y2: bar.childTop!, ...style },
+            {
+              x1: bar.childX!,
+              y1: y,
+              x2: bar.childX!,
+              y2: bar.childTop!,
+              ...style,
+              ...(bar.double ? { double: true } : {}),
+            },
           ],
         })
         if (c.stem) c.stem.y2 = Math.max(c.stem.y2, y)

@@ -8720,6 +8720,11 @@
         "additionalProperties": false,
         "description": "Your tree view in this archive, the same on every device.",
         "properties": {
+          "family_sides": {
+            "description": "Mark each relative's family side (the focus's father's and mother's, the partner's father's and mother's) with a coloured stripe; on by default",
+            "title": "Family Sides",
+            "type": "boolean"
+          },
           "mode": {
             "$ref": "#/components/schemas/TreeMode",
             "description": "The relatives `GET /api/tree` shows without `mode`"
@@ -8732,7 +8737,8 @@
         },
         "required": [
           "mode",
-          "newer_on_top"
+          "newer_on_top",
+          "family_sides"
         ],
         "title": "TreeSettingsOut",
         "type": "object"
@@ -8741,6 +8747,17 @@
         "additionalProperties": false,
         "description": "Only the fields sent change.",
         "properties": {
+          "family_sides": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Family Sides"
+          },
           "mode": {
             "anyOf": [
               {

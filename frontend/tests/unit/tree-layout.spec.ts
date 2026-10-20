@@ -645,7 +645,7 @@ describe('tree layout', () => {
     }
   })
 
-  it('draws step and adoptive links quietly, birth links and links of unknown relation as blood lines', () => {
+  it('draws step links quietly, an adoptive one double (quiet from a non-relative), birth links and links of unknown relation as single blood lines', () => {
     // Taras with his parents (his father's link of unknown relation), his father's parents,
     // brother and nephew; his mother's second husband with a son of his own (Taras's
     // step-brother) and a son with her (Taras's half-brother), each with hidden descendants;
@@ -724,10 +724,13 @@ describe('tree layout', () => {
       const drop = (familyId: string, key: string) =>
         byFamily.get(familyId)!.drops.find((d) => d.key === key)!.segment
       const card = (given: string) => layout.personNode.get(given)!.key
-      // Step, adoptive: quiet, as is a pill under a step-brother and the line from the adopted
-      // son to his own son (neither of them is Taras's blood relative).
+      // Step: quiet, as is a pill under a step-brother and the line from the adopted son to his
+      // own son (neither of them is Taras's blood relative). The adopted son hangs from Taras,
+      // a blood relative: a double line, not a quiet one.
       expect(drop('second', card('Stepan')).quiet).toBe(true)
-      expect(drop('own', card('Ostap')).quiet).toBe(true)
+      expect(drop('second', card('Stepan')).double).toBeFalsy()
+      expect(drop('own', card('Ostap')).quiet).toBeFalsy()
+      expect(drop('own', card('Ostap')).double).toBe(true)
       expect(drop('adopted', card('Yarko')).quiet).toBe(true)
       expect(drop('pill:Stepan', 'pill:Stepan').quiet).toBe(true)
       // Lev by birth of Daryna, who is not Taras's blood relative: her later family's line to
@@ -737,6 +740,8 @@ describe('tree layout', () => {
       expect(link('later', card('Lev')).every((x) => x.quiet)).toBe(true)
       expect(byFamily.get('later')!.stem!.quiet).toBe(true)
       expect(link('adoptive', card('Taras')).every((x) => x.quiet && x.dashed)).toBe(true)
+      // Her adoption is double too: the drop into his card, not the lane to it.
+      expect(link('adoptive', card('Taras')).map((x) => !!x.double)).toEqual([false, true])
       expect(drop('hannas', card('Hanna')).quiet).toBe(true)
       // Birth and unknown links, through the father's link of unknown relation to his parents,
       // brother and nephew; a pill under the half-brother.
@@ -750,6 +755,7 @@ describe('tree layout', () => {
         ['uncle', 'Kyrylo'],
       ] as const) {
         expect(drop(familyId, card(given)).quiet, given).toBeFalsy()
+        expect(drop(familyId, card(given)).double, given).toBeFalsy()
       }
       expect(drop('pill:Roman', 'pill:Roman').quiet).toBeFalsy()
       // The couples and the stems with a blood line stay; the adopted son's couple is quiet.

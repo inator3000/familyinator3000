@@ -13,6 +13,7 @@ import {
   type TreeLayout,
 } from '../lib/treeLayout'
 import { wirePaths } from '../lib/treeLines'
+import { type FamilySide, familySides } from '../lib/treeSides'
 import Portrait from './Portrait.vue'
 import ProofMark from './ProofMark.vue'
 
@@ -30,6 +31,8 @@ const props = withDefaults(
     coverTop?: number
     /** Descendants above, ancestors below (the user's tree setting). */
     newerOnTop?: boolean
+    /** A stripe on each card in its family side's colour (the user's tree setting). */
+    sides?: boolean
   }>(),
   {
     mode: 'canvas',
@@ -39,6 +42,7 @@ const props = withDefaults(
     coverBottom: 0,
     coverTop: 0,
     newerOnTop: false,
+    sides: false,
   },
 )
 
@@ -63,6 +67,27 @@ const layout = computed<TreeLayout>(() =>
   layoutTree(props.tree, options.value, { newerOnTop: props.newerOnTop }),
 )
 const people = computed(() => new Map(props.tree.people.map((person) => [person.id, person])))
+const sideMap = computed(() => (props.sides ? familySides(props.tree).sides : null))
+/** The card's stripe: one colour per side, split along the edge for several. */
+function stripe(node: PlacedNode): { background: string } | null {
+  const sides = node.personId ? sideMap.value?.get(node.personId) : undefined
+  if (!sides?.length) return null
+  const colour = (side: FamilySide) => `var(--fam-side-${side})`
+  if (sides.length === 1) return { background: colour(sides[0]!) }
+  const step = 100 / sides.length
+  const stops = sides.map((side, i) => `${colour(side)} ${i * step}% ${(i + 1) * step}%`)
+  return { background: `linear-gradient(${stops.join(', ')})` }
+}
+function sidesLabel(node: PlacedNode): string {
+  const sides = node.personId ? sideMap.value?.get(node.personId) : undefined
+  return sides?.length ? sides.map((side) => SIDE_WORDS[side]).join(' and ') : ''
+}
+const SIDE_WORDS: Record<FamilySide, string> = {
+  paternal: 'father’s side',
+  maternal: 'mother’s side',
+  'partner-paternal': 'partner’s father’s side',
+  'partner-maternal': 'partner’s mother’s side',
+}
 const moreUp = computed(
   () => new Map(props.tree.more_up.map((entry) => [entry.person_id, entry.hidden])),
 )
@@ -355,7 +380,7 @@ function place(node: PlacedNode) {
 function nodeLabel(node: PlacedNode) {
   const p = person(node.personId)
   if (!p) return ''
-  const marks = [p.living ? 'living' : '', p.sourced === false ? 'no source' : '']
+  const marks = [p.living ? 'living' : '', p.sourced === false ? 'no source' : '', sidesLabel(node)]
   return [`${p.display_name}, ${p.lifespan}`, ...marks.filter(Boolean)].join(', ')
 }
 /** Marks at the node's corner: no source (hollow ring), conflict, living. */
@@ -503,6 +528,9 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           @click="emit('select', node.personId!)"
           @dblclick="emit('refocus', node.personId!)"
         >
+          <span v-if="stripe(node)" class="fam-node__side" aria-hidden="true"
+            ><span class="fam-node__stripe" :style="stripe(node)!" /></span
+          >
           <Portrait
             :id="node.personId!"
             :url="person(node.personId)?.portrait_url"
@@ -676,6 +704,25 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 .fam-node:focus-visible {
   outline: 2px solid var(--color-brand);
   outline-offset: 2px;
+}
+/* The family side: a thin stripe on the card's left edge, inside its border. */
+.fam-node__side {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.fam-node__stripe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+}
+.fam-tree--compact .fam-node__stripe,
+.fam-tree--tiny .fam-node__stripe {
+  width: 3px;
 }
 .fam-node--living {
   background: color-mix(in srgb, var(--fam-living) 3%, var(--color-surface-2));

@@ -4358,6 +4358,11 @@ export interface components {
          * @description Your tree view in this archive, the same on every device.
          */
         TreeSettingsOut: {
+            /**
+             * Family Sides
+             * @description Mark each relative's family side (the focus's father's and mother's, the partner's father's and mother's) with a coloured stripe; on by default
+             */
+            family_sides: boolean;
             /** @description The relatives `GET /api/tree` shows without `mode` */
             mode: components["schemas"]["TreeMode"];
             /**
@@ -4371,6 +4376,8 @@ export interface components {
          * @description Only the fields sent change.
          */
         TreeSettingsPatch: {
+            /** Family Sides */
+            family_sides?: boolean | null;
             mode?: components["schemas"]["TreeMode"] | null;
             /** Newer On Top */
             newer_on_top?: boolean | null;

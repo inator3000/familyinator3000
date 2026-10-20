@@ -241,6 +241,7 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
     assert await alice.ok("GET", "/api/me/tree-settings") == {
         "mode": "direct",
         "newer_on_top": True,
+        "family_sides": True,
     }
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"])
     assert tree["mode"] == "direct" and keys(family, tree) == DIRECT
@@ -248,14 +249,17 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
     assert await alice.ok("PATCH", "/api/me/tree-settings", {"mode": "blood"}) == {
         "mode": "blood",
         "newer_on_top": True,
+        "family_sides": True,
     }
     assert await alice.ok("PATCH", "/api/me/tree-settings", {"newer_on_top": False}) == {
         "mode": "blood",
         "newer_on_top": False,
+        "family_sides": True,
     }
     assert await alice.ok("GET", "/api/me/tree-settings") == {
         "mode": "blood",
         "newer_on_top": False,
+        "family_sides": True,
     }
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"])
     assert tree["mode"] == "blood" and keys(family, tree) == DIRECT | SIBLINGS | BLOOD
@@ -263,6 +267,22 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="direct")
     assert tree["mode"] == "direct"
     assert (await alice.ok("GET", "/api/me/tree-settings"))["mode"] == "blood"
+
+    # Colouring by family side: on by default, saved on its own, the other fields kept.
+    assert await alice.ok("PATCH", "/api/me/tree-settings", {"family_sides": False}) == {
+        "mode": "blood",
+        "newer_on_top": False,
+        "family_sides": False,
+    }
+    assert (await alice.ok("GET", "/api/me/tree-settings"))["family_sides"] is False
+    assert (await alice.ok("PATCH", "/api/me/tree-settings", {"mode": "all"}))[
+        "family_sides"
+    ] is False
+    await alice.ok("PATCH", "/api/me/tree-settings", {"family_sides": True, "mode": "blood"})
+    status, _code, _params = await alice.refused(
+        "PATCH", "/api/me/tree-settings", {"family_sides": "yes please"}
+    )
+    assert status == 422
 
     status, _code, _params = await alice.refused("PATCH", "/api/me/tree-settings", {"mode": "x"})
     assert status == 422
@@ -279,7 +299,11 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
     bob = await member(api_database, "bob")
     await alice.ok("PATCH", "/api/me/tree-settings", {"mode": "all", "newer_on_top": False})
     # Bob's own archive: the defaults.
-    assert await bob.ok("GET", "/api/me/tree-settings") == {"mode": "direct", "newer_on_top": True}
+    assert await bob.ok("GET", "/api/me/tree-settings") == {
+        "mode": "direct",
+        "newer_on_top": True,
+        "family_sides": True,
+    }
 
     # Bob as a viewer of Alice's archive keeps his own view there, and hers stays.
     alice_space = await _workspace(alice)
@@ -303,12 +327,21 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         assert status == 200, body
         return body
 
-    assert await bob_in(alice_space, "GET") == {"mode": "direct", "newer_on_top": True}
+    assert await bob_in(alice_space, "GET") == {
+        "mode": "direct",
+        "newer_on_top": True,
+        "family_sides": True,
+    }
     assert await bob_in(alice_space, "PATCH", {"mode": "blood"}) == {
         "mode": "blood",
         "newer_on_top": True,
+        "family_sides": True,
     }
-    assert await alice.ok("GET", "/api/me/tree-settings") == {"mode": "all", "newer_on_top": False}
+    assert await alice.ok("GET", "/api/me/tree-settings") == {
+        "mode": "all",
+        "newer_on_top": False,
+        "family_sides": True,
+    }
     # ... and his own archive is untouched by it.
     assert (await bob_in(bob_space, "GET"))["mode"] == "direct"
 

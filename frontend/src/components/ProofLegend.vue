@@ -1,31 +1,97 @@
 <script setup lang="ts">
 import { LEGEND } from '../lib/proof'
+import type { FamilySide } from '../lib/treeSides'
 import ProofMark from './ProofMark.vue'
 
 /** What the marks mean: confirmed, no source, conflict, living — one line, wrapping on phones.
- * With `lines`, the tree's dotted lines too: families joined by marriage, adoption, step or
- * foster links, not by blood. */
-withDefaults(defineProps<{ compact?: boolean; lines?: boolean }>(), {
-  compact: false,
-  lines: false,
-})
+ * With `lines`, the tree's lines too (koseki style): a marriage's double line, a birth child's
+ * single drop, an adopted or foster child's double drop, and the dotted lines of families
+ * joined by marriage or step links, not by blood. With `sides`, the family sides' stripes
+ * shown on the tree. */
+withDefaults(
+  defineProps<{
+    compact?: boolean
+    lines?: boolean
+    sides?: { side: FamilySide; label: string }[]
+  }>(),
+  {
+    compact: false,
+    lines: false,
+    sides: () => [],
+  },
+)
 </script>
 
 <template>
-  <ul class="fam-legend" :class="{ 'fam-legend--compact': compact }" aria-label="Legend">
-    <li v-for="item in LEGEND" :key="item.state" class="fam-legend__item">
-      <ProofMark :state="item.state" :size="compact ? 11 : 12" />{{ item.label }}
-    </li>
-    <li v-if="lines" class="fam-legend__item">
-      <svg class="fam-legend__line" width="20" height="6" viewBox="0 0 20 6" aria-hidden="true">
-        <path d="M2 3H18" stroke-dasharray="0 4" stroke-linecap="round" />
-      </svg>
-      Non-blood
-    </li>
-  </ul>
+  <div class="fam-legend-groups" :class="{ 'fam-legend-groups--compact': compact }">
+    <ul class="fam-legend" :class="{ 'fam-legend--compact': compact }" aria-label="Legend">
+      <li v-for="item in LEGEND" :key="item.state" class="fam-legend__item">
+        <ProofMark :state="item.state" :size="compact ? 11 : 12" />{{ item.label }}
+      </li>
+    </ul>
+    <ul
+      v-if="sides.length"
+      class="fam-legend"
+      :class="{ 'fam-legend--compact': compact }"
+      aria-label="Family sides"
+    >
+      <li v-for="item in sides" :key="item.side" class="fam-legend__item">
+        <span
+          class="fam-legend__side"
+          :style="{ background: `var(--fam-side-${item.side})` }"
+          aria-hidden="true"
+        />{{ item.label }}
+      </li>
+    </ul>
+    <ul
+      v-if="lines"
+      class="fam-legend"
+      :class="{ 'fam-legend--compact': compact }"
+      aria-label="Lines"
+    >
+      <li class="fam-legend__item">
+        <svg class="fam-legend__line" width="20" height="8" viewBox="0 0 20 8" aria-hidden="true">
+          <path d="M2 2H18M2 6H18" />
+        </svg>
+        Marriage
+      </li>
+      <li class="fam-legend__item">
+        <svg class="fam-legend__line" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+          <path d="M5 1V11" />
+        </svg>
+        Birth child
+      </li>
+      <li class="fam-legend__item">
+        <svg class="fam-legend__line" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
+          <path d="M3 1H7M3 1V11M7 1V11" />
+        </svg>
+        Adopted / foster
+      </li>
+      <li class="fam-legend__item">
+        <svg
+          class="fam-legend__line fam-legend__line--quiet"
+          width="20"
+          height="6"
+          viewBox="0 0 20 6"
+          aria-hidden="true"
+        >
+          <path d="M2 3H18" stroke-dasharray="0 4" stroke-linecap="round" />
+        </svg>
+        Non-blood
+      </li>
+    </ul>
+  </div>
 </template>
 
 <style scoped>
+.fam-legend-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.fam-legend-groups--compact {
+  gap: 4px;
+}
 .fam-legend {
   display: flex;
   flex-wrap: wrap;
@@ -42,10 +108,22 @@ withDefaults(defineProps<{ compact?: boolean; lines?: boolean }>(), {
   gap: 6px;
   white-space: nowrap;
 }
+/* The line's shape, a little brighter than the canvas wires so it reads at legend size. */
 .fam-legend__line {
   fill: none;
+  stroke: color-mix(in srgb, var(--color-text-strong) 45%, transparent);
+  stroke-width: 1.5;
+}
+/* Non-blood: the neutral wire colour, told apart by its dots alone (no accent hue). */
+.fam-legend__line--quiet {
   stroke: var(--color-border-strong);
   stroke-width: 2;
+}
+/* The card stripe, as it stands on a card's edge. */
+.fam-legend__side {
+  width: 4px;
+  height: 12px;
+  border-radius: 2px;
 }
 .fam-legend--compact {
   gap: 4px 10px;

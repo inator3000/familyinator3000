@@ -618,6 +618,7 @@ function windowOf(
       children: family.children
         .map((c, position) => ({ ...c, position }))
         .filter((c) => inWindow.has(c.person_id)),
+      kind: kindOf(family.id),
       marriage: family.marriage,
       divorce: family.divorce,
       ended: family.divorce !== null,
@@ -626,6 +627,14 @@ function windowOf(
     more_up: moreUp,
     more_down: moreDown,
   }
+}
+
+/** The family's kind, from its id alone so the archives stay those of PR4: three in five
+ * married, one partners, one unknown (a marriage date then makes it a married couple's line). */
+function kindOf(id: string): 'married' | 'partners' | 'unknown' {
+  let sum = 0
+  for (const char of id) sum = (sum * 31 + char.charCodeAt(0)) % 9973
+  return (['married', 'married', 'married', 'partners', 'unknown'] as const)[sum % 5]!
 }
 
 /** Window `seed`: a fresh archive of 6–45 steps, a random focus, `up` 0–4, `down` 0–3 and
@@ -778,6 +787,7 @@ export function layoutViolations(
 
   for (const crossing of ghostCrossings(layout)) fail('ghost line crosses a bar', crossing)
   for (const key of unconnectedCards(tree, layout)) fail('joined to the focus by lines', key)
+  found.push(...lineStyleViolations(tree, layout))
   found.push(...familyRunViolations(tree, layout, o))
   return found
 }
@@ -1398,4 +1408,185 @@ function barCrossings(layout: TreeLayout): { line: string; bar: string; y: numbe
     }
   }
   return found
+}
+
+// ---------------------------------------------------------------------------
+// Koseki line styles.
+
+/** A married couple's line is double unless the marriage ended (dashed then); partners' and
+ * unknown ones without a marriage date are single. A child's drop is single when a partner of
+ * the family is their parent by birth or of unknown relation, double when none is and one
+ * adopted or fosters them, and a quiet single line for a step link only (with no partner
+ * known, either relation counts). A dashed or plain
+ * link to a child drawn elsewhere has the drop's style on its last (vertical) part. */
+function lineStyleViolations(tree: TreeInput, layout: TreeLayout): string[] {
+  const found: string[] = []
+  const families = new Map(tree.families.map((f) => [f.id, f]))
+  const byKey = new Map(layout.nodes.map((n) => [n.key, n]))
+  for (const c of layout.connectors) {
+    const family = families.get(c.familyId)
+    if (!family) continue
+    if (c.join) {
+      const married =
+        !family.ended &&
+        (family.kind === 'married' || (family.kind !== 'partners' && !!family.marriage))
+      if (!!c.join.double !== married) found.push(`marriage line: ${c.familyId}`)
+      if (!!c.join.dashed !== family.ended) found.push(`ended marriage dashed: ${c.familyId}`)
+    }
+    const styleOf = (personId: string | null) => {
+      const link = family.children.find((child) => child.person_id === personId)
+      if (!link) return null
+      const relations: string[] = []
+      if (family.partner1_id) relations.push(link.relation1)
+      if (family.partner2_id) relations.push(link.relation2)
+      if (!relations.length) relations.push(link.relation1, link.relation2)
+      if (relations.some((r) => r === 'birth' || r === 'unknown')) return 'birth'
+      return relations.some((r) => r === 'adopted' || r === 'foster') ? 'adopted' : 'step'
+    }
+    const check = (what: string, personId: string | null, line: Segment) => {
+      const style = styleOf(personId)
+      if (!style) return
+      if (!!line.double !== (style === 'adopted'))
+        found.push(`${what} style: ${c.familyId} → ${personId} (${style})`)
+      // (A family with no partner known draws every line as a blood line, as before.)
+      if (style === 'step' && !line.quiet && (family.partner1_id || family.partner2_id))
+        found.push(`${what} step line not quiet: ${c.familyId} → ${personId}`)
+    }
+    for (const drop of c.drops) {
+      const node = byKey.get(drop.key)
+      if (node && node.kind !== 'pill') check('drop', node.personId, drop.segment)
+    }
+    for (const link of c.links) {
+      const node = byKey.get(link.key)
+      const [lane, down] = link.segments
+      if (!node || !lane || !down) continue
+      check('link', node.personId, down)
+      if (lane.double) found.push(`link lane double: ${c.familyId} → ${node.personId}`)
+    }
+  }
+  return found
+}
+
+// ---------------------------------------------------------------------------
+// Family sides, spelled out person by person (`familySides` walks the graph instead).
+
+/** Each person's family sides by the definition in `treeSides.ts`, in its order. */
+export function definedSides(tree: TreeInput): Map<string, string[]> {
+  const focus = tree.focus_id!
+  const people = new Map(tree.people.map((p) => [p.id, p]))
+  const index = new Map(tree.families.map((f, i) => [f.id, i]))
+  const year = (f: TreeInput['families'][number]) =>
+    Number(f.marriage?.match(/\d{3,4}/)?.[0] ?? Number.POSITIVE_INFINITY)
+  const ofFamily = (f: TreeInput['families'][number], id: string, relations: string[]) => {
+    const link = f.children.find((c) => c.person_id === id)
+    if (!link) return []
+    const out: string[] = []
+    if (f.partner1_id && people.has(f.partner1_id) && relations.includes(link.relation1))
+      out.push(f.partner1_id)
+    if (f.partner2_id && people.has(f.partner2_id) && relations.includes(link.relation2))
+      out.push(f.partner2_id)
+    return out
+  }
+  const DESCENT = ['birth', 'unknown', 'adopted']
+  const parentsOf = (id: string) => tree.families.flatMap((f) => ofFamily(f, id, DESCENT))
+  const above = new Map<string, Set<string>>()
+  /** `x` and the people `x` descends from. */
+  const lineOf = (x: string): Set<string> => {
+    let found = above.get(x)
+    if (!found) {
+      found = new Set([x, ...parentsOf(x).flatMap((p) => [...lineOf(p)])])
+      above.set(x, found)
+    }
+    return found
+  }
+  /** `a` is `x` or one of the people `x` descends from. */
+  const descends = (x: string, a: string): boolean => lineOf(x).has(a)
+  const own = (id: string) => {
+    const candidates = tree.families
+      .filter((f) => ofFamily(f, id, DESCENT).length)
+      .map((f) => ({
+        f,
+        parents: ofFamily(f, id, DESCENT),
+        rank: ofFamily(f, id, ['birth', 'unknown']).length * 3 + ofFamily(f, id, DESCENT).length,
+      }))
+      .sort(
+        (a, b) =>
+          b.rank - a.rank || year(a.f) - year(b.f) || index.get(a.f.id)! - index.get(b.f.id)!,
+      )
+    return candidates[0] ?? null
+  }
+  const fatherMother = (id: string): [string | null, string | null] => {
+    const o = own(id)
+    if (!o) return [null, null]
+    const sex = (p: string) => people.get(p)!.sex
+    const males = o.parents.filter((p) => sex(p) === 'male')
+    const females = o.parents.filter((p) => sex(p) === 'female')
+    if (o.parents.length === 2) {
+      if (males.length === 1) return [males[0]!, o.parents.find((p) => p !== males[0])!]
+      if (females.length === 1) return [o.parents.find((p) => p !== females[0])!, females[0]!]
+      return [o.parents[0]!, o.parents[1]!]
+    }
+    const p = o.parents[0]!
+    if (sex(p) === 'male') return [p, null]
+    if (sex(p) === 'female') return [null, p]
+    return p === o.f.partner1_id ? [p, null] : [null, p]
+  }
+  const group = (id: string) => {
+    const o = own(id)
+    const roots = [id]
+    if (o)
+      for (const c of o.f.children)
+        if (
+          people.has(c.person_id) &&
+          o.parents.every((p) => ofFamily(o.f, c.person_id, DESCENT).includes(p))
+        )
+          roots.push(c.person_id)
+    return (x: string) => roots.some((r) => descends(x, r))
+  }
+  const inCore = group(focus)
+  const partnerFamilies = tree.families
+    .filter(
+      (f) =>
+        (f.partner1_id === focus || f.partner2_id === focus) && f.partner1_id !== f.partner2_id,
+    )
+    .filter((f) => {
+      const other = f.partner1_id === focus ? f.partner2_id : f.partner1_id
+      return !!other && people.has(other)
+    })
+    .sort((a, b) => year(a) - year(b) || index.get(a.id)! - index.get(b.id)!)
+  const chosen = partnerFamilies.find((f) => !f.ended) ?? partnerFamilies[0]
+  const partner = chosen
+    ? chosen.partner1_id === focus
+      ? chosen.partner2_id
+      : chosen.partner1_id
+    : null
+  const inPartnerCore = partner ? group(partner) : () => false
+  const [father, mother] = fatherMother(focus)
+  const [pFather, pMother] = partner ? fatherMother(partner) : [null, null]
+  const onSide = (parent: string | null, x: string) =>
+    !!parent && [...lineOf(parent)].some((a) => descends(x, a))
+  const byDescent = (x: string) =>
+    [
+      ['paternal', onSide(father, x) && !inCore(x)],
+      ['maternal', onSide(mother, x) && !inCore(x)],
+      ['partner-paternal', onSide(pFather, x) && !inCore(x) && !inPartnerCore(x)],
+      ['partner-maternal', onSide(pMother, x) && !inCore(x) && !inPartnerCore(x)],
+    ]
+      .filter(([, on]) => on)
+      .map(([side]) => side as string)
+  const result = new Map<string, string[]>()
+  for (const x of people.keys()) {
+    const sides = byDescent(x)
+    if (!sides.length && !inCore(x)) {
+      const partners = tree.families
+        .filter((f) => f.partner1_id === x || f.partner2_id === x)
+        .map((f) => (f.partner1_id === x ? f.partner2_id : f.partner1_id))
+        .filter((p): p is string => !!p && p !== x && people.has(p))
+      const married = new Set(partners.flatMap(byDescent))
+      const order = ['paternal', 'maternal', 'partner-paternal', 'partner-maternal']
+      sides.push(...order.filter((side) => married.has(side)))
+    }
+    if (sides.length) result.set(x, sides)
+  }
+  return result
 }

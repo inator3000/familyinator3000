@@ -5,7 +5,11 @@ import type { TreeMode, TreeSettings } from '../api/contracts'
 import { useAuthStore } from './auth'
 
 /** What a member without saved settings gets (the server's defaults too). */
-const TREE_SETTINGS_DEFAULT: TreeSettings = { mode: 'direct', newer_on_top: true }
+const TREE_SETTINGS_DEFAULT: TreeSettings = {
+  mode: 'direct',
+  newer_on_top: true,
+  family_sides: true,
+}
 
 export const TREE_MODES: { value: TreeMode; label: string; description: string }[] = [
   {
@@ -102,6 +106,7 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
   return {
     mode: computed(() => shown.value.mode),
     newerOnTop: computed(() => shown.value.newer_on_top),
+    familySides: computed(() => shown.value.family_sides),
     ensure,
     update,
   }

@@ -7,7 +7,7 @@ import {
   type TreeInput,
   type TreeLayout,
 } from '../../src/lib/treeLayout'
-import { lineCrossings, wirePaths } from '../../src/lib/treeLines'
+import { doubleOffset, lineCrossings, wirePaths } from '../../src/lib/treeLines'
 import blood from '../fixtures/lysenko-taras-blood-3-2.json'
 
 type Connector = TreeLayout['connectors'][number]
@@ -143,6 +143,47 @@ describe('line jumps', () => {
     expect(paths.quietDashed).toBe('M300 90H400M400 90V150')
     expect(paths.solid).toBe('M60 20V120')
     expect(paths.dashed).toBe('')
+  })
+
+  it('draws a double line as two strands that both hop where its centre line crosses', () => {
+    for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
+      const r = options.jump
+      const off = doubleOffset(r)
+      // A married couple's line at y 100, a stem passing through it.
+      const couple = connector('m', { join: { ...h(100, 0, 300), double: true } })
+      const { solid } = wirePaths(layoutOf([couple, through], options), r)
+      const hop = arcs(solid)
+      expect(hop).toHaveLength(4)
+      expect(hop.map((a) => a.y)).toEqual([100 - off - r, 100 - off, 100 + off - r, 100 + off])
+      expect(solid).toContain(`M0 ${100 - off}`)
+      expect(solid).toContain(`M0 ${100 + off}`)
+      // The strands stand apart: a gap between them wider than a stroke.
+      expect(off * 2 - 1.5).toBeGreaterThan(1.5)
+    }
+  })
+
+  it("hops a bar over both strands of an adopted child's double drop", () => {
+    for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
+      const r = options.jump
+      const off = doubleOffset(r)
+      // The double drop at x 120 runs from its own bar (y 60) through another family's bar.
+      const adopted = connector('a', {
+        bar: h(60, 100, 120),
+        drops: [{ key: 'k', segment: { ...v(120, 60, 150), double: true } }],
+      })
+      const layout = layoutOf([bar, adopted], options)
+      expect(lineCrossings(layout).map((c) => c.x)).toEqual([120])
+      const { solid } = wirePaths(layout, r)
+      const hop = arcs(solid)
+      expect(hop).toHaveLength(2)
+      // One bridge, wide enough for both strands and their stroke.
+      expect(hop[0]!.x - r).toBeLessThan(120 - off - 0.75)
+      expect(hop[1]!.x).toBeGreaterThan(120 + off + 0.75)
+      // Two strands, joined across their top where they leave their bar.
+      expect(solid).toContain(`M${120 - off} 60H${120 + off}`)
+      expect(solid).toContain(`M${120 - off} 60V150`)
+      expect(solid).toContain(`M${120 + off} 60V150`)
+    }
   })
 
   it('bridges crossings closer than two radii with one hop', () => {
