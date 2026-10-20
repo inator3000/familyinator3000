@@ -40,7 +40,7 @@ from app.application.media import decode
 from app.domain import dates
 from app.domain.gedcom import check, mapping
 from app.domain.gedcom.lines import POINTER
-from app.domain.gedcom.output import Line, lines
+from app.domain.gedcom.output import Line, clean, lines
 from db.models import (
     Citation,
     Event,
@@ -140,6 +140,8 @@ _SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:(?!\\)")
 _DRIVE = re.compile(r"^[A-Za-z]:[\\/]")
 NO_PART = UUID(int=0)
 _CALENDAR_ESCAPE = re.compile(r"(@#D[A-Z ]+@)")
+# A DATE line is ``n DATE <payload>``: the payload leaves room for the level.
+_DATE_PAYLOAD = 240
 _URL_SAFE = "/%?#[]@!$&'()*+,;=:~"
 
 
@@ -488,9 +490,13 @@ class Exporter:
             if phrase:
                 found.add("PHRASE", phrase)
             return found
-        found = line.add(tag, _date_551(value), verbatim=True)
+        payload, whole = _date_551(value)
+        found = line.add(tag, payload, verbatim=True)
         if value.phrase and value.start is not None and value.qualifier != "exact":
             found.add("PHRASE", value.phrase)
+        elif whole:
+            # Too long for the DATE line: all of it here (the import prefers it).
+            found.add("PHRASE", whole)
         return found
 
     def place(self, line: Line, place_id: UUID | None, text: str | None, day: date | None,
@@ -1193,15 +1199,34 @@ class Exporter:
             yield from lines([record], v7=self.v7)
 
 
-def _date_551(value: dates.GenealogicalDate) -> str:
-    """The 5.5.1 DATE payload. It is written as it is (its ``@#DJULIAN@``
-    must stay single), so the user's phrase inside it is made safe here: on
-    one line (a line break would start a line of its own) and with every
-    other ``@`` doubled."""
+def _date_551(value: dates.GenealogicalDate) -> tuple[str, str | None]:
+    """The 5.5.1 DATE payload, and the whole phrase when it had to be cut.
 
-    if value.phrase and value.phrase != " ".join(value.phrase.split()):
-        value = replace(value, phrase=" ".join(value.phrase.split()))
-    parts = _CALENDAR_ESCAPE.split(dates.gedcom(value))
+    The payload is written as it is (its ``@#DJULIAN@`` must stay single),
+    so the user's phrase inside it is made safe here: without control
+    characters, on one line (a line break would start a line of its own),
+    every other ``@`` doubled, and short enough for a 255-character line."""
+
+    phrase = value.phrase
+    if phrase:
+        phrase = " ".join(clean(phrase).split()) or "?"
+    payload = _date_payload(value, phrase)
+    if len(payload) <= _DATE_PAYLOAD or not phrase:
+        return payload, None
+    # The longest start of the phrase that fits, then "…".
+    low, high = 0, len(phrase)
+    while low < high:
+        middle = (low + high + 1) // 2
+        if len(_date_payload(value, phrase[:middle].rstrip() + "…")) <= _DATE_PAYLOAD:
+            low = middle
+        else:
+            high = middle - 1
+    return _date_payload(value, phrase[:low].rstrip() + "…"), phrase
+
+
+def _date_payload(value: dates.GenealogicalDate, phrase: str | None) -> str:
+    written = replace(value, phrase=phrase) if phrase != value.phrase else value
+    parts = _CALENDAR_ESCAPE.split(dates.gedcom(written))
     return "".join(
         part if _CALENDAR_ESCAPE.fullmatch(part) else part.replace("@", "@@") for part in parts
     )

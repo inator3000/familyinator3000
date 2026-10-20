@@ -279,32 +279,49 @@ async def test_one_export_is_built_at_a_time_and_a_client_that_leaves_holds_noth
 
 @pytest.mark.asyncio
 async def test_a_date_phrase_never_breaks_the_5_5_1_file(owner, api_database, stores):
+    import re
+
     await imported(owner, api_database, stores, ftb_bytes())
     people = (await owner.ok("GET", "/api/people"))["items"]
-    phrase = "spring\n0 @I999@ INDI\n1 NAME Injected /Person/"
-    await owner.ok(
-        "POST",
-        "/api/events",
-        {
-            "type": "residence",
-            "date": {"phrase": phrase},
-            "participants": [{"person_id": people[0]["id"]}],
-        },
-    )
-    for version, expected in (("5.5.1", " ".join(phrase.split())), ("7.0", phrase)):
+    phrases = [
+        "spring\n0 @I999@ INDI\n1 NAME Injected /Person/",
+        "esc\x1bhere\x01",
+        "a long phrase " * 35,
+    ]
+    for phrase in phrases:
+        await owner.ok(
+            "POST",
+            "/api/events",
+            {
+                "type": "residence",
+                "date": {"phrase": phrase[:500]},
+                "participants": [{"person_id": people[0]["id"]}],
+            },
+        )
+
+    def written(phrase: str, version: str) -> str:
+        phrase = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", phrase[:500])
+        return f"({' '.join(phrase.split()) if version == '5.5.1' else phrase.strip()})"
+
+    for version in ("5.5.1", "7.0"):
         data = await export(owner, version)
-        assert b"\n0 @I999@" not in data
+        text = data.decode("utf-8")
+        assert "\n0 @I999@" not in text
+        assert not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", text)
+        if version == "5.5.1":
+            assert "(spring 0 @@I999@@ INDI" in text
+            assert max(len(row) for row in text.splitlines()) <= 255
         other = await member(api_database, f"phrase-{version}".replace(".", ""))
         done = await imported(other, api_database, stores, data, "export.ged")
         assert done["result"]["people"] == len(people), done["result"]
         found, _text = await describe(api_database, await workspace_of(other), version)
-        phrases = [
+        back = sorted(
             event[0][2]
             for person in found["people"].values()
             for event in person["events"]
             if event[0][0] == "residence"
-        ]
-        assert phrases == [f"({expected})"]
+        )
+        assert back == sorted(written(phrase, version) for phrase in phrases)
 
 
 @pytest.mark.asyncio

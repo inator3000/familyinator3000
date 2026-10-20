@@ -510,7 +510,9 @@ class _Mapper:
         text = node.value.strip()
         try:
             value = dates.parse(text)
-            if phrase_node is not None and phrase_node.value and value.phrase is None:
+            # A PHRASE line holds the words (all of them, where the export
+            # had to shorten the ones in a long 5.5.1 DATE).
+            if phrase_node is not None and phrase_node.value:
                 value = dates.GenealogicalDate(
                     value.qualifier, value.start, value.end, value.calendar,
                     self.cut(phrase_node.value, SHORT_TEXT, "date phrase"),
