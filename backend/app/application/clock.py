@@ -4,6 +4,16 @@ that asked.
 A request names its IANA zone in the ``X-Timezone`` header; the transport
 puts it in ``viewer_zone`` for the request (app/transport/timezone.py).
 Without one (a missing or unknown zone, jobs, the CLI) today is the UTC date.
+
+An ambient request value, on purpose and as an exception: the viewer's day
+reaches every summary (ages, living, On this day) and every "today" place
+name through ``snapshot`` and ``load_places``, so one function here replaces
+threading a zone through each query's signature. Nothing written depends on
+it: place commands use the day only for the names in their answer (cycle
+checks look at every era). Work a request starts keeps the request's zone;
+the import worker is started by the lifespan, outside any request, so its
+day is UTC. Do not copy this seam for request input that changes data;
+pass it in the operation context instead.
 """
 
 from __future__ import annotations
@@ -11,9 +21,6 @@ from __future__ import annotations
 from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
-
-# The longest IANA name is 32 characters; anything much longer is not one.
-ZONE_NAME_MAX = 64
 
 viewer_zone: ContextVar[ZoneInfo | None] = ContextVar("viewer_zone", default=None)
 
@@ -27,11 +34,11 @@ def now() -> datetime:
 def zone_named(name: str | None) -> ZoneInfo | None:
     """The zone an IANA name names; None for a missing or unknown one."""
 
-    if not name or len(name) > ZONE_NAME_MAX:
+    if not name:
         return None
     try:
         return ZoneInfo(name)
-    except ZoneInfoNotFoundError, ValueError, OSError:
+    except ZoneInfoNotFoundError, ValueError, OSError:  # OSError: a name too long for a path
         return None
 
 

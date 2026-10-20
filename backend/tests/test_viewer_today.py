@@ -58,7 +58,7 @@ async def test_a_missing_or_unknown_zone_is_utc(api_database, instant):
     alice = await member(api_database, "alice")
     await born_21_october(alice)
 
-    for zone in (None, "", "Mars/Olympus_Mons", "Europe/", "../etc/passwd", "Europe/Kyiv" * 8):
+    for zone in (None, "", "Mars/Olympus_Mons", "Europe/", "../etc/passwd", "A" * 5000):
         board = await replace(alice, zone=zone).ok("GET", "/api/dashboard")
         assert (board["today"], days(board)) == ("2026-10-20", []), zone
 

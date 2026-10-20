@@ -118,12 +118,20 @@ describe('today on Home', () => {
   })
 
   it('On this day is headed with the day the server matched, not the browser’s', async () => {
-    // Noon UTC on 19 October is the 19th or the 20th in every zone; the list is for the 21st.
-    vi.setSystemTime(new Date('2026-10-19T12:00:00Z'))
-    await mountHome()
-    expect(onThisDay().textContent).toContain('21 October')
-    expect(onThisDay().textContent).not.toMatch(/(19|20) October/)
-    expect(document.body.textContent).toContain('turns 9 today')
+    // A viewer west of UTC, whose browser says 19 October: the list is for the 21st, and
+    // the day must not slip back a day on the way to the header.
+    const zone = process.env.TZ
+    process.env.TZ = 'America/New_York'
+    try {
+      vi.setSystemTime(new Date('2026-10-19T12:00:00Z'))
+      await mountHome()
+      expect(onThisDay().textContent).toContain('21 October')
+      expect(onThisDay().textContent).not.toMatch(/(19|20) October/)
+      expect(document.body.textContent).toContain('turns 9 today')
+    } finally {
+      if (zone === undefined) delete process.env.TZ
+      else process.env.TZ = zone
+    }
   })
 
   it('asks again when the page is looked at on a later day', async () => {
