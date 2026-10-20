@@ -13,7 +13,7 @@ standard tag 7.0 does not allow where it stands (``RIN``, a 5.5.1 ``QUAY``
 value the archive could not read) is written as an extension tag
 (``_RIN``); the 5.5.1 file writes kept lines as they were. Facts GEDCOM has
 no structure for travel as extension tags the import reads back:
-``_LIVING``, ``_PRIM``, ``_CROP`` (5.5.1), ``_STAT``, ``_TYPE`` (source
+``_LIVING``, ``_PRIM``, ``_CROP`` and ``_PHRASE`` (5.5.1), ``_STAT``, ``_TYPE`` (source
 kind), ``_ABBR`` (repository short name), ``_KIND`` / ``_DATE`` / ``_PLAC``
 (media), ``_SOUR`` (a citation of a child link in 7.0), ``_MILT``, ``_SEPR``.
 """
@@ -492,11 +492,12 @@ class Exporter:
             return found
         payload, whole = _date_551(value)
         found = line.add(tag, payload, verbatim=True)
+        # 5.5.1 has no PHRASE under DATE: the words travel as ``_PHRASE``.
         if value.phrase and value.start is not None and value.qualifier != "exact":
-            found.add("PHRASE", value.phrase)
+            found.add("_PHRASE", value.phrase)
         elif whole:
             # Too long for the DATE line: all of it here (the import prefers it).
-            found.add("PHRASE", whole)
+            found.add("_PHRASE", whole)
         return found
 
     def place(self, line: Line, place_id: UUID | None, text: str | None, day: date | None,
@@ -675,7 +676,7 @@ class Exporter:
         if date_kept and line.first("DATE") is not None:
             date_line = line.first("DATE")
             for child in date_kept.get("c", []) or []:
-                if child.get("t") != "PHRASE":
+                if child.get("t") not in ("PHRASE", "_PHRASE"):
                     date_line.children.append(  # type: ignore[union-attr]
                         self.raw(
                             child, "DATE", kept.import_id if kept else None, date_line.children

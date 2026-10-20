@@ -51,7 +51,13 @@ def without_header_time(text: str) -> str:
 
 def _date(row) -> str | None:
     value = event_date(row)
-    return dates.gedcom(value) if value is not None else None
+    if value is None:
+        return None
+    text = dates.gedcom(value)
+    # A qualified date keeps its words outside the GEDCOM value.
+    if value.phrase is not None and value.start is not None and value.qualifier != "exact":
+        text += f" PHRASE {value.phrase}"
+    return text
 
 
 def _raw(item: dict, exporter: Exporter, import_id) -> tuple:

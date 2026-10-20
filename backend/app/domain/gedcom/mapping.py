@@ -426,6 +426,15 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+DATE_PHRASES = ("PHRASE", "_PHRASE")
+
+
+def date_phrase(node: Node) -> Node | None:
+    """The words of a DATE: ``PHRASE`` in 7.0, ``_PHRASE`` in a 5.5.1 file
+    (which has no PHRASE of its own)."""
+    return node.first("PHRASE") or node.first("_PHRASE")
+
+
 class _Mapper:
     def __init__(self, parsed: Parsed) -> None:
         self.parsed = parsed
@@ -502,7 +511,7 @@ class _Mapper:
     ) -> tuple[dates.GenealogicalDate | None, str | None]:
         if node is None:
             return None, None
-        phrase_node = node.first("PHRASE")
+        phrase_node = date_phrase(node)
         if node.value is None:
             # 7.0: a date known only as words is an empty DATE with a PHRASE.
             phrase = self.cut(phrase_node.value, SHORT_TEXT, "date phrase") if phrase_node else None
@@ -768,10 +777,10 @@ class _Mapper:
         for child in node.children:
             if child.tag == "DATE":
                 event.date, event.date_text = self.date(child, label)
-                extra = [c for c in child.children if c.tag not in ("PHRASE",)]
+                extra = [c for c in child.children if c.tag not in DATE_PHRASES]
                 if (
                     extra
-                    or child.first("PHRASE") is not None
+                    or date_phrase(child) is not None
                     and event.date
                     and event.date.phrase_only
                 ):

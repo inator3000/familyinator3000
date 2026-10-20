@@ -298,6 +298,24 @@ async def test_a_date_phrase_never_breaks_the_5_5_1_file(owner, api_database, st
                 "participants": [{"person_id": people[0]["id"]}],
             },
         )
+    # A qualified date with words: 5.5.1 can only carry the words beside it.
+    await owner.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "census",
+            "date": {"text": "ABT 1921", "phrase": "the famine year"},
+            "participants": [{"person_id": people[0]["id"]}],
+        },
+    )
+
+    def census(described: dict) -> list:
+        return sorted(
+            event[0]
+            for person in described["people"].values()
+            for event in person["events"]
+            if event[0][0] == "census"
+        )
 
     def written(phrase: str, version: str) -> str:
         phrase = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", phrase[:500])
@@ -311,6 +329,10 @@ async def test_a_date_phrase_never_breaks_the_5_5_1_file(owner, api_database, st
         if version == "5.5.1":
             assert "(spring 0 @@I999@@ INDI" in text
             assert max(len(row) for row in text.splitlines()) <= 255
+            # 5.5.1 has no PHRASE under DATE; the whole long phrase is a user tag.
+            assert not re.search(r"\n\d+ PHRASE ", text)
+            assert "\n3 _PHRASE a long phrase" in text
+            assert "\n2 DATE ABT 1921\n3 _PHRASE the famine year\n" in text
         other = await member(api_database, f"phrase-{version}".replace(".", ""))
         done = await imported(other, api_database, stores, data, "export.ged")
         assert done["result"]["people"] == len(people), done["result"]
@@ -322,6 +344,8 @@ async def test_a_date_phrase_never_breaks_the_5_5_1_file(owner, api_database, st
             if event[0][0] == "residence"
         )
         assert back == sorted(written(phrase, version) for phrase in phrases)
+        mine, _text = await describe(api_database, await workspace_of(owner), version)
+        assert census(found) == census(mine) != []
 
 
 @pytest.mark.asyncio
