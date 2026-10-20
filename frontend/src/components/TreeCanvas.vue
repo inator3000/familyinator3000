@@ -28,8 +28,18 @@ const props = withDefaults(
     coverRight?: number
     coverBottom?: number
     coverTop?: number
+    /** Descendants above, ancestors below (the user's tree setting). */
+    newerOnTop?: boolean
   }>(),
-  { mode: 'canvas', compact: false, selected: null, coverRight: 0, coverBottom: 0, coverTop: 0 },
+  {
+    mode: 'canvas',
+    compact: false,
+    selected: null,
+    coverRight: 0,
+    coverBottom: 0,
+    coverTop: 0,
+    newerOnTop: false,
+  },
 )
 
 const emit = defineEmits<{
@@ -49,7 +59,9 @@ const options = computed(() =>
       : DESKTOP_LAYOUT,
 )
 const tiny = computed(() => props.mode === 'mini' && props.compact)
-const layout = computed<TreeLayout>(() => layoutTree(props.tree, options.value))
+const layout = computed<TreeLayout>(() =>
+  layoutTree(props.tree, options.value, { newerOnTop: props.newerOnTop }),
+)
 const people = computed(() => new Map(props.tree.people.map((person) => [person.id, person])))
 const moreUp = computed(
   () => new Map(props.tree.more_up.map((entry) => [entry.person_id, entry.hidden])),
@@ -348,6 +360,13 @@ const zoomPercent = computed(() => Math.round(view.value.k * 100))
 
 // -- nodes --------------------------------------------------------------------
 
+/** A badge's anchor: the node's right corner on the side its hidden relatives are drawn. */
+function edgeOf(node: PlacedNode, side: 'top' | 'bottom') {
+  return {
+    left: `${node.x + node.w - 6}px`,
+    top: `${side === 'top' ? node.y : node.y + node.h}px`,
+  }
+}
 function place(node: PlacedNode) {
   return { left: `${node.x}px`, top: `${node.y}px`, width: `${node.w}px`, height: `${node.h}px` }
 }
@@ -379,8 +398,8 @@ function ghostLines(node: PlacedNode): { label: string; sex: 'male' | 'female' |
 function refHint(node: PlacedNode) {
   const real = node.personId ? layout.value.personNode.get(node.personId) : undefined
   if (!real) return 'elsewhere'
-  if (real.row < node.row) return 'see above'
-  if (real.row > node.row) return 'see below'
+  if (real.y < node.y) return 'see above'
+  if (real.y > node.y) return 'see below'
   return real.x < node.x ? 'see left' : 'see right'
 }
 function selectRef(node: PlacedNode) {
@@ -462,7 +481,10 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
         v-for="label in layout.labels"
         :key="`m-${label.familyId}`"
         class="fam-tree__marriage"
-        :class="{ 'fam-tree__marriage--ended': label.ended }"
+        :class="{
+          'fam-tree__marriage--ended': label.ended,
+          'fam-tree__marriage--above': label.above,
+        }"
         :style="{ left: `${label.x}px`, top: `${label.y}px` }"
         >{{
           label.text
@@ -566,22 +588,24 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
         :key="`up-${badge.node.key}`"
         type="button"
         class="fam-badge"
-        :style="{ left: `${badge.node.x + badge.node.w - 6}px`, top: `${badge.node.y}px` }"
+        :style="edgeOf(badge.node, layout.newerOnTop ? 'bottom' : 'top')"
         :aria-label="`Show ${badge.hidden} more ancestors of ${person(badge.node.personId)?.display_name}`"
         @click="expandUp(badge.node)"
       >
-        <n-icon :component="ArrowUpOutline" />{{ badge.hidden }}
+        <n-icon :component="layout.newerOnTop ? ArrowDownOutline : ArrowUpOutline" />
+        {{ badge.hidden }}
       </button>
       <button
         v-for="badge in downBadges"
         :key="`down-${badge.node.key}`"
         type="button"
         class="fam-badge fam-badge--down"
-        :style="{ left: `${badge.node.x + badge.node.w - 6}px`, top: `${badge.node.y + badge.node.h}px` }"
+        :style="edgeOf(badge.node, layout.newerOnTop ? 'top' : 'bottom')"
         :aria-label="`Show ${badge.hidden} more descendants of ${person(badge.node.personId)?.display_name}`"
         @click="expandDown(badge.node)"
       >
-        <n-icon :component="ArrowDownOutline" />{{ badge.hidden }}
+        <n-icon :component="layout.newerOnTop ? ArrowUpOutline : ArrowDownOutline" />
+        {{ badge.hidden }}
       </button>
     </div>
   </div>
@@ -819,6 +843,9 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   border-radius: 999px;
   font-variant-numeric: tabular-nums;
   pointer-events: none;
+}
+.fam-tree__marriage--above {
+  transform: translate(-50%, -100%);
 }
 .fam-tree__marriage--ended {
   border-style: dashed;

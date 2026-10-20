@@ -1,5 +1,9 @@
 import type { TreeInput } from './treeLayout'
 
+/** The `/api/tree` window the family card is cut from: one generation each way with every
+ * relative, whatever the member's tree view shows. */
+export const FAMILY_SCOPE_WINDOW = { up: 1, down: 1, mode: 'all' } as const
+
 /**
  * The family card's window: the person, their partners and children, their parents
  * with the parents' other families (half-siblings) and their siblings. Grandparents,

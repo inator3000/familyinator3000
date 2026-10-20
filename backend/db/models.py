@@ -33,6 +33,7 @@ from sqlalchemy import (
     Uuid,
     false,
     func,
+    true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -672,6 +673,30 @@ class HomePerson(Base):
     )
     user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
     person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+
+
+class TreeSettings(Base):
+    """A member's tree view in an archive: which relatives, which way up."""
+
+    __tablename__ = "tree_settings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["workspace_memberships.workspace_id", "workspace_memberships.user_id"],
+            name="fk_tree_settings_workspace_membership",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "mode IN ('direct', 'direct_siblings', 'blood', 'all')", name="ck_tree_settings_mode"
+        ),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16), default="direct", server_default="direct")
+    newer_on_top: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 MEDIA_KINDS = ("photo", "scan", "document")

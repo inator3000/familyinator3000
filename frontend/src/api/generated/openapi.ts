@@ -587,6 +587,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/tree-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tree Settings
+         * @description Your tree view in this archive; the defaults until you change one.
+         */
+        get: operations["get_tree_settings_api_me_tree_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Tree Settings
+         * @description Change your tree view; it follows you to every device. Viewers can set theirs.
+         */
+        patch: operations["update_tree_settings_api_me_tree_settings_patch"];
+        trace?: never;
+    };
     "/api/media": {
         parameters: {
             query?: never;
@@ -4199,6 +4223,12 @@ export interface components {
             partner2_id: string | null;
         };
         /**
+         * TreeMode
+         * @description Which relatives the tree shows, narrowest first.
+         * @enum {string}
+         */
+        TreeMode: "direct" | "direct_siblings" | "blood" | "all";
+        /**
          * TreeOut
          * @description A bounded subgraph around the focus; laying it out is the client's job.
          */
@@ -4214,12 +4244,19 @@ export interface components {
             focus_id: string | null;
             /** Missing Parents */
             missing_parents: components["schemas"]["MissingParentsOut"][];
+            /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people */
+            mode: components["schemas"]["TreeMode"];
             /** More Down */
             more_down: components["schemas"]["HiddenRelativesOut"][];
             /** More Up */
             more_up: components["schemas"]["HiddenRelativesOut"][];
             /** People */
             people: components["schemas"]["TreePersonOut"][];
+            /**
+             * Total
+             * @description People this mode reaches inside the window; more than `people` when the `all` view stopped at its cap (fewer generations show everyone)
+             */
+            total: number;
             /** Up */
             up: number;
         };
@@ -4309,6 +4346,28 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * TreeSettingsOut
+         * @description Your tree view in this archive, the same on every device.
+         */
+        TreeSettingsOut: {
+            /** @description The relatives `GET /api/tree` shows without `mode` */
+            mode: components["schemas"]["TreeMode"];
+            /**
+             * Newer On Top
+             * @description Draw descendants above and ancestors below (the default); false: ancestors on top
+             */
+            newer_on_top: boolean;
+        };
+        /**
+         * TreeSettingsPatch
+         * @description Only the fields sent change.
+         */
+        TreeSettingsPatch: {
+            mode?: components["schemas"]["TreeMode"] | null;
+            /** Newer On Top */
+            newer_on_top?: boolean | null;
         };
         /**
          * UndoCountsOut
@@ -10184,6 +10243,292 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_tree_settings_api_me_tree_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_tree_settings_api_me_tree_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreeSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreeSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -16786,6 +17131,8 @@ export interface operations {
                 up?: number;
                 /** @description Generations of descendants */
                 down?: number;
+                /** @description Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people */
+                mode?: components["schemas"]["TreeMode"] | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;

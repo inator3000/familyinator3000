@@ -16,11 +16,11 @@ MONTHS = ("JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", 
 async def test_tree_window_around_mykola(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko(alice)
-    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=3, down=2)
+    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=3, down=2, mode="all")
 
     generation = {person["id"]: person["generation"] for person in tree["people"]}
     level = {key: generation.get(pid) for key, pid in family.people.items()}
-    # Everyone is in: half-sister Lidiia and Stepan through Kateryna's second
+    # All relatives: half-sister Lidiia and Stepan through Kateryna's second
     # marriage, Hanna's parents, Petro's two marriages with Liudmyla and Iryna.
     assert set(generation) == set(family.people.values())
     assert level["mykola"] == 0
@@ -58,11 +58,11 @@ async def test_tree_window_around_mykola(api_database):
         f"/api/people/{family['andrii']}/relatives",
         {"relation": "child", "person": {"names": [name("Marta", "Kovalenko")]}},
     )
-    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=3, down=2)
+    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=3, down=2, mode="all")
     assert tree["more_down"] == [{"person_id": family["andrii"], "hidden": 1}]
 
     # From Andrii one generation up, his father's ten ancestors are beyond it.
-    narrow = await alice.ok("GET", "/api/tree", focus=family["andrii"], up=1, down=0)
+    narrow = await alice.ok("GET", "/api/tree", focus=family["andrii"], up=1, down=0, mode="all")
     hidden = {item["person_id"]: item["hidden"] for item in narrow["more_up"]}
     assert hidden == {family["petro_m"]: 10}
     narrow_people = {person["id"] for person in narrow["people"]}

@@ -68,8 +68,102 @@ describe('tree layout', () => {
       it(`keeps the invariants: ${name} (${mode})`, () => {
         expectInvariants(tree, layoutTree(tree, options), options)
       })
+      it(`keeps the invariants newer generations on top: ${name} (${mode})`, () => {
+        expectInvariants(tree, layoutTree(tree, options, { newerOnTop: true }), options)
+      })
     }
   }
+
+  it('draws newer generations on top as the classic layout upside down', () => {
+    for (const [name, tree] of Object.entries(fixtures)) {
+      for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
+        const classic = layoutTree(tree, options)
+        const flipped = layoutTree(tree, options, { newerOnTop: true })
+        expect(flipped.newerOnTop, name).toBe(true)
+        // The same boxes in the same places across; only up and down are swapped.
+        const across = (layout: TreeLayout) =>
+          layout.nodes.map(({ key, kind, personId, row, x, w, h }) => ({
+            key,
+            kind,
+            personId,
+            row,
+            x,
+            w,
+            h,
+          }))
+        expect(across(flipped), name).toEqual(across(classic))
+        const before = new Map(classic.nodes.map((n) => [n.key, n]))
+        const [first, ...rest] = flipped.nodes
+        for (const node of rest) {
+          const a = before.get(first!.key)!
+          const b = before.get(node.key)!
+          // What was d below is now d above (bottom edges for top edges).
+          expect(first!.y + first!.h - (node.y + node.h), `${name} ${node.key}`).toBeCloseTo(
+            b.y - a.y,
+            6,
+          )
+        }
+        expect(flipped.bounds.maxY - flipped.bounds.minY).toBeCloseTo(
+          classic.bounds.maxY - classic.bounds.minY,
+          6,
+        )
+        expect(flipped.bounds.minX).toBe(classic.bounds.minX)
+        // Every family keeps its lines, at the same x.
+        const xs = (layout: TreeLayout) =>
+          layout.connectors.map((c) => ({
+            id: c.familyId,
+            join: c.join && [c.join.x1, c.join.x2],
+            bar: c.bar && [c.bar.x1, c.bar.x2],
+            drops: c.drops.map((d) => [d.key, d.segment.x1]),
+            links: c.links.map((l) => l.segments.length),
+          }))
+        expect(xs(flipped), name).toEqual(xs(classic))
+        expect(flipped.labels.map(({ text, x }) => [text, x])).toEqual(
+          classic.labels.map(({ text, x }) => [text, x]),
+        )
+      }
+    }
+  })
+
+  it('puts descendants, "+N" pills and marriage labels above and ghost slots below, newer on top', () => {
+    const tree = fixtures.mykola!
+    const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop: true })
+    const focus = layout.personNode.get(tree.focus_id!)!
+    for (const person of tree.people) {
+      const node = layout.personNode.get(person.id)!
+      if (person.generation > 0) expect(node.y + node.h).toBeLessThan(focus.y)
+      if (person.generation < 0) expect(node.y).toBeGreaterThan(focus.y + focus.h)
+    }
+    const ghosts = layout.nodes.filter((n) => n.kind === 'ghost')
+    expect(ghosts.length).toBeGreaterThan(0)
+    for (const ghost of ghosts) {
+      const child = layout.personNode.get(ghost.personId!)!
+      expect(ghost.y).toBeGreaterThan(child.y + child.h)
+    }
+    // A couple's label sits on its stem, just above the couple.
+    for (const label of layout.labels) {
+      expect(label.above).toBe(true)
+      const c = layout.connectors.find((item) => item.familyId === label.familyId)!
+      const couple = layout.nodes.filter(
+        (n) =>
+          Math.abs(n.y + n.h / 2 - c.join!.y1) < 0.01 &&
+          (n.x + n.w === c.join!.x1 || n.x === c.join!.x2),
+      )
+      expect(couple).toHaveLength(2)
+      expect(label.y).toBeLessThanOrEqual(couple[0]!.y)
+      expect(label.y).toBeGreaterThan(couple[0]!.y - DESKTOP_LAYOUT.gapY / 2)
+      if (c.stem) expect(Math.min(c.stem.y1, c.stem.y2)).toBeLessThan(label.y)
+    }
+    const andrii = nameOf(tree, 'Andrii')
+    const withPill = {
+      ...tree,
+      more_down: [{ person_id: andrii, hidden: 1 }],
+    }
+    const pilled = layoutTree(withPill, DESKTOP_LAYOUT, { newerOnTop: true })
+    const pill = pilled.nodes.find((n) => n.kind === 'pill')!
+    const owner = pilled.personNode.get(andrii)!
+    expect(pill.y + pill.h).toBeLessThan(owner.y)
+  })
 
   it('gives the same layout for the same input', () => {
     for (const tree of Object.values(fixtures)) {

@@ -6,7 +6,8 @@
  * core; descendants hang below it as a tidy tree, and every person of a block who
  * has parents in the window gets a pedigree frame above, packed so ancestor lines
  * never cross. Each person is drawn once: a second place gets a reference node.
- * Pure: the same input gives the same layout.
+ * Pure: the same input gives the same layout. With `newerOnTop` the rows are mirrored
+ * afterwards (descendants above), so both orientations share one layout.
  */
 
 export interface TreeLayoutOptions {
@@ -134,7 +135,10 @@ interface FamilyConnector {
 interface MarriageLabel {
   familyId: string
   x: number
+  /** The label's top edge, or its bottom edge when `above` (newer generations on top: the
+   * stem leaves the couple upwards). */
   y: number
+  above: boolean
   text: string
   ended: boolean
 }
@@ -151,6 +155,8 @@ export interface TreeLayout {
   /** People with missing parents whose ghost slot is left out because its line would cross
    * another family's children bar (a sibling bar passing over them). */
   ghostless: Set<string>
+  /** Descendants above, ancestors below: the classic layout with its rows mirrored. */
+  newerOnTop: boolean
   options: TreeLayoutOptions
 }
 
@@ -1115,6 +1121,7 @@ function emptyLayout(options: TreeLayoutOptions): TreeLayout {
     personNode: new Map(),
     downMarked: new Set(),
     ghostless: new Set(),
+    newerOnTop: false,
     options,
   }
 }
@@ -1122,7 +1129,43 @@ function emptyLayout(options: TreeLayoutOptions): TreeLayout {
 export function layoutTree(
   tree: TreeInput,
   options: TreeLayoutOptions = DESKTOP_LAYOUT,
+  { newerOnTop = false }: { newerOnTop?: boolean } = {},
 ): TreeLayout {
+  const classic = layoutClassic(tree, options)
+  return newerOnTop ? mirrorRows(classic) : classic
+}
+
+/** Newer generations on top: every height mirrored about the focus row, so generation g is
+ * drawn where -g was. Boxes keep their size and order in a row, so every invariant of the
+ * classic layout holds with "above" and "below" swapped: bars stay in their gaps, children
+ * hang from them (upwards), ghost slots sit below their person and "+N" pills above. */
+function mirrorRows(layout: TreeLayout): TreeLayout {
+  const flip = (y: number) => layout.options.nodeH - y
+  const segment = (s: Segment): Segment => ({ ...s, y1: flip(s.y1), y2: flip(s.y2) })
+  const nodes = layout.nodes.map((node) => ({ ...node, y: flip(node.y) - node.h }))
+  const byKey = new Map(nodes.map((node) => [node.key, node]))
+  const personNode = new Map(
+    [...layout.personNode].map(([id, node]) => [id, byKey.get(node.key) ?? node]),
+  )
+  return {
+    ...layout,
+    nodes,
+    personNode,
+    connectors: layout.connectors.map((c) => ({
+      ...c,
+      join: c.join && segment(c.join),
+      stem: c.stem && segment(c.stem),
+      bar: c.bar && segment(c.bar),
+      drops: c.drops.map((drop) => ({ key: drop.key, segment: segment(drop.segment) })),
+      links: c.links.map((link) => ({ key: link.key, segments: link.segments.map(segment) })),
+    })),
+    labels: layout.labels.map((label) => ({ ...label, y: flip(label.y), above: true })),
+    bounds: { ...layout.bounds, minY: flip(layout.bounds.maxY), maxY: flip(layout.bounds.minY) },
+    newerOnTop: true,
+  }
+}
+
+function layoutClassic(tree: TreeInput, options: TreeLayoutOptions): TreeLayout {
   const focus = tree.focus_id
   if (!focus || !tree.people.some((person) => person.id === focus)) return emptyLayout(options)
   // A ghost slot whose line would cross another family's children bar is left out, and the
@@ -1253,6 +1296,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
           familyId: draw.familyId,
           x: stemX,
           y: top + o.nodeH + (o.gapY < 50 ? 3 : 4),
+          above: false,
           text,
           ended: !!family?.ended,
         })
@@ -1382,6 +1426,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     personNode,
     downMarked,
     ghostless: layout.ghostless,
+    newerOnTop: false,
     options: o,
   }
 }

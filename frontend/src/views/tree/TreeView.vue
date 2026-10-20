@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NPopover } from 'naive-ui'
 import {
   AddOutline,
   ChevronDownOutline,
@@ -9,15 +9,19 @@ import {
   ExpandOutline,
   InformationCircleOutline,
   LocateOutline,
+  OptionsOutline,
   RemoveOutline,
 } from '@vicons/ionicons5'
 import {
   ActionButton,
   EmptyState,
   firstQueryValue,
+  formatCount,
   InlineNotice,
   LoadingState,
+  ModalFooter,
   PageCard,
+  ResponsiveDrawer,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -29,12 +33,18 @@ import FocusPicker from '../../components/FocusPicker.vue'
 import PersonPanel from '../../components/PersonPanel.vue'
 import ProofLegend from '../../components/ProofLegend.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
+import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
 import { useIsMobile } from '../../lib/viewport'
+import { useTreeSettingsStore } from '../../stores/treeSettings'
 
 const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
+const settings = useTreeSettingsStore()
+/** The View popover (desktop) or sheet (phone). */
+const viewOpen = ref(false)
+const viewPopoverTheme = { borderRadius: '14px', padding: '14px 16px' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX = 8
@@ -92,7 +102,15 @@ async function load() {
   failure.value = ''
   missingFocus.value = false
   try {
-    const answer = await api.tree({ focus: focusParam.value, up: up.value, down: down.value })
+    // The member's view decides who is in the window; it is loaded once per archive.
+    await settings.ensure()
+    if (mine !== generation) return
+    const answer = await api.tree({
+      focus: focusParam.value,
+      up: up.value,
+      down: down.value,
+      mode: settings.mode,
+    })
     if (mine !== generation) return
     tree.value = answer
     const ids = new Set(answer.people.map((p) => p.id))
@@ -115,7 +133,7 @@ async function load() {
   }
 }
 
-watch([focusParam, up, down], load)
+watch([focusParam, up, down, () => settings.mode], load)
 onMounted(load)
 
 // The panel's full record: relatives and the competing claims.
@@ -145,6 +163,10 @@ function go(query: { focus?: string | null; up?: number; down?: number }) {
       down: String(query.down ?? down.value),
     },
   })
+}
+
+function stepTo(key: 'up' | 'down', value: number) {
+  go(key === 'up' ? { up: value } : { down: value })
 }
 
 function refocus(id: string) {
@@ -233,9 +255,47 @@ const coverBottom = computed(() =>
       ? 24
       : 48,
 )
-const coverTop = computed(() => (isMobile.value ? 56 : 60))
+// The toolbar wraps onto a second line when the panel leaves it little room.
+const toolbar = ref<HTMLElement | null>(null)
+const toolbarHeight = ref(36)
+let toolbarObserver: ResizeObserver | null = null
+watch(toolbar, (element) => {
+  toolbarObserver?.disconnect()
+  if (!element) return
+  toolbarObserver = new ResizeObserver(([entry]) => {
+    if (entry) toolbarHeight.value = entry.contentRect.height
+  })
+  toolbarObserver.observe(element)
+})
+onBeforeUnmount(() => toolbarObserver?.disconnect())
+const toolbarBottom = computed(() => (isMobile.value ? 10 : 12) + toolbarHeight.value)
+const coverTop = computed(
+  () => toolbarBottom.value + (isMobile.value ? 10 : 12) + (capped.value ? 48 : 0),
+)
 
 const zoom = computed(() => canvas.value?.zoomPercent ?? 100)
+/** The generation steppers in the order the generations are drawn, arrows pointing at them. */
+const steppers = computed(() => {
+  const ancestors = {
+    key: 'up' as const,
+    label: 'Ancestors',
+    value: up.value,
+    icon: settings.newerOnTop ? ChevronDownOutline : ChevronUpOutline,
+  }
+  const descendants = {
+    key: 'down' as const,
+    label: 'Descendants',
+    value: down.value,
+    icon: settings.newerOnTop ? ChevronUpOutline : ChevronDownOutline,
+  }
+  return settings.newerOnTop ? [descendants, ancestors] : [ancestors, descendants]
+})
+/** The all-relatives view stops at a cap; the window says how many it left out. */
+const capped = computed(() =>
+  tree.value && tree.value.total > tree.value.people.length
+    ? `Showing ${formatCount(tree.value.people.length)} of ${formatCount(tree.value.total)} relatives — fewer generations show everyone.`
+    : '',
+)
 const focusLabel = computed(() =>
   focusPerson.value
     ? {
@@ -259,71 +319,72 @@ const focusLabel = computed(() =>
         :cover-right="coverRight"
         :cover-bottom="coverBottom"
         :cover-top="coverTop"
+        :newer-on-top="settings.newerOnTop"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"
         @expand="onExpand"
       />
 
-      <div class="tree-toolbar" role="toolbar" aria-label="Tree view">
+      <div ref="toolbar" class="tree-toolbar" role="toolbar" aria-label="Tree view">
         <FocusPicker :focus="focusLabel" :compact="isMobile" @pick="refocus" />
         <div class="tree-tool tree-tool--group">
-          <n-icon
-            :component="ChevronUpOutline"
-            size="13"
-            class="tree-tool__dim"
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            class="tree-step"
-            aria-label="Fewer generations of ancestors"
-            :disabled="up <= 0"
-            @click="go({ up: up - 1 })"
-          >
-            <n-icon :component="RemoveOutline" size="14" />
-          </button>
-          <span class="tree-step__value" :aria-label="`${up} generations of ancestors`">{{
-            up
-          }}</span>
-          <button
-            type="button"
-            class="tree-step"
-            aria-label="More generations of ancestors"
-            :disabled="up >= 8"
-            @click="go({ up: up + 1 })"
-          >
-            <n-icon :component="AddOutline" size="14" />
-          </button>
-          <span class="tree-tool__sep" />
-          <n-icon
-            :component="ChevronDownOutline"
-            size="13"
-            class="tree-tool__dim"
-            aria-hidden="true"
-          />
-          <button
-            type="button"
-            class="tree-step"
-            aria-label="Fewer generations of descendants"
-            :disabled="down <= 0"
-            @click="go({ down: down - 1 })"
-          >
-            <n-icon :component="RemoveOutline" size="14" />
-          </button>
-          <span class="tree-step__value" :aria-label="`${down} generations of descendants`">{{
-            down
-          }}</span>
-          <button
-            type="button"
-            class="tree-step"
-            aria-label="More generations of descendants"
-            :disabled="down >= 8"
-            @click="go({ down: down + 1 })"
-          >
-            <n-icon :component="AddOutline" size="14" />
-          </button>
+          <template v-for="(stepper, index) in steppers" :key="stepper.key">
+            <span v-if="index" class="tree-tool__sep" />
+            <n-icon :component="stepper.icon" size="13" class="tree-tool__dim" aria-hidden="true" />
+            <span v-if="!isMobile" class="tree-tool__label" aria-hidden="true">{{
+              stepper.label
+            }}</span>
+            <button
+              type="button"
+              class="tree-step"
+              :aria-label="`Fewer generations of ${stepper.label.toLowerCase()}`"
+              :disabled="stepper.value <= 0"
+              @click="stepTo(stepper.key, stepper.value - 1)"
+            >
+              <n-icon :component="RemoveOutline" size="14" />
+            </button>
+            <span
+              class="tree-step__value"
+              :aria-label="`${stepper.value} generations of ${stepper.label.toLowerCase()}`"
+              >{{
+                stepper.value
+              }}</span
+            >
+            <button
+              type="button"
+              class="tree-step"
+              :aria-label="`More generations of ${stepper.label.toLowerCase()}`"
+              :disabled="stepper.value >= 8"
+              @click="stepTo(stepper.key, stepper.value + 1)"
+            >
+              <n-icon :component="AddOutline" size="14" />
+            </button>
+          </template>
         </div>
+        <n-popover
+          v-if="!isMobile"
+          v-model:show="viewOpen"
+          trigger="click"
+          placement="bottom-start"
+          :width="340"
+          :theme-overrides="viewPopoverTheme"
+        >
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--button"
+              aria-haspopup="dialog"
+              :aria-expanded="viewOpen"
+              @keydown.esc="viewOpen = false"
+            >
+              <n-icon :component="OptionsOutline" size="16" />View
+            </button>
+          </template>
+          <div role="group" aria-label="Tree view" @keydown.esc="viewOpen = false">
+            <TreeViewFields />
+          </div>
+        </n-popover>
         <div v-if="!isMobile" class="tree-tool tree-tool--group">
           <button
             type="button"
@@ -355,6 +416,15 @@ const focusLabel = computed(() =>
           <n-icon :component="LocateOutline" size="16" />
         </button>
       </div>
+      <InlineNotice
+        v-if="capped"
+        class="tree-capped"
+        tone="info"
+        :style="{ top: `${toolbarBottom + 8}px` }"
+        >{{
+          capped
+        }}</InlineNotice
+      >
 
       <PersonPanel
         v-if="selectedPerson"
@@ -374,17 +444,34 @@ const focusLabel = computed(() =>
       <div v-if="!isMobile" class="tree-legend">
         <ProofLegend compact />
       </div>
-      <div v-else class="tree-legend tree-legend--mobile">
-        <button
-          type="button"
-          class="tree-tool tree-tool--icon tree-legend__toggle"
-          aria-label="Legend"
-          :aria-expanded="legendOpen"
-          aria-controls="tree-legend"
-          @click="legendOpen = !legendOpen"
-        >
-          <n-icon :component="InformationCircleOutline" size="16" />
-        </button>
+      <div
+        v-else
+        class="tree-legend tree-legend--mobile"
+        :style="{ top: `${toolbarBottom + 8}px` }"
+      >
+        <!-- Phones: the View sheet and the legend share the corner under the toolbar. -->
+        <div class="tree-legend__buttons">
+          <button
+            type="button"
+            class="tree-tool tree-tool--icon"
+            aria-label="Tree view"
+            aria-haspopup="dialog"
+            :aria-expanded="viewOpen"
+            @click="viewOpen = true"
+          >
+            <n-icon :component="OptionsOutline" size="16" />
+          </button>
+          <button
+            type="button"
+            class="tree-tool tree-tool--icon tree-legend__toggle"
+            aria-label="Legend"
+            :aria-expanded="legendOpen"
+            aria-controls="tree-legend"
+            @click="legendOpen = !legendOpen"
+          >
+            <n-icon :component="InformationCircleOutline" size="16" />
+          </button>
+        </div>
         <div v-if="legendOpen" id="tree-legend" class="tree-legend__card">
           <ProofLegend compact />
         </div>
@@ -424,7 +511,12 @@ const focusLabel = computed(() =>
       </PageCard>
     </div>
 
-    <AddPersonDrawer v-model:show="adding" :target="target" @saved="saved" />
+    <ResponsiveDrawer v-if="isMobile" v-model="viewOpen" placement="bottom" title="Tree view">
+      <TreeViewFields />
+      <template #footer>
+        <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
+      </template>
+    </ResponsiveDrawer>
     <EditPersonDrawer
       v-model:show="editing"
       :person="detail?.id === selected ? detail : null"
@@ -486,6 +578,8 @@ const focusLabel = computed(() =>
   max-width: calc(100% - 24px);
 }
 .tree-page:not(.tree-page--mobile) .tree-toolbar {
+  flex-wrap: wrap;
+  row-gap: 8px;
   max-width: calc(100% - 328px - 48px);
 }
 .tree-tool {
@@ -510,8 +604,27 @@ const focusLabel = computed(() =>
   padding: 0;
   cursor: pointer;
 }
-.tree-tool--icon:hover {
+.tree-tool--icon:hover,
+.tree-tool--button:hover {
   border-color: var(--color-border-strong);
+}
+.tree-tool--button {
+  cursor: pointer;
+}
+.tree-tool__label {
+  margin: 0 4px 0 2px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.tree-capped {
+  position: absolute;
+  left: 12px;
+  z-index: 3;
+  max-width: min(520px, calc(100% - 24px));
+}
+.tree-page--mobile .tree-capped {
+  left: 10px;
+  max-width: calc(100% - 20px);
 }
 .tree-tool--group {
   gap: 2px;
@@ -595,11 +708,14 @@ const focusLabel = computed(() =>
   border-radius: 10px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
+.tree-legend__buttons {
+  display: flex;
+  gap: 6px;
+}
 .tree-legend--mobile {
   left: auto;
   right: 10px;
   bottom: auto;
-  top: 54px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;

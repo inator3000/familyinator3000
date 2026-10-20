@@ -60,11 +60,14 @@ import { placePath } from '../../lib/places'
 import { citedSources, proofCounts } from '../../lib/proof'
 import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { type Suggestion, suggestionsFor } from '../../lib/suggestions'
-import { familyScope } from '../../lib/treeScope'
+import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
+import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
+// The family diagram is drawn the way up the member's tree is.
+const treeSettings = useTreeSettingsStore()
 const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
@@ -93,8 +96,9 @@ async function load() {
   try {
     const [record, window, home] = await Promise.all([
       api.person(id.value),
-      api.tree({ focus: id.value, up: 1, down: 1 }),
+      api.tree({ focus: id.value, ...FAMILY_SCOPE_WINDOW }),
       api.homePerson(),
+      treeSettings.ensure(),
     ])
     if (mine !== generation) return
     person.value = record
@@ -408,6 +412,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             mode="mini"
             :compact="isMobile"
             :selected="p.id"
+            :newer-on-top="treeSettings.newerOnTop"
             @select="openPerson"
             @refocus="openPerson"
             @add-parents="miniAddParents"

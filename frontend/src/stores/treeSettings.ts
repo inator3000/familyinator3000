@@ -1,0 +1,108 @@
+import { defineStore } from 'pinia'
+import { computed, ref } from 'vue'
+import { api } from '../api/client'
+import type { TreeMode, TreeSettings } from '../api/contracts'
+import { useAuthStore } from './auth'
+
+/** What a member without saved settings gets (the server's defaults too). */
+const TREE_SETTINGS_DEFAULT: TreeSettings = { mode: 'direct', newer_on_top: true }
+
+export const TREE_MODES: { value: TreeMode; label: string; description: string }[] = [
+  {
+    value: 'direct',
+    label: 'Direct',
+    description:
+      'Direct ancestors and descendants: parents, grandparents, children, grandchildren.',
+  },
+  {
+    value: 'direct_siblings',
+    label: 'Siblings',
+    description: 'The direct line with brothers and sisters, the ancestors’ ones too.',
+  },
+  {
+    value: 'blood',
+    label: 'Blood',
+    description: 'Blood relatives: cousins, nephews and nieces, great-aunts’ lines.',
+  },
+  {
+    value: 'all',
+    label: 'All',
+    description: 'All relatives: partners’ families, in-laws and step relatives.',
+  },
+]
+
+/**
+ * The member's tree view in the current archive, kept on the server so the phone and
+ * the desktop agree. A change shows at once and is saved; if the save fails the view goes
+ * back to what the server has.
+ */
+export const useTreeSettingsStore = defineStore('treeSettings', () => {
+  const auth = useAuthStore()
+  const saved = ref<TreeSettings>({ ...TREE_SETTINGS_DEFAULT })
+  const shown = ref<TreeSettings>({ ...TREE_SETTINGS_DEFAULT })
+  const loadedFor = ref<string | null>(null)
+  let loading: Promise<void> | null = null
+  let loadingFor: string | null = null
+  let writes = 0
+  let queue: Promise<void> = Promise.resolve()
+
+  const scope = computed(
+    () =>
+      `${auth.user?.id ?? ''}:${auth.activeWorkspaceId ?? auth.user?.default_workspace_id ?? ''}`,
+  )
+
+  /** Loads the settings once per member and archive; the defaults stand in on failure. */
+  function ensure(): Promise<void> {
+    const key = scope.value
+    if (loadedFor.value === key) return Promise.resolve()
+    if (loading && loadingFor === key) return loading
+    loadingFor = key
+    const writesBefore = writes
+    loading = api
+      .treeSettings()
+      .then((answer) => {
+        if (scope.value !== key) return
+        saved.value = answer
+        // A change made while this was loading wins.
+        if (writes === writesBefore) shown.value = { ...answer }
+        loadedFor.value = key
+      })
+      .catch(() => {
+        if (scope.value !== key) return
+        if (writes === writesBefore) shown.value = { ...saved.value }
+      })
+      .finally(() => {
+        if (loadingFor === key) loading = null
+      })
+    return loading
+  }
+
+  /** Shows the change at once and saves it, one save after another so the server keeps the
+   * last one; resolves false when the save failed. */
+  function update(patch: Partial<TreeSettings>): Promise<boolean> {
+    const key = scope.value
+    const mine = ++writes
+    shown.value = { ...shown.value, ...patch }
+    const save = queue.then(async () => {
+      try {
+        const answer = await api.updateTreeSettings(patch)
+        if (scope.value !== key) return true
+        saved.value = answer
+        if (mine === writes) shown.value = { ...answer }
+        return true
+      } catch {
+        if (scope.value === key && mine === writes) shown.value = { ...saved.value }
+        return false
+      }
+    })
+    queue = save.then(() => undefined)
+    return save
+  }
+
+  return {
+    mode: computed(() => shown.value.mode),
+    newerOnTop: computed(() => shown.value.newer_on_top),
+    ensure,
+    update,
+  }
+})

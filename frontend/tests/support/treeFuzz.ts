@@ -2,7 +2,7 @@
  * Random tree windows for the layout fuzz, built the way the API builds them: a random
  * archive that obeys the API's graph rules (no cycle, at most two birth parents, a child is
  * never a partner of its own family, one family per pair), then a port of the backend's
- * `FamilyGraph.window()` and of the `/api/tree` answer around a random focus.
+ * `FamilyGraph.window()` (every tree mode) and of the `/api/tree` answer around a random focus.
  */
 import type {
   PlacedNode,
@@ -13,6 +13,9 @@ import type {
 } from '../../src/lib/treeLayout'
 
 type Relation = 'birth' | 'adopted' | 'step' | 'foster' | 'unknown'
+
+const TREE_MODES = ['direct', 'direct_siblings', 'blood', 'all'] as const
+type TreeMode = (typeof TREE_MODES)[number]
 
 interface ArchivePerson {
   id: string
@@ -47,6 +50,7 @@ interface FuzzWindow {
   focus: string
   up: number
   down: number
+  mode: TreeMode
   archive: Archive
   tree: TreeInput & { people: (TreeInput['people'][number] & { given: string })[] }
 }
@@ -363,7 +367,10 @@ function windowOf(
   focus: string,
   up: number,
   down: number,
+  mode: TreeMode,
+  cap = 600,
 ): TreeInput & {
+  total: number
   people: (TreeInput['people'][number] & { given: string })[]
 } {
   const families = archive.families
@@ -408,55 +415,151 @@ function windowOf(
       return link.relation1 === 'birth' || link.relation2 === 'birth'
     }) ?? null
 
-  const generation = new Map<string, number>([[focus, 0]])
-  const included = new Map<string, ArchiveFamily>()
-  const direct = new Set<string>()
+  const slotOf = (family: ArchiveFamily, id: string) =>
+    family.partner1_id === id ? 1 : family.partner2_id === id ? 2 : null
+  const relationTo = (link: ArchiveChild, slot: number | null) =>
+    (slot ?? 1) === 1 ? link.relation1 : link.relation2
+  const birthParents = (id: string) =>
+    childFamilies(id).flatMap((f) => {
+      const link = f.children.find((c) => c.person_id === id)!
+      return partnersOf(f).filter((p) => relationTo(link, slotOf(f, p)) === 'birth')
+    })
+
+  let generation = new Map<string, number>([[focus, 0]])
+  let included = new Map<string, ArchiveFamily>()
+  let total = 0
   const place = (id: string, level: number) => {
     if (!generation.has(id)) generation.set(id, level)
   }
-  const include = (family: ArchiveFamily, level: number, children: boolean) => {
+  const include = (family: ArchiveFamily, level: number) => {
     if (!included.has(family.id)) included.set(family.id, family)
     for (const p of partnersOf(family)) place(p, level)
-    if (children && level + 1 <= down)
-      for (const c of family.children) place(c.person_id, level + 1)
   }
-  const roots = [focus, ...partnerIds(focus)]
-  for (const id of roots) direct.add(id)
-  for (const family of partnerFamilies(focus)) include(family, 0, true)
 
-  let queue: [string, number][] = roots.map((id) => [id, 0])
-  let seen = new Set(roots)
-  while (queue.length) {
-    const [id, level] = queue.shift()!
-    if (level <= -up) continue
-    for (const family of childFamilies(id)) {
-      if (!included.has(family.id)) included.set(family.id, family)
-      for (const partner of partnersOf(family)) {
-        place(partner, level - 1)
-        direct.add(partner)
-        for (const o of partnerFamilies(partner)) include(o, level - 1, true)
-        if (!seen.has(partner)) {
-          seen.add(partner)
-          queue.push([partner, level - 1])
+  if (mode !== 'all') {
+    const descend = (start: string, level: number, birthOnly: boolean) => {
+      const queue: [string, number][] = [[start, level]]
+      const seen = new Set([start])
+      while (queue.length) {
+        const [id, at] = queue.shift()!
+        for (const family of partnerFamilies(id)) {
+          const slot = slotOf(family, id)
+          const children = family.children
+            .filter((c) => !birthOnly || relationTo(c, slot) === 'birth')
+            .map((c) => c.person_id)
+          if (!children.length && id !== focus) continue
+          include(family, at)
+          if (at >= down) continue
+          for (const child of children) {
+            place(child, at + 1)
+            if (!seen.has(child)) {
+              seen.add(child)
+              queue.push([child, at + 1])
+            }
+          }
         }
       }
-      if (id === focus) for (const c of family.children) place(c.person_id, 0)
+    }
+    for (const family of partnerFamilies(focus)) include(family, 0)
+    const line: [string, number][] = []
+    const queue: [string, number][] = [[focus, 0]]
+    const seen = new Set([focus])
+    while (queue.length) {
+      const [id, level] = queue.shift()!
+      line.push([id, level])
+      if (level <= -up) continue
+      for (const family of childFamilies(id)) {
+        include(family, level - 1)
+        for (const parent of partnersOf(family)) {
+          if (!seen.has(parent)) {
+            seen.add(parent)
+            queue.push([parent, level - 1])
+          }
+        }
+      }
+    }
+    descend(focus, 0, false)
+    if (mode !== 'direct') {
+      for (const [id, level] of line) {
+        if (level <= -up) continue
+        const own = childFamilies(id)
+        for (const family of own) for (const c of family.children) place(c.person_id, level)
+        const ownIds = new Set(own.map((f) => f.id))
+        for (const parent of [...new Set(birthParents(id))].sort()) {
+          for (const family of partnerFamilies(parent)) {
+            if (ownIds.has(family.id)) continue
+            const slot = slotOf(family, parent)
+            const half = family.children.filter((c) => relationTo(c, slot) === 'birth')
+            if (!half.length) continue
+            include(family, level - 1)
+            for (const c of half) place(c.person_id, level)
+          }
+        }
+      }
+    }
+    if (mode === 'blood') for (const [id, level] of line) if (id !== focus) descend(id, level, true)
+    total = generation.size
+  } else {
+    const queue = [focus]
+    const reach = (id: string, level: number) => {
+      if (generation.has(id)) return
+      generation.set(id, level)
+      queue.push(id)
+    }
+    while (queue.length) {
+      const id = queue.shift()!
+      const level = generation.get(id)!
+      for (const family of partnerFamilies(id)) {
+        if (!included.has(family.id)) included.set(family.id, family)
+        for (const p of partnersOf(family)) reach(p, level)
+        if (level < down) for (const c of family.children) reach(c.person_id, level + 1)
+      }
+      if (level > -up) {
+        for (const family of childFamilies(id)) {
+          if (!included.has(family.id)) included.set(family.id, family)
+          for (const p of partnersOf(family)) reach(p, level - 1)
+          for (const c of family.children) reach(c.person_id, level)
+        }
+      }
+    }
+    total = generation.size
+    if (total > cap) {
+      const kept = new Set([...generation.keys()].slice(0, cap))
+      const nodes = [...included.values()].filter((f) => partnersOf(f).every((p) => kept.has(p)))
+      const connected = new Set([focus])
+      for (let changed = true; changed; ) {
+        changed = false
+        for (const family of nodes) {
+          const members = [
+            ...partnersOf(family),
+            ...family.children.map((c) => c.person_id).filter((id) => kept.has(id)),
+          ]
+          if (members.some((m) => connected.has(m)) && members.some((m) => !connected.has(m))) {
+            for (const m of members) connected.add(m)
+            changed = true
+          }
+        }
+      }
+      generation = new Map([...generation].filter(([id]) => connected.has(id)))
+      included = new Map(
+        nodes
+          .filter(
+            (f) =>
+              partnersOf(f).every((p) => connected.has(p)) &&
+              (partnersOf(f).length > 0 || f.children.some((c) => connected.has(c.person_id))),
+          )
+          .map((f) => [f.id, f]),
+      )
     }
   }
-  queue = [[focus, 0]]
-  seen = new Set([focus])
-  while (queue.length) {
-    const [id, level] = queue.shift()!
-    for (const family of partnerFamilies(id)) {
-      include(family, level, level < down)
-      if (level >= down) continue
-      const partner = other(family, id)
-      if (partner) for (const o of partnerFamilies(partner)) include(o, level, true)
-      for (const c of family.children) {
-        if (!seen.has(c.person_id)) {
-          seen.add(c.person_id)
-          queue.push([c.person_id, level + 1])
-        }
+
+  // `direct`: the focus, its partners and their ancestors inside the window.
+  const direct = new Set<string>([focus, ...partnerIds(focus).filter((id) => generation.has(id))])
+  for (const queue = [...direct]; queue.length; ) {
+    for (const parent of parentIds(queue.shift()!)) {
+      if (generation.has(parent) && !direct.has(parent)) {
+        direct.add(parent)
+        queue.push(parent)
       }
     }
   }
@@ -488,6 +591,7 @@ function windowOf(
   }
   return {
     focus_id: focus,
+    total,
     people: [...generation].map(([id, level]) => ({
       id,
       given: byId.get(id)!.given,
@@ -511,7 +615,8 @@ function windowOf(
   }
 }
 
-/** Window `seed`: a fresh archive of 6–45 steps, a random focus, `up` 0–4 and `down` 0–3. */
+/** Window `seed`: a fresh archive of 6–45 steps, a random focus, `up` 0–4, `down` 0–3 and
+ * one of the four tree modes. */
 export function fuzzWindow(seed: number): FuzzWindow {
   const rng = random(seed * 2654435761)
   const archive = new ArchiveBuilder(rng).build(6 + Math.floor(rng() * 40))
@@ -524,7 +629,9 @@ export function fuzzWindow(seed: number): FuzzWindow {
     .id
   const up = rng() < 0.4 ? 3 : Math.floor(rng() * 5)
   const down = rng() < 0.4 ? 2 : Math.floor(rng() * 4)
-  return { seed, focus, up, down, archive, tree: windowOf(archive, focus, up, down) }
+  // The mode comes from the seed, so the archives, focuses and bounds stay those of PR4.
+  const mode = TREE_MODES[seed % TREE_MODES.length]!
+  return { seed, focus, up, down, mode, archive, tree: windowOf(archive, focus, up, down, mode) }
 }
 
 // ---------------------------------------------------------------------------
@@ -550,6 +657,9 @@ export function layoutViolations(
   const found: string[] = []
   const fail = (kind: string, detail: string) => found.push(`${kind}: ${detail}`)
   const rowTop = (row: number) => row * (o.nodeH + o.gapY)
+  // Newer generations on top: generation g in row -g, children above their parents.
+  const flipped = layout.newerOnTop
+  const rowOf = (generation: number) => (flipped ? -generation : generation)
   const visible = layout.nodes
   const near = (a: number, b: number) => Math.abs(a - b) < 0.005
 
@@ -574,7 +684,7 @@ export function layoutViolations(
   for (const person of tree.people) {
     const node = layout.personNode.get(person.id)
     if (!node) continue
-    if (node.row !== person.generation || node.y !== rowTop(person.generation)) {
+    if (node.row !== person.generation || node.y !== rowTop(rowOf(person.generation))) {
       fail('generation rows', `${node.key} in row ${node.row}, generation ${person.generation}`)
     }
     if (node.w !== o.nodeW || node.h !== o.nodeH) fail('node size', node.key)
@@ -582,7 +692,8 @@ export function layoutViolations(
 
   const byKey = new Map(visible.map((n) => [n.key, n]))
   for (const connector of layout.connectors) {
-    // Every child hangs from its family's bar (or straight below the stem), in the next row.
+    // Every child hangs from its family's bar (or straight below the stem), in the next row
+    // (above it when newer generations are on top).
     for (const drop of connector.drops) {
       const child = byKey.get(drop.key)
       if (!child) {
@@ -590,10 +701,11 @@ export function layoutViolations(
         continue
       }
       const barY = drop.segment.y1
+      const edge = flipped ? child.y + child.h : child.y
       const ok =
         near(drop.segment.x1, centre(child)) &&
-        drop.segment.y2 === child.y &&
-        barY < child.y &&
+        drop.segment.y2 === edge &&
+        (flipped ? barY > edge : barY < edge) &&
         (connector.bar
           ? connector.bar.y1 === barY &&
             centre(child) >= connector.bar.x1 - 0.01 &&
@@ -642,6 +754,15 @@ export function layoutViolations(
     if (bar.y1 <= rowTop(row) + o.nodeH || bar.y1 >= rowTop(row + 1)) fail('bar inside its gap', id)
   }
 
+  // A ghost slot stands for missing parents: above its person, below when flipped.
+  for (const ghost of visible.filter((n) => n.kind === 'ghost')) {
+    const child = ghost.personId ? layout.personNode.get(ghost.personId) : undefined
+    if (child && child.row !== ghost.row + 1)
+      fail('ghost beside the parents', `${ghost.key} row ${ghost.row}`)
+    if (child && (flipped ? ghost.y < child.y : ghost.y > child.y))
+      fail('ghost on the parents side', ghost.key)
+  }
+
   for (const crossing of ghostCrossings(layout)) fail('ghost line crosses a bar', crossing)
   return found
 }
@@ -660,7 +781,10 @@ export function ghostCrossings(layout: TreeLayout): string[] {
     )
   const hangsFromGhost = (stem: Segment) =>
     ghosts.some(
-      (g) => Math.abs(stem.y1 - (g.y + g.h)) < 0.01 && stem.x1 > g.x && stem.x1 < g.x + g.w,
+      (g) =>
+        Math.abs(stem.y1 - (layout.newerOnTop ? g.y : g.y + g.h)) < 0.01 &&
+        stem.x1 > g.x &&
+        stem.x1 < g.x + g.w,
     )
   const ghostFamilies = new Set(
     layout.connectors

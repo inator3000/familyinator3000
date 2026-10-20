@@ -8,12 +8,17 @@ import {
 import { fuzzWindow, layoutViolations } from '../support/treeFuzz'
 
 // Random archives that obey the API's graph rules, cut into windows the way the backend's
-// `FamilyGraph.window()` does; every window is laid out in both modes.
+// `FamilyGraph.window()` does in its four tree modes; every window is laid out in both
+// sizes and both orientations (ancestors on top, newer generations on top).
 const WINDOWS = 6000
 const BLOCK = 1500
 const MODES = [
   ['desktop', DESKTOP_LAYOUT],
   ['compact', COMPACT_LAYOUT],
+] as const
+const ORIENTATIONS = [
+  ['classic', false],
+  ['newer on top', true],
 ] as const
 
 function failures(from: number, to: number): string[] {
@@ -21,18 +26,21 @@ function failures(from: number, to: number): string[] {
   for (let seed = from; seed <= to && found.length < 20; seed++) {
     const { tree } = fuzzWindow(seed)
     for (const [mode, options] of MODES) {
-      for (const violation of layoutViolations(tree, layoutTree(tree, options), options)) {
-        found.push(`window ${seed} (${mode}) ${violation}`)
+      for (const [orientation, newerOnTop] of ORIENTATIONS) {
+        const layout = layoutTree(tree, options, { newerOnTop })
+        for (const violation of layoutViolations(tree, layout, options)) {
+          found.push(`window ${seed} (${mode}, ${orientation}) ${violation}`)
+        }
       }
     }
   }
   return found.slice(0, 20)
 }
 
-describe(`tree layout on ${WINDOWS} seeded random windows, desktop and compact`, () => {
+describe(`tree layout on ${WINDOWS} seeded random windows, desktop and compact, both ways up`, () => {
   for (let from = 1; from <= WINDOWS; from += BLOCK) {
     const to = from + BLOCK - 1
-    it(`windows ${from}–${to}: no overlap, generation rows, every person once, children under their bar, partners adjacent, orthogonal connectors through no node, no overlapping bars, every bar inside its gap, and no ghost slot's line (a ghost for both parents, or the stem between a single parent and the other's ghost) crossing another family's children bar`, () => {
+    it(`windows ${from}–${to}: no overlap, generation rows, every person once, children under their bar, partners adjacent, orthogonal connectors through no node, no overlapping bars, every bar inside its gap, ghost slots on the parents' side, and no ghost slot's line (a ghost for both parents, or the stem between a single parent and the other's ghost) crossing another family's children bar`, () => {
       expect(failures(from, to)).toEqual([])
     })
   }

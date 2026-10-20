@@ -13,6 +13,24 @@ from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut
 from app.contracts.place_refs import PlaceAtOut
 
 
+class TreeMode(StrEnum):
+    """Which relatives the tree shows, narrowest first."""
+
+    DIRECT = "direct"
+    DIRECT_SIBLINGS = "direct_siblings"
+    BLOOD = "blood"
+    ALL = "all"
+
+
+TREE_MODE_DESCRIPTION = (
+    "direct: the focus with partners, ancestors and descendants (co-parents only so every"
+    " child hangs from its couple); direct_siblings: plus the brothers and sisters (full and"
+    " half) of the focus and of each ancestor; blood: plus everyone descending from an"
+    " ancestor in the window, with co-parents; all: everyone linked to the focus through any"
+    " family inside the window (in-laws, step relatives), at most 600 people"
+)
+
+
 class TreePersonOut(PersonSummaryOut):
     generation: int = Field(description="Relative to the focus; negative for ancestors")
 
@@ -55,11 +73,32 @@ class TreeOut(StrictResponseModel):
     focus_id: UUID | None = Field(description="Null when the archive has nobody yet")
     up: int
     down: int
+    mode: TreeMode = Field(description=TREE_MODE_DESCRIPTION)
+    total: int = Field(
+        description="People this mode reaches inside the window; more than `people` when"
+        " the `all` view stopped at its cap (fewer generations show everyone)"
+    )
     people: list[TreePersonOut]
     families: list[TreeFamilyOut]
     missing_parents: list[MissingParentsOut]
     more_up: list[HiddenRelativesOut]
     more_down: list[HiddenRelativesOut]
+
+
+class TreeSettingsOut(StrictResponseModel):
+    """Your tree view in this archive, the same on every device."""
+
+    mode: TreeMode = Field(description="The relatives `GET /api/tree` shows without `mode`")
+    newer_on_top: bool = Field(
+        description="Draw descendants above and ancestors below (the default); false: ancestors on top"
+    )
+
+
+class TreeSettingsPatch(StrictRequestModel):
+    """Only the fields sent change."""
+
+    mode: TreeMode | None = None
+    newer_on_top: bool | None = None
 
 
 class HomePersonIn(StrictRequestModel):

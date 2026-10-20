@@ -38,11 +38,14 @@ import ProofMark from '../../components/ProofMark.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import { count, givenName, lifeLine, shortName } from '../../lib/people'
 import { placeShort } from '../../lib/places'
-import { familyScope } from '../../lib/treeScope'
+import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
+import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 
 const router = useRouter()
+// The family diagram is drawn the way up the member's tree is.
+const treeSettings = useTreeSettingsStore()
 const auth = useAuthStore()
 const isMobile = useIsMobile()
 
@@ -59,10 +62,10 @@ async function load() {
   loading.value = true
   failure.value = ''
   try {
-    const answer = await api.dashboard()
+    const [answer] = await Promise.all([api.dashboard(), treeSettings.ensure()])
     board.value = answer
     tree.value = answer.home
-      ? familyScope(await api.tree({ focus: answer.home.person.id, up: 1, down: 1 }))
+      ? familyScope(await api.tree({ focus: answer.home.person.id, ...FAMILY_SCOPE_WINDOW }))
       : null
   } catch (error) {
     failure.value = requestFailureMessage(error, 'Home could not be loaded')
@@ -266,6 +269,7 @@ function saved(person: PersonSummary) {
                 mode="mini"
                 :compact="isMobile"
                 :selected="home.person.id"
+                :newer-on-top="treeSettings.newerOnTop"
                 @select="(id) => router.push(`/person/${id}`)"
                 @refocus="(id) => router.push(`/person/${id}`)"
                 @add-parents="router.push(`/person/${home.person.id}`)"

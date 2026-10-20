@@ -28,9 +28,12 @@ import {
 } from '@inator/ui-kit'
 import { kit, transport } from '../../api/client'
 import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
+import TreeViewFields from '../../components/TreeViewFields.vue'
 import { useAuthStore } from '../../stores/auth'
+import { useTreeSettingsStore } from '../../stores/treeSettings'
 
 const auth = useAuthStore()
+const treeSettings = useTreeSettingsStore()
 const message = useMessage()
 const exportOpen = ref(false)
 const baseUrl = window.location.origin
@@ -134,6 +137,7 @@ async function revokeInvite() {
   }
 }
 
+onMounted(() => void treeSettings.ensure())
 onMounted(() => {
   void tokenManager.load()
   void inviteManager.load()
@@ -164,6 +168,15 @@ onMounted(() => {
         />
       </template>
     </AccountSettingsCard>
+
+    <PageCard>
+      <SectionHeader title="Tree" />
+      <p class="settings-data__text">
+        How the tree opens on every device you sign in on; the View button on the tree changes the
+        same settings.
+      </p>
+      <div class="settings-tree"><TreeViewFields /></div>
+    </PageCard>
 
     <PageCard>
       <SectionHeader title="Data" />
@@ -271,6 +284,10 @@ onMounted(() => {
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+.settings-tree {
+  max-width: 520px;
+  margin-top: 14px;
 }
 .settings-data {
   display: flex;

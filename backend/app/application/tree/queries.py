@@ -13,10 +13,18 @@ from app.application.archive import store
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
 from app.application.people.queries import has_unsourced, missing_parents
-from app.contracts.tree import DashboardOut, HomePersonIn, HomePersonOut, TreeOut
-from app.domain.graph import FamilyGraph
+from app.contracts.tree import (
+    DashboardOut,
+    HomePersonIn,
+    HomePersonOut,
+    TreeMode,
+    TreeOut,
+    TreeSettingsOut,
+    TreeSettingsPatch,
+)
+from app.domain.graph import WINDOW_CAP, FamilyGraph
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, HomePerson, Person, Source
+from db.models import Event, HomePerson, Person, Source, TreeSettings
 
 ON_THIS_DAY = 5
 RECENT = 5
@@ -49,9 +57,17 @@ async def default_focus(db: AsyncSession, workspace: OperationContext) -> UUID |
 
 
 async def tree(
-    *, focus: UUID | None, up: int, down: int, workspace: OperationContext, db: AsyncSession
+    *,
+    focus: UUID | None,
+    up: int,
+    down: int,
+    mode: TreeMode | None = None,
+    workspace: OperationContext,
+    db: AsyncSession,
 ) -> TreeOut:
     workspace_id = workspace.workspace_id
+    if mode is None:
+        mode = (await _tree_settings(db, workspace)).mode
     if focus is None:
         focus = await default_focus(db, workspace)
     else:
@@ -60,6 +76,8 @@ async def tree(
         "focus_id": focus,
         "up": up,
         "down": down,
+        "mode": mode,
+        "total": 0,
         "people": [],
         "families": [],
         "missing_parents": [],
@@ -70,7 +88,7 @@ async def tree(
         return TreeOut.model_validate(empty)
     rows = await store.load_graph(db, workspace_id)
     graph = rows.graph
-    window = graph.window(focus, up, down)
+    window = graph.window(focus, up, down, mode.value, cap=WINDOW_CAP)
     snap = await snapshot(db, workspace_id, window.generation, rows=rows)
     dates = FamilyDates(
         await store.load_participations(
@@ -95,6 +113,7 @@ async def tree(
     return TreeOut.model_validate(
         {
             **empty,
+            "total": window.total,
             "people": [
                 {**snap.summary(person_id), "generation": level}
                 for person_id, level in in_window.items()
@@ -130,6 +149,44 @@ async def tree(
             ],
         }
     )
+
+
+# -- tree settings ---------------------------------------------------------------
+
+
+async def _tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeSettingsOut:
+    row = await db.get(TreeSettings, (workspace.workspace_id, workspace.actor_id))
+    if row is None:
+        return TreeSettingsOut(mode=TreeMode.DIRECT, newer_on_top=True)
+    return TreeSettingsOut(mode=TreeMode(row.mode), newer_on_top=row.newer_on_top)
+
+
+async def get_tree_settings(workspace: OperationContext, db: AsyncSession) -> TreeSettingsOut:
+    return await _tree_settings(db, workspace)
+
+
+async def update_tree_settings(
+    payload: TreeSettingsPatch,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> TreeSettingsOut:
+    async with uow_factory() as uow:
+        key = (workspace.workspace_id, workspace.actor_id)
+        row = await db.get(TreeSettings, key)
+        if row is None:
+            row = TreeSettings(
+                workspace_id=key[0], user_id=key[1], mode=TreeMode.DIRECT.value, newer_on_top=True
+            )
+            db.add(row)
+        if payload.mode is not None:
+            row.mode = payload.mode.value
+        if payload.newer_on_top is not None:
+            row.newer_on_top = payload.newer_on_top
+        await db.flush()
+        result = TreeSettingsOut(mode=TreeMode(row.mode), newer_on_top=row.newer_on_top)
+        await uow.commit()
+        return result
 
 
 # -- home person -----------------------------------------------------------------

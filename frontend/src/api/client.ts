@@ -63,6 +63,8 @@ import type {
   UndoCounts,
   TimelineQuery,
   Tree,
+  TreeSettings,
+  TreeSettingsPatch,
   TreeQuery,
   User,
 } from './contracts'
@@ -144,6 +146,9 @@ export const api = {
   homePerson: (init: ApiRequestOptions = {}) => request<HomePerson>('/me/home-person', init),
   setHomePerson: (personId: string) =>
     request<HomePerson>('/me/home-person', { method: 'PUT', json: { person_id: personId } }),
+  treeSettings: (init: ApiRequestOptions = {}) => request<TreeSettings>('/me/tree-settings', init),
+  updateTreeSettings: (data: TreeSettingsPatch) =>
+    request<TreeSettings>('/me/tree-settings', { method: 'PATCH', json: data }),
   dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
   /** The family's events by date; the person defaults to the home person, scope to ancestors. */
   timeline: (query: TimelineQuery, init: ApiRequestOptions = {}) =>

@@ -9,7 +9,16 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.tree import queries
-from app.contracts.tree import DashboardOut, HomePersonIn, HomePersonOut, TreeOut
+from app.contracts.tree import (
+    TREE_MODE_DESCRIPTION,
+    DashboardOut,
+    HomePersonIn,
+    HomePersonOut,
+    TreeMode,
+    TreeOut,
+    TreeSettingsOut,
+    TreeSettingsPatch,
+)
 from app.domain.graph import MAX_WINDOW
 from app.transport.dependencies import (
     get_db,
@@ -34,12 +43,39 @@ async def get_tree(
     ),
     up: int = Query(default=3, ge=0, le=MAX_WINDOW, description="Generations of ancestors"),
     down: int = Query(default=2, ge=0, le=MAX_WINDOW, description="Generations of descendants"),
+    mode: TreeMode | None = Query(
+        default=None,
+        description=f"Which relatives; your tree setting when omitted. {TREE_MODE_DESCRIPTION}",
+    ),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
     """A bounded subgraph around the focus, not a layout."""
 
-    return await queries.tree(focus=focus, up=up, down=down, workspace=workspace, db=db)
+    return await queries.tree(focus=focus, up=up, down=down, mode=mode, workspace=workspace, db=db)
+
+
+@router.get("/me/tree-settings", response_model=TreeSettingsOut)
+async def get_tree_settings(
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Your tree view in this archive; the defaults until you change one."""
+
+    return await queries.get_tree_settings(workspace=workspace, db=db)
+
+
+@router.patch("/me/tree-settings", response_model=TreeSettingsOut)
+async def update_tree_settings(
+    payload: TreeSettingsPatch,
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Change your tree view; it follows you to every device. Viewers can set theirs."""
+
+    return await queries.update_tree_settings(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
 
 
 @router.get("/me/home-person", response_model=HomePersonOut)

@@ -16,6 +16,10 @@ CHILD_RELATIONS = ("birth", "adopted", "step", "foster", "unknown")
 FAMILY_KINDS = ("married", "partners", "unknown")
 SIBLING_KINDS = ("full", "half", "step", "adoptive")
 MAX_WINDOW = 8
+# Which relatives the tree shows (the user's tree setting), widest last.
+TREE_MODES = ("direct", "direct_siblings", "blood", "all")
+# The ``all`` view stops at this many people; fewer generations show everyone.
+WINDOW_CAP = 600
 
 
 @dataclass(frozen=True)
@@ -88,6 +92,8 @@ class Window:
     direct: set[UUID] = field(default_factory=set)
     more_up: dict[UUID, int] = field(default_factory=dict)
     more_down: dict[UUID, int] = field(default_factory=dict)
+    # The people this mode reaches inside the generation window, before ``all``'s cap.
+    total: int = 0
 
 
 class FamilyGraph:
@@ -323,85 +329,211 @@ class FamilyGraph:
         people = set(self._child_of) | set(self._partner_in)
         return max((line(person_id) for person_id in people), default=0)
 
-    def window(self, focus: UUID, up: int, down: int) -> Window:
-        """The people and families around ``focus``: ancestors of the focus
-        and of its partners to ``up`` with their other families' children,
-        the focus's siblings and partners, descendants to ``down`` with their
-        partners and those partners' other families. Generations are
-        relative to the focus, negative for ancestors."""
+    def window(
+        self, focus: UUID, up: int, down: int, mode: str = "direct", cap: int = WINDOW_CAP
+    ) -> Window:
+        """The people and families around ``focus`` for one of ``TREE_MODES``,
+        generations ``-up`` (ancestors) to ``down`` relative to the focus:
 
+        - ``direct``: the focus with its partners, its ancestors and its
+          descendants; a descendant's partner only as the co-parent of a
+          family with children, so every child hangs from its couple.
+        - ``direct_siblings``: ``direct`` plus the siblings of the focus and of
+          every ancestor whose parents are in the window: the other children
+          of their parents' families and the birth children of a parent's
+          other families (half-siblings) with that family's other partner.
+        - ``blood``: ``direct_siblings`` plus everyone descending by birth from
+          an ancestor in the window (cousins, nephews, great-aunts' lines),
+          with the co-parents.
+        - ``all``: everyone reached from the focus through any partner, parent
+          or child link without leaving the window (partners' families,
+          in-laws, step relatives), nearest first, at most ``cap`` people.
+
+        A person keeps the first generation they are reached at."""
+
+        if mode == "all":
+            window = self._connected_window(focus, up, down, cap)
+        else:
+            window = self._line_window(focus, up, down, mode)
+        self._mark_window(window, focus)
+        return window
+
+    def _line_window(self, focus: UUID, up: int, down: int, mode: str) -> Window:
         window = Window()
         generation = window.generation
         families: dict[UUID, None] = {}
         generation[focus] = 0
 
-        def place(person_id: UUID, level: int) -> None:
-            generation.setdefault(person_id, level)
-
-        def include(family: FamilyNode, partner_level: int, *, children: bool) -> None:
+        def include(family: FamilyNode, level: int) -> None:
             families.setdefault(family.id, None)
             for partner_id in family.partners:
-                place(partner_id, partner_level)
-            if children and partner_level + 1 <= down:
-                for link in sorted(family.children, key=lambda link: link.position):
-                    place(link.child_id, partner_level + 1)
+                generation.setdefault(partner_id, level)
 
-        roots = [focus, *self.partner_ids(focus)]
-        window.direct.update(roots)
+        def descend(start: UUID, level: int, *, birth_only: bool) -> None:
+            # A family comes with its co-parent when this walk has children in it;
+            # the bottom row keeps the couple, its children are "+N".
+            queue = deque([(start, level)])
+            seen = {start}
+            while queue:
+                person_id, at = queue.popleft()
+                for family in self.partner_families(person_id):
+                    slot = family.slot_of(person_id)
+                    children = [
+                        link.child_id
+                        for link in sorted(family.children, key=lambda link: link.position)
+                        if not birth_only or link.relation_to(slot or 1) == "birth"
+                    ]
+                    if not children and person_id != focus:
+                        continue
+                    include(family, at)
+                    if at >= down:
+                        continue
+                    for child_id in children:
+                        generation.setdefault(child_id, at + 1)
+                        if child_id not in seen:
+                            seen.add(child_id)
+                            queue.append((child_id, at + 1))
+
         for family in self.partner_families(focus):
-            include(family, 0, children=True)
+            include(family, 0)
 
-        # Up: ancestors of the focus and its partners, with every family of
-        # each ancestor (a parent's second marriage brings its half-siblings).
-        queue = deque((root, 0) for root in roots)
-        seen = set(roots)
-        while queue:
-            person_id, level = queue.popleft()
-            if level <= -up:
-                continue
-            for family in self.child_families(person_id):
-                families.setdefault(family.id, None)
-                for partner_id in family.partners:
-                    place(partner_id, level - 1)
-                    window.direct.add(partner_id)
-                    for other in self.partner_families(partner_id):
-                        include(other, level - 1, children=True)
-                    if partner_id not in seen:
-                        seen.add(partner_id)
-                        queue.append((partner_id, level - 1))
-                if person_id == focus:
-                    for link in family.children:
-                        place(link.child_id, 0)
-
-        # Down: descendants with their partners and the partners' other families.
+        # Up: the focus's ancestors, each parent family with both partners.
+        line: list[tuple[UUID, int]] = []
         queue = deque([(focus, 0)])
         seen = {focus}
         while queue:
             person_id, level = queue.popleft()
-            for family in self.partner_families(person_id):
-                # The bottom row keeps its partners; its children are "+N".
-                include(family, level, children=level < down)
-                if level >= down:
-                    continue
-                other = family.other_partner(person_id)
-                if other is not None:
-                    for other_family in self.partner_families(other):
-                        include(other_family, level, children=True)
-                for link in family.children:
-                    if link.child_id not in seen:
-                        seen.add(link.child_id)
-                        queue.append((link.child_id, level + 1))
+            line.append((person_id, level))
+            if level <= -up:
+                continue
+            for family in self.child_families(person_id):
+                include(family, level - 1)
+                for parent_id in family.partners:
+                    if parent_id not in seen:
+                        seen.add(parent_id)
+                        queue.append((parent_id, level - 1))
 
+        descend(focus, 0, birth_only=False)
+        if mode == "direct":
+            return self._finish_window(window, families)
+
+        # Siblings of the focus and of each ancestor whose parents are drawn.
+        for person_id, level in line:
+            if level <= -up:
+                continue
+            own = self.child_families(person_id)
+            for family in own:
+                for link in sorted(family.children, key=lambda link: link.position):
+                    generation.setdefault(link.child_id, level)
+            own_ids = {family.id for family in own}
+            for parent_id in sorted(self.birth_parents(person_id), key=str):
+                for family in self.partner_families(parent_id):
+                    if family.id in own_ids:
+                        continue
+                    slot = family.slot_of(parent_id) or 1
+                    half = [
+                        link.child_id
+                        for link in sorted(family.children, key=lambda link: link.position)
+                        if link.relation_to(slot) == "birth"
+                    ]
+                    if half:
+                        include(family, level - 1)
+                        for child_id in half:
+                            generation.setdefault(child_id, level)
+        if mode == "blood":
+            for person_id, level in line:
+                if person_id != focus:
+                    descend(person_id, level, birth_only=True)
+        return self._finish_window(window, families)
+
+    def _connected_window(self, focus: UUID, up: int, down: int, cap: int) -> Window:
+        generation: dict[UUID, int] = {focus: 0}
+        families: dict[UUID, None] = {}
+        queue = deque([focus])
+
+        def reach(person_id: UUID, level: int) -> None:
+            if person_id not in generation:
+                generation[person_id] = level
+                queue.append(person_id)
+
+        while queue:
+            person_id = queue.popleft()
+            level = generation[person_id]
+            for family in self.partner_families(person_id):
+                families.setdefault(family.id, None)
+                for partner_id in family.partners:
+                    reach(partner_id, level)
+                if level < down:
+                    for link in sorted(family.children, key=lambda link: link.position):
+                        reach(link.child_id, level + 1)
+            if level > -up:
+                for family in self.child_families(person_id):
+                    families.setdefault(family.id, None)
+                    for partner_id in family.partners:
+                        reach(partner_id, level - 1)
+                    for link in sorted(family.children, key=lambda link: link.position):
+                        reach(link.child_id, level)
+
+        total = len(generation)
+        if total > cap:
+            # The nearest ``cap`` people; a family stays only with all its
+            # partners, and whoever that cuts off from the focus goes too.
+            kept = set(list(generation)[:cap])
+            nodes = [
+                self.families[fid] for fid in families if set(self.families[fid].partners) <= kept
+            ]
+            connected = {focus}
+            changed = True
+            while changed:
+                changed = False
+                for family in nodes:
+                    members = {
+                        *family.partners,
+                        *(link.child_id for link in family.children if link.child_id in kept),
+                    }
+                    if members & connected and not members <= connected:
+                        connected |= members
+                        changed = True
+            generation = {pid: level for pid, level in generation.items() if pid in connected}
+            families = {
+                family.id: None
+                for family in nodes
+                if set(family.partners) <= connected
+                and (family.partners or any(link.child_id in connected for link in family.children))
+            }
+        window = Window(generation=generation, total=total)
+        return self._finish_window(window, families)
+
+    @staticmethod
+    def _finish_window(window: Window, families: dict[UUID, None]) -> Window:
         window.families = list(families)
-        in_window = set(generation)
-        for person_id in in_window:
-            hidden_up = self.ancestors(person_id) - in_window
-            if hidden_up and self.parent_ids(person_id) - in_window:
-                window.more_up[person_id] = len(hidden_up)
-            hidden_down = self.descendants(person_id) - in_window
-            if hidden_down and set(self.children_ids(person_id)) - in_window:
-                window.more_down[person_id] = len(hidden_down)
+        if not window.total:
+            window.total = len(window.generation)
         return window
+
+    def _mark_window(self, window: Window, focus: UUID) -> None:
+        """``direct``: the focus, its partners and their ancestors in the
+        window (the tree's "add parents" slots); hidden relatives per person."""
+
+        in_window = set(window.generation)
+        roots = [focus, *(pid for pid in self.partner_ids(focus) if pid in in_window)]
+        window.direct.update(roots)
+        queue = deque(roots)
+        while queue:
+            for parent_id in self.parent_ids(queue.popleft()):
+                if parent_id in in_window and parent_id not in window.direct:
+                    window.direct.add(parent_id)
+                    queue.append(parent_id)
+        for person_id in in_window:
+            # The cheap test first: whole-graph walks only at the window's edge.
+            if self.parent_ids(person_id) - in_window:
+                hidden_up = self.ancestors(person_id) - in_window
+                if hidden_up:
+                    window.more_up[person_id] = len(hidden_up)
+            if set(self.children_ids(person_id)) - in_window:
+                hidden_down = self.descendants(person_id) - in_window
+                if hidden_down:
+                    window.more_down[person_id] = len(hidden_down)
 
 
 def clamp_window(value: int) -> int:
@@ -413,6 +545,8 @@ __all__ = [
     "FAMILY_KINDS",
     "MAX_WINDOW",
     "SIBLING_KINDS",
+    "TREE_MODES",
+    "WINDOW_CAP",
     "ChildLink",
     "FamilyGraph",
     "FamilyNode",
