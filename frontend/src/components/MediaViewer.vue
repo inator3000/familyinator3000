@@ -13,12 +13,19 @@ import {
   PersonCircleOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
-import { InlineNotice, LoadingState, ModalCard, SoftButton } from '@inator/ui-kit'
+import {
+  InlineNotice,
+  LoadingState,
+  ModalCard,
+  SoftButton,
+  useAuthedImage,
+  useOwnedObjectUrl,
+} from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api } from '../api/client'
 import type { MediaLink, MediaRecord } from '../api/contracts'
-import { deleteConsequences, KIND_LABELS, useAuthedImage, useOwnedObjectUrl } from '../lib/media'
+import { deleteConsequences, images, KIND_LABELS } from '../lib/media'
 import { useIsMobile } from '../lib/viewport'
 import { useAuthStore } from '../stores/auth'
 import MediaEditDrawer from './MediaEditDrawer.vue'
@@ -87,10 +94,10 @@ watch(
 )
 
 const image = computed(() => !!record.value?.preview_url)
-const preview = useAuthedImage(computed(() => record.value?.preview_url))
+const preview = useAuthedImage(images, () => record.value?.preview_url)
 // Up to 25 MB: only once zoomed in, never in the image cache.
-const original = useOwnedObjectUrl(
-  computed(() => (zoomed.value && image.value ? record.value?.file_url : null)),
+const original = useOwnedObjectUrl(images, () =>
+  zoomed.value && image.value ? record.value?.file_url : null,
 )
 const shown = computed(() => original.value || preview.value)
 
@@ -171,7 +178,7 @@ async function download() {
   const media = record.value
   if (!media) return
   try {
-    downloadBlob(await api.fileBlob(media.file_url), media.file_name)
+    downloadBlob(await images.blob(media.file_url), media.file_name)
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The file could not be downloaded')
   }

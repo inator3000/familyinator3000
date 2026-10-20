@@ -206,10 +206,4 @@ export const api = {
     request<PortraitRecord>(`/people/${personId}/portrait`, { method: 'PUT', json: data }),
   deletePortrait: (personId: string) =>
     request<{ ok: boolean }>(`/people/${personId}/portrait`, { method: 'DELETE' }),
-  /** A file URL the API handed out (`/api/media/…`), fetched with the API's credentials. */
-  fileBlob: (url: string, init: ApiRequestOptions = {}) =>
-    request<Blob>(url.startsWith(`${BASE}/`) ? url.slice(BASE.length) : url, {
-      ...init,
-      responseType: 'blob',
-    }),
 }

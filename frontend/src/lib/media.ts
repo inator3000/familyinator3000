@@ -1,102 +1,11 @@
-import { onScopeDispose, ref, watch, type Ref } from 'vue'
-import { api, transport, workspaceStore } from '../api/client'
+import { createAuthedImages, PHOTO_ACCEPT } from '@inator/ui-kit'
+import { transport, workspaceStore } from '../api/client'
 import type { Box, MediaKind, MediaRecord, MediaUploaded } from '../api/contracts'
 
 // Images answer only with the API's credentials, which an <img src> cannot
-// send: each is fetched once as a blob and shown through an object URL. A
-// file never changes under its URL (a new portrait is a new URL), so the URL
-// is the cache key; the oldest entries are released past the limit.
-const MAX_CACHED = 400
-const cache = new Map<string, Promise<string>>()
-
-function release(url: string) {
-  const entry = cache.get(url)
-  cache.delete(url)
-  void entry?.then((objectUrl) => URL.revokeObjectURL(objectUrl)).catch(() => {})
-}
-
-function objectUrlFor(url: string): Promise<string> {
-  const cached = cache.get(url)
-  if (cached) {
-    // Most recently used goes last.
-    cache.delete(url)
-    cache.set(url, cached)
-    return cached
-  }
-  const loading = api.fileBlob(url).then((blob) => URL.createObjectURL(blob))
-  cache.set(url, loading)
-  loading.catch(() => cache.delete(url))
-  while (cache.size > MAX_CACHED) {
-    const oldest = cache.keys().next().value
-    if (oldest === undefined) break
-    release(oldest)
-  }
-  return loading
-}
-
-/** Forget every cached image (sign-out, another workspace). */
-export function clearImageCache() {
-  for (const url of [...cache.keys()]) release(url)
-}
-
-/** An object URL for an authenticated image URL, or '' until it has loaded. */
-export function useAuthedImage(url: Ref<string | null | undefined>): Ref<string> {
-  const src = ref('')
-  let current = 0
-  watch(
-    url,
-    (next) => {
-      const ticket = ++current
-      src.value = ''
-      if (!next) return
-      objectUrlFor(next).then(
-        (objectUrl) => {
-          if (ticket === current) src.value = objectUrl
-        },
-        () => {},
-      )
-    },
-    { immediate: true },
-  )
-  onScopeDispose(() => {
-    current += 1
-  })
-  return src
-}
-
-/**
- * An object URL for one large file (a scan's original), owned by the caller's
- * scope instead of the cache: released as soon as the URL changes or the
- * scope ends, so paging through originals never piles them up in the tab.
- */
-export function useOwnedObjectUrl(url: Ref<string | null | undefined>): Ref<string> {
-  const src = ref('')
-  let current = 0
-  const releaseCurrent = () => {
-    if (src.value) URL.revokeObjectURL(src.value)
-    src.value = ''
-  }
-  watch(
-    url,
-    (next) => {
-      const ticket = ++current
-      releaseCurrent()
-      if (!next) return
-      api.fileBlob(next).then(
-        (blob) => {
-          if (ticket === current) src.value = URL.createObjectURL(blob)
-        },
-        () => {},
-      )
-    },
-    { immediate: true },
-  )
-  onScopeDispose(() => {
-    current += 1
-    releaseCurrent()
-  })
-  return src
-}
+// send: they load through the kit's loader on the app's transport (cached
+// thumbnails, one original at a time), cleared with the credentials.
+export const images = createAuthedImages(transport, { maxCached: 400 })
 
 /** What a tile needs of a media item (a summary, a target's ref, a record). */
 export interface MediaTileItem {
@@ -109,12 +18,10 @@ export interface MediaTileItem {
 
 // -- uploads ---------------------------------------------------------------------
 
-/** Images the server takes; HEIC phones convert to JPEG when they upload. */
-const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/avif'
 export const ACCEPT: Record<MediaKind, string> = {
-  photo: IMAGE_ACCEPT,
-  scan: `${IMAGE_ACCEPT},application/pdf`,
-  document: `${IMAGE_ACCEPT},application/pdf,text/plain`,
+  photo: PHOTO_ACCEPT,
+  scan: `${PHOTO_ACCEPT},application/pdf`,
+  document: `${PHOTO_ACCEPT},application/pdf,text/plain`,
 }
 export const KIND_LABELS: Record<MediaKind, string> = {
   photo: 'Photo',

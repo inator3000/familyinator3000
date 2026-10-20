@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useAuthedImage } from '../lib/media'
+import { useAuthedImage } from '@inator/ui-kit'
+import { images } from '../lib/media'
 
 // A person's portrait (their square, fetched with the API's credentials) or,
 // without one and while it loads, one neutral silhouette in a warm tone per person.
@@ -25,7 +26,7 @@ const TONES = [
   ['#75593b', '#3d2d1c'],
 ] as const
 
-const src = useAuthedImage(computed(() => props.url))
+const src = useAuthedImage(images, () => props.url)
 const tone = computed(() => {
   let hash = 0
   for (const char of props.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0

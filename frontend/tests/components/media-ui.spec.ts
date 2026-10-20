@@ -292,7 +292,6 @@ describe('the crop editor', () => {
   })
 })
 
-
 describe('after the review', () => {
   const original = globalThis.XMLHttpRequest
   afterEach(() => {
@@ -333,11 +332,13 @@ describe('after the review', () => {
       attachTo: document.body,
     })
     await flushPromises()
-    wrapper.findComponent(FileDropzone).vm.$emit('update:modelValue', [
-      new File(['1'], 'a1.jpg'),
-      new File(['2'], 'a2.jpg'),
-      new File(['3'], 'a3.jpg'),
-    ])
+    wrapper
+      .findComponent(FileDropzone)
+      .vm.$emit('update:modelValue', [
+        new File(['1'], 'a1.jpg'),
+        new File(['2'], 'a2.jpg'),
+        new File(['3'], 'a3.jpg'),
+      ])
     await flushPromises()
     await wrapper.setProps({ target: { person_id: 'B' } })
     for (let index = 0; index < 3; index += 1) {

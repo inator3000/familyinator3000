@@ -2,7 +2,8 @@
 import { computed } from 'vue'
 import { NIcon } from 'naive-ui'
 import { DocumentTextOutline } from '@vicons/ionicons5'
-import { useAuthedImage } from '../lib/media'
+import { useAuthedImage } from '@inator/ui-kit'
+import { images } from '../lib/media'
 import PhotoBackdrop from './PhotoBackdrop.vue'
 
 // One media item as a picture: the whole image over a blurred copy of itself
@@ -26,8 +27,8 @@ const props = withDefaults(
 )
 defineEmits<{ open: [] }>()
 // A large tile (a cover) shows the 1600 px preview, the rest the 480 px thumbnail.
-const src = useAuthedImage(
-  computed(() => (props.preview ? props.item.preview_url : props.item.thumbnail_url)),
+const src = useAuthedImage(images, () =>
+  props.preview ? props.item.preview_url : props.item.thumbnail_url,
 )
 const pdf = computed(() => props.item.content_type === 'application/pdf')
 </script>

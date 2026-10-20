@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { ActionButton, InlineNotice, ModalCard, ModalFooter, SoftButton } from '@inator/ui-kit'
+import {
+  ActionButton,
+  InlineNotice,
+  ModalCard,
+  ModalFooter,
+  SoftButton,
+  useAuthedImage,
+} from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Box, MediaRecord, PortraitRecord } from '../api/contracts'
@@ -11,8 +18,8 @@ import {
   resizeSquare,
   type Square,
   squareToBox,
-  useAuthedImage,
 } from '../lib/media'
+import { images } from '../lib/media'
 
 // Cut a person's portrait from a photo: drag the square to move it, drag a
 // corner to resize it, or use the keyboard (arrows move, + and - resize,
@@ -34,7 +41,7 @@ const square = ref<Square>({ x: 0, y: 0, side: 1 })
 const saving = ref(false)
 const failure = ref('')
 const stage = ref<HTMLElement | null>(null)
-const src = useAuthedImage(computed(() => (show.value ? props.media?.preview_url : null)))
+const src = useAuthedImage(images, () => (show.value ? props.media?.preview_url : null))
 const width = computed(() => props.media?.width ?? 1)
 const height = computed(() => props.media?.height ?? 1)
 
