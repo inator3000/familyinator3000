@@ -176,7 +176,9 @@ def _check_directory(path: Path, max_entries: int) -> None:
     with path.open("rb") as handle:
         handle.seek(0, 2)
         size = handle.tell()
-        start = max(0, size - (65_535 + 22))
+        # The end record (22 bytes and a comment of up to 65 535), and the
+        # 20 bytes of a zip64 locator in front of it.
+        start = max(0, size - (65_535 + 22 + 20))
         handle.seek(start)
         tail = handle.read()
         found = tail.rfind(b"PK\x05\x06")

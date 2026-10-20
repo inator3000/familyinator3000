@@ -41,11 +41,19 @@ async def test_a_zip_declaring_too_many_entries_is_refused_before_it_is_read(own
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("marked", [True, False])
-async def test_a_zip64_end_record_is_read_for_its_entry_count(owner, stores, marked):
+@pytest.mark.parametrize(("marked", "comment"), [(True, 0), (False, 0), (False, 65_535)])
+async def test_a_zip64_end_record_is_read_for_its_entry_count(owner, stores, marked, comment):
     # zipfile reads a zip64 record whenever its locator stands before the
-    # end record, whether the end record points to it or not.
-    data = bytearray(zipped({"family.ged": ftb_bytes()}))
+    # end record, whether the end record points to it or not, and whatever
+    # the length of the end record's comment.
+    import io
+    import zipfile
+
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as archive:
+        archive.writestr("family.ged", ftb_bytes())
+        archive.comment = b"c" * comment
+    data = bytearray(buffer.getvalue())
     end = data.rfind(b"PK\x05\x06")
     directory_size, directory_offset = struct.unpack_from("<II", data, end + 12)
     record = struct.pack(
