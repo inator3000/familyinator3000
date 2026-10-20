@@ -75,8 +75,12 @@ function hopping(h: Segment, xs: number[], radius: number, junctions: number[]):
   return `${d}H${right}`
 }
 
-/** The solid and the dashed lines of a layout as SVG path data, with jumps of `radius`. */
-export function wirePaths(layout: TreeLayout, radius: number): { solid: string; dashed: string } {
+/** A layout's lines as SVG path data, with jumps of `radius`, one path per style: solid and
+ * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed. */
+export function wirePaths(
+  layout: TreeLayout,
+  radius: number,
+): { solid: string; dashed: string; quiet: string; quietDashed: string } {
   const hops = new Map<Segment, number[]>()
   for (const crossing of lineCrossings(layout)) {
     const list = hops.get(crossing.horizontal)
@@ -91,8 +95,12 @@ export function wirePaths(layout: TreeLayout, radius: number): { solid: string; 
         (v) => isVertical(v) && (Math.abs(v.y1 - h.y1) < 0.01 || Math.abs(v.y2 - h.y1) < 0.01),
       )
       .map((v) => v.x1)
-  const solid: string[] = []
-  const dashed: string[] = []
+  const paths = {
+    solid: [] as string[],
+    dashed: [] as string[],
+    quiet: [] as string[],
+    quietDashed: [] as string[],
+  }
   for (const s of all) {
     const xs = hops.get(s)
     const d = xs
@@ -100,7 +108,12 @@ export function wirePaths(layout: TreeLayout, radius: number): { solid: string; 
       : s.x1 === s.x2
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`
-    ;(s.dashed ? dashed : solid).push(d)
+    paths[s.quiet ? (s.dashed ? 'quietDashed' : 'quiet') : s.dashed ? 'dashed' : 'solid'].push(d)
   }
-  return { solid: solid.join(''), dashed: dashed.join('') }
+  return {
+    solid: paths.solid.join(''),
+    dashed: paths.dashed.join(''),
+    quiet: paths.quiet.join(''),
+    quietDashed: paths.quietDashed.join(''),
+  }
 }

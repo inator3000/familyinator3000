@@ -128,6 +128,23 @@ describe('line jumps', () => {
     expect(arcs(solid)).toEqual([])
   })
 
+  it('keeps a line that is not a blood line in its own path, plain or dashed, hopping the same way', () => {
+    const quiet = (s: Segment): Segment => ({ ...s, quiet: true })
+    const link = connector('l', {
+      links: [{ key: 'x', segments: [quiet(h(80, 0, 200)), quiet(v(200, 80, 150))] }],
+    })
+    const step = connector('s', {
+      links: [{ key: 'y', segments: [quiet(h(90, 300, 400, true)), quiet(v(400, 90, 150, true))] }],
+    })
+    const stem = connector('t', { stem: v(60, 20, 120) })
+    const paths = wirePaths(layoutOf([link, step, stem]), 5)
+    expect(arcs(paths.quiet)).toHaveLength(2)
+    expect(paths.quiet).toContain('V150')
+    expect(paths.quietDashed).toBe('M300 90H400M400 90V150')
+    expect(paths.solid).toBe('M60 20V120')
+    expect(paths.dashed).toBe('')
+  })
+
   it('bridges crossings closer than two radii with one hop', () => {
     const near = [
       connector('b1', { stem: v(120, 40, 140) }),

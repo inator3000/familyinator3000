@@ -442,7 +442,7 @@ const focusLabel = computed(() =>
         @edit-family="editFamily"
       />
       <div v-if="!isMobile" class="tree-legend">
-        <ProofLegend compact />
+        <ProofLegend compact lines />
       </div>
       <div
         v-else
@@ -473,7 +473,7 @@ const focusLabel = computed(() =>
           </button>
         </div>
         <div v-if="legendOpen" id="tree-legend" class="tree-legend__card">
-          <ProofLegend compact />
+          <ProofLegend compact lines />
         </div>
       </div>
       <InlineNotice v-if="failure" class="tree-notice" tone="error">{{ failure }}</InlineNotice>

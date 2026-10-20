@@ -126,6 +126,10 @@ export interface Segment {
   x2: number
   y2: number
   dashed?: boolean
+  /** Not a blood line of the focus: a line to someone who is not their child by birth (an
+   * in-law's parents to the in-law and his brothers and sisters, a step or adoptive link), or a
+   * couple line between two people neither of whom is the focus's blood relative. */
+  quiet?: boolean
 }
 
 interface FamilyConnector {
@@ -135,7 +139,9 @@ interface FamilyConnector {
   stem: Segment | null
   bar: Segment | null
   drops: { key: string; segment: Segment }[]
-  /** A child drawn under another family (adoptive, step): a dashed path to it. */
+  /** A child drawn elsewhere: a dashed path to a child drawn under another family (adoptive,
+   * step), a plain one to someone drawn beside their partner (an in-law whose parents stand
+   * apart). */
   links: { key: string; segments: Segment[] }[]
 }
 
@@ -342,6 +348,8 @@ interface FamilyDraw {
   parents: string[]
   children: string[]
   dashed: string[]
+  /** Children drawn beside their partners elsewhere, reached by a plain line. */
+  linked: string[]
 }
 
 type Side = 'left' | 'right' | 'both'
@@ -437,6 +445,12 @@ class Layout {
   private pedigree = new Set<string>()
   /** The pedigree and everyone descending from it. */
   private readonly blood = new Set<string>()
+  /** The focus's blood relatives: its birth ancestors and everyone descending from them by
+   * birth. Lines between them are drawn as usual, the others quieter. */
+  readonly kin = new Set<string>()
+  /** Growing a family that hangs on someone drawn elsewhere: a child already drawn gets a
+   * line to its own card instead of a reference. */
+  private linking = false
   private seq = 0
 
   readonly tree: TreeInput
@@ -487,7 +501,41 @@ class Layout {
           }
         }
       }
+      // Up by birth from the focus, then down by birth from each of them.
+      const ancestors = new Set<string>()
+      const up = [tree.focus_id]
+      for (const id of up) {
+        if (ancestors.has(id)) continue
+        ancestors.add(id)
+        for (const family of this.childFamilies.get(id) ?? []) {
+          const link = family.children.find((child) => child.person_id === id)!
+          up.push(...this.birthParentsOf(family, link))
+        }
+      }
+      const down = [...ancestors]
+      for (const id of down) {
+        if (this.kin.has(id)) continue
+        this.kin.add(id)
+        for (const family of this.partnerFamilies.get(id) ?? []) {
+          for (const child of family.children) {
+            if (this.people.has(child.person_id) && this.birthParentsOf(family, child).includes(id))
+              down.push(child.person_id)
+          }
+        }
+      }
     }
+  }
+
+  /** The partners of `family` who are `child`'s parents by birth. */
+  birthParentsOf(family: TreeInputFamily, child: TreeInputFamily['children'][number]): string[] {
+    return (
+      [
+        [family.partner1_id, child.relation1],
+        [family.partner2_id, child.relation2],
+      ] as const
+    )
+      .filter(([partner, relation]) => partner && this.people.has(partner) && relation === 'birth')
+      .map(([partner]) => partner!)
   }
 
   /** `id` and everyone above them through any parent link. */
@@ -584,7 +632,7 @@ class Layout {
   private draw(familyId: string, parents: string[]): FamilyDraw {
     let draw = this.draws.get(familyId)
     if (!draw) {
-      draw = { familyId, parents, children: [], dashed: [] }
+      draw = { familyId, parents, children: [], dashed: [], linked: [] }
       this.draws.set(familyId, draw)
     }
     return draw
@@ -798,6 +846,10 @@ class Layout {
     const draw = this.draws.get(family.id)!
     if (this.primary.get(childId) !== family.id) {
       draw.dashed.push(childId)
+      return null
+    }
+    if (this.linking && this.drawn.has(childId) && this.gen(childId) === row) {
+      draw.linked.push(childId)
       return null
     }
     const claimed = this.claim(childId, row, line)
@@ -1189,18 +1241,29 @@ class Layout {
       level = next
     }
 
-    // Partners' families that would have split the root's relatives, further out on their side.
+    // Partners' families that would have split the root's relatives, further out on their side,
+    // grown on a placeholder of no width where the partner stands among their brothers and
+    // sisters; the family's line goes to the partner's own card.
     for (const { id, side } of deferred) {
       const ref = this.ref(id)
+      this.meta.get(ref)!.w = 0
       const row = this.gen(id)
       const cluster = new Shape()
-      cluster.add({ key: ref, row, x: 0, w: this.o.refW })
+      cluster.add({ key: ref, row, x: 0, w: 0 })
       const refChain: Chain = { row, slots: [ref], joins: [] }
       if (!this.entries(refChain, ref).some((e) => e.specs.some((s) => s.family))) {
         this.meta.delete(ref)
         continue
       }
       this.ascend(cluster, refChain, ref, false)
+      for (const draw of this.draws.values()) {
+        const at = draw.children.indexOf(ref)
+        if (at < 0) continue
+        draw.children.splice(at, 1)
+        draw.linked.push(id)
+      }
+      cluster.drop((box) => box.key === ref)
+      this.meta.delete(ref)
       const at =
         side === 'left'
           ? -(offsetRightOf(cluster, shape, this.o.unitGap) ?? 0)
@@ -1462,7 +1525,64 @@ class Layout {
     }
   }
 
-  /** People the walk did not reach (odd generations, pedigree loops) at the end of their row. */
+  /** The families the walk left out that hang on someone drawn: an in-law's parents with his
+   * brothers and sisters (and their own relatives), or the family of a child drawn only as a
+   * dashed link. Each grows as a group of its own, out past everything on the side nearer the
+   * person it hangs on, and its line goes to that person's own card. */
+  placeLoose(core: Shape) {
+    for (let next = this.loose(); next; next = this.loose()) {
+      const row = this.gen(next.id)
+      this.linking = true
+      const claimed = this.claim(next.id, row, 'side')
+      const chain = this.downChain(next.id, claimed.key, row, 'side')
+      const shape = this.downShape(chain, 'side')
+      this.claimLines(chain, claimed.key)
+      this.ascend(shape, chain, claimed.key, true)
+      this.linking = false
+      const target = core.get(next.target)!
+      const own = shape.get(claimed.key)!
+      const gap = this.o.unitGap
+      const want = target.x + target.w / 2 - (own.x + own.w / 2)
+      const left = offsetRightOf(shape, core, gap)
+      const right = offsetRightOf(core, shape, gap)
+      const at =
+        left === null || right === null
+          ? want
+          : Math.abs(-left - want) < Math.abs(right - want)
+            ? -left
+            : right
+      core.absorb(shape, at)
+    }
+  }
+
+  /** The next family left out that hangs on someone drawn: who to grow it from, and the card it
+   * hangs on. */
+  private loose(): { id: string; target: string } | null {
+    for (const [id, key] of this.drawn) {
+      for (const family of this.childFamilies.get(id) ?? []) {
+        if (this.owned.has(family.id)) continue
+        const partners = [family.partner1_id, family.partner2_id].filter(
+          (p): p is string => !!p && this.people.has(p),
+        )
+        // With no parent in the window, from a brother or sister not drawn yet.
+        const from = partners.length
+          ? partners.find((p) => !this.drawn.has(p))
+          : family.children.find(
+              (c) => this.people.has(c.person_id) && !this.drawn.has(c.person_id),
+            )?.person_id
+        if (from) return { id: from, target: key }
+      }
+    }
+    // A child drawn only as a dashed link from a family drawn here.
+    for (const draw of this.draws.values()) {
+      const child = draw.dashed.find((id) => !this.drawn.has(id))
+      if (child && draw.parents.length) return { id: child, target: draw.parents[0]! }
+    }
+    return null
+  }
+
+  /** People nobody reaches (odd generations, pedigree loops) at the end of their row; the
+   * families hanging on them go beside them. */
   placeOrphans(core: Shape) {
     for (const person of this.tree.people) {
       if (this.drawn.has(person.id)) continue
@@ -1472,6 +1592,7 @@ class Layout {
       this.claimLines(chain, claimed.key)
       this.ascend(shape, chain, claimed.key, true)
       core.absorb(shape, offsetRightOf(core, shape, this.o.unitGap) ?? 0)
+      this.placeLoose(core)
     }
   }
 
@@ -1504,6 +1625,9 @@ interface PendingBar {
   x2: number
   row: number
   kind: 'bar' | 'link'
+  /** link: a dashed path to a child drawn under another family, else a plain one. */
+  dashed?: boolean
+  quiet?: boolean
   key?: string
   childX?: number
   childTop?: number
@@ -1514,33 +1638,40 @@ interface PendingBar {
 interface LaneShape {
   x1: number
   x2: number
-  /** The solid children bar. */
-  bar: [number, number] | null
+  /** The solid lines along the lane: the children bar, and plain lines to children drawn
+   * beside their partners elsewhere. */
+  bars: [number, number][]
   /** The stem, when it is solid (the family draws children here). */
   stem: number | null
-  /** The solid drops to the children. */
+  /** The solid lines down to the children. */
   drops: number[]
 }
 
 function laneShape(group: PendingBar[], [x1, x2]: [number, number]): LaneShape {
   const solid = group.find((bar) => bar.kind === 'bar')
+  const plain = group.filter((bar) => bar.kind === 'link' && !bar.dashed)
   return {
     x1,
     x2,
-    bar: solid && solid.x2 - solid.x1 > 0.01 ? [solid.x1, solid.x2] : null,
-    stem: solid ? solid.stemX : null,
-    drops: solid ? solid.connector.drops.map((drop) => drop.segment.x1) : [],
+    bars: [...(solid ? [solid] : []), ...plain]
+      .filter((bar) => bar.x2 - bar.x1 > 0.01)
+      .map((bar) => [bar.x1, bar.x2]),
+    stem: solid || plain.length ? group[0]!.stemX : null,
+    drops: [
+      ...(solid ? solid.connector.drops.map((drop) => drop.segment.x1) : []),
+      ...plain.map((bar) => bar.childX!),
+    ],
   }
 }
 
-const under = (x: number, bar: [number, number] | null) =>
-  !!bar && x > bar[0] + 0.5 && x < bar[1] - 0.5
+const under = (x: number, bars: [number, number][]) =>
+  bars.some((bar) => x > bar[0] + 0.5 && x < bar[1] - 0.5)
 
-/** Lines crossed when `upper`'s bar runs above `lower`'s: `lower`'s stem comes down through
+/** Lines crossed when `upper`'s lines run above `lower`'s: `lower`'s stem comes down through
  * `upper`'s bar, `upper`'s drops go down through `lower`'s. */
 function laneCost(upper: LaneShape, lower: LaneShape): number {
-  const stem = lower.stem !== null && under(lower.stem, upper.bar) ? 1 : 0
-  return stem + upper.drops.filter((x) => under(x, lower.bar)).length
+  const stem = lower.stem !== null && under(lower.stem, upper.bars) ? 1 : 0
+  return stem + upper.drops.filter((x) => under(x, lower.bars)).length
 }
 
 /** Lane indices (0 = highest) for the families of one gap, in left-to-right order: families
@@ -1647,6 +1778,7 @@ function layoutClassic(tree: TreeInput, options: TreeLayoutOptions): TreeLayout 
     const { core, chain } = layout.start(focus)
     layout.claimLines(chain, `p:${focus}`)
     layout.ascend(core, chain, `p:${focus}`, true)
+    layout.placeLoose(core)
     layout.placeOrphans(core)
     const result = finish(layout, core, tree, options)
     const crossed = crossedGhosts(result, layout.ghostFamilies)
@@ -1735,6 +1867,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
   }
 
   const families = new Map(tree.families.map((family) => [family.id, family]))
+  const personIds = new Set(tree.people.map((person) => person.id))
   const connectors: FamilyConnector[] = []
   const labels: MarriageLabel[] = []
   // Bars of one gap share lanes so two families' bars never overlap.
@@ -1748,6 +1881,19 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     const family = families.get(draw.familyId)
     const row = parents[0]!.row
     const top = rowTop(row)
+    // Blood lines: to a child by birth of a partner who is the focus's blood relative (or, with
+    // no partner known, to a blood relative).
+    const partners = family
+      ? [family.partner1_id, family.partner2_id].filter(
+          (id): id is string => !!id && personIds.has(id),
+        )
+      : []
+    const blood = (childId: string | null) => {
+      if (!childId || !layout.kin.has(childId)) return false
+      const link = family?.children.find((child) => child.person_id === childId)
+      if (!family || !link || !partners.length) return true
+      return layout.birthParentsOf(family, link).some((id) => layout.kin.has(id))
+    }
     const connector: FamilyConnector = {
       familyId: draw.familyId,
       join: null,
@@ -1762,6 +1908,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
       const [l, r] = parents as [PlacedNode, PlacedNode]
       const y = top + o.nodeH / 2
       connector.join = { x1: l.x + l.w, y1: y, x2: r.x, y2: y, dashed: !!family?.ended }
+      if (partners.length && !partners.some((id) => layout.kin.has(id))) connector.join.quiet = true
       stemX = (l.x + l.w + r.x) / 2
       stemTop = y
       const text = family ? marriageText(family) : ''
@@ -1785,36 +1932,70 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     const dashed = draw.dashed
       .map((id) => personNode.get(id))
       .filter((n): n is PlacedNode => !!n && n.row === row + 1)
-    if (!children.length && !dashed.length) {
+    const linked = draw.linked
+      .map((id) => personNode.get(id))
+      .filter((n): n is PlacedNode => !!n && n.row === row + 1)
+    // A "+N" pill hangs from its owner.
+    const lineOf = (node: PlacedNode) =>
+      node.kind === 'pill' ? layout.kin.has(node.personId ?? '') : blood(node.personId)
+    const anyBlood = [...children, ...dashed, ...linked].some(lineOf)
+    if (!children.length && !dashed.length && !linked.length) {
       if (connector.join) connectors.push(connector)
       continue
     }
     if (children.length) {
       const xs = [stemX, ...children.map((c) => c.x + c.w / 2)]
-      pending.push({ connector, x1: Math.min(...xs), x2: Math.max(...xs), row, kind: 'bar', stemX })
+      pending.push({
+        connector,
+        x1: Math.min(...xs),
+        x2: Math.max(...xs),
+        row,
+        kind: 'bar',
+        quiet: !children.some(lineOf),
+        stemX,
+      })
       for (const child of children) {
-        connector.drops.push({
+        const segment: Segment = {
+          x1: child.x + child.w / 2,
+          y1: 0,
+          x2: child.x + child.w / 2,
+          y2: child.y,
+        }
+        if (!lineOf(child)) segment.quiet = true
+        connector.drops.push({ key: child.key, segment })
+      }
+    }
+    for (const [list, isDashed] of [
+      [dashed, true],
+      [linked, false],
+    ] as const) {
+      for (const child of list) {
+        const toward = stemX < child.x + child.w / 2 ? -1 : 1
+        const childX = child.x + child.w / 2 + toward * Math.min(14, child.w / 4)
+        pending.push({
+          connector,
+          x1: Math.min(stemX, childX),
+          x2: Math.max(stemX, childX),
+          row,
+          kind: 'link',
+          dashed: isDashed,
+          quiet: !lineOf(child),
           key: child.key,
-          segment: { x1: child.x + child.w / 2, y1: 0, x2: child.x + child.w / 2, y2: child.y },
+          childX,
+          childTop: child.y,
+          stemX,
         })
       }
     }
-    for (const child of dashed) {
-      const toward = stemX < child.x + child.w / 2 ? -1 : 1
-      const childX = child.x + child.w / 2 + toward * Math.min(14, child.w / 4)
-      pending.push({
-        connector,
-        x1: Math.min(stemX, childX),
-        x2: Math.max(stemX, childX),
-        row,
-        kind: 'link',
-        key: child.key,
-        childX,
-        childTop: child.y,
-        stemX,
-      })
+    // The stem is solid when a line leaves it for a child drawn here or beside a partner.
+    connector.stem = {
+      x1: stemX,
+      y1: stemTop,
+      x2: stemX,
+      y2: stemTop,
+      dashed: !children.length && !linked.length,
     }
-    connector.stem = { x1: stemX, y1: stemTop, x2: stemX, y2: stemTop, dashed: !children.length }
+    if (!anyBlood) connector.stem.quiet = true
     connectors.push(connector)
   }
 
@@ -1857,14 +2038,16 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
       const c = bar.connector
       if (bar.kind === 'bar') {
         c.bar = bar.x2 - bar.x1 > 0.01 ? { x1: bar.x1, y1: y, x2: bar.x2, y2: y } : null
+        if (c.bar && bar.quiet) c.bar.quiet = true
         for (const drop of c.drops) drop.segment.y1 = y
         if (c.stem) c.stem.y2 = Math.max(c.stem.y2, y)
       } else {
+        const style = { dashed: !!bar.dashed, ...(bar.quiet ? { quiet: true } : {}) }
         c.links.push({
           key: bar.key!,
           segments: [
-            { x1: bar.stemX, y1: y, x2: bar.childX!, y2: y, dashed: true },
-            { x1: bar.childX!, y1: y, x2: bar.childX!, y2: bar.childTop!, dashed: true },
+            { x1: bar.stemX, y1: y, x2: bar.childX!, y2: y, ...style },
+            { x1: bar.childX!, y1: y, x2: bar.childX!, y2: bar.childTop!, ...style },
           ],
         })
         if (c.stem) c.stem.y2 = Math.max(c.stem.y2, y)

@@ -777,6 +777,7 @@ export function layoutViolations(
   }
 
   for (const crossing of ghostCrossings(layout)) fail('ghost line crosses a bar', crossing)
+  for (const key of unconnectedCards(tree, layout)) fail('joined to the focus by lines', key)
   found.push(...familyRunViolations(tree, layout, o))
   return found
 }
@@ -861,37 +862,7 @@ function familyRunViolations(tree: TreeInput, layout: TreeLayout, o: TreeLayoutO
     [...walk([focus], (id) => birthLinks.filter((l) => l.child === id).map((l) => l.parent))],
     (id) => birthLinks.filter((l) => l.parent === id).map((l) => l.child),
   )
-  // Pedigree loops: a couple who are related (one the other's ancestor, or sharing an
-  // ancestor or a family as children), a couple across generations, or a child a generation
-  // away from its parents' next. Their people are drawn once, with references wherever else
-  // they belong, so runs and sides around them are drawn as they can be.
-  const tangled = new Set<string>()
-  for (const f of tree.families) {
-    const [p, q] = [f.partner1_id, f.partner2_id]
-    if (!p || !q || !people.has(p) || !people.has(q)) continue
-    const up = (id: string) => {
-      const found = walk([id], parentsOf)
-      for (const x of [...found]) for (const g of childOf.get(x) ?? []) found.add(`family:${g.id}`)
-      return found
-    }
-    const [a, b] = [up(p), up(q)]
-    const related = a.has(q) || b.has(p) || [...a].some((x) => x !== p && b.has(x))
-    if (related || people.get(p)!.generation !== people.get(q)!.generation) {
-      tangled.add(p)
-      tangled.add(q)
-    }
-  }
-  // Odd generations: a child reached a generation away from its parents' next one.
-  for (const f of tree.families) {
-    const parents = [f.partner1_id, f.partner2_id].filter((p): p is string => !!p && people.has(p))
-    for (const c of f.children) {
-      const child = people.get(c.person_id)
-      if (!child || parents.every((p) => people.get(p)!.generation === child.generation - 1))
-        continue
-      tangled.add(c.person_id)
-      for (const p of parents) tangled.add(p)
-    }
-  }
+  const tangled = tangledPeople(tree)
 
   const nodes = layout.nodes.filter((n) => n.kind !== 'pill')
   const byKey = new Map(nodes.map((n) => [n.key, n]))
@@ -1240,6 +1211,134 @@ function familyRunViolations(tree: TreeInput, layout: TreeLayout, o: TreeLayoutO
     }
   }
   return found
+}
+
+/** Pedigree loops: a couple who are related (one the other's ancestor, or sharing an ancestor
+ * or a family as children), a couple across generations, or a child a generation away from its
+ * parents' next. Their people are drawn once, with references wherever else they belong, so
+ * runs and sides around them are drawn as they can be. */
+function tangledPeople(tree: TreeInput): Set<string> {
+  const people = new Map(tree.people.map((p) => [p.id, p]))
+  const childOf = new Map<string, TreeInput['families']>()
+  for (const f of tree.families) {
+    for (const c of f.children) childOf.set(c.person_id, [...(childOf.get(c.person_id) ?? []), f])
+  }
+  const parentsOf = (id: string) =>
+    (childOf.get(id) ?? []).flatMap((f) =>
+      [f.partner1_id, f.partner2_id].filter((p): p is string => !!p && people.has(p)),
+    )
+  const tangled = new Set<string>()
+  for (const f of tree.families) {
+    const [p, q] = [f.partner1_id, f.partner2_id]
+    if (!p || !q || !people.has(p) || !people.has(q)) continue
+    const up = (id: string) => {
+      const found = new Set<string>()
+      const queue = [id]
+      for (const x of queue) {
+        if (found.has(x)) continue
+        found.add(x)
+        queue.push(...parentsOf(x))
+      }
+      for (const x of [...found]) for (const g of childOf.get(x) ?? []) found.add(`family:${g.id}`)
+      return found
+    }
+    const [a, b] = [up(p), up(q)]
+    const related = a.has(q) || b.has(p) || [...a].some((x) => x !== p && b.has(x))
+    if (related || people.get(p)!.generation !== people.get(q)!.generation) {
+      tangled.add(p)
+      tangled.add(q)
+    }
+  }
+  // Odd generations: a child reached a generation away from its parents' next one (or, with
+  // no parent in the window, from its brothers' and sisters').
+  for (const f of tree.families) {
+    const parents = [f.partner1_id, f.partner2_id].filter((p): p is string => !!p && people.has(p))
+    const kids = f.children.filter((c) => people.has(c.person_id))
+    if (!parents.length && new Set(kids.map((c) => people.get(c.person_id)!.generation)).size > 1) {
+      for (const c of kids) tangled.add(c.person_id)
+    }
+    for (const c of f.children) {
+      const child = people.get(c.person_id)
+      if (!child || parents.every((p) => people.get(p)!.generation === child.generation - 1))
+        continue
+      tangled.add(c.person_id)
+      for (const p of parents) tangled.add(p)
+    }
+  }
+  return tangled
+}
+
+/** The cards not joined to the focus by lines: couple lines, a family's lines from its
+ * parents to each child's card (drops, and links to a child drawn elsewhere). A reference
+ * card is its person (it stands beside a partner, as a further marriage or a cousin married
+ * into the other side), except a reference hanging as a child: then its family's lines do
+ * not reach the person's own card, which only a pedigree loop may leave so (the child or a
+ * parent in a loop, the family drawn a row off). A group holding someone of a loop may stand
+ * apart. */
+export function unconnectedCards(tree: TreeInput, layout: TreeLayout): string[] {
+  const focus = tree.focus_id
+  const focusNode = focus ? layout.personNode.get(focus) : undefined
+  if (!focusNode) return []
+  const tangled = tangledPeople(tree)
+  const nodes = layout.nodes.filter(
+    (n) => n.kind === 'person' || n.kind === 'ref' || n.kind === 'ghost',
+  )
+  const byKey = new Map(nodes.map((n) => [n.key, n]))
+  const up = new Map<string, string>()
+  const find = (key: string): string => {
+    const next = up.get(key) ?? key
+    if (next === key) return key
+    const root = find(next)
+    up.set(key, root)
+    return root
+  }
+  const union = (a: string, b: string) => up.set(find(a), find(b))
+  const families = new Map(tree.families.map((f) => [f.id, f]))
+  /** Child references, and whether their family is in a pedigree loop. */
+  const childRefs = new Map<string, boolean>()
+  for (const c of layout.connectors) {
+    const parents: PlacedNode[] = []
+    if (c.join) {
+      const { x1, x2, y1 } = c.join
+      parents.push(
+        ...nodes.filter(
+          (n) =>
+            n.y < y1 &&
+            n.y + n.h > y1 &&
+            (Math.abs(n.x + n.w - x1) < 0.01 || Math.abs(n.x - x2) < 0.01),
+        ),
+      )
+    } else if (c.stem) {
+      const { x1, y1 } = c.stem
+      parents.push(
+        ...nodes.filter(
+          (n) =>
+            n.x < x1 &&
+            n.x + n.w > x1 &&
+            (Math.abs(n.y + n.h - y1) < 0.01 || Math.abs(n.y - y1) < 0.01),
+        ),
+      )
+    }
+    const children = [...c.drops, ...c.links].map((d) => d.key).filter((key) => byKey.has(key))
+    const family = families.get(c.familyId)
+    const looped = [family?.partner1_id, family?.partner2_id].some((p) => !!p && tangled.has(p))
+    for (const key of children) if (byKey.get(key)!.kind === 'ref') childRefs.set(key, looped)
+    const members = [...parents.map((n) => n.key), ...children]
+    for (const key of members.slice(1)) union(members[0]!, key)
+  }
+  for (const n of nodes) {
+    if (n.kind !== 'ref' || !n.personId) continue
+    const own = layout.personNode.get(n.personId)
+    if (own && ((childRefs.get(n.key) ?? true) || tangled.has(n.personId))) union(n.key, own.key)
+  }
+  // A group around a pedigree loop may stand apart: its people are drawn where they fall.
+  const looped = new Set(
+    nodes.filter((n) => n.personId && tangled.has(n.personId)).map((n) => find(n.key)),
+  )
+  const home = find(focusNode.key)
+  return nodes
+    .filter((n) => n.kind !== 'ghost' && find(n.key) !== home && !looped.has(find(n.key)))
+    .map((n) => n.key)
 }
 
 /** The line of a ghost slot (the stem of a ghost standing for both parents, or the stem

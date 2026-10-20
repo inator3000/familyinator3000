@@ -23,11 +23,12 @@ import threeMarriages from '../fixtures/stress-three-marriages.json'
 import andrii from '../fixtures/kovalenko-andrii-3-2.json'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import paraskeviia from '../fixtures/kovalenko-paraskeviia-1-1.json'
+import lysenkoIhorAll from '../fixtures/lysenko-ihor-all-3-2.json'
 import lysenkoAll from '../fixtures/lysenko-taras-all-3-2.json'
 import lysenkoBlood from '../fixtures/lysenko-taras-blood-3-2.json'
 import lysenkoSiblings from '../fixtures/lysenko-taras-direct_siblings-3-2.json'
 import petro from '../fixtures/kovalenko-petro-2-1.json'
-import { fuzzWindow, ghostCrossings, layoutViolations } from '../support/treeFuzz'
+import { fuzzWindow, ghostCrossings, layoutViolations, unconnectedCards } from '../support/treeFuzz'
 
 const fixtures: Record<string, TreeInput> = {
   mykola: mykola as TreeInput,
@@ -49,6 +50,7 @@ const fixtures: Record<string, TreeInput> = {
   lysenkoSiblings: lysenkoSiblings as TreeInput,
   lysenkoBlood: lysenkoBlood as TreeInput,
   lysenkoAll: lysenkoAll as TreeInput,
+  lysenkoIhorAll: lysenkoIhorAll as TreeInput,
 }
 
 function nameOf(tree: TreeInput, given: string) {
@@ -481,7 +483,7 @@ describe('tree layout', () => {
     })
   })
 
-  it("gives a partner's parents who would land among the focus's relatives a group of their own, under a reference to her", () => {
+  it("gives a partner's parents who would land among the focus's relatives a group of their own, with a line to her own card", () => {
     for (const newerOnTop of [false, true]) {
       const tree = lysenkoAll as TreeInput
       const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
@@ -489,11 +491,205 @@ describe('tree layout', () => {
       const khrystyna = nameOf(tree, 'Khrystyna')
       // She stands beside Taras; her parents and sister stand past the mother's relatives.
       expect(at('Khrystyna').x).toBe(at('Taras').x + DESKTOP_LAYOUT.nodeW + DESKTOP_LAYOUT.gapX)
-      const ref = layout.nodes.find((n) => n.kind === 'ref' && n.personId === khrystyna)!
-      expect(ref.x).toBeGreaterThan(at('Yarema').x)
-      const parents = layout.connectors.find((c) => c.drops.some((d) => d.key === ref.key))!
-      expect(parents.drops.map((d) => d.key).sort()).toEqual([ref.key, at('Inna').key].sort())
+      expect(layout.nodes.some((n) => n.kind === 'ref' && n.personId === khrystyna)).toBe(false)
+      expect(at('Inna').x).toBeGreaterThan(at('Yarema').x)
       expect(at('Kuzma').x).toBeGreaterThan(at('Liliia').x)
+      // Her parents' line runs from their couple to her card: not a blood line of Taras.
+      const parents = layout.connectors.find((c) => c.drops.some((d) => d.key === at('Inna').key))!
+      const link = parents.links.find((l) => l.key === at('Khrystyna').key)!
+      const end = link.segments[link.segments.length - 1]!
+      expect(end.y2).toBe(newerOnTop ? at('Khrystyna').y + at('Khrystyna').h : at('Khrystyna').y)
+      expect(Math.abs(end.x2 - (at('Khrystyna').x + DESKTOP_LAYOUT.nodeW / 2))).toBeLessThan(
+        DESKTOP_LAYOUT.nodeW / 2,
+      )
+      expect(link.segments.every((s) => s.quiet && !s.dashed)).toBe(true)
+    }
+  })
+
+  // In All the in-laws come with their families: the sister's husband with his parents and
+  // brother, the brother's wife's parents, a cousin's husband with his mother, the partner's
+  // parents; from Ihor (their father) the same people are his children's partners' parents.
+  const inLawParents: Record<string, string[]> = {
+    Vitalii: ['Arsen', 'Lesia'],
+    Yana: ['Borys', 'Tamara'],
+    Hlib: ['Valentyna'],
+    Khrystyna: ['Kuzma', 'Nina'],
+  }
+  const allWindows = { lysenkoAll, lysenkoIhorAll } as Record<string, TreeInput>
+  const segmentsOf = (c: TreeLayout['connectors'][number]) => [
+    ...(c.join ? [c.join] : []),
+    ...(c.stem ? [c.stem] : []),
+    ...(c.bar ? [c.bar] : []),
+    ...c.drops.map((d) => d.segment),
+    ...c.links.flatMap((l) => l.segments),
+  ]
+
+  it("draws each in-law's parents in All with a line from their couple to the in-law's own card", () => {
+    for (const [name, tree] of Object.entries(allWindows)) {
+      for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
+        for (const newerOnTop of [false, true]) {
+          const layout = layoutTree(tree, options, { newerOnTop })
+          const at = (given: string) => layout.personNode.get(nameOf(tree, given))!
+          const label = `${name} ${options.nodeW} ${newerOnTop}`
+          expect(unconnectedCards(tree, layout), label).toEqual([])
+          for (const [inLaw, parents] of Object.entries(inLawParents)) {
+            const card = at(inLaw)
+            expect(
+              layout.nodes.filter((n) => n.kind === 'ref' && n.personId === card.personId),
+              `${label} ${inLaw}`,
+            ).toEqual([])
+            const family = tree.families.find((f) =>
+              f.children.some((c) => c.person_id === card.personId),
+            )!
+            const c = layout.connectors.find((item) => item.familyId === family.id)!
+            // The parents a generation away from the in-law, a couple when there are two.
+            for (const parent of parents)
+              expect(at(parent).row, `${label} ${parent}`).toBe(card.row - 1)
+            expect(!!c.join, `${label} ${inLaw}`).toBe(parents.length === 2)
+            // Their line leaves the couple's stem and ends on the in-law's card.
+            const link = c.links.find((l) => l.key === card.key)!
+            expect(link.segments[0]!.x1, `${label} ${inLaw}`).toBe(c.stem!.x1)
+            const end = link.segments.at(-1)!
+            expect(end.y2, `${label} ${inLaw}`).toBe(newerOnTop ? card.y + card.h : card.y)
+            expect(end.x2, `${label} ${inLaw}`).toBeGreaterThan(card.x)
+            expect(end.x2, `${label} ${inLaw}`).toBeLessThan(card.x + card.w)
+            // Not a blood line: dotted, not the dashes of a child drawn under another family.
+            expect(
+              link.segments.every((s) => s.quiet && !s.dashed),
+              `${label} ${inLaw}`,
+            ).toBe(true)
+          }
+          // The husband's brother hangs from their bar.
+          const hrytsenko = layout.connectors.find((c) =>
+            c.links.some((l) => l.key === at('Vitalii').key),
+          )!
+          expect(
+            hrytsenko.drops.map((d) => d.key),
+            label,
+          ).toEqual([at('Yevhen').key])
+        }
+      }
+    }
+  })
+
+  it("draws the in-laws' families quietly and every blood line of the focus as before", () => {
+    const windows = { lysenkoSiblings, lysenkoBlood, lysenkoAll } as Record<string, TreeInput>
+    for (const [name, tree] of Object.entries(windows)) {
+      for (const newerOnTop of [false, true]) {
+        const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+        const ids = new Set(
+          Object.keys(inLawParents).map((given) => {
+            const person = (tree.people as { id: string; given?: string }[]).find(
+              (p) => p.given === given,
+            )
+            return person?.id
+          }),
+        )
+        const expected = tree.families
+          .filter((f) => f.children.some((c) => ids.has(c.person_id)))
+          .map((f) => f.id)
+          .sort()
+        // ... and the "Add parents" slots above the partner's parents.
+        const ghosts = ['Kuzma', 'Nina']
+          .filter((given) => (tree.people as { given?: string }[]).some((p) => p.given === given))
+          .map((given) => `ghost:${nameOf(tree, given)}`)
+        const quiet = layout.connectors.filter((c) => segmentsOf(c).some((s) => s.quiet))
+        expect(quiet.map((c) => c.familyId).sort(), `${name} ${newerOnTop}`).toEqual(
+          [...expected, ...ghosts].sort(),
+        )
+        for (const c of quiet)
+          expect(
+            segmentsOf(c).every((s) => s.quiet),
+            name,
+          ).toBe(true)
+      }
+    }
+  })
+
+  it("draws his wife's family quietly from Ihor, his parents' and his children's as blood lines", () => {
+    const tree = lysenkoIhorAll as TreeInput
+    const layout = layoutTree(tree)
+    const familyOf = (given: string) => {
+      const id = nameOf(tree, given)
+      return layout.connectors.find((c) =>
+        tree.families.some(
+          (f) => f.id === c.familyId && f.children.some((child) => child.person_id === id),
+        ),
+      )!
+    }
+    // Olena's parents with her brothers and sisters, and the children's partners' parents.
+    for (const given of ['Olena', 'Kost', 'Vitalii', 'Yana', 'Khrystyna']) {
+      expect(
+        segmentsOf(familyOf(given)).every((s) => s.quiet),
+        given,
+      ).toBe(true)
+    }
+    // Ihor's parents over him, his and Olena's children, a grandchild.
+    for (const given of ['Ihor', 'Taras', 'Mark', 'Dana']) {
+      expect(
+        segmentsOf(familyOf(given)).some((s) => s.quiet),
+        given,
+      ).toBe(false)
+    }
+  })
+
+  it('draws step and adoptive links quietly, a birth child and a half-sibling as blood lines', () => {
+    // Taras with his parents; his mother's second husband with a son of his own (Taras's
+    // step-brother) and a son with her (Taras's half-brother); Taras's adopted and birth sons.
+    const person = (id: string, generation: number) => ({ id, generation, given: id })
+    const child = (person_id: string, relation1: string, relation2: string, position: number) =>
+      ({
+        person_id,
+        relation1,
+        relation2,
+        position,
+      }) as TreeInput['families'][number]['children'][number]
+    const family = (
+      id: string,
+      partner1_id: string,
+      partner2_id: string,
+      children: TreeInput['families'][number]['children'],
+    ) => ({ id, partner1_id, partner2_id, children, marriage: null, divorce: null, ended: false })
+    const tree: TreeInput = {
+      focus_id: 'Taras',
+      people: [
+        person('Taras', 0),
+        person('Ivan', -1),
+        person('Olena', -1),
+        person('Petro', -1),
+        person('Stepan', 0),
+        person('Roman', 0),
+        person('Daryna', 0),
+        person('Ostap', 1),
+        person('Lev', 1),
+      ],
+      families: [
+        family('parents', 'Ivan', 'Olena', [child('Taras', 'birth', 'birth', 0)]),
+        family('second', 'Petro', 'Olena', [
+          child('Stepan', 'birth', 'step', 0),
+          child('Roman', 'birth', 'birth', 1),
+        ]),
+        family('own', 'Taras', 'Daryna', [
+          child('Ostap', 'adopted', 'adopted', 0),
+          child('Lev', 'birth', 'birth', 1),
+        ]),
+      ],
+      missing_parents: [],
+      more_up: [],
+      more_down: [],
+    }
+    const layout = layoutTree(tree)
+    const byFamily = new Map(layout.connectors.map((c) => [c.familyId, c]))
+    const drop = (familyId: string, given: string) =>
+      byFamily.get(familyId)!.drops.find((d) => d.key === layout.personNode.get(given)!.key)!
+    expect(drop('second', 'Stepan').segment.quiet).toBe(true)
+    expect(drop('second', 'Roman').segment.quiet).toBeFalsy()
+    expect(drop('own', 'Ostap').segment.quiet).toBe(true)
+    expect(drop('own', 'Lev').segment.quiet).toBeFalsy()
+    // The couples and the stems stay: each has a blood relative and a blood line.
+    for (const id of ['parents', 'second', 'own']) {
+      expect(byFamily.get(id)!.join!.quiet, id).toBeFalsy()
+      expect(byFamily.get(id)!.stem!.quiet, id).toBeFalsy()
     }
   })
 
