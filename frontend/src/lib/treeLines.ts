@@ -49,8 +49,10 @@ export function lineCrossings(layout: TreeLayout): Crossing[] {
 }
 
 /** One horizontal line left to right, hopping at `xs`: hops closer than two radii share one
- * bridge; a hop near an end narrows so the line still starts and ends where it did. */
-function hopping(h: Segment, xs: number[], radius: number): string {
+ * bridge. A bridge needs a full radius of plain line on both sides (from the line's ends and
+ * from `junctions`, where other lines meet it); with less room the crossing is drawn plain,
+ * so a junction is never bent into a hook. */
+function hopping(h: Segment, xs: number[], radius: number, junctions: number[]): string {
   const [left, right] = [Math.min(h.x1, h.x2), Math.max(h.x1, h.x2)]
   const y = h.y1
   const bridges: [number, number][] = []
@@ -59,13 +61,16 @@ function hopping(h: Segment, xs: number[], radius: number): string {
     if (last && x - radius <= last[1] + radius) last[1] = x
     else bridges.push([x, x])
   }
+  const stops = [left, right, ...junctions]
+  const room = ([from, to]: [number, number]) =>
+    stops.every((x) => x <= from - radius - EPS || x >= to + radius + EPS)
+  const kept = bridges.filter(room)
+  if (!kept.length) return `M${left} ${y}H${right}`
   let d = `M${left} ${y}`
-  for (const [from, to] of bridges) {
-    const up = Math.min(radius, from - left)
-    const down = Math.min(radius, right - to)
-    d += `H${from - up}A${up} ${radius} 0 0 1 ${from} ${y - radius}`
+  for (const [from, to] of kept) {
+    d += `H${from - radius}A${radius} ${radius} 0 0 1 ${from} ${y - radius}`
     if (to > from) d += `H${to}`
-    d += `A${down} ${radius} 0 0 1 ${to + down} ${y}`
+    d += `A${radius} ${radius} 0 0 1 ${to + radius} ${y}`
   }
   return `${d}H${right}`
 }
@@ -78,12 +83,20 @@ export function wirePaths(layout: TreeLayout, radius: number): { solid: string; 
     if (list) list.push(crossing.x)
     else hops.set(crossing.horizontal, [crossing.x])
   }
+  const all = lines(layout)
+  // Where other lines meet a horizontal one: a vertical line ending on it.
+  const junctionsOn = (h: Segment) =>
+    all
+      .filter(
+        (v) => isVertical(v) && (Math.abs(v.y1 - h.y1) < 0.01 || Math.abs(v.y2 - h.y1) < 0.01),
+      )
+      .map((v) => v.x1)
   const solid: string[] = []
   const dashed: string[] = []
-  for (const s of lines(layout)) {
+  for (const s of all) {
     const xs = hops.get(s)
     const d = xs
-      ? hopping(s, xs, radius)
+      ? hopping(s, xs, radius, junctionsOn(s))
       : s.x1 === s.x2
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`

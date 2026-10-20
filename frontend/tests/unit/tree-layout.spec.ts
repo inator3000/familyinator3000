@@ -438,6 +438,20 @@ describe('tree layout', () => {
     })
   })
 
+  it('stands every couple of the wide family over its own children', () => {
+    each((_tree, layout, name) => {
+      const byKey = new Map(layout.nodes.map((n) => [n.key, n]))
+      for (const c of layout.connectors) {
+        if (!c.stem || !c.drops.length) continue
+        const kids = c.drops.map((d) => byKey.get(d.key)!)
+        const from = Math.min(...kids.map((n) => n.x))
+        const to = Math.max(...kids.map((n) => n.x + n.w))
+        expect(c.stem.x1, `${name} ${c.familyId}`).toBeGreaterThanOrEqual(from)
+        expect(c.stem.x1, `${name} ${c.familyId}`).toBeLessThanOrEqual(to)
+      }
+    })
+  })
+
   it('keeps an aunt married twice between her husbands, each marriage over its own children', () => {
     each((tree, layout, name) => {
       if (name.startsWith('lysenkoSiblings')) return

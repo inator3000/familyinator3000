@@ -97,6 +97,27 @@ describe('line jumps', () => {
     expect(arcs(dashed)).toEqual([])
   })
 
+  it('draws a crossing plain where a hop would bend a junction or a line end', () => {
+    // A drop leaves the bar 2 px from a crossing; a dashed link leaves its stem (x 58) 2 px
+    // from another.
+    const near = connector('n', { drops: [{ key: 'j', segment: v(122, 100, 150) }] })
+    const link = connector('l', {
+      links: [{ key: 'x', segments: [h(60, 58, 10, true), v(10, 60, 90, true)] }],
+    })
+    const across = connector('s', { stem: v(56, 20, 90) })
+    const layout = layoutOf([bar, through, near, link, across])
+    expect(
+      lineCrossings(layout)
+        .map((c) => c.x)
+        .sort(),
+    ).toEqual([120, 56].sort())
+    const { solid, dashed } = wirePaths(layout, 5)
+    expect(arcs(solid)).toEqual([])
+    expect(arcs(dashed)).toEqual([])
+    expect(solid).toContain('M0 100H300')
+    expect(dashed).toContain('M10 60H58')
+  })
+
   it('draws a dashed line hopping as a dashed line', () => {
     const link = connector('l', {
       links: [{ key: 'x', segments: [h(80, 0, 200, true), v(200, 80, 150, true)] }],
