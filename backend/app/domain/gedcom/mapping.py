@@ -1237,7 +1237,7 @@ def _link_both_ways(people: list[PersonRec], families: list[FamilyRec], report: 
     # FTM / Legacy write a child's relations to each partner under FAM.CHIL:
     # they count unless the child's own FAMC says otherwise.
     for family in families:
-        for child_xref, lines in ((family.orig.get("chil_ext") or {}).items()):
+        for child_xref, lines in (family.orig.get("chil_ext") or {}).items():
             relations = {
                 line["t"]: PEDIGREE.get(str(line.get("v") or "").strip().upper())
                 for line in lines
