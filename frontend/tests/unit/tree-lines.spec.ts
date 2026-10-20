@@ -162,6 +162,54 @@ describe('line jumps', () => {
     }
   })
 
+  it("starts a married couple's stem on the strand facing the children, not in the gap", () => {
+    for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
+      const r = options.jump
+      const off = doubleOffset(r)
+      const married = { ...h(100, 0, 300), double: true }
+      // Children below, and above (newer generations on top).
+      const below = wirePaths(
+        layoutOf([connector('m', { join: married, stem: v(150, 100, 160) })], options),
+        r,
+      )
+      expect(below.solid).toContain(`M150 ${100 + off}V160`)
+      const above = wirePaths(
+        layoutOf([connector('m', { join: married, stem: v(150, 100, 40) })], options),
+        r,
+      )
+      expect(above.solid).toContain(`M150 ${100 - off}V40`)
+      // Partners' single line, beside the married couple in the same row: the stem meets it.
+      const partners = wirePaths(
+        layoutOf(
+          [
+            connector('m', { join: married }),
+            connector('p', { join: h(100, 400, 600), stem: v(500, 100, 160) }),
+          ],
+          options,
+        ),
+        r,
+      )
+      expect(partners.solid).toContain('M500 100V160')
+    }
+  })
+
+  it('never starts a stem between the strands in a laid-out tree, either way up', () => {
+    const tree = blood as unknown as TreeInput
+    for (const newerOnTop of [false, true]) {
+      const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+      const off = doubleOffset(DESKTOP_LAYOUT.jump)
+      const paths = Object.values(wirePaths(layout, DESKTOP_LAYOUT.jump)).join('')
+      const married = layout.connectors.filter((c) => c.join?.double && c.stem)
+      expect(married.length).toBeGreaterThan(3)
+      for (const { join, stem } of married) {
+        const toward = Math.sign(stem!.y2 - stem!.y1)
+        expect(stem!.y1).toBe(join!.y1)
+        expect(paths).toContain(`M${stem!.x1} ${stem!.y1 + toward * off}V${stem!.y2}`)
+        expect(paths).not.toContain(`M${stem!.x1} ${stem!.y1}V`)
+      }
+    }
+  })
+
   it("hops a bar over both strands of an adopted child's double drop", () => {
     for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
       const r = options.jump

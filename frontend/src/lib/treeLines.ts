@@ -82,7 +82,8 @@ export const doubleOffset = (radius: number) => Math.max(1.5, radius * 0.5)
  * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed.
  * A double line (a marriage, an adopted child's drop) is two strands either side of its
  * centre line, hopping where the centre line hops; a double drop's strands are joined across
- * its top, so they meet the bar or the stem they hang from. */
+ * its top, so they meet the bar or the stem they hang from. A line ending on a double line's
+ * centre (a married couple's stem) starts at the strand facing it, not in the gap between. */
 export function wirePaths(
   layout: TreeLayout,
   radius: number,
@@ -114,10 +115,27 @@ export function wirePaths(
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`
   const offset = doubleOffset(radius)
+  const doubles = all.filter((s) => s.double && isHorizontal(s))
+  const onDouble = (x: number, y: number) =>
+    doubles.some(
+      (h) =>
+        Math.abs(h.y1 - y) < 0.01 &&
+        x > Math.min(h.x1, h.x2) + EPS &&
+        x < Math.max(h.x1, h.x2) - EPS,
+    )
+  const trimmed = (s: Segment): Segment => {
+    if (!isVertical(s)) return s
+    const toward = Math.sign(s.y2 - s.y1)
+    return {
+      ...s,
+      y1: onDouble(s.x1, s.y1) ? s.y1 + toward * offset : s.y1,
+      y2: onDouble(s.x1, s.y2) ? s.y2 - toward * offset : s.y2,
+    }
+  }
   for (const s of all) {
     const xs = hops.get(s)
     let d: string
-    if (!s.double) d = draw(s, xs, () => junctionsOn(s))
+    if (!s.double) d = draw(trimmed(s), xs, () => junctionsOn(s))
     else if (s.x1 === s.x2) {
       d =
         `M${s.x1 - offset} ${s.y1}H${s.x1 + offset}` +
