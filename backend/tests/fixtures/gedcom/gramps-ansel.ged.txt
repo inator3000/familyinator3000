@@ -1,0 +1,107 @@
+0 HEAD
+1 SOUR Gramps
+2 VERS 5.1.6
+2 NAME Gramps
+1 DATE 3 MAR 2024
+2 TIME 10:00:00
+1 SUBM @SUBM@
+1 FILE /home/ann/tree.ged
+1 COPR Copyright (c) 2024 Ann Example.
+1 GEDC
+2 VERS 5.5.1
+2 FORM LINEAGE-LINKED
+1 CHAR ANSEL
+0 @SUBM@ SUBM
+1 NAME Ann Example
+1 ADDR
+2 CITY Zürich
+0 @I0000@ INDI
+1 NAME José /Müller/
+2 GIVN José
+2 SURN Müller
+2 NICK Pepe
+1 SEX M
+1 BIRT
+2 DATE 12 MAR 1850
+2 PLAC Zürich, Zürich, Switzerland
+3 MAP
+4 LATI N47.3769
+4 LONG E8.5417
+2 SOUR @S0000@
+3 PAGE p. 3
+3 QUAY 3
+1 CHR
+2 DATE 14 MAR 1850
+2 PLAC Grossmünster, Zürich, Zürich, Switzerland
+1 ASSO @I0002@
+2 RELA Godfather
+1 RESI
+2 DATE FROM 1875 TO 1880
+2 ADDR Mühlegasse 5
+3 CITY Zürich
+1 DEAT
+2 DATE AFT 1900
+2 NOTE @N0002@
+1 OBJE @O0000@
+1 FAMS @F0000@
+1 NOTE @N0000@
+1 CHAN
+2 DATE 3 MAR 2024
+3 TIME 10:00:00
+0 @I0001@ INDI
+1 NAME Zoë /Brontë/
+2 GIVN Zoë
+2 SURN Brontë
+1 SEX F
+1 BIRT
+2 DATE 1855
+1 FAMS @F0000@
+0 @I0002@ INDI
+1 NAME Hans /Straße/
+1 SEX M
+1 FAMC @F0000@
+0 @I0003@ INDI
+1 NAME Łukasz /Wałęsa/
+1 SEX M
+1 FAMC @F0000@
+2 _FREL Adopted
+2 _MREL Birth
+0 @F0000@ FAM
+1 HUSB @I0000@
+1 WIFE @I0001@
+1 CHIL @I0002@
+1 CHIL @I0003@
+1 MARR
+2 TYPE Religious
+2 DATE ABT 1875
+2 PLAC Zürich, Zürich, Switzerland
+2 SOUR @S0000@
+3 PAGE p. 12
+3 QUAY 2
+3 NOTE The banns were read twice.
+0 @S0000@ SOUR
+1 TITL Kirchenbuch Zürich, Taufen 1840-1860
+1 AUTH Pfarramt Grossmünster
+1 PUBL Zürich 1880
+1 ABBR KB Zürich
+1 REPO @R0000@
+2 CALN 12/34
+3 MEDI Book
+1 NOTE @N0001@
+0 @R0000@ REPO
+1 NAME Staatsarchiv Zürich
+1 ADDR Winterthurerstrasse 170
+2 ADR1 Winterthurerstrasse 170
+2 CITY Zürich
+2 POST 8057
+2 CTRY Switzerland
+1 WWW https://www.staatsarchiv.zh.ch
+0 @N0000@ NOTE José was a miller.
+1 CONT He moved to the Mühlegasse in 1875.
+0 @N0001@ NOTE Read in 2023 on microfilm.
+0 @N0002@ NOTE The last record of him.
+0 @O0000@ OBJE
+1 FILE /home/ann/photos/josé.jpg
+2 FORM jpg
+2 TITL José, about 1890
+0 TRLR

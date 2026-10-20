@@ -1,0 +1,117 @@
+0 HEAD
+1 GEDC
+2 VERS 7.0
+1 SCHMA
+2 TAG _SKYPEID http://xmlns.com/foaf/0.1/skypeID
+1 SOUR ExampleSoft
+2 VERS 1.0
+1 LANG uk
+0 @I1@ INDI
+1 NAME Тарас Григорович /Шевченко/
+2 GIVN Тарас Григорович
+2 SURN Шевченко
+2 TRAN Taras Hryhorovych /Shevchenko/
+3 LANG uk-Latn
+3 GIVN Taras Hryhorovych
+3 SURN Shevchenko
+1 NAME Кобзар
+2 TYPE AKA
+1 SEX M
+1 BIRT
+2 DATE JULIAN 25 FEB 1814
+2 PLAC Моринці, Звенигородський повіт, Київська губернія
+3 FORM City, District, Region
+3 MAP
+4 LATI N49.1003
+4 LONG E31.0997
+2 SOUR @S1@
+3 PAGE арк. 7
+3 DATA
+4 TEXT Народився Тарас, син Григорія
+3 QUAY 3
+1 BAPM
+2 DATE 26 FEB 1814
+2 ASSO @I2@
+3 ROLE GODP
+2 ASSO @I3@
+3 ROLE OTHER
+4 PHRASE Сусідка
+1 EVEN Петербурзька академія мистецтв
+2 TYPE Навчання
+2 DATE FROM 1838 TO 1845
+1 OCCU Поет
+2 DATE FROM 1840 TO 1861
+1 RESI
+2 DATE BET 1845 AND 1847
+3 PHRASE десь між 1845 і 1847
+1 DEAT
+2 DATE 10 MAR 1861
+2 PLAC Санкт-Петербург
+2 CAUS водянка
+1 BURI
+2 DATE
+3 PHRASE навесні 1861 року
+1 EXID 123
+2 TYPE http://example.com/id
+1 UID 6ac5a5b0-1f5e-4c5a-9e3d-4b8f6d4c1a01
+1 _SKYPEID taras
+1 FAMC @F1@
+2 PEDI BIRTH
+1 SNOTE @N1@
+1 OBJE @O1@
+2 CROP
+3 TOP 10
+3 LEFT 20
+3 HEIGHT 100
+3 WIDTH 80
+2 TITL Портрет
+1 NO MARR
+0 @I2@ INDI
+1 NAME Григорій Іванович /Шевченко/
+1 SEX M
+1 FAMS @F1@
+0 @I3@ INDI
+1 NAME Катерина Якимівна /Бойко/
+2 TYPE BIRTH
+1 SEX F
+1 FAMS @F1@
+1 FAMS @F2@
+0 @I4@ INDI
+1 NAME Ярема /Бойко/
+1 SEX X
+1 FAMC @F2@
+2 PEDI OTHER
+3 PHRASE Step
+0 @F1@ FAM
+1 HUSB @I2@
+1 WIFE @I3@
+1 CHIL @I1@
+1 MARR
+2 DATE 1810
+2 HUSB
+3 AGE 25y
+0 @F2@ FAM
+1 WIFE @I3@
+1 CHIL @I4@
+1 _STAT NOT MARRIED
+0 @S1@ SOUR
+1 TITL Метрична книга с. Моринці
+1 DATA
+2 EVEN BIRT, BAPM
+3 DATE FROM 1814 TO 1814
+3 PLAC Моринці, Звенигородський повіт, Київська губернія
+1 REPO @R1@
+2 CALN Ф. 127, оп. 1009
+3 MEDI BOOK
+0 @R1@ REPO
+1 NAME ЦДІАК України
+1 ADDR вул. Солом'янська, 24
+2 CITY Київ
+0 @O1@ OBJE
+1 FILE media/taras.jpg
+2 FORM image/jpeg
+3 MEDI PHOTO
+2 TITL Taras, 1840
+0 @N1@ SNOTE @@Поет, художник.
+1 CONT Писав українською.
+0 TRLR

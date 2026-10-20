@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.transport.http import (
     dates,
     events,
+    exports,
     families,
     import_uploads,
     imports,
@@ -30,3 +31,4 @@ router.include_router(media_uploads.router, prefix="/api")
 router.include_router(media.router, prefix="/api")
 router.include_router(import_uploads.router, prefix="/api")
 router.include_router(imports.router, prefix="/api")
+router.include_router(exports.router, prefix="/api")

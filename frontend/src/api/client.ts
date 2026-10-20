@@ -104,6 +104,17 @@ async function request<T>(path: string, init: ApiRequestOptions = {}): Promise<T
 // kit's copy of both models to this backend's contract.
 export const kit = createKitRoutes<User, ApiToken>(transport)
 
+export type GedcomVersion = '7.0' | '5.5.1'
+
+/** The file name a download's Content-Disposition gives (``filename*`` first). */
+function attachmentName(response: Response): string {
+  const header = response.headers.get('content-disposition') ?? ''
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)
+  if (encoded) return decodeURIComponent(encoded[1]!)
+  const plain = /filename="([^"]+)"/i.exec(header)
+  return plain?.[1] ?? 'familyinator.ged'
+}
+
 export const api = {
   register: (data: RegisterInput) =>
     request<AuthTokens>('/auth/register', {
@@ -213,6 +224,14 @@ export const api = {
   deletePortrait: (personId: string) =>
     request<{ ok: boolean }>(`/people/${personId}/portrait`, { method: 'DELETE' }),
   imports: (init: ApiRequestOptions = {}) => request<ImportList>('/imports', init),
+  /** The whole archive as GEDCOM (a GEDZIP / ZIP with the photos); the file and its name. */
+  exportGedcom: async ({ version, withMedia }: { version: GedcomVersion; withMedia: boolean }) => {
+    const response = await request<Response>('/export/gedcom', {
+      query: { version, with_media: withMedia },
+      responseType: 'response',
+    })
+    return { blob: await response.blob(), name: attachmentName(response) }
+  },
   importJob: (id: string, init: ApiRequestOptions = {}) =>
     request<ImportRecord>(`/imports/${id}`, init),
   /** Read a previewed file again in another character set (null: detect). */

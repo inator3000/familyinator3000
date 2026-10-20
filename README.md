@@ -10,7 +10,7 @@ totals, on this day, research to-do), the Tree (a pan / zoom canvas laid out
 automatically around a focus person, with a panel to add relatives in place),
 People (search across scripts, filters) and each person's page (family
 diagram, relatives, events with competing claims). Editing people and events,
-places and sources, photos and GEDCOM import / export come next.
+places and sources, photos and GEDCOM import / export.
 
 ## Self-hosted
 
@@ -154,6 +154,18 @@ ZIP entries), `FAMILY_IMPORT_MAX_LINES` (2 000 000) and
 longer than 1 MB is refused or cut, each media file keeps the upload limits
 above. A 5 000-person file (2.2 MB) imports in about 10 s at 160 MiB, a
 20 000-person one in 15 s at 330 MiB.
+
+### GEDCOM export
+
+`GET /api/export/gedcom?version=7.0|5.5.1` (Settings → Data, or the Import
+page) streams the whole archive as one UTF-8 `.ged`; `&with_media=true` makes it
+a GEDZIP (`.gdz`, 7.0) or a ZIP with a `media/` folder (5.5.1) holding the
+stored files. Pointers stay the same from one export to the next (an imported
+record keeps its xref when free), places are written as named on each event's
+date, and every line an import kept goes back where it came from. The 7.0 file
+keeps the 7.0 structure rules (`app/domain/gedcom/check.py`): a kept tag 7.0
+does not allow where it stands is written as an extension tag (`RIN` →
+`_RIN`). A 5 000-person archive exports in about 1 s at 240 MiB.
 
 The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`
 (plain bytes, 512 MiB by default): below it every upload answers 507

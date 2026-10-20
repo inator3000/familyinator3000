@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import { NIcon } from 'naive-ui'
+import { CloudDownloadOutline, CloudUploadOutline } from '@vicons/ionicons5'
 import { useMessage } from 'naive-ui'
 import {
   AccountSettingsCard,
@@ -8,11 +10,13 @@ import {
   InlineNotice,
   InviteList,
   InviteRevealModal,
+  PageCard,
   PageHeader,
   PageShell,
   PasswordChangeButton,
   RevokeInviteModal,
   RevokeTokenModal,
+  SectionHeader,
   SoftButton,
   TokenList,
   TokenRevealModal,
@@ -23,10 +27,12 @@ import {
   type TokenCreatePayload,
 } from '@inator/ui-kit'
 import { kit, transport } from '../../api/client'
+import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
 const message = useMessage()
+const exportOpen = ref(false)
 const baseUrl = window.location.origin
 
 const tokenManager = useTokenManager({
@@ -159,6 +165,22 @@ onMounted(() => {
       </template>
     </AccountSettingsCard>
 
+    <PageCard>
+      <SectionHeader title="Data" />
+      <p class="settings-data__text">
+        Move the archive to and from other family tree programs as GEDCOM.
+      </p>
+      <div class="settings-data">
+        <SoftButton v-if="auth.canWrite" to="/import">
+          <template #icon><n-icon :component="CloudUploadOutline" /></template>Import GEDCOM
+        </SoftButton>
+        <SoftButton @click="exportOpen = true">
+          <template #icon><n-icon :component="CloudDownloadOutline" /></template>Export GEDCOM
+        </SoftButton>
+      </div>
+    </PageCard>
+    <ExportGedcomDialog v-model:show="exportOpen" />
+
     <TokenList
       :tokens="tokens"
       :loading="tokensLoading"
@@ -242,3 +264,18 @@ onMounted(() => {
     />
   </PageShell>
 </template>
+
+<style scoped>
+.settings-data__text {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.settings-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+</style>

@@ -198,3 +198,29 @@ async def imported(owner: Member, api_database, stores, data: bytes, name="famil
 def lines(*rows: str, version: str = "5.5.1", char: str = "UTF-8") -> str:
     head = f"0 HEAD\n1 GEDC\n2 VERS {version}\n1 CHAR {char}\n"
     return head + "\n".join(rows) + "\n0 TRLR\n"
+
+
+def ansel_bytes(text: str) -> bytes:
+    """``text`` in ANSEL: each combining mark before its letter, as GEDCOM 5.5 writes it."""
+
+    import unicodedata
+
+    from app.domain.gedcom import ansel
+
+    spacing = {char: byte for byte, char in ansel.SPACING.items() if not 0xCD <= byte <= 0xCE}
+    marks = {char: byte for byte, char in ansel.COMBINING.items()}
+    out = bytearray()
+    for char in unicodedata.normalize("NFC", text):
+        if ord(char) < 0x80:
+            out.append(ord(char))
+        elif char in spacing:
+            out.append(spacing[char])
+        else:
+            base, *combining = unicodedata.normalize("NFD", char)
+            out.extend(marks[mark] for mark in combining)
+            out.extend(base.encode("ascii"))
+    return bytes(out)
+
+
+def fixture(name: str) -> str:
+    return (FIXTURES / name).read_text(encoding="utf-8")

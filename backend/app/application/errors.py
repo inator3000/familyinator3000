@@ -57,6 +57,7 @@ REGION_NEEDS_PERSON = "media_link.region_needs_person"
 MEDIA_KIND_MISMATCH = "media.kind_mismatch"
 IMPORT_NOT_FOUND = "import.not_found"
 IMPORT_IN_PROGRESS = "import.in_progress"
+EXPORT_BUSY = "export.busy"
 IMPORT_NOT_STARTABLE = "import.not_startable"
 IMPORT_NOT_UNDOABLE = "import.not_undoable"
 IMPORT_NOT_RUNNING = "import.not_running"
@@ -83,6 +84,7 @@ NOT_FOUND_ERRORS = (
 )
 CONFLICT_ERRORS = (
     IMPORT_IN_PROGRESS,
+    EXPORT_BUSY,
     IMPORT_NOT_STARTABLE,
     IMPORT_NOT_UNDOABLE,
     IMPORT_NOT_RUNNING,
@@ -432,6 +434,12 @@ def portrait_too_small(min_side: int) -> InvalidInputError:
 
 def import_not_found() -> NotFoundError:
     return NotFoundError(IMPORT_NOT_FOUND, "Import not found")
+
+
+def export_busy() -> ConflictError:
+    return ConflictError(
+        EXPORT_BUSY, "Another export is being written right now; try again in a moment"
+    )
 
 
 def import_in_progress() -> ConflictError:

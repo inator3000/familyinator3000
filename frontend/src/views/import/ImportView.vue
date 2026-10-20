@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon, NProgress } from 'naive-ui'
-import { CloudUploadOutline, GitNetworkOutline, ImagesOutline } from '@vicons/ionicons5'
+import {
+  CloudDownloadOutline,
+  CloudUploadOutline,
+  GitNetworkOutline,
+  ImagesOutline,
+} from '@vicons/ionicons5'
 import {
   ActionButton,
   FileDropzone,
@@ -20,6 +25,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord } from '../../api/contracts'
+import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
 import ImportHistory from '../../components/imports/ImportHistory.vue'
 import ImportReview from '../../components/imports/ImportReview.vue'
 import {
@@ -38,6 +44,7 @@ import { useAuthStore } from '../../stores/auth'
 const POLL_MS = 1000
 
 const auth = useAuthStore()
+const exportOpen = ref(false)
 const jobs = ref<ImportRecord[]>([])
 const loading = ref(true)
 const loadFailure = ref('')
@@ -240,7 +247,14 @@ watch(missingPicked, (files) => {
           ? 'Parsed and ready to review. Nothing is written until you import.'
           : 'Bring in a family tree from another program: a .ged file, or a ZIP with its photos.'
       "
-    />
+    >
+      <template #actions>
+        <SoftButton size="small" @click="exportOpen = true">
+          <template #icon><n-icon :component="CloudDownloadOutline" /></template>Export GEDCOM
+        </SoftButton>
+      </template>
+    </PageHeader>
+    <ExportGedcomDialog v-model:show="exportOpen" />
 
     <LoadingState v-if="loading" label="Loading…" />
     <InlineNotice v-else-if="loadFailure" tone="error">

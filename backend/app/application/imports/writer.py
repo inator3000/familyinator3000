@@ -14,10 +14,12 @@ from __future__ import annotations
 
 import logging
 import posixpath
+import re
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import unquote
 from uuid import UUID
 
 import anyio
@@ -32,6 +34,7 @@ from app.application.imports.places import Resolver
 from app.application.media import decode
 from app.domain import names as name_rules
 from app.domain.dates import GenealogicalDate
+from app.domain.dates import gedcom as gedcom_date
 from app.domain.gedcom import mapping
 from app.domain.gedcom.mapping import CitationRec, EventRec, Kept, MediaRef
 from app.ports.files import FileLimits, FileStore, Variant
@@ -58,6 +61,7 @@ LOGGER = logging.getLogger(__name__)
 
 NO_PART = UUID(int=0)
 PEOPLE_CHUNK = 250
+_PERCENT = re.compile(r"%[0-9A-Fa-f]{2}")
 FAMILY_CHUNK = 250
 SMALL_CHUNK = 100
 MEDIA_CHUNK = 10
@@ -447,6 +451,7 @@ class Writer:
                         "id": repo_id,
                         "workspace_id": self.workspace_id,
                         "name": repo.name,
+                        "short_name": repo.short_name,
                         "address": repo.address,
                         "url": repo.url,
                         "note": repo.note,
@@ -592,7 +597,7 @@ class Writer:
         except packages.MemberUnreadable as error:
             self.result.setdefault("media_refused", {})[item.key] = str(error)
             return None
-        kind = "scan" if scan else "photo"
+        kind = item.kind or ("scan" if scan else "photo")
         try:
             stored = decode.classify(data, kind)
         except ApplicationError:
@@ -638,6 +643,7 @@ class Writer:
                 for item, data, stored, kind, member in prepared:
                     media_id = files[item.key][0]
                     picture = stored.picture
+                    place_id = await self.resolver.resolve(db, item.place)  # type: ignore[union-attr]
                     title = item.title or posixpath.splitext(posixpath.basename(member))[0]
                     rows.append(
                         {
@@ -652,7 +658,8 @@ class Writer:
                             "sha256": decode.sha256(data),
                             "width": picture.width if picture else None,
                             "height": picture.height if picture else None,
-                            **date_columns(None),
+                            "place_id": place_id,
+                            **date_columns(item.date),
                             **self._audit(),
                         }
                     )
@@ -783,7 +790,12 @@ class Writer:
                             "form": (item.form or "")[:32] or None,
                             "reason": self._missing_reason(item),
                             "links": links,
-                            "data": {"key": key, "xref": item.xref, **(item.data() or {})},
+                            "data": {
+                                "key": key,
+                                "xref": item.xref,
+                                **(item.data() or {}),
+                                **_media_facts(item),
+                            },
                         }
                     ],
                 )
@@ -877,7 +889,7 @@ class Writer:
                         "id": person_id,
                         "workspace_id": self.workspace_id,
                         "sex": person.sex,
-                        "living_override": None,
+                        "living_override": person.living,
                         "biography": person.biography,
                         **self._audit(),
                     }
@@ -1168,8 +1180,27 @@ class Writer:
             raise
 
 
+def _media_facts(item: mapping.MediaRec) -> dict:
+    """What a missing file's record said besides its path, kept for the
+    media item it becomes and for the export."""
+
+    facts: dict = {}
+    if item.note:
+        facts["note"] = item.note
+    if item.kind:
+        facts["kind"] = item.kind
+    if item.date is not None:
+        facts["date"] = gedcom_date(item.date)
+    if item.place is not None:
+        facts["place"] = item.place.text
+    return facts
+
+
 def _file_key(path: str) -> str:
     base = path.replace("\\", "/").rsplit("/", 1)[-1]
+    if _PERCENT.search(base):
+        # A 7.0 FILE is a URL: ``jos%C3%A9.jpg`` is the file ``josé.jpg``.
+        base = unquote(base)
     return base.casefold()[:255]
 
 

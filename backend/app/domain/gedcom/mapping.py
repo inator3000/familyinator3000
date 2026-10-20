@@ -38,6 +38,7 @@ AUTHOR = 300
 CALL_NUMBER = 200
 PAGE = 200
 REPOSITORY_NAME = 300
+SHORT_NAME = 50
 ADDRESS = 1000
 URL = 2000
 FILE_PATH = 1000
@@ -157,6 +158,7 @@ ROLES = {
     "CLERGY": "officiant",
     "PRIEST": "officiant",
     "INFORMANT": "informant",
+    "PRINCIPAL": "principal",
     "OTHER": "other",
 }
 # Words for a godparent in an INDI-level ASSO's RELA (5.5.1): the link
@@ -176,6 +178,14 @@ SOURCE_KINDS_BY_MEDIUM = {
     "MANUSCRIPT": "other",
     "CHURCH": "church_record",
 }
+# The archive's own source kinds, as the export writes them (``_TYPE census``).
+SOURCE_KINDS = (
+    "church_record", "civil_record", "census", "military_record", "letter", "interview",
+    "photo", "newspaper", "book", "website", "other",
+)  # fmt: skip
+MEDIA_KINDS = ("photo", "scan", "document")
+# Event types GEDCOM has no tag for, written as ``EVEN`` + ``TYPE``.
+EVEN_TYPES = {"move": "move"}
 # Tags handled by the line parser or by the header, never kept.
 _HANDLED_RECORDS = {"HEAD", "TRLR", "NOTE", "SNOTE"}
 _PATRONYMIC = re.compile(
@@ -258,6 +268,10 @@ class MediaRec(Kept):
     form: str | None = None
     title: str | None = None
     note: str | None = None
+    # The export's own lines: the media kind, its date and place.
+    kind: str | None = None
+    date: dates.GenealogicalDate | None = None
+    place: PlaceRef | None = None
 
 
 @dataclass
@@ -322,6 +336,8 @@ class PersonRec(Kept):
     partner_in: list[str] = field(default_factory=list)
     citations: list[CitationRec] = field(default_factory=list)
     media: list[MediaRef] = field(default_factory=list)
+    # ``_LIVING Y`` / ``N``: the archive's living override.
+    living: bool | None = None
     line: int = 0
 
 
@@ -342,6 +358,7 @@ class FamilyRec(Kept):
 class RepositoryRec(Kept):
     xref: str = ""
     name: str = ""
+    short_name: str | None = None
     address: str | None = None
     url: str | None = None
     note: str | None = None
@@ -483,10 +500,14 @@ class _Mapper:
     def date(
         self, node: Node | None, where: str
     ) -> tuple[dates.GenealogicalDate | None, str | None]:
-        if node is None or node.value is None:
+        if node is None:
             return None, None
-        text = node.value.strip()
         phrase_node = node.first("PHRASE")
+        if node.value is None:
+            # 7.0: a date known only as words is an empty DATE with a PHRASE.
+            phrase = self.cut(phrase_node.value, SHORT_TEXT, "date phrase") if phrase_node else None
+            return (dates.GenealogicalDate(phrase=phrase), None) if phrase else (None, None)
+        text = node.value.strip()
         try:
             value = dates.parse(text)
             if phrase_node is not None and phrase_node.value and value.phrase is None:
@@ -596,10 +617,16 @@ class _Mapper:
         if len(files) > MAX_FILES:
             self.report.warn("too_many_files", xref or "inline OBJE")
             files = files[:MAX_FILES]
+        kind = (node.text("_KIND") or "").strip().lower()
+        kind = kind if kind in MEDIA_KINDS else None
+        media_date, _text = self.date(node.first("_DATE"), xref or "OBJE")
+        media_place = self.place(node.first("_PLAC"))
         # A reference's own lines (crop, primary) are read by ``media_ref``.
-        mapped = ("FILE", "TITL", "FORM", "NOTE", "SNOTE")
+        mapped = ("FILE", "TITL", "FORM", "NOTE", "SNOTE", "_DATE", "_PLAC")
+        if kind is not None:
+            mapped += ("_KIND",)
         if xref is None:
-            mapped += ("_PRIM", "_PRIMARY", "_POSITION", "CROP")
+            mapped += ("_PRIM", "_PRIMARY", "_POSITION", "CROP", "_CROP")
         rest = [c for c in node.children if c.tag not in mapped]
         for index, file_node in enumerate(files):
             path = (file_node.value or "").strip()
@@ -613,6 +640,9 @@ class _Mapper:
                 form=file_node.text("FORM") or form,
                 title=self.cut(file_node.text("TITL") or title, SHORT_TEXT, "media title"),
                 note=self.cut(note, NOTE, "media note") if index == 0 else None,
+                kind=kind,
+                date=media_date if index == 0 else None,
+                place=media_place if index == 0 else None,
             )
             self._inline_media += 0 if xref else 1
             form_node = file_node.first("FORM")
@@ -669,7 +699,7 @@ class _Mapper:
 
     def _ref_details(self, ref: MediaRef, node: Node, where: str) -> None:
         for child in node.children:
-            if child.tag == "CROP":
+            if child.tag in ("CROP", "_CROP"):
                 values = {part.tag: _number(part.value) for part in child.children}
                 if all(values.get(key) is not None for key in ("TOP", "LEFT", "HEIGHT", "WIDTH")):
                     ref.crop = (values["TOP"], values["LEFT"], values["HEIGHT"], values["WIDTH"])  # type: ignore[assignment]
@@ -710,6 +740,8 @@ class _Mapper:
             event.custom_type = kind or CUSTOM_EVENTS.get(tag) or "Event"
             if kind is None:
                 event.orig["no_type"] = True
+            elif not family and kind.casefold() in EVEN_TYPES:
+                event.type, event.custom_type = EVEN_TYPES[kind.casefold()], None
         elif table.get(tag):
             event.type = table[tag]
         elif family and tag in FAMILY_CUSTOM_ONLY:
@@ -745,8 +777,14 @@ class _Mapper:
             elif child.tag == "PLAC":
                 event.place = self.place(child)
                 self.place_ext(event, child)
-            elif child.tag == "TYPE" and event.type == "custom" and tag in ("EVEN", "FACT"):
-                continue
+            elif child.tag == "TYPE" and tag in ("EVEN", "FACT"):
+                continue  # read above: the custom type (or move)
+            elif child.tag == "TYPE" and event.description is None and child.value:
+                # GEDCOM's word or phrase that classifies the event.
+                event.description = self.cut(child.value, SHORT_TEXT, "event type")
+                event.orig["desc"] = "TYPE"
+            elif child.tag == "_VALUE" and child.value and "value" not in event.orig:
+                event.orig["value"] = child.value
             elif child.tag == "CAUS" and event.description is None:
                 event.description = self.cut(child.value, SHORT_TEXT, "cause")
                 event.orig["desc"] = "CAUS"
@@ -758,6 +796,9 @@ class _Mapper:
                 objes.append(child)
             elif child.tag == "ASSO" and child.pointer:
                 role_text = (child.text("ROLE") or child.text("RELA") or "").strip()
+                role_node = child.first("ROLE")
+                if role_text.upper() == "OTHER" and role_node is not None:
+                    role_text = (role_node.text("PHRASE") or role_text).strip()
                 role = ROLES.get(role_text.upper()) or (
                     "godparent" if _GODPARENT_WORDS.search(role_text) else "other"
                 )
@@ -805,6 +846,8 @@ class _Mapper:
             elif tag == "TYPE":
                 raw_type = (child.value or "").strip()
                 mapped = NAME_TYPES.get(raw_type.upper())
+                if mapped is None and raw_type.upper() == "OTHER":
+                    mapped = NAME_TYPES.get((child.text("PHRASE") or "").strip().upper())
                 name.type = mapped or "other"
                 if (
                     mapped is None
@@ -933,6 +976,8 @@ class _Mapper:
                     self.report.warn("broken_pointer", f"{where}: FAMS {child.value}")
             elif tag == "ASSO" and child.pointer:
                 assos.append(child)
+            elif tag == "_LIVING" and (child.value or "").strip().upper() in ("Y", "N"):
+                person.living = (child.value or "").strip().upper() == "Y"
             else:
                 event = self.event(child, where, family=False)
                 if event is not None:
@@ -979,7 +1024,12 @@ class _Mapper:
         cites = []
         for child in node.children:
             if child.tag == "PEDI":
-                relation = PEDIGREE.get((child.value or "").strip().upper())
+                value = (child.value or "").strip().upper()
+                relation = PEDIGREE.get(value)
+                if value == "OTHER":
+                    # 7.0: OTHER with the words in PHRASE (``Step``, ``Unknown``).
+                    relation = PEDIGREE.get((child.text("PHRASE") or "").strip().upper(), "unknown")
+                    link.orig["pedi_phrase"] = child.text("PHRASE")
                 if relation is None:
                     self.keep(link, child, f"{where} FAMC")
                     relation = "unknown"
@@ -996,7 +1046,8 @@ class _Mapper:
                 else:
                     link.relation2 = relation
                 link.orig[child.tag.lower()] = child.value
-            elif child.tag == "SOUR":
+            elif child.tag in ("SOUR", "_SOUR"):
+                # 7.0 has no citation on FAMC: the export writes ``_SOUR``.
                 cites.append(child)
             else:
                 self.keep(link, child, f"{where} FAMC")
@@ -1045,8 +1096,10 @@ class _Mapper:
                 objes.append(child)
             elif tag == "_STAT" and child.value:
                 status = child.value.strip().casefold()
-                if "partner" in status or "not married" in status or "never" in status:
+                if any(word in status for word in ("partner", "not married", "never", "unmarried")):
                     family.kind = "partners"
+                elif "married" in status:
+                    family.kind = "married"
                 family.orig["stat"] = child.value
             else:
                 event = self.event(child, where, family=True)
@@ -1078,6 +1131,8 @@ class _Mapper:
             elif child.tag in ("WWW", "_URL", "URL"):
                 repo.url = self.cut(child.value, URL, "url")
                 repo.orig["url_tag"] = child.tag
+            elif child.tag == "_ABBR" and child.value:
+                repo.short_name = self.cut(child.value, SHORT_NAME, "repository short name")
             elif child.tag in ("NOTE", "SNOTE"):
                 notes.append(child)
             else:
@@ -1122,10 +1177,11 @@ class _Mapper:
                 for data in child.children:
                     if (
                         data.tag == "EVEN"
-                        and source.date is None
-                        and data.first("DATE") is not None
+                        and "data_even" not in source.orig
+                        and (data.first("DATE") is not None or data.first("PLAC") is not None)
                     ):
-                        source.date, _ = self.date(data.first("DATE"), f"{where} DATA")
+                        if source.date is None:
+                            source.date, _ = self.date(data.first("DATE"), f"{where} DATA")
                         source.place = self.place(data.first("PLAC"))
                         source.orig["data_even"] = raw(data)
                     else:
@@ -1134,17 +1190,22 @@ class _Mapper:
                     source.ext.append(
                         raw(Node(child.level, "DATA", child.value, None, child.line, rest))
                     )
-            elif tag == "DATE" and source.date is None:
+            elif tag in ("DATE", "_DATE") and source.date is None:
                 source.date, _ = self.date(child, where)
                 source.orig["date_tag"] = True
             elif tag in ("WWW", "_URL", "URL", "_LINK"):
                 source.url = self.cut(child.value, URL, "url")
                 source.orig["url_tag"] = tag
             elif tag in ("_TYPE", "_MEDI", "MEDI"):
-                kind = SOURCE_KINDS_BY_MEDIUM.get((child.value or "").strip().upper())
-                if kind is not None:
+                value = (child.value or "").strip()
+                kind = SOURCE_KINDS_BY_MEDIUM.get(value.upper()) or (
+                    value.lower() if value.lower() in SOURCE_KINDS else None
+                )
+                if kind is not None and not child.children:
                     source.kind = kind
-                self.keep(source, child, where)
+                    source.orig["kind_tag"] = [tag, value]
+                else:
+                    self.keep(source, child, where)
             elif tag in ("NOTE", "SNOTE"):
                 notes.append(child)
             elif tag == "OBJE":

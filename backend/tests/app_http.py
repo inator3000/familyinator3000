@@ -7,6 +7,8 @@ import os
 from http.cookies import SimpleCookie
 from urllib.parse import urlsplit
 
+import anyio
+
 from app.main import app
 
 # The kit binds its Origin check to this variable at import; talk to the app
@@ -64,16 +66,21 @@ async def app_request_raw(
     path, _, query = path.partition("?")
     messages: list[dict] = []
     request_sent = False
+    # The client stays until the whole response arrived (a streamed one too).
+    finished = anyio.Event()
 
     async def receive() -> dict:
         nonlocal request_sent
         if request_sent:
+            await finished.wait()
             return {"type": "http.disconnect"}
         request_sent = True
         return {"type": "http.request", "body": body, "more_body": False}
 
     async def send(message: dict) -> None:
         messages.append(message)
+        if message["type"] == "http.response.body" and not message.get("more_body"):
+            finished.set()
 
     await app(
         {

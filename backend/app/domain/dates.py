@@ -388,6 +388,37 @@ def gedcom(value: GenealogicalDate) -> str:
     return f"{_GEDCOM_PREFIX[value.qualifier]} {start}"
 
 
+def _gedcom7_part(part: PartialDate, calendar: str) -> str:
+    pieces = ["JULIAN"] if calendar == "julian" else []
+    if part.day is not None:
+        pieces.append(str(part.day))
+    if part.month is not None:
+        pieces.append(MONTHS[part.month - 1])
+    pieces.append(str(part.year))
+    return " ".join(pieces)
+
+
+def gedcom7(value: GenealogicalDate) -> tuple[str, str | None]:
+    """The GEDCOM 7 ``DATE`` value and its ``PHRASE``: ``JULIAN 21 FEB 1894``,
+    ``BET 1880 AND 1885``; a date known only as words is an empty value with
+    the words as the phrase (7.0 has no ``INT`` and no ``(…)``)."""
+
+    if value.start is None:
+        return "", value.phrase
+    start = _gedcom7_part(value.start, value.calendar)
+    if value.qualifier == "exact":
+        text = start
+    elif value.qualifier in RANGED:
+        assert value.end is not None
+        end = _gedcom7_part(value.end, value.calendar)
+        text = (
+            f"BET {start} AND {end}" if value.qualifier == "between" else f"FROM {start} TO {end}"
+        )
+    else:
+        text = f"{_GEDCOM_PREFIX[value.qualifier]} {start}"
+    return text, value.phrase
+
+
 # -- parsing -----------------------------------------------------------------
 
 _KEYWORDS = {

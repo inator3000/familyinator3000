@@ -31,6 +31,7 @@ from app.application.imports.preview import ACTIVE, is_active
 from app.application.imports.writer import date_columns
 from app.application.media import decode, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
+from app.domain import dates
 from app.domain.gedcom.lines import GedcomError
 from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
@@ -105,6 +106,17 @@ async def _refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
         raise errors.import_in_progress()
 
 
+def _date(text: str | None) -> dates.GenealogicalDate | None:
+    """The date the missing file's record gave it (as GEDCOM text)."""
+
+    if not text:
+        return None
+    try:
+        return dates.parse(text)
+    except dates.DateError, ValueError:
+        return None
+
+
 def _prepare(data: bytes, scan: bool) -> tuple[decode.Stored, str]:
     kind = "scan" if scan else "photo"
     try:
@@ -128,6 +140,7 @@ async def _attach(
     refused: list[str] = []
     for entries, name, data in pairs:
         scan = all(link.get("target") == "source" for entry in entries for link in entry.links)
+        scan = scan or (entries[0].data or {}).get("kind") == "scan"
         try:
             stored, kind = await anyio.to_thread.run_sync(_prepare, data, scan)
         except ApplicationError:
@@ -176,6 +189,7 @@ async def _attach(
                 picture = stored.picture
                 first = alive[0]
                 title = first.title or posixpath.splitext(file_key(name))[0] or kind
+                facts = first.data or {}
                 db.add(
                     Media(
                         id=media_id,
@@ -190,7 +204,8 @@ async def _attach(
                         height=picture.height if picture else None,
                         created_by_id=workspace.actor_id,
                         updated_by_id=workspace.actor_id,
-                        **date_columns(None),
+                        description=facts.get("note"),
+                        **date_columns(_date(facts.get("date"))),
                     )
                 )
                 await db.flush()
