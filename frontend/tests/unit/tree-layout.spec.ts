@@ -29,6 +29,7 @@ import lysenkoBlood from '../fixtures/lysenko-taras-blood-3-2.json'
 import lysenkoSiblings from '../fixtures/lysenko-taras-direct_siblings-3-2.json'
 import petro from '../fixtures/kovalenko-petro-2-1.json'
 import { fuzzWindow, ghostCrossings, layoutViolations, unconnectedCards } from '../support/treeFuzz'
+import { lineCrossings } from '../../src/lib/treeLines'
 
 const fixtures: Record<string, TreeInput> = {
   mykola: mykola as TreeInput,
@@ -567,6 +568,17 @@ describe('tree layout', () => {
             hrytsenko.drops.map((d) => d.key),
             label,
           ).toEqual([at('Yevhen').key])
+          // Each family stands at the end of the drawing nearer its in-law: the cousin's
+          // husband's mother on the father's side, the sister's husband's parents on the mother's.
+          expect(at('Valentyna').x, label).toBeLessThan(at('Hlib').x)
+          expect(at('Arsen').x, label).toBeGreaterThan(at('Vitalii').x)
+          // The in-laws' lines take the lanes that cross the fewest lines: 21 crossings in each
+          // window (24 and 26 where they would ignore the lane order).
+          const plain = layout.connectors.flatMap((c) =>
+            c.links.filter((l) => !l.segments[0]!.dashed).map((l) => l.segments[0]!),
+          )
+          const crossings = lineCrossings(layout).filter((x) => plain.includes(x.horizontal))
+          expect(crossings.length, label).toBeLessThanOrEqual(21)
         }
       }
     }
@@ -633,9 +645,11 @@ describe('tree layout', () => {
     }
   })
 
-  it('draws step and adoptive links quietly, a birth child and a half-sibling as blood lines', () => {
-    // Taras with his parents; his mother's second husband with a son of his own (Taras's
-    // step-brother) and a son with her (Taras's half-brother); Taras's adopted and birth sons.
+  it('draws step and adoptive links quietly, birth links and links of unknown relation as blood lines', () => {
+    // Taras with his parents (his father's link of unknown relation), his father's parents,
+    // brother and nephew; his mother's second husband with a son of his own (Taras's
+    // step-brother) and a son with her (Taras's half-brother), each with hidden descendants;
+    // Taras's adopted son (with a son of his own), a birth son and a son of unknown relation.
     const person = (id: string, generation: number) => ({ id, generation, given: id })
     const child = (person_id: string, relation1: string, relation2: string, position: number) =>
       ({
@@ -653,6 +667,11 @@ describe('tree layout', () => {
     const tree: TreeInput = {
       focus_id: 'Taras',
       people: [
+        person('Hnat', -2),
+        person('Odarka', -2),
+        person('Pavlo', -1),
+        person('Nina', -1),
+        person('Kyrylo', 0),
         person('Taras', 0),
         person('Ivan', -1),
         person('Olena', -1),
@@ -661,10 +680,18 @@ describe('tree layout', () => {
         person('Roman', 0),
         person('Daryna', 0),
         person('Ostap', 1),
+        person('Iryna', 1),
+        person('Yarko', 2),
         person('Lev', 1),
+        person('Marko', 1),
       ],
       families: [
-        family('parents', 'Ivan', 'Olena', [child('Taras', 'birth', 'birth', 0)]),
+        family('grandparents', 'Hnat', 'Odarka', [
+          child('Ivan', 'birth', 'birth', 0),
+          child('Pavlo', 'birth', 'birth', 1),
+        ]),
+        family('uncle', 'Pavlo', 'Nina', [child('Kyrylo', 'birth', 'birth', 0)]),
+        family('parents', 'Ivan', 'Olena', [child('Taras', 'unknown', 'birth', 0)]),
         family('second', 'Petro', 'Olena', [
           child('Stepan', 'birth', 'step', 0),
           child('Roman', 'birth', 'birth', 1),
@@ -672,25 +699,61 @@ describe('tree layout', () => {
         family('own', 'Taras', 'Daryna', [
           child('Ostap', 'adopted', 'adopted', 0),
           child('Lev', 'birth', 'birth', 1),
+          child('Marko', 'unknown', 'unknown', 2),
         ]),
+        family('adopted', 'Ostap', 'Iryna', [child('Yarko', 'birth', 'birth', 0)]),
       ],
       missing_parents: [],
       more_up: [],
-      more_down: [],
+      more_down: [
+        { person_id: 'Stepan', hidden: 2 },
+        { person_id: 'Roman', hidden: 1 },
+      ],
     }
-    const layout = layoutTree(tree)
-    const byFamily = new Map(layout.connectors.map((c) => [c.familyId, c]))
-    const drop = (familyId: string, given: string) =>
-      byFamily.get(familyId)!.drops.find((d) => d.key === layout.personNode.get(given)!.key)!
-    expect(drop('second', 'Stepan').segment.quiet).toBe(true)
-    expect(drop('second', 'Roman').segment.quiet).toBeFalsy()
-    expect(drop('own', 'Ostap').segment.quiet).toBe(true)
-    expect(drop('own', 'Lev').segment.quiet).toBeFalsy()
-    // The couples and the stems stay: each has a blood relative and a blood line.
-    for (const id of ['parents', 'second', 'own']) {
-      expect(byFamily.get(id)!.join!.quiet, id).toBeFalsy()
-      expect(byFamily.get(id)!.stem!.quiet, id).toBeFalsy()
+    for (const newerOnTop of [false, true]) {
+      const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+      const byFamily = new Map(layout.connectors.map((c) => [c.familyId, c]))
+      const drop = (familyId: string, key: string) =>
+        byFamily.get(familyId)!.drops.find((d) => d.key === key)!.segment
+      const card = (given: string) => layout.personNode.get(given)!.key
+      // Step, adoptive: quiet, as is a pill under a step-brother and the line from the adopted
+      // son to his own son (neither of them is Taras's blood relative).
+      expect(drop('second', card('Stepan')).quiet).toBe(true)
+      expect(drop('own', card('Ostap')).quiet).toBe(true)
+      expect(drop('adopted', card('Yarko')).quiet).toBe(true)
+      expect(drop('pill:Stepan', 'pill:Stepan').quiet).toBe(true)
+      // Birth and unknown links, through the father's link of unknown relation to his parents,
+      // brother and nephew; a pill under the half-brother.
+      for (const [familyId, given] of [
+        ['second', 'Roman'],
+        ['own', 'Lev'],
+        ['own', 'Marko'],
+        ['parents', 'Taras'],
+        ['grandparents', 'Ivan'],
+        ['grandparents', 'Pavlo'],
+        ['uncle', 'Kyrylo'],
+      ] as const) {
+        expect(drop(familyId, card(given)).quiet, given).toBeFalsy()
+      }
+      expect(drop('pill:Roman', 'pill:Roman').quiet).toBeFalsy()
+      // The couples and the stems with a blood line stay; the adopted son's couple is quiet.
+      for (const id of ['grandparents', 'uncle', 'parents', 'second', 'own']) {
+        expect(byFamily.get(id)!.join!.quiet, id).toBeFalsy()
+        expect(byFamily.get(id)!.stem!.quiet, id).toBeFalsy()
+      }
+      expect(byFamily.get('adopted')!.join!.quiet).toBe(true)
     }
+  })
+
+  it('joins a family hanging on an orphan group to its member by a line (fuzz window 199)', () => {
+    // f-015's child 35 stands in a group placed at the end of its row; its parents' family
+    // grows beside that group, its line on 35's own card.
+    const { tree } = fuzzWindow(199)
+    const layout = layoutTree(tree, DESKTOP_LAYOUT)
+    const member = '00000000-0000-4000-8000-000000000035'
+    const c = layout.connectors.find((item) => item.familyId === 'f-015')!
+    expect(c.links.map((l) => l.key)).toContain(layout.personNode.get(member)!.key)
+    expect(layout.nodes.filter((n) => n.kind === 'ref' && n.personId === member)).toEqual([])
   })
 
   it("never presses a couple aside over another family in its children's row (fuzz windows 108, 1130)", () => {

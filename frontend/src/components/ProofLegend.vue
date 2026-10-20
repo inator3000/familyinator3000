@@ -3,8 +3,8 @@ import { LEGEND } from '../lib/proof'
 import ProofMark from './ProofMark.vue'
 
 /** What the marks mean: confirmed, no source, conflict, living — one line, wrapping on phones.
- * With `lines`, the tree's dotted lines too: families joined by marriage, adoption or step links,
- * not by blood. */
+ * With `lines`, the tree's dotted lines too: families joined by marriage, adoption, step or
+ * foster links, not by blood. */
 withDefaults(defineProps<{ compact?: boolean; lines?: boolean }>(), {
   compact: false,
   lines: false,

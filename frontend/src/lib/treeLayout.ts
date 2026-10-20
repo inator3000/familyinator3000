@@ -126,9 +126,10 @@ export interface Segment {
   x2: number
   y2: number
   dashed?: boolean
-  /** Not a blood line of the focus: a line to someone who is not their child by birth (an
-   * in-law's parents to the in-law and their brothers and sisters, a step or adoptive link), or a
-   * couple line between two people neither of whom is the focus's blood relative. */
+  /** Not a blood line of the focus: a line to someone who is not a blood relative's child by
+   * birth (an in-law's parents to the in-law and their brothers and sisters, a step, adoptive or
+   * foster link; a link of unknown relation counts as birth), or a couple line between two people
+   * neither of whom is the focus's blood relative. */
   quiet?: boolean
 }
 
@@ -446,7 +447,8 @@ class Layout {
   /** The pedigree and everyone descending from it. */
   private readonly blood = new Set<string>()
   /** The focus's blood relatives: its birth ancestors and everyone descending from them by
-   * birth. Lines between them are drawn as usual, the others quieter. */
+   * birth (a link of unknown relation counts as birth: only adoptive, step and foster links say
+   * otherwise). Lines between them are drawn as usual, the others quieter. */
   readonly kin = new Set<string>()
   /** Growing a family that hangs on someone drawn elsewhere: a child already drawn gets a
    * line to its own card instead of a reference. */
@@ -526,7 +528,7 @@ class Layout {
     }
   }
 
-  /** The partners of `family` who are `child`'s parents by birth. */
+  /** The partners of `family` who are `child`'s parents by birth, or of an unknown relation. */
   birthParentsOf(family: TreeInputFamily, child: TreeInputFamily['children'][number]): string[] {
     return (
       [
@@ -534,7 +536,10 @@ class Layout {
         [family.partner2_id, child.relation2],
       ] as const
     )
-      .filter(([partner, relation]) => partner && this.people.has(partner) && relation === 'birth')
+      .filter(
+        ([partner, relation]) =>
+          partner && this.people.has(partner) && (relation === 'birth' || relation === 'unknown'),
+      )
       .map(([partner]) => partner!)
   }
 
