@@ -468,7 +468,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
         <path
           class="fam-tree__wire--quiet"
           :d="wires.quietDashed"
-          stroke-dasharray="4 5 0 5"
+          stroke-dasharray="2 4 0 4"
           stroke-linecap="round"
         />
       </svg>
