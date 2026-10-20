@@ -4,6 +4,8 @@ from app.transport.http import (
     dates,
     events,
     families,
+    import_uploads,
+    imports,
     media,
     media_uploads,
     people,
@@ -26,3 +28,5 @@ router.include_router(places.router, prefix="/api")
 router.include_router(timeline.router, prefix="/api")
 router.include_router(media_uploads.router, prefix="/api")
 router.include_router(media.router, prefix="/api")
+router.include_router(import_uploads.router, prefix="/api")
+router.include_router(imports.router, prefix="/api")

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
 from app.ports.files import FileLimits
+from app.ports.imports import ImportLimits
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import ApiToken, BrowserSession, User, Workspace, WorkspaceMembership
 from db.session import get_session
@@ -78,4 +79,17 @@ def get_file_limits() -> FileLimits:
         max_bytes=config.FAMILY_FILE_MAX_BYTES,
         media_max=config.FAMILY_MEDIA_MAX,
         upload_files_max=config.FAMILY_UPLOAD_FILES_MAX,
+    )
+
+
+@lru_cache(maxsize=1)
+def get_import_limits() -> ImportLimits:
+    """The deployment's GEDCOM import limits, read once (tests may override)."""
+
+    return ImportLimits(
+        max_bytes=config.FAMILY_IMPORT_MAX_BYTES,
+        max_gedcom_bytes=config.FAMILY_IMPORT_GEDCOM_MAX_BYTES,
+        max_entries=config.FAMILY_IMPORT_MAX_ENTRIES,
+        max_lines=config.FAMILY_IMPORT_MAX_LINES,
+        max_records=config.FAMILY_IMPORT_MAX_RECORDS,
     )

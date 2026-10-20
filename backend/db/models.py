@@ -16,6 +16,7 @@ from inator_backend_kit import (
     WorkspaceOwnedMixin,
 )
 from sqlalchemy import (
+    JSON,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -33,6 +34,7 @@ from sqlalchemy import (
     false,
     func,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.domain.dates import CALENDARS, QUALIFIERS
@@ -832,4 +834,153 @@ class Portrait(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     crop_y: Mapped[float] = mapped_column(Double)
     crop_w: Mapped[float] = mapped_column(Double)
     crop_h: Mapped[float] = mapped_column(Double)
+    created_at: Mapped[datetime] = _created_at()
+
+
+def json_type():
+    return JSON().with_variant(JSONB(), "postgresql")
+
+
+IMPORT_STATUSES = (
+    "ready",
+    "queued",
+    "running",
+    "done",
+    "failed",
+    "cancelled",
+    "undoing",
+    "undone",
+)
+IMPORT_JOBS = ("import", "undo")
+
+
+class GedcomImport(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+    """One uploaded GEDCOM file and its import into the archive as new records.
+
+    ``ready``: uploaded and previewed, nothing written. ``queued`` /
+    ``running``: the background worker holds it through the kit's
+    ``LeaseQueue`` columns, ``job`` says what for (``import``, or ``undo``
+    of a finished one). ``done`` / ``failed`` / ``cancelled`` close an import
+    (a cancelled one has removed what it wrote), ``undone`` an undo. The
+    uploaded file waits under the file store until the import ends.
+    ``created_by_id`` is who uploaded it.
+    """
+
+    __tablename__ = "gedcom_imports"
+    __table_args__ = (
+        UniqueConstraint("id", "workspace_id", name="uq_gedcom_imports_id_workspace"),
+        CheckConstraint(_one_of("status", IMPORT_STATUSES), name="ck_gedcom_imports_status"),
+        CheckConstraint(_one_of("job", IMPORT_JOBS), name="ck_gedcom_imports_job"),
+        CheckConstraint("size_bytes >= 0", name="ck_gedcom_imports_size"),
+        Index("ix_gedcom_imports_workspace_created", "workspace_id", "created_at", "id"),
+        Index("ix_gedcom_imports_available", "available_at"),
+    )
+
+    status: Mapped[str] = mapped_column(String(16), default="ready", server_default="ready")
+    job: Mapped[str] = mapped_column(String(16), default="import", server_default="import")
+    file_name: Mapped[str] = mapped_column(String(255))
+    size_bytes: Mapped[int] = mapped_column(BigInteger)
+    # The character set the user chose over the detected one (NULL: detected).
+    encoding: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # What the file holds, measured at upload; what the run did so far.
+    preview: Mapped[dict] = mapped_column(json_type(), default=dict)
+    result: Mapped[dict] = mapped_column(json_type(), default=dict)
+    total: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    done: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The kit's lease columns (``LeaseQueue``); ``available_at`` NULL = not queued.
+    lease_token: Mapped[UUID | None] = mapped_column(Uuid(as_uuid=True), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    available_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    undone_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    undone_by_id: Mapped[UUID | None] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+
+
+GEDCOM_RECORD_KINDS = (
+    "person",
+    "name",
+    "family",
+    "child",
+    "event",
+    "source",
+    "repository",
+    "place",
+    "media",
+    "media_link",
+    "citation",
+    "record",
+)
+
+
+class GedcomRecord(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """What an imported record was in its GEDCOM file: the import that made
+    it, its original xref and every line the archive has no column for
+    (``data``: ``ext`` raw lines, ``orig`` hints to write it back the way it
+    came). ``record`` rows hold whole records of a kind the archive does not
+    have (SUBM, a program's own ``_xxx``). ``child`` rows are a child link,
+    keyed by the child with the family in ``part_id``. The export reads them;
+    undoing the import deletes what they name."""
+
+    __tablename__ = "gedcom_records"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["import_id", "workspace_id"],
+            ["gedcom_imports.id", "gedcom_imports.workspace_id"],
+            name="fk_gedcom_records_import_workspace",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(_one_of("kind", GEDCOM_RECORD_KINDS), name="ck_gedcom_records_kind"),
+        UniqueConstraint(
+            "workspace_id", "kind", "record_id", "part_id", name="uq_gedcom_records_record"
+        ),
+        Index("ix_gedcom_records_import_kind", "import_id", "kind"),
+        Index("ix_gedcom_records_workspace_record", "workspace_id", "record_id"),
+    )
+
+    import_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    kind: Mapped[str] = mapped_column(String(16))
+    record_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    # The family of a ``child`` row; else a fixed zero id (so the key is unique).
+    part_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    xref: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    data: Mapped[dict | None] = mapped_column(json_type(), nullable=True)
+
+
+class MissingMedia(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A media file an imported record points to that was not in the upload.
+    It keeps the original path and where it was shown (``links``: the
+    people, events, sources and families, with a person's crop), until the
+    file is uploaded and becomes a media item with those links."""
+
+    __tablename__ = "missing_media"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["import_id", "workspace_id"],
+            ["gedcom_imports.id", "gedcom_imports.workspace_id"],
+            name="fk_missing_media_import_workspace",
+            ondelete="CASCADE",
+        ),
+        Index("ix_missing_media_import", "import_id"),
+        Index("ix_missing_media_workspace_created", "workspace_id", "created_at"),
+    )
+
+    import_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    path: Mapped[str] = mapped_column(String(1000))
+    # The base name it is matched by, case-folded.
+    file_key: Mapped[str] = mapped_column(String(255))
+    title: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    form: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # Why it is missing: not_in_upload, too_large, unreadable, unsupported.
+    reason: Mapped[str] = mapped_column(String(32), default="not_in_upload")
+    links: Mapped[list] = mapped_column(json_type(), default=list)
+    data: Mapped[dict | None] = mapped_column(json_type(), nullable=True)
     created_at: Mapped[datetime] = _created_at()

@@ -1,0 +1,390 @@
+"""Uploading a GEDCOM file, reviewing it, starting, cancelling and undoing
+its import; reading the import history.
+
+The upload keeps the database and the disk consistent the way media
+uploads do: ``admit_import`` answers what it can before the body is read
+(another import running, no room on disk, a declared length over the
+limit) and closes the read transaction, so none stays open while a large
+file arrives; the file is then received to disk and read for its preview
+outside any transaction, and only its row commits. If that fails, the file
+is removed again. One import (or undo) runs per family archive at a time.
+"""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from uuid import UUID
+
+import anyio
+from inator_backend_kit import close_clean_read_transaction
+from inator_backend_kit.context import OperationContext
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application import errors
+from app.application.imports import package as packages
+from app.application.imports.preview import (
+    actor_names,
+    effective_status,
+    import_out,
+    is_active,
+    measure,
+)
+from app.application.imports.runner import undo_counts
+from app.application.media.decode import clean_name
+from app.domain.gedcom.encoding import ENCODINGS
+from app.domain.gedcom.lines import GedcomError
+from app.ports.files import FileLimits
+from app.ports.imports import ImportArchives, ImportLimits
+from app.ports.persistence import UnitOfWorkFactory
+from db.models import GedcomImport, utc_now
+
+LIST_LIMIT = 50
+# A failed import may have written part of the file: it can be undone too.
+UNDOABLE = ("done", "failed")
+
+
+async def _imports(db: AsyncSession, workspace_id: UUID, *, for_update: bool = False):
+    statement = (
+        select(GedcomImport)
+        .where(GedcomImport.workspace_id == workspace_id)
+        .order_by(GedcomImport.created_at.desc(), GedcomImport.id.desc())
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    return list((await db.execute(statement)).scalars())
+
+
+async def _owned(
+    db: AsyncSession, workspace_id: UUID, import_id: UUID, *, for_update: bool = False
+) -> GedcomImport:
+    statement = select(GedcomImport).where(
+        GedcomImport.id == import_id, GedcomImport.workspace_id == workspace_id
+    )
+    if for_update:
+        statement = statement.with_for_update()
+    job = (await db.execute(statement)).scalar_one_or_none()
+    if job is None:
+        raise errors.import_not_found()
+    return job
+
+
+async def _out(db: AsyncSession, jobs: list[GedcomImport]) -> list[dict]:
+    who = await actor_names(
+        db, {job.created_by_id for job in jobs} | {job.undone_by_id for job in jobs}
+    )
+    return [import_out(job, who) for job in jobs]
+
+
+async def admit_import(
+    declared_bytes: int | None,
+    workspace: OperationContext,
+    db: AsyncSession,
+    archives: ImportArchives,
+    limits: ImportLimits,
+) -> None:
+    """Refuse an upload before its body is read: a declared length over the
+    limit (413), an import still running (409), no room for it on disk (507)."""
+
+    if declared_bytes is not None and declared_bytes > limits.max_bytes:
+        raise errors.import_too_large(limits.max_bytes)
+    if any(is_active(job) for job in await _imports(db, workspace.workspace_id)):
+        raise errors.import_in_progress()
+    archives.check_room(declared_bytes or 0)
+    await close_clean_read_transaction(db)
+
+
+async def receive_upload(
+    chunks: AsyncIterator[bytes],
+    import_id: UUID,
+    workspace: OperationContext,
+    archives: ImportArchives,
+    limits: ImportLimits,
+) -> int:
+    """Write the streamed body to the upload's place; its size in bytes.
+    Nothing stays on disk when the body is over the limit, the disk runs
+    below its reserve or the client goes away."""
+
+    writer = archives.writer(workspace.workspace_id, import_id)
+    size = 0
+    pending: list[bytes] = []
+    pending_bytes = 0
+    try:
+        async for chunk in chunks:
+            size += len(chunk)
+            if size > limits.max_bytes:
+                raise errors.import_too_large(limits.max_bytes)
+            pending.append(chunk)
+            pending_bytes += len(chunk)
+            if pending_bytes >= 1024 * 1024:
+                await anyio.to_thread.run_sync(writer.write, b"".join(pending))
+                pending, pending_bytes = [], 0
+        if pending:
+            await anyio.to_thread.run_sync(writer.write, b"".join(pending))
+        await anyio.to_thread.run_sync(writer.commit)
+    except BaseException:
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(writer.abort)
+        raise
+    return size
+
+
+def _read(path, override: str | None, limits: ImportLimits) -> packages.Read:
+    try:
+        return packages.read(path, override, packages.limits_from(limits))
+    except GedcomError as error:
+        raise errors.import_unreadable(error.code, str(error), error.line) from error
+    except (MemoryError, RecursionError) as error:
+        raise errors.import_unreadable("too_complex", "The file is too complex to read") from error
+
+
+async def _preview(
+    db: AsyncSession,
+    workspace_id: UUID,
+    path,
+    override: str | None,
+    limits: ImportLimits,
+    file_limits: FileLimits,
+) -> tuple[dict, int]:
+    async with packages.read_slot():
+        read = await anyio.to_thread.run_sync(_read, path, override, limits)
+        try:
+            preview = await measure(db, workspace_id, read, file_limits.max_bytes)
+        finally:
+            read.package.close()
+            del read
+    preview["encodings"] = list(ENCODINGS)
+    return preview, preview.pop("total")
+
+
+async def create_import(
+    import_id: UUID,
+    file_name: str | None,
+    size_bytes: int,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    archives: ImportArchives,
+    limits: ImportLimits,
+    file_limits: FileLimits,
+) -> dict:
+    """Read the received file for its preview and record it as ``ready``;
+    earlier uploads that were never imported are discarded."""
+
+    workspace_id = workspace.workspace_id
+    discarded: list[UUID] = []
+    try:
+        preview, total = await _preview(
+            db, workspace_id, archives.path(workspace_id, import_id), None, limits, file_limits
+        )
+        async with uow_factory() as uow:
+            jobs = await _imports(db, workspace_id, for_update=True)
+            if any(is_active(job) for job in jobs):
+                raise errors.import_in_progress()
+            for job in jobs:
+                if job.status == "ready":
+                    discarded.append(job.id)
+                    await db.delete(job)
+            job = GedcomImport(
+                id=import_id,
+                workspace_id=workspace_id,
+                status="ready",
+                job="import",
+                file_name=clean_name(file_name, "family.ged"),
+                size_bytes=size_bytes,
+                preview=preview,
+                result={},
+                total=total,
+                done=0,
+            )
+            db.add(job)
+            await db.flush()
+            await db.refresh(job)
+            (result,) = await _out(db, [job])
+            await uow.commit()
+    except BaseException:
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(archives.remove, workspace_id, import_id)
+        raise
+    for old_id in discarded:
+        await anyio.to_thread.run_sync(archives.remove, workspace_id, old_id)
+    return result
+
+
+async def change_encoding(
+    import_id: UUID,
+    encoding: str | None,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    archives: ImportArchives,
+    limits: ImportLimits,
+    file_limits: FileLimits,
+) -> dict:
+    """Read a previewed file again in another character set (None: detect)."""
+
+    workspace_id = workspace.workspace_id
+    job = await _owned(db, workspace_id, import_id)
+    if effective_status(job) != "ready":
+        raise errors.import_not_startable(effective_status(job))
+    await close_clean_read_transaction(db)
+    preview, total = await _preview(
+        db, workspace_id, archives.path(workspace_id, import_id), encoding, limits, file_limits
+    )
+    async with uow_factory() as uow:
+        job = await _owned(db, workspace_id, import_id, for_update=True)
+        if effective_status(job) != "ready":
+            raise errors.import_not_startable(effective_status(job))
+        job.encoding = encoding
+        job.preview = preview
+        job.total = total
+        await db.flush()
+        await db.refresh(job)
+        (result,) = await _out(db, [job])
+        await uow.commit()
+        return result
+
+
+async def start_import(
+    import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
+) -> dict:
+    """Queue a previewed import for the background worker."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        jobs = await _imports(db, workspace_id, for_update=True)
+        job = next((job for job in jobs if job.id == import_id), None)
+        if job is None:
+            raise errors.import_not_found()
+        if any(is_active(other) for other in jobs):
+            raise errors.import_in_progress()
+        status = effective_status(job)
+        if status != "ready":
+            raise errors.import_not_startable(status)
+        job.status = "queued"
+        job.job = "import"
+        job.updated_by_id = workspace.actor_id
+        job.available_at = utc_now()
+        job.lease_token = None
+        job.lease_expires_at = None
+        job.attempt_count = 0
+        job.last_error = None
+        job.finished_at = None
+        await db.flush()
+        await db.refresh(job)
+        (result,) = await _out(db, [job])
+        await uow.commit()
+        return result
+
+
+async def cancel_import(
+    import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
+) -> dict:
+    """Ask a queued or running import to stop; it removes what it wrote."""
+
+    async with uow_factory() as uow:
+        job = await _owned(db, workspace.workspace_id, import_id, for_update=True)
+        status = effective_status(job)
+        if job.job != "import" or status not in ("queued", "running"):
+            raise errors.import_not_running(status)
+        job.cancel_requested = True
+        await db.flush()
+        await db.refresh(job)
+        (result,) = await _out(db, [job])
+        await uow.commit()
+        return result
+
+
+async def undo_preview(import_id: UUID, workspace: OperationContext, db: AsyncSession) -> dict:
+    """What undoing the import would delete now."""
+
+    job = await _owned(db, workspace.workspace_id, import_id)
+    if effective_status(job) not in UNDOABLE:
+        raise errors.import_not_undoable(effective_status(job))
+    return await undo_counts(db, import_id)
+
+
+async def undo_import(
+    import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
+) -> dict:
+    """Queue the undo of a finished import for the background worker."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        jobs = await _imports(db, workspace_id, for_update=True)
+        job = next((job for job in jobs if job.id == import_id), None)
+        if job is None:
+            raise errors.import_not_found()
+        if any(is_active(other) for other in jobs):
+            raise errors.import_in_progress()
+        status = effective_status(job)
+        if status not in UNDOABLE:
+            raise errors.import_not_undoable(status)
+        job.result = {**(job.result or {}), "undo_from": status}
+        job.status = "undoing"
+        job.job = "undo"
+        job.updated_by_id = workspace.actor_id
+        job.available_at = utc_now()
+        job.lease_token = None
+        job.lease_expires_at = None
+        job.attempt_count = 0
+        job.last_error = None
+        await db.flush()
+        await db.refresh(job)
+        (result,) = await _out(db, [job])
+        await uow.commit()
+        return result
+
+
+async def delete_import(
+    import_id: UUID,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    archives: ImportArchives,
+) -> dict:
+    """Discard an upload that was never imported (ready, failed or
+    cancelled) with its file; finished imports stay in the history."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        job = await _owned(db, workspace_id, import_id, for_update=True)
+        status = effective_status(job)
+        if is_active(job):
+            raise errors.import_in_progress()
+        if status not in ("ready", "failed", "cancelled"):
+            raise errors.import_not_startable(status)
+        if status == "failed" and job.done > 0:
+            # Part of it was written: undo it rather than forget it.
+            raise errors.import_not_startable(status)
+        await db.delete(job)
+        await db.flush()
+        await uow.commit()
+    await anyio.to_thread.run_sync(archives.remove, workspace_id, import_id)
+    return {"ok": True}
+
+
+async def get_import(import_id: UUID, workspace: OperationContext, db: AsyncSession) -> dict:
+    job = await _owned(db, workspace.workspace_id, import_id)
+    (result,) = await _out(db, [job])
+    return result
+
+
+async def list_imports(workspace: OperationContext, db: AsyncSession) -> dict:
+    jobs = (await _imports(db, workspace.workspace_id))[:LIST_LIMIT]
+    return {"items": await _out(db, jobs)}
+
+
+__all__ = [
+    "admit_import",
+    "cancel_import",
+    "change_encoding",
+    "create_import",
+    "delete_import",
+    "get_import",
+    "list_imports",
+    "receive_upload",
+    "start_import",
+    "undo_import",
+    "undo_preview",
+]

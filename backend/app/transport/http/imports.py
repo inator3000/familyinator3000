@@ -1,0 +1,186 @@
+"""GEDCOM imports: the history, one import, its character set, start,
+cancel, undo and discard. The upload lives in ``import_uploads``."""
+
+from __future__ import annotations
+
+from uuid import UUID
+
+from fastapi import APIRouter, Depends
+from inator_backend_kit.context import OperationContext
+from inator_backend_kit.http_error_responses import application_error_responses
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application import errors
+from app.application.imports import commands, missing
+from app.contracts.imports import (
+    ImportDeletedOut,
+    ImportEncodingIn,
+    ImportListOut,
+    ImportOut,
+    MissingMediaListOut,
+    UndoCountsOut,
+)
+from app.infrastructure.import_archives import get_import_archives
+from app.ports.files import FileLimits
+from app.ports.imports import ImportArchives, ImportLimits
+from app.transport.dependencies import (
+    get_db,
+    get_family_context,
+    get_file_limits,
+    get_import_limits,
+    mutation_uow_factory,
+)
+from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+
+router = APIRouter(tags=["imports"])
+
+
+def _errors(*codes: str) -> dict:
+    return application_error_responses(APPLICATION_ERROR_CATALOG, *codes)
+
+
+@router.get("/missing-media", response_model=MissingMediaListOut)
+async def list_missing_media(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Media files imports pointed to that were not uploaded (the first 200)."""
+
+    return await missing.list_missing(workspace, db)
+
+
+@router.get("/imports", response_model=ImportListOut)
+async def list_imports(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """The import history, newest first: what each brought and who imported it."""
+
+    return await commands.list_imports(workspace, db)
+
+
+@router.get(
+    "/imports/{import_id}", response_model=ImportOut, responses=_errors(errors.IMPORT_NOT_FOUND)
+)
+async def get_import(
+    import_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """One import with its preview and its progress (poll it while it runs)."""
+
+    return await commands.get_import(import_id, workspace, db)
+
+
+@router.post(
+    "/imports/{import_id}/encoding",
+    response_model=ImportOut,
+    responses=_errors(
+        errors.IMPORT_NOT_FOUND, errors.IMPORT_NOT_STARTABLE, errors.IMPORT_UNREADABLE
+    ),
+)
+async def change_encoding(
+    import_id: UUID,
+    payload: ImportEncodingIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+    archives: ImportArchives = Depends(get_import_archives),
+    limits: ImportLimits = Depends(get_import_limits),
+    file_limits: FileLimits = Depends(get_file_limits),
+):
+    """Read a previewed file again in another character set."""
+
+    return await commands.change_encoding(
+        import_id,
+        payload.encoding.value if payload.encoding else None,
+        workspace,
+        db,
+        mutation_uow_factory(db),
+        archives,
+        limits,
+        file_limits,
+    )
+
+
+@router.post(
+    "/imports/{import_id}/start",
+    response_model=ImportOut,
+    responses=_errors(
+        errors.IMPORT_NOT_FOUND, errors.IMPORT_IN_PROGRESS, errors.IMPORT_NOT_STARTABLE
+    ),
+)
+async def start_import(
+    import_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Import the previewed file as new records, in the background."""
+
+    return await commands.start_import(import_id, workspace, db, mutation_uow_factory(db))
+
+
+@router.post(
+    "/imports/{import_id}/cancel",
+    response_model=ImportOut,
+    responses=_errors(errors.IMPORT_NOT_FOUND, errors.IMPORT_NOT_RUNNING),
+)
+async def cancel_import(
+    import_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Stop a running import; what it wrote so far is removed."""
+
+    return await commands.cancel_import(import_id, workspace, db, mutation_uow_factory(db))
+
+
+@router.get(
+    "/imports/{import_id}/undo",
+    response_model=UndoCountsOut,
+    responses=_errors(errors.IMPORT_NOT_FOUND, errors.IMPORT_NOT_UNDOABLE),
+)
+async def undo_preview(
+    import_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """What undoing the import would delete (for the confirmation)."""
+
+    return await commands.undo_preview(import_id, workspace, db)
+
+
+@router.post(
+    "/imports/{import_id}/undo",
+    response_model=ImportOut,
+    responses=_errors(
+        errors.IMPORT_NOT_FOUND, errors.IMPORT_IN_PROGRESS, errors.IMPORT_NOT_UNDOABLE
+    ),
+)
+async def undo_import(
+    import_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Delete everything the import created, in the background."""
+
+    return await commands.undo_import(import_id, workspace, db, mutation_uow_factory(db))
+
+
+@router.delete(
+    "/imports/{import_id}",
+    response_model=ImportDeletedOut,
+    responses=_errors(
+        errors.IMPORT_NOT_FOUND, errors.IMPORT_IN_PROGRESS, errors.IMPORT_NOT_STARTABLE
+    ),
+)
+async def delete_import(
+    import_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+    archives: ImportArchives = Depends(get_import_archives),
+):
+    """Discard an upload that was never imported, with its file."""
+
+    return await commands.delete_import(
+        import_id, workspace, db, mutation_uow_factory(db), archives
+    )

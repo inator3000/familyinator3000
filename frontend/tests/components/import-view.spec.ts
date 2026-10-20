@@ -1,0 +1,281 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import type { ImportRecord, User } from '../../src/api/contracts'
+import { useAuthStore } from '../../src/stores/auth'
+import ImportView from '../../src/views/import/ImportView.vue'
+import { path, requests } from '../support/sources'
+
+const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
+const READY = '019f0000-0000-7000-8000-0000000000i1'
+const DONE = '019f0000-0000-7000-8000-0000000000i2'
+
+function preview() {
+  return {
+    file: {
+      gedcom_name: 'kovalenko.ged',
+      is_zip: false,
+      gedcom_bytes: 2048,
+      gedcom_version: '5.5.1',
+      program: 'MyHeritage Family Tree Builder',
+      program_version: '8.0',
+      encoding: 'windows-1251',
+      encoding_label: 'Windows-1251 (Cyrillic)',
+      declared_charset: 'ANSI',
+      encoding_reason: 'detected',
+      lines: 120,
+    },
+    counts: {
+      people: 214,
+      families: 68,
+      events: 512,
+      sources: 143,
+      repositories: 2,
+      citations: 300,
+      notes: 40,
+      media_files: 96,
+      media_links: 120,
+      places: 30,
+    },
+    media: { present: 35, missing: 61, too_large: 0, missing_examples: ['C:\\FTB\\Photos\\a.jpg'] },
+    places: {
+      distinct: 18,
+      matched: 3,
+      new: 15,
+      places_to_create: 20,
+      matched_examples: [],
+      new_examples: [],
+    },
+    living: { count: 23, examples: [] },
+    duplicates: { count: 3, examples: ['Kateryna Marchenko (b. 1895) — already in the archive'] },
+    conflicts: { count: 7, examples: ['Mykola Kovalenko: birth'] },
+    custom_tags: [{ tag: '_UID', count: 214 }],
+    custom_tag_total: 214,
+    patronymics_split: 0,
+    warnings: [{ code: 'date_as_phrase', count: 4, examples: ['@I3@ BIRT: 1750/51'] }],
+    first_person: 'Mykola Kovalenko',
+    encodings: ['utf-8', 'windows-1251', 'windows-1252'],
+  }
+}
+
+function job(fields: Partial<ImportRecord> = {}): ImportRecord {
+  return {
+    id: READY,
+    status: 'ready',
+    file_name: 'kovalenko.ged',
+    size_bytes: 2048,
+    encoding: null,
+    preview: preview(),
+    result: {},
+    done: 0,
+    total: 500,
+    cancel_requested: false,
+    error: null,
+    created_at: '2026-10-20T02:00:00Z',
+    created_by: 'misaka',
+    finished_at: null,
+    undone_at: null,
+    undone_by: null,
+    ...fields,
+  } as ImportRecord
+}
+
+const finished = () =>
+  job({
+    id: DONE,
+    status: 'done',
+    result: { people: 214, families: 68, sources: 143, first_person_id: 'p1' },
+    done: 500,
+  })
+
+let list: ImportRecord[]
+let undoCounts: () => Promise<Response>
+
+const sent = (method: string, route: string) =>
+  requests(mocks.fetcher.mock.calls).filter(
+    (request) => request.method === method && path(request.url) === route,
+  )
+
+function buttons(label: RegExp): HTMLButtonElement[] {
+  return [...document.body.querySelectorAll('button')].filter((b) =>
+    label.test(b.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
+  )
+}
+
+function signInAs(role: 'owner' | 'editor' | 'viewer') {
+  useAuthStore().applyUser({
+    id: '019f0000-0000-7000-8000-00000000000a',
+    username: 'misaka',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role }],
+    default_workspace_id: WORKSPACE,
+  } as unknown as User)
+}
+
+describe('the import page', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    list = [job(), finished()]
+    undoCounts = async () =>
+      Response.json({
+        person: 214,
+        family: 68,
+        event: 512,
+        source: 143,
+        repository: 0,
+        place: 20,
+        media: 35,
+        missing_media: 61,
+      })
+    mocks.fetcher.mockReset()
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const route = path(input)
+      const method = init?.method ?? 'GET'
+      if (route === '/imports') return Response.json({ items: list })
+      if (route === '/missing-media') return Response.json({ items: [], total: 0 })
+      if (route === `/imports/${DONE}/undo` && method === 'GET') return undoCounts()
+      if (route === `/imports/${DONE}/undo`)
+        return Response.json({ ...finished(), status: 'undoing' })
+      if (route === `/imports/${READY}/start`) return Response.json(job({ status: 'queued' }))
+      if (route === `/imports/${READY}/cancel`)
+        return Response.json(job({ status: 'running', cancel_requested: true }))
+      if (route === `/imports/${READY}/encoding`)
+        return Response.json(job({ encoding: 'windows-1252' }))
+      if (route === `/imports/${READY}`) return Response.json(job({ status: 'running', done: 250 }))
+      return Response.json({}, { status: 404 })
+    })
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+    signInAs('owner')
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.useRealTimers()
+  })
+
+  async function visit() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/import', component: ImportView },
+        { path: '/tree', component: { template: '<p>tree</p>' } },
+      ],
+    })
+    await router.push('/import')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+
+  it('reviews a previewed file before anything is written', async () => {
+    await visit()
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('Parsed and ready to review')
+    expect(text).toContain('61 of 96 media files are missing')
+    expect(text).toContain('3 possible duplicates')
+    expect(text).toContain('7 date conflicts')
+    expect(text).toContain('4 dates kept as written')
+    expect(text).toContain('The file says ANSI, but its bytes are Windows-1251 (Cyrillic).')
+    expect(sent('POST', `/imports/${READY}/start`)).toHaveLength(0)
+  })
+
+  it('starts the import once however often it is clicked', async () => {
+    await visit()
+    const [button] = buttons(/^Import 214 people$/)
+    button!.click()
+    button!.click()
+    await flushPromises()
+    expect(sent('POST', `/imports/${READY}/start`)).toHaveLength(1)
+    expect(document.body.textContent).toContain('Importing')
+  })
+
+  it('reads the file again in the character set picked', async () => {
+    await visit()
+    const view = wrapper!.findComponent(ImportView)
+    const review = view.findComponent({ name: 'ImportReview' })
+    review.vm.$emit('encoding', 'windows-1252')
+    await flushPromises()
+    const [request] = sent('POST', `/imports/${READY}/encoding`)
+    expect(await request!.json()).toEqual({ encoding: 'windows-1252' })
+  })
+
+  it('shows the progress of a running import and asks it to stop', async () => {
+    list = [job({ status: 'running', done: 125 }), finished()]
+    await visit()
+    expect(document.body.textContent).toContain('25% · 125 of 500 records')
+    buttons(/^Cancel$/)[0]!.click()
+    await flushPromises()
+    expect(sent('POST', `/imports/${READY}/cancel`)).toHaveLength(1)
+    expect(document.body.textContent).toContain('Stopping and removing what was written')
+  })
+
+  it('names what an undo deletes and leaves out what it would not touch', async () => {
+    await visit()
+    const undo = buttons(/Undo this import/)
+    // Only the finished import offers it; the previewed one is not in the history.
+    expect(undo).toHaveLength(1)
+    undo[0]!.click()
+    await flushPromises()
+    const text = document.body.textContent ?? ''
+    expect(text).toContain(
+      'This deletes 214 people, 68 families, 512 events, 143 sources, 20 places',
+    )
+    expect(text).not.toContain('0 repositories')
+    buttons(/^Undo import$/)[0]!.click()
+    buttons(/^Undo import$/)[0]?.click()
+    await flushPromises()
+    expect(sent('POST', `/imports/${DONE}/undo`)).toHaveLength(1)
+  })
+
+  it('drops counts that arrive after the confirmation was closed', async () => {
+    let release: (value: Response) => void = () => {}
+    undoCounts = () => new Promise((resolve) => (release = resolve))
+    await visit()
+    buttons(/Undo this import/)[0]!.click()
+    await flushPromises()
+    buttons(/^Cancel$/)[0]!.click()
+    await flushPromises()
+    release(
+      Response.json({
+        person: 1,
+        family: 0,
+        event: 0,
+        source: 0,
+        repository: 0,
+        place: 0,
+        media: 0,
+        missing_media: 0,
+      }),
+    )
+    await flushPromises()
+    expect(document.body.textContent).not.toContain('This deletes 1 person')
+  })
+
+  it('gives a viewer no import or undo', async () => {
+    signInAs('viewer')
+    list = [finished()]
+    await visit()
+    expect(buttons(/Undo this import/)).toHaveLength(0)
+    expect(document.body.querySelector('input[type=file]')).toBeNull()
+    expect(document.body.textContent).toContain('Only owners and editors import')
+  })
+})

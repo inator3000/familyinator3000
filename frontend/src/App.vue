@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArchiveOutline,
+  CloudUploadOutline,
   GitNetworkOutline,
   ImagesOutline,
   LocationOutline,
@@ -18,7 +19,6 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
-// Import joins the menu with its page (PR8).
 const menuOptions = [
   menuItem('Home', '/', navIcons.home),
   menuItem('Tree', '/tree', GitNetworkOutline),
@@ -27,6 +27,7 @@ const menuOptions = [
   menuItem('Places', '/places', LocationOutline),
   menuItem('Photos', '/photos', ImagesOutline),
   menuItem('Sources', '/sources', ArchiveOutline),
+  menuItem('Import', '/import', CloudUploadOutline),
 ]
 // A person's page belongs to People; the tree owns the whole canvas.
 const menuValue = computed(() => {

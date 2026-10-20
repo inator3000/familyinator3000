@@ -66,6 +66,11 @@ export const router = createRouter({
       meta: { title: 'Tree', requiresAuth: true },
     },
     {
+      path: '/import',
+      component: () => import('./views/import/ImportView.vue'),
+      meta: { title: 'Import', requiresAuth: true },
+    },
+    {
       path: '/settings',
       component: () => import('./views/settings/SettingsView.vue'),
       meta: { title: 'Settings', requiresAuth: true },

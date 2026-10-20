@@ -55,6 +55,14 @@ PORTRAIT_TOO_SMALL = "portrait.too_small"
 REGION_NEEDS_IMAGE = "media_link.region_needs_image"
 REGION_NEEDS_PERSON = "media_link.region_needs_person"
 MEDIA_KIND_MISMATCH = "media.kind_mismatch"
+IMPORT_NOT_FOUND = "import.not_found"
+IMPORT_IN_PROGRESS = "import.in_progress"
+IMPORT_NOT_STARTABLE = "import.not_startable"
+IMPORT_NOT_UNDOABLE = "import.not_undoable"
+IMPORT_NOT_RUNNING = "import.not_running"
+IMPORT_TOO_LARGE = "import.too_large"
+IMPORT_UNREADABLE = "import.unreadable"
+MISSING_MEDIA_NOT_FOUND = "missing_media.not_found"
 
 NOT_FOUND_ERRORS = (
     PERSON_NOT_FOUND,
@@ -70,8 +78,14 @@ NOT_FOUND_ERRORS = (
     MEDIA_LINK_NOT_FOUND,
     MEDIA_FILE_NOT_FOUND,
     PORTRAIT_NOT_FOUND,
+    IMPORT_NOT_FOUND,
+    MISSING_MEDIA_NOT_FOUND,
 )
 CONFLICT_ERRORS = (
+    IMPORT_IN_PROGRESS,
+    IMPORT_NOT_STARTABLE,
+    IMPORT_NOT_UNDOABLE,
+    IMPORT_NOT_RUNNING,
     DUPLICATE_PAIR,
     FAMILY_FULL,
     SOURCE_CITED,
@@ -80,7 +94,7 @@ CONFLICT_ERRORS = (
     MEDIA_LINK_DUPLICATE,
 )
 # Answered 413: the request body is larger than allowed.
-TOO_LARGE_ERRORS = (FILE_TOO_LARGE, TOO_MANY_FILES)
+TOO_LARGE_ERRORS = (FILE_TOO_LARGE, TOO_MANY_FILES, IMPORT_TOO_LARGE)
 # Answered 415: not a multipart upload.
 MEDIA_TYPE_ERRORS = (NOT_MULTIPART,)
 # Answered 422 like a schema error: the request cannot be saved as sent.
@@ -111,6 +125,7 @@ INPUT_ERRORS = (
     REGION_NEEDS_IMAGE,
     REGION_NEEDS_PERSON,
     MEDIA_KIND_MISMATCH,
+    IMPORT_UNREADABLE,
 )
 
 
@@ -413,3 +428,48 @@ def portrait_too_small(min_side: int) -> InvalidInputError:
         "The crop is too small for a portrait",
         params={"path": "crop", "min_side": str(min_side)},
     )
+
+
+def import_not_found() -> NotFoundError:
+    return NotFoundError(IMPORT_NOT_FOUND, "Import not found")
+
+
+def import_in_progress() -> ConflictError:
+    return ConflictError(
+        IMPORT_IN_PROGRESS, "Another import or undo of this family archive is still running"
+    )
+
+
+def import_not_startable(status: str) -> ConflictError:
+    return ConflictError(
+        IMPORT_NOT_STARTABLE, "Only a previewed import can be started", params={"status": status}
+    )
+
+
+def import_not_undoable(status: str) -> ConflictError:
+    return ConflictError(
+        IMPORT_NOT_UNDOABLE, "Only a finished import can be undone", params={"status": status}
+    )
+
+
+def import_not_running(status: str) -> ConflictError:
+    return ConflictError(
+        IMPORT_NOT_RUNNING, "Only a running import can be cancelled", params={"status": status}
+    )
+
+
+def import_too_large(max_bytes: int) -> InvalidInputError:
+    return InvalidInputError(
+        IMPORT_TOO_LARGE, "The file is larger than allowed", params={"max_bytes": str(max_bytes)}
+    )
+
+
+def import_unreadable(reason: str, message: str, line: int | None = None) -> InvalidInputError:
+    params = {"reason": reason}
+    if line is not None:
+        params["line"] = str(line)
+    return InvalidInputError(IMPORT_UNREADABLE, message, params=params)
+
+
+def missing_media_not_found() -> NotFoundError:
+    return NotFoundError(MISSING_MEDIA_NOT_FOUND, "No missing media entry with this id")

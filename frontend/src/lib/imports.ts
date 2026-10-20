@@ -1,0 +1,167 @@
+import { transport } from '../api/client'
+import type { AttachResult, ImportPreview, ImportRecord, ImportStatus } from '../api/contracts'
+import { failureOf, send, type UploadFailure } from './media'
+
+export const GEDCOM_ACCEPT = '.ged,.gedcom,.zip,.gdz'
+
+const FAILURES: Record<string, string> = {
+  'import.in_progress': 'Another import or undo is still running',
+  'import.too_large': 'Larger than the archive takes for an import',
+  'import.not_startable': 'This upload can no longer be started',
+  'import.not_undoable': 'Only a finished import can be undone',
+  'file.too_large': 'Larger than the archive takes',
+  'file.unsupported_type': 'Not a photo, scan or document the archive takes',
+  'media.limit_reached': 'The archive holds as many photos as it may',
+  insufficient_storage: "The server's disk is full; nothing was stored",
+}
+
+/** What a failed upload says to the person who sent it. */
+export function importFailureMessage(failure: UploadFailure): string {
+  if (FAILURES[failure.code]) return FAILURES[failure.code]!
+  if (failure.code === 'import.unreadable') return failure.message || 'The file cannot be read'
+  if (failure.status === 413) return FAILURES['import.too_large']!
+  if (failure.status === 0) return 'Could not reach the server'
+  if (failure.status >= 500) return 'The server could not read it; try again'
+  return failure.message || 'Could not be uploaded'
+}
+
+async function post(
+  url: string,
+  body: FormData | Blob,
+  onProgress: (fraction: number) => void,
+  signal?: AbortSignal,
+  contentType?: string,
+): Promise<{ status: number; text: string }> {
+  let answer = await send(body, onProgress, signal, url, contentType)
+  if (answer.status === 401 && (await transport.refreshTokens())) {
+    answer = await send(body, onProgress, signal, url, contentType)
+  }
+  return answer
+}
+
+/** The file to `POST /api/imports/gedcom` as the raw body; resolves to its preview. */
+export async function uploadGedcom(
+  file: File,
+  onProgress: (fraction: number) => void = () => {},
+  signal?: AbortSignal,
+): Promise<ImportRecord> {
+  const url = `/api/imports/gedcom?name=${encodeURIComponent(file.name.slice(0, 255))}`
+  const answer = await post(url, file, onProgress, signal, 'application/octet-stream')
+  if (answer.status === 201) return JSON.parse(answer.text) as ImportRecord
+  throw failureOf(answer.status, answer.text)
+}
+
+/** A file an import was missing, or a ZIP holding several of them. */
+export async function attachMissing(
+  file: File,
+  onProgress: (fraction: number) => void = () => {},
+  signal?: AbortSignal,
+): Promise<AttachResult> {
+  const zip = /\.(zip|gdz)$/i.test(file.name)
+  let answer
+  if (zip) {
+    answer = await post('/api/missing-media/zip', file, onProgress, signal, 'application/zip')
+  } else {
+    const form = new FormData()
+    form.append('file', file, file.name)
+    answer = await post('/api/missing-media/files', form, onProgress, signal)
+  }
+  if (answer.status === 200) return JSON.parse(answer.text) as AttachResult
+  throw failureOf(answer.status, answer.text)
+}
+
+export const STATUS_LABELS: Record<ImportStatus, string> = {
+  ready: 'Ready to import',
+  queued: 'Waiting to start',
+  running: 'Importing',
+  done: 'Imported',
+  failed: 'Stopped',
+  cancelled: 'Cancelled',
+  undoing: 'Undoing',
+  undone: 'Undone',
+}
+
+export const STATUS_TONES: Record<
+  ImportStatus,
+  'neutral' | 'brand' | 'info' | 'success' | 'warning' | 'danger'
+> = {
+  ready: 'brand',
+  queued: 'info',
+  running: 'info',
+  done: 'success',
+  failed: 'danger',
+  cancelled: 'neutral',
+  undoing: 'warning',
+  undone: 'neutral',
+}
+
+export function isActive(job: Pick<ImportRecord, 'status'>): boolean {
+  return job.status === 'queued' || job.status === 'running' || job.status === 'undoing'
+}
+
+const WARNING_LABELS: Record<string, string> = {
+  date_as_phrase: 'dates kept as written (not a GEDCOM date)',
+  broken_pointer: 'links to records that are not in the file',
+  unknown_tag: 'standard tags kept as they are',
+  value_cut: 'texts cut to the archive’s length',
+  duplicate_xref: 'records with the same id (the first is used)',
+  one_sided_link: 'family links written on one side only (completed)',
+  families_merged: 'families with the same two partners (merged)',
+  link_cycle: 'child links that would make someone their own ancestor (left out)',
+  link_birth_parents: 'child links that would give a third birth parent (left out)',
+  link_child_is_partner: 'child links to a family the child is a partner in (left out)',
+  extra_partner: 'third partners of a family (left out)',
+  same_partner_twice: 'families with the same person twice',
+  too_many_names: 'people with more than 50 names (the rest left out)',
+  too_many_children: 'families with more than 100 children (the rest left out)',
+  too_many_citations: 'facts with more than 50 citations (the rest left out)',
+  media_without_file: 'media records without a file',
+  empty_citation: 'empty citations',
+  bad_coordinates: 'place coordinates that could not be read',
+  unreadable_lines: 'lines that are not GEDCOM (skipped)',
+  wrapped_lines: 'lines without a level, joined to the text above',
+  long_values_cut: 'very long texts cut',
+  unstorable_characters: 'NUL or broken characters removed',
+  undecodable_characters: 'characters that did not decode (shown as �)',
+  no_header: 'no HEAD record',
+}
+
+export function warningLabel(code: string): string {
+  return WARNING_LABELS[code] ?? code.replaceAll('_', ' ')
+}
+
+/** The review rows that matter less than the ones the screen shows on its own. */
+export function otherWarnings(preview: ImportPreview) {
+  const shown = new Set(['date_as_phrase', 'broken_pointer', 'unknown_tag'])
+  return preview.warnings.filter((warning) => !shown.has(warning.code))
+}
+
+export function warningCount(preview: ImportPreview, code: string): number {
+  return preview.warnings.find((warning) => warning.code === code)?.count ?? 0
+}
+
+export function warningExamples(preview: ImportPreview, code: string): string[] {
+  return preview.warnings.find((warning) => warning.code === code)?.examples ?? []
+}
+
+export const ENCODING_LABELS: Record<string, string> = {
+  'utf-8': 'UTF-8',
+  'utf-16-le': 'UTF-16 LE',
+  'utf-16-be': 'UTF-16 BE',
+  ansel: 'ANSEL',
+  ascii: 'ASCII',
+  'windows-1251': 'Windows-1251 (Cyrillic)',
+  'windows-1252': 'Windows-1252 (Western)',
+  'ibm-pc': 'IBM PC (437)',
+  macintosh: 'Mac Roman',
+}
+
+export function resultNumber(job: ImportRecord, key: string): number {
+  const value = (job.result as Record<string, unknown>)[key]
+  return typeof value === 'number' ? value : 0
+}
+
+export function firstPersonId(job: ImportRecord): string | null {
+  const value = (job.result as Record<string, unknown>).first_person_id
+  return typeof value === 'string' ? value : null
+}

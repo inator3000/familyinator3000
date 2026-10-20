@@ -1,0 +1,198 @@
+"""Request and response schemas of GEDCOM imports."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import StrEnum
+from uuid import UUID
+
+from inator_backend_kit import StrictRequestModel, StrictResponseModel
+from pydantic import Field
+
+from app.domain.gedcom.encoding import ENCODINGS
+
+Encoding = StrEnum("Encoding", {name.replace("-", "_").upper(): name for name in ENCODINGS})
+
+
+class ImportStatus(StrEnum):
+    # Uploaded and previewed: nothing is written until it is started.
+    READY = "ready"
+    QUEUED = "queued"
+    RUNNING = "running"
+    DONE = "done"
+    # Stopped before the end (``error`` says why); what it wrote can be undone.
+    FAILED = "failed"
+    # Stopped on request; what it had written is removed.
+    CANCELLED = "cancelled"
+    UNDOING = "undoing"
+    UNDONE = "undone"
+
+
+class ImportFileOut(StrictResponseModel):
+    # The .ged inside a ZIP, or the uploaded file itself.
+    gedcom_name: str
+    is_zip: bool
+    gedcom_bytes: int
+    gedcom_version: str | None
+    program: str | None
+    program_version: str | None
+    encoding: str
+    encoding_label: str
+    # HEAD.CHAR as the file declares it.
+    declared_charset: str | None
+    # bom, override, declared, detected or default.
+    encoding_reason: str
+    lines: int
+
+
+class ImportCountsOut(StrictResponseModel):
+    people: int
+    families: int
+    events: int
+    sources: int
+    repositories: int
+    citations: int
+    notes: int
+    media_files: int
+    media_links: int
+    places: int
+
+
+class ImportMediaOut(StrictResponseModel):
+    present: int
+    missing: int
+    too_large: int
+    missing_examples: list[str]
+
+
+class ImportPlacesOut(StrictResponseModel):
+    distinct: int
+    # Place names that match a place of the archive all the way up.
+    matched: int
+    new: int
+    places_to_create: int
+    matched_examples: list[str]
+    new_examples: list[str]
+
+
+class ExamplesOut(StrictResponseModel):
+    count: int
+    examples: list[str]
+
+
+class TagCountOut(StrictResponseModel):
+    tag: str
+    count: int
+
+
+class ImportWarningOut(StrictResponseModel):
+    code: str
+    count: int
+    examples: list[str]
+
+
+class ImportPreviewOut(StrictResponseModel):
+    """What the file holds, measured when it was uploaded (or read again
+    in another character set)."""
+
+    file: ImportFileOut
+    counts: ImportCountsOut
+    media: ImportMediaOut
+    places: ImportPlacesOut
+    living: ExamplesOut
+    duplicates: ExamplesOut
+    conflicts: ExamplesOut
+    # Lines kept as raw GEDCOM on their records (the export writes them back).
+    custom_tags: list[TagCountOut]
+    custom_tag_total: int
+    patronymics_split: int
+    warnings: list[ImportWarningOut]
+    first_person: str | None
+    encodings: list[str]
+
+
+class ImportOut(StrictResponseModel):
+    id: UUID
+    status: ImportStatus
+    file_name: str
+    size_bytes: int
+    # The character set chosen over the detected one.
+    encoding: str | None
+    preview: ImportPreviewOut | None
+    # What the run wrote: people, families, events, sources, repositories,
+    # citations, media, missing_media, places_created, portraits,
+    # first_person_id; ``undo`` once undone.
+    result: dict
+    done: int
+    total: int
+    cancel_requested: bool
+    error: str | None
+    created_at: datetime
+    created_by: str | None
+    finished_at: datetime | None
+    undone_at: datetime | None
+    undone_by: str | None
+
+
+class ImportListOut(StrictResponseModel):
+    items: list[ImportOut]
+
+
+class ImportEncodingIn(StrictRequestModel):
+    # None: detect it again.
+    encoding: Encoding | None = Field(default=None)
+
+
+class UndoCountsOut(StrictResponseModel):
+    """What undoing the import deletes, of what still exists."""
+
+    person: int
+    family: int
+    event: int
+    source: int
+    repository: int
+    place: int
+    media: int
+    missing_media: int
+
+
+class ImportDeletedOut(StrictResponseModel):
+    ok: bool
+
+
+class MissingMediaOut(StrictResponseModel):
+    id: UUID
+    import_id: UUID
+    path: str
+    title: str | None
+    reason: str
+    # How many people, events, sources and families it is shown with.
+    links: int
+
+
+class MissingMediaListOut(StrictResponseModel):
+    items: list[MissingMediaOut]
+    total: int
+
+
+class AttachOut(StrictResponseModel):
+    # Missing entries that became media with their links.
+    attached: int
+    # Files that matched no missing entry.
+    unmatched: list[str]
+    refused: list[str]
+
+
+__all__ = [
+    "AttachOut",
+    "Encoding",
+    "ImportDeletedOut",
+    "ImportEncodingIn",
+    "ImportListOut",
+    "ImportOut",
+    "ImportPreviewOut",
+    "ImportStatus",
+    "MissingMediaListOut",
+    "MissingMediaOut",
+    "UndoCountsOut",
+]

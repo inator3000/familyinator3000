@@ -6,6 +6,7 @@ import {
   AlertCircleOutline,
   CalendarOutline,
   ChevronForwardOutline,
+  CloudUploadOutline,
   GitNetworkOutline,
   HeartOutline,
   PeopleOutline,
@@ -186,6 +187,15 @@ function saved(person: PersonSummary) {
   <PageShell :padding-bottom="96">
     <DashboardHeader :username="auth.user?.username ?? ''">
       <template #actions>
+        <SoftButton
+          v-if="!empty && auth.canWrite"
+          to="/import"
+          :icon-only="isMobile"
+          aria-label="Import GEDCOM"
+        >
+          <template #icon><n-icon :component="CloudUploadOutline" /></template>
+          <template v-if="!isMobile">Import GEDCOM</template>
+        </SoftButton>
         <ResponsivePageAction
           v-if="!empty"
           label="Add person"
@@ -202,7 +212,10 @@ function saved(person: PersonSummary) {
         title="No people yet"
         description="Start with yourself or the oldest relative you know; the tree grows from there."
       >
-        <template #actions><ActionButton @click="adding = true">Add person</ActionButton></template>
+        <template #actions>
+          <ActionButton @click="adding = true">Add person</ActionButton>
+          <SoftButton to="/import">Import GEDCOM</SoftButton>
+        </template>
       </EmptyState>
     </PageCard>
 

@@ -21,6 +21,15 @@ FAMILY_FILE_MAX_BYTES = int(os.getenv("FAMILY_FILE_MAX_BYTES", str(25 * MiB)))
 FAMILY_MEDIA_MAX = int(os.getenv("FAMILY_MEDIA_MAX", "20000"))
 FAMILY_UPLOAD_FILES_MAX = int(os.getenv("FAMILY_UPLOAD_FILES_MAX", "10"))
 
+# GEDCOM imports: the upload (a .ged, or a ZIP with its media) waits under
+# FAMILY_FILES_DIR/.imports until its import ends. The GEDCOM text, the ZIP's
+# entries and the file's lines and records are bounded on their own.
+FAMILY_IMPORT_MAX_BYTES = int(os.getenv("FAMILY_IMPORT_MAX_BYTES", str(1024 * MiB)))
+FAMILY_IMPORT_GEDCOM_MAX_BYTES = int(os.getenv("FAMILY_IMPORT_GEDCOM_MAX_BYTES", str(64 * MiB)))
+FAMILY_IMPORT_MAX_ENTRIES = int(os.getenv("FAMILY_IMPORT_MAX_ENTRIES", "20000"))
+FAMILY_IMPORT_MAX_LINES = int(os.getenv("FAMILY_IMPORT_MAX_LINES", "2000000"))
+FAMILY_IMPORT_MAX_RECORDS = int(os.getenv("FAMILY_IMPORT_MAX_RECORDS", "200000"))
+
 
 # Familyinator's defaults for the kit's DB_POOL_SIZE, DB_MAX_OVERFLOW,
 # DB_STATEMENT_TIMEOUT_SECONDS and DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS

@@ -59,7 +59,7 @@ export function uploadFailureMessage(failure: UploadFailure): string {
   return failure.message || 'Could not be uploaded'
 }
 
-function failureOf(status: number, text: string): UploadFailure {
+export function failureOf(status: number, text: string): UploadFailure {
   let detail: { code?: string; message?: string } | undefined
   try {
     const body = JSON.parse(text) as { detail?: unknown }
@@ -72,16 +72,21 @@ function failureOf(status: number, text: string): UploadFailure {
   return { status, code: detail?.code ?? '', message: detail?.message ?? '' }
 }
 
-function send(
-  form: FormData,
+/**
+ * One POST with upload progress. The kit's transport is fetch, which reports
+ * none: an XMLHttpRequest with the same bearer token and workspace header.
+ */
+export function send(
+  form: FormData | Blob,
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
+  url = '/api/media',
+  contentType?: string,
 ): Promise<{ status: number; text: string }> {
-  // The kit's transport is fetch, which reports no upload progress: one
-  // XMLHttpRequest with the same bearer token and workspace header.
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest()
-    request.open('POST', '/api/media')
+    request.open('POST', url)
+    if (contentType) request.setRequestHeader('Content-Type', contentType)
     const token = transport.getAccessToken()
     if (token) request.setRequestHeader('Authorization', `Bearer ${token}`)
     const workspace = workspaceStore.getActiveWorkspaceId()

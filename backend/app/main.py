@@ -1,8 +1,10 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from inator_backend_kit import (
+    SupervisedWorkers,
     browser_session_config_from_env,
     create_auth_bundle,
     inator_spa_delivery,
@@ -15,10 +17,14 @@ from inator_backend_kit.dependency_error_responses import (
 from inator_backend_kit.http_errors import install_application_error_handler
 
 from app import config
+from app.application.imports import runner as import_runner
 from app.infrastructure.file_store import get_file_store
+from app.infrastructure.import_archives import get_import_archives
 from app.transport.dependencies import (
     _deps,
     get_db,
+    get_file_limits,
+    get_import_limits,
     get_jwt_workspace,
     provision_personal_workspace,
     workspace_me_extra,
@@ -26,7 +32,26 @@ from app.transport.dependencies import (
 from app.transport.http.router import router as api_router
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
 from db.models import ApiToken, BrowserSession, InviteCode, User
-from db.session import dispose_database
+from db.session import dispose_database, get_session
+
+# Seconds between two looks for a queued import while none waits.
+IMPORT_POLL_SECONDS = 2.0
+workers = SupervisedWorkers()
+
+
+async def import_worker() -> None:
+    """Run queued imports and undos one after another (one process, one worker)."""
+
+    while True:
+        ran = await import_runner.run_next(
+            get_session(),
+            get_import_archives(),
+            get_file_store(),
+            get_file_limits(),
+            get_import_limits(),
+        )
+        if not ran:
+            await asyncio.sleep(IMPORT_POLL_SECONDS)
 
 
 @asynccontextmanager
@@ -37,9 +62,11 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         get_file_store().ensure_root()
     except OSError:
         pass
+    await workers.start({"imports": import_worker})
     try:
         yield
     finally:
+        await workers.stop()
         await dispose_database()
 
 
@@ -86,5 +113,5 @@ setup_inator_app(
     cors_origins=config.CORS_ORIGINS,
     delivery=inator_spa_delivery(),
     # 503 while the file store's filesystem is below DISK_RESERVE_BYTES.
-    readiness_checks=(get_file_store().guard.readiness_check,),
+    readiness_checks=(get_file_store().guard.readiness_check, workers.readiness_check),
 )

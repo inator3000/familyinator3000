@@ -1,0 +1,201 @@
+"""GEDCOM place strings as the archive's places.
+
+``Sorochyntsi, Lubny, Poltava, Ukraine`` is a chain from the smallest place
+to the largest. It is matched from the top: a place without a parent named
+"Ukraine", then one named "Poltava" that lies in it, and so on; any of a
+place's names counts, case and accents as written. What does not match is
+created under the last match, and reused by the rest of the import. The
+event keeps the wording itself in ``place_text``.
+"""
+
+from __future__ import annotations
+
+import unicodedata
+from collections import defaultdict
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from inator_backend_kit import uuid7
+from sqlalchemy import insert, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.domain.gedcom.mapping import PlaceRef
+from db.models import Place, PlaceName, PlaceParent
+
+_FORM_TYPES = {
+    "country": "country",
+    "state": "region",
+    "province": "region",
+    "region": "region",
+    "oblast": "region",
+    "gubernia": "region",
+    "governorate": "region",
+    "county": "district",
+    "district": "district",
+    "uezd": "district",
+    "raion": "district",
+    "rayon": "district",
+    "volost": "district",
+    "parish": "parish",
+    "city": "settlement",
+    "town": "settlement",
+    "village": "settlement",
+    "settlement": "settlement",
+    "hamlet": "settlement",
+    "church": "building",
+    "building": "building",
+    "cemetery": "cemetery",
+}
+
+
+def key(text: str) -> str:
+    return unicodedata.normalize("NFC", text).strip().casefold()
+
+
+def place_type(form: list[str] | None, index: int, total: int) -> str:
+    """The type of the ``index``-th part (0 = the smallest) of a chain."""
+
+    if form and len(form) == total:
+        word = key(form[index])
+        for name, kind in _FORM_TYPES.items():
+            if name in word:
+                return kind
+    if index == 0:
+        return "settlement"
+    if index == total - 1 and total >= 3:
+        return "country"
+    return "region" if index == total - 2 else "district"
+
+
+@dataclass
+class Resolver:
+    workspace_id: UUID
+    actor_id: UUID | None
+    # name key → place ids, and place id → its parents.
+    names: dict[str, set[UUID]] = field(default_factory=lambda: defaultdict(set))
+    parents: dict[UUID, set[UUID]] = field(default_factory=lambda: defaultdict(set))
+    coordinates: set[UUID] = field(default_factory=set)
+    created: list[UUID] = field(default_factory=list)
+    matched: set[UUID] = field(default_factory=set)
+    _chains: dict[tuple[str, ...], UUID] = field(default_factory=dict)
+
+    @classmethod
+    async def load(cls, db: AsyncSession, workspace_id: UUID, actor_id: UUID | None) -> Resolver:
+        resolver = cls(workspace_id, actor_id)
+        for place_id, name in await db.execute(
+            select(PlaceName.place_id, PlaceName.name).where(PlaceName.workspace_id == workspace_id)
+        ):
+            resolver.names[key(name)].add(place_id)
+        for place_id, parent_id in await db.execute(
+            select(PlaceParent.place_id, PlaceParent.parent_id).where(
+                PlaceParent.workspace_id == workspace_id
+            )
+        ):
+            resolver.parents[place_id].add(parent_id)
+        for (place_id,) in await db.execute(
+            select(Place.id).where(Place.workspace_id == workspace_id, Place.latitude.is_not(None))
+        ):
+            resolver.coordinates.add(place_id)
+        return resolver
+
+    def find(self, name: str, parent: UUID | None) -> UUID | None:
+        candidates = sorted(self.names.get(key(name), ()), key=str)
+        if parent is None:
+            top = [place for place in candidates if not self.parents.get(place)]
+            return top[0] if top else None
+        inside = [place for place in candidates if parent in self.parents.get(place, ())]
+        return inside[0] if inside else None
+
+    async def resolve(self, db: AsyncSession, ref: PlaceRef | None) -> UUID | None:
+        if ref is None or not ref.parts:
+            return None
+        chain = tuple(key(part) for part in ref.parts)
+        known = self._chains.get(chain)
+        if known is not None:
+            return known
+        parent: UUID | None = None
+        total = len(ref.parts)
+        place_id: UUID | None = None
+        for index in range(total - 1, -1, -1):
+            part = ref.parts[index]
+            found = self.find(part, parent)
+            if found is None:
+                found = await self._create(db, part, parent, place_type(ref.form, index, total))
+            else:
+                self.matched.add(found)
+            parent = place_id = found
+        assert place_id is not None
+        if ref.latitude is not None and place_id not in self.coordinates:
+            await db.execute(
+                Place.__table__.update()
+                .where(Place.id == place_id)
+                .values(latitude=ref.latitude, longitude=ref.longitude)
+            )
+            self.coordinates.add(place_id)
+        self._chains[chain] = place_id
+        return place_id
+
+    async def _create(self, db: AsyncSession, name: str, parent: UUID | None, kind: str) -> UUID:
+        place_id = uuid7()
+        await db.execute(
+            insert(Place.__table__).values(
+                id=place_id,
+                workspace_id=self.workspace_id,
+                type=kind,
+                created_by_id=self.actor_id,
+                updated_by_id=self.actor_id,
+            )
+        )
+        await db.execute(
+            insert(PlaceName.__table__).values(
+                id=uuid7(), workspace_id=self.workspace_id, place_id=place_id, position=0, name=name
+            )
+        )
+        if parent is not None:
+            await db.execute(
+                insert(PlaceParent.__table__).values(
+                    id=uuid7(),
+                    workspace_id=self.workspace_id,
+                    place_id=place_id,
+                    parent_id=parent,
+                    position=0,
+                )
+            )
+            self.parents[place_id].add(parent)
+        self.names[key(name)].add(place_id)
+        self.created.append(place_id)
+        return place_id
+
+
+def preview_places(resolver: Resolver, refs: list[PlaceRef]) -> dict:
+    """How many distinct places the file names, how many of them match a
+    place of the archive and how many would be new (with examples)."""
+
+    seen: dict[tuple[str, ...], PlaceRef] = {}
+    for ref in refs:
+        if ref.parts:
+            seen.setdefault(tuple(key(part) for part in ref.parts), ref)
+    matched, new = [], []
+    new_parts: set[tuple[str, ...]] = set()
+    for chain, ref in seen.items():
+        parent: UUID | None = None
+        whole = True
+        for depth, part in enumerate(reversed(ref.parts)):
+            # Below a new place everything is new.
+            found = resolver.find(part, parent) if whole else None
+            if found is None:
+                whole = False
+                new_parts.add(chain[len(chain) - 1 - depth :])
+            parent = found
+        (matched if whole else new).append(ref.text)
+    return {
+        "distinct": len(seen),
+        "matched": len(matched),
+        "new": len(new),
+        "places_to_create": len(new_parts),
+        "matched_examples": matched[:5],
+        "new_examples": new[:5],
+    }
+
+
+__all__ = ["Resolver", "key", "place_type", "preview_places"]

@@ -138,6 +138,23 @@ and an archive holds at most `FAMILY_MEDIA_MAX` (20000) media (409). File
 reads need the API's credentials, stay inside the caller's workspace and are
 served with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
 
+### GEDCOM import
+
+`/import` takes a GEDCOM file (`.ged`, 5.5.1 or 7.0) or a ZIP holding one with
+its media (`.zip`, `.gdz`). The upload waits under `FAMILY_FILES_DIR/.imports`
+while it is reviewed and imported, and is removed when the import ends or is
+discarded. Its preview reads the whole file (nothing is written); the import
+runs in the app's background worker (one per archive at a time, resumable after
+a restart, cancel removes what it wrote), and "Undo this import" deletes what
+it created. Limits, all overridable: the upload `FAMILY_IMPORT_MAX_BYTES`
+(1 GiB; the proxy allows 2000 MB), the GEDCOM text in it
+`FAMILY_IMPORT_GEDCOM_MAX_BYTES` (64 MiB), `FAMILY_IMPORT_MAX_ENTRIES` (20 000
+ZIP entries), `FAMILY_IMPORT_MAX_LINES` (2 000 000) and
+`FAMILY_IMPORT_MAX_RECORDS` (200 000); a level deeper than 32 or a value
+longer than 1 MB is refused or cut, each media file keeps the upload limits
+above. A 5 000-person file (2.2 MB) imports in about 10 s at 160 MiB, a
+20 000-person one in 15 s at 330 MiB.
+
 The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`
 (plain bytes, 512 MiB by default): below it every upload answers 507
 `insufficient_storage` before a byte is written, and `/api/ready` answers

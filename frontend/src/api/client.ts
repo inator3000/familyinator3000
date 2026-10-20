@@ -19,6 +19,10 @@ import type {
   FamilyDeleted,
   FamilyPatch,
   HomePerson,
+  ImportDeleted,
+  ImportEncodingInput,
+  ImportList,
+  ImportRecord,
   LoginInput,
   MediaChanges,
   MediaDeleted,
@@ -27,6 +31,7 @@ import type {
   MediaListQuery,
   MediaPage,
   MediaRecord,
+  MissingMediaList,
   Person,
   PersonDeleted,
   PersonInput,
@@ -55,6 +60,7 @@ import type {
   SourceRecord,
   TimelinePage,
   TimelinePeople,
+  UndoCounts,
   TimelineQuery,
   Tree,
   TreeQuery,
@@ -206,4 +212,17 @@ export const api = {
     request<PortraitRecord>(`/people/${personId}/portrait`, { method: 'PUT', json: data }),
   deletePortrait: (personId: string) =>
     request<{ ok: boolean }>(`/people/${personId}/portrait`, { method: 'DELETE' }),
+  imports: (init: ApiRequestOptions = {}) => request<ImportList>('/imports', init),
+  importJob: (id: string, init: ApiRequestOptions = {}) =>
+    request<ImportRecord>(`/imports/${id}`, init),
+  /** Read a previewed file again in another character set (null: detect). */
+  importEncoding: (id: string, data: ImportEncodingInput) =>
+    request<ImportRecord>(`/imports/${id}/encoding`, { method: 'POST', json: data }),
+  startImport: (id: string) => request<ImportRecord>(`/imports/${id}/start`, { method: 'POST' }),
+  cancelImport: (id: string) => request<ImportRecord>(`/imports/${id}/cancel`, { method: 'POST' }),
+  undoCounts: (id: string, init: ApiRequestOptions = {}) =>
+    request<UndoCounts>(`/imports/${id}/undo`, init),
+  undoImport: (id: string) => request<ImportRecord>(`/imports/${id}/undo`, { method: 'POST' }),
+  discardImport: (id: string) => request<ImportDeleted>(`/imports/${id}`, { method: 'DELETE' }),
+  missingMedia: (init: ApiRequestOptions = {}) => request<MissingMediaList>('/missing-media', init),
 }
