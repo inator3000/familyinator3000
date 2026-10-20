@@ -4,6 +4,7 @@ import { NIcon } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import type { MediaKind } from '../api/contracts'
 import type { MediaTileItem, UploadTarget } from '../lib/media'
+import { useAuthStore } from '../stores/auth'
 import MediaTile from './MediaTile.vue'
 import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
@@ -23,12 +24,16 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ changed: [] }>()
 
+const auth = useAuthStore()
 const open = ref<number | null>(null)
 const uploading = ref(false)
 const ids = computed(() => props.media.map((item) => item.id))
 let uploaded = false
+// A file that lands while the drawer is open refreshes once it closes; one
+// that lands after (the queue goes on) refreshes at once.
 function onUploaded() {
-  uploaded = true
+  if (uploading.value) uploaded = true
+  else emit('changed')
 }
 
 function closed(value: boolean) {
@@ -48,7 +53,7 @@ function closed(value: boolean) {
       </div>
       <span class="fam-strip__title fam-ellipsis" :title="item.title">{{ item.title }}</span>
     </div>
-    <button type="button" class="fam-strip__add" @click="uploading = true">
+    <button v-if="auth.canWrite" type="button" class="fam-strip__add" @click="uploading = true">
       <n-icon :size="18"><AddOutline /></n-icon>
       <span>{{ addLabel }}</span>
     </button>

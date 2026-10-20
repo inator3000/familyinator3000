@@ -41,6 +41,8 @@ interface Row {
   key: number
   file: File
   kind: MediaKind
+  /** Fixed when the file is picked: a batch outlives a change of the page it started on. */
+  target: UploadTarget | undefined
   state: 'waiting' | 'sending' | 'done' | 'failed'
   progress: number
   message: string
@@ -76,6 +78,7 @@ watch(picked, (files) => {
       key: next++,
       file,
       kind: kind.value,
+      target: props.target ? { ...props.target } : undefined,
       state: 'waiting',
       progress: 0,
       message: '',
@@ -97,7 +100,7 @@ async function run() {
       try {
         const media = await uploadFile(
           row.file,
-          { kind: row.kind, target: props.target ?? undefined },
+          { kind: row.kind, target: row.target },
           (fraction) => (row.progress = fraction),
           controller.current.signal,
         )
@@ -238,7 +241,7 @@ function percent(row: Row) {
   background: var(--color-surface-2);
 }
 .fam-upload__row--failed {
-  border-color: color-mix(in srgb, var(--color-danger, #e5484d) 55%, var(--color-border));
+  border-color: color-mix(in srgb, var(--color-danger, #ff8fa1) 55%, var(--color-border));
 }
 .fam-upload__line {
   display: flex;
@@ -259,10 +262,10 @@ function percent(row: Row) {
   font-variant-numeric: tabular-nums;
 }
 .fam-upload__ok {
-  color: var(--color-success, #46a758);
+  color: var(--color-success, #5be7a9);
 }
 .fam-upload__bad {
-  color: var(--color-danger, #e5484d);
+  color: var(--color-danger, #ff8fa1);
 }
 .fam-upload__bar {
   height: 4px;
@@ -282,7 +285,7 @@ function percent(row: Row) {
   margin: 6px 0 0;
   font-size: 12.5px;
   line-height: 1.35;
-  color: var(--color-danger-text, #f3a4a4);
+  color: var(--color-danger, #ff8fa1);
 }
 .fam-upload__summary {
   margin-right: auto;

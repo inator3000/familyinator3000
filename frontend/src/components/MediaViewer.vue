@@ -20,6 +20,7 @@ import { api } from '../api/client'
 import type { MediaLink, MediaRecord } from '../api/contracts'
 import { deleteConsequences, KIND_LABELS, useAuthedImage, useOwnedObjectUrl } from '../lib/media'
 import { useIsMobile } from '../lib/viewport'
+import { useAuthStore } from '../stores/auth'
 import MediaEditDrawer from './MediaEditDrawer.vue'
 import MediaLinkDrawer from './MediaLinkDrawer.vue'
 import ZoomImage from './ZoomImage.vue'
@@ -43,6 +44,8 @@ const emit = defineEmits<{
 }>()
 
 const isMobile = useIsMobile()
+// A viewer of the workspace reads; owners and editors change.
+const auth = useAuthStore()
 const record = shallowRef<MediaRecord | null>(null)
 const loading = ref(false)
 const failure = ref('')
@@ -111,7 +114,8 @@ function step(delta: number) {
 function onKey(event: KeyboardEvent) {
   if (!show.value || editing.value || linking.value) return
   const target = event.target as HTMLElement | null
-  if (target?.closest('input, textarea, .fam-zoom__frame')) return
+  // A zoomed picture keeps the arrows for panning (it stops them there).
+  if (target?.closest('input, textarea')) return
   if (event.key === 'ArrowLeft') step(-1)
   if (event.key === 'ArrowRight') step(1)
 }
@@ -273,6 +277,7 @@ const canPortrait = computed(
               }}<template v-if="link.target.detail"> · {{ link.target.detail }}</template></span
             >
             <button
+              v-if="auth.canWrite"
               type="button"
               class="fam-viewer__chip-x"
               :aria-label="`Unlink ${link.target.label}`"
@@ -289,29 +294,31 @@ const canPortrait = computed(
     </div>
     <template #footer>
       <div class="fam-viewer__actions">
-        <SoftButton size="small" :disabled="!record || busy" @click="editing = true">
-          <template #icon><n-icon :component="CreateOutline" /></template>Edit
-        </SoftButton>
-        <SoftButton size="small" :disabled="!record || busy" @click="linking = true">
-          <template #icon><n-icon :component="LinkOutline" /></template>Link to…
-        </SoftButton>
-        <SoftButton
-          v-if="canPortrait"
-          size="small"
-          :disabled="busy"
-          @click="emit('portrait', record!)"
-        >
-          <template #icon><n-icon :component="PersonCircleOutline" /></template>
-          {{ isPortrait ? 'Change portrait' : 'Set as portrait' }}
-        </SoftButton>
-        <SoftButton
-          v-if="isPortrait"
-          size="small"
-          variant="quiet"
-          :disabled="busy"
-          @click="removePortrait"
-          >Remove portrait</SoftButton
-        >
+        <template v-if="auth.canWrite">
+          <SoftButton size="small" :disabled="!record || busy" @click="editing = true">
+            <template #icon><n-icon :component="CreateOutline" /></template>Edit
+          </SoftButton>
+          <SoftButton size="small" :disabled="!record || busy" @click="linking = true">
+            <template #icon><n-icon :component="LinkOutline" /></template>Link to…
+          </SoftButton>
+          <SoftButton
+            v-if="canPortrait"
+            size="small"
+            :disabled="busy"
+            @click="emit('portrait', record!)"
+          >
+            <template #icon><n-icon :component="PersonCircleOutline" /></template>
+            {{ isPortrait ? 'Change portrait' : 'Set as portrait' }}
+          </SoftButton>
+          <SoftButton
+            v-if="isPortrait"
+            size="small"
+            variant="quiet"
+            :disabled="busy"
+            @click="removePortrait"
+            >Remove portrait</SoftButton
+          >
+        </template>
         <SoftButton
           v-if="image && !isMobile"
           size="small"
@@ -322,7 +329,14 @@ const canPortrait = computed(
           <template #icon><n-icon :component="DownloadOutline" /></template>Download
         </SoftButton>
         <span class="fam-viewer__spacer" />
-        <SoftButton size="small" tone="danger" :loading="busy" :disabled="!record" @click="remove">
+        <SoftButton
+          v-if="auth.canWrite"
+          size="small"
+          tone="danger"
+          :loading="busy"
+          :disabled="!record"
+          @click="remove"
+        >
           <template #icon><n-icon :component="TrashOutline" /></template>
           {{ confirmDelete ? 'Delete for good' : 'Delete' }}
         </SoftButton>
@@ -400,7 +414,7 @@ const canPortrait = computed(
   white-space: pre-line;
 }
 .fam-viewer__confirm {
-  color: var(--color-danger-text, #f3a4a4);
+  color: var(--color-danger, #ff8fa1);
 }
 .fam-viewer__links {
   display: flex;

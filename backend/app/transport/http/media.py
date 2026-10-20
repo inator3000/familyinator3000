@@ -331,6 +331,7 @@ async def portrait_file(
         errors.PORTRAIT_NOT_LINKED,
         errors.PORTRAIT_NOT_IMAGE,
         errors.PORTRAIT_NOT_SQUARE,
+        errors.PORTRAIT_TOO_SMALL,
         errors.FILE_UNSUPPORTED,
         INSUFFICIENT_STORAGE,
     ),

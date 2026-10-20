@@ -51,6 +51,7 @@ NOT_MULTIPART = "file.not_multipart"
 PORTRAIT_NOT_LINKED = "portrait.not_linked"
 PORTRAIT_NOT_IMAGE = "portrait.not_an_image"
 PORTRAIT_NOT_SQUARE = "portrait.not_square"
+PORTRAIT_TOO_SMALL = "portrait.too_small"
 REGION_NEEDS_IMAGE = "media_link.region_needs_image"
 REGION_NEEDS_PERSON = "media_link.region_needs_person"
 MEDIA_KIND_MISMATCH = "media.kind_mismatch"
@@ -106,6 +107,7 @@ INPUT_ERRORS = (
     PORTRAIT_NOT_LINKED,
     PORTRAIT_NOT_IMAGE,
     PORTRAIT_NOT_SQUARE,
+    PORTRAIT_TOO_SMALL,
     REGION_NEEDS_IMAGE,
     REGION_NEEDS_PERSON,
     MEDIA_KIND_MISMATCH,
@@ -402,4 +404,12 @@ def unsupported_kind() -> InvalidInputError:
         MEDIA_KIND_MISMATCH,
         "This file cannot be of that kind (a text document is neither a photo nor a scan)",
         params={"path": "kind"},
+    )
+
+
+def portrait_too_small(min_side: int) -> InvalidInputError:
+    return InvalidInputError(
+        PORTRAIT_TOO_SMALL,
+        "The crop is too small for a portrait",
+        params={"path": "crop", "min_side": str(min_side)},
     )

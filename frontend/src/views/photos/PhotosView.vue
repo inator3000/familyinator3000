@@ -27,8 +27,10 @@ import MediaViewer from '../../components/MediaViewer.vue'
 import UploadDrawer from '../../components/UploadDrawer.vue'
 import { count } from '../../lib/people'
 import { decadeRange, KIND_LABELS, mediaCaption } from '../../lib/media'
+import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
+const auth = useAuthStore()
 const router = useRouter()
 
 const KINDS: readonly string[] = ['photo', 'scan', 'document']
@@ -252,7 +254,7 @@ function resetFilters() {
 
 const subtitle = computed(() => {
   if (total.value === null || total.value === undefined) return ''
-  const shown = total.value - removed.value.size
+  const shown = total.value - deletedSinceTotal.value
   return filtered.value
     ? count(shown, 'match', 'matches')
     : count(shown, 'photo or scan', 'photos and scans')
@@ -261,12 +263,22 @@ const subtitle = computed(() => {
 function changed(record: MediaRecord) {
   edits.value = new Map(edits.value).set(record.id, record)
 }
+// Deletes since the server last said how many there are: every page carries
+// the total, so a page that arrives after a delete already counts it.
+const deletedSinceTotal = ref(0)
+watch(pager.total, () => {
+  deletedSinceTotal.value = 0
+})
 function deleted(id: string) {
   removed.value = new Set(removed.value).add(id)
+  deletedSinceTotal.value += 1
 }
 let uploadedAny = false
+// A file that lands while the drawer is open refreshes once it closes; one
+// that lands after (the queue goes on) refreshes at once.
 function onUploaded() {
-  uploadedAny = true
+  if (uploading.value) uploadedAny = true
+  else void refresh()
 }
 function uploadClosed(value: boolean) {
   uploading.value = value
@@ -290,7 +302,7 @@ onMounted(() => {
       <template #mobile-actions>
         <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort photos" />
       </template>
-      <template #actions>
+      <template v-if="auth.canWrite" #actions>
         <ResponsivePageAction label="Upload" :floating-hidden="uploading" @click="uploading = true">
           <template #icon
             ><n-icon><CloudUploadOutline /></n-icon></template
@@ -363,7 +375,7 @@ onMounted(() => {
           title="No photos yet"
           description="Wedding photos, portraits, metric book pages, certificates: upload them and link them to the people they show."
         >
-          <template #actions
+          <template v-if="auth.canWrite" #actions
             ><ActionButton @click="uploading = true">Upload</ActionButton></template
           >
         </EmptyState>

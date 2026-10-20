@@ -13,7 +13,9 @@ const mocks = vi.hoisted(() => {
 })
 
 import { FileDropzone, SelectChip } from '@inator/ui-kit'
-import { setTokensFromResponse } from '../../src/api/client'
+import { setTokensFromResponse, type User } from '../../src/api/client'
+import { useAuthStore } from '../../src/stores/auth'
+import MediaStrip from '../../src/components/MediaStrip.vue'
 import MediaViewer from '../../src/components/MediaViewer.vue'
 import Portrait from '../../src/components/Portrait.vue'
 import UploadDrawer from '../../src/components/UploadDrawer.vue'
@@ -100,7 +102,22 @@ beforeEach(() => {
   })
   setActivePinia(createPinia())
   setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  signInAs('owner')
 })
+
+const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
+function signInAs(role: 'owner' | 'editor' | 'viewer') {
+  useAuthStore().applyUser({
+    id: '019f0000-0000-7000-8000-00000000000a',
+    username: 'misaka',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role }],
+    default_workspace_id: WORKSPACE,
+  } as unknown as User)
+}
 
 let wrapper: ReturnType<typeof mount> | null = null
 afterEach(() => {
@@ -272,5 +289,150 @@ describe('the crop editor', () => {
     expect(Number.parseFloat(box.style.left)).toBeCloseTo(35, 6)
     expect(Number.parseFloat(box.style.top)).toBeCloseTo(27.5, 6)
     expect(Number.parseFloat(box.style.width)).toBeCloseTo(12.5, 6)
+  })
+})
+
+
+describe('after the review', () => {
+  const original = globalThis.XMLHttpRequest
+  afterEach(() => {
+    globalThis.XMLHttpRequest = original
+  })
+
+  // An XMLHttpRequest that answers only when the test says so.
+  function heldXhr() {
+    const sent: { form: FormData; finish: () => void }[] = []
+    class FakeXhr {
+      upload = { onprogress: null }
+      onload: (() => void) | null = null
+      onerror = null
+      onabort = null
+      status = 0
+      responseText = ''
+      open() {}
+      setRequestHeader() {}
+      send(form: FormData) {
+        sent.push({
+          form,
+          finish: () => {
+            this.status = 201
+            this.responseText = JSON.stringify({ items: [mediaRecord()] })
+            this.onload?.()
+          },
+        })
+      }
+    }
+    globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest
+    return sent
+  }
+
+  it('links every picked file to the target it was picked for, whatever the page moves to', async () => {
+    const sent = heldXhr()
+    wrapper = mount(UploadDrawer, {
+      props: { show: true, target: { person_id: 'A' } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    wrapper.findComponent(FileDropzone).vm.$emit('update:modelValue', [
+      new File(['1'], 'a1.jpg'),
+      new File(['2'], 'a2.jpg'),
+      new File(['3'], 'a3.jpg'),
+    ])
+    await flushPromises()
+    await wrapper.setProps({ target: { person_id: 'B' } })
+    for (let index = 0; index < 3; index += 1) {
+      sent[index]!.finish()
+      await flushPromises()
+    }
+    expect(sent.map((item) => item.form.get('person_id'))).toEqual(['A', 'A', 'A'])
+  })
+
+  it('refreshes its owner for a file that lands after the drawer closed', async () => {
+    const sent = heldXhr()
+    wrapper = mount(MediaStrip, {
+      props: { media: [], target: { source_id: 'S1' }, of: 'S1' },
+      attachTo: document.body,
+    })
+    buttons('Add scans')[0]!.click()
+    await flushPromises()
+    wrapper.findComponent(FileDropzone).vm.$emit('update:modelValue', [new File(['1'], 'p.jpg')])
+    await flushPromises()
+    wrapper.findComponent(UploadDrawer).vm.$emit('update:show', false)
+    await flushPromises()
+    expect(wrapper.emitted('changed')).toBeUndefined()
+    sent[0]!.finish()
+    await flushPromises()
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+  })
+
+  it('counts a delete once when the next page brings the new total', async () => {
+    const other = (id: string, title: string) => mediaRecord({ id, title })
+    answers['GET /media'] = (request) =>
+      new URL(request.url).searchParams.get('cursor')
+        ? { items: [other('M3', 'Third')], total: 2, has_more: false, next_cursor: null }
+        : {
+            items: [mediaRecord(), other('M2', 'Second')],
+            total: 3,
+            has_more: true,
+            next_cursor: 'next',
+          }
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/photos', component: PhotosView }],
+    })
+    await router.push('/photos')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    expect(document.body.textContent).toContain('3 photos and scans')
+    document.body
+      .querySelector<HTMLButtonElement>('button[aria-label="Open Wedding, Lubny, 1947"]')!
+      .click()
+    await flushPromises()
+    buttons('Delete').at(-1)!.click()
+    await flushPromises()
+    buttons('Delete for good').at(-1)!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('2 photos and scans')
+    buttons('Load more')[0]!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('2 photos and scans')
+  })
+
+  it('offers a viewer of the workspace no upload, edit or delete', async () => {
+    signInAs('viewer')
+    wrapper = mount(MediaViewer, {
+      props: { ids: [WEDDING], index: 0, portraitFor: { id: MYKOLA, name: 'Mykola' } },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+    for (const label of ['Edit', 'Link to…', 'Delete', 'Change portrait', 'Remove portrait']) {
+      expect(buttons(label)).toHaveLength(0)
+    }
+    expect(document.body.querySelector('[aria-label^="Unlink"]')).toBeNull()
+    wrapper.unmount()
+    const strip = mount(MediaStrip, {
+      props: { media: [], target: { source_id: 'S1' }, of: 'S1' },
+      attachTo: document.body,
+    })
+    expect(buttons('Add scans')).toHaveLength(0)
+    strip.unmount()
+    wrapper = null
+  })
+
+  it('steps with the arrow keys while the picture has focus at its fitted size', async () => {
+    wrapper = mount(MediaViewer, {
+      props: { ids: [WEDDING, 'M2'], index: 0 },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+    const frame = document.body.querySelector<HTMLElement>('.fam-zoom__frame')!
+    frame.focus()
+    frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    expect(wrapper.emitted('update:index')).toEqual([[1]])
   })
 })

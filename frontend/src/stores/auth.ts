@@ -1,4 +1,5 @@
 import { defineStore } from 'pinia'
+import { computed } from 'vue'
 import type { EntityId } from '@inator/ui-kit'
 import { createAuthStoreController } from '@inator/ui-kit/api'
 import {
@@ -58,8 +59,16 @@ export const useAuthStore = defineStore('auth', () => {
     })
   }
 
+  // Owners and editors write; a viewer reads (the server's get_family_context).
+  const canWrite = computed(() => {
+    const id = auth.activeWorkspaceId.value ?? auth.user.value?.default_workspace_id
+    const role = auth.user.value?.workspaces.find((workspace) => workspace.id === id)?.role
+    return role === 'owner' || role === 'editor'
+  })
+
   return {
     user: auth.user,
+    canWrite,
     activeWorkspaceId: auth.activeWorkspaceId,
     ready: auth.ready,
     sessionError: auth.sessionError,

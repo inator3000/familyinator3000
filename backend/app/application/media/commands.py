@@ -51,6 +51,10 @@ from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import Media, MediaLink, Portrait, utc_now
 
+# The smallest crop a portrait is cut from, in pixels of the photo (the crop
+# editor's own minimum is 24).
+PORTRAIT_MIN_SIDE = 16
+
 
 @dataclass(frozen=True)
 class Upload:
@@ -317,13 +321,15 @@ async def delete_link(
 
 
 def _check_square(media: Media, payload: PortraitIn) -> None:
-    """The crop is a square in pixels (to a pixel or 1 %), inside the image."""
+    """The crop is a square in pixels (to a pixel or 1 %) of at least 16 px."""
 
     assert media.width is not None and media.height is not None
     crop = payload.crop
     across, down = crop.w * media.width, crop.h * media.height
     if not math.isclose(across, down, rel_tol=0.01, abs_tol=2.0):
         raise errors.portrait_not_square()
+    if min(across, down) < PORTRAIT_MIN_SIDE:
+        raise errors.portrait_too_small(PORTRAIT_MIN_SIDE)
 
 
 async def set_portrait(

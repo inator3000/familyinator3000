@@ -942,3 +942,103 @@ async def test_a_small_face_in_a_big_camera_jpeg_still_makes_a_portrait(
     square = decoded(body).convert("RGB")
     assert square.size == (256, 256)
     assert _close(square.getpixel((128, 128)), (255, 0, 0))
+
+
+async def test_a_crop_of_a_few_pixels_is_refused_as_too_small(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    person = await alice.person(name("Mykola"))
+    photo = await _photo(alice, two_halves((2400, 1600)), "w.png", person_id=person["id"])
+    status, code, params = await alice.refused(
+        "PUT",
+        f"/api/people/{person['id']}/portrait",
+        {"media_id": photo["id"], "crop": {"x": 0.5, "y": 0.5, "w": 0.0002, "h": 0.0003}},
+    )
+    assert (status, code, params["min_side"]) == (422, "portrait.too_small", "16")
+
+
+async def test_the_media_limit_is_checked_again_under_the_lock(
+    api_database, file_store, file_limits, monkeypatch
+) -> None:
+    """An upload admitted while there was room (another upload filled it
+    meanwhile) is refused when it commits, and leaves no file."""
+
+    from app.application.media import commands
+
+    alice = await member(api_database, "alice")
+    file_limits["media_max"] = 1
+    await _photo(alice)
+
+    async def admitted_meanwhile(*_args, **_kwargs):
+        return None  # the room this upload saw before the other one committed
+
+    monkeypatch.setattr(commands, "admit_upload", admitted_meanwhile)
+    status, body = await upload(alice, image_bytes("blue"), "late.png")
+    assert status == 409, body
+    assert body["detail"]["code"] == "media.limit_reached"
+    assert len(_all_files(file_store)) == 3  # the first photo's three variants only
+
+
+async def test_a_portrait_unlinked_while_its_square_renders_is_refused(
+    api_database, file_store, monkeypatch
+) -> None:
+    from app.application.media import commands
+
+    alice = await member(api_database, "alice")
+    person = await alice.person(name("Mykola"))
+    photo = await _photo(alice, two_halves(), "w.png", person_id=person["id"])
+    link = photo["links"][0]["id"]
+    real_close = commands.close_clean_read_transaction
+
+    async def unlinked_meanwhile(db):
+        await real_close(db)
+        await alice.ok("DELETE", f"/api/media/{photo['id']}/links/{link}")
+
+    monkeypatch.setattr(commands, "close_clean_read_transaction", unlinked_meanwhile)
+    status, code, _ = await alice.refused(
+        "PUT",
+        f"/api/people/{person['id']}/portrait",
+        {"media_id": photo["id"], "crop": {"x": 0, "y": 0, "w": 0.3, "h": 0.4}},
+    )
+    assert (status, code) == (422, "portrait.not_linked")
+    assert [path.suffix for path in _all_files(file_store)] == [".orig", ".preview", ".thumb"]
+    assert (await alice.ok("GET", f"/api/people/{person['id']}"))["portrait_url"] is None
+
+
+async def test_an_upload_racing_a_person_delete_leaves_no_file(
+    api_database_url, api_database, file_store, monkeypatch
+) -> None:
+    """The upload commits under the archive lock a person delete holds: an
+    upload linked to the person that started before the delete committed
+    answers 404 and removes what it wrote. PostgreSQL only (SQLite renders no
+    row lock)."""
+
+    import asyncio
+
+    from app.application.people import commands as people_commands
+
+    if not api_database_url.startswith("postgresql"):
+        pytest.skip("the archive lock is a PostgreSQL row lock")
+    alice = await member(api_database, "alice")
+    olha = await alice.person(name("Olha"))
+    reading = asyncio.Event()
+    real_portrait_ids = people_commands.media_reads.portrait_ids
+
+    async def slow_portrait_ids(*args, **kwargs):
+        found = await real_portrait_ids(*args, **kwargs)
+        reading.set()
+        await asyncio.sleep(0.5)  # the delete holds the lock a while longer
+        return found
+
+    monkeypatch.setattr(people_commands.media_reads, "portrait_ids", slow_portrait_ids)
+
+    async def upload_once_the_delete_holds_the_lock():
+        await reading.wait()
+        return await upload(alice, image_bytes(), "late.png", person_id=olha["id"])
+
+    deleted, (status, body) = await asyncio.gather(
+        alice.ok("DELETE", f"/api/people/{olha['id']}"),
+        upload_once_the_delete_holds_the_lock(),
+    )
+    assert deleted == {"ok": True}
+    assert status == 404, body
+    assert _all_files(file_store) == []

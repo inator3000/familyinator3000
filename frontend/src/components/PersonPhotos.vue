@@ -6,6 +6,7 @@ import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
 import { PageCard, SectionHeader, SoftButton } from '@inator/ui-kit'
 import type { Box, MediaRecord, MediaRef, PortraitRecord } from '../api/contracts'
 import { mediaCaption } from '../lib/media'
+import { useAuthStore } from '../stores/auth'
 import CropEditor from './CropEditor.vue'
 import MediaTile from './MediaTile.vue'
 import MediaViewer from './MediaViewer.vue'
@@ -24,6 +25,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
+const auth = useAuthStore()
 const STRIP = 4
 const media = computed(() => props.person.media)
 const cover = computed(() => media.value[0] ?? null)
@@ -51,8 +53,11 @@ function portraitSaved(_portrait: PortraitRecord) {
   emit('changed')
 }
 
+// A file that lands while the drawer is open refreshes once it closes; one
+// that lands after (the queue goes on) refreshes at once.
 function onUploaded() {
-  uploaded = true
+  if (uploading.value) uploaded = true
+  else emit('changed')
 }
 
 function uploadClosed(value: boolean) {
@@ -72,7 +77,7 @@ function uploadClosed(value: boolean) {
       :hint="media.length ? String(media.length) : ''"
       size="sm"
     >
-      <template #actions>
+      <template v-if="auth.canWrite" #actions>
         <SoftButton size="tiny" @click="uploading = true">
           <template #icon><n-icon :component="AddOutline" /></template>Add
         </SoftButton>
@@ -105,6 +110,7 @@ function uploadClosed(value: boolean) {
         >All {{ media.length }} in Photos</RouterLink
       >
     </div>
+    <p v-else-if="!auth.canWrite" class="fam-photos__none">No photos yet</p>
     <button v-else type="button" class="fam-photos__none" @click="uploading = true">
       <n-icon :size="18"><ImagesOutline /></n-icon>
       <span>No photos yet · <span class="fam-photos__add">Add</span></span>
