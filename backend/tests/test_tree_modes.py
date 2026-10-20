@@ -311,3 +311,36 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
     assert await alice.ok("GET", "/api/me/tree-settings") == {"mode": "all", "newer_on_top": False}
     # ... and his own archive is untouched by it.
     assert (await bob_in(bob_space, "GET"))["mode"] == "direct"
+
+
+async def test_the_family_card_window_keeps_siblings_own_families_outside(api_database):
+    """The person page's and Home's diagram: the person's families and the parents with
+    every family of each parent; a sibling's spouse and children stay outside, so the
+    sibling's "+N" counts them."""
+
+    alice = await member(api_database, "alice")
+    family = await wider_kovalenko(alice)
+    card = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=1, down=1, mode="family")
+    assert card["mode"] == "family"
+    assert keys(family, card) == {
+        "mykola", "hanna", "vira", "petro_m", "olha", "ivan_m",
+        "petro_h", "kateryna", "stepan", "lidiia",
+    }  # fmt: skip
+    hidden = {item["person_id"]: item["hidden"] for item in card["more_down"]}
+    assert hidden[family["lidiia"]] == 1  # Roman, with his father Ihor outside the card
+    assert hidden[family["petro_m"]] == 3  # Iryna, Andrii, Oksana
+    assert family["olha"] not in hidden  # her husband Serhii is outside, no children
+    up = {item["person_id"]: item["hidden"] for item in card["more_up"]}
+    assert up[family["petro_h"]] == 2 and up[family["hanna"]] == 2
+
+    # Petro's card: both his families, his parents' family with his brothers and sister.
+    petro = await alice.ok("GET", "/api/tree", focus=family["petro_m"], up=1, down=1, mode="family")
+    assert keys(family, petro) == {
+        "petro_m", "liudmyla", "natalia", "iryna", "andrii", "oksana",
+        "mykola", "hanna", "vira", "olha", "ivan_m",
+    }  # fmt: skip
+    # The family card is not a tree setting.
+    status, _code, _params = await alice.refused(
+        "PATCH", "/api/me/tree-settings", {"mode": "family"}
+    )
+    assert status == 422

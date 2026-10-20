@@ -1,8 +1,9 @@
 import type { TreeInput } from './treeLayout'
 
-/** The `/api/tree` window the family card is cut from: one generation each way with every
- * relative, whatever the member's tree view shows. */
-export const FAMILY_SCOPE_WINDOW = { up: 1, down: 1, mode: 'all' } as const
+/** The `/api/tree` window the family card is cut from, whatever the member's tree view shows:
+ * the person's families and the parents with every family of each parent. Siblings' own
+ * families stay outside it, so a sibling's "+N" counts their children. */
+export const FAMILY_SCOPE_WINDOW = { up: 1, down: 1, mode: 'family' } as const
 
 /**
  * The family card's window: the person, their partners and children, their parents

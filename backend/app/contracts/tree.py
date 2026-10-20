@@ -22,12 +22,24 @@ class TreeMode(StrEnum):
     ALL = "all"
 
 
+class TreeScope(StrEnum):
+    """What `GET /api/tree` cuts: one of the tree modes, or the family card."""
+
+    DIRECT = "direct"
+    DIRECT_SIBLINGS = "direct_siblings"
+    BLOOD = "blood"
+    ALL = "all"
+    FAMILY = "family"
+
+
 TREE_MODE_DESCRIPTION = (
     "direct: the focus with partners, ancestors and descendants (co-parents only so every"
     " child hangs from its couple); direct_siblings: plus the brothers and sisters (full and"
     " half) of the focus and of each ancestor; blood: plus everyone descending from an"
     " ancestor in the window, with co-parents; all: everyone linked to the focus through any"
-    " family inside the window (in-laws, step relatives), at most 600 people"
+    " family inside the window (in-laws, step relatives), at most 600 people; family (not a"
+    " tree setting): a person's family card, their families and their parents with every"
+    " family of each parent, siblings' own families left out"
 )
 
 
@@ -73,7 +85,7 @@ class TreeOut(StrictResponseModel):
     focus_id: UUID | None = Field(description="Null when the archive has nobody yet")
     up: int
     down: int
-    mode: TreeMode = Field(description=TREE_MODE_DESCRIPTION)
+    mode: TreeScope = Field(description=TREE_MODE_DESCRIPTION)
     total: int = Field(
         description="People this mode reaches inside the window; more than `people` when"
         " the `all` view stopped at its cap (fewer generations show everyone)"

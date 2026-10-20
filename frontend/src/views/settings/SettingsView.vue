@@ -137,8 +137,8 @@ async function revokeInvite() {
   }
 }
 
-onMounted(() => void treeSettings.ensure())
 onMounted(() => {
+  void treeSettings.ensure()
   void tokenManager.load()
   void inviteManager.load()
 })

@@ -8447,8 +8447,8 @@
             "type": "array"
           },
           "mode": {
-            "$ref": "#/components/schemas/TreeMode",
-            "description": "direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people"
+            "$ref": "#/components/schemas/TreeScope",
+            "description": "direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out"
           },
           "more_down": {
             "items": {
@@ -8703,6 +8703,18 @@
         ],
         "title": "TreePersonOut",
         "type": "object"
+      },
+      "TreeScope": {
+        "description": "What `GET /api/tree` cuts: one of the tree modes, or the family card.",
+        "enum": [
+          "direct",
+          "direct_siblings",
+          "blood",
+          "all",
+          "family"
+        ],
+        "title": "TreeScope",
+        "type": "string"
       },
       "TreeSettingsOut": {
         "additionalProperties": false,
@@ -46030,20 +46042,20 @@
             }
           },
           {
-            "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people",
+            "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out",
             "in": "query",
             "name": "mode",
             "required": false,
             "schema": {
               "anyOf": [
                 {
-                  "$ref": "#/components/schemas/TreeMode"
+                  "$ref": "#/components/schemas/TreeScope"
                 },
                 {
                   "type": "null"
                 }
               ],
-              "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people",
+              "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out",
               "title": "Mode"
             }
           },

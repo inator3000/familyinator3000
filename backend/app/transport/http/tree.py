@@ -14,8 +14,8 @@ from app.contracts.tree import (
     DashboardOut,
     HomePersonIn,
     HomePersonOut,
-    TreeMode,
     TreeOut,
+    TreeScope,
     TreeSettingsOut,
     TreeSettingsPatch,
 )
@@ -43,7 +43,7 @@ async def get_tree(
     ),
     up: int = Query(default=3, ge=0, le=MAX_WINDOW, description="Generations of ancestors"),
     down: int = Query(default=2, ge=0, le=MAX_WINDOW, description="Generations of descendants"),
-    mode: TreeMode | None = Query(
+    mode: TreeScope | None = Query(
         default=None,
         description=f"Which relatives; your tree setting when omitted. {TREE_MODE_DESCRIPTION}",
     ),

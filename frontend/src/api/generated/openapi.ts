@@ -4244,8 +4244,8 @@ export interface components {
             focus_id: string | null;
             /** Missing Parents */
             missing_parents: components["schemas"]["MissingParentsOut"][];
-            /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people */
-            mode: components["schemas"]["TreeMode"];
+            /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out */
+            mode: components["schemas"]["TreeScope"];
             /** More Down */
             more_down: components["schemas"]["HiddenRelativesOut"][];
             /** More Up */
@@ -4347,6 +4347,12 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * TreeScope
+         * @description What `GET /api/tree` cuts: one of the tree modes, or the family card.
+         * @enum {string}
+         */
+        TreeScope: "direct" | "direct_siblings" | "blood" | "all" | "family";
         /**
          * TreeSettingsOut
          * @description Your tree view in this archive, the same on every device.
@@ -17131,8 +17137,8 @@ export interface operations {
                 up?: number;
                 /** @description Generations of descendants */
                 down?: number;
-                /** @description Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people */
-                mode?: components["schemas"]["TreeMode"] | null;
+                /** @description Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out */
+                mode?: components["schemas"]["TreeScope"] | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;

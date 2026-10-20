@@ -18,6 +18,8 @@ SIBLING_KINDS = ("full", "half", "step", "adoptive")
 MAX_WINDOW = 8
 # Which relatives the tree shows (the user's tree setting), widest last.
 TREE_MODES = ("direct", "direct_siblings", "blood", "all")
+# The family card's window on a person's page and Home (not a tree setting).
+FAMILY_SCOPE = "family"
 # The ``all`` view stops at this many people; fewer generations show everyone.
 WINDOW_CAP = 600
 
@@ -349,10 +351,18 @@ class FamilyGraph:
           or child link without leaving the window (partners' families,
           in-laws, step relatives), nearest first, at most ``cap`` people.
 
+        ``FAMILY_SCOPE`` (not a tree setting) is a person's family card: their
+        families with partners and children, and their parents with every
+        family of each parent (half- and step-siblings, a parent's other
+        partners). Siblings' own families stay outside, so their "+N" counts
+        their children.
+
         A person keeps the first generation they are reached at."""
 
         if mode == "all":
             window = self._connected_window(focus, up, down, cap)
+        elif mode == FAMILY_SCOPE:
+            window = self._family_window(focus, up, down)
         else:
             window = self._line_window(focus, up, down, mode)
         self._mark_window(window, focus)
@@ -444,6 +454,30 @@ class FamilyGraph:
             for person_id, level in line:
                 if person_id != focus:
                     descend(person_id, level, birth_only=True)
+        return self._finish_window(window, families)
+
+    def _family_window(self, focus: UUID, up: int, down: int) -> Window:
+        window = Window()
+        generation = window.generation
+        families: dict[UUID, None] = {}
+        generation[focus] = 0
+
+        def include(family: FamilyNode, level: int) -> None:
+            families.setdefault(family.id, None)
+            for partner_id in family.partners:
+                generation.setdefault(partner_id, level)
+            if level + 1 <= down:
+                for link in sorted(family.children, key=lambda link: link.position):
+                    generation.setdefault(link.child_id, level + 1)
+
+        for family in self.partner_families(focus):
+            include(family, 0)
+        if up >= 1:
+            for family in self.child_families(focus):
+                include(family, -1)
+                for parent_id in family.partners:
+                    for other in self.partner_families(parent_id):
+                        include(other, -1)
         return self._finish_window(window, families)
 
     def _connected_window(self, focus: UUID, up: int, down: int, cap: int) -> Window:
@@ -543,6 +577,7 @@ def clamp_window(value: int) -> int:
 __all__ = [
     "CHILD_RELATIONS",
     "FAMILY_KINDS",
+    "FAMILY_SCOPE",
     "MAX_WINDOW",
     "SIBLING_KINDS",
     "TREE_MODES",

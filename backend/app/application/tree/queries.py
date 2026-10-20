@@ -19,6 +19,7 @@ from app.contracts.tree import (
     HomePersonOut,
     TreeMode,
     TreeOut,
+    TreeScope,
     TreeSettingsOut,
     TreeSettingsPatch,
 )
@@ -61,13 +62,13 @@ async def tree(
     focus: UUID | None,
     up: int,
     down: int,
-    mode: TreeMode | None = None,
+    mode: TreeScope | None = None,
     workspace: OperationContext,
     db: AsyncSession,
 ) -> TreeOut:
     workspace_id = workspace.workspace_id
     if mode is None:
-        mode = (await _tree_settings(db, workspace)).mode
+        mode = TreeScope((await _tree_settings(db, workspace)).mode.value)
     if focus is None:
         focus = await default_focus(db, workspace)
     else:
