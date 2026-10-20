@@ -8,117 +8,7 @@ import {
 } from '../../src/lib/treeLayout'
 import { familySides } from '../../src/lib/treeSides'
 import lysenkoAll from '../fixtures/lysenko-taras-all-3-2.json'
-
-// A fictional family (every name and date invented) seen from Danylo:
-// - his parents Bohdan and Orysia (divorced), his sister Sofiia, married to Hlib, whose parents
-//   are Ostap and Vira; Sofiia's daughter Ira;
-// - his father's parents Ivan and Hanna, his aunt Lesia with her husband Marko and their son
-//   Taras; his father's second wife Zlata, their son Yurii (Danylo's half-brother) and Zlata's
-//   son Kyrylo (Bohdan's step-son);
-// - his mother's parents Petro and Nina, his uncle Andrii with his wife Olha, their daughter
-//   Kira and the girl they adopted, Dana;
-// - the cousins Taras and Kira (one from each side) and their son Lev;
-// - his first wife Alla (divorced), his wife Mariia and their son Roma; her parents Stepan and
-//   Yevheniia, her sister Kateryna, Stepan's parents Hryhorii and Paraska and brother Vasyl.
-type Relation = 'birth' | 'adopted' | 'step' | 'foster' | 'unknown'
-const SEX: Record<string, string> = {}
-const person = (id: string, generation: number, sex: 'male' | 'female') => {
-  SEX[id] = sex
-  return { id, generation, sex, given: id }
-}
-const child = (
-  person_id: string,
-  position = 0,
-  relation1: Relation = 'birth',
-  relation2 = relation1,
-) => ({
-  person_id,
-  position,
-  relation1,
-  relation2,
-})
-const family = (
-  id: string,
-  partner1_id: string | null,
-  partner2_id: string | null,
-  children: ReturnType<typeof child>[],
-  more: Partial<TreeInput['families'][number]> = {},
-): TreeInput['families'][number] => ({
-  id,
-  partner1_id,
-  partner2_id,
-  children,
-  kind: 'married',
-  marriage: null,
-  divorce: null,
-  ended: false,
-  ...more,
-})
-
-const danylo: TreeInput = {
-  focus_id: 'Danylo',
-  people: [
-    person('Ivan', -2, 'male'),
-    person('Hanna', -2, 'female'),
-    person('Petro', -2, 'male'),
-    person('Nina', -2, 'female'),
-    person('Hryhorii', -2, 'male'),
-    person('Paraska', -2, 'female'),
-    person('Bohdan', -1, 'male'),
-    person('Orysia', -1, 'female'),
-    person('Zlata', -1, 'female'),
-    person('Lesia', -1, 'female'),
-    person('Marko', -1, 'male'),
-    person('Andrii', -1, 'male'),
-    person('Olha', -1, 'female'),
-    person('Ostap', -1, 'male'),
-    person('Vira', -1, 'female'),
-    person('Stepan', -1, 'male'),
-    person('Yevheniia', -1, 'female'),
-    person('Vasyl', -1, 'male'),
-    person('Danylo', 0, 'male'),
-    person('Sofiia', 0, 'female'),
-    person('Hlib', 0, 'male'),
-    person('Yurii', 0, 'male'),
-    person('Kyrylo', 0, 'male'),
-    person('Taras', 0, 'male'),
-    person('Kira', 0, 'female'),
-    person('Dana', 0, 'female'),
-    person('Alla', 0, 'female'),
-    person('Mariia', 0, 'female'),
-    person('Kateryna', 0, 'female'),
-    person('Ira', 1, 'female'),
-    person('Lev', 1, 'male'),
-    person('Roma', 1, 'male'),
-  ],
-  families: [
-    family('ivans', 'Ivan', 'Hanna', [child('Bohdan', 0), child('Lesia', 1)]),
-    family('petros', 'Petro', 'Nina', [child('Orysia', 0), child('Andrii', 1)]),
-    family('hryhoriis', 'Hryhorii', 'Paraska', [child('Stepan', 0), child('Vasyl', 1)]),
-    family('parents', 'Bohdan', 'Orysia', [child('Danylo', 0), child('Sofiia', 1)], {
-      marriage: '1980',
-      divorce: '1992',
-      ended: true,
-    }),
-    family('second', 'Bohdan', 'Zlata', [child('Kyrylo', 0, 'step', 'birth'), child('Yurii', 1)], {
-      marriage: '1994',
-    }),
-    family('lesias', 'Marko', 'Lesia', [child('Taras', 0)], { kind: 'partners' }),
-    family('andriis', 'Andrii', 'Olha', [child('Kira', 0), child('Dana', 1, 'adopted')], {
-      kind: 'unknown',
-      marriage: '1985',
-    }),
-    family('hlibs', 'Ostap', 'Vira', [child('Hlib', 0)], { kind: 'unknown' }),
-    family('sofiias', 'Hlib', 'Sofiia', [child('Ira', 0)]),
-    family('cousins', 'Taras', 'Kira', [child('Lev', 0)]),
-    family('first', 'Danylo', 'Alla', [], { marriage: '2005', divorce: '2010', ended: true }),
-    family('own', 'Danylo', 'Mariia', [child('Roma', 0)], { marriage: '2012' }),
-    family('stepans', 'Stepan', 'Yevheniia', [child('Mariia', 0), child('Kateryna', 1)]),
-  ],
-  missing_parents: [],
-  more_up: [],
-  more_down: [],
-}
+import { child, danylo, family, person } from '../support/danyloTree'
 
 const SIDES: Record<string, string[]> = {
   paternal: ['Ivan', 'Hanna', 'Bohdan', 'Lesia', 'Marko', 'Taras', 'Zlata', 'Yurii'],
@@ -200,6 +90,32 @@ describe('family sides', () => {
     expect(familySides(lone).sides.get('Ivan')).toBeUndefined()
   })
 
+  it("gives a half-brother his mother's side when the focus's father is not recorded", () => {
+    // Nazar's father is unknown; his mother Oksana married Ruslan, who raised Nazar (step);
+    // their son Hnat shares only Oksana with Nazar. Recording the father must not change it.
+    const people = [
+      person('Oksana', -1, 'female'),
+      person('Ruslan', -1, 'male'),
+      person('Nazar', 0, 'male'),
+      person('Hnat', 0, 'male'),
+    ]
+    const steps = family('ruslans', 'Ruslan', 'Oksana', [
+      child('Nazar', 0, 'step', 'birth'),
+      child('Hnat', 1),
+    ])
+    const base = { focus_id: 'Nazar', missing_parents: [], more_up: [], more_down: [] }
+    const without = familySides({ ...base, people, families: [steps] }).sides
+    expect(without.get('Hnat')).toEqual(['maternal'])
+    expect(without.get('Ruslan')).toEqual(['maternal'])
+    const withFather = familySides({
+      ...base,
+      people: [...people, person('Borys', -1, 'male')],
+      families: [family('first', 'Borys', 'Oksana', [child('Nazar', 0)], { ended: true }), steps],
+    }).sides
+    expect(withFather.get('Hnat')).toEqual(['maternal'])
+    expect(withFather.get('Borys')).toEqual(['paternal'])
+  })
+
   it('takes the sides of the fictional wide family from Taras', () => {
     const tree = lysenkoAll as unknown as TreeInput & { people: { id: string; given: string }[] }
     const { sides: wide } = familySides(tree)
@@ -250,7 +166,7 @@ describe('koseki lines', () => {
     }
   })
 
-  it("draws a foster child's line double and a step-only child's dotted", () => {
+  it("draws a foster child's line double and quiet, a step-only child's dotted", () => {
     const tree = structuredClone(danylo)
     const andriis = tree.families.find((f) => f.id === 'andriis')!
     andriis.children[1] = child('Dana', 1, 'foster', 'step')
@@ -262,6 +178,9 @@ describe('koseki lines', () => {
     const drop = (id: string) =>
       byId.get('andriis')!.drops.find((d) => d.key === layout.personNode.get(id)!.key)!.segment
     expect(drop('Dana')).toMatchObject({ double: true })
+    // Fostering makes no one a descendant: no side, and a quiet line, even from a blood uncle.
+    expect(drop('Dana').quiet).toBe(true)
+    expect(familySides(tree).sides.get('Dana')).toBeUndefined()
     expect(drop('Kira')).toMatchObject({ quiet: true })
     expect(drop('Kira').double).toBeFalsy()
   })

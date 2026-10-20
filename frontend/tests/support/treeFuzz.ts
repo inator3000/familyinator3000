@@ -1416,8 +1416,8 @@ function barCrossings(layout: TreeLayout): { line: string; bar: string; y: numbe
 /** A married couple's line is double unless the marriage ended (dashed then); partners' and
  * unknown ones without a marriage date are single. A child's drop is single when a partner of
  * the family is their parent by birth or of unknown relation, double when none is and one
- * adopted or fosters them, and a quiet single line for a step link only (with no partner
- * known, either relation counts). A dashed or plain
+ * adopted or fosters them (quiet when fostered only), and a quiet single line for a step link
+ * only (with no partner known, either relation counts). A dashed or plain
  * link to a child drawn elsewhere has the drop's style on its last (vertical) part. */
 function lineStyleViolations(tree: TreeInput, layout: TreeLayout): string[] {
   const found: string[] = []
@@ -1433,13 +1433,18 @@ function lineStyleViolations(tree: TreeInput, layout: TreeLayout): string[] {
       if (!!c.join.double !== married) found.push(`marriage line: ${c.familyId}`)
       if (!!c.join.dashed !== family.ended) found.push(`ended marriage dashed: ${c.familyId}`)
     }
-    const styleOf = (personId: string | null) => {
+    const relationsOf = (personId: string | null) => {
       const link = family.children.find((child) => child.person_id === personId)
       if (!link) return null
       const relations: string[] = []
       if (family.partner1_id) relations.push(link.relation1)
       if (family.partner2_id) relations.push(link.relation2)
       if (!relations.length) relations.push(link.relation1, link.relation2)
+      return relations
+    }
+    const styleOf = (personId: string | null) => {
+      const relations = relationsOf(personId)
+      if (!relations) return null
       if (relations.some((r) => r === 'birth' || r === 'unknown')) return 'birth'
       return relations.some((r) => r === 'adopted' || r === 'foster') ? 'adopted' : 'step'
     }
@@ -1451,6 +1456,10 @@ function lineStyleViolations(tree: TreeInput, layout: TreeLayout): string[] {
       // (A family with no partner known draws every line as a blood line, as before.)
       if (style === 'step' && !line.quiet && (family.partner1_id || family.partner2_id))
         found.push(`${what} step line not quiet: ${c.familyId} → ${personId}`)
+      // Fostering makes no one a descendant (no family side), so a foster-only line is quiet.
+      const fosterOnly = style === 'adopted' && !relationsOf(personId)!.includes('adopted')
+      if (fosterOnly && !line.quiet && (family.partner1_id || family.partner2_id))
+        found.push(`${what} foster line not quiet: ${c.familyId} → ${personId}`)
     }
     for (const drop of c.drops) {
       const node = byKey.get(drop.key)
@@ -1538,6 +1547,7 @@ export function definedSides(tree: TreeInput): Map<string, string[]> {
       for (const c of o.f.children)
         if (
           people.has(c.person_id) &&
+          ofFamily(o.f, c.person_id, DESCENT).length === o.parents.length &&
           o.parents.every((p) => ofFamily(o.f, c.person_id, DESCENT).includes(p))
         )
           roots.push(c.person_id)

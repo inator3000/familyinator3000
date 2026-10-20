@@ -10,11 +10,16 @@
  *   the earlier marriage, then the order the API lists the families in. The father is the
  *   male partner, the mother the female one; two of the same sex or of no known sex go in
  *   partner order (the first one's side is the "father's"), and a single parent of no known
- *   sex by their place in the family.
+ *   sex by their place in the family. So the focus (or partner) adopted with the birth
+ *   parents recorded takes the birth parents' sides, and the adoptive family is on none:
+ *   each of the two people whose sides are coloured has one father and one mother. Further
+ *   up, nobody is chosen, so an adopted father's birth and adoptive families are both on
+ *   the father's side (he descends from both).
  * - **A side** is the parent, the parent's ancestors and everyone descending from any of
  *   them, except the person's own sibling group: the person, the brothers and sisters with
- *   the same parents (in the same family) and all their descendants. A half-brother takes
- *   the side of the parent he shares.
+ *   the same parents (the same set, in the same family) and all their descendants. A
+ *   half-brother takes the side of the parent he shares, also when the person's other
+ *   parent is not recorded.
  * - **The partner** whose sides are coloured is the focus's first partner (earlier marriage
  *   first) in a family that has not ended, else the first partner at all. Their own sibling
  *   group stays out of the partner's sides, as the focus's does out of the focus's.
@@ -26,7 +31,7 @@
  * - **Pedigree collapse**: a person on several sides (the child of a paternal cousin and a
  *   maternal one) gets all of them, in the order of `FAMILY_SIDES`.
  */
-import type { TreeInput, TreeInputFamily } from './treeLayout'
+import { type TreeInput, type TreeInputFamily, yearOf } from './treeLayout'
 
 export type FamilySide = 'paternal' | 'maternal' | 'partner-paternal' | 'partner-maternal'
 
@@ -48,11 +53,6 @@ type Child = TreeInputFamily['children'][number]
 
 const BY_BIRTH = new Set(['birth', 'unknown'])
 const DESCENT = new Set(['birth', 'unknown', 'adopted'])
-
-const yearOf = (text: string | null): number => {
-  const match = text?.match(/\d{3,4}/)
-  return match ? Number(match[0]) : Number.POSITIVE_INFINITY
-}
 
 export function familySides(tree: TreeInput): FamilySides {
   const empty: FamilySides = { partnerId: null, sides: new Map() }
@@ -161,8 +161,12 @@ export function familySides(tree: TreeInput): FamilySides {
     const full = own.family.children
       .filter((child) => people.has(child.person_id))
       .filter((child) => {
+        // The same parents: a half-brother whose other parent is a step-parent of `id` is not
+        // one, even when `id`'s other parent is not recorded.
         const parents = parentsBy(own.family, child, DESCENT)
-        return own.parents.every((p) => parents.includes(p))
+        return (
+          parents.length === own.parents.length && own.parents.every((p) => parents.includes(p))
+        )
       })
       .map((child) => child.person_id)
     return descendantsOf([id, ...full])

@@ -130,8 +130,8 @@ export interface Segment {
   dashed?: boolean
   /** Not a blood line of the focus: a line to someone who is not a blood relative's child by
    * birth (an in-law's parents to the in-law and their brothers and sisters, a step link; a link
-   * of unknown relation counts as birth; an adopted or foster child's line is a family line when
-   * a partner who adopted them is a blood relative), or a couple line between two people neither
+   * of unknown relation counts as birth; an adopted child's line is a family line when a
+   * partner who adopted them is a blood relative, a foster child's stays quiet), or a couple line between two people neither
    * of whom is the focus's blood relative. */
   quiet?: boolean
   /** Koseki style: a married couple's line (not ended), and the drop to an adopted or foster
@@ -411,7 +411,8 @@ interface Frame {
   secondary: boolean
 }
 
-const yearOf = (text: string | null): number => {
+/** The first year in a date text; no year sorts last ("earlier marriage first"). */
+export const yearOf = (text: string | null): number => {
   const match = text?.match(/\d{3,4}/)
   return match ? Number(match[0]) : Number.POSITIVE_INFINITY
 }
@@ -1979,8 +1980,9 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
     const linked = draw.linked
       .map((id) => personNode.get(id))
       .filter((n): n is PlacedNode => !!n && n.row === row + 1)
-    // An adopted or foster child's line is a family line when a partner who adopted or
-    // fosters them is the focus's blood relative. A "+N" pill hangs from its owner.
+    // An adopted child's line is a family line when a partner who adopted them is the focus's
+    // blood relative. Fostering makes no one a descendant (as for the family sides), so a
+    // foster child's double line stays quiet. A "+N" pill hangs from its owner.
     const linkOf = (node: PlacedNode) =>
       node.kind === 'pill'
         ? undefined
@@ -1998,10 +2000,7 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
           [family.partner1_id, link.relation1],
           [family.partner2_id, link.relation2],
         ] as const
-      ).some(
-        ([id, relation]) =>
-          !!id && (relation === 'adopted' || relation === 'foster') && layout.kin.has(id),
-      )
+      ).some(([id, relation]) => !!id && relation === 'adopted' && layout.kin.has(id))
     }
     const anyBlood = [...children, ...dashed, ...linked].some(lineOf)
     if (!children.length && !dashed.length && !linked.length) {
