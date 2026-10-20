@@ -13,12 +13,13 @@
   /* Proof states: confirmed = filled green dot, no source = hollow ring. */
   --fam-confirmed: #5fc98a;
   --fam-unsourced: #8d8d98;
-  /* Family sides on the tree: the fathers' sides cool, the mothers' warm, the partner's darker
-     or lighter than the focus's. Any two differ by a CIEDE2000 of 20 or more in normal,
-     protan, deutan and tritan vision (Machado 2009); at least 3.5:1 on --color-surface-2. */
+  /* Family sides on the tree: four different hues (sky, rose, purple, yellow). A thin stripe shows
+     its hue far more than its lightness, so two blues read as one. Any two differ by a CIEDE2000
+     of 28 or more in normal vision and 20 or more in protan, deutan and tritan vision
+     (Machado 2009); at least 3.5:1 on --color-surface-2. */
   --fam-side-paternal: #66ccee;
   --fam-side-maternal: #e8336b;
-  --fam-side-partner-paternal: #2f7fc8;
+  --fam-side-partner-paternal: #a855f7;
   --fam-side-partner-maternal: #f0e442;
 }
 
