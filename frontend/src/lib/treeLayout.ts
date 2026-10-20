@@ -22,6 +22,8 @@ export interface TreeLayoutOptions {
   refW: number
   pillW: number
   pillH: number
+  /** Radius of the hop a line makes over another it crosses. */
+  jump: number
 }
 
 export const DESKTOP_LAYOUT: TreeLayoutOptions = {
@@ -33,6 +35,7 @@ export const DESKTOP_LAYOUT: TreeLayoutOptions = {
   refW: 104,
   pillW: 46,
   pillH: 22,
+  jump: 5,
 }
 
 export const COMPACT_LAYOUT: TreeLayoutOptions = {
@@ -44,6 +47,7 @@ export const COMPACT_LAYOUT: TreeLayoutOptions = {
   refW: 92,
   pillW: 40,
   pillH: 20,
+  jump: 4,
 }
 
 /** The family card's diagram on a phone: small enough that three generations fit 390 px. */
@@ -56,6 +60,7 @@ export const MINI_LAYOUT: TreeLayoutOptions = {
   refW: 76,
   pillW: 34,
   pillH: 18,
+  jump: 3,
 }
 
 type Relation = 'birth' | 'adopted' | 'step' | 'foster' | 'unknown'
@@ -64,6 +69,8 @@ interface TreeInputPerson {
   id: string
   generation: number
   sex?: string
+  /** Brothers and sisters stand in birth order (`sort_key`); undated ones where the family lists them. */
+  birth?: { date: { sort_key: number | null } | null } | null
 }
 
 export interface TreeInputFamily {
@@ -189,6 +196,14 @@ class Shape {
     return this.index.get(key)
   }
 
+  drop(gone: (box: Box) => boolean) {
+    const kept = this.boxes.filter((box) => !gone(box))
+    if (kept.length === this.boxes.length) return
+    this.boxes = kept
+    this.index = new Map(kept.map((box) => [box.key, box]))
+    this.rows = null
+  }
+
   contour(): Map<number, [number, number]> {
     if (!this.rows) {
       const rows = new Map<number, [number, number]>()
@@ -256,20 +271,28 @@ function placeInOrder(
       pools.pop()
     }
   })
-  const result: number[] = []
+  const u: number[] = []
   for (const pool of pools) {
-    for (let k = 0; k < pool.count; k++) result.push(pool.sum / pool.count + prefix[result.length]!)
+    for (let k = 0; k < pool.count; k++) u.push(pool.sum / pool.count)
   }
-  // Bounded shapes move outward; their neighbours follow so the order and gaps hold.
-  for (let i = result.length - 1; i >= 0; i--) {
-    let t = Math.min(result[i]!, bounds[i]?.hi ?? Number.POSITIVE_INFINITY)
-    if (i < result.length - 1) t = Math.min(t, result[i + 1]! - separation[i]!)
-    result[i] = t
+  // The bounds, as bounds on u: every shape after a bounded one is pushed at least as far, every
+  // one before it at most as far. Where they cannot all hold, the lower one wins.
+  const n = u.length
+  const lower: number[] = []
+  const upper: number[] = new Array<number>(n)
+  for (let i = 0; i < n; i++) {
+    const lo = (bounds[i]?.lo ?? Number.NEGATIVE_INFINITY) - prefix[i]!
+    lower.push(Math.max(lo, i ? lower[i - 1]! : Number.NEGATIVE_INFINITY))
   }
-  for (let i = 0; i < result.length; i++) {
-    let t = Math.max(result[i]!, bounds[i]?.lo ?? Number.NEGATIVE_INFINITY)
-    if (i > 0) t = Math.max(t, result[i - 1]! + separation[i - 1]!)
-    result[i] = t
+  for (let i = n - 1; i >= 0; i--) {
+    const hi = (bounds[i]?.hi ?? Number.POSITIVE_INFINITY) - prefix[i]!
+    upper[i] = Math.min(hi, i < n - 1 ? upper[i + 1]! : Number.POSITIVE_INFINITY)
+  }
+  const result: number[] = []
+  let floor = Number.NEGATIVE_INFINITY
+  for (let i = 0; i < n; i++) {
+    floor = Math.max(Math.min(u[i]!, upper[i]!), lower[i]!, floor)
+    result.push(floor + prefix[i]!)
   }
   return result
 }
@@ -325,6 +348,53 @@ type Side = 'left' | 'right' | 'both'
 
 type UpSpec = { family: TreeInputFamily | null; dashed: boolean }
 
+type Dir = 'left' | 'right'
+
+/** A brother or sister with their block and descendants, hanging from `join`'s family. */
+type Unit = { shape: Shape; key: string; join: Join }
+
+interface Siblings {
+  before: Unit[]
+  after: Unit[]
+  /** Children of the couple's other families, left and right of the main one. */
+  outerLeft: Unit[]
+  outerRight: Unit[]
+}
+
+/** A person with parents to draw above. */
+interface Entry {
+  key: string
+  id: string
+  specs: UpSpec[]
+  /** The slot in its chain. */
+  at: number
+}
+
+interface Job extends Entry {
+  /** Where the person's brothers and sisters go. */
+  side: Side
+  /** The side passed to the parents' couple (which partner stands outside). */
+  frameSide: Side
+  /** Runs reaching below their row, placed out past everything on their side. */
+  deep: { side: Dir; units: Unit[] }[]
+  /** The parents' couples, per family. */
+  ups: Map<string, Chain>
+}
+
+/** A couple (or a ghost slot) to place above its children's run. */
+interface Frame {
+  unit: Shape
+  chain: Chain
+  familyId: string
+  side: Side
+  /** The couple's members with parents of their own: the next level. */
+  next: Job[]
+  /** The person the frame was drawn for. */
+  anchor: string
+  /** An adoptive, step or foster couple (or a ghost beside one): outside the primary one. */
+  secondary: boolean
+}
+
 const yearOf = (text: string | null): number => {
   const match = text?.match(/\d{3,4}/)
   return match ? Number(match[0]) : Number.POSITIVE_INFINITY
@@ -361,6 +431,12 @@ class Layout {
   readonly pilled = new Set<string>()
   readonly ghostless = new Set<string>()
   private readonly upCache = new Map<string, Chain>()
+  private readonly births = new Map<string, TreeInputFamily['children']>()
+  private readonly reaches = new Map<Chain, Shape>()
+  /** The focus and its ancestors. */
+  private pedigree = new Set<string>()
+  /** The pedigree and everyone descending from it. */
+  private readonly blood = new Set<string>()
   private seq = 0
 
   readonly tree: TreeInput
@@ -399,6 +475,53 @@ class Layout {
     }
     for (const entry of tree.missing_parents) this.missing.set(entry.person_id, entry)
     for (const entry of tree.more_down) this.moreDown.set(entry.person_id, entry.hidden)
+    if (tree.focus_id && this.people.has(tree.focus_id)) {
+      this.pedigree = this.ancestorsOf(tree.focus_id)
+      const queue = [...this.pedigree]
+      for (const id of queue) {
+        if (this.blood.has(id)) continue
+        this.blood.add(id)
+        for (const family of this.partnerFamilies.get(id) ?? []) {
+          for (const child of family.children) {
+            if (this.people.has(child.person_id)) queue.push(child.person_id)
+          }
+        }
+      }
+    }
+  }
+
+  /** `id` and everyone above them through any parent link. */
+  private ancestorsOf(id: string): Set<string> {
+    const found = new Set<string>()
+    const queue = [id]
+    for (const next of queue) {
+      if (found.has(next)) continue
+      found.add(next)
+      for (const family of this.childFamilies.get(next) ?? []) {
+        for (const partner of [family.partner1_id, family.partner2_id]) {
+          if (partner && this.people.has(partner)) queue.push(partner)
+        }
+      }
+    }
+    return found
+  }
+
+  /** A family's children in birth order: the dated ones by birth date, in the places the
+   * dated children hold; undated ones stay where the family lists them. */
+  private birthOrder(family: TreeInputFamily): TreeInputFamily['children'] {
+    let ordered = this.births.get(family.id)
+    if (!ordered) {
+      const listed = [...family.children].sort((a, b) => a.position - b.position)
+      const born = (child: (typeof listed)[number]) =>
+        this.people.get(child.person_id)?.birth?.date?.sort_key ?? null
+      const dated = listed
+        .filter((child) => born(child) !== null)
+        .sort((a, b) => born(a)! - born(b)! || a.position - b.position)
+      let next = 0
+      ordered = listed.map((child) => (born(child) === null ? child : dated[next++]!))
+      this.births.set(family.id, ordered)
+    }
+    return ordered
   }
 
   private familyOrder(a: TreeInputFamily, b: TreeInputFamily): number {
@@ -414,13 +537,22 @@ class Layout {
 
   // -- claims ----------------------------------------------------------------
 
-  /** The person's node if it is free and belongs in this row, else a reference node. */
+  /** The person's node if it is free and belongs in this row, else a reference node. A
+   * relative reached as someone's partner beside the focus's line (a cousin married to a
+   * cousin of the other side) is drawn among their own brothers and sisters: a reference here. */
   private claim(
     id: string,
     row: number,
     line: 'up' | 'down' | 'side',
+    partner = false,
   ): { key: string; real: boolean } {
-    if (!this.drawn.has(id) && this.gen(id) === row) {
+    const home =
+      partner &&
+      line === 'side' &&
+      this.blood.has(id) &&
+      !this.pedigree.has(id) &&
+      this.primary.has(id)
+    if (!this.drawn.has(id) && this.gen(id) === row && !home) {
       const key = `p:${id}`
       this.drawn.set(id, key)
       this.meta.set(key, { kind: 'person', personId: id, w: this.o.nodeW })
@@ -484,7 +616,7 @@ class Layout {
     }
     couples.forEach((family, i) => {
       const partner = this.other(family, id)!
-      const claimed = this.claim(partner, row, line === 'down' ? 'down' : 'side')
+      const claimed = this.claim(partner, row, line === 'down' ? 'down' : 'side', true)
       const leftOfMe = couples.length === 1 ? family.partner2_id === id : i === 0
       if (i < 2 && leftOfMe) {
         chain.slots.unshift(claimed.key)
@@ -525,7 +657,7 @@ class Layout {
     const partnerLine = line === 'down' ? 'down' : 'side'
     couples.forEach((family, i) => {
       const partner = this.other(family, id)!
-      const claimed = this.claim(partner, chain.row, partnerLine)
+      const claimed = this.claim(partner, chain.row, partnerLine, true)
       const anchor = i === 0 ? key : this.ref(id)
       if (side === 'left') {
         if (i > 0) chain.slots.unshift(anchor)
@@ -702,11 +834,11 @@ class Layout {
     const shape = this.chainShape(chain)
     const groups: Shape[] = []
     const desired: number[] = []
+    const stems: number[] = []
     const joins = [...chain.joins].sort((a, b) => this.stemX(shape, a) - this.stemX(shape, b))
     for (const join of joins) {
       const family = this.families.get(join.familyId)!
-      const units = [...family.children]
-        .sort((a, b) => a.position - b.position)
+      const units = this.birthOrder(family)
         .map((child) => this.childUnit(child.person_id, family, chain.row + 1, line, pills))
         .filter((unit): unit is { shape: Shape; key: string } => unit !== null)
       if (!units.length && pills) {
@@ -734,6 +866,7 @@ class Layout {
       const last = this.centreOf(lastUnit.shape, lastUnit.key) + packed.offsets[units.length - 1]!
       groups.push(packed.shape)
       desired.push(this.stemX(shape, join) - (first + last) / 2)
+      stems.push(this.stemX(shape, join))
     }
     // Hidden descendants of someone without a family in the window: a pill under them.
     for (const key of chain.slots) {
@@ -750,245 +883,582 @@ class Layout {
       this.draw(`pill:${id}`, [key]).children.push(pill.key)
       groups.push(pill.shape)
       desired.push(this.centreOf(shape, key) - this.o.pillW / 2)
+      stems.push(this.centreOf(shape, key))
     }
     if (groups.length) {
-      const order = groups.map((_, i) => i)
-      const positions = placeInOrder(
-        order.map((i) => groups[i]!),
-        order.map((i) => desired[i]!),
-        this.o.unitGap,
-      )
-      order.forEach((i, k) => shape.absorb(groups[i]!, positions[k]!))
+      // Each family's children stay under its stem where the row allows.
+      const bounds = groups.map((group, i) => {
+        const [left, right] = group.contour().get(chain.row + 1)!
+        return { lo: stems[i]! - right, hi: stems[i]! - left }
+      })
+      const positions = placeInOrder(groups, desired, this.o.unitGap, bounds)
+      groups.forEach((group, k) => shape.absorb(group, positions[k]!))
     }
     return shape
   }
 
-  /** Who in `chain` gets a frame above, and on which side their siblings go. */
-  private upPlan(chain: Chain) {
-    const members = chain.slots.filter((key) => this.meta.get(key)!.kind === 'person')
-    const plan = members
-      .map((key) => {
-        const id = this.meta.get(key)!.personId!
-        const families = (this.childFamilies.get(id) ?? []).filter(
-          (f) => this.upCache.has(f.id) || !this.owned.has(f.id),
-        )
-        const primary = families.find((f) => f.id === this.primary.get(id))
-        const specs: UpSpec[] = []
-        if (primary) specs.push({ family: primary, dashed: false })
-        for (const f of families) if (f !== primary) specs.push({ family: f, dashed: true })
-        // A ghost for both parents only above someone with no parents in the window at all.
-        const gap = this.missing.get(id)
-        if (gap?.direct && gap.family_id === null && !this.unghosted.has(id)) {
-          specs.push({ family: null, dashed: false })
-        }
-        return { key, id, specs, at: chain.slots.indexOf(key) }
-      })
-      .filter((entry) => entry.specs.length)
-    // What a sibling bar passing over a member costs: nothing when it hangs from the same
-    // family, leaving out its ghost (it has nothing else above it), crossing its parents'
-    // line, or crossing where either line is a ghost slot's.
-    const ghostly = (entry: (typeof plan)[number]) =>
-      entry.specs.some((spec) => {
-        const gap = this.missing.get(entry.id)
-        return spec.family && gap?.direct && gap.family_id === spec.family.id
-      })
-    const weight = (other: (typeof plan)[number], entry: (typeof plan)[number]) => {
-      const mine = new Set(entry.specs.map((spec) => spec.family?.id))
-      if (other.specs.every((spec) => spec.family && mine.has(spec.family.id))) return 0
-      if (other.specs.every((spec) => !spec.family)) return 1
-      return ghostly(other) || ghostly(entry) ? 4 : 2
+  // -- ancestors and their relatives ---------------------------------------------
+  //
+  // Above a row, level by level: every person of the row with parents in the window gets
+  // their brothers and sisters as one run beside them (in birth order around a root, all on
+  // their side further up), then their parents' couple centred over that run. A run that
+  // reaches below its row (with partners' children, nephews, cousins) goes out past
+  // everything drawn so far on its side, so a family's children are never split by another
+  // family's; a run of one row stays in the couple's frame, next to its member. The father's
+  // relatives stay on his side, the mother's on hers. A partner of the root whose own family
+  // would land among the root's relatives gets it as a separate group further out, under a
+  // reference node.
+
+  /** The people of `chain` with parents to draw: their parents' families (the primary one
+   * first, then adoptive / step ones, drawn dashed) or a ghost slot for both parents. */
+  private entries(chain: Chain, rootKey?: string): Entry[] {
+    const entries: Entry[] = []
+    chain.slots.forEach((key, at) => {
+      const meta = this.meta.get(key)!
+      if (meta.kind !== 'person' && key !== rootKey) return
+      const id = meta.personId!
+      // A couple claimed for this row (or nobody's yet); a pedigree loop may have claimed it a
+      // generation further up, where its own member draws it.
+      const families = (this.childFamilies.get(id) ?? []).filter((f) =>
+        this.upCache.has(f.id)
+          ? this.upCache.get(f.id)!.row === chain.row - 1
+          : !this.owned.has(f.id),
+      )
+      const primary = families.find((f) => f.id === this.primary.get(id))
+      const specs: UpSpec[] = []
+      if (primary) specs.push({ family: primary, dashed: false })
+      for (const f of families) if (f !== primary) specs.push({ family: f, dashed: true })
+      // A ghost for both parents only above someone with no parents in the window at all.
+      const gap = this.missing.get(id)
+      if (gap?.direct && gap.family_id === null && !this.unghosted.has(id)) {
+        specs.push({ family: null, dashed: false })
+      }
+      if (specs.length) entries.push({ key, id, specs, at })
+    })
+    return entries
+  }
+
+  /** Where each entry's relatives go. Beside the root: the root's on both sides, a partner's
+   * on the partner's side. Under the root's parents: each partner's on their own side, the
+   * partner at the inner end of their run. Further up: the side the line went to. */
+  private sidesOf(
+    chain: Chain,
+    entries: Entry[],
+    parent: Side,
+    main: string | null,
+    rootKey?: string,
+  ): Side[] {
+    if (rootKey !== undefined) {
+      const rootAt = chain.slots.indexOf(rootKey)
+      return entries.map((e) => (e.key === rootKey ? 'both' : e.at < rootAt ? 'left' : 'right'))
     }
-    const sideOf = (index: number): Side => {
-      if (chain.slots.length === 1) return 'both'
-      const entry = plan[index]!
-      const fallback: Side =
-        plan.length === 1
-          ? entry.at <= (chain.slots.length - 1) / 2
-            ? 'left'
-            : 'right'
-          : index === plan.length - 1
-            ? 'right'
-            : 'left'
-      if (plan.length === 1) return fallback
-      // Siblings go out past the other members on their side: the side that costs less.
-      const cost = (side: 'left' | 'right') =>
-        plan
-          .filter((other) => (side === 'left' ? other.at < entry.at : other.at > entry.at))
-          .reduce((sum, other) => sum + weight(other, entry), 0)
-      const [left, right] = [cost('left'), cost('right')]
-      return left === right ? fallback : left < right ? 'left' : 'right'
-    }
-    const sides = plan.map((_, i) => sideOf(i))
-    // Inner members first, so the outer ones' siblings land further out.
-    const leftOrder = plan
-      .map((_, i) => i)
-      .filter((i) => sides[i] !== 'right')
-      .reverse()
-    const rightOrder = plan.map((_, i) => i).filter((i) => sides[i] === 'right')
-    return { plan, sides, leftOrder, rightOrder }
+    if (parent !== 'both') return entries.map(() => parent)
+    const join = chain.joins.find((j) => j.familyId === main)
+    const leftAt = join?.left ? chain.slots.indexOf(join.left) : 0
+    return entries.map((e) => (e.at <= leftAt ? 'left' : 'right'))
+  }
+
+  /** The side passed to the root's parents' couple: away from the root's partners, so a
+   * parent's other family does not land between them. */
+  private rootFrameSide(chain: Chain, rootKey: string): Side {
+    const rootAt = chain.slots.indexOf(rootKey)
+    const partners = chain.slots
+      .map((key, at) => ({ kind: this.meta.get(key)!.kind, at }))
+      .filter((slot, at) => at !== rootAt && (slot.kind === 'person' || slot.kind === 'ref'))
+    if (!partners.length) return 'both'
+    // Partners on both sides: the parent with another family stands on the left, as before.
+    return partners.every((p) => p.at < rootAt) ? 'right' : 'left'
   }
 
   /** The ancestor lines claim their people first, so a person reached again through a
    * sibling's family is the reference, not the ancestor. */
-  claimLines(chain: Chain) {
-    const { plan, sides, leftOrder, rightOrder } = this.upPlan(chain)
-    for (const i of [...leftOrder, ...rightOrder]) {
-      const entry = plan[i]!
+  claimLines(chain: Chain, rootKey: string) {
+    const root = this.meta.get(rootKey)!.personId!
+    this.claimFrom(chain, 'both', null, this.ancestorsOf(root), rootKey)
+  }
+
+  private claimFrom(
+    chain: Chain,
+    parent: Side,
+    main: string | null,
+    line: Set<string>,
+    rootKey?: string,
+  ) {
+    const entries = this.entries(chain, rootKey)
+    const sides = this.sidesOf(chain, entries, parent, main, rootKey)
+    // Inner members first, so the outer ones' lines are claimed after them.
+    const order = entries.map((_, i) => i)
+    const left = order.filter((i) => sides[i] !== 'right').reverse()
+    for (const i of [...left, ...order.filter((i) => sides[i] === 'right')]) {
+      const entry = entries[i]!
+      const side = sides[i]!
+      const frameSide = entry.key === rootKey ? this.rootFrameSide(chain, rootKey) : side
       for (const spec of entry.specs) {
         if (!spec.family || this.owned.has(spec.family.id)) continue
-        const up = this.upChain(spec.family, entry.id, chain.row - 1, sides[i]!)
+        const up = this.upChain(spec.family, entry.id, chain.row - 1, frameSide)
         this.upCache.set(spec.family.id, up)
-        this.claimLines(up)
+        const above: Side = spec.dashed && side === 'both' ? 'right' : side
+        this.claimFrom(up, above, spec.family.id, line)
       }
     }
   }
 
-  /** Parents' frames above every person of `chain` who has them, and the siblings those
-   * families bring into the chain's row, packed beside `core`. */
-  attachUp(core: Shape, chain: Chain, top = true) {
-    const { plan, sides, leftOrder, rightOrder } = this.upPlan(chain)
-    if (!plan.length) return
-    type Extra = { shape: Shape; key: string; join: Join }
-    type Group = { side: 'left' | 'right'; units: Extra[]; packed: Shape; offsets: number[] }
-    const frames = new Map<number, { shape: Shape; desired: number; side: Side }[]>()
-    const groups: Group[] = []
-    // The core with every sibling group at its nearest place, to centre the frames on.
-    const scratch = new Shape()
-    scratch.absorb(core, 0)
-    const row = chain.row
-    // Members a sibling bar passes over on its way out: their ghost would be crossed.
-    const passed = new Set<number>()
-    const ghostOnly = (i: number) => plan[i]!.specs.every((spec) => !spec.family)
-    const order = [...leftOrder, ...rightOrder]
-    for (const i of [...order.filter((i) => !ghostOnly(i)), ...order.filter(ghostOnly)]) {
-      const entry = plan[i]!
-      const side = sides[i]!
-      const list: { shape: Shape; desired: number; side: Side }[] = []
-      if (ghostOnly(i) && passed.has(entry.at)) {
-        this.ghostless.add(entry.id)
+  /** The brothers and sisters of `job` in its parents' families: the main family's before
+   * and after it in birth order, and the other families of the couple (half-siblings) on
+   * their side of it, each as a unit with its partners and descendants. */
+  private siblings(job: Job, family: TreeInputFamily, up: Chain, top: boolean): Siblings {
+    const row = up.row + 1
+    const frame = this.chainShape(up)
+    const joins = [...up.joins].sort((a, b) => this.stemX(frame, a) - this.stemX(frame, b))
+    const mainAt = joins.findIndex((j) => j.familyId === family.id)
+    const found: Siblings = { before: [], after: [], outerLeft: [], outerRight: [] }
+    joins.forEach((join, j) => {
+      const fam = this.families.get(join.familyId)
+      if (!fam) return
+      const kids = this.birthOrder(fam)
+      const via = fam === family ? kids.findIndex((c) => c.person_id === job.id) : -1
+      kids.forEach((child, k) => {
+        if (fam === family && child.person_id === job.id) return
+        const unit = this.childUnit(child.person_id, fam, row, 'side', top)
+        if (!unit) return
+        const list =
+          j < mainAt
+            ? found.outerLeft
+            : j > mainAt
+              ? found.outerRight
+              : k < via
+                ? found.before
+                : found.after
+        list.push({ ...unit, join })
+      })
+    })
+    return found
+  }
+
+  private spread(found: Siblings, side: Side): { left: Unit[]; right: Unit[] } {
+    if (side === 'both') {
+      return {
+        left: [...found.outerLeft, ...found.before],
+        right: [...found.after, ...found.outerRight],
+      }
+    }
+    const own = [...found.before, ...found.after]
+    if (side === 'left')
+      return { left: [...found.outerLeft, ...found.outerRight, ...own], right: [] }
+    return { left: [], right: [...own, ...found.outerLeft, ...found.outerRight] }
+  }
+
+  /** The job's parents' couples (taken over from `claimLines`) and its brothers and sisters,
+   * still unplaced. */
+  private runOf(job: Job, top: boolean): { main: Siblings | null; dashed: Unit[][] } {
+    let main: Siblings | null = null
+    const dashed: Unit[][] = []
+    for (const spec of job.specs) {
+      const family = spec.family
+      if (!family) continue
+      const row = this.gen(job.id) - 1
+      let up = this.upCache.get(family.id)
+      if (up && up.row === row) this.upCache.delete(family.id)
+      else if (up) up = undefined
+      else if (!this.owned.has(family.id)) up = this.upChain(family, job.id, row, job.frameSide)
+      // Another frame drew this family already (a parent's second marriage).
+      if (!up) continue
+      job.ups.set(family.id, up)
+      const found = this.siblings(job, family, up, top)
+      if (spec.dashed) {
+        const all = [...found.outerLeft, ...found.before, ...found.after, ...found.outerRight]
+        if (all.length) dashed.push(all)
+      } else main = found
+    }
+    return { main, dashed }
+  }
+
+  /** Units packed side by side, then out past everything `into` holds on `side`. */
+  private packBeyond(into: Shape, units: Unit[], side: Dir) {
+    if (!units.length) return
+    const packed = packRow(
+      units.map((unit) => unit.shape),
+      this.o.unitGap,
+    )
+    const at =
+      side === 'left'
+        ? -(offsetRightOf(packed.shape, into, this.o.unitGap) ?? 0)
+        : (offsetRightOf(into, packed.shape, this.o.unitGap) ?? 0)
+    into.absorb(packed.shape, at)
+  }
+
+  /** Whether a partner of the root can have their family right above them: nothing of the
+   * root's own relatives goes to that side. */
+  private clear(root: Job, run: { left: Unit[]; right: Unit[] }, side: Dir) {
+    if (run[side].length) return false
+    if (side === 'right' && root.specs.some((s) => s.dashed)) return false
+    const spec = root.specs.find((s) => s.family && !s.dashed)
+    const up = spec?.family ? root.ups.get(spec.family.id) : undefined
+    if (!up) return true
+    const entries = this.entries(up)
+    const sides = this.sidesOf(up, entries, 'both', spec!.family!.id)
+    return entries.every(
+      (e, i) => (sides[i] !== side && sides[i] !== 'both') || !this.collateral(e.id),
+    )
+  }
+
+  /** Whether `id` or anyone above them has brothers or sisters (or half-siblings) here with
+   * children of their own: runs reaching below their row, which go out past everything on
+   * their side. (One-row runs stay in their couple's frame.) */
+  private collateral(id: string, seen = new Set<string>()): boolean {
+    if (seen.has(id)) return false
+    seen.add(id)
+    const parenting = (other: string) =>
+      other !== id &&
+      this.people.has(other) &&
+      (this.partnerFamilies.get(other) ?? []).some((f) =>
+        f.children.some((c) => this.people.has(c.person_id)),
+      )
+    for (const family of this.childFamilies.get(id) ?? []) {
+      if (family.children.some((c) => parenting(c.person_id))) return true
+      for (const parent of [family.partner1_id, family.partner2_id]) {
+        if (!parent || !this.people.has(parent)) continue
+        const others = (this.partnerFamilies.get(parent) ?? []).filter((f) => f !== family)
+        if (others.some((f) => f.children.some((c) => parenting(c.person_id)))) return true
+        if (this.collateral(parent, seen)) return true
+      }
+    }
+    return false
+  }
+
+  /** The relatives above `chain`'s root (the focus, an orphan, a partner's reference) and of
+   * its partners, grown into `shape`. */
+  ascend(shape: Shape, chain: Chain, rootKey: string, top: boolean) {
+    const line = this.ancestorsOf(this.meta.get(rootKey)!.personId!)
+    const entries = this.entries(chain, rootKey)
+    const sides = this.sidesOf(chain, entries, 'both', null, rootKey)
+    const deferred: { id: string; side: Dir }[] = []
+    const jobs: Job[] = []
+    const job = (entry: Entry, side: Side, frameSide = side): Job => ({
+      ...entry,
+      side,
+      frameSide,
+      deep: [],
+      ups: new Map(),
+    })
+    // The root's brothers and sisters beside it, in birth order.
+    const rootEntry = entries.find((e) => e.key === rootKey)
+    let rootRun = { left: [] as Unit[], right: [] as Unit[] }
+    const root = rootEntry ? job(rootEntry, 'both', this.rootFrameSide(chain, rootKey)) : null
+    if (root) {
+      jobs.push(root)
+      const { main, dashed } = this.runOf(root, top)
+      if (main) rootRun = this.spread(main, 'both')
+      this.packBeyond(shape, rootRun.left, 'left')
+      this.packBeyond(shape, rootRun.right, 'right')
+      for (const units of dashed) this.packBeyond(shape, units, 'right')
+    }
+    entries.forEach((entry, i) => {
+      if (entry === rootEntry) return
+      const side = sides[i] as Dir
+      const real = entry.specs.some((s) => s.family)
+      if (root && !this.clear(root, rootRun, side)) {
+        // A ghost slot there would stand among the root's relatives: left out.
+        if (real) deferred.push({ id: entry.id, side })
+        else this.ghostless.add(entry.id)
+        return
+      }
+      const partner = job(entry, side)
+      jobs.push(partner)
+      const { main, dashed } = this.runOf(partner, top)
+      if (main) this.packBeyond(shape, this.spread(main, side)[side], side)
+      for (const units of dashed) this.packBeyond(shape, units, side)
+    })
+
+    let level = jobs
+    while (level.length) {
+      const frames = level.flatMap((j) => this.frames(j, line, deferred))
+      const later = this.placeFrames(shape, frames)
+      // Nearest couples' members first (each frame lists its own in order), so an inner
+      // member's run goes round its partner's.
+      const next: Job[] = []
+      const byNearest = [
+        ...frames.filter((f) => f.side === 'both'),
+        ...frames.filter((f) => f.side === 'left').reverse(),
+        ...frames.filter((f) => f.side === 'right'),
+      ]
+      for (const frame of byNearest) next.push(...frame.next)
+      for (const j of next)
+        for (const group of j.deep) this.packBeyond(shape, group.units, group.side)
+      this.placeAside(shape, later)
+      level = next
+    }
+
+    // Partners' families that would have split the root's relatives, further out on their side.
+    for (const { id, side } of deferred) {
+      const ref = this.ref(id)
+      const row = this.gen(id)
+      const cluster = new Shape()
+      cluster.add({ key: ref, row, x: 0, w: this.o.refW })
+      const refChain: Chain = { row, slots: [ref], joins: [] }
+      if (!this.entries(refChain, ref).some((e) => e.specs.some((s) => s.family))) {
+        this.meta.delete(ref)
         continue
       }
+      this.ascend(cluster, refChain, ref, false)
+      const at =
+        side === 'left'
+          ? -(offsetRightOf(cluster, shape, this.o.unitGap) ?? 0)
+          : (offsetRightOf(shape, cluster, this.o.unitGap) ?? 0)
+      shape.absorb(cluster, at)
+    }
+  }
+
+  /** The couples above `up`, all the way up, as they would stand over their members (in
+   * `up`'s own coordinates): the room a frame keeps free above it for its ancestors. */
+  private reach(up: Chain): Shape {
+    let found = this.reaches.get(up)
+    if (found) return found
+    found = new Shape()
+    this.reaches.set(up, found)
+    const base = this.chainShape(up)
+    const groups: { shape: Shape; desired: number }[] = []
+    const counted = new Set<string>()
+    const ghostW = this.o.nodeW - (this.o.unitGap - this.o.gapX)
+    for (const entry of this.entries(up)) {
+      const centre = this.centreOf(base, entry.key)
       for (const spec of entry.specs) {
+        const shape = new Shape()
         if (!spec.family) {
-          const g = this.ghost(entry.id, null, this.missing.get(entry.id)!.missing)
-          const ghostChain: Chain = { row: row - 1, slots: [g], joins: [] }
-          const familyId = `ghost:${entry.id}`
-          ghostChain.joins.push({ familyId, left: g, right: null })
-          this.draw(familyId, [g]).children.push(entry.key)
-          const shape = this.chainShape(ghostChain)
-          list.push({
-            shape,
-            desired: this.centreOf(core, entry.key) - this.centreOf(shape, g),
-            side,
-          })
+          shape.add({ key: 'g', row: up.row - 1, x: 0, w: ghostW })
+          groups.push({ shape, desired: centre - ghostW / 2 })
           continue
         }
-        const family = spec.family
-        // Another frame drew this family already (a parent's second marriage).
-        if (this.owned.has(family.id) && !this.upCache.has(family.id)) continue
-        const up = this.upCache.get(family.id) ?? this.upChain(family, entry.id, row - 1, side)
-        this.upCache.delete(family.id)
-        const frame = this.chainShape(up)
-        const draw = this.draws.get(family.id)!
-        if (spec.dashed) draw.dashed.push(entry.id)
-        // Siblings and half-siblings in the member's row, in stem order.
-        const joins = [...up.joins].sort((a, b) => this.stemX(frame, a) - this.stemX(frame, b))
-        const mainAt = joins.findIndex((j) => j.familyId === family.id)
-        const left: Extra[] = []
-        const right: Extra[] = []
-        joins.forEach((join, j) => {
-          const fam = this.families.get(join.familyId)!
-          const kids = [...fam.children].sort((a, b) => a.position - b.position)
-          const viaAt = fam === family ? kids.findIndex((c) => c.person_id === entry.id) : -1
-          kids.forEach((child, k) => {
-            if (fam === family && child.person_id === entry.id) {
-              if (!spec.dashed) draw.children.push(entry.key)
-              return
-            }
-            const unit = this.childUnit(child.person_id, fam, row, 'side', top)
-            if (!unit) return
-            // An adoptive or step family's own children stay on its side, outside the primary one.
-            const goesLeft =
-              side === 'left' ||
-              (side === 'both' && !spec.dashed && (j < mainAt || (j === mainAt && k < viaAt)))
-            ;(goesLeft ? left : right).push({ ...unit, join })
-          })
-        })
-        // The family's own children (the member unless dashed, and siblings at their nearest place).
-        const drops: number[] = spec.dashed ? [] : [this.centreOf(core, entry.key)]
-        for (const [groupSide, units] of [
-          ['left', left],
-          ['right', right],
-        ] as const) {
-          if (!units.length) continue
-          const packed = packRow(
-            units.map((unit) => unit.shape),
-            this.o.unitGap,
-          )
-          const at =
-            groupSide === 'left'
-              ? -(offsetRightOf(packed.shape, scratch, this.o.unitGap) ?? 0)
-              : (offsetRightOf(scratch, packed.shape, this.o.unitGap) ?? 0)
-          scratch.absorb(packed.shape, at)
-          groups.push({ side: groupSide, units, packed: packed.shape, offsets: packed.offsets })
-          for (let k = 0; k < chain.slots.length; k++) {
-            if (groupSide === 'left' ? k < entry.at : k > entry.at) passed.add(k)
-          }
-          units.forEach((unit, k) => {
-            if (unit.join.familyId === family.id) {
-              drops.push(at + packed.offsets[k]! + this.centreOf(unit.shape, unit.key))
-            }
-          })
-        }
-        if (!drops.length) drops.push(this.centreOf(core, entry.key))
-        this.attachUp(frame, up, false)
-        const main = up.joins.find((j) => j.familyId === family.id)!
-        const middle = (Math.min(...drops) + Math.max(...drops)) / 2
-        list.push({ shape: frame, desired: middle - this.stemX(frame, main), side })
+        const chain = this.upCache.get(spec.family.id)
+        if (!chain || chain.row !== up.row - 1 || counted.has(spec.family.id)) continue
+        counted.add(spec.family.id)
+        const frame = this.chainShape(chain)
+        shape.absorb(frame, 0)
+        shape.absorb(this.reach(chain), 0)
+        const main = chain.joins.find((j) => j.familyId === spec.family!.id)
+        groups.push({ shape, desired: centre - (main ? this.stemX(frame, main) : 0) })
       }
-      // Secondary families sit outside the primary one.
-      frames.set(i, side === 'left' ? list.reverse() : list)
     }
-    const ordered = plan.flatMap((_, i) => frames.get(i) ?? [])
-    // A frame reaching into the core's rows (an ancestor's sibling with a family of their
-    // own in the window) stays clear of it, on its member's side.
-    const coreRows = core.contour()
-    const bounds = ordered.map((frame) => {
-      let lo: number | undefined
-      let hi: number | undefined
-      for (const [frameRow, [l, r]] of frame.shape.contour()) {
-        const span = coreRows.get(frameRow)
-        if (!span) continue
-        lo = Math.max(lo ?? Number.NEGATIVE_INFINITY, span[1] + this.o.unitGap - l)
-        hi = Math.min(hi ?? Number.POSITIVE_INFINITY, span[0] - this.o.unitGap - r)
-      }
-      if (lo === undefined || hi === undefined) return {}
-      if (frame.side === 'left') return { hi }
-      if (frame.side === 'right') return { lo }
-      return frame.desired - hi < lo - frame.desired ? { hi } : { lo }
-    })
+    groups.sort((a, b) => a.desired - b.desired)
     const positions = placeInOrder(
-      ordered.map((f) => f.shape),
-      ordered.map((f) => f.desired),
+      groups.map((g) => g.shape),
+      groups.map((g) => g.desired),
       this.o.unitGap,
-      bounds,
     )
-    ordered.forEach((frame, k) => core.absorb(frame.shape, positions[k]!))
-    // Siblings beside the core, as far out as their own parents' stems ask for.
-    const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length
-    for (const group of groups) {
-      const drops = group.units.map(
-        (unit, k) => this.centreOf(unit.shape, unit.key) + group.offsets[k]!,
-      )
-      const stems = group.units.map((unit) => this.stemX(core, unit.join))
-      const desired = mean(stems) - mean(drops)
-      if (group.side === 'left') {
-        const limit = -(offsetRightOf(group.packed, core, this.o.unitGap) ?? 0)
-        core.absorb(group.packed, Math.min(limit, desired))
-      } else {
-        const limit = offsetRightOf(core, group.packed, this.o.unitGap) ?? 0
-        core.absorb(group.packed, Math.max(limit, desired))
+    groups.forEach((g, k) => found!.absorb(g.shape, positions[k]!))
+    return found
+  }
+
+  /** The couples above `job` (its parents' frame, adoptive or step parents' frames, or a
+   * ghost slot), each with its members' one-row runs beside them; the members are the next
+   * level's jobs. */
+  private frames(job: Job, line: Set<string>, deferred: { id: string; side: Dir }[]): Frame[] {
+    const frames: Frame[] = []
+    const row = this.gen(job.id) - 1
+    for (const spec of job.specs) {
+      const side: Side = spec.dashed && job.side === 'both' ? 'right' : job.side
+      if (!spec.family) {
+        const g = this.ghost(job.id, null, this.missing.get(job.id)!.missing)
+        const familyId = `ghost:${job.id}`
+        const ghostChain: Chain = { row, slots: [g], joins: [{ familyId, left: g, right: null }] }
+        this.draw(familyId, [g]).children.push(job.key)
+        frames.push({
+          unit: this.chainShape(ghostChain),
+          chain: ghostChain,
+          familyId,
+          side,
+          next: [],
+          anchor: job.key,
+          secondary: job.specs.some((other) => other.family && !other.dashed),
+        })
+        continue
       }
+      const up = job.ups.get(spec.family.id)
+      if (!up) continue
+      const draw = this.draws.get(spec.family.id)!
+      if (spec.dashed) draw.dashed.push(job.id)
+      else draw.children.push(job.key)
+      const unit = this.chainShape(up)
+      const reach = this.reach(up)
+      const entries = this.entries(up)
+      const sides = this.sidesOf(up, entries, side, spec.family.id)
+      const next: Job[] = []
+      // The couple's own partners first (their runs stand next to them), outer one first;
+      // then the partners' other partners, outermost first.
+      const main = up.joins.find((j) => j.familyId === spec.family!.id)!
+      const mainAt = [main.left, main.right].map((key) => (key ? up.slots.indexOf(key) : -1))
+      const middle = (Math.min(...mainAt.filter((a) => a >= 0)) + Math.max(...mainAt)) / 2
+      const outer = (at: number) =>
+        side === 'left' ? at : side === 'right' ? -at : -Math.abs(at - middle)
+      const order = entries
+        .map((entry, i) => ({ entry, i, own: mainAt.includes(entry.at) }))
+        .sort(
+          (a, b) =>
+            Number(b.own) - Number(a.own) ||
+            (a.own
+              ? outer(a.entry.at) - outer(b.entry.at)
+              : Math.abs(b.entry.at - middle) - Math.abs(a.entry.at - middle)),
+        )
+      for (const { entry, i } of order) {
+        const memberSide = sides[i]!
+        if (!line.has(entry.id) && entry.specs.some((s) => s.family)) {
+          deferred.push({ id: entry.id, side: memberSide === 'left' ? 'left' : 'right' })
+          continue
+        }
+        const member: Job = {
+          ...entry,
+          side: memberSide,
+          frameSide: memberSide,
+          deep: [],
+          ups: new Map(),
+        }
+        next.push(member)
+        const { main: found, dashed } = this.runOf(member, false)
+        const outward: Dir = memberSide === 'left' ? 'left' : 'right'
+        // Adoptive, step and foster siblings further out than the member's own.
+        const later = () => {
+          for (const units of dashed) member.deep.push({ side: outward, units })
+        }
+        if (!found) {
+          later()
+          continue
+        }
+        const all = [...found.outerLeft, ...found.before, ...found.after, ...found.outerRight]
+        const flat = all.every((u) => u.shape.contour().size === 1)
+        const natural: Side =
+          memberSide === 'both'
+            ? 'both'
+            : entry.at === 0
+              ? 'left'
+              : entry.at === up.slots.length - 1
+                ? 'right'
+                : memberSide
+        const run = this.spread(found, flat ? natural : memberSide)
+        for (const groupSide of ['left', 'right'] as const) {
+          if (!run[groupSide].length) continue
+          if (flat) this.packBeyond(unit, run[groupSide], groupSide)
+          else member.deep.push({ side: groupSide, units: run[groupSide] })
+        }
+        later()
+      }
+      // Room for the couples above, kept free (nobody sees it) until they take it.
+      for (const box of reach.boxes) unit.add({ ...box, key: `y:${this.seq++}` })
+      frames.push({
+        unit,
+        chain: up,
+        familyId: spec.family.id,
+        side,
+        next,
+        anchor: job.key,
+        secondary: spec.dashed,
+      })
+    }
+    return frames
+  }
+
+  /** One level's couples in their row: centred over their children's runs where the row
+   * allows, the father's side before the mother's, in the order of their runs. */
+  private placeFrames(shape: Shape, frames: Frame[]): Frame[] {
+    // The room kept for this level's couples: they take it now.
+    shape.drop((box) => box.key.startsWith('y:'))
+    if (!frames.length) return []
+    const rank = { left: 0, both: 1, right: 2 } as const
+    const planned = frames.map((frame) => {
+      const draw = this.draws.get(frame.familyId)!
+      let boxes = draw.children.map((key) => shape.get(key)).filter((box): box is Box => !!box)
+      if (!boxes.length) boxes = [shape.get(frame.anchor)!]
+      const xs = boxes.map((box) => box.x + box.w / 2)
+      const main = frame.chain.joins.find((j) => j.familyId === frame.familyId)!
+      const stem = this.stemX(frame.unit, main)
+      const middle = (Math.min(...xs) + Math.max(...xs)) / 2
+      const left = Math.min(...boxes.map((b) => b.x))
+      const right = Math.max(...boxes.map((b) => b.x + b.w))
+      // The stem may be pressed aside, but never over anyone else in the children's row:
+      // only as far as the run's own partners and the gaps beside it reach.
+      const row = shape.boxes
+        .filter((b) => b.row === frame.chain.row + 1 && !/^[xy]:/.test(b.key))
+        .sort((a, b) => a.x - b.x)
+      let [from, to] = [left, right]
+      for (const b of row) if (b.x >= to && b.x - to <= this.o.gapX + 0.5) to = b.x + b.w
+      for (const b of [...row].reverse()) {
+        if (b.x + b.w <= from && from - (b.x + b.w) <= this.o.gapX + 0.5) from = b.x
+      }
+      const lo = Math.max(...row.filter((b) => b.x + b.w <= from).map((b) => b.x + b.w), -Infinity)
+      const hi = Math.min(...row.filter((b) => b.x >= to).map((b) => b.x), Infinity)
+      return { frame, stem, middle, left, right, lo, hi }
+    })
+    planned.sort((a, b) => rank[a.frame.side] - rank[b.frame.side] || a.middle - b.middle)
+    const primary = planned.filter((p) => !p.frame.secondary)
+    const positions = placeInOrder(
+      primary.map((p) => p.frame.unit),
+      primary.map((p) => p.middle - p.stem),
+      this.o.unitGap,
+      primary.map((p) => ({ lo: p.lo - p.stem, hi: p.hi - p.stem })),
+    )
+    const placed = new Map(primary.map((p, k) => [p, positions[k]!]))
+    // Adoptive, step and foster couples outside the primary ones, on their member's side; a
+    // ghost slot beside them waits until the runs of its row are in place.
+    const later: Frame[] = []
+    for (const p of planned.filter((p) => p.frame.secondary)) {
+      if (!p.frame.next.length && p.frame.familyId.startsWith('ghost:')) {
+        later.push(p.frame)
+        continue
+      }
+      const row = new Shape()
+      for (const [q, x] of placed) row.absorb(q.frame.unit, x)
+      placed.set(p, this.aside(shape, row, p.frame, p.middle - p.stem))
+    }
+    planned.forEach((p) => {
+      if (!placed.has(p)) return
+      const at = placed.get(p)!
+      shape.absorb(p.frame.unit, at)
+      // Nothing else may come between a couple pressed aside and its children's run.
+      const stem = at + p.stem
+      const row = p.frame.chain.row + 1
+      const [from, to] = stem < p.left ? [stem, p.left] : stem > p.right ? [p.right, stem] : [0, 0]
+      if (to - from > 0.5) shape.add({ key: `x:${this.seq++}`, row, x: from, w: to - from })
+    })
+    frames.splice(0, frames.length, ...planned.map((p) => p.frame))
+    return later
+  }
+
+  /** Where an adoptive, step or foster couple (or a ghost beside one) goes: past `row` (the
+   * couples already in its row) and past the children's row up to its own families' runs, so
+   * its lines never pass over another family's children; as near `desired` as that allows. */
+  private aside(shape: Shape, row: Shape, frame: Frame, desired: number): number {
+    const right = frame.side !== 'left'
+    const own = new Set(
+      frame.chain.joins.flatMap((j) => this.draws.get(j.familyId)?.children ?? []),
+    )
+    const below = new Shape()
+    for (const box of shape.boxes) {
+      if (box.row === frame.chain.row + 1 && !own.has(box.key) && !/^[xy]:/.test(box.key)) {
+        below.add({ ...box, row: frame.chain.row })
+      }
+    }
+    const limits = [row, below]
+      .map((other) =>
+        right
+          ? offsetRightOf(other, frame.unit, this.o.unitGap)
+          : offsetRightOf(frame.unit, other, this.o.unitGap),
+      )
+      .filter((limit): limit is number => limit !== null)
+    if (!limits.length) return desired
+    return right ? Math.max(desired, ...limits) : Math.min(desired, ...limits.map((l) => -l))
+  }
+
+  /** Ghost slots of adoptive lines, once their row's runs are in place. */
+  private placeAside(shape: Shape, frames: Frame[]) {
+    for (const frame of frames) {
+      const draw = this.draws.get(frame.familyId)!
+      const box = shape.get(draw.children[0] ?? frame.anchor)!
+      const main = frame.chain.joins[0]!
+      const desired = box.x + box.w / 2 - this.stemX(frame.unit, main)
+      const row = new Shape()
+      for (const b of shape.boxes) {
+        if (b.row === frame.chain.row && !/^[xy]:/.test(b.key)) row.add(b)
+      }
+      shape.absorb(frame.unit, this.aside(shape, row, frame, desired))
     }
   }
 
@@ -999,7 +1469,8 @@ class Layout {
       const claimed = this.claim(person.id, person.generation, 'side')
       const chain = this.downChain(person.id, claimed.key, person.generation, 'side')
       const shape = this.downShape(chain, 'side')
-      this.attachUp(shape, chain)
+      this.claimLines(chain, claimed.key)
+      this.ascend(shape, chain, claimed.key, true)
       core.absorb(shape, offsetRightOf(core, shape, this.o.unitGap) ?? 0)
     }
   }
@@ -1174,8 +1645,8 @@ function layoutClassic(tree: TreeInput, options: TreeLayoutOptions): TreeLayout 
   for (let attempt = 0; ; attempt++) {
     const layout = new Layout(tree, options, unghosted)
     const { core, chain } = layout.start(focus)
-    layout.claimLines(chain)
-    layout.attachUp(core, chain)
+    layout.claimLines(chain, `p:${focus}`)
+    layout.ascend(core, chain, `p:${focus}`, true)
     layout.placeOrphans(core)
     const result = finish(layout, core, tree, options)
     const crossed = crossedGhosts(result, layout.ghostFamilies)
@@ -1221,6 +1692,9 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
   const byKey = new Map<string, PlacedNode>()
   const personNode = new Map<string, PlacedNode>()
   for (const box of core.boxes) {
+    // Boxes nobody sees: the way between a couple pressed aside and its children's run, and
+    // room kept for ancestors.
+    if (/^[xy]:/.test(box.key)) continue
     const meta = layout.meta.get(box.key)!
     if (box.key.startsWith('a:')) {
       byKey.set(box.key, {

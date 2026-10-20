@@ -21,6 +21,8 @@ interface ArchivePerson {
   id: string
   given: string
   sex: 'male' | 'female' | 'unknown'
+  /** The birth date's sort key, or null for a person without one (about one in five). */
+  born: number | null
 }
 
 interface ArchiveChild {
@@ -53,6 +55,16 @@ interface FuzzWindow {
   mode: TreeMode
   archive: Archive
   tree: TreeInput & { people: (TreeInput['people'][number] & { given: string })[] }
+}
+
+/** A birth date for person `n` of archive level `level`, taken from `n` alone so the archives
+ * (drawn from the seed's stream) stay the same: about 27 years a generation, a few years
+ * apart, one person in five undated. */
+function birthKey(n: number, level: number): number | null {
+  const h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b) >>> 0
+  if (h % 5 === 0) return null
+  const year = 1950 + level * 27 + ((h >>> 3) % 15) - 7
+  return year * 400 + ((h >>> 8) % 365)
 }
 
 /** mulberry32: small, fast and the same everywhere. */
@@ -157,7 +169,7 @@ class ArchiveBuilder {
     const n = this.people.length + 1
     const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`
     const sex = this.rng() < 0.45 ? 'male' : this.rng() < 0.85 ? 'female' : 'unknown'
-    this.people.push({ id, given: `P${n}`, sex })
+    this.people.push({ id, given: `P${n}`, sex, born: birthKey(n, level) })
     this.level.set(id, level)
     return id
   }
@@ -596,6 +608,7 @@ function windowOf(
       id,
       given: byId.get(id)!.given,
       sex: byId.get(id)!.sex,
+      birth: byId.get(id)!.born === null ? null : { date: { sort_key: byId.get(id)!.born } },
       generation: level,
     })),
     families: [...included.values()].map((family) => ({
@@ -764,6 +777,468 @@ export function layoutViolations(
   }
 
   for (const crossing of ghostCrossings(layout)) fail('ghost line crosses a bar', crossing)
+  found.push(...familyRunViolations(tree, layout, o))
+  return found
+}
+
+/** The children of one family in birth order: dated ones by date in the places the dated
+ * children hold, undated ones where the family lists them. */
+function birthOrder(tree: TreeInput, familyId: string): string[] {
+  const family = tree.families.find((f) => f.id === familyId)!
+  const born = new Map(tree.people.map((p) => [p.id, p.birth?.date?.sort_key ?? null]))
+  const listed = [...family.children].sort((a, b) => a.position - b.position)
+  const key = (id: string) => born.get(id) ?? null
+  const dated = listed
+    .filter((c) => key(c.person_id) !== null)
+    .sort((a, b) => key(a.person_id)! - key(b.person_id)! || a.position - b.position)
+  let next = 0
+  return listed.map((c) => (key(c.person_id) === null ? c : dated[next++]!).person_id)
+}
+
+/**
+ * The families of the focus's blood (its birth ancestors and everyone descending from them by
+ * birth), whose children all stand in their generation's row:
+ *
+ * - siblings together: the children of one family form one run in their row, with only
+ *   their own partners (anyone joined to them by a couple line) inside it; an ancestor two
+ *   or more generations up may stand apart from its brothers and sisters, at the run's end
+ *   (an inner grandparent's run reaches round its partner's relatives);
+ * - birth order: the run is in birth order, the focus at its own place; ancestors stand at
+ *   the inner end, next to their partner;
+ * - stem over the run: a couple's stem stands over its children's run (their blocks), or
+ *   another couple of its row stands over that run and presses it aside; either way nothing
+ *   stands between the stem and the run;
+ * - sides: the father's relatives and the mother's never interleave in any row (unless the
+ *   parents are related to each other).
+ */
+function familyRunViolations(tree: TreeInput, layout: TreeLayout, o: TreeLayoutOptions): string[] {
+  const found: string[] = []
+  const fail = (kind: string, detail: string) => found.push(`${kind}: ${detail}`)
+  const focus = tree.focus_id
+  if (!focus || !layout.personNode.has(focus)) return found
+  const people = new Map(tree.people.map((p) => [p.id, p]))
+  const childOf = new Map<string, TreeInput['families']>()
+  const partnerIn = new Map<string, TreeInput['families']>()
+  for (const f of tree.families) {
+    for (const c of f.children) childOf.set(c.person_id, [...(childOf.get(c.person_id) ?? []), f])
+    for (const p of [f.partner1_id, f.partner2_id]) {
+      if (p && people.has(p)) partnerIn.set(p, [...(partnerIn.get(p) ?? []), f])
+    }
+  }
+  const walk = (start: string[], step: (id: string) => string[]) => {
+    const seen = new Set<string>()
+    const queue = [...start]
+    for (const id of queue) {
+      if (seen.has(id)) continue
+      seen.add(id)
+      queue.push(...step(id))
+    }
+    return seen
+  }
+  const parentsOf = (id: string) =>
+    (childOf.get(id) ?? []).flatMap((f) =>
+      [f.partner1_id, f.partner2_id].filter((p): p is string => !!p && people.has(p)),
+    )
+  const childrenOf = (id: string) =>
+    (partnerIn.get(id) ?? []).flatMap((f) =>
+      f.children.map((c) => c.person_id).filter((c) => people.has(c)),
+    )
+  const pedigree = walk([focus], parentsOf)
+  // Blood: birth ancestors and everyone descending from them by birth.
+  const birthLinks = tree.families.flatMap((f) =>
+    f.children.flatMap((c) =>
+      (
+        [
+          [f.partner1_id, c.relation1],
+          [f.partner2_id, c.relation2],
+        ] as const
+      )
+        .filter(([p, relation]) => p && people.has(p) && relation === 'birth')
+        .map(([p]) => ({ parent: p!, child: c.person_id })),
+    ),
+  )
+  const blood = walk(
+    [...walk([focus], (id) => birthLinks.filter((l) => l.child === id).map((l) => l.parent))],
+    (id) => birthLinks.filter((l) => l.parent === id).map((l) => l.child),
+  )
+  // Pedigree loops: a couple who are related (one the other's ancestor, or sharing an
+  // ancestor or a family as children), a couple across generations, or a child a generation
+  // away from its parents' next. Their people are drawn once, with references wherever else
+  // they belong, so runs and sides around them are drawn as they can be.
+  const tangled = new Set<string>()
+  for (const f of tree.families) {
+    const [p, q] = [f.partner1_id, f.partner2_id]
+    if (!p || !q || !people.has(p) || !people.has(q)) continue
+    const up = (id: string) => {
+      const found = walk([id], parentsOf)
+      for (const x of [...found]) for (const g of childOf.get(x) ?? []) found.add(`family:${g.id}`)
+      return found
+    }
+    const [a, b] = [up(p), up(q)]
+    const related = a.has(q) || b.has(p) || [...a].some((x) => x !== p && b.has(x))
+    if (related || people.get(p)!.generation !== people.get(q)!.generation) {
+      tangled.add(p)
+      tangled.add(q)
+    }
+  }
+  // Odd generations: a child reached a generation away from its parents' next one.
+  for (const f of tree.families) {
+    const parents = [f.partner1_id, f.partner2_id].filter((p): p is string => !!p && people.has(p))
+    for (const c of f.children) {
+      const child = people.get(c.person_id)
+      if (!child || parents.every((p) => people.get(p)!.generation === child.generation - 1))
+        continue
+      tangled.add(c.person_id)
+      for (const p of parents) tangled.add(p)
+    }
+  }
+
+  const nodes = layout.nodes.filter((n) => n.kind !== 'pill')
+  const byKey = new Map(nodes.map((n) => [n.key, n]))
+  const rows = new Map<number, PlacedNode[]>()
+  for (const n of nodes) rows.set(n.row, [...(rows.get(n.row) ?? []), n])
+  for (const row of rows.values()) row.sort((a, b) => a.x - b.x)
+  // Couple chains: nodes joined by couple lines, as components.
+  const component = new Map<string, string>()
+  const find = (key: string): string => {
+    const up = component.get(key) ?? key
+    if (up === key) return key
+    const root = find(up)
+    component.set(key, root)
+    return root
+  }
+  for (const c of layout.connectors) {
+    if (!c.join) continue
+    const row = nodes.filter((n) => n.y < c.join!.y1 && n.y + n.h > c.join!.y1)
+    const left = row.find((n) => Math.abs(n.x + n.w - c.join!.x1) < 0.01)
+    const right = row.find((n) => Math.abs(n.x - c.join!.x2) < 0.01)
+    if (left && right) component.set(find(left.key), find(right.key))
+  }
+  const familyById = new Map(tree.families.map((f) => [f.id, f]))
+  /** The nodes a family's lines leave from: the couple, or the single parent above the stem. */
+  const parentNodes = (c: TreeLayout['connectors'][number]): PlacedNode[] => {
+    if (c.join) {
+      const { x1, x2, y1 } = c.join
+      return nodes.filter(
+        (n) =>
+          n.y < y1 &&
+          n.y + n.h > y1 &&
+          (Math.abs(n.x + n.w - x1) < 0.01 || Math.abs(n.x - x2) < 0.01),
+      )
+    }
+    if (!c.stem) return []
+    const { x1, y1 } = c.stem
+    return nodes.filter(
+      (n) =>
+        n.x < x1 &&
+        n.x + n.w > x1 &&
+        (Math.abs(n.y + n.h - y1) < 0.01 || Math.abs(n.y - y1) < 0.01),
+    )
+  }
+  // Ancestors two or more generations up, and a family's children who are both on the line
+  // (a parent and a step-parent who are siblings), stand by their partners.
+  const relaxedIn = (kids: PlacedNode[]) => {
+    const line = kids.filter(
+      (n) => n.kind === 'person' && n.personId !== focus && pedigree.has(n.personId!),
+    )
+    return (n: PlacedNode) =>
+      line.includes(n) && (line.length > 1 || people.get(n.personId!)!.generation <= -2)
+  }
+
+  for (const c of layout.connectors) {
+    const family = familyById.get(c.familyId)
+    if (!family || !c.drops.length) continue
+    const kids = c.drops
+      .map((d) => byKey.get(d.key))
+      .filter((n): n is PlacedNode => !!n && (n.kind === 'person' || n.kind === 'ref'))
+    if (!kids.length || !kids.some((n) => blood.has(n.personId!))) continue
+    // A child in several families (adopted, step, foster) hangs under one of them, with
+    // dashed links to the others: those families' runs are drawn around it as they can.
+    if (family.children.some((child) => (childOf.get(child.person_id) ?? []).length > 1)) continue
+    const members = [
+      family.partner1_id,
+      family.partner2_id,
+      ...family.children.map((c) => c.person_id),
+    ]
+    if (members.some((id) => id && tangled.has(id))) continue
+    // ... and runs of people married into one.
+    const tangledChains = new Set(
+      nodes.filter((n) => n.personId && tangled.has(n.personId)).map((n) => find(n.key)),
+    )
+    if (kids.some((n) => tangledChains.has(find(n.key)))) continue
+    // Pedigree loops and odd generations (a child drawn as a reference a row away from its
+    // generation) are drawn as references wherever they fall; the runs are about the rest.
+    // A node's row is its generation in both orientations (only the heights are mirrored).
+    const generation = kids[0]!.row
+    if (kids.some((n) => people.get(n.personId!)!.generation !== generation)) continue
+    const row = rows.get(kids[0]!.row)!
+    // A run holds the children's blocks: everyone joined to them by couple lines, and their
+    // further marriages beside them (a reference node with the next partner).
+    const runOf = (ids: Set<string>) => {
+      // Partners' further marriages too: a reference of a partner with their next partner.
+      const comps = new Set<string>()
+      for (let grew = true; grew; ) {
+        grew = false
+        for (const n of row) {
+          if (!n.personId || !ids.has(n.personId) || comps.has(find(n.key))) continue
+          comps.add(find(n.key))
+          grew = true
+          for (const m of row) if (find(m.key) === find(n.key) && m.personId) ids.add(m.personId)
+        }
+      }
+      return comps
+    }
+    const own = runOf(new Set(kids.map((n) => n.personId!)))
+    const inRun = (n: PlacedNode) => own.has(find(n.key))
+    const name = `${family.id} in row ${kids[0]!.row}`
+
+    // Siblings together.
+    const relaxed = relaxedIn(kids)
+    const core = kids.filter((n) => !relaxed(n))
+    if (core.length) {
+      const [from, to] = [Math.min(...core.map((n) => n.x)), Math.max(...core.map((n) => n.x))]
+      const strangers = row.filter((n) => n.x > from && n.x < to && !inRun(n))
+      if (strangers.length) fail('siblings together', `${name}: ${strangers[0]!.key}`)
+      for (const n of kids.filter(relaxed)) {
+        if (n.x > from && n.x < to) fail('siblings together', `${name}: ancestor ${n.key} inside`)
+      }
+    }
+
+    // Birth order, the focus at its own place, ancestors at an end.
+    const drawnOrder = [...kids]
+      .sort((a, b) => a.x - b.x)
+      .map((n) => n.personId!)
+      .filter((id) => id === focus || !pedigree.has(id))
+    const expected = birthOrder(tree, family.id).filter((id) => drawnOrder.includes(id))
+    if (drawnOrder.join() !== expected.join()) fail('birth order', name)
+
+    // The stem over the run (a run of references only is drawn in full elsewhere).
+    if (!c.stem || kids.every((n) => n.kind === 'ref')) continue
+    const s = c.stem.x1
+    const block = row.filter(inRun)
+    const [left, right] = [
+      Math.min(...block.map((n) => n.x)),
+      Math.max(...block.map((n) => n.x + n.w)),
+    ]
+    if (s >= left - 0.5 && s <= right + 0.5) continue
+    // The other families of the parents' couple chains (a parent's other marriages, their
+    // partners' others, wherever a parent is drawn) hang from the same people: their runs may
+    // stand between.
+    // (closed over references: a parent's marriage drawn further along is the same person).
+    const parentIds = new Set(parentNodes(c).map((n) => n.personId))
+    const chain = new Set<string>()
+    for (let grew = true; grew; ) {
+      grew = false
+      for (const n of nodes) {
+        if (!n.personId || !parentIds.has(n.personId) || chain.has(find(n.key))) continue
+        chain.add(find(n.key))
+        grew = true
+        for (const m of nodes) if (find(m.key) === find(n.key)) parentIds.add(m.personId)
+      }
+    }
+    const halfRuns = runOf(
+      new Set(
+        layout.connectors
+          .filter((other) => other !== c && parentNodes(other).some((n) => chain.has(find(n.key))))
+          .flatMap((other) => other.drops.map((d) => byKey.get(d.key)?.personId))
+          .filter((id): id is string => !!id),
+      ),
+    )
+    const between = row.filter(
+      (n) =>
+        !inRun(n) &&
+        !halfRuns.has(find(n.key)) &&
+        n.x + n.w > Math.min(s, left) + 0.5 &&
+        n.x < Math.max(s, right) - 0.5 &&
+        (s < left ? n.x < left : n.x + n.w > right),
+    )
+    if (between.length) fail('nothing between stem and run', `${name}: ${between[0]!.key}`)
+    // Pressed aside "where the row allows": another couple of the parents' row stands over
+    // the run (between this couple and the far end of its children)...
+    const parentsRow = rows.get(kids[0]!.row - 1) ?? []
+    const couple = new Set(parentNodes(c).map((n) => find(n.key)))
+    const coupleNodes = parentsRow.filter((n) => couple.has(find(n.key)))
+    const [cl, cr] = [
+      Math.min(...coupleNodes.map((n) => n.x)),
+      Math.max(...coupleNodes.map((n) => n.x + n.w)),
+    ]
+    const [from, to] = s < left ? [Math.max(cr, left), right] : [left, Math.min(cl, right)]
+    const taken = parentsRow.some(
+      (n) => !couple.has(find(n.key)) && n.x < to - 0.5 && n.x + n.w > from + 0.5,
+    )
+    // ... or the runs of the couple chain's other families stand between (a parent's
+    // children with another partner, pressing this run aside).
+    const pressed = row.some(
+      (n) =>
+        halfRuns.has(find(n.key)) &&
+        !inRun(n) &&
+        (s < left
+          ? n.x + n.w <= left + 0.5 && n.x + n.w > s - o.unitGap - 1
+          : n.x >= right - 0.5 && n.x < s + o.unitGap + 1),
+    )
+    // ... or the couple's own chain (a parent's other marriages) reaches over the run ...
+    const over = cr > left + 0.5 && cl < right - 0.5
+    // ... or the run's family block (the run and everything hanging below it) is pressed
+    // aside in some row by the block next to it.
+    let blocked = false
+    if (!taken && !pressed && !over) {
+      const block = new Set(row.filter(inRun).map((n) => n.key))
+      for (let grew = true; grew; ) {
+        grew = false
+        for (const other of layout.connectors) {
+          if (!parentNodes(other).some((n) => block.has(n.key))) continue
+          for (const d of other.drops) {
+            const n = byKey.get(d.key)
+            if (!n) continue
+            for (const m of nodes) {
+              if (m.row === n.row && find(m.key) === find(n.key) && !block.has(m.key)) {
+                block.add(m.key)
+                grew = true
+              }
+            }
+          }
+        }
+      }
+      const byRow = new Map<number, PlacedNode[]>()
+      for (const key of block) {
+        const n = byKey.get(key)!
+        byRow.set(n.row, [...(byRow.get(n.row) ?? []), n])
+      }
+      blocked = [...byRow].some(([r, list]) => {
+        const edge =
+          s < left ? Math.min(...list.map((n) => n.x)) : Math.max(...list.map((n) => n.x + n.w))
+        // "+N" pills take their place in a row too.
+        return layout.nodes
+          .filter((n) => n.row === r)
+          .some(
+            (n) =>
+              !block.has(n.key) &&
+              (s < left
+                ? n.x + n.w <= edge + 0.5 && edge - (n.x + n.w) <= o.unitGap + 1
+                : n.x >= edge - 0.5 && n.x - edge <= o.unitGap + 1),
+          )
+      })
+    }
+    // ... or the couple's block (the couple and everyone above it) is pressed toward the run
+    // in some row by the block next to it: room for its own ancestors.
+    let raised = false
+    if (!taken && !pressed && !over && !blocked) {
+      const block = new Set(coupleNodes.map((n) => n.key))
+      for (let grew = true; grew; ) {
+        grew = false
+        for (const other of layout.connectors) {
+          if (!other.drops.some((d) => block.has(d.key))) continue
+          for (const n of parentNodes(other)) {
+            for (const m of nodes) {
+              if (m.row === n.row && find(m.key) === find(n.key) && !block.has(m.key)) {
+                block.add(m.key)
+                grew = true
+              }
+            }
+          }
+        }
+      }
+      for (const g of layout.nodes.filter((n) => n.kind === 'ghost' || n.kind === 'pill')) {
+        const child = g.personId ? layout.personNode.get(g.personId) : undefined
+        if (child && block.has(child.key)) block.add(g.key)
+      }
+      const byRow = new Map<number, PlacedNode[]>()
+      for (const n of layout.nodes)
+        if (block.has(n.key)) byRow.set(n.row, [...(byRow.get(n.row) ?? []), n])
+      raised = [...byRow].some(([r, list]) => {
+        const toward = s < left
+        const edge = toward
+          ? Math.max(...list.map((n) => n.x + n.w))
+          : Math.min(...list.map((n) => n.x))
+        return layout.nodes.some(
+          (n) =>
+            n.row === r &&
+            !block.has(n.key) &&
+            (toward
+              ? n.x >= edge - 0.5 && n.x - edge <= o.unitGap + 1
+              : n.x + n.w <= edge + 0.5 && edge - (n.x + n.w) <= o.unitGap + 1),
+        )
+      })
+    }
+    if (!taken && !pressed && !over && !blocked && !raised) {
+      fail('stem over the run', `${name}: stem ${s} run ${left}–${right}`)
+    }
+  }
+
+  // The father's relatives and the mother's on their own sides.
+  const parents = (childOf.get(focus) ?? []).find((f) =>
+    layout.connectors.some(
+      (c) =>
+        c.familyId === f.id && c.drops.some((d) => d.key === layout.personNode.get(focus)!.key),
+    ),
+  )
+  const [a, b] = [parents?.partner1_id, parents?.partner2_id]
+  const related = (x: string, y: string) => {
+    const up = walk([x], parentsOf)
+    return [...walk([y], parentsOf)].some((p) => up.has(p))
+  }
+  // The sides of a line with adoptive or step parents somewhere are drawn as they can be.
+  const several = [...pedigree].some((id) => (childOf.get(id) ?? []).length > 1 || tangled.has(id))
+  if (
+    a &&
+    b &&
+    layout.personNode.has(a) &&
+    layout.personNode.has(b) &&
+    !related(a, b) &&
+    !several
+  ) {
+    const line = (id: string) => {
+      const others = walk(
+        [...walk([id], parentsOf)].filter((p) => p !== id),
+        childrenOf,
+      )
+      return new Set([...others, id].filter((p) => !walk([a, b], childrenOf).has(p) || p === id))
+    }
+    const [sideA, sideB] = [line(a), line(b)]
+    // Adoptive and step parents (and theirs) stand by the couple they belong to, wherever.
+    const own = new Set([...walk([a], parentsOf), ...walk([b], parentsOf)])
+    for (const id of pedigree) {
+      if (own.has(id)) continue
+      sideA.delete(id)
+      sideB.delete(id)
+    }
+    for (const id of [...sideA]) {
+      if (!sideB.has(id)) continue
+      sideA.delete(id)
+      sideB.delete(id)
+    }
+    // A marriage joining the two sides (someone with a partner on each, or a couple of one
+    // from each) puts its families where the marriage is: the sides are not apart then.
+    const partnersOf = (id: string) =>
+      (partnerIn.get(id) ?? []).flatMap((f) =>
+        [f.partner1_id, f.partner2_id].filter((p): p is string => !!p && p !== id),
+      )
+    const bridged = [...people.keys()].some((id) => {
+      const mates = [id, ...partnersOf(id)]
+      return mates.some((m) => sideA.has(m)) && mates.some((m) => sideB.has(m))
+    })
+    // Someone married into the other side stands beside their partner.
+    for (const [mine, theirs] of [
+      [sideA, sideB],
+      [sideB, sideA],
+    ] as const) {
+      const across = new Set(
+        nodes.filter((n) => n.personId && theirs.has(n.personId)).map((n) => find(n.key)),
+      )
+      for (const n of nodes) {
+        if (n.personId && mine.has(n.personId) && across.has(find(n.key))) mine.delete(n.personId)
+      }
+    }
+    const aLeft = layout.personNode.get(a)!.x < layout.personNode.get(b)!.x
+    for (const [row, list] of bridged ? [] : rows) {
+      const xs = (set: Set<string>) =>
+        list.filter((n) => n.kind === 'person' && set.has(n.personId!)).map((n) => n.x)
+      const [xa, xb] = [xs(sideA), xs(sideB)]
+      if (!xa.length || !xb.length) continue
+      const ok = aLeft ? Math.max(...xa) < Math.min(...xb) : Math.max(...xb) < Math.min(...xa)
+      if (!ok) fail('sides', `row ${row}: ${parents!.id}`)
+    }
+  }
   return found
 }
 

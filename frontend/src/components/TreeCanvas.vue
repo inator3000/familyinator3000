@@ -10,9 +10,9 @@ import {
   layoutTree,
   MINI_LAYOUT,
   type PlacedNode,
-  type Segment,
   type TreeLayout,
 } from '../lib/treeLayout'
+import { wirePaths } from '../lib/treeLines'
 import Portrait from './Portrait.vue'
 import ProofMark from './ProofMark.vue'
 
@@ -71,26 +71,8 @@ const person = (id: string | null): TreePerson | undefined =>
 
 // -- connectors ---------------------------------------------------------------
 
-function path(segments: Segment[]): string {
-  return segments
-    .map((s) => (s.x1 === s.x2 ? `M${s.x1} ${s.y1}V${s.y2}` : `M${s.x1} ${s.y1}H${s.x2}`))
-    .join('')
-}
-const wires = computed(() => {
-  const solid: Segment[] = []
-  const dashed: Segment[] = []
-  for (const c of layout.value.connectors) {
-    const all = [
-      ...(c.join ? [c.join] : []),
-      ...(c.stem ? [c.stem] : []),
-      ...(c.bar ? [c.bar] : []),
-      ...c.drops.map((d) => d.segment),
-      ...c.links.flatMap((l) => l.segments),
-    ]
-    for (const s of all) (s.dashed ? dashed : solid).push(s)
-  }
-  return { solid: path(solid), dashed: path(dashed) }
-})
+// Lines that only cross hop over each other; junctions stay plain.
+const wires = computed(() => wirePaths(layout.value, layout.value.options.jump))
 const PAD = 2
 const box = computed(() => {
   const b = layout.value.bounds

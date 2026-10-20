@@ -23,6 +23,9 @@ import threeMarriages from '../fixtures/stress-three-marriages.json'
 import andrii from '../fixtures/kovalenko-andrii-3-2.json'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import paraskeviia from '../fixtures/kovalenko-paraskeviia-1-1.json'
+import lysenkoAll from '../fixtures/lysenko-taras-all-3-2.json'
+import lysenkoBlood from '../fixtures/lysenko-taras-blood-3-2.json'
+import lysenkoSiblings from '../fixtures/lysenko-taras-direct_siblings-3-2.json'
 import petro from '../fixtures/kovalenko-petro-2-1.json'
 import { ghostCrossings, layoutViolations } from '../support/treeFuzz'
 
@@ -43,6 +46,9 @@ const fixtures: Record<string, TreeInput> = {
   crowdedGaps: crowdedGaps as TreeInput,
   twoPartnersSiblings: twoPartnersSiblings as TreeInput,
   fosterPartner: fosterPartner as TreeInput,
+  lysenkoSiblings: lysenkoSiblings as TreeInput,
+  lysenkoBlood: lysenkoBlood as TreeInput,
+  lysenkoAll: lysenkoAll as TreeInput,
 }
 
 function nameOf(tree: TreeInput, given: string) {
@@ -183,11 +189,17 @@ describe('tree layout', () => {
     expect(at('Hryhorii').row).toBe(-2)
     expect(at('Andrii').row).toBe(2)
     // Mykola's mother's other family sits on his outer side, Lidiia left of the main line.
+    const elder = (given: string) =>
+      layout.personNode.get(
+        (tree.people as { id: string; given: string; generation: number }[]).find(
+          (p) => p.given === given && p.generation === -1,
+        )!.id,
+      )!
     expect(centre(at('Stepan'))).toBeLessThan(centre(at('Kateryna')))
-    expect(centre(at('Kateryna'))).toBeLessThan(centre(at('Petro')))
+    expect(centre(at('Kateryna'))).toBeLessThan(centre(elder('Petro')))
     expect(centre(at('Lidiia'))).toBeLessThan(centre(at('Mykola')))
     // Hanna's parents above Hanna, right of Mykola's.
-    expect(centre(at('Ivan'))).toBeGreaterThan(centre(at('Petro')))
+    expect(centre(elder('Ivan'))).toBeGreaterThan(centre(elder('Petro')))
     // Several partners on both sides in date order: Liudmyla – Petro – Natalia.
     const petroM = layout.personNode.get(
       (tree.people as { id: string; given: string; generation: number }[]).find(
@@ -298,18 +310,19 @@ describe('tree layout', () => {
     expect(layout.nodes.filter((n) => n.kind === 'ghost').length).toBe(32)
   })
 
-  it("keeps the siblings bar off a partner's ghost: Petro's siblings pass Liudmyla, whose ghost is left out", () => {
+  it("keeps the siblings bar off a partner's ghost: Petro's younger siblings pass Natalia, whose ghost is left out", () => {
     const tree = fixtures.petro!
     const layout = layoutTree(tree)
     const at = (given: string) => centre(layout.personNode.get(nameOf(tree, given))!)
-    // Siblings left of the block, partners in date order (PR3's reading).
-    expect(at('Olha')).toBeLessThan(at('Liudmyla'))
+    // Partners in date order; Olha and Ivan were born after Petro, so they stand after his block.
     expect(at('Liudmyla')).toBeLessThan(at('Petro'))
     expect(at('Natalia')).toBeGreaterThan(at('Petro'))
-    expect([...layout.ghostless]).toEqual([nameOf(tree, 'Liudmyla')])
+    expect(at('Olha')).toBeGreaterThan(at('Natalia'))
+    expect(at('Ivan')).toBeGreaterThan(at('Olha'))
+    expect([...layout.ghostless]).toEqual([nameOf(tree, 'Natalia')])
     const ghosts = layout.nodes.filter((n) => n.kind === 'ghost').map((n) => n.personId)
-    expect(ghosts).toContain(nameOf(tree, 'Natalia'))
-    expect(ghosts).not.toContain(nameOf(tree, 'Liudmyla'))
+    expect(ghosts).toContain(nameOf(tree, 'Liudmyla'))
+    expect(ghosts).not.toContain(nameOf(tree, 'Natalia'))
     expect(ghostCrossings(layout)).toEqual([])
   })
 
@@ -356,6 +369,118 @@ describe('tree layout', () => {
     expect(partners).toContain(next.personId)
     expect(next.kind).toBe('person')
     expect(ghostCrossings(layout)).toEqual([])
+  })
+
+  // A wide fictional family: Taras between an older brother and a younger sister; the
+  // father's and the mother's brothers and sisters with partners, children and grandchildren;
+  // an aunt married twice; a cousin of each side married to each other; the grandmother's
+  // sister's line; in All, Taras's partner's parents and sister.
+  const lysenko = { lysenkoSiblings, lysenkoBlood, lysenkoAll } as Record<string, TreeInput>
+  const each = (check: (tree: TreeInput, layout: TreeLayout, name: string) => void) => {
+    for (const [name, tree] of Object.entries(lysenko)) {
+      for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
+        for (const newerOnTop of [false, true]) {
+          check(
+            tree,
+            layoutTree(tree, options, { newerOnTop }),
+            `${name} ${options.nodeW} ${newerOnTop}`,
+          )
+        }
+      }
+    }
+  }
+
+  it('keeps Taras among his brother and sister in birth order, his parents over them', () => {
+    each((tree, layout, name) => {
+      const at = (given: string) => layout.personNode.get(nameOf(tree, given))!
+      const row = layout.nodes.filter((n) => n.row === 0).sort((a, b) => a.x - b.x)
+      const order = row.map((n) =>
+        n.personId
+          ? (tree.people as { id: string; given: string }[]).find((p) => p.id === n.personId)?.given
+          : n.kind,
+      )
+      const [dmytro, taras, zoriana] = ['Dmytro', 'Taras', 'Zoriana'].map((g) => order.indexOf(g))
+      expect(dmytro, name).toBeLessThan(taras)
+      expect(taras, name).toBeLessThan(zoriana)
+      // Between them only their own partners.
+      const own = ['Dmytro', 'Yana', 'Taras', 'Khrystyna', 'Zoriana'].filter((g) =>
+        order.includes(g),
+      )
+      expect(order.slice(dmytro, zoriana + 1), name).toEqual(own)
+      // The parents' stem stands over the three of them.
+      const parents = layout.connectors.find((c) => c.drops.some((d) => d.key === at('Taras').key))!
+      expect(parents.stem!.x1, name).toBeGreaterThan(at('Dmytro').x)
+      expect(parents.stem!.x1, name).toBeLessThan(at('Zoriana').x + at('Zoriana').w)
+    })
+  })
+
+  it("keeps the father's brothers and sisters on his side and the mother's on hers, each in birth order", () => {
+    each((tree, layout, name) => {
+      const x = (given: string) => layout.personNode.get(nameOf(tree, given))!.x
+      const father = ['Zakhar', 'Uliana', 'Lev', 'Ihor']
+      const mother = ['Olena', 'Kost', 'Motria', 'Yaroslav', 'Liliia']
+      for (const line of [father, mother]) {
+        for (let i = 1; i < line.length; i++)
+          expect(x(line[i - 1]!), `${name} ${line[i]}`).toBeLessThan(x(line[i]!))
+      }
+      // Their children (Taras's cousins) on the same sides.
+      const cousins = (givens: string[]) => givens.map(x)
+      if (!name.startsWith('lysenkoSiblings')) {
+        expect(
+          Math.max(...cousins(['Orest', 'Myron', 'Larysa', 'Kateryna', 'Ilko', 'Marta'])),
+          name,
+        ).toBeLessThan(x('Dmytro'))
+        expect(
+          Math.min(...cousins(['Oleh', 'Halyna', 'Olha', 'Ilarion', 'Yarema'])),
+          name,
+        ).toBeGreaterThan(x('Zoriana'))
+      }
+    })
+  })
+
+  it('keeps an aunt married twice between her husbands, each marriage over its own children', () => {
+    each((tree, layout, name) => {
+      if (name.startsWith('lysenkoSiblings')) return
+      const at = (given: string) => layout.personNode.get(nameOf(tree, given))!
+      expect(at('Petro').x, name).toBeLessThan(at('Uliana').x)
+      expect(at('Uliana').x, name).toBeLessThan(at('Yurii').x)
+      expect(at('Larysa').x, name).toBeLessThan(at('Kateryna').x)
+      const first = layout.connectors.find((c) => c.drops.some((d) => d.key === at('Myron').key))!
+      const second = layout.connectors.find((c) =>
+        c.drops.some((d) => d.key === at('Kateryna').key),
+      )!
+      expect(first.stem!.x1, name).toBeLessThan(second.stem!.x1)
+    })
+  })
+
+  it("draws a cousin married to a cousin of the mother's side among his own family, with a reference beside his wife", () => {
+    each((tree, layout, name) => {
+      if (name.startsWith('lysenkoSiblings')) return
+      const yosyp = nameOf(tree, 'Yosyp')
+      const ref = layout.nodes.find((n) => n.kind === 'ref' && n.personId === yosyp)!
+      const yuliia = layout.personNode.get(nameOf(tree, 'Yuliia'))!
+      expect(Math.abs(ref.x + ref.w - yuliia.x), name).toBeLessThanOrEqual(DESKTOP_LAYOUT.gapX)
+      // The real node stands with his sister Olha on the mother's side.
+      expect(layout.personNode.get(yosyp)!.x, name).toBeGreaterThan(
+        layout.personNode.get(nameOf(tree, 'Zoriana'))!.x,
+      )
+    })
+  })
+
+  it("gives a partner's parents who would land among the focus's relatives a group of their own, under a reference to her", () => {
+    for (const newerOnTop of [false, true]) {
+      const tree = lysenkoAll as TreeInput
+      const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+      const at = (given: string) => layout.personNode.get(nameOf(tree, given))!
+      const khrystyna = nameOf(tree, 'Khrystyna')
+      // She stands beside Taras; her parents and sister stand past the mother's relatives.
+      expect(at('Khrystyna').x).toBe(at('Taras').x + DESKTOP_LAYOUT.nodeW + DESKTOP_LAYOUT.gapX)
+      const ref = layout.nodes.find((n) => n.kind === 'ref' && n.personId === khrystyna)!
+      expect(ref.x).toBeGreaterThan(at('Yarema').x)
+      const parents = layout.connectors.find((c) => c.drops.some((d) => d.key === ref.key))!
+      expect(parents.drops.map((d) => d.key).sort()).toEqual([ref.key, at('Inna').key].sort())
+      expect(at('Kuzma').x).toBeGreaterThan(at('Liliia').x)
+    }
   })
 
   it('lays out 300 people in under 50 ms', () => {
