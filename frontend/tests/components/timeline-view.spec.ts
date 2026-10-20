@@ -183,6 +183,27 @@ describe('Timeline', () => {
     expect(router.currentRoute.value.query).toEqual({ person: 'P-HANNA' })
   })
 
+  it("never shows the previous person's events when the next person's fail", async () => {
+    await visit('/timeline')
+    expect(document.body.querySelectorAll('.tl-event')).toHaveLength(1)
+
+    answers['/timeline'] = () => Response.json({ detail: 'down' }, { status: 503 })
+    await router.push('/timeline?person=P-PETRO')
+    await flushPromises()
+    expect(document.body.querySelectorAll('.tl-event')).toHaveLength(0)
+  })
+
+  it('keeps the events on screen while a narrower filter loads', async () => {
+    await visit('/timeline')
+    const slow = deferred<Response>()
+    answers['/timeline'] = () => slow.promise
+    await router.push('/timeline?type=birth')
+    await flushPromises()
+    expect(document.body.querySelectorAll('.tl-event')).toHaveLength(1)
+    slow.resolve(Response.json(page([])))
+    await flushPromises()
+  })
+
   it('keeps the newest filter when an older lifespans answer arrives late', async () => {
     const slow = deferred<TimelinePeople>()
     answers['/timeline/people'] = (query) =>

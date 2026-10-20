@@ -150,9 +150,18 @@ watch(
   () => void loadChart(),
   { immediate: true },
 )
+// Another person or scope is another timeline: its events never show under the old one's,
+// even when they fail to load. Types and place only narrow it, so those keep the rows.
 watch(
   () => JSON.stringify(filters.value),
-  () => void pager.reset(),
+  (now, before) => {
+    const scope = (value: string) => {
+      const { person, scope } = JSON.parse(value) as { person?: unknown; scope?: unknown }
+      return JSON.stringify([person, scope])
+    }
+    if (before !== undefined && scope(before) !== scope(now)) pager.clear()
+    void pager.reset()
+  },
   { immediate: true },
 )
 

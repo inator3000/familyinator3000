@@ -104,6 +104,12 @@ class Places:
 
     def __init__(self, nodes: Iterable[PlaceNode]) -> None:
         self.nodes: dict[UUID, PlaceNode] = {node.id: node for node in nodes}
+        # parent -> its children with the link, built once: a page of the list asks
+        # every place for the places inside it.
+        self._children: dict[UUID, list[tuple[UUID, Link]]] = {}
+        for node in self.nodes.values():
+            for link in node.parents:
+                self._children.setdefault(link.parent_id, []).append((node.id, link))
 
     def __contains__(self, place_id: object) -> bool:
         return place_id in self.nodes
@@ -143,12 +149,7 @@ class Places:
         return seen
 
     def children(self, place_id: UUID) -> list[tuple[UUID, Link]]:
-        return [
-            (node.id, link)
-            for node in self.nodes.values()
-            for link in node.parents
-            if link.parent_id == place_id
-        ]
+        return list(self._children.get(place_id, ()))
 
 
 def would_cycle(places: Places, place_id: UUID, parent_ids: Iterable[UUID]) -> UUID | None:

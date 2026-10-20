@@ -88,6 +88,11 @@ async def test_an_event_shows_its_place_then_and_now(api_database):
     old = await at("1900")
     assert old["name_then"] == "Sorochintsy, Myrhorod uyezd, Poltava gubernia"
     assert (old["name"], old["name_today"]) == ("Sorochintsy", "Velyki Sorochyntsi")
+    # "bef. 1919" falls in 1918 at the latest, "aft. 1918" in 1919 at the earliest.
+    assert (await at("BEF 1919"))["name_then"] == "Sorochintsy, Myrhorod uyezd, Poltava gubernia"
+    assert (await at("AFT 1918"))["name_then"] == (
+        "Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia"
+    )
     # 1923: both jurisdictions hold; the one that started then wins.
     assert (await at("1923"))["name_then"] == "Velyki Sorochyntsi, Myrhorod raion, Poltava gubernia"
     # 1930: the region has no name recorded: the last one before the gap.

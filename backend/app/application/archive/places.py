@@ -16,9 +16,15 @@ from db.models import Event, Place, PlaceName, PlaceParent, Source
 
 
 def record_day(record: Event | Source) -> date | None:
-    """The day a record's places are named as of: its date's sort day
-    (the start; "aft. 1920" the end of 1920). None without a date."""
+    """The day a record's places are named as of: a day the date can fall on.
+    "bef. 1919" is named as of the end of 1918 and "aft. 1918" as of the start of
+    1919 (their sort days lie outside their bounds); anything else as of its
+    sort day (the start). None without a date."""
 
+    if record.date_qualifier == "before" and record.date_latest is not None:
+        return record.date_latest
+    if record.date_qualifier == "after" and record.date_earliest is not None:
+        return record.date_earliest
     key = record.date_sort_key
     return date.fromordinal(key // 10) if key is not None else None
 
