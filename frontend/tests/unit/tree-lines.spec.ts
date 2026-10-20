@@ -178,6 +178,12 @@ describe('line jumps', () => {
         r,
       )
       expect(above.solid).toContain(`M150 ${100 - off}V40`)
+      // The same stem given from its bar end.
+      const reversed = wirePaths(
+        layoutOf([connector('m', { join: married, stem: v(150, 160, 100) })], options),
+        r,
+      )
+      expect(reversed.solid).toContain(`M150 160V${100 + off}`)
       // Partners' single line, beside the married couple in the same row: the stem meets it.
       const partners = wirePaths(
         layoutOf(
