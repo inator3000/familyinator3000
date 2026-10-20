@@ -322,6 +322,12 @@ async def test_the_family_card_window_keeps_siblings_own_families_outside(api_da
     family = await wider_kovalenko(alice)
     card = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=1, down=1, mode="family")
     assert card["mode"] == "family"
+    # One generation each way at most, and the answer says how far it went.
+    deep = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=3, down=2, mode="family")
+    assert (deep["up"], deep["down"]) == (1, 1)
+    assert keys(family, deep) == keys(family, card)
+    flat = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=0, down=1, mode="family")
+    assert flat["up"] == 0 and "kateryna" not in keys(family, flat)
     assert keys(family, card) == {
         "mykola", "hanna", "vira", "petro_m", "olha", "ivan_m",
         "petro_h", "kateryna", "stepan", "lidiia",

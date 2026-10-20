@@ -39,7 +39,8 @@ TREE_MODE_DESCRIPTION = (
     " ancestor in the window, with co-parents; all: everyone linked to the focus through any"
     " family inside the window (in-laws, step relatives), at most 600 people; family (not a"
     " tree setting): a person's family card, their families and their parents with every"
-    " family of each parent, siblings' own families left out"
+    " family of each parent, siblings' own families left out; at most one generation each"
+    " way, the answer's `up` / `down` say how far it went"
 )
 
 

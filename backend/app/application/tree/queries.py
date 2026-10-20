@@ -69,6 +69,9 @@ async def tree(
     workspace_id = workspace.workspace_id
     if mode is None:
         mode = TreeScope((await _tree_settings(db, workspace)).mode.value)
+    if mode is TreeScope.FAMILY:
+        # The family card reaches one generation each way at most; the answer says so.
+        up, down = min(up, 1), min(down, 1)
     if focus is None:
         focus = await default_focus(db, workspace)
     else:

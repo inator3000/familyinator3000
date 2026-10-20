@@ -1,0 +1,104 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import type { Person } from '../../src/api/contracts'
+import PersonView from '../../src/views/people/PersonView.vue'
+import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
+import { personRecord } from '../support/proofFixtures'
+
+let record: Person
+let newerOnTop: boolean
+let wrapper: ReturnType<typeof mount> | null = null
+
+function respond(input: unknown): Response {
+  const url = new URL(
+    String(input instanceof Request ? input.url : input),
+    'https://family.example.test',
+  )
+  if (url.pathname === '/api/tree')
+    return Response.json({ ...mykolaTree, mode: 'family', total: mykolaTree.people.length })
+  if (url.pathname === '/api/me/tree-settings')
+    return Response.json({ mode: 'all', newer_on_top: newerOnTop })
+  if (url.pathname === '/api/me/home-person') return Response.json({ person: null })
+  if (url.pathname === `/api/people/${record.id}`) return Response.json(record)
+  return Response.json({ detail: 'not here' }, { status: 404 })
+}
+
+const treeRequests = () =>
+  mocks.fetcher.mock.calls
+    .map(([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x'))
+    .filter((url) => url.pathname === '/api/tree')
+
+const topOf = (given: string) =>
+  Number.parseFloat(
+    [...document.body.querySelectorAll<HTMLElement>('.person-mini button.fam-node')].find((node) =>
+      node.getAttribute('aria-label')?.startsWith(given),
+    )!.style.top,
+  )
+
+async function open() {
+  record = personRecord({ id: mykolaTree.focus_id })
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/person/:id', component: PersonView },
+      { path: '/:p(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push(`/person/${record.id}`)
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown) => respond(input))
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+describe('the family diagram on a person’s page', () => {
+  it('asks for the family card’s own window, whatever the tree view shows', async () => {
+    newerOnTop = true
+    await open()
+    const [request, ...rest] = treeRequests()
+    expect(rest).toEqual([])
+    expect(Object.fromEntries(request!.searchParams)).toEqual({
+      focus: mykolaTree.focus_id,
+      up: '1',
+      down: '1',
+      mode: 'family',
+    })
+  })
+
+  it('is drawn the way up the member’s tree is', async () => {
+    newerOnTop = true
+    await open()
+    expect(topOf('Petro Mykolaiovych')).toBeLessThan(topOf('Mykola'))
+    expect(topOf('Kateryna')).toBeGreaterThan(topOf('Mykola'))
+    wrapper?.unmount()
+    document.body.innerHTML = ''
+    setActivePinia(createPinia())
+    newerOnTop = false
+    await open()
+    expect(topOf('Kateryna')).toBeLessThan(topOf('Mykola'))
+  })
+})
