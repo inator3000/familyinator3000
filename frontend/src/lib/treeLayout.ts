@@ -127,7 +127,7 @@ export interface Segment {
   y2: number
   dashed?: boolean
   /** Not a blood line of the focus: a line to someone who is not their child by birth (an
-   * in-law's parents to the in-law and his brothers and sisters, a step or adoptive link), or a
+   * in-law's parents to the in-law and their brothers and sisters, a step or adoptive link), or a
    * couple line between two people neither of whom is the focus's blood relative. */
   quiet?: boolean
 }
@@ -1525,7 +1525,7 @@ class Layout {
     }
   }
 
-  /** The families the walk left out that hang on someone drawn: an in-law's parents with his
+  /** The families the walk left out that hang on someone drawn: an in-law's parents with their
    * brothers and sisters (and their own relatives), or the family of a child drawn only as a
    * dashed link. Each grows as a group of its own, out past everything on the side nearer the
    * person it hangs on, and its line goes to that person's own card. */
