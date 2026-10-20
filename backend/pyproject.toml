@@ -64,7 +64,7 @@ extend-immutable-calls = [
 # A security fix younger than that: exempt it with `<package> = false`
 # in exclude-newer-package, re-lock, and drop it once it is 3 days old.
 exclude-newer = "3 days"
-exclude-newer-package = { inator-backend-kit = false }
+exclude-newer-package = { inator-backend-kit = false, certifi = false }  # certifi (GHSA-6q48-6c7w-9gw2): release-age exemption until 2026-10-23
 
 [tool.uv.sources]
 inator-backend-kit = { index = "inator" }
