@@ -1373,7 +1373,19 @@ class Layout {
       const middle = (Math.min(...xs) + Math.max(...xs)) / 2
       const left = Math.min(...boxes.map((b) => b.x))
       const right = Math.max(...boxes.map((b) => b.x + b.w))
-      return { frame, stem, middle, left, right }
+      // The stem may be pressed aside, but never over anyone else in the children's row:
+      // only as far as the run's own partners and the gaps beside it reach.
+      const row = shape.boxes
+        .filter((b) => b.row === frame.chain.row + 1 && !/^[xy]:/.test(b.key))
+        .sort((a, b) => a.x - b.x)
+      let [from, to] = [left, right]
+      for (const b of row) if (b.x >= to && b.x - to <= this.o.gapX + 0.5) to = b.x + b.w
+      for (const b of [...row].reverse()) {
+        if (b.x + b.w <= from && from - (b.x + b.w) <= this.o.gapX + 0.5) from = b.x
+      }
+      const lo = Math.max(...row.filter((b) => b.x + b.w <= from).map((b) => b.x + b.w), -Infinity)
+      const hi = Math.min(...row.filter((b) => b.x >= to).map((b) => b.x), Infinity)
+      return { frame, stem, middle, left, right, lo, hi }
     })
     planned.sort((a, b) => rank[a.frame.side] - rank[b.frame.side] || a.middle - b.middle)
     const primary = planned.filter((p) => !p.frame.secondary)
@@ -1381,6 +1393,7 @@ class Layout {
       primary.map((p) => p.frame.unit),
       primary.map((p) => p.middle - p.stem),
       this.o.unitGap,
+      primary.map((p) => ({ lo: p.lo - p.stem, hi: p.hi - p.stem })),
     )
     const placed = new Map(primary.map((p, k) => [p, positions[k]!]))
     // Adoptive, step and foster couples outside the primary ones, on their member's side; a

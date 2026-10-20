@@ -27,7 +27,7 @@ import lysenkoAll from '../fixtures/lysenko-taras-all-3-2.json'
 import lysenkoBlood from '../fixtures/lysenko-taras-blood-3-2.json'
 import lysenkoSiblings from '../fixtures/lysenko-taras-direct_siblings-3-2.json'
 import petro from '../fixtures/kovalenko-petro-2-1.json'
-import { ghostCrossings, layoutViolations } from '../support/treeFuzz'
+import { fuzzWindow, ghostCrossings, layoutViolations } from '../support/treeFuzz'
 
 const fixtures: Record<string, TreeInput> = {
   mykola: mykola as TreeInput,
@@ -495,6 +495,27 @@ describe('tree layout', () => {
       expect(parents.drops.map((d) => d.key).sort()).toEqual([ref.key, at('Inna').key].sort())
       expect(at('Kuzma').x).toBeGreaterThan(at('Liliia').x)
     }
+  })
+
+  it("never presses a couple aside over another family in its children's row (fuzz window 108)", () => {
+    // The couple of f-017 is pushed left by the couples beside it; its line must stop at the
+    // card next to its child's run (the focus's partner's reference), not run over it.
+    const { tree } = fuzzWindow(108)
+    const layout = layoutTree(tree, DESKTOP_LAYOUT)
+    const c = layout.connectors.find((item) => item.familyId === 'f-017')!
+    const kids = c.drops.map((d) => layout.nodes.find((n) => n.key === d.key)!)
+    const row = layout.nodes.filter((n) => n.row === kids[0]!.row).sort((a, b) => a.x - b.x)
+    // The run with the partners and gaps of a couple beside it, and the nearest card past it.
+    let [from, to] = [Math.min(...kids.map((n) => n.x)), Math.max(...kids.map((n) => n.x + n.w))]
+    for (const n of row) if (n.x >= to && n.x - to <= DESKTOP_LAYOUT.gapX + 0.5) to = n.x + n.w
+    for (const n of [...row].reverse()) {
+      if (n.x + n.w <= from && from - (n.x + n.w) <= DESKTOP_LAYOUT.gapX + 0.5) from = n.x
+    }
+    const before = row.filter((n) => n.x + n.w <= from)
+    const after = row.filter((n) => n.x >= to)
+    expect(before.length).toBeGreaterThan(0)
+    expect(c.stem!.x1).toBeGreaterThanOrEqual(Math.max(...before.map((n) => n.x + n.w)))
+    if (after.length) expect(c.stem!.x1).toBeLessThanOrEqual(Math.min(...after.map((n) => n.x)))
   })
 
   it('lays out 300 people in under 50 ms', () => {
