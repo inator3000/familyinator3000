@@ -637,6 +637,7 @@ async def test_a_portrait_is_a_square_of_a_linked_photo(api_database, file_store
     # The portrait url travels with every summary of the person.
     page = await alice.ok("GET", f"/api/people/{mykola}")
     assert page["portrait_url"] == portrait["portrait_url"]
+    assert page["portrait"] == portrait
     listed = await alice.ok("GET", "/api/people")
     urls = {item["id"]: item["portrait_url"] for item in listed["items"]}
     assert urls == {mykola: portrait["portrait_url"], hanna: None}
@@ -795,6 +796,9 @@ async def test_gallery_filters_sorts_and_cursor(api_database, file_store) -> Non
     ]
     assert await titles(year_from=1950, year_to=1959) == ["Hanna with Petro and Olha"]
     assert await titles(unlinked="true") == ["Unsorted"]
+    # Words of the title in any script (KMU 2010): "Лубни" finds "Lubny".
+    assert await titles(q="Лубни") == ["Wedding, Lubny, 1947"]
+    assert await titles(q="metric scan") == ["Metric book page, 1921 (scan)"]
 
     # Pages of two cover everything once, in order.
     seen, cursor = [], None
@@ -917,3 +921,24 @@ async def test_another_workspaces_media_is_not_found(api_database, file_store) -
     assert [m["id"] for m in (await bob.ok("GET", "/api/media"))["items"]] == [bob_photo["id"]]
     assert (await bob.ok("GET", "/api/media", person_id=mykola))["items"] == []
     assert (await alice.ok("GET", f"/api/media/{photo['id']}"))["portraits"] == [mykola]
+
+
+async def test_a_small_face_in_a_big_camera_jpeg_still_makes_a_portrait(
+    api_database, file_store, monkeypatch
+) -> None:
+    """A crop of 300 px would decode the whole photo at full size; over the
+    budget it is decoded at half size instead of being refused."""
+
+    alice = await member(api_database, "alice")
+    person = await alice.person(name("Mykola"))
+    monkeypatch.setitem(decode.MAX_DECODED_PIXELS, "JPEG", 4_000_000)
+    # 4000 x 3200 (12.8 MP) baseline: the upload decodes at half size and passes.
+    photo = await _photo(alice, two_halves((4000, 3200), "JPEG"), "big.jpg", person_id=person["id"])
+    crop = {"x": 0.1, "y": 0.1, "w": 0.075, "h": 0.09375}  # 300 x 300 px on the red half
+    portrait = await alice.ok(
+        "PUT", f"/api/people/{person['id']}/portrait", {"media_id": photo["id"], "crop": crop}
+    )
+    _, _, body = await download(alice, portrait["portrait_url"])
+    square = decoded(body).convert("RGB")
+    assert square.size == (256, 256)
+    assert _close(square.getpixel((128, 128)), (255, 0, 0))

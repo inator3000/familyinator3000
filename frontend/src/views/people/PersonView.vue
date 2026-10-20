@@ -36,6 +36,7 @@ import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawe
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
 import PersonEvents from '../../components/PersonEvents.vue'
+import PersonPhotos from '../../components/PersonPhotos.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofChip from '../../components/ProofChip.vue'
@@ -280,7 +281,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
     <template v-else-if="p">
       <PageCard class="person-head">
         <div class="person-head__row">
-          <Portrait :id="p.id" :size="isMobile ? 72 : 96" shape="rounded" />
+          <Portrait :id="p.id" :url="p.portrait_url" :size="isMobile ? 72 : 96" shape="rounded" />
           <div class="person-head__copy">
             <Eyebrow>
               Person<template v-if="p.birth_surname !== 'unknown'">
@@ -473,7 +474,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   :key="`${family.family_id}-${parent.person.id}`"
                   @activate="openPerson(parent.person.id)"
                 >
-                  <template #leading><Portrait :id="parent.person.id" :size="32" /></template>
+                  <template #leading
+                    ><Portrait
+                      :id="parent.person.id"
+                      :url="parent.person.portrait_url"
+                      :size="32"
+                    /></template
+                  >
                   <span class="fam-row-title fam-ellipsis">{{ shortName(parent.person) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ parentLabel(parent.person.sex, parent.relation) }}
@@ -519,7 +526,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 
               <template v-for="family in p.relatives.families" :key="family.family_id">
                 <InteractiveRow v-if="family.partner" @activate="openPerson(family.partner.id)">
-                  <template #leading><Portrait :id="family.partner.id" :size="32" /></template>
+                  <template #leading
+                    ><Portrait
+                      :id="family.partner.id"
+                      :url="family.partner.portrait_url"
+                      :size="32"
+                    /></template
+                  >
                   <span class="fam-row-title fam-ellipsis">{{ shortName(family.partner) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ partnerLabel(family.partner.sex, family.kind) }}
@@ -544,7 +557,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   :indent="family.partner ? 1 : 0"
                   @activate="openPerson(child.person.id)"
                 >
-                  <template #leading><Portrait :id="child.person.id" :size="28" /></template>
+                  <template #leading
+                    ><Portrait
+                      :id="child.person.id"
+                      :url="child.person.portrait_url"
+                      :size="28"
+                    /></template
+                  >
                   <span class="fam-row-title fam-ellipsis">{{ shortName(child.person) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ childLabel(child.person.sex, child.relation) }}
@@ -567,7 +586,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 :key="`s-${sibling.family_id}-${sibling.person.id}`"
                 @activate="openPerson(sibling.person.id)"
               >
-                <template #leading><Portrait :id="sibling.person.id" :size="32" /></template>
+                <template #leading
+                  ><Portrait
+                    :id="sibling.person.id"
+                    :url="sibling.person.portrait_url"
+                    :size="32"
+                  /></template
+                >
                 <span class="fam-row-title fam-ellipsis">{{ shortName(sibling.person) }}</span>
                 <span class="fam-row-sub fam-ellipsis">
                   {{ siblingLabel(sibling) }}
@@ -585,6 +610,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               </p>
             </div>
           </PageCard>
+
+          <PersonPhotos :person="p" @changed="load" />
 
           <PageCard>
             <SectionHeader

@@ -49,6 +49,7 @@ export function timelineEvent(
     participants: [],
     proof: 'unconfirmed',
     citations: [],
+    media: [],
     created_at: '2026-10-19T00:00:00Z',
     updated_at: '2026-10-19T00:00:00Z',
     ...fields,

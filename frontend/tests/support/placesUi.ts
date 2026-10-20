@@ -72,6 +72,7 @@ function person(id: string, name: string, lifespan: string) {
     sourced: true,
     unsourced_events: 0,
     unsourced_names: 0,
+    portrait_url: null,
     updated_at: STAMP,
   }
 }
@@ -150,6 +151,7 @@ export function sorochyntsi(overrides: Partial<PlaceRecord> = {}): PlaceRecord {
             participants: [],
             proof: 'confirmed',
             citations: [],
+            media: [],
             role: 'principal',
             created_at: STAMP,
             updated_at: STAMP,

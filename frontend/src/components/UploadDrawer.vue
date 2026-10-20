@@ -1,0 +1,292 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue'
+import { NIcon } from 'naive-ui'
+import { AlertCircle, CheckmarkCircle } from '@vicons/ionicons5'
+import {
+  FileDropzone,
+  FormField,
+  ModalFooter,
+  ResponsiveDrawer,
+  SegmentedPicker,
+  SoftButton,
+} from '@inator/ui-kit'
+import type { MediaKind, MediaRecord } from '../api/contracts'
+import {
+  ACCEPT,
+  formatBytes,
+  KIND_LABELS,
+  type UploadFailure,
+  type UploadTarget,
+  uploadFailureMessage,
+  uploadFile,
+} from '../lib/media'
+
+// Upload photos and scans, one request per file so each has its own progress
+// bar and its own answer: a refused file says why and the rest go on.
+const show = defineModel<boolean>('show', { required: true })
+const props = withDefaults(
+  defineProps<{
+    /** Every file is linked to it as it is stored. */
+    target?: UploadTarget | null
+    /** "Photos of Mykola Kovalenko" */
+    subtitle?: string
+    kind?: MediaKind
+    kinds?: MediaKind[]
+  }>(),
+  { target: null, subtitle: '', kind: 'photo', kinds: () => ['photo', 'scan', 'document'] },
+)
+const emit = defineEmits<{ uploaded: [media: MediaRecord] }>()
+
+interface Row {
+  key: number
+  file: File
+  kind: MediaKind
+  state: 'waiting' | 'sending' | 'done' | 'failed'
+  progress: number
+  message: string
+}
+
+const kind = ref<MediaKind>(props.kind)
+const picked = ref<File[]>([])
+const rows = ref<Row[]>([])
+let next = 0
+let running = false
+const controller = { current: null as AbortController | null }
+
+watch(show, (open) => {
+  if (open) {
+    kind.value = props.kind
+    if (!rows.value.some((row) => row.state === 'sending' || row.state === 'waiting')) {
+      rows.value = []
+    }
+  }
+})
+
+const kindOptions = computed(() =>
+  props.kinds.map((value) => ({ value, label: KIND_LABELS[value] })),
+)
+const sending = computed(() => rows.value.some((row) => row.state === 'sending'))
+const pending = computed(() => rows.value.filter((row) => row.state === 'waiting').length)
+const doneCount = computed(() => rows.value.filter((row) => row.state === 'done').length)
+
+watch(picked, (files) => {
+  if (!files.length) return
+  for (const file of files) {
+    rows.value.push({
+      key: next++,
+      file,
+      kind: kind.value,
+      state: 'waiting',
+      progress: 0,
+      message: '',
+    })
+  }
+  picked.value = []
+  void run()
+})
+
+async function run() {
+  if (running) return
+  running = true
+  try {
+    for (;;) {
+      const row = rows.value.find((item) => item.state === 'waiting')
+      if (!row) break
+      row.state = 'sending'
+      controller.current = new AbortController()
+      try {
+        const media = await uploadFile(
+          row.file,
+          { kind: row.kind, target: props.target ?? undefined },
+          (fraction) => (row.progress = fraction),
+          controller.current.signal,
+        )
+        row.state = 'done'
+        row.progress = 1
+        emit('uploaded', media)
+      } catch (error) {
+        row.state = 'failed'
+        row.message =
+          error instanceof DOMException ? 'Stopped' : uploadFailureMessage(error as UploadFailure)
+      }
+    }
+  } finally {
+    running = false
+    controller.current = null
+  }
+}
+
+function stop() {
+  for (const row of rows.value) {
+    if (row.state === 'waiting') {
+      row.state = 'failed'
+      row.message = 'Stopped'
+    }
+  }
+  controller.current?.abort()
+}
+
+function percent(row: Row) {
+  return `${Math.round(row.progress * 100)}%`
+}
+</script>
+
+<template>
+  <ResponsiveDrawer
+    v-model="show"
+    title="Upload"
+    :subtitle="subtitle"
+    :width="520"
+    height-preset="viewport"
+  >
+    <div class="fam-upload">
+      <FormField v-if="kindOptions.length > 1" group label="These files are">
+        <SegmentedPicker
+          v-model="kind"
+          :options="kindOptions"
+          aria-label="Kind of the files"
+          size="small"
+          fit="content"
+        />
+      </FormField>
+      <FileDropzone
+        v-model="picked"
+        :accept="ACCEPT[kind]"
+        multiple
+        title="Choose files or drop them here"
+        active-title="Drop to upload"
+        :hint="
+          kind === 'photo'
+            ? 'JPEG, PNG, WebP or AVIF, up to 25 MB each'
+            : 'JPEG, PNG, WebP, AVIF or PDF, up to 25 MB each'
+        "
+      />
+      <ul v-if="rows.length" class="fam-upload__rows" aria-label="Uploads">
+        <li
+          v-for="row in rows"
+          :key="row.key"
+          class="fam-upload__row"
+          :class="`fam-upload__row--${row.state}`"
+        >
+          <div class="fam-upload__line">
+            <span class="fam-upload__name fam-ellipsis">{{ row.file.name }}</span>
+            <span class="fam-upload__size">{{ formatBytes(row.file.size) }}</span>
+            <n-icon
+              v-if="row.state === 'done'"
+              :size="16"
+              class="fam-upload__ok"
+              aria-label="Stored"
+              ><CheckmarkCircle /></n-icon
+            >
+            <n-icon
+              v-else-if="row.state === 'failed'"
+              :size="16"
+              class="fam-upload__bad"
+              aria-label="Refused"
+              ><AlertCircle /></n-icon
+            >
+            <span v-else class="fam-upload__percent">{{
+              row.state === 'waiting' ? 'waiting' : percent(row)
+            }}</span>
+          </div>
+          <div
+            v-if="row.state === 'sending' || row.state === 'waiting'"
+            class="fam-upload__bar"
+            role="progressbar"
+            :aria-valuenow="Math.round(row.progress * 100)"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            :aria-label="`Uploading ${row.file.name}`"
+          >
+            <span :style="{ width: percent(row) }" />
+          </div>
+          <p v-if="row.state === 'failed'" class="fam-upload__message">{{ row.message }}</p>
+        </li>
+      </ul>
+    </div>
+    <template #footer>
+      <ModalFooter>
+        <span class="fam-upload__summary">
+          <template v-if="sending || pending">{{ pending + 1 }} to go</template>
+          <template v-else-if="doneCount">{{ doneCount }} stored</template>
+        </span>
+        <SoftButton v-if="sending || pending" @click="stop">Stop</SoftButton>
+        <SoftButton v-else @click="show = false">Done</SoftButton>
+      </ModalFooter>
+    </template>
+  </ResponsiveDrawer>
+</template>
+
+<style scoped>
+.fam-upload {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.fam-upload__rows {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fam-upload__row {
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface-2);
+}
+.fam-upload__row--failed {
+  border-color: color-mix(in srgb, var(--color-danger, #e5484d) 55%, var(--color-border));
+}
+.fam-upload__line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13px;
+}
+.fam-upload__name {
+  flex: 1;
+  color: var(--color-text-strong);
+}
+.fam-upload__size,
+.fam-upload__percent {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.fam-upload__ok {
+  color: var(--color-success, #46a758);
+}
+.fam-upload__bad {
+  color: var(--color-danger, #e5484d);
+}
+.fam-upload__bar {
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-surface-inset);
+}
+.fam-upload__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-brand);
+  transition: width 0.2s ease;
+}
+.fam-upload__message {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--color-danger-text, #f3a4a4);
+}
+.fam-upload__summary {
+  margin-right: auto;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+</style>

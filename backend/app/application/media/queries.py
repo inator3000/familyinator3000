@@ -18,6 +18,7 @@ from app.application.archive.summaries import today_utc
 from app.application.media import decode, reads
 from app.application.media.presenters import is_image, media_out, media_summary
 from app.contracts.media import MediaKind, MediaOut, MediaPageOut, MediaSort
+from app.domain import names as name_rules
 from app.ports.files import FileStore, Variant
 from db.models import Media, MediaLink, Portrait
 
@@ -78,6 +79,7 @@ def _comparable(key: tuple) -> tuple:
 
 async def list_media(
     *,
+    q: str | None,
     kind: MediaKind | None,
     person_id: UUID | None,
     event_id: UUID | None,
@@ -99,6 +101,7 @@ async def list_media(
     workspace_id = workspace.workspace_id
     codec = MEDIA_CURSORS[sort]
     query = {
+        "q": q,
         "kind": kind.value if kind else None,
         "person_id": str(person_id) if person_id else None,
         "event_id": str(event_id) if event_id else None,
@@ -142,6 +145,18 @@ async def list_media(
             Media.date_sort_key < date(year_to, 12, 31).toordinal() * 10 + 10
         )
     rows = list((await db.execute(statement)).scalars())
+    words = [name_rules.search_forms(word) for word in (q or "").split()]
+    words = [forms for forms in words if forms]
+    if words:
+        keys = {
+            media.id: name_rules.search_key((media.title, media.description, media.file_name))
+            for media in rows
+        }
+        rows = [
+            media
+            for media in rows
+            if all(any(form in keys[media.id] for form in forms) for forms in words)
+        ]
     keyed = sorted(
         ((_comparable(_sort_key(sort, media)), media) for media in rows), key=lambda item: item[0]
     )

@@ -221,7 +221,12 @@ function saved(person: PersonSummary) {
         <div class="fam-stack">
           <PageCard v-if="home">
             <div class="home-person">
-              <Portrait :id="home.person.id" :size="56" shape="rounded" />
+              <Portrait
+                :id="home.person.id"
+                :url="home.person.portrait_url"
+                :size="56"
+                shape="rounded"
+              />
               <div class="home-person__copy">
                 <Eyebrow>Home person · you</Eyebrow>
                 <RouterLink
@@ -281,7 +286,13 @@ function saved(person: PersonSummary) {
                 :last="index === board.recent.length - 1"
                 :interactive="false"
               >
-                <template #leading><Portrait :id="item.person.id" :size="30" /></template>
+                <template #leading
+                  ><Portrait
+                    :id="item.person.id"
+                    :url="item.person.portrait_url"
+                    :size="30"
+                  /></template
+                >
                 <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
                 <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
                 <template #trailing>
@@ -403,7 +414,13 @@ function saved(person: PersonSummary) {
                 :last="index === board.recent.length - 1"
                 @activate="router.push(`/person/${item.person.id}`)"
               >
-                <template #leading><Portrait :id="item.person.id" :size="30" /></template>
+                <template #leading
+                  ><Portrait
+                    :id="item.person.id"
+                    :url="item.person.portrait_url"
+                    :size="30"
+                  /></template
+                >
                 <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
                 <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
                 <template #trailing

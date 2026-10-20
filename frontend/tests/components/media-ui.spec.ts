@@ -1,0 +1,254 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  globalThis.URL.createObjectURL = () => 'blob:picture'
+  globalThis.URL.revokeObjectURL = () => {}
+  return { fetcher }
+})
+
+import { FileDropzone, SelectChip } from '@inator/ui-kit'
+import { setTokensFromResponse } from '../../src/api/client'
+import MediaViewer from '../../src/components/MediaViewer.vue'
+import Portrait from '../../src/components/Portrait.vue'
+import UploadDrawer from '../../src/components/UploadDrawer.vue'
+import PhotosView from '../../src/views/photos/PhotosView.vue'
+import { path, requests } from '../support/sources'
+
+const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
+const WEDDING = '01a1556d-0000-7000-8000-00000000aa01'
+const STAMP = '2026-10-20T00:00:00Z'
+
+function mediaRecord(fields: Record<string, unknown> = {}) {
+  return {
+    id: WEDDING,
+    kind: 'photo',
+    title: 'Wedding, Lubny, 1947',
+    date: null,
+    place: null,
+    content_type: 'image/jpeg',
+    width: 2400,
+    height: 1600,
+    thumbnail_url: `/api/media/${WEDDING}/thumbnail`,
+    preview_url: `/api/media/${WEDDING}/preview`,
+    file_url: `/api/media/${WEDDING}/file`,
+    links: [
+      {
+        id: 'L1',
+        target: { kind: 'person', id: MYKOLA, label: 'Mykola Kovalenko', detail: null },
+        position: 0,
+        region: null,
+      },
+      {
+        id: 'L2',
+        target: { kind: 'event', id: 'E1', label: 'Marriage · 1947', detail: 'Mykola & Hanna' },
+        position: 0,
+        region: null,
+      },
+    ],
+    created_at: STAMP,
+    description: null,
+    file_name: 'wedding.jpg',
+    size_bytes: 1000,
+    uploaded_by: null,
+    portraits: [MYKOLA],
+    updated_at: STAMP,
+    ...fields,
+  }
+}
+
+const page = (items: unknown[] = []) => ({
+  items,
+  total: items.length,
+  has_more: false,
+  next_cursor: null,
+})
+const sent = (route: string, method = 'GET') =>
+  requests(mocks.fetcher.mock.calls).filter(
+    (request) => path(request.url) === route && request.method === method,
+  )
+const buttons = (label: string) =>
+  [...document.body.querySelectorAll('button')].filter((b) => b.textContent?.trim() === label)
+
+let answers: Record<string, (request: Request) => unknown>
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  mocks.fetcher.mockReset()
+  answers = {
+    'GET /media': () => page([mediaRecord()]),
+    [`GET /media/${WEDDING}`]: () => mediaRecord(),
+    [`DELETE /media/${WEDDING}`]: () => ({ ok: true, links: 2, portraits: 1 }),
+    [`GET /media/${WEDDING}/preview`]: () => new Response(new Blob(['x'])),
+    [`GET /media/${WEDDING}/thumbnail`]: () => new Response(new Blob(['x'])),
+    'GET /portraits/P1': () => new Response(new Blob(['x'])),
+    'GET /people': () => page([]),
+    'GET /places': () => page([]),
+    [`GET /people/${MYKOLA}`]: () => ({ id: MYKOLA, display_name: 'Mykola Kovalenko' }),
+  }
+  mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+    const request = input instanceof Request ? input : new Request(String(input), init)
+    const key = `${request.method} ${path(request.url)}`
+    const answer = answers[key]?.(request)
+    if (answer === undefined) return Response.json({ detail: 'not mocked' }, { status: 500 })
+    return answer instanceof Response ? answer : Response.json(answer)
+  })
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+})
+
+let wrapper: ReturnType<typeof mount> | null = null
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+describe('the gallery', () => {
+  async function visit(address: string) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/photos', component: PhotosView },
+        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/sources/:id', component: { template: '<p>source</p>' } },
+      ],
+    })
+    await router.push(address)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    return router
+  }
+
+  it('asks for the kind, person, place and decade the address names', async () => {
+    await visit(`/photos?kind=scan&person=${MYKOLA}&decade=1940&unlinked=1`)
+    const query = new URL(sent('/media').at(-1)!.url).searchParams
+    expect(query.get('kind')).toBe('scan')
+    expect(query.get('person_id')).toBe(MYKOLA)
+    expect(query.get('year_from')).toBe('1940')
+    expect(query.get('year_to')).toBe('1949')
+    expect(query.get('unlinked')).toBe('true')
+  })
+
+  it('writes the sort back into the address', async () => {
+    const router = await visit('/photos')
+    wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', 'recent')
+    await flushPromises()
+    expect(router.currentRoute.value.query.sort).toBe('recent')
+    expect(new URL(sent('/media').at(-1)!.url).searchParams.get('sort')).toBe('recent')
+  })
+
+  it('drops a deleted item from the grid without reloading it', async () => {
+    await visit('/photos')
+    buttons('').length
+    const tile = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open Wedding, Lubny, 1947"]',
+    )!
+    tile.click()
+    await flushPromises()
+    buttons('Delete').at(-1)!.click()
+    await flushPromises()
+    buttons('Delete for good').at(-1)!.click()
+    await flushPromises()
+    expect(sent(`/media/${WEDDING}`, 'DELETE')).toHaveLength(1)
+    expect(document.body.querySelector('button[aria-label="Open Wedding, Lubny, 1947"]')).toBeNull()
+    expect(document.body.textContent).toContain('0 photos and scans')
+  })
+})
+
+describe('the viewer', () => {
+  it('names the links and the portrait that go before it deletes, and deletes once', async () => {
+    wrapper = mount(MediaViewer, {
+      props: { ids: [WEDDING], index: 0 },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+
+    buttons('Delete').at(-1)!.click()
+    await flushPromises()
+    expect(sent(`/media/${WEDDING}`, 'DELETE')).toHaveLength(0)
+    expect(document.body.textContent).toContain(
+      'It comes off Mykola Kovalenko and Marriage · 1947.',
+    )
+    expect(document.body.textContent).toContain("Mykola Kovalenko's portrait is cut from it")
+
+    buttons('Delete for good').at(-1)!.click()
+    await flushPromises()
+    expect(sent(`/media/${WEDDING}`, 'DELETE')).toHaveLength(1)
+    expect(wrapper.emitted('deleted')).toEqual([[WEDDING]])
+  })
+})
+
+describe('the upload drawer', () => {
+  const original = globalThis.XMLHttpRequest
+  afterEach(() => {
+    globalThis.XMLHttpRequest = original
+  })
+
+  it('says why one file was refused and goes on with the next', async () => {
+    const statuses = [422, 201]
+    const forms: FormData[] = []
+    class FakeXhr {
+      upload = { onprogress: null }
+      onload: (() => void) | null = null
+      onerror = null
+      onabort = null
+      status = 0
+      responseText = ''
+      open() {}
+      setRequestHeader() {}
+      send(form: FormData) {
+        forms.push(form)
+        this.status = statuses.shift()!
+        this.responseText = JSON.stringify(
+          this.status === 201
+            ? { items: [mediaRecord()] }
+            : { detail: { code: 'file.unsupported_type', message: 'No', params: {} } },
+        )
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest
+    wrapper = mount(UploadDrawer, {
+      props: { show: true, target: { person_id: MYKOLA } },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    wrapper
+      .findComponent(FileDropzone)
+      .vm.$emit('update:modelValue', [
+        new File(['<html>'], 'letter.png'),
+        new File(['jpeg'], 'wedding.jpg'),
+      ])
+    await flushPromises()
+    await flushPromises()
+
+    expect(forms.map((form) => (form.get('file') as File).name)).toEqual([
+      'letter.png',
+      'wedding.jpg',
+    ])
+    expect(forms.every((form) => form.get('person_id') === MYKOLA)).toBe(true)
+    expect(document.body.textContent).toContain('Not a file the archive takes')
+    expect(wrapper.emitted('uploaded')).toHaveLength(1)
+    expect(document.body.textContent).toContain('1 stored')
+  })
+})
+
+describe('the portrait', () => {
+  it("shows the person's square once loaded, the silhouette without one", async () => {
+    wrapper = mount(Portrait, { props: { id: MYKOLA, url: '/api/portraits/P1' } })
+    await flushPromises()
+    expect(wrapper.find('img').attributes('src')).toBe('blob:picture')
+    await wrapper.setProps({ url: null })
+    expect(wrapper.find('img').exists()).toBe(false)
+    expect(wrapper.find('svg').exists()).toBe(true)
+  })
+})

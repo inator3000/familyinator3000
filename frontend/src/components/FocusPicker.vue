@@ -9,7 +9,7 @@ import Portrait from './Portrait.vue'
 
 const props = defineProps<{
   /** The person in the middle of the tree. */
-  focus: { id: string; name: string; short: string } | null
+  focus: { id: string; name: string; short: string; portrait_url?: string | null } | null
   compact?: boolean
 }>()
 const emit = defineEmits<{ pick: [personId: string] }>()
@@ -64,7 +64,7 @@ function pick(id: string) {
         class="fam-picker"
         :aria-label="focus ? `Focus: ${focus.name}. Change who is in the middle` : 'Choose who is in the middle'"
       >
-        <Portrait v-if="focus" :id="focus.id" :size="20" />
+        <Portrait v-if="focus" :id="focus.id" :url="focus.portrait_url" :size="20" />
         <span class="fam-picker__name">{{
           focus ? (compact ? focus.short : focus.name) : 'Choose'
         }}</span>
@@ -86,7 +86,9 @@ function pick(id: string) {
           :last="index === items.length - 1"
           @activate="pick(item.id)"
         >
-          <template #leading><Portrait :id="item.id" :size="26" /></template>
+          <template #leading
+            ><Portrait :id="item.id" :url="item.portrait_url" :size="26" /></template
+          >
           <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
           <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
         </InteractiveRow>

@@ -20,6 +20,13 @@ import type {
   FamilyPatch,
   HomePerson,
   LoginInput,
+  MediaChanges,
+  MediaDeleted,
+  MediaLinkChanges,
+  MediaLinkInput,
+  MediaListQuery,
+  MediaPage,
+  MediaRecord,
   Person,
   PersonDeleted,
   PersonInput,
@@ -33,6 +40,8 @@ import type {
   PlaceMerged,
   PlacePage,
   PlaceRecord,
+  PortraitInput,
+  PortraitRecord,
   PreferredInput,
   RegisterInput,
   RelativeAdded,
@@ -179,4 +188,28 @@ export const api = {
   /** Moves names, jurisdictions, places inside, events and sources to `into`; deletes this one. */
   mergePlace: (id: string, into: string) =>
     request<PlaceMerged>(`/places/${id}/merge`, { method: 'POST', json: { into } }),
+  media: (query: MediaListQuery, init: ApiRequestOptions = {}) =>
+    request<MediaPage>('/media', { ...init, query }),
+  mediaItem: (id: string, init: ApiRequestOptions = {}) =>
+    request<MediaRecord>(`/media/${id}`, init),
+  updateMedia: (id: string, data: MediaChanges) =>
+    request<MediaRecord>(`/media/${id}`, { method: 'PATCH', json: data }),
+  /** With its links, its files and the portraits cut from it. */
+  deleteMedia: (id: string) => request<MediaDeleted>(`/media/${id}`, { method: 'DELETE' }),
+  linkMedia: (id: string, data: MediaLinkInput) =>
+    request<MediaRecord>(`/media/${id}/links`, { method: 'POST', json: data }),
+  updateMediaLink: (id: string, linkId: string, data: MediaLinkChanges) =>
+    request<MediaRecord>(`/media/${id}/links/${linkId}`, { method: 'PATCH', json: data }),
+  unlinkMedia: (id: string, linkId: string) =>
+    request<MediaRecord>(`/media/${id}/links/${linkId}`, { method: 'DELETE' }),
+  setPortrait: (personId: string, data: PortraitInput) =>
+    request<PortraitRecord>(`/people/${personId}/portrait`, { method: 'PUT', json: data }),
+  deletePortrait: (personId: string) =>
+    request<{ ok: boolean }>(`/people/${personId}/portrait`, { method: 'DELETE' }),
+  /** A file URL the API handed out (`/api/media/…`), fetched with the API's credentials. */
+  fileBlob: (url: string, init: ApiRequestOptions = {}) =>
+    request<Blob>(url.startsWith(`${BASE}/`) ? url.slice(BASE.length) : url, {
+      ...init,
+      responseType: 'blob',
+    }),
 }

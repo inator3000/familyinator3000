@@ -443,7 +443,9 @@ async function submit() {
               :class="{ 'fam-add__picked': picked?.id === item.id }"
               @activate="picked = item"
             >
-              <template #leading><Portrait :id="item.id" :size="28" /></template>
+              <template #leading
+                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
+              >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
             </InteractiveRow>

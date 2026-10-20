@@ -91,6 +91,7 @@ export function sourceS1(overrides: Partial<SourceRecord> = {}): SourceRecord {
     last_cited_at: '2026-10-19T00:00:00Z',
     created_at: '2026-10-19T00:00:00Z',
     updated_at: '2026-10-19T00:00:00Z',
+    media: [],
     shows: [
       {
         person_id: HANNA,

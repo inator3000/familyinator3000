@@ -70,7 +70,11 @@ describe('Source page', () => {
     await flushPromises()
   }
 
-  const confirmOpen = () => wrapper!.findComponent(ModalCard).props('show')
+  // The delete confirmation (the page's scans viewer is a ModalCard too).
+  const confirmOpen = () =>
+    wrapper!
+      .findAllComponents(ModalCard)
+      .some((card) => String(card.props('title')).startsWith('Delete') && card.props('show'))
 
   it('shows what the source shows, by person, with the excerpt', async () => {
     await visit()

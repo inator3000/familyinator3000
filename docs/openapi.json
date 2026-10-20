@@ -4370,6 +4370,17 @@
             "title": "Places",
             "type": "array"
           },
+          "portrait": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortraitOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the portrait is cut from"
+          },
           "portrait_url": {
             "anyOf": [
               {
@@ -4463,6 +4474,7 @@
           "citations",
           "sources",
           "media",
+          "portrait",
           "created_at"
         ],
         "title": "PersonOut",
@@ -20210,6 +20222,25 @@
       "get": {
         "operationId": "list_media_api_media_get",
         "parameters": [
+          {
+            "description": "Words in the title, description or file name, any case, accents and script",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Words in the title, description or file name, any case, accents and script",
+              "title": "Q"
+            }
+          },
           {
             "in": "query",
             "name": "kind",

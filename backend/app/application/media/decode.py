@@ -267,6 +267,21 @@ _UPRIGHT_TO_STORED = {
 }
 
 
+def _portrait_reduction(pixels: int, side: float, image_format: str) -> int:
+    """The JPEG scale (1, 2, 4 or 8) to decode a portrait at: the smallest
+    that fits the format's budget, else the largest that still gives the
+    crop 256 px. A small face in a 50-89 MP camera JPEG is decoded at half
+    size and comes out a little softer instead of being refused."""
+
+    budget = 1
+    while budget < 8 and pixels / (budget * budget) > MAX_DECODED_PIXELS[image_format]:
+        budget *= 2
+    quality = 1
+    while quality < 8 and side / (quality * 2) >= PORTRAIT_EDGE:
+        quality *= 2
+    return max(budget, quality)
+
+
 def portrait(data: bytes, crop: Box) -> bytes:
     """A square portrait (256 px WebP, no metadata) from ``crop`` of the
     upright image, decoded at the smallest scale that still gives the crop
@@ -281,9 +296,11 @@ def portrait(data: bytes, crop: Box) -> bytes:
             turned = orientation in {5, 6, 7, 8}
             upright_w = stored_h if turned else stored_w
             side = max(1.0, crop.w * upright_w)
-            scale = side / PORTRAIT_EDGE
-            if scale > 1:
-                image.draft("RGB", (math.ceil(stored_w / scale), math.ceil(stored_h / scale)))
+            reduction = _portrait_reduction(stored_w * stored_h, side, image_format)
+            if reduction > 1:
+                image.draft(
+                    "RGB", (math.ceil(stored_w / reduction), math.ceil(stored_h / reduction))
+                )
             if image.width * image.height > MAX_DECODED_PIXELS[image_format]:
                 raise unsupported_file()
             w, h = image.size

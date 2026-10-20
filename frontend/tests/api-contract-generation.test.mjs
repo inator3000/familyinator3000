@@ -20,6 +20,15 @@ test('tracked OpenAPI types every JSON success response', () => {
       assert.ok(success, `${method.toUpperCase()} ${path} has no success response`)
       const [status, response] = success
       if (status === '204') continue
+      // A download answers its bytes under their own media types.
+      const content = Object.values(response?.content ?? {})
+      if (
+        !response?.content?.['application/json'] &&
+        content.length &&
+        content.every((entry) => entry?.schema?.format === 'binary')
+      ) {
+        continue
+      }
       assert.ok(
         response?.content?.['application/json']?.schema,
         `${method.toUpperCase()} ${path} has no typed JSON success schema`,

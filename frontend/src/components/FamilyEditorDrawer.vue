@@ -469,7 +469,7 @@ const deleteText = computed(() => {
       <FormField surface group label="Partners">
         <div v-for="entry in slots" :key="entry.slot" class="fam-family__slot">
           <div v-if="entry.person" class="fam-family__member">
-            <Portrait :id="entry.person.id" :size="32" />
+            <Portrait :id="entry.person.id" :url="entry.person.portrait_url" :size="32" />
             <div class="fam-family__names">
               <span class="fam-row-title fam-ellipsis">{{ shortName(entry.person) }}</span>
               <span class="fam-row-sub fam-ellipsis fam-years">{{ entry.person.lifespan }}</span>
@@ -544,7 +544,9 @@ const deleteText = computed(() => {
               :disabled="pending"
               @activate="pick(item)"
             >
-              <template #leading><Portrait :id="item.id" :size="28" /></template>
+              <template #leading
+                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
+              >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
             </InteractiveRow>
@@ -561,7 +563,7 @@ const deleteText = computed(() => {
         <ol v-else class="fam-family__children">
           <li v-for="(child, index) in children" :key="child.person.id" class="fam-family__child">
             <div class="fam-family__member">
-              <Portrait :id="child.person.id" :size="28" />
+              <Portrait :id="child.person.id" :url="child.person.portrait_url" :size="28" />
               <div class="fam-family__names">
                 <span class="fam-row-title fam-ellipsis">{{ shortName(child.person) }}</span>
                 <span class="fam-row-sub fam-ellipsis fam-years">{{ child.person.lifespan }}</span>

@@ -87,7 +87,12 @@ const otherScript = computed(() =>
     :aria-label="`Selected: ${person.display_name}`"
   >
     <header class="fam-panel__head">
-      <Portrait :id="person.id" :size="mobile ? 42 : 52" shape="rounded" />
+      <Portrait
+        :id="person.id"
+        :url="person.portrait_url"
+        :size="mobile ? 42 : 52"
+        shape="rounded"
+      />
       <div class="fam-panel__title">
         <h2 class="fam-panel__name">{{ person.display_name }}</h2>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
@@ -181,7 +186,9 @@ const otherScript = computed(() =>
           :last="index === relatives.length - 1"
           @activate="emit('select', line.person.id)"
         >
-          <template #leading><Portrait :id="line.person.id" :size="28" /></template>
+          <template #leading
+            ><Portrait :id="line.person.id" :url="line.person.portrait_url" :size="28" /></template
+          >
           <span class="fam-row-title fam-ellipsis">{{ shortName(line.person) }}</span>
           <span class="fam-row-sub fam-ellipsis">
             {{ line.role }}<template v-if="line.detail"> · {{ line.detail }}</template>

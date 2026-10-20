@@ -94,6 +94,11 @@ _TARGET_ERRORS = (
 
 @router.get("/media", response_model=MediaPageOut, responses=cursor_error_responses())
 async def list_media(
+    q: str | None = Query(
+        default=None,
+        max_length=200,
+        description="Words in the title, description or file name, any case, accents and script",
+    ),
     kind: MediaKind | None = None,
     person_id: UUID | None = Query(default=None, description="Linked to this person"),
     event_id: UUID | None = None,
@@ -117,6 +122,7 @@ async def list_media(
     db: AsyncSession = Depends(get_db),
 ):
     return await queries.list_media(
+        q=q,
         kind=kind,
         person_id=person_id,
         event_id=event_id,

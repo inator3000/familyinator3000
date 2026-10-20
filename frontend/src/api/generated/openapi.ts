@@ -2444,6 +2444,8 @@ export interface components {
              * @description The places of the person's own events, each once, in order of the first; a church, cemetery or building counts as the settlement it lies in (Velyki Sorochyntsi → Lubny → Poltava)
              */
             places: components["schemas"]["PlaceRefOut"][];
+            /** @description Where the portrait is cut from */
+            portrait: components["schemas"]["PortraitOut"] | null;
             /**
              * Portrait Url
              * @description The person's 256 px square portrait; null: show the placeholder
@@ -8242,6 +8244,8 @@ export interface operations {
     list_media_api_media_get: {
         parameters: {
             query?: {
+                /** @description Words in the title, description or file name, any case, accents and script */
+                q?: string | null;
                 kind?: components["schemas"]["MediaKind"] | null;
                 /** @description Linked to this person */
                 person_id?: string | null;

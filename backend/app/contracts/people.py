@@ -19,7 +19,7 @@ from pydantic import BeforeValidator, Field, field_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import PersonEventOut
-from app.contracts.media import MediaRefOut
+from app.contracts.media import MediaRefOut, PortraitOut
 from app.contracts.place_refs import PlaceAtOut, PlaceRefOut
 from app.contracts.sources import (
     CitationList,
@@ -414,4 +414,5 @@ class PersonOut(PersonSummaryOut):
         "out, as it is from sourced"
     )
     media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
+    portrait: PortraitOut | None = Field(description="Where the portrait is cut from")
     created_at: datetime

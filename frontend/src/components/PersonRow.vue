@@ -46,7 +46,7 @@ const label = computed(() =>
 
 <template>
   <InteractiveRow :last="last" :aria-label="label" @activate="router.push(`/person/${person.id}`)">
-    <template #leading><Portrait :id="person.id" :size="34" /></template>
+    <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>
       <span v-if="otherScript" class="fam-person-row__other">{{ otherScript }}</span>

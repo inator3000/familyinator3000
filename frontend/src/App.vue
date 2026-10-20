@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   ArchiveOutline,
   GitNetworkOutline,
+  ImagesOutline,
   LocationOutline,
   PeopleOutline,
   TimeOutline,
@@ -17,13 +18,14 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
-// Import joins the menu with its page (PR7).
+// Import joins the menu with its page (PR8).
 const menuOptions = [
   menuItem('Home', '/', navIcons.home),
   menuItem('Tree', '/tree', GitNetworkOutline),
   menuItem('Timeline', '/timeline', TimeOutline),
   menuItem('People', '/people', PeopleOutline),
   menuItem('Places', '/places', LocationOutline),
+  menuItem('Photos', '/photos', ImagesOutline),
   menuItem('Sources', '/sources', ArchiveOutline),
 ]
 // A person's page belongs to People; the tree owns the whole canvas.

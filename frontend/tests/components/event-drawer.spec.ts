@@ -84,6 +84,7 @@ const residence = {
   place_text: 'Lubny',
   description: null,
   note: null,
+  media: [],
   participants: [
     {
       person_id: MYKOLA,

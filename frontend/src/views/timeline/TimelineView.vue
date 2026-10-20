@@ -278,7 +278,9 @@ function resetFilters() {
             :aria-label="`Show the timeline of ${person.display_name}`"
             @activate="pickPerson(person)"
           >
-            <template #leading><Portrait :id="person.id" :size="26" /></template>
+            <template #leading
+              ><Portrait :id="person.id" :url="person.portrait_url" :size="26" /></template
+            >
             <span class="fam-row-title fam-ellipsis">{{ person.display_name }}</span>
             <span class="fam-row-sub fam-ellipsis">{{ person.lifespan }}</span>
           </InteractiveRow>

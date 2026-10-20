@@ -1,0 +1,111 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { NIcon } from 'naive-ui'
+import { AddOutline } from '@vicons/ionicons5'
+import type { MediaKind } from '../api/contracts'
+import type { MediaTileItem, UploadTarget } from '../lib/media'
+import MediaTile from './MediaTile.vue'
+import MediaViewer from './MediaViewer.vue'
+import UploadDrawer from './UploadDrawer.vue'
+
+// A row of a source's scans or an event's photos, in their order, with an
+// "Add" tile that uploads straight onto the target.
+const props = withDefaults(
+  defineProps<{
+    media: MediaTileItem[]
+    target: UploadTarget
+    /** "Metric book · S1" — what the upload drawer says the files are of. */
+    of: string
+    kind?: MediaKind
+    addLabel?: string
+  }>(),
+  { kind: 'scan', addLabel: 'Add scans' },
+)
+const emit = defineEmits<{ changed: [] }>()
+
+const open = ref<number | null>(null)
+const uploading = ref(false)
+const ids = computed(() => props.media.map((item) => item.id))
+let uploaded = false
+function onUploaded() {
+  uploaded = true
+}
+
+function closed(value: boolean) {
+  uploading.value = value
+  if (!value && uploaded) {
+    uploaded = false
+    emit('changed')
+  }
+}
+</script>
+
+<template>
+  <div class="fam-strip">
+    <div v-for="(item, index) in media" :key="item.id" class="fam-strip__item">
+      <div class="fam-strip__frame">
+        <MediaTile :item="item" @open="open = index" />
+      </div>
+      <span class="fam-strip__title fam-ellipsis" :title="item.title">{{ item.title }}</span>
+    </div>
+    <button type="button" class="fam-strip__add" @click="uploading = true">
+      <n-icon :size="18"><AddOutline /></n-icon>
+      <span>{{ addLabel }}</span>
+    </button>
+    <MediaViewer
+      v-model:index="open"
+      :ids="ids"
+      @changed="emit('changed')"
+      @deleted="emit('changed')"
+    />
+    <UploadDrawer
+      :show="uploading"
+      :target="target"
+      :subtitle="`Of ${of}`"
+      :kind="kind"
+      @update:show="closed"
+      @uploaded="onUploaded"
+    />
+  </div>
+</template>
+
+<style scoped>
+.fam-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 10px;
+}
+.fam-strip__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.fam-strip__frame {
+  aspect-ratio: 3 / 4;
+}
+.fam-strip__title {
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.fam-strip__add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  aspect-ratio: 3 / 4;
+  padding: 8px;
+  border: 1px dashed var(--color-border-strong, var(--color-border));
+  border-radius: 10px;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  text-align: center;
+  cursor: pointer;
+}
+.fam-strip__add:hover {
+  border-color: var(--color-brand);
+  color: var(--color-brand);
+}
+</style>

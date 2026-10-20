@@ -485,7 +485,11 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           @click="emit('select', node.personId!)"
           @dblclick="emit('refocus', node.personId!)"
         >
-          <Portrait :id="node.personId!" :size="tiny ? 16 : compact ? 24 : 28" />
+          <Portrait
+            :id="node.personId!"
+            :url="person(node.personId)?.portrait_url"
+            :size="tiny ? 16 : compact ? 24 : 28"
+          />
           <span class="fam-node__text">
             <span class="fam-node__given">{{ givenName(person(node.personId)!) }}</span>
             <span class="fam-node__surname">{{ birthSurname(person(node.personId)!) }}</span>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import MediaStrip from '../../components/MediaStrip.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -189,6 +190,21 @@ function saved(record: SourceRecord) {
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
         </div>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader
+          class="fam-head-inline"
+          title="Scans"
+          :hint="s.media.length ? String(s.media.length) : ''"
+          size="sm"
+        />
+        <MediaStrip
+          :media="s.media"
+          :target="{ source_id: s.id }"
+          :of="`${s.label} · ${s.title}`"
+          @changed="load"
+        />
       </PageCard>
 
       <PageCard>

@@ -242,6 +242,7 @@ const focusLabel = computed(() =>
         id: focusPerson.value.id,
         name: shortName(focusPerson.value),
         short: givenName(focusPerson.value),
+        portrait_url: focusPerson.value.portrait_url,
       }
     : null,
 )

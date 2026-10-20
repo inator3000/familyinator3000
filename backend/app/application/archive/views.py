@@ -25,6 +25,7 @@ from app.application.archive.summaries import (
     snapshot,
 )
 from app.application.media import reads as media_reads
+from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
@@ -388,6 +389,9 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "citations": view.citations.person(person_id),
         "sources": person_sources(view, person_id, events, names, own_facts),
         "media": view.media.of("person", person_id),
+        "portrait": (
+            portrait_out(snap.portraits[person_id]) if person_id in snap.portraits else None
+        ),
         "created_at": person.created_at,
     }
 

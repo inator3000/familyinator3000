@@ -51,6 +51,11 @@ export const router = createRouter({
       meta: { title: 'Place', requiresAuth: true },
     },
     {
+      path: '/photos',
+      component: () => import('./views/photos/PhotosView.vue'),
+      meta: { title: 'Photos', requiresAuth: true },
+    },
+    {
       path: '/timeline',
       component: () => import('./views/timeline/TimelineView.vue'),
       meta: { title: 'Timeline', requiresAuth: true },

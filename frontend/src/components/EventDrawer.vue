@@ -59,6 +59,8 @@ import {
 import { familyDates, shortName } from '../lib/people'
 import { placeProblems, placeRefOf } from '../lib/places'
 import CitationsEditor from './CitationsEditor.vue'
+import MediaStrip from './MediaStrip.vue'
+import type { MediaTileItem } from '../lib/media'
 import DateInput from './DateInput.vue'
 import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
@@ -80,6 +82,7 @@ const emit = defineEmits<{ saved: [event: EventRecord]; deleted: [eventId: strin
 interface Someone {
   id: string
   name: string
+  portrait_url?: string | null
 }
 interface Other extends Someone {
   role: ParticipantRole
@@ -113,7 +116,11 @@ const touched = ref(false)
 const confirming = ref(false)
 const deleteFailure = ref('')
 
-const self = computed<Someone>(() => ({ id: props.person.id, name: props.person.display_name }))
+const self = computed<Someone>(() => ({
+  id: props.person.id,
+  name: props.person.display_name,
+  portrait_url: props.person.portrait_url,
+}))
 const families = computed(() => props.person.relatives.families)
 const forFamily = computed(() => isFamilyChoice(choice.value))
 const isCustom = computed(() => choice.value === 'custom' || choice.value === 'family_custom')
@@ -221,8 +228,23 @@ function reset() {
   deleteFailure.value = ''
 }
 
+const eventMedia = ref<MediaTileItem[]>([])
+
+/** The strip after an upload, a delete or an unlink in its viewer. */
+async function refreshMedia() {
+  const event = editing.value
+  if (!event) return
+  try {
+    const page = await api.media({ event_id: event.id, limit: 200 })
+    if (editing.value?.id === event.id) eventMedia.value = page.items
+  } catch {
+    // The strip keeps what it showed; the person page reloads with the sheet.
+  }
+}
+
 function fill(event: PersonEvent) {
   editing.value = event
+  eventMedia.value = event.media
   const familyPrincipal = event.participants.find((x) => x.role === 'principal' && x.family_id)
   choice.value = event.type === 'custom' && familyPrincipal ? 'family_custom' : event.type
   customType.value = event.custom_type ?? ''
@@ -293,7 +315,7 @@ watch(query, (text) => {
 const shownResults = computed(() => results.value.filter((item) => !taken.value.has(item.id)))
 
 function pick(item: PersonSummary) {
-  const someone = { id: item.id, name: item.display_name }
+  const someone = { id: item.id, name: item.display_name, portrait_url: item.portrait_url }
   if (picking.value === 'principal') principals.value = [...principals.value, someone]
   else others.value = [...others.value, { ...someone, role: pickRole.value }]
   picking.value = null
@@ -518,7 +540,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
         >
           <div class="fam-chip-row">
             <span v-for="someone in principals" :key="someone.id" class="fam-event__chip">
-              <Portrait :id="someone.id" :size="20" />
+              <Portrait :id="someone.id" :url="someone.portrait_url" :size="20" />
               <span class="fam-ellipsis">{{ someone.name }}</span>
               <button
                 v-if="someone.id !== person.id"
@@ -550,7 +572,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
         >
           <div class="fam-chip-row">
             <span v-for="other in others" :key="other.id" class="fam-event__chip">
-              <Portrait :id="other.id" :size="20" />
+              <Portrait :id="other.id" :url="other.portrait_url" :size="20" />
               <span class="fam-ellipsis">
                 <span class="fam-event__role">{{ roleLabel(other.role) }}</span> {{ other.name }}
               </span>
@@ -599,7 +621,9 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               :last="index === shownResults.length - 1"
               @activate="pick(item)"
             >
-              <template #leading><Portrait :id="item.id" :size="28" /></template>
+              <template #leading
+                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
+              >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
             </InteractiveRow>
@@ -617,6 +641,23 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           class="fam-event__section"
         />
         <CitationsEditor v-model="citations" :problems="shownCiteProblems" :disabled="busy" />
+
+        <template v-if="editing">
+          <SectionHeader
+            title="Photos & scans"
+            hint="Of this event: a certificate, the wedding photo"
+            size="sm"
+            class="fam-event__section"
+          />
+          <MediaStrip
+            :media="eventMedia"
+            :target="{ event_id: editing.id }"
+            :of="editing.label"
+            kind="scan"
+            add-label="Add photos or scans"
+            @changed="refreshMedia"
+          />
+        </template>
 
         <FormField surface label="Note" optional :error="errorAt(errors, 'note')">
           <n-input

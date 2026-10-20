@@ -1,14 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useAuthedImage } from '../lib/media'
 
-// A placeholder until photos exist: one neutral silhouette, a warm tone per person.
+// A person's portrait (their square, fetched with the API's credentials) or,
+// without one and while it loads, one neutral silhouette in a warm tone per person.
 const props = withDefaults(
   defineProps<{
     id: string
+    url?: string | null
     size?: number
     shape?: 'circle' | 'rounded'
   }>(),
-  { size: 32, shape: 'circle' },
+  { url: null, size: 32, shape: 'circle' },
 )
 
 const TONES = [
@@ -22,6 +25,7 @@ const TONES = [
   ['#75593b', '#3d2d1c'],
 ] as const
 
+const src = useAuthedImage(computed(() => props.url))
 const tone = computed(() => {
   let hash = 0
   for (const char of props.id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
@@ -36,7 +40,8 @@ const style = computed(() => ({
 
 <template>
   <span class="fam-portrait" :class="`fam-portrait--${shape}`" :style="style" aria-hidden="true">
-    <svg viewBox="0 0 40 40" width="100%" height="100%">
+    <img v-if="src" :src="src" alt="" draggable="false" class="fam-portrait__img">
+    <svg v-else viewBox="0 0 40 40" width="100%" height="100%">
       <circle cx="20" cy="15.5" r="6.5" fill="rgba(255, 232, 200, 0.3)" />
       <path d="M8 40v-6c0-5.5 5.4-9.5 12-9.5s12 4 12 9.5v6z" fill="rgba(255, 232, 200, 0.3)" />
     </svg>
@@ -50,8 +55,14 @@ const style = computed(() => ({
   overflow: hidden;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
 }
-.fam-portrait svg {
+.fam-portrait svg,
+.fam-portrait__img {
   display: block;
+  width: 100%;
+  height: 100%;
+}
+.fam-portrait__img {
+  object-fit: cover;
 }
 .fam-portrait--circle {
   border-radius: 50%;
