@@ -16,6 +16,7 @@ import { FileDropzone, SelectChip } from '@inator/ui-kit'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import MediaStrip from '../../src/components/MediaStrip.vue'
+import PersonPhotos from '../../src/components/PersonPhotos.vue'
 import MediaViewer from '../../src/components/MediaViewer.vue'
 import Portrait from '../../src/components/Portrait.vue'
 import UploadDrawer from '../../src/components/UploadDrawer.vue'
@@ -70,6 +71,7 @@ const page = (items: unknown[] = []) => ({
   has_more: false,
   next_cursor: null,
 })
+const sent_ = (route: string) => sent(route).length
 const sent = (route: string, method = 'GET') =>
   requests(mocks.fetcher.mock.calls).filter(
     (request) => path(request.url) === route && request.method === method,
@@ -435,5 +437,68 @@ describe('after the review', () => {
     frame.focus()
     frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(wrapper.emitted('update:index')).toEqual([[1]])
+  })
+
+  const mykolaWithout = { id: MYKOLA, display_name: 'Mykola Kovalenko', media: [], portrait: null }
+
+  async function galleryAt(address: string) {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/photos', component: PhotosView }],
+    })
+    await router.push(address)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+
+  it('refreshes the person page for a file that lands after the drawer closed', async () => {
+    const sent = heldXhr()
+    wrapper = mount(PersonPhotos, {
+      props: { person: mykolaWithout },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    buttons('Add')[0]!.click()
+    await flushPromises()
+    wrapper.findComponent(FileDropzone).vm.$emit('update:modelValue', [new File(['1'], 'p.jpg')])
+    await flushPromises()
+    wrapper.findComponent(UploadDrawer).vm.$emit('update:show', false)
+    await flushPromises()
+    expect(wrapper.emitted('changed')).toBeUndefined()
+    sent[0]!.finish()
+    await flushPromises()
+    expect(wrapper.emitted('changed')).toHaveLength(1)
+  })
+
+  it('reloads the gallery for a file that lands after the drawer closed', async () => {
+    const sent = heldXhr()
+    await galleryAt('/photos')
+    buttons('Upload')[0]!.click()
+    await flushPromises()
+    wrapper!.findComponent(FileDropzone).vm.$emit('update:modelValue', [new File(['1'], 'p.jpg')])
+    await flushPromises()
+    wrapper!.findComponent(UploadDrawer).vm.$emit('update:show', false)
+    await flushPromises()
+    const before = sent_('/media')
+    sent[0]!.finish()
+    await flushPromises()
+    expect(sent_('/media')).toBe(before + 1)
+  })
+
+  it('offers a viewer no Upload in the gallery and no Add on a person', async () => {
+    signInAs('viewer')
+    await galleryAt('/photos')
+    expect(buttons('Upload')).toHaveLength(0)
+    wrapper!.unmount()
+    wrapper = mount(PersonPhotos, {
+      props: { person: mykolaWithout },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    expect(buttons('Add')).toHaveLength(0)
+    expect(document.body.textContent).toContain('No photos yet')
   })
 })
