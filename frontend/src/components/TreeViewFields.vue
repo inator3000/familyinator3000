@@ -1,12 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useMessage } from 'naive-ui'
-import { FormField, FormStack, SegmentedPicker, ToggleField } from '@inator/ui-kit'
-import type { TreeMode } from '../api/contracts'
-import { TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
+import {
+  FormField,
+  FormSelect,
+  type FormSelectValue,
+  FormStack,
+  SegmentedPicker,
+  ToggleField,
+} from '@inator/ui-kit'
+import type { TreeMode, TreeSettings } from '../api/contracts'
+import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
 
-/** The tree's view settings: which relatives, which way up and the family-side colours. A change applies at once and
- * is saved as the member's default in this archive. */
+/** The tree's view settings: which relatives, how many generations, which way up and the
+ * family-side colours. A change applies at once and is saved as the member's default in this
+ * archive. */
 const settings = useTreeSettingsStore()
 const message = useMessage()
 
@@ -15,7 +23,7 @@ const explanation = computed(
   () => TREE_MODES.find((mode) => mode.value === settings.mode)?.description ?? '',
 )
 
-async function save(patch: { mode?: TreeMode; newer_on_top?: boolean; family_sides?: boolean }) {
+async function save(patch: Partial<TreeSettings>) {
   if (!(await settings.update(patch))) message.error('Couldn’t save the tree view. Try again.')
 }
 
@@ -31,6 +39,30 @@ const familySides = computed({
   get: () => settings.familySides,
   set: (value: boolean) => void save({ family_sides: value }),
 })
+
+/** "All" (no limit) first, then 0 to 8 generations. */
+const ALL = 'all'
+const generationOptions = [
+  { value: ALL, label: 'All' },
+  ...Array.from({ length: MAX_GENERATIONS + 1 }, (_, n) => ({ value: n, label: String(n) })),
+]
+const limit = (key: 'ancestors' | 'descendants') =>
+  computed({
+    get: (): FormSelectValue => settings[key] ?? ALL,
+    set: (value: FormSelectValue) => {
+      const patch: Partial<TreeSettings> = {}
+      patch[key] = typeof value === 'number' ? value : null
+      void save(patch)
+    },
+  })
+const ancestors = limit('ancestors')
+const descendants = limit('descendants')
+/** In the order the generations are drawn. */
+const limits = computed(() => {
+  const up = { key: 'ancestors', label: 'Ancestors', model: ancestors }
+  const down = { key: 'descendants', label: 'Descendants', model: descendants }
+  return settings.newerOnTop ? [down, up] : [up, down]
+})
 </script>
 
 <template>
@@ -44,6 +76,17 @@ const familySides = computed({
         fit="content"
       />
       <p class="fam-tree-view__why" aria-live="polite">{{ explanation }}</p>
+    </FormField>
+    <FormField surface group label="Generations">
+      <div class="fam-tree-view__limits">
+        <FormField v-for="item in limits" :key="item.key" :label="item.label">
+          <FormSelect
+            v-model:value="item.model.value"
+            :options="generationOptions"
+            :aria-label="`Generations of ${item.label.toLowerCase()}`"
+          />
+        </FormField>
+      </div>
     </FormField>
     <ToggleField
       v-model="newerOnTop"
@@ -64,5 +107,10 @@ const familySides = computed({
   font-size: var(--inator-font-caption);
   line-height: 1.4;
   color: var(--color-text-muted);
+}
+.fam-tree-view__limits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
 }
 </style>

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
@@ -11,6 +12,10 @@ from pydantic import Field
 
 from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut
 from app.contracts.place_refs import PlaceAtOut
+from app.domain.graph import MAX_WINDOW, WINDOW_CAP
+
+# A saved generation limit: 0 to MAX_WINDOW generations; null is all of them.
+Generations = Annotated[int, Field(strict=True, ge=0, le=MAX_WINDOW)]
 
 
 class TreeMode(StrEnum):
@@ -37,7 +42,8 @@ TREE_MODE_DESCRIPTION = (
     " child hangs from its couple); direct_siblings: plus the brothers and sisters (full and"
     " half) of the focus and of each ancestor; blood: plus everyone descending from an"
     " ancestor in the window, with co-parents; all: everyone linked to the focus through any"
-    " family inside the window (in-laws, step relatives), at most 600 people; family (not a"
+    f" family inside the window (in-laws, step relatives), the nearest {WINDOW_CAP} people at"
+    " most (the other modes drop whole outer generations to stay within it); family (not a"
     " tree setting): a person's family card, their families and their parents with every"
     " family of each parent, siblings' own families left out; at most one generation each"
     " way, the answer's `up` / `down` say how far it went"
@@ -84,12 +90,18 @@ class TreeOut(StrictResponseModel):
     """A bounded subgraph around the focus; laying it out is the client's job."""
 
     focus_id: UUID | None = Field(description="Null when the archive has nobody yet")
-    up: int
-    down: int
+    up: int | None = Field(
+        description="Generations of ancestors the window reaches; nearer than asked when the"
+        " cap dropped outer generations, null for all of them"
+    )
+    down: int | None = Field(
+        description="Generations of descendants the window reaches; nearer than asked when the"
+        " cap dropped outer generations, null for all of them"
+    )
     mode: TreeScope = Field(description=TREE_MODE_DESCRIPTION)
     total: int = Field(
-        description="People this mode reaches inside the window; more than `people` when"
-        " the `all` view stopped at its cap (fewer generations show everyone)"
+        description="People this mode reaches inside the generations asked for; more than"
+        " `people` when the window stopped at its cap (fewer generations show everyone)"
     )
     people: list[TreePersonOut]
     families: list[TreeFamilyOut]
@@ -109,14 +121,24 @@ class TreeSettingsOut(StrictResponseModel):
         description="Mark each relative's family side (the focus's father's and mother's, the"
         " partner's father's and mother's) with a coloured stripe; on by default"
     )
+    ancestors: Generations | None = Field(
+        description="Generations of ancestors `GET /api/tree` shows without `up`; null (the"
+        " default) for all of them"
+    )
+    descendants: Generations | None = Field(
+        description="Generations of descendants `GET /api/tree` shows without `down`; null"
+        " (the default) for all of them"
+    )
 
 
 class TreeSettingsPatch(StrictRequestModel):
-    """Only the fields sent change."""
+    """Only the fields sent change; `ancestors` / `descendants` null is all generations."""
 
     mode: TreeMode | None = None
     newer_on_top: bool | None = None
     family_sides: bool | None = None
+    ancestors: Generations | None = None
+    descendants: Generations | None = None
 
 
 class HomePersonIn(StrictRequestModel):

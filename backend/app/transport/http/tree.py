@@ -41,8 +41,20 @@ async def get_tree(
         default=None,
         description="The person in the middle; the home person, else the most recently edited",
     ),
-    up: int = Query(default=3, ge=0, le=MAX_WINDOW, description="Generations of ancestors"),
-    down: int = Query(default=2, ge=0, le=MAX_WINDOW, description="Generations of descendants"),
+    up: int | None = Query(
+        default=None,
+        ge=0,
+        le=MAX_WINDOW,
+        description="Generations of ancestors; your tree setting when omitted (all of them by"
+        " default)",
+    ),
+    down: int | None = Query(
+        default=None,
+        ge=0,
+        le=MAX_WINDOW,
+        description="Generations of descendants; your tree setting when omitted (all of them by"
+        " default)",
+    ),
     mode: TreeScope | None = Query(
         default=None,
         description=f"Which relatives; your tree setting when omitted. {TREE_MODE_DESCRIPTION}",

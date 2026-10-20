@@ -4239,8 +4239,11 @@ export interface components {
          * @description A bounded subgraph around the focus; laying it out is the client's job.
          */
         TreeOut: {
-            /** Down */
-            down: number;
+            /**
+             * Down
+             * @description Generations of descendants the window reaches; nearer than asked when the cap dropped outer generations, null for all of them
+             */
+            down: number | null;
             /** Families */
             families: components["schemas"]["TreeFamilyOut"][];
             /**
@@ -4250,7 +4253,7 @@ export interface components {
             focus_id: string | null;
             /** Missing Parents */
             missing_parents: components["schemas"]["MissingParentsOut"][];
-            /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
+            /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
             mode: components["schemas"]["TreeScope"];
             /** More Down */
             more_down: components["schemas"]["HiddenRelativesOut"][];
@@ -4260,11 +4263,14 @@ export interface components {
             people: components["schemas"]["TreePersonOut"][];
             /**
              * Total
-             * @description People this mode reaches inside the window; more than `people` when the `all` view stopped at its cap (fewer generations show everyone)
+             * @description People this mode reaches inside the generations asked for; more than `people` when the window stopped at its cap (fewer generations show everyone)
              */
             total: number;
-            /** Up */
-            up: number;
+            /**
+             * Up
+             * @description Generations of ancestors the window reaches; nearer than asked when the cap dropped outer generations, null for all of them
+             */
+            up: number | null;
         };
         /** TreePersonOut */
         TreePersonOut: {
@@ -4365,6 +4371,16 @@ export interface components {
          */
         TreeSettingsOut: {
             /**
+             * Ancestors
+             * @description Generations of ancestors `GET /api/tree` shows without `up`; null (the default) for all of them
+             */
+            ancestors: number | null;
+            /**
+             * Descendants
+             * @description Generations of descendants `GET /api/tree` shows without `down`; null (the default) for all of them
+             */
+            descendants: number | null;
+            /**
              * Family Sides
              * @description Mark each relative's family side (the focus's father's and mother's, the partner's father's and mother's) with a coloured stripe; on by default
              */
@@ -4379,9 +4395,13 @@ export interface components {
         };
         /**
          * TreeSettingsPatch
-         * @description Only the fields sent change.
+         * @description Only the fields sent change; `ancestors` / `descendants` null is all generations.
          */
         TreeSettingsPatch: {
+            /** Ancestors */
+            ancestors?: number | null;
+            /** Descendants */
+            descendants?: number | null;
             /** Family Sides */
             family_sides?: boolean | null;
             mode?: components["schemas"]["TreeMode"] | null;
@@ -17146,11 +17166,11 @@ export interface operations {
             query?: {
                 /** @description The person in the middle; the home person, else the most recently edited */
                 focus?: string | null;
-                /** @description Generations of ancestors */
-                up?: number;
-                /** @description Generations of descendants */
-                down?: number;
-                /** @description Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
+                /** @description Generations of ancestors; your tree setting when omitted (all of them by default) */
+                up?: number | null;
+                /** @description Generations of descendants; your tree setting when omitted (all of them by default) */
+                down?: number | null;
+                /** @description Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
                 mode?: components["schemas"]["TreeScope"] | null;
             };
             header?: {

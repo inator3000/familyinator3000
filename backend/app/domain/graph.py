@@ -20,7 +20,8 @@ MAX_WINDOW = 8
 TREE_MODES = ("direct", "direct_siblings", "blood", "all")
 # The family card's window on a person's page and Home (not a tree setting).
 FAMILY_SCOPE = "family"
-# The ``all`` view stops at this many people; fewer generations show everyone.
+# A window stops at this many people: ``all`` keeps the nearest, the other tree modes
+# drop whole outer generations; fewer generations show everyone.
 WINDOW_CAP = 600
 
 
@@ -94,8 +95,12 @@ class Window:
     direct: set[UUID] = field(default_factory=set)
     more_up: dict[UUID, int] = field(default_factory=dict)
     more_down: dict[UUID, int] = field(default_factory=dict)
-    # The people this mode reaches inside the generation window, before ``all``'s cap.
+    # The people this mode reaches inside the generation window, before the cap.
     total: int = 0
+    # The generations the window reaches each way: the bounds asked for, nearer when
+    # the cap dropped outer generations; None is no bound.
+    up: int | None = None
+    down: int | None = None
 
 
 class FamilyGraph:
@@ -332,10 +337,16 @@ class FamilyGraph:
         return max((line(person_id) for person_id in people), default=0)
 
     def window(
-        self, focus: UUID, up: int, down: int, mode: str = "direct", cap: int = WINDOW_CAP
+        self,
+        focus: UUID,
+        up: int | None,
+        down: int | None,
+        mode: str = "direct",
+        cap: int = WINDOW_CAP,
     ) -> Window:
         """The people and families around ``focus`` for one of ``TREE_MODES``,
-        generations ``-up`` (ancestors) to ``down`` relative to the focus:
+        generations ``-up`` (ancestors) to ``down`` relative to the focus; ``None``
+        is no bound that way:
 
         - ``direct``: the focus with its partners, its ancestors and its
           descendants; a descendant's partner only as the co-parent of a
@@ -351,6 +362,10 @@ class FamilyGraph:
           or child link without leaving the window (partners' families,
           in-laws, step relatives), nearest first, at most ``cap`` people.
 
+        The other tree modes keep at most ``cap`` people too, by dropping whole
+        outer generations (the farther side first, ancestors on a tie) until
+        the rest fits; ``Window.up`` / ``down`` say where the cut fell.
+
         ``FAMILY_SCOPE`` (not a tree setting) is a person's family card: their
         families with partners and children, and their parents with every
         family of each parent (half- and step-siblings, a parent's other
@@ -359,14 +374,62 @@ class FamilyGraph:
 
         A person keeps the first generation they are reached at."""
 
+        # Without a bound a walk stops where the family does: no line is longer
+        # than the number of people in it.
+        unbounded = len(self._child_of) + len(self._partner_in) + 1
+        bound_up = unbounded if up is None else up
+        bound_down = unbounded if down is None else down
         if mode == "all":
-            window = self._connected_window(focus, up, down, cap)
+            window = self._connected_window(focus, bound_up, bound_down, cap)
         elif mode == FAMILY_SCOPE:
-            window = self._family_window(focus, up, down)
+            window = self._family_window(focus, bound_up, bound_down)
         else:
-            window = self._line_window(focus, up, down, mode)
+            window = self._line_window(focus, bound_up, bound_down, mode)
+            if len(window.generation) > cap:
+                window = self._fit_generations(focus, window, mode, cap, up, down)
+            else:
+                window.up, window.down = up, down
+        if mode in ("all", FAMILY_SCOPE):
+            window.up, window.down = up, down
         self._mark_window(window, focus)
         return window
+
+    def _fit_generations(
+        self, focus: UUID, full: Window, mode: str, cap: int, up: int | None, down: int | None
+    ) -> Window:
+        """The widest window of whole generations with at most ``cap`` people: the
+        outer generation of the farther side goes first (ancestors on a tie), one at
+        a time, down to the focus's own generation. A side the cut left whole keeps
+        the bound asked for."""
+
+        reached_up = -min(full.generation.values())
+        reached_down = max(full.generation.values())
+        steps = [(reached_up, reached_down)]
+        at_up, at_down = steps[0]
+        while at_up or at_down:
+            if at_up >= at_down:
+                at_up -= 1
+            else:
+                at_down -= 1
+            steps.append((at_up, at_down))
+        # Each step shows a subset of the one before: the first that fits, by bisection.
+        low, high = 1, len(steps) - 1
+        best = self._line_window(focus, *steps[high], mode)
+        best_at = high
+        while low < high:
+            middle = (low + high) // 2
+            candidate = self._line_window(focus, *steps[middle], mode)
+            if len(candidate.generation) <= cap:
+                best, best_at, high = candidate, middle, middle
+            else:
+                low = middle + 1
+        if best_at != high:
+            best = self._line_window(focus, *steps[high], mode)
+        cut_up, cut_down = steps[high]
+        best.up = up if cut_up >= reached_up else cut_up
+        best.down = down if cut_down >= reached_down else cut_down
+        best.total = len(full.generation)
+        return best
 
     def _line_window(self, focus: UUID, up: int, down: int, mode: str) -> Window:
         window = Window()

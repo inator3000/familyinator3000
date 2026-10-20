@@ -1,11 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NPopover } from 'naive-ui'
+import { NIcon, NPopover, useMessage } from 'naive-ui'
 import {
   AddOutline,
-  ChevronDownOutline,
-  ChevronUpOutline,
   ExpandOutline,
   InformationCircleOutline,
   LocateOutline,
@@ -37,35 +35,22 @@ import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile } from '../../lib/viewport'
-import { useTreeSettingsStore } from '../../stores/treeSettings'
+import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
 
 const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
 const settings = useTreeSettingsStore()
+const message = useMessage()
 /** The View popover (desktop) or sheet (phone). */
 const viewOpen = ref(false)
 const viewPopoverTheme = { borderRadius: '14px', padding: '14px 16px' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const MAX = 8
-const steps = (value: string | null | undefined, fallback: number) => {
-  const n = Number(value)
-  return value !== null &&
-    value !== undefined &&
-    value !== '' &&
-    Number.isInteger(n) &&
-    n >= 0 &&
-    n <= MAX
-    ? n
-    : fallback
-}
 const focusParam = computed(() => {
   const value = firstQueryValue(route.query.focus)
   return value && UUID.test(value) ? value : null
 })
-const up = computed(() => steps(firstQueryValue(route.query.up), 3))
-const down = computed(() => steps(firstQueryValue(route.query.down), 2))
 
 const tree = shallowRef<Tree | null>(null)
 const loading = ref(true)
@@ -106,10 +91,15 @@ async function load() {
     // The member's view decides who is in the window; it is loaded once per archive.
     await settings.ensure()
     if (mine !== generation) return
+    const { ancestors, descendants } = settings
+    // "All" generations is the request without a bound, which the server reads from the
+    // saved settings: the saves made so far land first.
+    if (ancestors === null || descendants === null) await settings.settled()
+    if (mine !== generation) return
     const answer = await api.tree({
       focus: focusParam.value,
-      up: up.value,
-      down: down.value,
+      up: ancestors ?? undefined,
+      down: descendants ?? undefined,
       mode: settings.mode,
     })
     if (mine !== generation) return
@@ -134,8 +124,12 @@ async function load() {
   }
 }
 
-watch([focusParam, up, down, () => settings.mode], load)
-onMounted(load)
+watch([focusParam, () => settings.mode, () => settings.ancestors, () => settings.descendants], load)
+onMounted(() => {
+  // The generations moved into the view settings: an old link's up / down are dropped.
+  if ('up' in route.query || 'down' in route.query) go({})
+  void load()
+})
 
 // The panel's full record: relatives and the competing claims.
 let detailGeneration = 0
@@ -154,20 +148,17 @@ async function loadDetail(id: string | null) {
 }
 watch(selected, loadDetail)
 
-function go(query: { focus?: string | null; up?: number; down?: number }) {
-  void router.push({
+/** The address keeps the focus only; the rest of the view is the member's settings. */
+function go(query: { focus?: string | null }) {
+  const { up: _up, down: _down, ...rest } = route.query
+  const next = {
     query: {
-      ...route.query,
+      ...rest,
       focus:
         query.focus === undefined ? (focusParam.value ?? undefined) : (query.focus ?? undefined),
-      up: String(query.up ?? up.value),
-      down: String(query.down ?? down.value),
     },
-  })
-}
-
-function stepTo(key: 'up' | 'down', value: number) {
-  go(key === 'up' ? { up: value } : { down: value })
+  }
+  void (query.focus === undefined ? router.replace(next) : router.push(next))
 }
 
 function refocus(id: string) {
@@ -179,11 +170,17 @@ function refocus(id: string) {
   go({ focus: id })
 }
 
-function onExpand(request: { personId: string; direction: 'up' | 'down'; extend: boolean }) {
-  if (request.extend && request.direction === 'down' && down.value < MAX)
-    go({ down: down.value + 1 })
-  else if (request.extend && request.direction === 'up' && up.value < MAX) go({ up: up.value + 1 })
-  else refocus(request.personId)
+/** "+N" at the edge of a limited window raises that limit by one generation and saves it;
+ * anywhere else (and past the most generations, or where the window was cut to fit) it
+ * refocuses on that person. */
+async function onExpand(request: { personId: string; direction: 'up' | 'down'; extend: boolean }) {
+  const key = request.direction === 'up' ? 'ancestors' : 'descendants'
+  const limit = settings[key]
+  const reached = request.direction === 'up' ? tree.value?.up : tree.value?.down
+  if (!request.extend || limit === null || limit >= MAX_GENERATIONS || reached !== limit)
+    return refocus(request.personId)
+  if (!(await settings.update({ [key]: limit + 1 })))
+    message.error('Couldn’t save the tree view. Try again.')
 }
 
 function openAdd(next: AddTarget) {
@@ -275,23 +272,7 @@ const coverTop = computed(
 )
 
 const zoom = computed(() => canvas.value?.zoomPercent ?? 100)
-/** The generation steppers in the order the generations are drawn, arrows pointing at them. */
-const steppers = computed(() => {
-  const ancestors = {
-    key: 'up' as const,
-    label: 'Ancestors',
-    value: up.value,
-    icon: settings.newerOnTop ? ChevronDownOutline : ChevronUpOutline,
-  }
-  const descendants = {
-    key: 'down' as const,
-    label: 'Descendants',
-    value: down.value,
-    icon: settings.newerOnTop ? ChevronUpOutline : ChevronDownOutline,
-  }
-  return settings.newerOnTop ? [descendants, ancestors] : [ancestors, descendants]
-})
-/** The all-relatives view stops at a cap; the window says how many it left out. */
+/** A window stops at a cap; the answer says how many it left out. */
 const capped = computed(() =>
   tree.value && tree.value.total > tree.value.people.length
     ? `Showing ${formatCount(tree.value.people.length)} of ${formatCount(tree.value.total)} relatives — fewer generations show everyone.`
@@ -348,40 +329,6 @@ const focusLabel = computed(() =>
 
       <div ref="toolbar" class="tree-toolbar" role="toolbar" aria-label="Tree view">
         <FocusPicker :focus="focusLabel" :compact="isMobile" @pick="refocus" />
-        <div class="tree-tool tree-tool--group">
-          <template v-for="(stepper, index) in steppers" :key="stepper.key">
-            <span v-if="index" class="tree-tool__sep" />
-            <n-icon :component="stepper.icon" size="13" class="tree-tool__dim" aria-hidden="true" />
-            <span v-if="!isMobile" class="tree-tool__label" aria-hidden="true">{{
-              stepper.label
-            }}</span>
-            <button
-              type="button"
-              class="tree-step"
-              :aria-label="`Fewer generations of ${stepper.label.toLowerCase()}`"
-              :disabled="stepper.value <= 0"
-              @click="stepTo(stepper.key, stepper.value - 1)"
-            >
-              <n-icon :component="RemoveOutline" size="14" />
-            </button>
-            <span
-              class="tree-step__value"
-              :aria-label="`${stepper.value} generations of ${stepper.label.toLowerCase()}`"
-              >{{
-                stepper.value
-              }}</span
-            >
-            <button
-              type="button"
-              class="tree-step"
-              :aria-label="`More generations of ${stepper.label.toLowerCase()}`"
-              :disabled="stepper.value >= 8"
-              @click="stepTo(stepper.key, stepper.value + 1)"
-            >
-              <n-icon :component="AddOutline" size="14" />
-            </button>
-          </template>
-        </div>
         <n-popover
           v-if="!isMobile"
           v-model:show="viewOpen"
@@ -631,11 +578,6 @@ const focusLabel = computed(() =>
 .tree-tool--button {
   cursor: pointer;
 }
-.tree-tool__label {
-  margin: 0 4px 0 2px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
 .tree-capped {
   position: absolute;
   left: 12px;
@@ -650,15 +592,6 @@ const focusLabel = computed(() =>
   gap: 2px;
   padding: 0 6px;
 }
-.tree-tool__dim {
-  color: var(--color-text-dim);
-}
-.tree-tool__sep {
-  width: 1px;
-  height: 16px;
-  margin: 0 6px;
-  background: var(--color-border);
-}
 .tree-step {
   display: inline-flex;
   align-items: center;
@@ -672,13 +605,9 @@ const focusLabel = computed(() =>
   border-radius: 6px;
   cursor: pointer;
 }
-.tree-step:hover:not(:disabled) {
+.tree-step:hover {
   color: var(--color-text-strong);
   background: var(--color-surface-2);
-}
-.tree-step:disabled {
-  opacity: 0.35;
-  cursor: default;
 }
 .tree-step__value {
   min-width: 14px;
@@ -698,15 +627,6 @@ const focusLabel = computed(() =>
 }
 .tree-page--mobile .tree-toolbar :deep(.fam-picker) {
   flex: 1 1 auto;
-}
-.tree-page--mobile .tree-tool--group {
-  padding: 0 3px;
-}
-.tree-page--mobile .tree-tool__sep {
-  margin: 0 2px;
-}
-.tree-page--mobile .tree-step {
-  width: 20px;
 }
 .tree-notice {
   position: absolute;

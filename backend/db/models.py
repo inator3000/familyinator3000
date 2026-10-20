@@ -689,6 +689,13 @@ class TreeSettings(Base):
         CheckConstraint(
             "mode IN ('direct', 'direct_siblings', 'blood', 'all')", name="ck_tree_settings_mode"
         ),
+        CheckConstraint(
+            "ancestors IS NULL OR ancestors BETWEEN 0 AND 8", name="ck_tree_settings_ancestors"
+        ),
+        CheckConstraint(
+            "descendants IS NULL OR descendants BETWEEN 0 AND 8",
+            name="ck_tree_settings_descendants",
+        ),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(
@@ -698,6 +705,9 @@ class TreeSettings(Base):
     mode: Mapped[str] = mapped_column(String(16), default="direct", server_default="direct")
     newer_on_top: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     family_sides: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Generations each way the tree shows; null is all of them (the default).
+    ancestors: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    descendants: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
 MEDIA_KINDS = ("photo", "scan", "document")

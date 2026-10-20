@@ -60,26 +60,34 @@ async def default_focus(db: AsyncSession, workspace: OperationContext) -> UUID |
 async def tree(
     *,
     focus: UUID | None,
-    up: int,
-    down: int,
+    up: int | None = None,
+    down: int | None = None,
     mode: TreeScope | None = None,
     workspace: OperationContext,
     db: AsyncSession,
 ) -> TreeOut:
+    """``up`` / ``down`` / ``mode`` left out follow the member's tree settings."""
+
     workspace_id = workspace.workspace_id
-    if mode is None:
-        mode = TreeScope((await _tree_settings(db, workspace)).mode.value)
+    window_up: int | None = up
+    window_down: int | None = down
+    if mode is None or up is None or down is None:
+        settings = await _tree_settings(db, workspace)
+        mode = mode or TreeScope(settings.mode.value)
+        window_up = settings.ancestors if up is None else up
+        window_down = settings.descendants if down is None else down
     if mode is TreeScope.FAMILY:
         # The family card reaches one generation each way at most; the answer says so.
-        up, down = min(up, 1), min(down, 1)
+        window_up = 1 if up is None else min(up, 1)
+        window_down = 1 if down is None else min(down, 1)
     if focus is None:
         focus = await default_focus(db, workspace)
     else:
         await store.get_person(db, workspace_id, focus)
     empty = {
         "focus_id": focus,
-        "up": up,
-        "down": down,
+        "up": window_up,
+        "down": window_down,
         "mode": mode,
         "total": 0,
         "people": [],
@@ -92,7 +100,7 @@ async def tree(
         return TreeOut.model_validate(empty)
     rows = await store.load_graph(db, workspace_id)
     graph = rows.graph
-    window = graph.window(focus, up, down, mode.value, cap=WINDOW_CAP)
+    window = graph.window(focus, window_up, window_down, mode.value, cap=WINDOW_CAP)
     snap = await snapshot(db, workspace_id, window.generation, rows=rows)
     dates = FamilyDates(
         await store.load_participations(
@@ -117,6 +125,8 @@ async def tree(
     return TreeOut.model_validate(
         {
             **empty,
+            "up": window.up,
+            "down": window.down,
             "total": window.total,
             "people": [
                 {**snap.summary(person_id), "generation": level}
@@ -161,13 +171,23 @@ async def tree(
 async def _tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeSettingsOut:
     row = await db.get(TreeSettings, (workspace.workspace_id, workspace.actor_id))
     if row is None:
-        return TreeSettingsOut(mode=TreeMode.DIRECT, newer_on_top=True, family_sides=True)
+        return TreeSettingsOut(
+            mode=TreeMode.DIRECT,
+            newer_on_top=True,
+            family_sides=True,
+            ancestors=None,
+            descendants=None,
+        )
     return _settings_out(row)
 
 
 def _settings_out(row: TreeSettings) -> TreeSettingsOut:
     return TreeSettingsOut(
-        mode=TreeMode(row.mode), newer_on_top=row.newer_on_top, family_sides=row.family_sides
+        mode=TreeMode(row.mode),
+        newer_on_top=row.newer_on_top,
+        family_sides=row.family_sides,
+        ancestors=row.ancestors,
+        descendants=row.descendants,
     )
 
 
@@ -199,6 +219,11 @@ async def update_tree_settings(
             row.newer_on_top = payload.newer_on_top
         if payload.family_sides is not None:
             row.family_sides = payload.family_sides
+        # Null is a value here (all generations): a limit changes only when it is sent.
+        if "ancestors" in payload.model_fields_set:
+            row.ancestors = payload.ancestors
+        if "descendants" in payload.model_fields_set:
+            row.descendants = payload.descendants
         await db.flush()
         result = _settings_out(row)
         await uow.commit()

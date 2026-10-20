@@ -8423,8 +8423,16 @@
         "description": "A bounded subgraph around the focus; laying it out is the client's job.",
         "properties": {
           "down": {
-            "title": "Down",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Generations of descendants the window reaches; nearer than asked when the cap dropped outer generations, null for all of them",
+            "title": "Down"
           },
           "families": {
             "items": {
@@ -8455,7 +8463,7 @@
           },
           "mode": {
             "$ref": "#/components/schemas/TreeScope",
-            "description": "direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went"
+            "description": "direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went"
           },
           "more_down": {
             "items": {
@@ -8479,13 +8487,21 @@
             "type": "array"
           },
           "total": {
-            "description": "People this mode reaches inside the window; more than `people` when the `all` view stopped at its cap (fewer generations show everyone)",
+            "description": "People this mode reaches inside the generations asked for; more than `people` when the window stopped at its cap (fewer generations show everyone)",
             "title": "Total",
             "type": "integer"
           },
           "up": {
-            "title": "Up",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Generations of ancestors the window reaches; nearer than asked when the cap dropped outer generations, null for all of them",
+            "title": "Up"
           }
         },
         "required": [
@@ -8727,6 +8743,34 @@
         "additionalProperties": false,
         "description": "Your tree view in this archive, the same on every device.",
         "properties": {
+          "ancestors": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Generations of ancestors `GET /api/tree` shows without `up`; null (the default) for all of them",
+            "title": "Ancestors"
+          },
+          "descendants": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Generations of descendants `GET /api/tree` shows without `down`; null (the default) for all of them",
+            "title": "Descendants"
+          },
           "family_sides": {
             "description": "Mark each relative's family side (the focus's father's and mother's, the partner's father's and mother's) with a coloured stripe; on by default",
             "title": "Family Sides",
@@ -8745,15 +8789,43 @@
         "required": [
           "mode",
           "newer_on_top",
-          "family_sides"
+          "family_sides",
+          "ancestors",
+          "descendants"
         ],
         "title": "TreeSettingsOut",
         "type": "object"
       },
       "TreeSettingsPatch": {
         "additionalProperties": false,
-        "description": "Only the fields sent change.",
+        "description": "Only the fields sent change; `ancestors` / `descendants` null is all generations.",
         "properties": {
+          "ancestors": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ancestors"
+          },
+          "descendants": {
+            "anyOf": [
+              {
+                "maximum": 8.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Descendants"
+          },
           "family_sides": {
             "anyOf": [
               {
@@ -46038,35 +46110,47 @@
             }
           },
           {
-            "description": "Generations of ancestors",
+            "description": "Generations of ancestors; your tree setting when omitted (all of them by default)",
             "in": "query",
             "name": "up",
             "required": false,
             "schema": {
-              "default": 3,
-              "description": "Generations of ancestors",
-              "maximum": 8,
-              "minimum": 0,
-              "title": "Up",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 8,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Generations of ancestors; your tree setting when omitted (all of them by default)",
+              "title": "Up"
             }
           },
           {
-            "description": "Generations of descendants",
+            "description": "Generations of descendants; your tree setting when omitted (all of them by default)",
             "in": "query",
             "name": "down",
             "required": false,
             "schema": {
-              "default": 2,
-              "description": "Generations of descendants",
-              "maximum": 8,
-              "minimum": 0,
-              "title": "Down",
-              "type": "integer"
+              "anyOf": [
+                {
+                  "maximum": 8,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Generations of descendants; your tree setting when omitted (all of them by default)",
+              "title": "Down"
             }
           },
           {
-            "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went",
+            "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went",
             "in": "query",
             "name": "mode",
             "required": false,
@@ -46079,7 +46163,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), at most 600 people; family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went",
+              "description": "Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went",
               "title": "Mode"
             }
           },

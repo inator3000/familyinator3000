@@ -185,9 +185,11 @@ async def test_the_all_view_stops_at_its_cap_and_says_how_many(api_database, mon
     assert family["mykola"] in people and family["hanna"] in people
     for item in capped["families"]:
         assert {item["partner1_id"], item["partner2_id"]} - {None} <= people
-    # The narrower modes have no cap.
+    # The narrower modes stay within it too, by dropping whole generations
+    # (tests/test_tree_generations.py).
     blood = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=3, down=2, mode="blood")
-    assert len(blood["people"]) == blood["total"] > 12
+    assert len(blood["people"]) <= 12 < blood["total"]
+    assert (blood["up"], blood["down"]) != (3, 2)
 
 
 async def test_a_capped_window_stays_connected_to_the_focus():
@@ -242,6 +244,8 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "mode": "direct",
         "newer_on_top": True,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"])
     assert tree["mode"] == "direct" and keys(family, tree) == DIRECT
@@ -250,16 +254,22 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "mode": "blood",
         "newer_on_top": True,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     assert await alice.ok("PATCH", "/api/me/tree-settings", {"newer_on_top": False}) == {
         "mode": "blood",
         "newer_on_top": False,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     assert await alice.ok("GET", "/api/me/tree-settings") == {
         "mode": "blood",
         "newer_on_top": False,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"])
     assert tree["mode"] == "blood" and keys(family, tree) == DIRECT | SIBLINGS | BLOOD
@@ -273,6 +283,8 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "mode": "blood",
         "newer_on_top": False,
         "family_sides": False,
+        "ancestors": None,
+        "descendants": None,
     }
     assert (await alice.ok("GET", "/api/me/tree-settings"))["family_sides"] is False
     assert (await alice.ok("PATCH", "/api/me/tree-settings", {"mode": "all"}))[
@@ -303,6 +315,8 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         "mode": "direct",
         "newer_on_top": True,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
 
     # Bob as a viewer of Alice's archive keeps his own view there, and hers stays.
@@ -331,16 +345,22 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         "mode": "direct",
         "newer_on_top": True,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     assert await bob_in(alice_space, "PATCH", {"mode": "blood"}) == {
         "mode": "blood",
         "newer_on_top": True,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     assert await alice.ok("GET", "/api/me/tree-settings") == {
         "mode": "all",
         "newer_on_top": False,
         "family_sides": True,
+        "ancestors": None,
+        "descendants": None,
     }
     # ... and his own archive is untouched by it.
     assert (await bob_in(bob_space, "GET"))["mode"] == "direct"

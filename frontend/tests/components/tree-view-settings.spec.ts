@@ -15,17 +15,26 @@ vi.mock('naive-ui', async (original) => ({
   useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
 }))
 
+import { FormSelect } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
-type Settings = { mode: string; newer_on_top: boolean; family_sides: boolean }
+type Settings = {
+  mode: string
+  newer_on_top: boolean
+  family_sides: boolean
+  ancestors: number | null
+  descendants: number | null
+}
 let stored: Settings
 let saveFails: boolean
 let settingsFail: boolean
 let total: number | null
 let slowMode: string | null
+/** What the tree answers beyond the fixture: the window it reached, "+N" markers. */
+let answer: Record<string, unknown>
 
 function requests(path: string, method = 'GET'): { url: URL; body: unknown }[] {
   return mocks.fetcher.mock.calls
@@ -40,6 +49,8 @@ function requests(path: string, method = 'GET'): { url: URL; body: unknown }[] {
     .filter((call) => call.url.pathname === path && call.method === method)
 }
 const treeModes = () => requests('/api/tree').map(({ url }) => url.searchParams.get('mode'))
+const treeWindows = () =>
+  requests('/api/tree').map(({ url }) => [url.searchParams.get('up'), url.searchParams.get('down')])
 const patches = () => requests('/api/me/tree-settings', 'PATCH').map(({ body }) => body)
 
 async function reply(input: unknown, init?: RequestInit): Promise<Response> {
@@ -62,7 +73,16 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
   }
   if (url.pathname === '/api/tree') {
     const mode = url.searchParams.get('mode') ?? stored.mode
-    return Response.json({ ...mykola, mode, total: total ?? mykola.people.length })
+    const bound = (key: string, saved: number | null) =>
+      url.searchParams.has(key) ? Number(url.searchParams.get(key)) : saved
+    return Response.json({
+      ...mykola,
+      mode,
+      up: bound('up', stored.ancestors),
+      down: bound('down', stored.descendants),
+      total: total ?? mykola.people.length,
+      ...answer,
+    })
   }
   return Response.json({ detail: 'not here' }, { status: 404 })
 }
@@ -72,17 +92,25 @@ const nodeOf = (given: string) =>
     node.getAttribute('aria-label')?.startsWith(given),
   )!
 const topOf = (given: string) => Number.parseFloat(nodeOf(given).style.top)
-const steppers = () =>
-  [...document.body.querySelectorAll('.tree-step')]
-    .map((button) => button.getAttribute('aria-label'))
-    .filter((label) => label?.startsWith('Fewer'))
+const toolbarButtons = () =>
+  [...document.body.querySelectorAll('[role="toolbar"] button')].map(
+    (button) => button.getAttribute('aria-label') ?? button.textContent?.trim(),
+  )
+const idOf = (given: string) => mykola.people.find((person) => person.given === given)!.id
 
 describe('the tree view settings', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
   beforeEach(() => {
     document.body.innerHTML = ''
-    stored = { mode: 'direct', newer_on_top: true, family_sides: true }
+    stored = {
+      mode: 'direct',
+      newer_on_top: true,
+      family_sides: true,
+      ancestors: null,
+      descendants: null,
+    }
+    answer = {}
     saveFails = false
     settingsFail = false
     total = null
@@ -99,12 +127,12 @@ describe('the tree view settings', () => {
     wrapper = null
   })
 
-  async function open() {
+  async function open(address = `/tree?focus=${mykola.focus_id}`) {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/tree', component: TreeView }],
     })
-    await router.push(`/tree?focus=${mykola.focus_id}&up=3&down=2`)
+    await router.push(address)
     wrapper = mount(
       { template: '<router-view />' },
       { global: { plugins: [router] }, attachTo: document.body },
@@ -126,19 +154,111 @@ describe('the tree view settings', () => {
       (item) => item.textContent?.trim() === label,
     )!
 
+  const limitFields = () =>
+    wrapper!
+      .findAllComponents(FormSelect)
+      .filter((select) => String(select.props('ariaLabel')).startsWith('Generations of'))
+  const limitField = (which: 'ancestors' | 'descendants') =>
+    limitFields().find((select) => select.props('ariaLabel') === `Generations of ${which}`)!
+
   it('opens in the saved view: its relatives, newer generations on top', async () => {
-    stored = { mode: 'blood', newer_on_top: true, family_sides: true }
+    stored = { ...stored, mode: 'blood' }
     await open()
     expect(treeModes()).toEqual(['blood'])
-    // Children above Mykola, his parents below; the steppers read top to bottom.
+    // Children above Mykola, his parents below.
     expect(topOf('Petro Mykolaiovych')).toBeLessThan(topOf('Mykola'))
     expect(topOf('Kateryna')).toBeGreaterThan(topOf('Mykola'))
-    expect(steppers()).toEqual([
-      'Fewer generations of descendants',
-      'Fewer generations of ancestors',
+    // All generations by default: the request leaves the bounds to the saved settings.
+    expect(treeWindows()).toEqual([[null, null]])
+    // The address keeps the focus only.
+    expect(Object.keys(wrapper!.vm.$route.query)).toEqual(['focus'])
+  })
+
+  it('has no generation steppers on the toolbar any more', async () => {
+    await open()
+    expect(toolbarButtons()).toEqual([
+      expect.stringContaining('Mykola'),
+      'View',
+      'Zoom out',
+      'Zoom in',
+      'Fit the whole tree',
+      'Centre on the focus',
     ])
-    // The address keeps the focus and the window only.
-    expect(Object.keys(wrapper!.vm.$route.query).sort()).toEqual(['down', 'focus', 'up'])
+    expect(document.body.querySelector('[role="toolbar"]')?.textContent).not.toMatch(
+      /Ancestors|Descendants/,
+    )
+  })
+
+  it('opens an old link with a window on its focus, the window dropped', async () => {
+    const router = await open(`/tree?focus=${mykola.focus_id}&up=5&down=1`)
+    expect(treeWindows()).toEqual([[null, null]])
+    expect(router.currentRoute.value.query).toEqual({ focus: mykola.focus_id })
+    expect(requests('/api/tree')[0]!.url.searchParams.get('focus')).toBe(mykola.focus_id)
+  })
+
+  it('shows the generation limits in the view and saves them; the tree follows', async () => {
+    stored = { ...stored, ancestors: 1, descendants: 0 }
+    await open()
+    expect(treeWindows()).toEqual([['1', '0']])
+    await openView()
+    // Drawn order: newer generations on top, so descendants first.
+    expect(limitFields().map((select) => select.props('ariaLabel'))).toEqual([
+      'Generations of descendants',
+      'Generations of ancestors',
+    ])
+    expect(limitField('ancestors').props('value')).toBe(1)
+    expect(limitField('descendants').props('value')).toBe(0)
+    const labels = (limitField('ancestors').props('options') as { label: string }[]).map(
+      (option) => option.label,
+    )
+    expect(labels).toEqual(['All', '0', '1', '2', '3', '4', '5', '6', '7', '8'])
+
+    limitField('ancestors').vm.$emit('update:value', 4)
+    await flushPromises()
+    expect(patches()).toEqual([{ ancestors: 4 }])
+    expect(treeWindows().at(-1)).toEqual(['4', '0'])
+
+    limitField('descendants').vm.$emit('update:value', 'all')
+    await flushPromises()
+    expect(patches().at(-1)).toEqual({ descendants: null })
+    expect(stored.descendants).toBeNull()
+    expect(limitField('descendants').props('value')).toBe('all')
+    // All generations: the bound is left out, after the save it depends on has landed.
+    expect(treeWindows().at(-1)).toEqual(['4', null])
+  })
+
+  it('"+N" at the edge of a limited window saves one generation more', async () => {
+    stored = { ...stored, ancestors: 2 }
+    answer = { more_up: [{ person_id: idOf('Hryhorii'), hidden: 2 }] }
+    await open()
+    document.body
+      .querySelector<HTMLElement>('[aria-label^="Show 2 more ancestors of Hryhorii"]')!
+      .click()
+    await flushPromises()
+    expect(patches()).toEqual([{ ancestors: 3 }])
+    expect(treeWindows().at(-1)).toEqual(['3', null])
+    expect(wrapper!.vm.$route.query.focus).toBe(mykola.focus_id)
+  })
+
+  it('"+N" refocuses where the window has no edge to grow: all generations, or cut to fit', async () => {
+    for (const [ancestors, reached] of [
+      [null, null],
+      [3, 2],
+    ] as const) {
+      mocks.fetcher.mockClear()
+      stored = { ...stored, ancestors }
+      answer = { up: reached, more_up: [{ person_id: idOf('Hryhorii'), hidden: 2 }] }
+      await open()
+      document.body
+        .querySelector<HTMLElement>('[aria-label^="Show 2 more ancestors of Hryhorii"]')!
+        .click()
+      await flushPromises()
+      expect(patches()).toEqual([])
+      expect(wrapper!.vm.$route.query.focus).toBe(idOf('Hryhorii'))
+      wrapper!.unmount()
+      wrapper = null
+      document.body.innerHTML = ''
+    }
   })
 
   it('applies a mode at once and keeps it as the default', async () => {
@@ -162,9 +282,10 @@ describe('the tree view settings', () => {
     expect(patches()).toEqual([{ newer_on_top: false }])
     expect(topOf('Kateryna')).toBeLessThan(topOf('Mykola'))
     expect(topOf('Petro Mykolaiovych')).toBeGreaterThan(topOf('Mykola'))
-    expect(steppers()).toEqual([
-      'Fewer generations of ancestors',
-      'Fewer generations of descendants',
+    // The generation limits follow the drawing: ancestors first.
+    expect(limitFields().map((select) => select.props('ariaLabel'))).toEqual([
+      'Generations of ancestors',
+      'Generations of descendants',
     ])
     // The layout only turns over: no new request for the tree.
     expect(treeModes()).toEqual(['direct'])
@@ -184,7 +305,7 @@ describe('the tree view settings', () => {
 
   it('falls back to the defaults when the settings cannot load', async () => {
     settingsFail = true
-    stored = { mode: 'all', newer_on_top: false, family_sides: false }
+    stored = { ...stored, mode: 'all', newer_on_top: false, family_sides: false }
     await open()
     expect(treeModes()).toEqual(['direct'])
     expect(topOf('Petro Mykolaiovych')).toBeLessThan(topOf('Mykola'))
@@ -259,7 +380,7 @@ describe('the tree view settings', () => {
   })
 
   it('opens without the colours when they were turned off', async () => {
-    stored = { mode: 'direct', newer_on_top: true, family_sides: false }
+    stored = { ...stored, mode: 'direct', newer_on_top: true, family_sides: false }
     await open()
     expect(document.body.querySelectorAll('.fam-node__stripe')).toHaveLength(0)
     expect(document.body.querySelector('.tree-legend')!.textContent).not.toContain('side')

@@ -9,7 +9,12 @@ const TREE_SETTINGS_DEFAULT: TreeSettings = {
   mode: 'direct',
   newer_on_top: true,
   family_sides: true,
+  ancestors: null,
+  descendants: null,
 }
+
+/** The most generations a limit can be; past it the limit is "All" (null). */
+export const MAX_GENERATIONS = 8
 
 export const TREE_MODES: { value: TreeMode; label: string; description: string }[] = [
   {
@@ -103,11 +108,22 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
     return save
   }
 
+  /** Resolves when every save made so far has answered: what the server keeps by then is what a
+   * request that leaves a setting out gets. */
+  function settled(): Promise<void> {
+    return queue
+  }
+
   return {
     mode: computed(() => shown.value.mode),
     newerOnTop: computed(() => shown.value.newer_on_top),
     familySides: computed(() => shown.value.family_sides),
+    /** Generations of ancestors the tree shows; null is all of them. */
+    ancestors: computed(() => shown.value.ancestors),
+    /** Generations of descendants the tree shows; null is all of them. */
+    descendants: computed(() => shown.value.descendants),
     ensure,
     update,
+    settled,
   }
 })

@@ -438,18 +438,21 @@ const downBadges = computed(() =>
 )
 
 // Growing the window only helps on the focus's own lines at its edge; anywhere else
-// the relatives come into view by refocusing on that person.
+// the relatives come into view by refocusing on that person. A window of all generations
+// (null) has no edge.
 function expandDown(node: PlacedNode) {
   const owner = node.personId ? layout.value.personNode.get(node.personId) : undefined
-  const extend = !!owner && owner.line === 'down' && owner.row === props.tree.down
+  const edge = props.tree.down
+  const extend = edge !== null && !!owner && owner.line === 'down' && owner.row === edge
   emit('expand', { personId: node.personId!, direction: 'down', extend })
 }
 function expandUp(node: PlacedNode) {
   const onLine = node.line === 'up' || (node.row === 0 && node.line === 'down')
+  const edge = props.tree.up
   emit('expand', {
     personId: node.personId!,
     direction: 'up',
-    extend: onLine && node.row === -props.tree.up,
+    extend: edge !== null && onLine && node.row === -edge,
   })
 }
 

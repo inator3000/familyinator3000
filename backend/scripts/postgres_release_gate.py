@@ -16,7 +16,7 @@ from scripts.entrypoint import _assert_head_schema
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
-HEAD_REVISION = "0008_tree_family_sides"
+HEAD_REVISION = "0009_tree_generations"
 RELEASE_GATE_PASSWORD = "release-gate"
 RELEASE_GATE_HOSTS = frozenset({"postgres", "localhost", "127.0.0.1", "::1"})
 DATABASE_POLICY = PostgresTemporaryDatabasePolicy(
