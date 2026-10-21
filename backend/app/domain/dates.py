@@ -288,7 +288,7 @@ def stated_end(value: GenealogicalDate) -> date | None:
 
     if value.start is None:
         return None
-    if value.qualifier in ("about", "calculated", "estimated"):
+    if value.qualifier in APPROXIMATE:
         return _high(value.start, value.calendar)
     return bounds(value)[1]
 

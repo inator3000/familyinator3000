@@ -194,6 +194,7 @@ async def test_a_residence_beats_the_birth_and_the_latest_dated_one_wins(api_dat
     await residence(alice, vague, "ABT 1990", place_text="Vague")
     await residence(alice, vague, "1994", place_text="Known")
     await residence(alice, vague, "EST 1993", place_text="Estimated")
+    await residence(alice, vague, "CAL 1993", place_text="Calculated")
     assert (await city_of(alice, vague))["name"] == "Known"
     # An open end reaches furthest: "from 1990" is where they live now.
     await residence(alice, moved, "FROM 1990", place_text="Poltava")
