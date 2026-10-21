@@ -339,6 +339,16 @@ def test_in_laws_step_and_adoptive_relatives_have_no_coefficient(other):
     assert not kinship.blood
 
 
+def test_the_coefficient_is_exact_in_the_shallowest_archive():
+    f = Family()
+    f.people(zakhar="male", lesia="female", raisa="female", matvii="male", iryna="female")
+    f.union("first", "zakhar", "lesia", ("matvii",))
+    f.union("second", "zakhar", "raisa", ("iryna",))
+    assert f.name("matvii", "iryna") == "half-sister"
+    assert f.coefficient("matvii", "iryna") == "1/4"
+    assert f.coefficient("matvii", "zakhar") == "1/2"
+
+
 def test_double_first_cousins_count_both_lines():
     f = Family()
     f.people(
