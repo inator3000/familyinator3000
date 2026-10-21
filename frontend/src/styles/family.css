@@ -92,3 +92,9 @@
     flex: 0 1 auto;
   }
 }
+/* A grouped field (FormField group: segmented pickers, place and people pickers) puts
+   its caption in a <legend>, which is not a flex item, so ui-kit 1.2.0 leaves it no
+   gap above the control. Give it the 6 px every other field's label has. */
+.inator-form-field--group > legend.inator-form-field__label {
+  padding-bottom: 6px;
+}
