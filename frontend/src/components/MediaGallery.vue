@@ -63,7 +63,6 @@ function label(item: MediaRef, index: number) {
         />
       </div>
     </div>
-    <slot />
   </div>
 </template>
 
