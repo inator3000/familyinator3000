@@ -43,6 +43,9 @@ describe('phone generation labels', () => {
     // 62 px, 46 for the text: only "Great-" fits first, "great-grandchildren" (95) not after.
     expect(twoLines('Great-great-grandchildren', 70)).toBe(false)
     expect(twoLines('3rd great-grandchildren', 70)).toBe(false)
+    // The glass's 1 px border counts too: 80 px, 64 for the text, so "grandchildren" (65)
+    // would not fit on the second line.
+    expect(twoLines('Great-great-grandchildren', 88)).toBe(false)
     // One word has nowhere to break.
     expect(twoLines('Grandchildren', 70)).toBe(false)
   })

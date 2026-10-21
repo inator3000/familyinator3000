@@ -111,13 +111,13 @@ function twoLines(label: PlacedLabel): boolean {
   line-height: 13px;
   color: var(--color-text-muted);
   border-radius: 8px;
-  /* Long names wrap after a hyphen ("Great-great-" / "grandchildren"), never inside a word;
-     a single word too wide for the label (a long given name) ends in "…". */
+  /* Long names wrap after a hyphen ("Great-great-" / "grandchildren"), never inside a word. */
   overflow-wrap: normal;
+}
+/* The focus row reads the person's given name: a word too wide for the label ends in "…". */
+.fam-gens__label--focus {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.fam-gens__label--focus {
   color: var(--color-brand);
 }
 /* Phone: a narrow strip of vertical text read bottom to top, so cards keep their width. */
@@ -128,6 +128,7 @@ function twoLines(label: PlacedLabel): boolean {
   writing-mode: vertical-rl;
   font-size: 10px;
   line-height: 12px;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   border-radius: 7px;
