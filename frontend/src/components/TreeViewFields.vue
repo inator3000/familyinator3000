@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMessage } from 'naive-ui'
+import { NIcon, useMessage } from 'naive-ui'
+import { DownloadOutline } from '@vicons/ionicons5'
 import {
   FormField,
   FormSelect,
   type FormSelectValue,
   FormStack,
   SegmentedPicker,
+  SoftButton,
   ToggleField,
 } from '@inator/ui-kit'
 import type { TreeMode, TreeSettings } from '../api/contracts'
@@ -17,6 +19,8 @@ import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/tre
  * family-side colours, the minimap and the generation labels. A change applies at once and is saved as the member's default in this
  * archive. */
 const settings = useTreeSettingsStore()
+/** "Export image" at the bottom: the page opens the export dialog (#44). */
+const emit = defineEmits<{ export: [] }>()
 const message = useMessage()
 
 const options = TREE_MODES.map(({ value, label }) => ({ value, label }))
@@ -180,10 +184,17 @@ const limits = computed(() => {
       label="Generation labels"
       description="Parents, Grandparents, Children… at the left edge, counted from the focus."
     />
+    <SoftButton class="fam-tree-view__export" @click="emit('export')">
+      <template #icon><n-icon :component="DownloadOutline" /></template>
+      Export image
+    </SoftButton>
   </FormStack>
 </template>
 
 <style scoped>
+.fam-tree-view__export {
+  justify-self: start;
+}
 .fam-tree-view__why {
   margin: 0;
   font-size: var(--inator-font-caption);

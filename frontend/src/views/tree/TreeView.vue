@@ -31,6 +31,7 @@ import FocusPicker from '../../components/FocusPicker.vue'
 import PersonPanel from '../../components/PersonPanel.vue'
 import ProofLegend from '../../components/ProofLegend.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
+import TreeExportDialog from '../../components/TreeExportDialog.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
@@ -44,6 +45,12 @@ const settings = useTreeSettingsStore()
 const message = useMessage()
 /** The View popover (desktop) or sheet (phone). */
 const viewOpen = ref(false)
+/** The export dialog, opened from the View fields (#44). */
+const exporting = ref(false)
+function openExport() {
+  viewOpen.value = false
+  exporting.value = true
+}
 const viewPopoverTheme = { borderRadius: '14px', padding: '14px 16px' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -375,7 +382,7 @@ const focusLabel = computed(() =>
             </button>
           </template>
           <div role="group" aria-label="Tree view" @keydown.esc="viewOpen = false">
-            <TreeViewFields />
+            <TreeViewFields @export="openExport" />
           </div>
         </n-popover>
         <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
@@ -505,11 +512,20 @@ const focusLabel = computed(() =>
     </div>
 
     <ResponsiveDrawer v-if="isMobile" v-model="viewOpen" placement="bottom" title="Tree view">
-      <TreeViewFields />
+      <TreeViewFields @export="openExport" />
       <template #footer>
         <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
       </template>
     </ResponsiveDrawer>
+    <TreeExportDialog
+      v-if="tree && !empty"
+      v-model:show="exporting"
+      :tree="tree"
+      :look="cards"
+      :compact="isMobile"
+      :newer-on-top="settings.newerOnTop"
+      :sides="settings.familySides"
+    />
     <EditPersonDrawer
       v-model:show="editing"
       :person="detail?.id === selected ? detail : null"
