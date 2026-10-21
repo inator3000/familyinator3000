@@ -242,6 +242,10 @@ class PersonSummaryOut(StrictResponseModel):
         description="Surname of the first birth name in the primary's script; 'unknown' if none"
     )
     other_names: list[OtherNameOut]
+    display_script: NameScript | None = Field(
+        description="Script of the primary name; another name in a different script is the "
+        "same name written otherwise. Null without a name"
+    )
     sex: Sex
     living: bool = Field(description="living_override when set, else derived. " + LIVING_RULE)
     lifespan: str = Field(description="1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates")

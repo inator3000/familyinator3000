@@ -107,3 +107,52 @@ describe('a married woman whose married name is listed first', () => {
     expect(wrapper.text()).not.toContain('née')
   })
 })
+
+// Nina (fictional) is written in Cyrillic throughout: her married name first, her birth
+// name second. The birth name is in the same script, so it is her birth name, not "the same
+// name in another script" (Misaka 18618); Mykola's Cyrillic birth name under a Latin display
+// name still is.
+describe('another script is another script than the display name’s', () => {
+  const nina = {
+    ...hanna,
+    display_name: 'Ніна Степанівна Гаврилюк',
+    given: 'Ніна',
+    surname: 'Гаврилюк',
+    birth_surname: 'Левчук',
+    display_script: 'cyrillic',
+    other_names: [{ type: 'birth', script: 'cyrillic', display: 'Ніна Степанівна Левчук' }],
+  } as unknown as TreePerson
+  const mykolaLatin = { ...mykola, display_script: 'latin' } as unknown as TreePerson
+  const router = () =>
+    createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }],
+    })
+
+  it('the panel shows no other-script line for a birth name in the same script', () => {
+    wrapper = mount(PersonPanel, {
+      props: { person: nina, detail: null, mobile: false, isFocus: false },
+    })
+    // Only the quiet "née" line: the birth name itself is not repeated as another script.
+    expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toEqual([
+      'née Левчук',
+    ])
+  })
+
+  it('the panel still shows a birth name written in another script', () => {
+    wrapper = mount(PersonPanel, {
+      props: { person: mykolaLatin, detail: null, mobile: false, isFocus: false },
+    })
+    expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toContain(
+      'Микола Петрович Коваленко',
+    )
+  })
+
+  it('a People row shows no other-script name for a birth name in the same script', () => {
+    wrapper = mount(PersonRow, {
+      props: { person: nina as unknown as PersonSummary },
+      global: { plugins: [router()] },
+    })
+    expect(wrapper.find('.fam-person-row__script').exists()).toBe(false)
+  })
+})

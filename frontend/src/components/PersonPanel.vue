@@ -24,6 +24,7 @@ import {
   conflictHint,
   conflictTexts,
   familyChoices,
+  otherScriptNames,
   relativeLines,
   shortName,
   vitalLines,
@@ -74,11 +75,7 @@ const familyMenu = computed(() =>
   families.value.map((family) => ({ key: family.familyId, label: family.label })),
 )
 // The same name in another script (Микола Петрович Коваленко); the person page lists the rest.
-const otherScript = computed(() =>
-  props.person.other_names
-    .filter((name) => name.type === 'birth' && name.script !== 'latin')
-    .slice(0, props.mobile ? 1 : 2),
-)
+const otherScript = computed(() => otherScriptNames(props.person).slice(0, props.mobile ? 1 : 2))
 </script>
 
 <template>

@@ -5,7 +5,7 @@ import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonSummary } from '../api/contracts'
-import { bornAs } from '../lib/people'
+import { bornAs, otherScriptNames } from '../lib/people'
 import { placeShort } from '../lib/places'
 import { PROOF_LABELS } from '../lib/sources'
 import Portrait from './Portrait.vue'
@@ -27,11 +27,7 @@ const router = useRouter()
 // Quiet after the name: "née Bondar" when the shown surname is not the birth one
 // (on phones too), then the birth name in another script (from tablets up).
 const born = computed(() => bornAs(props.person))
-const otherScript = computed(
-  () =>
-    props.person.other_names.find((name) => name.type === 'birth' && name.script !== 'latin')
-      ?.display ?? '',
-)
+const otherScript = computed(() => otherScriptNames(props.person)[0]?.display ?? '')
 const line = computed(() => {
   if (props.meta) return props.meta
   const birth = props.person.birth

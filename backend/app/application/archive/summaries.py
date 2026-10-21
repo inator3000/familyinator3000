@@ -209,6 +209,7 @@ class Snapshot:
                 {"type": name.type, "script": name_script(name), "display": name_display(name)}
                 for name in names[1:]
             ],
+            "display_script": name_script(primary) if primary else None,
             "sex": person.sex,
             "living": vitals.living,
             "lifespan": vitals.lifespan,

@@ -321,7 +321,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             <div v-for="name in otherNames" :key="name.id" class="person-head__other">
               {{ name.display }}
               <span class="person-head__glue"
-                ><span class="person-head__type">· {{ otherNameLabel(name) }}</span
+                ><span class="person-head__type"
+                  >· {{ otherNameLabel(name, p.display_script) }}</span
                 ><span
                   v-if="name.proof === 'unconfirmed' || name.citations.length"
                   class="person-head__proof"

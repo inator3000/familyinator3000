@@ -231,3 +231,29 @@ describe('proof on the person page', () => {
     expect(document.body.textContent).toContain('Edit birth')
   })
 })
+
+describe('other names on the person page', () => {
+  // A Cyrillic married name over a Cyrillic birth name: the birth name is labelled as such,
+  // "other script" is only for a birth name in another script than the display name (18618).
+  it('labels a birth name in the display name’s script "birth name"', async () => {
+    const names = [
+      personName({ type: 'married', script: 'cyrillic', display: 'Ніна Степанівна Гаврилюк' }),
+      personName({ script: 'cyrillic', display: 'Ніна Степанівна Левчук' }),
+    ]
+    await open(personRecord({ names, display_script: 'cyrillic' }))
+    const other = document.body.querySelector('.person-head__other')!
+    expect(text(other)).toContain('Ніна Степанівна Левчук · birth name')
+    expect(text(other)).not.toContain('other script')
+  })
+
+  it('labels a birth name in another script "other script"', async () => {
+    const names = [
+      personName({ display: 'Mykola Petrovych Kovalenko' }),
+      personName({ script: 'cyrillic', display: 'Микола Петрович Коваленко' }),
+    ]
+    await open(personRecord({ names, display_script: 'latin' }))
+    expect(text(document.body.querySelector('.person-head__other')!)).toContain(
+      'Микола Петрович Коваленко · other script',
+    )
+  })
+})

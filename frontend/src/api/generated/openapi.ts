@@ -3022,6 +3022,8 @@ export interface components {
              * @description Primary name: given, patronymic, surname
              */
             display_name: string;
+            /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
+            display_script: components["schemas"]["NameScript"] | null;
             /**
              * Events
              * @description Own events and those of the person's families, by date
@@ -3197,6 +3199,8 @@ export interface components {
              * @description Primary name: given, patronymic, surname
              */
             display_name: string;
+            /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
+            display_script: components["schemas"]["NameScript"] | null;
             /** Given */
             given: string | null;
             /**
@@ -4440,6 +4444,8 @@ export interface components {
              * @description Primary name: given, patronymic, surname
              */
             display_name: string;
+            /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
+            display_script: components["schemas"]["NameScript"] | null;
             /**
              * Generation
              * @description Relative to the focus; negative for ancestors

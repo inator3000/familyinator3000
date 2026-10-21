@@ -25,6 +25,7 @@ export type PersonLike = Pick<
   | 'conflict'
   | 'approx'
   | 'other_names'
+  | 'display_script'
   | 'birth'
   | 'death'
 >
@@ -89,10 +90,23 @@ const NAME_TYPE: Record<string, string> = {
   other: 'other name',
 }
 
-/** "Микола Петрович Коваленко" with what it is: the script when it differs, else the type. */
-export function otherNameLabel(name: OtherName, primaryScript = 'latin'): string {
-  if (name.script !== primaryScript && name.type === 'birth') return 'other script'
+/** "Микола Петрович Коваленко" with what it is: "other script" when it is a birth name written
+ * in another script than the display name, else its type ("birth name", "married name"). */
+export function otherNameLabel(name: OtherName, displayScript: string | null): string {
+  if (isOtherScript(name, displayScript)) return 'other script'
   return NAME_TYPE[name.type] ?? name.type
+}
+
+function isOtherScript(name: Pick<OtherName, 'type' | 'script'>, displayScript: string | null) {
+  return name.type === 'birth' && displayScript !== null && name.script !== displayScript
+}
+
+/** The birth names written in another script than the display name (Mykola → Микола). */
+export function otherScriptNames<T extends Pick<OtherName, 'type' | 'script'>>(person: {
+  other_names: T[]
+  display_script: string | null
+}): T[] {
+  return person.other_names.filter((name) => isOtherScript(name, person.display_script))
 }
 
 /** "14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd": the place in full, as named then. */

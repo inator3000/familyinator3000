@@ -152,6 +152,7 @@ export function personRecord(fields: Partial<Person> = {}): Person {
     surname: 'Kovalenko',
     birth_surname: 'Kovalenko',
     other_names: names.slice(1).map(({ type, script, display }) => ({ type, script, display })),
+    display_script: names[0]?.script ?? null,
     names,
     sex: 'male',
     living: false,

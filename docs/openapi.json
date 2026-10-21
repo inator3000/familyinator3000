@@ -5207,6 +5207,17 @@
             "title": "Display Name",
             "type": "string"
           },
+          "display_script": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameScript"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Script of the primary name; another name in a different script is the same name written otherwise. Null without a name"
+          },
           "events": {
             "description": "Own events and those of the person's families, by date",
             "items": {
@@ -5396,6 +5407,7 @@
           "surname",
           "birth_surname",
           "other_names",
+          "display_script",
           "sex",
           "living",
           "lifespan",
@@ -5657,6 +5669,17 @@
             "title": "Display Name",
             "type": "string"
           },
+          "display_script": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameScript"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Script of the primary name; another name in a different script is the same name written otherwise. Null without a name"
+          },
           "given": {
             "anyOf": [
               {
@@ -5767,6 +5790,7 @@
           "surname",
           "birth_surname",
           "other_names",
+          "display_script",
           "sex",
           "living",
           "lifespan",
@@ -8847,6 +8871,17 @@
             "title": "Display Name",
             "type": "string"
           },
+          "display_script": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameScript"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Script of the primary name; another name in a different script is the same name written otherwise. Null without a name"
+          },
           "generation": {
             "description": "Relative to the focus; negative for ancestors",
             "title": "Generation",
@@ -8962,6 +8997,7 @@
           "surname",
           "birth_surname",
           "other_names",
+          "display_script",
           "sex",
           "living",
           "lifespan",

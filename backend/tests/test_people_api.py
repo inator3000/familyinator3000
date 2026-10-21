@@ -196,6 +196,26 @@ async def test_filters_sorts_and_pages(api_database):
     assert status == 400
 
 
+async def test_summary_names_the_script_of_the_primary_name(api_database):
+    # The client tells "the same name in another script" from a birth name by this, so a
+    # Cyrillic married name over a Cyrillic birth name is not "another script" (Misaka 18618).
+    alice = await member(api_database, "alice")
+    nina = await alice.person(
+        name("Ніна", "Гаврилюк", "Степанівна", type="married"),
+        name("Ніна", "Левчук", "Степанівна"),
+        sex="female",
+    )
+    mykola = await alice.person(
+        name("Mykola", "Kovalenko", "Petrovych"), name("Микола", "Коваленко", "Петрович")
+    )
+    assert nina["display_script"] == "cyrillic"
+    assert [(n["type"], n["script"]) for n in nina["other_names"]] == [("birth", "cyrillic")]
+    assert mykola["display_script"] == "latin"
+    listed = {item["id"]: item for item in (await alice.ok("GET", "/api/people"))["items"]}
+    assert listed[nina["id"]]["display_script"] == "cyrillic"
+    assert listed[mykola["id"]]["display_script"] == "latin"
+
+
 async def test_names_patch_keeps_ids_and_moves_updated_at(api_database):
     alice = await member(api_database, "alice")
     person = await alice.person(
