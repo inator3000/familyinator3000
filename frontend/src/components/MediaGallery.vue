@@ -67,7 +67,7 @@ function label(item: Shown, index: number) {
           :label="
             strip.more
               ? `+${hidden} more: all ${media.length} photos`
-              : label(moreTile, squares.length + 1)
+              : `+${hidden} more: ${label(moreTile, squares.length + 1)}`
           "
           :to="strip.more ?? null"
           @open="$emit('open', squares.length + 1)"

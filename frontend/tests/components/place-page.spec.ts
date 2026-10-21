@@ -305,7 +305,7 @@ describe('Place page', () => {
     const gallery = card('Photos & scans')!
     expect(gallery.querySelector('a[href^="/photos"]')).toBeNull()
     const more = [...gallery.querySelectorAll('button')].find((b) => b.textContent?.includes('+3'))!
-    expect(more.getAttribute('aria-label')).toBe('Open Photo 5, 5 of 7')
+    expect(more.getAttribute('aria-label')).toBe('Open +3 more: Photo 5, 5 of 7')
     more.click()
     await flushPromises()
     expect(wrapper!.findComponent(MediaViewer).props('index')).toBe(4)
