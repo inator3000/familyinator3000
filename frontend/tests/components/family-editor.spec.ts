@@ -236,6 +236,38 @@ describe('Edit a family', () => {
     expect(await changes[1]!.json()).toEqual({ relation2: 'step' })
   })
 
+  it('moves the focus into the popup once the family is loaded', async () => {
+    // Real transitions: the popup opens on "Loading…", with nothing to focus yet.
+    wrapper = mount(FamilyEditorDrawer, {
+      attachTo: document.body,
+      props: { show: false, familyId: FAMILY },
+      global: { stubs: { transition: false } },
+    })
+    await wrapper.setProps({ show: true })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await flushPromises()
+
+    const dialog = document.activeElement?.closest('[role="dialog"]')
+    expect(dialog?.textContent).toContain('Petro Kovalenko')
+  })
+
+  it('opens a child’s relation menu inside the popup and takes the option clicked there', async () => {
+    await open()
+    const chip = button('Andrii Kovalenko to Liudmyla Sydorenko: Birth')
+    chip.click()
+    await flushPromises()
+    const step = [...document.body.querySelectorAll<HTMLElement>('.n-dropdown-option')].find(
+      (option) => option.textContent?.trim() === 'Step',
+    )
+    expect(step).toBeDefined()
+    step!.querySelector<HTMLElement>('.n-dropdown-option-body')!.click()
+    await flushPromises()
+
+    const changes = sent().filter((request) => request.method === 'PATCH')
+    expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}/children/${ANDRII}`])
+    expect(await changes[0]!.json()).toEqual({ relation2: 'step' })
+  })
+
   it('cannot be dismissed while a change is saving', async () => {
     const save = held()
     replies[`PATCH /families/${FAMILY}`] = save.reply
