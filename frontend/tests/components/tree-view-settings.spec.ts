@@ -445,10 +445,11 @@ describe('the tree view settings', () => {
   })
 
   describe('the minimap and the generation labels', () => {
-    // happy-dom lays nothing out: the canvas gets a desktop size.
+    // happy-dom lays nothing out: the canvas gets a desktop size, tall enough for every row's
+    // label (the labels only draw wholly inside the free band).
     beforeEach(() => {
       vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
-      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(700)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(760)
       stored = { ...stored, minimap: true, generation_labels: true }
     })
     const labels = () =>
