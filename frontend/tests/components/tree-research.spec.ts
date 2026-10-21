@@ -105,6 +105,7 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
       kinship: served.people.find((p) => p.id === to)!.kinship,
       people: [],
       links: [],
+      turn_partners: [],
     })
   }
   const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
