@@ -478,6 +478,31 @@ describe('the minimap', () => {
     expect(drawn().x).toBeCloseTo(frame.x - 12, 1)
   })
 
+  it('grips the sliver drawn at the map’s edge instead of jumping', async () => {
+    await open({ tree: builtTree(3, 30), minimap: true })
+    for (let i = 0; i < 4; i++) canvas().zoomBy(1.5)
+    await nextTick()
+    // Drag the frame until its left edge is half a pixel inside the map's right edge.
+    const frame = drawn()
+    const grab = { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }
+    const to = 199.5 + frame.w / 2
+    press('pointerdown', 8, grab.x, grab.y)
+    press('pointermove', 8, to, grab.y)
+    press('pointerup', 8, to, grab.y)
+    await nextTick()
+    const sliver = drawn()
+    expect(sliver.w).toBe(2)
+    expect(sliver.x + sliver.w).toBeLessThan(199.5)
+    // A press on the sliver holds the frame: nothing moves until the pointer does.
+    const start = viewOf()
+    press('pointerdown', 9, sliver.x + 1, grab.y)
+    press('pointermove', 9, sliver.x + 1, grab.y)
+    await nextTick()
+    expect(viewOf().x).toBeCloseTo(start.x, 6)
+    expect(viewOf().y).toBeCloseTo(start.y, 6)
+    press('pointerup', 9, sliver.x + 1, grab.y)
+  })
+
   it('moves up above the legend where the canvas is too narrow for both', async () => {
     width = 700
     await open({ minimap: true, coverBottomLeft: { w: 500, h: 80 } })

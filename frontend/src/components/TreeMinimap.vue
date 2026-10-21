@@ -60,8 +60,12 @@ function onPointerDown(event: PointerEvent) {
   if (props.compact || event.button > 0) return
   const point = svg(event)
   const f = frame.value
-  const inside = point.x >= f.x && point.x <= f.x + f.w && point.y >= f.y && point.y <= f.y + f.h
-  if (inside) grip = { id: event.pointerId, dx: point.x - f.x, dy: point.y - f.y }
+  const hits = (r: { x: number; y: number; w: number; h: number } | null) =>
+    !!r && point.x >= r.x && point.x <= r.x + r.w && point.y >= r.y && point.y <= r.y + r.h
+  // The drawn frame counts too: a 2 px sliver at the edge may lie just outside the whole one.
+  // The grip is measured from the whole frame either way.
+  if (hits(f) || hits(drawn.value))
+    grip = { id: event.pointerId, dx: point.x - f.x, dy: point.y - f.y }
   else {
     // A click elsewhere jumps there; holding on drags the frame from its centre.
     emit('pan', viewCentredOn(point.x, point.y, props.view, props.visible, props.map), true)
