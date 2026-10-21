@@ -122,89 +122,160 @@ const limits = computed(() => {
 </script>
 
 <template>
-  <FormStack>
-    <FormField surface group label="Which relatives">
-      <SegmentedPicker
-        v-model="mode"
-        :options="options"
-        aria-label="Which relatives"
-        size="small"
-        fit="content"
-      />
-      <p class="fam-tree-view__why" aria-live="polite">{{ explanation }}</p>
-    </FormField>
-    <FormField surface group label="Generations">
-      <div class="fam-tree-view__limits">
-        <FormField v-for="item in limits" :key="item.key" :label="item.label">
-          <FormSelect
-            v-model:value="item.model.value"
-            :options="generationOptions"
-            :aria-label="`Generations of ${item.label.toLowerCase()}`"
-          />
+  <!-- Three groups, as cheatinator's radar preferences: Relatives and Canvas on the left,
+   Cards on the right once the window is wide enough; one column in that order on a phone. -->
+  <div class="fam-tree-view">
+    <div class="fam-tree-view__groups">
+      <div class="fam-tree-view__group fam-tree-view__group--relatives">
+        <FormField group label="Relatives">
+          <p class="fam-tree-view__group-why">Who is on the tree and how many generations.</p>
+          <FormStack>
+            <FormField group label="Which relatives">
+              <SegmentedPicker
+                v-model="mode"
+                :options="options"
+                aria-label="Which relatives"
+                size="small"
+                fit="content"
+              />
+              <p class="fam-tree-view__why" aria-live="polite">{{ explanation }}</p>
+            </FormField>
+            <FormField group label="Generations">
+              <div class="fam-tree-view__limits">
+                <FormField v-for="item in limits" :key="item.key" :label="item.label">
+                  <FormSelect
+                    v-model:value="item.model.value"
+                    :options="generationOptions"
+                    :aria-label="`Generations of ${item.label.toLowerCase()}`"
+                  />
+                </FormField>
+              </div>
+            </FormField>
+            <ToggleField
+              v-model="newerOnTop"
+              label="Newer generations on top"
+              description="Children above, ancestors below. Off: ancestors on top."
+            />
+          </FormStack>
         </FormField>
       </div>
-    </FormField>
-    <FormField surface group label="On cards">
-      <div class="fam-tree-view__toggles">
-        <ToggleField
-          v-for="toggle in cardToggles"
-          :key="toggle.field"
-          v-model="toggle.model.value"
-          :label="toggle.label"
-          size="small"
-        />
+      <div class="fam-tree-view__group fam-tree-view__group--cards">
+        <FormField group label="Cards">
+          <p class="fam-tree-view__group-why">What each card shows.</p>
+          <FormStack>
+            <FormField group label="On cards">
+              <div class="fam-tree-view__toggles">
+                <ToggleField
+                  v-for="toggle in cardToggles"
+                  :key="toggle.field"
+                  v-model="toggle.model.value"
+                  :label="toggle.label"
+                  size="small"
+                />
+              </div>
+              <p v-if="!props.hasHome" class="fam-tree-view__why">
+                Relation and distance are counted from your home person.
+                <RouterLink class="fam-tree-view__link" to="/">Choose your home person</RouterLink>
+              </p>
+            </FormField>
+            <FormField group label="Photo size">
+              <SegmentedPicker
+                v-model="avatarSize"
+                :options="AVATAR_OPTIONS"
+                aria-label="Photo size"
+                size="small"
+                fit="content"
+              />
+            </FormField>
+            <FormField group label="Card style">
+              <SegmentedPicker
+                v-model="cardStyle"
+                :options="STYLE_OPTIONS"
+                aria-label="Card style"
+                size="small"
+                fit="content"
+              />
+            </FormField>
+            <ToggleField
+              v-model="familySides"
+              label="Colour by family side"
+              description="A stripe on each card: father’s side, mother’s side, and the partner’s."
+            />
+          </FormStack>
+        </FormField>
       </div>
-      <p v-if="!props.hasHome" class="fam-tree-view__why">
-        Relation and distance are counted from your home person.
-        <RouterLink class="fam-tree-view__link" to="/">Choose your home person</RouterLink>
-      </p>
-    </FormField>
-    <FormField surface group label="Photo size">
-      <SegmentedPicker
-        v-model="avatarSize"
-        :options="AVATAR_OPTIONS"
-        aria-label="Photo size"
-        size="small"
-        fit="content"
-      />
-    </FormField>
-    <FormField surface group label="Card style">
-      <SegmentedPicker
-        v-model="cardStyle"
-        :options="STYLE_OPTIONS"
-        aria-label="Card style"
-        size="small"
-        fit="content"
-      />
-    </FormField>
-    <ToggleField
-      v-model="newerOnTop"
-      label="Newer generations on top"
-      description="Children above, ancestors below. Off: ancestors on top."
-    />
-    <ToggleField
-      v-model="familySides"
-      label="Colour by family side"
-      description="A stripe on each card: father’s side, mother’s side, and the partner’s."
-    />
-    <ToggleField
-      v-model="minimap"
-      label="Minimap"
-      description="The whole tree in a corner when it doesn’t fit the screen. Phones show it while you pan."
-    />
-    <ToggleField
-      v-model="generationLabels"
-      label="Generation labels"
-      description="Parents, Grandparents, Children… at the left edge, counted from the focus."
-    />
-    <SoftButton class="fam-tree-view__export" @click="emit('export')">
-      <template #icon><n-icon :component="DownloadOutline" /></template>
-      Export image
-    </SoftButton>
-  </FormStack>
+      <div class="fam-tree-view__group fam-tree-view__group--canvas">
+        <FormField group label="Canvas">
+          <p class="fam-tree-view__group-why">Helpers drawn over the tree.</p>
+          <FormStack>
+            <ToggleField
+              v-model="minimap"
+              label="Minimap"
+              description="The whole tree in a corner when it doesn’t fit the screen. Phones show it while you pan."
+            />
+            <ToggleField
+              v-model="generationLabels"
+              label="Generation labels"
+              description="Parents, Grandparents, Children… at the left edge, counted from the focus."
+            />
+            <SoftButton class="fam-tree-view__export" @click="emit('export')">
+              <template #icon><n-icon :component="DownloadOutline" /></template>
+              Export image
+            </SoftButton>
+          </FormStack>
+        </FormField>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
+/* Two columns once the View window is 600 px or wider (its body less 2 × 18 px padding). */
+.fam-tree-view {
+  container-type: inline-size;
+}
+.fam-tree-view__groups {
+  display: grid;
+  gap: 14px;
+  align-items: start;
+}
+@container (min-width: 564px) {
+  .fam-tree-view__groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      'relatives cards'
+      'canvas cards';
+  }
+  .fam-tree-view__group--relatives {
+    grid-area: relatives;
+  }
+  .fam-tree-view__group--cards {
+    grid-area: cards;
+  }
+  .fam-tree-view__group--canvas {
+    grid-area: canvas;
+  }
+}
+/* A group is a light sub-card on the window's glass: its FormField's legend is the title. */
+.fam-tree-view__group {
+  min-width: 0;
+  padding: 12px 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--color-surface-2) 55%, transparent);
+}
+.fam-tree-view__group > :deep(.inator-form-field--group > .inator-form-field__label) {
+  padding-bottom: 2px;
+  color: var(--color-text-strong);
+  font-size: var(--inator-font-body);
+  font-weight: 750;
+}
+.fam-tree-view__group-why {
+  margin: 0 0 4px;
+  font-size: var(--inator-font-caption);
+  line-height: 1.4;
+  color: var(--color-text-muted);
+}
 .fam-tree-view__export {
   justify-self: start;
 }

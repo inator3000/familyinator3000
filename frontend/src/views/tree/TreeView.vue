@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NPopover, useMessage } from 'naive-ui'
+import { NIcon, useMessage } from 'naive-ui'
 import {
   AddOutline,
   CloseOutline,
@@ -14,13 +14,13 @@ import {
 import {
   ActionButton,
   EmptyState,
+  FloatingPanel,
   firstQueryValue,
   formatCount,
   InlineNotice,
   LoadingState,
   ModalFooter,
   PageCard,
-  ResponsiveDrawer,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -47,18 +47,16 @@ const router = useRouter()
 const isMobile = useIsMobile()
 const settings = useTreeSettingsStore()
 const message = useMessage()
-/** The View popover (desktop) or sheet (phone). */
+/** The View window over the tree (desktop) or its sheet (phone). */
 const viewOpen = ref(false)
+/** The window centres on the tree page and stays inside it. */
+const page = ref<HTMLElement | null>(null)
 /** The export dialog, opened from the View fields (#44). */
 const exporting = ref(false)
 function openExport() {
   viewOpen.value = false
   exporting.value = true
 }
-/** The View fields are taller than a laptop screen: the popover scrolls inside the window,
- * so its last controls ("Export image") stay reachable. */
-const viewPopoverHeight = { maxHeight: 'calc(100dvh - 76px)' }
-const viewPopoverTheme = { borderRadius: '14px', padding: '14px 16px' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const focusParam = computed(() => {
@@ -409,13 +407,13 @@ function selectOnPath(id: string) {
 const panelMenuOpen = ref(false)
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || !path.value) return
-  // Esc closes an open sheet or popover first: this listener runs before theirs, so it goes
+  // Esc closes an open window, sheet or menu first: this listener runs before theirs, so it goes
   // by their open state.
   if (viewOpen.value || panelMenuOpen.value || adding.value || editing.value || editingFamily.value)
     return
   clearPath()
 }
-// In the capture phase, so the open state is read before the popover's own Esc closes it.
+// In the capture phase, so the open state is read before the window's own Esc closes it.
 onMounted(() => window.addEventListener('keydown', onKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
@@ -533,7 +531,7 @@ const focusLabel = computed(() =>
 </script>
 
 <template>
-  <div class="tree-page" :class="{ 'tree-page--mobile': isMobile }">
+  <div ref="page" class="tree-page" :class="{ 'tree-page--mobile': isMobile }">
     <template v-if="tree && !empty">
       <TreeCanvas
         ref="canvas"
@@ -561,31 +559,16 @@ const focusLabel = computed(() =>
 
       <div ref="toolbar" class="tree-toolbar" role="toolbar" aria-label="Tree view">
         <FocusPicker :focus="focusLabel" :compact="isMobile" @pick="refocus" />
-        <n-popover
+        <button
           v-if="!isMobile"
-          v-model:show="viewOpen"
-          trigger="click"
-          placement="bottom-start"
-          :width="340"
-          :theme-overrides="viewPopoverTheme"
-          scrollable
-          :style="viewPopoverHeight"
+          type="button"
+          class="tree-tool tree-tool--button inator-glass"
+          aria-haspopup="dialog"
+          :aria-expanded="viewOpen"
+          @click="viewOpen = !viewOpen"
         >
-          <template #trigger>
-            <button
-              type="button"
-              class="tree-tool tree-tool--button inator-glass"
-              aria-haspopup="dialog"
-              :aria-expanded="viewOpen"
-              @keydown.esc="viewOpen = false"
-            >
-              <n-icon :component="OptionsOutline" size="16" />View
-            </button>
-          </template>
-          <div role="group" aria-label="Tree view" @keydown.esc="viewOpen = false">
-            <TreeViewFields :has-home="!!tree.home_id" @export="openExport" />
-          </div>
-        </n-popover>
+          <n-icon :component="OptionsOutline" size="16" />View
+        </button>
         <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
           <button
             type="button"
@@ -747,12 +730,18 @@ const focusLabel = computed(() =>
       </PageCard>
     </div>
 
-    <ResponsiveDrawer v-if="isMobile" v-model="viewOpen" placement="bottom" title="Tree view">
+    <FloatingPanel
+      v-model:show="viewOpen"
+      title="Tree view"
+      subtitle="Changes apply at once and stay as your view of this archive."
+      :surface="page"
+      :width="680"
+    >
       <TreeViewFields :has-home="!!tree?.home_id" @export="openExport" />
-      <template #footer>
+      <template v-if="isMobile" #footer>
         <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
       </template>
-    </ResponsiveDrawer>
+    </FloatingPanel>
     <TreeExportDialog
       v-if="tree && !empty"
       v-model:show="exporting"
