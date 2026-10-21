@@ -429,6 +429,30 @@ describe('after the review', () => {
     wrapper = null
   })
 
+  it('shows a viewer of the workspace no empty action bar under a document', async () => {
+    // ui-kit 1.3.0 pins #footer under the body as a bar with a divider; a
+    // viewer has no action on a PDF (no Download without a preview).
+    signInAs('viewer')
+    answers[`GET /media/${WEDDING}`] = () =>
+      mediaRecord({
+        kind: 'document',
+        content_type: 'application/pdf',
+        file_name: 'letter.pdf',
+        preview_url: null,
+        thumbnail_url: null,
+        width: null,
+        height: null,
+      })
+    wrapper = mount(MediaViewer, {
+      props: { ids: [WEDDING], index: 0 },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+    expect(document.body.textContent).toContain('PDF')
+    expect(document.body.querySelector('.inator-modal-card .n-card__footer')).toBeNull()
+  })
+
   it('steps with the arrow keys while the picture has focus at its fitted size', async () => {
     wrapper = mount(MediaViewer, {
       props: { ids: [WEDDING, 'M2'], index: 0 },

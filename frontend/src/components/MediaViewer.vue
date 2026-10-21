@@ -301,7 +301,8 @@ const canPortrait = computed(
       </div>
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
     </div>
-    <template #footer>
+    <!-- No action (a viewer, a document without a preview): no footer bar. -->
+    <template v-if="auth.canWrite || (image && !isMobile)" #footer>
       <div class="fam-viewer__actions">
         <template v-if="auth.canWrite">
           <SoftButton size="small" :disabled="!record || busy" @click="editing = true">
