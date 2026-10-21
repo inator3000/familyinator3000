@@ -104,6 +104,16 @@ const onThisDay = () =>
     header.textContent?.includes('On this day'),
   )!
 
+describe('the floating Add person button', () => {
+  // Scrolled on a phone it shrinks to its icon alone; without one it was an empty square (Misaka 18591).
+  it('carries the same "+" icon as People, Places and Photos', async () => {
+    await mountHome()
+    const fab = document.body.querySelector<HTMLElement>('.ak-floating-action')
+    expect(fab?.getAttribute('aria-label')).toBe('Add person')
+    expect(fab?.querySelector('svg')).not.toBeNull()
+  })
+})
+
 describe('today on Home', () => {
   it('the client names the browser’s zone on every request', async () => {
     const resolved = Intl.DateTimeFormat.prototype.resolvedOptions

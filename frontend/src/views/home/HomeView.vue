@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
+  AddOutline,
   AlertCircleOutline,
   CalendarOutline,
   ChevronForwardOutline,
@@ -217,7 +218,11 @@ function saved(person: PersonSummary) {
           label="Add person"
           :floating-hidden="adding"
           @click="adding = true"
-        />
+        >
+          <template #icon
+            ><n-icon><AddOutline /></n-icon></template
+          >
+        </ResponsivePageAction>
       </template>
     </DashboardHeader>
 
