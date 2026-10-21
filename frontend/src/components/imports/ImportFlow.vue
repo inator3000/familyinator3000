@@ -53,12 +53,16 @@ const loadFailure = ref('')
 // The import this screen follows: the one being reviewed, run or just finished.
 // The popup keeps it while closed, so a run that ended meanwhile shows its result.
 const currentId = defineModel<string | null>('current', { default: null })
+// Whether a job ran when the popup last looked, also kept while it is closed: a
+// run that ended meanwhile changed the archive under the page.
+const sawRunning = defineModel<boolean>('running', { default: false })
 // Bumped when a job ends, so the missing files are read again.
 const missingVersion = ref(0)
 const attaching = ref(false)
 
 const current = computed(() => jobs.value.find((job) => job.id === currentId.value) ?? null)
 const anyActive = computed(() => jobs.value.some(isActive))
+watch(anyActive, (value) => (sawRunning.value = value))
 
 function adopt(job: ImportRecord) {
   const index = jobs.value.findIndex((item) => item.id === job.id)
@@ -70,7 +74,9 @@ async function load() {
   loadFailure.value = ''
   try {
     const list = await api.imports()
+    const ranBefore = sawRunning.value
     jobs.value = list.items
+    if (ranBefore && !list.items.some(isActive)) emit('changed')
     if (currentId.value === null) {
       const open = list.items.find((job) => job.status === 'ready' || isActive(job))
       currentId.value = open?.id ?? null

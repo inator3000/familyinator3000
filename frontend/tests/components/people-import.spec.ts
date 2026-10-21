@@ -285,6 +285,19 @@ describe('the import on People', () => {
     expect(importDialog()?.textContent).toContain('Imported')
     expect(importDialog()?.textContent).toContain('Open the tree')
   })
+
+  it('reads the people again when a run ended while the popup was closed', async () => {
+    jobs = [running()]
+    await visit('/people?import=1', true)
+    buttons(/^Close$/, importDialog()!)[0]!.click()
+    await flushPromises()
+    const before = sent('GET', '/people').length
+    jobs = [finishedRun()]
+
+    buttons(/^Import GEDCOM$/)[0]!.click()
+    await flushPromises()
+    expect(sent('GET', '/people').length).toBeGreaterThan(before)
+  })
 })
 
 describe('the missing media files', () => {
