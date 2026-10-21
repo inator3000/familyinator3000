@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
 import { FileDropzone, ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { MediaSummary, PlaceRecord } from '../../src/api/contracts'
+import MediaViewer from '../../src/components/MediaViewer.vue'
 import { useAuthStore } from '../../src/stores/auth'
 import PlaceView from '../../src/views/places/PlaceView.vue'
 import {
@@ -109,6 +110,11 @@ describe('Place page', () => {
           total: photos.length,
           has_more: false,
           next_cursor: null,
+        })
+      if (route.startsWith('/media/') && method === 'GET')
+        return Response.json({
+          ...photos.find((item) => route === `/media/${item.id}`),
+          description: null,
         })
       if (route === '/places')
         return Response.json({ items: placeRows, total: 3, has_more: false, next_cursor: null })
@@ -289,6 +295,20 @@ describe('Place page', () => {
       'Open Kovalenko house, front, 2 of 2',
     ])
     expect(gallery.textContent).toContain('The church square, 1910')
+  })
+
+  it('opens the viewer at the photo under "+N" when more than fit, and never Photos', async () => {
+    photos = Array.from({ length: 7 }, (_, i) =>
+      photo(`01a1566f-0000-7000-8000-0000000001d${i}`, `Photo ${i + 1}`, HOUSE),
+    )
+    await visit()
+    const gallery = card('Photos & scans')!
+    expect(gallery.querySelector('a[href^="/photos"]')).toBeNull()
+    const more = [...gallery.querySelectorAll('button')].find((b) => b.textContent?.includes('+3'))!
+    expect(more.getAttribute('aria-label')).toBe('Open Photo 5, 5 of 7')
+    more.click()
+    await flushPromises()
+    expect(wrapper!.findComponent(MediaViewer).props('index')).toBe(4)
   })
 
   describe('for an editor', () => {
