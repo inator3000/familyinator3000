@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, CreateOutline, LocationOutline } from '@vicons/ionicons5'
 import {
+  CardAction,
   InlineNotice,
   PageCard,
   SectionHeader,
@@ -139,14 +140,7 @@ function thumbLabel(event: PersonEvent): string {
   <PageCard id="person-events">
     <SectionHeader class="fam-head-inline" title="Events" :hint="hint" size="sm">
       <template #actions>
-        <n-tooltip trigger="hover">
-          <template #trigger>
-            <SoftButton size="tiny" icon-only aria-label="Add event" @click="openEvent()">
-              <template #icon><n-icon :component="AddOutline" /></template>
-            </SoftButton>
-          </template>
-          Add event
-        </n-tooltip>
+        <CardAction label="Add event" :icon="AddOutline" @click="openEvent()" />
       </template>
     </SectionHeader>
     <InlineNotice v-if="failure" tone="error" class="timeline__notice">{{ failure }}</InlineNotice>
@@ -183,21 +177,12 @@ function thumbLabel(event: PersonEvent): string {
                 :key="source.id"
                 :source="source"
               />
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <SoftButton
-                    class="timeline__edit"
-                    size="tiny"
-                    variant="quiet"
-                    icon-only
-                    :aria-label="`Edit ${item.event.label.toLowerCase()}`"
-                    @click="openEvent({ eventId: item.event.id })"
-                  >
-                    <template #icon><n-icon :component="CreateOutline" /></template>
-                  </SoftButton>
-                </template>
-                Edit {{ item.event.label.toLowerCase() }}
-              </n-tooltip>
+              <CardAction
+                :label="`Edit ${item.event.label.toLowerCase()}`"
+                :icon="CreateOutline"
+                class="timeline__edit"
+                @click="openEvent({ eventId: item.event.id })"
+              />
             </span>
           </div>
           <div v-if="item.event.media.length" class="timeline__thumb">
@@ -249,21 +234,12 @@ function thumbLabel(event: PersonEvent): string {
                 <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
                   >Make preferred</SoftButton
                 >
-                <n-tooltip trigger="hover">
-                  <template #trigger>
-                    <SoftButton
-                      size="tiny"
-                      variant="quiet"
-                      icon-only
-                      :disabled="switching"
-                      :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
-                      @click="openEvent({ eventId: claim.id })"
-                    >
-                      <template #icon><n-icon :component="CreateOutline" /></template>
-                    </SoftButton>
-                  </template>
-                  Edit the {{ claim.date?.display ?? 'undated' }} record
-                </n-tooltip>
+                <CardAction
+                  :label="`Edit the ${claim.date?.display ?? 'undated'} record`"
+                  :icon="CreateOutline"
+                  :disabled="switching"
+                  @click="openEvent({ eventId: claim.id })"
+                />
               </span>
             </div>
           </div>

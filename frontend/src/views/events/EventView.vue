@@ -5,6 +5,7 @@ import { NIcon, NTooltip } from 'naive-ui'
 import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
+  CardAction,
   EmptyState,
   Eyebrow,
   InlineNotice,
@@ -263,14 +264,7 @@ function deleted() {
           size="sm"
         >
           <template v-if="auth.canWrite" #actions>
-            <n-tooltip trigger="hover">
-              <template #trigger>
-                <SoftButton size="tiny" icon-only aria-label="Add photos" @click="uploading = true">
-                  <template #icon><n-icon :component="AddOutline" /></template>
-                </SoftButton>
-              </template>
-              Add photos
-            </n-tooltip>
+            <CardAction label="Add photos" :icon="AddOutline" @click="uploading = true" />
           </template>
         </SectionHeader>
         <MediaGallery v-if="media.length" :media="media" @open="open = $event" />

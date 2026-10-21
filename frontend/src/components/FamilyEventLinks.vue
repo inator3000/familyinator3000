@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import { AddOutline, CreateOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
-import { SoftButton } from '@inator/ui-kit'
+import { CardAction } from '@inator/ui-kit'
 import type { PartnerFamily } from '../api/contracts'
 import { placeFull } from '../lib/places'
 import type { EventRequest } from './EventDrawer.vue'
@@ -41,40 +41,22 @@ function edit(eventId: string) {
       <span class="fam-family-events__text fam-ellipsis" :title="line.place || undefined">
         {{ line.verb }} {{ line.date }}<template v-if="line.place"> · {{ line.place }}</template>
       </span>
-      <n-tooltip trigger="hover">
-        <template #trigger>
-          <SoftButton
-            size="tiny"
-            variant="quiet"
-            icon-only
-            :aria-label="`Edit the ${line.type}, ${line.date}`"
-            @click="edit(line.eventId)"
-          >
-            <template #icon><n-icon :component="CreateOutline" /></template>
-          </SoftButton>
-        </template>
-        Edit the {{ line.type }}
-      </n-tooltip>
+      <CardAction
+        :label="`Edit the ${line.type}, ${line.date}`"
+        :icon="CreateOutline"
+        @click="edit(line.eventId)"
+      />
     </div>
     <div v-if="!family.marriage" class="fam-family-events__line">
       <n-icon class="fam-family-events__icon" :component="HeartOutline" size="13" />
       <span class="fam-family-events__text fam-family-events__text--none"
         >No marriage recorded</span
       >
-      <n-tooltip trigger="hover">
-        <template #trigger>
-          <SoftButton
-            size="tiny"
-            variant="quiet"
-            icon-only
-            aria-label="Add marriage"
-            @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
-          >
-            <template #icon><n-icon :component="AddOutline" /></template>
-          </SoftButton>
-        </template>
-        Add marriage
-      </n-tooltip>
+      <CardAction
+        label="Add marriage"
+        :icon="AddOutline"
+        @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
+      />
     </div>
   </div>
 </template>

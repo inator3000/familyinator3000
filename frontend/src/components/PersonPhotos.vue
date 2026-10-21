@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
-import { PageCard, SectionHeader, SoftButton } from '@inator/ui-kit'
+import { CardAction, PageCard, SectionHeader } from '@inator/ui-kit'
 import type { Box, MediaRecord, MediaRef, PortraitRecord } from '../api/contracts'
 import { useAuthStore } from '../stores/auth'
 import CropEditor from './CropEditor.vue'
@@ -69,14 +69,7 @@ function uploadClosed(value: boolean) {
       size="sm"
     >
       <template v-if="auth.canWrite" #actions>
-        <n-tooltip trigger="hover">
-          <template #trigger>
-            <SoftButton size="tiny" icon-only aria-label="Add photos" @click="uploading = true">
-              <template #icon><n-icon :component="AddOutline" /></template>
-            </SoftButton>
-          </template>
-          Add photos
-        </n-tooltip>
+        <CardAction label="Add photos" :icon="AddOutline" @click="uploading = true" />
       </template>
     </SectionHeader>
     <MediaGallery

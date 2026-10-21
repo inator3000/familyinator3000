@@ -6,6 +6,7 @@ import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
   ActionMenu,
+  CardAction,
   EmptyState,
   Eyebrow,
   FormField,
@@ -315,22 +316,13 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               @select="onMenu"
             />
             <template v-else>
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <SoftButton icon-only aria-label="Edit" @click="editing = true">
-                    <template #icon><n-icon :component="CreateOutline" /></template>
-                  </SoftButton>
-                </template>
-                Edit
-              </n-tooltip>
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <SoftButton icon-only aria-label="Merge into another place" @click="askMerge">
-                    <template #icon><n-icon :component="GitMergeOutline" /></template>
-                  </SoftButton>
-                </template>
-                Merge into another place
-              </n-tooltip>
+              <CardAction page label="Edit" :icon="CreateOutline" @click="editing = true" />
+              <CardAction
+                page
+                label="Merge into another place"
+                :icon="GitMergeOutline"
+                @click="askMerge"
+              />
               <n-tooltip v-if="unused" trigger="hover">
                 <template #trigger>
                   <SoftButton icon-only tone="danger" aria-label="Delete" @click="askDelete">

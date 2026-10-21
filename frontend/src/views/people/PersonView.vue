@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import {
   AddOutline,
   AlertCircle,
@@ -15,6 +15,7 @@ import {
 import {
   ActionButton,
   ActionMenu,
+  CardAction,
   EmptyState,
   Eyebrow,
   InlineNotice,
@@ -463,19 +464,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <PageCard>
             <SectionHeader class="fam-head-inline" title="Relatives" size="sm">
               <template #actions>
-                <n-tooltip trigger="hover">
-                  <template #trigger>
-                    <SoftButton
-                      size="tiny"
-                      icon-only
-                      aria-label="Add relative"
-                      @click="addRelative"
-                    >
-                      <template #icon><n-icon :component="AddOutline" /></template>
-                    </SoftButton>
-                  </template>
-                  Add relative
-                </n-tooltip>
+                <CardAction label="Add relative" :icon="AddOutline" @click="addRelative" />
               </template>
             </SectionHeader>
             <div class="fam-rows person-rel">
@@ -511,20 +500,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       :source="source"
                     />
                   </span>
-                  <n-tooltip trigger="hover">
-                    <template #trigger>
-                      <SoftButton
-                        size="tiny"
-                        variant="quiet"
-                        icon-only
-                        aria-label="Edit parents' family"
-                        @click="editFamily(family.family_id)"
-                      >
-                        <template #icon><n-icon :component="CreateOutline" /></template>
-                      </SoftButton>
-                    </template>
-                    Edit parents' family
-                  </n-tooltip>
+                  <CardAction
+                    label="Edit parents' family"
+                    :icon="CreateOutline"
+                    @click="editFamily(family.family_id)"
+                  />
                 </div>
               </template>
               <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
@@ -597,20 +577,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   >
                 </InteractiveRow>
                 <div class="person-rel__edit">
-                  <n-tooltip trigger="hover">
-                    <template #trigger>
-                      <SoftButton
-                        size="tiny"
-                        variant="quiet"
-                        icon-only
-                        aria-label="Edit family"
-                        @click="editFamily(family.family_id)"
-                      >
-                        <template #icon><n-icon :component="CreateOutline" /></template>
-                      </SoftButton>
-                    </template>
-                    Edit family
-                  </n-tooltip>
+                  <CardAction
+                    label="Edit family"
+                    :icon="CreateOutline"
+                    @click="editFamily(family.family_id)"
+                  />
                 </div>
               </template>
 
