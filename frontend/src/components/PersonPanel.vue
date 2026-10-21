@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import {
   AlertCircle,
@@ -49,6 +49,13 @@ const props = defineProps<{
 const expanded = defineModel<boolean>('expanded', { default: false })
 /** The "Edit family…" menu is open (the tree page lets Esc close it before the path). */
 const menuOpen = defineModel<boolean>('menuOpen', { default: false })
+// The menu goes with its person (another one may have a single family, or none) and with the
+// panel, however it was left: it never stays marked open behind them.
+watch(
+  () => props.person.id,
+  () => (menuOpen.value = false),
+)
+onBeforeUnmount(() => (menuOpen.value = false))
 const emit = defineEmits<{
   open: []
   centre: []

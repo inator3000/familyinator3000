@@ -422,6 +422,26 @@ describe('the path on the tree page', () => {
     expect(banner()).toBeNull()
   })
 
+  it('lets Esc clear the path after the menu’s person is left with the menu open', async () => {
+    scene.twoFamilies = HRYHORII
+    await open()
+    await select(HRYHORII)
+    await showPath()
+    button('Edit family…')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.n-dropdown-menu')).toBeTruthy()
+    // A keyboard activation in the chain: a click without a mousedown, so the menu stays open
+    // until the panel switches to Mykola, who has no family menu.
+    ;[...document.body.querySelectorAll<HTMLElement>('.fam-path__name')]
+      .find((name) => name.textContent === 'Mykola')!
+      .click()
+    await flushPromises()
+    expect(button('Edit family…')).toBeUndefined()
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(banner()).toBeNull()
+  })
+
   it('draws the path between the selected card and a shift-clicked one', async () => {
     await open()
     await select(IRYNA)
