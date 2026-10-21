@@ -163,6 +163,15 @@ describe('tree export: the SVG', () => {
     const card = (personId: string) => doc.querySelector(`g.card[data-person="${personId}"]`)!
     expect(texts(card(focus.id))).toEqual(['Mykola', 'Kovalenko', 'grandfather · 1/4', '1921–1998'])
     expect(texts(card(wife.id))).not.toContain('')
+    // Either toggle alone draws its part.
+    const only = (field: 'relation' | 'distance') =>
+      texts(
+        build({ tree: kovalenko, look: { ...look, fields: [field] } }).doc.querySelector(
+          `g.card[data-person="${focus.id}"]`,
+        )!,
+      )
+    expect(only('distance')).toEqual(['Mykola', 'Kovalenko', '1/4', '1921–1998'])
+    expect(only('relation')).toEqual(['Mykola', 'Kovalenko', 'grandfather', '1921–1998'])
     // With neither toggle on there is no relation row: the years come one row higher.
     const off = build({ tree: kovalenko, look: { ...look, fields: [] } }).doc
     const gap = (root: Document) => {
