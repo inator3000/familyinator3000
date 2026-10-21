@@ -109,16 +109,20 @@ watch(
   () => [index.value, props.ids] as const,
   async ([at, ids]) => {
     const mine = ++ticket
-    const id = at === null ? undefined : ids[at]
-    if (at === null || !id) {
+    if (at === null) {
       shownAt.value = null
-      if (at === null) {
-        generation++
-        pending.clear()
-        records.value = new Map()
-        failures.value = new Map()
-        failure.value = ''
-      }
+      generation++
+      pending.clear()
+      records.value = new Map()
+      failures.value = new Map()
+      failure.value = ''
+      return
+    }
+    const id = ids[at]
+    // The item left the list under the open viewer (unlinked from this
+    // event, say): close for real, so it never comes back on its own.
+    if (!id) {
+      index.value = null
       return
     }
     if (shownAt.value === null && tiles.value.get(id)) shownAt.value = at

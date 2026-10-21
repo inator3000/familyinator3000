@@ -278,6 +278,27 @@ describe('the photo viewer', () => {
     expect(dialog().textContent).not.toContain('About Harvest at Hlyboke, 1952.')
   })
 
+  it('closes when the item on screen leaves the list, and stays closed when it comes back', async () => {
+    await open({
+      ids: ['M1', 'M2'],
+      index: 1,
+      'onUpdate:index': (next: number | null) => wrapper!.setProps({ index: next }),
+    })
+    expect(dialog().textContent).toContain('About Oksana at the well.')
+
+    // Unlinked from the event whose page this is: the caller's list shrinks.
+    await wrapper!.setProps({ ids: ['M1'] })
+    await flushPromises()
+    expect(wrapper!.emitted('update:index')).toEqual([[null]])
+
+    await wrapper!.setProps({ ids: ['M1', 'M2'] })
+    await flushPromises()
+    expect(wrapper!.props('index')).toBeNull()
+    expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').not.toContain(
+      'Oksana at the well',
+    )
+  })
+
   it('loads the neighbours ahead, so a step shows the next one at once', async () => {
     await open({ index: 1 })
     expect(sent('/media/M1')).toHaveLength(1)
