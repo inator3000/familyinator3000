@@ -298,6 +298,27 @@ describe('the import on People', () => {
     await flushPromises()
     expect(sent('GET', '/people').length).toBeGreaterThan(before)
   })
+
+  it('reads the people only once for a run that ended while closed', async () => {
+    jobs = [running()]
+    await visit('/people?import=1', true)
+    buttons(/^Close$/, importDialog()!)[0]!.click()
+    await flushPromises()
+    jobs = [finishedRun()]
+    buttons(/^Import GEDCOM$/)[0]!.click()
+    await flushPromises()
+    buttons(/^Close$/, importDialog()!)[0]!.click()
+    await flushPromises()
+    const told = sent('GET', '/people').length
+
+    for (let round = 0; round < 3; round++) {
+      buttons(/^Import GEDCOM$/)[0]!.click()
+      await flushPromises()
+      buttons(/^Close$/, importDialog()!)[0]!.click()
+      await flushPromises()
+    }
+    expect(sent('GET', '/people')).toHaveLength(told)
+  })
 })
 
 describe('the missing media files', () => {

@@ -76,7 +76,10 @@ async function load() {
     const list = await api.imports()
     const ranBefore = sawRunning.value
     jobs.value = list.items
-    if (ranBefore && !list.items.some(isActive)) emit('changed')
+    const runsNow = list.items.some(isActive)
+    if (ranBefore && !runsNow) emit('changed')
+    // The news is told once: the next opening starts from what this one read.
+    sawRunning.value = runsNow
     if (currentId.value === null) {
       const open = list.items.find((job) => job.status === 'ready' || isActive(job))
       currentId.value = open?.id ?? null
