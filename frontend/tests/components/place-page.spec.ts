@@ -590,11 +590,14 @@ describe('Place page', () => {
       expect(titles(right)).toEqual(RIGHT)
     })
 
-    // A phone, switchable while the page is open (a rotated tablet, a resized window).
-    function phone(on: boolean) {
+    // A window this wide, resizable while the page is open (a rotated tablet, a dragged edge).
+    function viewport(width: number) {
       const listeners = new Set<[string, (event: { matches: boolean }) => void]>()
-      const state = { on }
-      const matches = (query: string) => state.on && query.includes('max-width')
+      const state = { width }
+      const matches = (query: string) => {
+        const max = /max-width:\s*(\d+)px/.exec(query)
+        return max ? state.width <= Number(max[1]) : false
+      }
       vi.stubGlobal('matchMedia', (query: string) => ({
         get matches() {
           return matches(query)
@@ -607,8 +610,8 @@ describe('Place page', () => {
           listeners.add([query, listener]),
         removeListener() {},
       }))
-      return async (next: boolean) => {
-        state.on = next
+      return async (next: number) => {
+        state.width = next
         for (const [query, listener] of listeners) listener({ matches: matches(query) })
         await flushPromises()
       }
@@ -621,29 +624,33 @@ describe('Place page', () => {
           : [child as HTMLElement],
       )
 
-    it('is one column on a phone: the note, the photos and short facts, then the lists', async () => {
-      phone(true)
-      await visit()
-      const grid = column('Note')!.parentElement!
-      const cards = laidOut(grid)
-      expect(cards).toContain(card('Photos & scans'))
-      const titles = cards
-        .sort((a, b) => Number(a.style.order) - Number(b.style.order))
-        .map((element) => element.querySelector('.inator-section-header__title')?.textContent)
-      expect(titles).toEqual([
-        'Note',
-        'Photos & scans',
-        'Names over time',
-        'Lies in',
-        'Events here',
-        'Places inside',
-        'Born, married, died here',
-        'Sources made here',
-      ])
-    })
+    // 390: a phone; 820: a tablet upright, where the grid is one column too (below 900 px).
+    it.each([390, 820])(
+      'is one column at %i px: the note, the photos and short facts, then the lists',
+      async (width) => {
+        viewport(width)
+        await visit()
+        const grid = column('Note')!.parentElement!
+        const cards = laidOut(grid)
+        expect(cards).toContain(card('Photos & scans'))
+        const titles = cards
+          .sort((a, b) => Number(a.style.order) - Number(b.style.order))
+          .map((element) => element.querySelector('.inator-section-header__title')?.textContent)
+        expect(titles).toEqual([
+          'Note',
+          'Photos & scans',
+          'Names over time',
+          'Lies in',
+          'Events here',
+          'Places inside',
+          'Born, married, died here',
+          'Sources made here',
+        ])
+      },
+    )
 
-    it('keeps an open photo viewer open when the page turns into one column', async () => {
-      const flip = phone(false)
+    it('keeps an open photo viewer open when the page turns into one column and back', async () => {
+      const resize = viewport(1280)
       await visit()
       card('Photos & scans')!
         .querySelector<HTMLButtonElement>('button[aria-label^="Open "]')!
@@ -652,9 +659,9 @@ describe('Place page', () => {
       expect(wrapper!.findComponent(MediaViewer).props('index')).toBe(0)
       const asked = sent('GET', '/media').length
 
-      await flip(true)
+      await resize(390)
       expect(wrapper!.findComponent(MediaViewer).props('index')).toBe(0)
-      await flip(false)
+      await resize(1280)
       expect(wrapper!.findComponent(MediaViewer).props('index')).toBe(0)
       expect(sent('GET', '/media')).toHaveLength(asked)
     })

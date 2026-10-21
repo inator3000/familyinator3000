@@ -45,7 +45,7 @@ import {
 } from '../../lib/places'
 import { eventPath } from '../../lib/events'
 import { PROOF_LABELS } from '../../lib/sources'
-import { useIsMobile } from '../../lib/viewport'
+import { useIsMobile, useOneColumn } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
@@ -97,13 +97,24 @@ const COLUMNS: Section[][] = [
   ['note', 'events', 'inside'],
   ['photos', 'names', 'lies', 'lived', 'sources'],
 ]
-// A phone has one column: the note, then the photos and short facts, then the lists. The
-// columns give way to it (`display: contents`) rather than being drawn again, so the same
-// cards stay mounted and an open photo viewer or upload survives a rotation.
-const PHONE: Section[] = ['note', 'photos', 'names', 'lies', 'events', 'inside', 'lived', 'sources']
-const columnStyle = computed(() => (isMobile.value ? { display: 'contents' } : undefined))
+// Where the grid is one column (a phone, a tablet upright): the note, then the photos and
+// short facts, then the lists. The columns give way to it (`display: contents`) rather than
+// being drawn again, so the same cards stay mounted and an open photo viewer or upload
+// survives a rotation.
+const ONE_COLUMN: Section[] = [
+  'note',
+  'photos',
+  'names',
+  'lies',
+  'events',
+  'inside',
+  'lived',
+  'sources',
+]
+const oneColumn = useOneColumn()
+const columnStyle = computed(() => (oneColumn.value ? { display: 'contents' } : undefined))
 const sectionStyle = (section: Section) =>
-  isMobile.value ? { order: PHONE.indexOf(section) } : undefined
+  oneColumn.value ? { order: ONE_COLUMN.indexOf(section) } : undefined
 const summary = computed(() => {
   const record = p.value
   if (!record) return ''
@@ -351,7 +362,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         </div>
       </PageCard>
 
-      <!-- Two columns like the person page; one on a phone (see COLUMNS and PHONE). -->
+      <!-- Two columns like the person page; one below 900 px (see COLUMNS and ONE_COLUMN). -->
       <div class="fam-grid fam-grid--wide">
         <div v-for="(column, index) in COLUMNS" :key="index" class="fam-stack" :style="columnStyle">
           <template v-for="section in column" :key="section">
