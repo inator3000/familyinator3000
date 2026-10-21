@@ -39,8 +39,8 @@ FROM_PETRO = [
     # no connection at all
     {"zinaida"},
 ]
-# Steps from Andrii: his half-sisters Iryna (father's side) and Maksym's line (mother's
-# side) are one step, like his full sister.
+# Steps from Andrii: his half-sister Iryna (father's side) and half-brother Maksym
+# (mother's side) are one step, like his full sister.
 FROM_ANDRII_FIRST = [
     {"andrii"},
     {"petro_m", "natalia", "oksana", "iryna", "maksym"},
