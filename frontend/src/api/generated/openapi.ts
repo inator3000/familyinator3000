@@ -10758,6 +10758,8 @@ export interface operations {
                 family_id?: string | null;
                 /** @description Taken or made at this place */
                 place_id?: string | null;
+                /** @description With place_id: also at the places that lie or lay in it */
+                place_inside?: boolean;
                 /** @description Dated in or after (by the year the date sorts in) */
                 year_from?: number | null;
                 year_to?: number | null;
@@ -10921,6 +10923,11 @@ export interface operations {
                     person_id?: string;
                     /**
                      * Format: uuid
+                     * @description Every file was taken or made at this place
+                     */
+                    place_id?: string;
+                    /**
+                     * Format: uuid
                      * @description Link every file to this target
                      */
                     source_id?: string;
@@ -10993,7 +11000,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: event.not_found, family.not_found, person.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            /** @description Application error: event.not_found, family.not_found, person.not_found, place.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -11002,7 +11009,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "event.not_found" | "family.not_found" | "person.not_found" | "source.not_found" | "workspace_not_found";
+                            code: "event.not_found" | "family.not_found" | "person.not_found" | "place.not_found" | "source.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

@@ -26781,6 +26781,18 @@
             }
           },
           {
+            "description": "With place_id: also at the places that lie or lay in it",
+            "in": "query",
+            "name": "place_inside",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With place_id: also at the places that lie or lay in it",
+              "title": "Place Inside",
+              "type": "boolean"
+            }
+          },
+          {
             "description": "Dated in or after (by the year the date sorts in)",
             "in": "query",
             "name": "year_from",
@@ -27280,6 +27292,11 @@
                     "format": "uuid",
                     "type": "string"
                   },
+                  "place_id": {
+                    "description": "Every file was taken or made at this place",
+                    "format": "uuid",
+                    "type": "string"
+                  },
                   "source_id": {
                     "description": "Link every file to this target",
                     "format": "uuid",
@@ -27504,6 +27521,7 @@
                             "event.not_found",
                             "family.not_found",
                             "person.not_found",
+                            "place.not_found",
                             "source.not_found",
                             "workspace_not_found"
                           ],
@@ -27549,7 +27567,7 @@
                 }
               }
             },
-            "description": "Application error: event.not_found, family.not_found, person.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found)"
+            "description": "Application error: event.not_found, family.not_found, person.not_found, place.not_found, source.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found)"
           },
           "408": {
             "content": {

@@ -70,6 +70,7 @@ class UploadMeta:
     kind: MediaKind
     title: str | None
     link: MediaLinkIn | None
+    place_id: UUID | None = None
 
 
 async def admit_upload(
@@ -129,6 +130,7 @@ async def upload_media(
             await store.lock_archive(db, workspace_id)
             if await reads.count_media(db, workspace_id) + len(uploads) > limits.media_max:
                 raise errors.media_limit(limits.media_max)
+            await place_writes.check_place(db, workspace_id, meta.place_id)
             rows = []
             for file_id, upload, stored in zip(ids, uploads, processed, strict=True):
                 picture = stored.picture
@@ -143,6 +145,7 @@ async def upload_media(
                     sha256=decode.sha256(upload.data),
                     width=picture.width if picture else None,
                     height=picture.height if picture else None,
+                    place_id=meta.place_id,
                     created_by_id=workspace.actor_id,
                     updated_by_id=workspace.actor_id,
                 )

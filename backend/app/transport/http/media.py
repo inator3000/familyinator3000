@@ -105,6 +105,9 @@ async def list_media(
     source_id: UUID | None = None,
     family_id: UUID | None = None,
     place_id: UUID | None = Query(default=None, description="Taken or made at this place"),
+    place_inside: bool = Query(
+        default=False, description="With place_id: also at the places that lie or lay in it"
+    ),
     year_from: int | None = Query(
         default=None,
         ge=dates.MIN_YEAR,
@@ -129,6 +132,7 @@ async def list_media(
         source_id=source_id,
         family_id=family_id,
         place_id=place_id,
+        place_inside=place_inside,
         year_from=year_from,
         year_to=year_to,
         unlinked=unlinked,

@@ -85,6 +85,7 @@ async def list_media(
     source_id: UUID | None,
     family_id: UUID | None,
     place_id: UUID | None,
+    place_inside: bool,
     year_from: int | None,
     year_to: int | None,
     unlinked: bool,
@@ -107,6 +108,7 @@ async def list_media(
         "source_id": str(source_id) if source_id else None,
         "family_id": str(family_id) if family_id else None,
         "place_id": str(place_id) if place_id else None,
+        "place_inside": place_inside,
         "year_from": year_from,
         "year_to": year_to,
         "unlinked": unlinked,
@@ -115,8 +117,11 @@ async def list_media(
     statement = select(Media).where(Media.workspace_id == workspace_id)
     if kind is not None:
         statement = statement.where(Media.kind == kind.value)
+    places = await load_places(db, workspace_id, clock.today())
     if place_id is not None:
-        statement = statement.where(Media.place_id == place_id)
+        # A village's own photos, or with place_inside also those of its streets and houses.
+        here = places.within(place_id) if place_inside and place_id in places else {place_id}
+        statement = statement.where(Media.place_id.in_(here))
     for column, value in (
         (MediaLink.person_id, person_id),
         (MediaLink.event_id, event_id),
@@ -166,7 +171,6 @@ async def list_media(
     page = [media for _key, media in keyed[:limit]]
     has_more = len(keyed) > limit
     next_cursor = codec.encode(*_sort_key(sort, page[-1]), query=query) if has_more else None
-    places = await load_places(db, workspace_id, clock.today())
     found = await reads.links_of(db, workspace_id, (media.id for media in page))
     labels = await reads.target_labels(db, workspace_id, (l for v in found.values() for l in v))
     return MediaPageOut.model_validate(

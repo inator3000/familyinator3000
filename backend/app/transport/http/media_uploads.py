@@ -14,6 +14,8 @@ frontend sends one file per request (each with its own progress).
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
 from inator_backend_kit import request_body_limit
@@ -46,6 +48,7 @@ _MULTIPART_OVERHEAD_BYTES = 1024 * 1024
 _UPLOAD_BODY_LIMIT = config.FAMILY_FILE_MAX_BYTES + _MULTIPART_OVERHEAD_BYTES
 _TARGET_FIELDS = ("person_id", "event_id", "source_id", "family_id")
 _TITLE = TypeAdapter(Title)
+_PLACE = TypeAdapter(UUID)
 
 _UPLOAD_ERRORS = application_error_responses(
     APPLICATION_ERROR_CATALOG,
@@ -60,6 +63,7 @@ _UPLOAD_ERRORS = application_error_responses(
     errors.EVENT_NOT_FOUND,
     errors.SOURCE_NOT_FOUND,
     errors.FAMILY_NOT_FOUND,
+    errors.PLACE_NOT_FOUND,
     INSUFFICIENT_STORAGE,
 )
 
@@ -91,6 +95,11 @@ _UPLOAD_BODY = {
                                 "description": "Link every file to this target",
                             }
                             for field in _TARGET_FIELDS
+                        },
+                        "place_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "description": "Every file was taken or made at this place",
                         },
                     },
                 }
@@ -139,6 +148,7 @@ async def _read_upload(
         title = _TITLE.validate_python(fields["title"]) if fields.get("title") else None
         targets = {key: fields[key] for key in _TARGET_FIELDS if fields.get(key)}
         link = MediaLinkIn.model_validate(targets) if targets else None
+        place_id = _PLACE.validate_python(fields["place_id"]) if fields.get("place_id") else None
     except (ValidationError, ValueError) as error:
         details = (
             error.errors(include_url=False)
@@ -146,7 +156,7 @@ async def _read_upload(
             else [{"type": "enum", "loc": ("body", "kind"), "msg": str(error), "input": None}]
         )
         raise RequestValidationError(details) from error
-    return uploads, commands.UploadMeta(kind=kind, title=title, link=link)
+    return uploads, commands.UploadMeta(kind=kind, title=title, link=link, place_id=place_id)
 
 
 @router.post(

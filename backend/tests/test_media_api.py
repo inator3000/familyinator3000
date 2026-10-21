@@ -815,6 +815,71 @@ async def test_gallery_filters_sorts_and_cursor(api_database, file_store) -> Non
     assert status == 400
 
 
+async def test_a_place_gallery_and_uploads_made_there(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+
+    async def place(name: str, *parents: dict, type="settlement") -> dict:
+        return await alice.ok(
+            "POST",
+            "/api/places",
+            {
+                "type": type,
+                "names": [{"name": name}],
+                "parents": [{"parent_id": p["id"]} for p in parents],
+            },
+        )
+
+    raion = await place("Verbivka raion", type="district")
+    village = await place("Verbivka", raion)
+    house = await place("Sadova 12", village, type="building")
+    elsewhere = await place("Lypivka")
+
+    # Uploaded from a place's page: every file is made there as it is stored.
+    status, body = await upload_many(
+        alice,
+        [(image_bytes("red"), "front.png"), (image_bytes("blue"), "yard.png")],
+        place_id=house["id"],
+    )
+    assert status == 201, body
+    assert [item["place"]["id"] for item in body["items"]] == [house["id"], house["id"]]
+    shown = await alice.ok("GET", f"/api/media/{body['items'][0]['id']}")
+    assert shown["place"]["id"] == house["id"]
+    await _photo(alice, image_bytes(), "square.png", title="The square", place_id=village["id"])
+    await _photo(alice, image_bytes(), "pond.png", title="The pond", place_id=elsewhere["id"])
+    await _photo(alice, image_bytes(), "unplaced.png", title="Unplaced")
+
+    async def titles(**query) -> list[str]:
+        return sorted(
+            item["title"] for item in (await alice.ok("GET", "/api/media", **query))["items"]
+        )
+
+    # Its own photos only, as the gallery's place filter always showed them.
+    assert await titles(place_id=village["id"]) == ["The square"]
+    # With place_inside, a village also shows its houses' photos, and a raion both.
+    assert await titles(place_id=village["id"], place_inside="true") == [
+        "The square",
+        "front",
+        "yard",
+    ]
+    assert await titles(place_id=raion["id"], place_inside="true") == [
+        "The square",
+        "front",
+        "yard",
+    ]
+    assert await titles(place_id=house["id"], place_inside="true") == ["front", "yard"]
+    assert await titles(place_id=raion["id"]) == []
+
+    # A place that is not this archive's: refused, and nothing is stored.
+    before = (await alice.ok("GET", "/api/media"))["total"]
+    status, body = await upload(bob, image_bytes(), "bob.png", place_id=village["id"])
+    assert (status, body["detail"]["code"]) == (404, "place.not_found")
+    status, body = await upload(alice, image_bytes(), "x.png", place_id="not-a-uuid")
+    assert status == 422
+    assert (await alice.ok("GET", "/api/media"))["total"] == before
+    assert (await bob.ok("GET", "/api/media"))["total"] == 0
+
+
 async def test_editing_a_media_item(api_database, file_store) -> None:
     alice = await member(api_database, "alice")
     lubny = await alice.ok("POST", "/api/places", {"names": [{"name": "Lubny"}]})
