@@ -120,6 +120,24 @@ describe('generation labels', () => {
     expect(x(transform()) > x(without) || k(transform()) < k(without)).toBe(true)
   })
 
+  it('never puts a label beside the legend in the bottom-left corner', async () => {
+    await open({ generationLabels: true, coverBottomLeft: { w: 400, h: 150 } })
+    let seen = 0
+    // Centred on each person in turn, rows pass through every height of the canvas.
+    for (const person of tree.people) {
+      ;(wrapper!.vm as unknown as { centreOn: (id: string, a: boolean) => void }).centreOn(
+        person.id,
+        false,
+      )
+      await nextTick()
+      for (const label of labels()) {
+        seen++
+        expect(label.y + 16).toBeLessThanOrEqual(height - 150)
+      }
+    }
+    expect(seen).toBeGreaterThan(0)
+  })
+
   it('draws none with the setting off', async () => {
     await open({ generationLabels: false })
     canvas().fit(false)
@@ -252,5 +270,68 @@ describe('the minimap', () => {
     vi.advanceTimersByTime(600)
     await nextTick()
     expect(awake()).toBe(false)
+
+    // A pinch: it wakes the map, and a release without a last move still puts it to sleep.
+    const finger = (type: string, id: number, x: number) =>
+      host.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          button: 0,
+          pointerId: id,
+          clientX: x,
+          clientY: 300,
+        }),
+      )
+    finger('pointerdown', 4, 150)
+    finger('pointerdown', 5, 250)
+    finger('pointermove', 5, 300)
+    await nextTick()
+    expect(awake()).toBe(true)
+    finger('pointerup', 4, 150)
+    finger('pointerup', 5, 300)
+    vi.advanceTimersByTime(1100)
+    await nextTick()
+    expect(awake()).toBe(false)
+  })
+
+  it('keeps its band along the bottom free when the tree is fitted', async () => {
+    // A wide, low canvas: the fit is bound by the height, so the tree reaches the bottom.
+    width = 3000
+    height = 500
+    await open({ minimap: true })
+    await zoomUntilOverflow()
+    const map = minimap()
+    const mapTop =
+      height -
+      Number.parseFloat((map.element as HTMLElement).style.bottom) -
+      Number(map.find('svg').attributes('height'))
+    canvas().fit(false)
+    await nextTick()
+    const [, y, k] = transform()
+      .match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/)!
+      .slice(1)
+      .map(Number)
+    const lowest = Math.max(
+      ...wrapper!
+        .findAll<HTMLElement>('.fam-node')
+        .map(
+          (node) =>
+            Number.parseFloat(node.element.style.top) +
+            Number.parseFloat(node.element.style.height),
+        ),
+    )
+    expect(y! + lowest * k!).toBeLessThanOrEqual(mapTop)
+  })
+
+  it('moves up above the legend where the canvas is too narrow for both', async () => {
+    width = 700
+    await open({ minimap: true, coverBottomLeft: { w: 500, h: 80 } })
+    await zoomUntilOverflow()
+    expect((minimap().element as HTMLElement).style.bottom).toBe('88px')
+    wrapper!.unmount()
+    width = 1400
+    await open({ minimap: true, coverBottomLeft: { w: 500, h: 80 } })
+    await zoomUntilOverflow()
+    expect((minimap().element as HTMLElement).style.bottom).toBe('12px')
   })
 })

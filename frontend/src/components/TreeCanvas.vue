@@ -376,7 +376,8 @@ function onPointerUp(event: PointerEvent) {
   if (gesture?.moved) suppressClick = true
   if (pointers.size) startGesture()
   else {
-    if (gesture?.moved) sleepSoon()
+    // The last finger up ends the gesture, whether or not it moved (a pinch's release).
+    if (awake.value) sleepSoon()
     gesture = null
   }
 }
