@@ -138,8 +138,10 @@ export function placeLabels(
 // -- minimap --------------------------------------------------------------------
 
 export interface MinimapScale {
-  /** Minimap pixels per layout unit. */
-  s: number
+  /** Minimap pixels per layout unit, across and down: they differ on a tree wider than
+   * `MINIMAP_WIDEST` or narrower than `MINIMAP_NARROWEST`, which fills a box of that shape. */
+  sx: number
+  sy: number
   /** The minimap's drawn size. */
   w: number
   h: number
@@ -147,7 +149,16 @@ export interface MinimapScale {
   bounds: TreeLayout['bounds']
 }
 
-/** The whole tree scaled into at most `maxW` × `maxH`, keeping its proportions. */
+/** The widest and the narrowest box (width / height): a tree past either fills a box of that
+ * shape, so a wide, shallow tree never shrinks to a strip and a deep line never to a sliver. */
+const MINIMAP_WIDEST = 5 / 2
+const MINIMAP_NARROWEST = 3 / 4
+
+/**
+ * The whole tree scaled into at most `maxW` × `maxH`. Between `MINIMAP_NARROWEST` and
+ * `MINIMAP_WIDEST` it keeps its proportions; past them the box keeps that limit's shape and
+ * the tree fills it, its rows (or columns) drawn taller (or wider) than they are.
+ */
 export function minimapScale(
   bounds: TreeLayout['bounds'],
   maxW: number,
@@ -155,8 +166,20 @@ export function minimapScale(
 ): MinimapScale {
   const bw = Math.max(1, bounds.maxX - bounds.minX)
   const bh = Math.max(1, bounds.maxY - bounds.minY)
-  const s = Math.min(maxW / bw, maxH / bh)
-  return { s, w: bw * s, h: bh * s, bounds }
+  const aspect = bw / bh
+  let w: number
+  let h: number
+  if (aspect > MINIMAP_WIDEST) {
+    w = maxW
+    h = Math.min(maxH, maxW / MINIMAP_WIDEST)
+  } else if (aspect < MINIMAP_NARROWEST) {
+    h = maxH
+    w = Math.min(maxW, maxH * MINIMAP_NARROWEST)
+  } else {
+    const s = Math.min(maxW / bw, maxH / bh)
+    return { sx: s, sy: s, w: bw * s, h: bh * s, bounds }
+  }
+  return { sx: w / bw, sy: h / bh, w, h, bounds }
 }
 
 /** Whether the drawn tree is larger than `room` at zoom `k`: the minimap is only shown then. */
@@ -167,12 +190,13 @@ export function treeOverflows(bounds: TreeLayout['bounds'], k: number, room: Rec
   )
 }
 
-/** The visible part of the canvas (`visible`, screen pixels) as a frame on the minimap. */
+/** The visible part of the canvas (`visible`, screen pixels) as a frame on the minimap. It
+ * may reach past the map; `drawnFrame` is the part to draw. */
 export function viewFrame(view: View, visible: Rect, map: MinimapScale) {
-  const { s, bounds } = map
-  const toMap = (sx: number, sy: number) => ({
-    x: ((sx - view.x) / view.k - bounds.minX) * s,
-    y: ((sy - view.y) / view.k - bounds.minY) * s,
+  const { sx, sy, bounds } = map
+  const toMap = (x: number, y: number) => ({
+    x: ((x - view.x) / view.k - bounds.minX) * sx,
+    y: ((y - view.y) / view.k - bounds.minY) * sy,
   })
   const a = toMap(visible.left, visible.top)
   const b = toMap(visible.right, visible.bottom)
@@ -187,8 +211,8 @@ export function viewCentredOn(
   visible: Rect,
   map: MinimapScale,
 ) {
-  const wx = mx / map.s + map.bounds.minX
-  const wy = my / map.s + map.bounds.minY
+  const wx = mx / map.sx + map.bounds.minX
+  const wy = my / map.sy + map.bounds.minY
   return {
     k: view.k,
     x: (visible.left + visible.right) / 2 - wx * view.k,
@@ -201,15 +225,40 @@ export function blocksPath(
   nodes: { x: number; y: number; w: number; h: number }[],
   map: MinimapScale,
 ): string {
-  const { s, bounds } = map
+  const { sx, sy, bounds } = map
   const r = (v: number) => Math.round(v * 10) / 10
   return nodes
     .map((node) => {
-      const x = r((node.x - bounds.minX) * s)
-      const y = r((node.y - bounds.minY) * s)
-      const w = r(Math.max(1, node.w * s))
-      const h = r(Math.max(1, node.h * s))
+      const x = r((node.x - bounds.minX) * sx)
+      const y = r((node.y - bounds.minY) * sy)
+      const w = r(Math.max(1, node.w * sx))
+      const h = r(Math.max(1, node.h * sy))
       return `M${x} ${y}h${w}v${h}h${-w}z`
     })
     .join('')
+}
+
+/**
+ * The frame as drawn: clipped to the map and inset by half the stroke, so all four sides
+ * show when the view is larger than the tree or panned past an edge. Null when the view and
+ * the tree do not overlap. Only the drawing is clipped; clicks and drags use the full frame.
+ */
+export function drawnFrame(
+  frame: { x: number; y: number; w: number; h: number },
+  map: Pick<MinimapScale, 'w' | 'h'>,
+  stroke: number,
+) {
+  if (frame.x >= map.w || frame.x + frame.w <= 0 || frame.y >= map.h || frame.y + frame.h <= 0)
+    return null
+  const inset = stroke / 2
+  const MIN = 2
+  const side = (from: number, size: number, room: number) => {
+    const lo = Math.max(from, inset)
+    const hi = Math.min(from + size, room - inset)
+    const length = Math.max(MIN, hi - lo)
+    return { at: Math.max(inset, Math.min(lo, room - inset - length)), length }
+  }
+  const x = side(frame.x, frame.w, map.w)
+  const y = side(frame.y, frame.h, map.h)
+  return { x: x.at, y: y.at, w: x.length, h: y.length }
 }

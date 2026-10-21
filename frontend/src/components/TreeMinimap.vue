@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import type { TreeLayout } from '../lib/treeLayout'
 import {
   blocksPath,
+  drawnFrame,
   type MinimapScale,
   type Rect,
   type View,
@@ -41,6 +42,9 @@ const focusBlock = computed(() => {
   return node ? blocksPath([node], props.map) : ''
 })
 const frame = computed(() => viewFrame(props.view, props.visible, props.map))
+/** The frame's stroke width: the drawn frame sits inside the map by half of it. */
+const FRAME_STROKE = 1.25
+const drawn = computed(() => drawnFrame(frame.value, props.map, FRAME_STROKE))
 
 const svg = (event: PointerEvent) => {
   const rect = (event.currentTarget as SVGElement).getBoundingClientRect()
@@ -105,11 +109,13 @@ function onPointerUp(event: PointerEvent) {
       <path class="fam-minimap__blocks" :d="blocks" />
       <path class="fam-minimap__focus" :d="focusBlock" />
       <rect
+        v-if="drawn"
         class="fam-minimap__frame"
-        :x="frame.x"
-        :y="frame.y"
-        :width="Math.max(2, frame.w)"
-        :height="Math.max(2, frame.h)"
+        :x="drawn.x"
+        :y="drawn.y"
+        :width="drawn.w"
+        :height="drawn.h"
+        :stroke-width="FRAME_STROKE"
         rx="2"
       />
     </svg>
@@ -140,7 +146,6 @@ function onPointerUp(event: PointerEvent) {
 .fam-minimap__frame {
   fill: color-mix(in srgb, var(--color-brand) 10%, transparent);
   stroke: var(--color-text-strong);
-  stroke-width: 1.25;
   vector-effect: non-scaling-stroke;
   cursor: grab;
 }

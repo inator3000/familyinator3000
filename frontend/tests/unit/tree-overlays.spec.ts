@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
+  blocksPath,
+  drawnFrame,
   generationLabel,
   type GenerationRow,
   minimapScale,
@@ -114,12 +116,107 @@ describe('placing labels on screen', () => {
 })
 
 describe('the minimap', () => {
-  const bounds = { minX: -400, minY: 0, maxX: 1600, maxY: 600 }
+  // 2000 × 800, 5:2: the widest shape that still keeps its proportions.
+  const bounds = { minX: -400, minY: 0, maxX: 1600, maxY: 800 }
   const map = minimapScale(bounds, 200, 120)
 
   it('keeps the tree’s proportions inside its box', () => {
     expect(map.w).toBeCloseTo(200)
-    expect(map.h).toBeCloseTo(60)
+    expect(map.h).toBeCloseTo(80)
+  })
+
+  it('keeps a tree of ordinary shape exactly as it was: one scale, the same size', () => {
+    // 1.6 : 1, bound by the height: 0.12 map pixels per layout unit, 192 × 120.
+    const ordinary = minimapScale({ minX: 0, minY: 0, maxX: 1600, maxY: 1000 }, 200, 120)
+    expect(ordinary.sx).toBe(0.12)
+    expect(ordinary.sy).toBe(0.12)
+    expect(ordinary.w).toBeCloseTo(192, 9)
+    expect(ordinary.h).toBeCloseTo(120, 9)
+    // 3:4, the narrowest that keeps its proportions.
+    const narrowest = minimapScale({ minX: 0, minY: 0, maxX: 900, maxY: 1200 }, 200, 120)
+    expect(narrowest.sx).toBe(narrowest.sy)
+    expect(narrowest.w).toBeCloseTo(90, 9)
+  })
+
+  it('fills a 5:2 box with a wide, shallow tree, stretched down to its full height', () => {
+    // 9 : 1, six rows across 5400 layout units.
+    const wide = { minX: 0, minY: 0, maxX: 5400, maxY: 600 }
+    const desktop = minimapScale(wide, 200, 120)
+    expect([desktop.w, desktop.h]).toEqual([200, 80])
+    expect(desktop.sx).toBeCloseTo(200 / 5400, 9)
+    expect(desktop.sy).toBeCloseTo(80 / 600, 9)
+    expect(desktop.sy).toBeGreaterThan(desktop.sx * 3)
+    // A card in each corner reaches the map's edges.
+    const corners = [
+      { x: 0, y: 0, w: 270, h: 60 },
+      { x: 5130, y: 540, w: 270, h: 60 },
+    ]
+    expect(blocksPath(corners, desktop)).toBe('M0 0h10v8h-10zM190 72h10v8h-10z')
+    const phone = minimapScale(wide, 128, 80)
+    expect(phone.w).toBe(128)
+    expect(phone.h).toBeCloseTo(51.2, 9)
+  })
+
+  it('jumps a wide tree’s centre to the visible centre from the map’s centre, and back', () => {
+    const wide = { minX: -200, minY: 100, maxX: 5200, maxY: 700 }
+    const map = minimapScale(wide, 200, 120)
+    const visible = { left: 0, top: 0, right: 1000, bottom: 700 }
+    const view = { x: 40, y: -30, k: 0.5 }
+    const next = viewCentredOn(100, 40, view, visible, map)
+    expect(next.k).toBe(0.5)
+    // The tree's centre, layout (2500, 400), at the visible centre (500, 350).
+    expect(next.x + 2500 * next.k).toBeCloseTo(500, 9)
+    expect(next.y + 400 * next.k).toBeCloseTo(350, 9)
+    const frame = viewFrame(next, visible, map)
+    expect(frame.x + frame.w / 2).toBeCloseTo(100, 9)
+    expect(frame.y + frame.h / 2).toBeCloseTo(40, 9)
+    // The view is 2000 × 1400 layout units: 2000 across, 1400 down at each axis's own scale.
+    expect(frame.w).toBeCloseTo(2000 * map.sx, 9)
+    expect(frame.h).toBeCloseTo(1400 * map.sy, 9)
+  })
+
+  it('gives a deep, narrow line a 3:4 box, stretched across to its full width', () => {
+    // One card a generation, twelve generations down.
+    const line = { minX: 0, minY: 0, maxX: 170, maxY: 12 * 116 }
+    const desktop = minimapScale(line, 200, 120)
+    expect([desktop.w, desktop.h]).toEqual([90, 120])
+    expect(desktop.sx).toBeCloseTo(90 / 170, 9)
+    expect(desktop.sy).toBeCloseTo(120 / (12 * 116), 9)
+    const phone = minimapScale(line, 128, 80)
+    expect([phone.w, phone.h]).toEqual([60, 80])
+  })
+
+  it('draws the frame inside the map with all four sides when the view is larger', () => {
+    const map = { w: 200, h: 80 }
+    // Taller than the tree: the frame's top and bottom lie past the map's.
+    expect(drawnFrame({ x: 40, y: -30, w: 60, h: 140 }, map, 1.25)).toEqual({
+      x: 40,
+      y: 0.625,
+      w: 60,
+      h: 78.75,
+    })
+    // Panned past the left edge, and larger both ways.
+    expect(drawnFrame({ x: -50, y: 10, w: 80, h: 30 }, map, 1.25)).toEqual({
+      x: 0.625,
+      y: 10,
+      w: 29.375,
+      h: 30,
+    })
+    expect(drawnFrame({ x: -10, y: -10, w: 400, h: 400 }, map, 1)).toEqual({
+      x: 0.5,
+      y: 0.5,
+      w: 199,
+      h: 79,
+    })
+    // A sliver at the edge stays visible; a view clear of the tree draws none.
+    expect(drawnFrame({ x: 199.5, y: 10, w: 30, h: 20 }, map, 1)).toEqual({
+      x: 197.5,
+      y: 10,
+      w: 2,
+      h: 20,
+    })
+    expect(drawnFrame({ x: 210, y: 10, w: 30, h: 20 }, map, 1)).toBeNull()
+    expect(drawnFrame({ x: 10, y: -40, w: 30, h: 40 }, map, 1)).toBeNull()
   })
 
   it('shows only when the tree does not fit at the current zoom', () => {

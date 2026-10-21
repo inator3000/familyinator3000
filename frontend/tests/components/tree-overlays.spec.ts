@@ -3,12 +3,54 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import type { Tree } from '../../src/api/contracts'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
+import { layoutTree } from '../../src/lib/treeLayout'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
 // The tree page's overlays: generation labels at the left edge (#42) and the minimap (#41).
 // Mykola's window holds his grandparents to his grandchildren (generations -2…+2).
 
 const tree = { ...mykola, mode: 'direct', total: mykola.people.length, home_id: null } as Tree
+
+/** A fictional tree from Mykola's card: `rows` generations, each a couple's `wide` children
+ * (one of whom carries the next row on), or one person a generation for `wide` = 1. */
+function builtTree(rows: number, wide: number): Tree {
+  const card = mykola.people[0]!
+  const people: Tree['people'] = []
+  const families: Tree['families'] = []
+  const add = (id: string, generation: number) =>
+    people.push({ ...card, id, given: id, display_name: id, other_names: [], generation } as never)
+  add('p0', -rows + 1)
+  for (let row = 1; row < rows; row++) {
+    const parent = row === 1 ? 'p0' : `c${row - 1}-0`
+    const children = Array.from({ length: wide }, (_, i) => `c${row}-${i}`)
+    for (const id of children) add(id, -rows + 1 + row)
+    families.push({
+      ...mykola.families[0]!,
+      id: `f${row}`,
+      partner1_id: parent,
+      partner2_id: null,
+      children: children.map((person_id, position) => ({
+        person_id,
+        relation1: 'birth',
+        relation2: 'birth',
+        position,
+      })),
+    } as never)
+  }
+  const focus = `c${rows - 1}-0`
+  return {
+    ...tree,
+    focus_id: focus,
+    up: rows - 1,
+    down: 0,
+    people,
+    families,
+    missing_parents: [],
+    more_up: [],
+    more_down: [],
+    total: people.length,
+  } as Tree
+}
 
 // happy-dom lays nothing out: the canvas is given a desktop size.
 let width = 1000
@@ -154,6 +196,38 @@ describe('the minimap', () => {
     }
   }
 
+  const box = () => {
+    const svg = minimap().find('svg')
+    return { w: Number(svg.attributes('width')), h: Number(svg.attributes('height')) }
+  }
+  const drawn = () => {
+    const rect = minimap().find('.fam-minimap__frame')
+    const [x, y, w, h] = ['x', 'y', 'width', 'height'].map((a) => Number(rect.attributes(a)))
+    return { x: x!, y: y!, w: w!, h: h! }
+  }
+  const viewOf = () => {
+    const [x, y, k] = transform()
+      .match(/translate\(([-\d.]+)px, ([-\d.]+)px\) scale\(([-\d.]+)\)/)!
+      .slice(1)
+      .map(Number)
+    return { x: x!, y: y!, k: k! }
+  }
+  const press = (type: string, pointerId: number, x: number, y: number) =>
+    minimap()
+      .find('svg')
+      .element.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, button: 0, pointerId, clientX: x, clientY: y }),
+      )
+  /** The canvas point (layout units) a minimap point stands for, from the tree's bounds and
+   * the map's drawn size. */
+  const layoutAt = (mx: number, my: number, t: Tree = tree) => {
+    const { bounds } = layoutTree(t)
+    return {
+      x: bounds.minX + (mx / box().w) * (bounds.maxX - bounds.minX),
+      y: bounds.minY + (my / box().h) * (bounds.maxY - bounds.minY),
+    }
+  }
+
   it('appears only when the tree does not fit the canvas', async () => {
     await open({ minimap: true })
     canvas().fit(false)
@@ -192,11 +266,11 @@ describe('the minimap', () => {
     svg.element.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }))
     await nextTick()
     expect(transform()).not.toBe(before)
-    const frame = minimap().find('.fam-minimap__frame')
-    const fx = Number(frame.attributes('x')) + Number(frame.attributes('width')) / 2
-    const fy = Number(frame.attributes('y')) + Number(frame.attributes('height')) / 2
-    expect(fx).toBeCloseTo(target.x, 1)
-    expect(fy).toBeCloseTo(target.y, 1)
+    // The spot is now at the visible centre (the drawn frame is clipped at the map's edge).
+    const view = viewOf()
+    const spot = layoutAt(target.x, target.y)
+    expect(view.x + spot.x * view.k).toBeCloseTo(width / 2, 0)
+    expect(view.y + spot.y * view.k).toBeCloseTo(height / 2, 0)
   })
 
   it('drags the frame: the canvas pans by the drag, scaled up from the map', async () => {
@@ -220,14 +294,19 @@ describe('the minimap', () => {
           clientY: grab.clientY,
         }),
       )
+    const start = viewOf()
     send('pointerdown')
     await nextTick()
     send('pointermove', -12)
     await nextTick()
     send('pointerup', -12)
     await nextTick()
-    expect(Number(frame().attributes('x'))).toBeCloseTo(fx - 12, 1)
-    expect(Number(frame().attributes('y'))).toBeCloseTo(fy, 1)
+    // 12 map pixels left: the view moves by what they stand for (the drawn frame may stop at
+    // the map's edge).
+    const end = viewOf()
+    const step = layoutAt(12, 0).x - layoutAt(0, 0).x
+    expect(end.x - start.x).toBeCloseTo(step * start.k, 1)
+    expect(end.y).toBeCloseTo(start.y, 1)
   })
 
   it('is not drawn with the setting off, however far in the tree is zoomed', async () => {
@@ -321,6 +400,82 @@ describe('the minimap', () => {
         ),
     )
     expect(y! + lowest * k!).toBeLessThanOrEqual(mapTop)
+  })
+
+  it('fills a 5:2 box with a wide, shallow tree, and its centre jumps the tree’s centre in view', async () => {
+    const wide = builtTree(3, 30)
+    const { bounds } = layoutTree(wide)
+    expect((bounds.maxX - bounds.minX) / (bounds.maxY - bounds.minY)).toBeGreaterThan(9)
+    await open({ tree: wide, minimap: true })
+    for (let i = 0; i < 8; i++) canvas().zoomBy(1.5)
+    await nextTick()
+    expect(box()).toEqual({ w: 200, h: 80 })
+    // The blocks reach all four edges of the map.
+    const numbers = (minimap().find('.fam-minimap__blocks').attributes('d') ?? '')
+      .split(/M/)
+      .filter(Boolean)
+      .map((block) => block.match(/[-\d.]+/g)!.map(Number))
+    expect(Math.min(...numbers.map(([x]) => x!))).toBe(0)
+    expect(Math.min(...numbers.map(([, y]) => y!))).toBe(0)
+    expect(Math.max(...numbers.map(([x, , w]) => x! + w!))).toBeCloseTo(200, 0)
+    expect(Math.max(...numbers.map(([, y, , h]) => y! + h!))).toBeCloseTo(80, 0)
+    // The map's centre is the tree's centre: clicking it puts that at the visible centre.
+    press('pointerdown', 6, 100, 40)
+    press('pointerup', 6, 100, 40)
+    await nextTick()
+    const view = viewOf()
+    expect(view.x + ((bounds.minX + bounds.maxX) / 2) * view.k).toBeCloseTo(width / 2, 0)
+    expect(view.y + ((bounds.minY + bounds.maxY) / 2) * view.k).toBeCloseTo(height / 2, 0)
+    const frame = drawn()
+    expect(frame.x + frame.w / 2).toBeCloseTo(100, 1)
+    expect(frame.y + frame.h / 2).toBeCloseTo(40, 1)
+  })
+
+  it('gives a deep line of twelve generations a 3:4 box', async () => {
+    await open({ tree: builtTree(12, 1), minimap: true })
+    for (let i = 0; i < 4; i++) canvas().zoomBy(1.5)
+    await nextTick()
+    expect(box()).toEqual({ w: 90, h: 120 })
+  })
+
+  it('draws all four sides of a frame taller than the tree, and drags it by the whole view', async () => {
+    const wide = builtTree(3, 30)
+    const { bounds } = layoutTree(wide)
+    await open({ tree: wide, minimap: true })
+    canvas().fit(false)
+    await nextTick()
+    canvas().zoomBy(1.5)
+    await nextTick()
+    // Off-centre, a quarter down the map: the tree is wider than the canvas and lower than
+    // it, so the view reaches past the map's top and bottom, and the drawn frame's centre is
+    // not the view's.
+    press('pointerdown', 7, 100, 20)
+    press('pointerup', 7, 100, 20)
+    await nextTick()
+    const start = viewOf()
+    expect((bounds.maxY - bounds.minY) * start.k).toBeLessThan(height)
+    expect(minimap().exists()).toBe(true)
+    const frame = drawn()
+    expect(frame.y).toBeCloseTo(0.625, 3)
+    expect(frame.y + frame.h).toBeCloseTo(80 - 0.625, 3)
+    expect(frame.x).toBeGreaterThan(0)
+    expect(frame.x + frame.w).toBeLessThan(200)
+    // Hold it at the drawn frame's centre and drag 12 map pixels left and 4 down: the view
+    // follows the whole frame, at each axis's own scale, without a jump on the first move.
+    const sx = 200 / (bounds.maxX - bounds.minX)
+    const sy = 80 / (bounds.maxY - bounds.minY)
+    const grab = { x: frame.x + frame.w / 2, y: frame.y + frame.h / 2 }
+    press('pointerdown', 7, grab.x, grab.y)
+    press('pointermove', 7, grab.x, grab.y)
+    await nextTick()
+    expect(viewOf()).toEqual(start)
+    press('pointermove', 7, grab.x - 12, grab.y + 4)
+    press('pointerup', 7, grab.x - 12, grab.y + 4)
+    await nextTick()
+    const end = viewOf()
+    expect(end.x - start.x).toBeCloseTo((12 / sx) * start.k, 1)
+    expect(end.y - start.y).toBeCloseTo((-4 / sy) * start.k, 1)
+    expect(drawn().x).toBeCloseTo(frame.x - 12, 1)
   })
 
   it('moves up above the legend where the canvas is too narrow for both', async () => {
