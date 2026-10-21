@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { NIcon, NInput } from 'naive-ui'
 import { AddOutline, CloseOutline, TrashOutline } from '@vicons/ionicons5'
 import {
@@ -57,6 +57,7 @@ import {
 } from '../lib/events'
 import { familyDates, shortName } from '../lib/people'
 import { placeProblems, placeRefOf } from '../lib/places'
+import { focusPopup } from '../lib/popupFocus'
 import CitationsEditor from './CitationsEditor.vue'
 import MediaStrip from './MediaStrip.vue'
 import type { MediaTileItem } from '../lib/media'
@@ -453,6 +454,8 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
 })
 
 const busy = computed(() => saving.value || deleting.value || placePending.value)
+// Opened over the form: the confirmation takes the focus.
+const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
 </script>
 
 <template>
@@ -687,8 +690,9 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
     size="compact"
     :busy="deleting"
     @update:show="(value: boolean) => (confirming = value)"
+    @after-enter="focusPopup(confirmNote)"
   >
-    <p class="fam-event__confirm">{{ deleteText }}</p>
+    <p ref="confirmNote" class="fam-event__confirm">{{ deleteText }}</p>
     <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
     <template #footer>
       <ModalFooter>

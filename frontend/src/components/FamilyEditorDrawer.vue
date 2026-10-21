@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import {
   AddOutline,
@@ -52,6 +52,7 @@ import {
 } from '../lib/citations'
 import { familyRule } from '../lib/errors'
 import { count, familyDates, givenName, shortName } from '../lib/people'
+import { focusPopup } from '../lib/popupFocus'
 import CitationFields from './CitationFields.vue'
 import CitationRow from './CitationRow.vue'
 import CiteSourcePicker from './CiteSourcePicker.vue'
@@ -189,6 +190,18 @@ watch(
   },
   { immediate: true },
 )
+
+// The popup opens on "Loading…", with nothing to focus yet: once the family is in,
+// focus goes to its first control, unless it is already in a popup (this one or a
+// confirmation over it).
+const form = useTemplateRef<{ $el: Element }>('form')
+const uncitingNote = useTemplateRef<HTMLElement>('uncitingNote')
+const deleteNote = useTemplateRef<HTMLElement>('deleteNote')
+watch(family, async (loaded) => {
+  if (!loaded || !show.value) return
+  await nextTick()
+  if (!document.activeElement?.closest('.inator-modal-card')) focusPopup(form.value?.$el)
+})
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(query, (text) => {
@@ -449,7 +462,7 @@ const deleteText = computed(() => {
     <LoadingState v-if="loading && !family" label="Loading the family…" />
     <InlineNotice v-else-if="loadFailure" tone="error">{{ loadFailure }}</InlineNotice>
 
-    <FormStack v-else-if="family">
+    <FormStack v-else-if="family" ref="form">
       <FormField surface group label="Relationship" :error="problemAt('kind')?.message">
         <SegmentedPicker
           :model-value="family.kind"
@@ -726,8 +739,9 @@ const deleteText = computed(() => {
     size="compact"
     :busy="uncitingBusy"
     @update:show="(value: boolean) => !value && (unciting = null)"
+    @after-enter="focusPopup(uncitingNote)"
   >
-    <p class="fam-family__confirm">{{ uncitingText }}</p>
+    <p ref="uncitingNote" class="fam-family__confirm">{{ uncitingText }}</p>
     <InlineNotice v-if="unciting && evidenceProblem(unciting.child.person.id)" tone="error">{{
       evidenceProblem(unciting.child.person.id)!.message
     }}</InlineNotice>
@@ -748,8 +762,9 @@ const deleteText = computed(() => {
     size="compact"
     :busy="deleting"
     @update:show="(value: boolean) => (confirming = value)"
+    @after-enter="focusPopup(deleteNote)"
   >
-    <p class="fam-family__confirm">{{ deleteText.events }}</p>
+    <p ref="deleteNote" class="fam-family__confirm">{{ deleteText.events }}</p>
     <p class="fam-family__confirm">{{ deleteText.people }}</p>
     <InlineNotice v-if="problemAt('delete')" tone="error">{{
       problemAt('delete')!.message
