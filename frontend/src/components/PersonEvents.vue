@@ -38,7 +38,7 @@ const failure = ref('')
 
 interface TimelineItem {
   event: PersonEvent
-  others: { name: string; role: string }[]
+  others: { name: string; role: string; id: string | null }[]
   claims: PersonEvent[]
 }
 
@@ -51,11 +51,15 @@ const timeline = computed<TimelineItem[]>(() => {
     if (shownWithPreferred.has(event.id)) continue
     const others = event.family
       ? event.family.partner_name
-        ? [{ name: event.family.partner_name, role: 'with' }]
+        ? [{ name: event.family.partner_name, role: 'with', id: event.family.partner_id }]
         : []
       : event.participants
           .filter((participant) => participant.person_id !== record.id)
-          .map((participant) => ({ name: participant.display_name, role: participant.role }))
+          .map((participant) => ({
+            name: participant.display_name,
+            role: participant.role,
+            id: participant.person_id,
+          }))
     items.push({ event, others, claims: competing.value.get(event.id) ?? [] })
   }
   const key = (item: TimelineItem) => item.event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
@@ -76,8 +80,8 @@ const ROLE: Record<string, string> = {
   other: 'also',
   principal: 'with',
 }
-function othersText(item: TimelineItem): string {
-  return item.others.map((other) => `${ROLE[other.role] ?? other.role} ${other.name}`).join(' · ')
+function roleWord(role: string): string {
+  return ROLE[role] ?? role
 }
 function claimText(claim: PersonEvent): string {
   return [
@@ -164,9 +168,14 @@ function thumbLabel(event: PersonEvent): string {
               <router-link class="timeline__type fam-quiet-link" :to="eventPath(item.event.id)">{{
                 item.event.label
               }}</router-link>
-              <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
-                othersText(item)
-              }}</span>
+              <span v-if="item.others.length" class="timeline__people fam-ellipsis">
+                <template v-for="(other, index) in item.others" :key="index"
+                  ><template v-if="index"> · </template>{{ roleWord(other.role) }}
+                  <router-link v-if="other.id" class="fam-quiet-link" :to="`/person/${other.id}`">{{
+                    other.name
+                  }}</router-link><template v-else>{{ other.name }}</template></template
+                >
+              </span>
             </span>
             <span class="timeline__actions">
               <SourceBadge

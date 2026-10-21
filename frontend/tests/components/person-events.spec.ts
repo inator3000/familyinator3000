@@ -188,6 +188,16 @@ describe('Person timeline', () => {
     ])
   })
 
+  it('links the person the event is with to their page', () => {
+    const people = row('Marriage').querySelector('.timeline__people')!
+    expect(people.textContent?.replace(/\s+/g, ' ').trim()).toBe('with Hanna Shevchuk')
+    const link = people.querySelector('a')
+    expect([link?.textContent?.trim(), link?.getAttribute('href')]).toEqual([
+      'Hanna Shevchuk',
+      '/person/h',
+    ])
+  })
+
   it('shows one thumbnail for an event with photos, counting the rest', () => {
     const marriage = row('Marriage')
     expect(marriage.querySelectorAll('.timeline__thumb button')).toHaveLength(1)
