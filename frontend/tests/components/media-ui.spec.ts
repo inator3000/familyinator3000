@@ -461,7 +461,7 @@ describe('after the review', () => {
       attachTo: document.body,
       global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
-    buttons('Add')[0]!.click()
+    document.body.querySelector<HTMLButtonElement>('button[aria-label="Add photos"]')!.click()
     await flushPromises()
     wrapper.findComponent(FileDropzone).vm.$emit('update:modelValue', [new File(['1'], 'p.jpg')])
     await flushPromises()

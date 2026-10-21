@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon } from 'naive-ui'
-import { AddOutline, AlertCircle, LocationOutline } from '@vicons/ionicons5'
+import { NIcon, NTooltip } from 'naive-ui'
+import { AddOutline, AlertCircle, CreateOutline, LocationOutline } from '@vicons/ionicons5'
 import {
   InlineNotice,
   PageCard,
@@ -25,7 +25,7 @@ import ProofMark from './ProofMark.vue'
 import SourceBadge from './SourceBadge.vue'
 
 /**
- * The person's timeline with its editing: "Add event", "Edit" on every row, and competing
+ * The person's timeline with its editing: "+" (add event), a pencil on every row, and competing
  * claims side by side with "Make preferred". `refresh` reloads the person (header, lifespan,
  * diagram follow); `openEvent` opens the event sheet from elsewhere on the page.
  */
@@ -118,9 +118,14 @@ function changed() {
   <PageCard id="person-events">
     <SectionHeader class="fam-head-inline" title="Events" :hint="hint" size="sm">
       <template #actions>
-        <SoftButton size="tiny" @click="openEvent()">
-          <template #icon><n-icon :component="AddOutline" /></template>Add event
-        </SoftButton>
+        <n-tooltip trigger="hover">
+          <template #trigger>
+            <SoftButton size="tiny" icon-only aria-label="Add event" @click="openEvent()">
+              <template #icon><n-icon :component="AddOutline" /></template>
+            </SoftButton>
+          </template>
+          Add event
+        </n-tooltip>
       </template>
     </SectionHeader>
     <InlineNotice v-if="failure" tone="error" class="timeline__notice">{{ failure }}</InlineNotice>
@@ -150,13 +155,21 @@ function changed() {
                 :key="source.id"
                 :source="source"
               />
-              <SoftButton
-                class="timeline__edit"
-                size="tiny"
-                :aria-label="`Edit ${item.event.label.toLowerCase()}`"
-                @click="openEvent({ eventId: item.event.id })"
-                >Edit</SoftButton
-              >
+              <n-tooltip trigger="hover">
+                <template #trigger>
+                  <SoftButton
+                    class="timeline__edit"
+                    size="tiny"
+                    variant="quiet"
+                    icon-only
+                    :aria-label="`Edit ${item.event.label.toLowerCase()}`"
+                    @click="openEvent({ eventId: item.event.id })"
+                  >
+                    <template #icon><n-icon :component="CreateOutline" /></template>
+                  </SoftButton>
+                </template>
+                Edit {{ item.event.label.toLowerCase() }}
+              </n-tooltip>
             </span>
           </div>
           <div v-if="item.event.place || item.event.place_text" class="timeline__place">
@@ -198,13 +211,21 @@ function changed() {
                 <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
                   >Make preferred</SoftButton
                 >
-                <SoftButton
-                  size="tiny"
-                  :disabled="switching"
-                  :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
-                  @click="openEvent({ eventId: claim.id })"
-                  >Edit</SoftButton
-                >
+                <n-tooltip trigger="hover">
+                  <template #trigger>
+                    <SoftButton
+                      size="tiny"
+                      variant="quiet"
+                      icon-only
+                      :disabled="switching"
+                      :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
+                      @click="openEvent({ eventId: claim.id })"
+                    >
+                      <template #icon><n-icon :component="CreateOutline" /></template>
+                    </SoftButton>
+                  </template>
+                  Edit the {{ claim.date?.display ?? 'undated' }} record
+                </n-tooltip>
               </span>
             </div>
           </div>
@@ -285,7 +306,7 @@ function changed() {
   gap: 8px;
   min-width: 0;
 }
-/* The title and its people wrap inside their column; the badges and Edit stay on the first line. */
+/* The title and its people wrap inside their column; the badges and the pencil stay on the first line. */
 .timeline__title {
   display: flex;
   flex: 1 1 auto;

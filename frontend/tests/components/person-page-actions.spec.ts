@@ -1,0 +1,239 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { ActionMenu, ResponsiveDrawer } from '@inator/ui-kit'
+import { setTokensFromResponse } from '../../src/api/client'
+import type { MediaRef, Person, User } from '../../src/api/contracts'
+import { useAuthStore } from '../../src/stores/auth'
+import PersonView from '../../src/views/people/PersonView.vue'
+import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
+import { sorochyntsiAt } from '../support/placePickerFixtures'
+import { dateOf, personEvent, personRecord, summary } from '../support/proofFixtures'
+
+const HANNA_FAMILY = '01a1556d-f000-7000-8000-000000000001'
+const OLHA_FAMILY = '01a1556d-f000-7000-8000-000000000002'
+const PARENTS_FAMILY = '01a1556d-f000-7000-8000-000000000003'
+const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
+
+let record: Person
+let wrapper: ReturnType<typeof mount> | null = null
+let router: ReturnType<typeof createRouter>
+
+function photo(id: string, title: string): MediaRef {
+  return {
+    id,
+    kind: 'photo',
+    title,
+    date: null,
+    place: null,
+    content_type: 'image/jpeg',
+    width: 800,
+    height: 600,
+    thumbnail_url: `/api/media/${id}/thumbnail`,
+    preview_url: `/api/media/${id}/preview`,
+    file_url: `/api/media/${id}/file`,
+    link_id: `link-${id}`,
+    position: 0,
+    region: null,
+  } as MediaRef
+}
+
+/** Mykola with a parents' family, a marriage with a date and a place, a partner with no
+ *  marriage recorded, an event at a place, and two photos. */
+function mykola(): Person {
+  const base = personRecord({ id: mykolaTree.focus_id })
+  const marriage = personEvent({
+    type: 'marriage',
+    date: dateOf(1947, '12 Jun 1947'),
+    place: sorochyntsiAt(),
+    family: { id: HANNA_FAMILY, partner_id: 'hanna', partner_name: 'Hanna Kovalenko' },
+    participants: [{ family_id: HANNA_FAMILY, person_id: null, role: 'principal' }],
+  } as never)
+  const birth = personEvent({ type: 'birth', date: dateOf(1921), place: sorochyntsiAt() })
+  const family = (family_id: string, partner: string, married: boolean) => ({
+    family_id,
+    kind: 'married',
+    partner: summary({ id: `p-${family_id}`, display_name: partner, given: partner }),
+    marriage: married
+      ? { event_id: marriage.id, date: marriage.date, place: sorochyntsiAt(), place_text: null }
+      : null,
+    divorce: null,
+    ended: false,
+    children: [],
+    citations: [],
+  })
+  return {
+    ...base,
+    events: [birth, marriage],
+    relatives: {
+      parents: [
+        {
+          family_id: PARENTS_FAMILY,
+          parents: [{ person: summary({ display_name: 'Petro Kovalenko' }), relation: 'birth' }],
+          citations: [],
+        },
+      ],
+      families: [family(HANNA_FAMILY, 'Hanna', true), family(OLHA_FAMILY, 'Olha', false)],
+      siblings: [],
+    },
+    media: [photo('m1', 'Wedding'), photo('m2', 'House')],
+  } as unknown as Person
+}
+
+function respond(input: unknown): Response {
+  const url = new URL(
+    String(input instanceof Request ? input.url : input),
+    'https://family.example.test',
+  )
+  if (url.pathname === '/api/tree')
+    return Response.json({ ...mykolaTree, mode: 'family', total: mykolaTree.people.length })
+  if (url.pathname === '/api/me/tree-settings')
+    return Response.json({ mode: 'all', newer_on_top: true, family_sides: true })
+  if (url.pathname === '/api/me/home-person') return Response.json({ person: null })
+  if (url.pathname === `/api/people/${record.id}`) return Response.json(record)
+  if (url.pathname.startsWith('/api/families/'))
+    return Response.json({ detail: 'not here' }, { status: 404 })
+  return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+}
+
+async function open() {
+  record = mykola()
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/person/:id', component: PersonView },
+      { path: '/:p(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push(`/person/${record.id}`)
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+}
+
+const named = (name: string) =>
+  document.body.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+/** The open event sheet's title, or null while none is open. */
+const eventSheet = () =>
+  wrapper!
+    .findAllComponents(ResponsiveDrawer)
+    .find(
+      (drawer) => drawer.props('modelValue') && drawer.props('subtitle') === record.display_name,
+    )
+    ?.props('title') ?? null
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown) => respond(input))
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  // An editor: the page offers what it adds and edits.
+  useAuthStore().applyUser({
+    id: '019f0000-0000-7000-8000-00000000000a',
+    username: 'editor',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role: 'editor' }],
+    default_workspace_id: WORKSPACE,
+  } as unknown as User)
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+describe('the person page’s actions', () => {
+  it('opens the tree from the "..." menu, and the header no longer has its own button', async () => {
+    await open()
+    const head = document.body.querySelector('.person-head__actions')!
+    expect(head.textContent).not.toContain('Open in tree')
+    expect(head.querySelector('a[href^="/tree"]')).toBeNull()
+
+    const menu = wrapper!.findComponent(ActionMenu)
+    expect((menu.props('options') as { label: string }[])[0]!.label).toBe('Open in tree')
+    menu.vm.$emit('select', (menu.props('options') as { key: string }[])[0]!.key, {})
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe(`/tree?focus=${record.id}`)
+  })
+
+  it('adds from each card header with a "+" that names what it adds', async () => {
+    await open()
+    for (const name of ['Add event', 'Add relative', 'Add photos']) {
+      const button = named(name)
+      expect(button, name).not.toBeNull()
+      expect(button!.textContent?.trim(), name).toBe('')
+    }
+    named('Add event')!.click()
+    await flushPromises()
+    expect(eventSheet()).toBe('Add event')
+  })
+
+  it('edits each event and family with a pencil named after what it edits', async () => {
+    await open()
+    for (const name of ['Edit birth', 'Edit marriage', "Edit parents' family", 'Edit family']) {
+      const button = named(name)
+      expect(button, name).not.toBeNull()
+      expect(button!.textContent?.trim(), name).toBe('')
+    }
+    named('Edit birth')!.click()
+    await flushPromises()
+    expect(eventSheet()).toBe('Edit birth')
+  })
+
+  it('writes a family’s marriage as a line with its place, whose pencil opens the marriage', async () => {
+    await open()
+    const lines = [...document.body.querySelectorAll('.fam-family-events__line')].map((line) =>
+      line.textContent?.replace(/\s+/g, ' ').trim(),
+    )
+    expect(lines).toEqual([
+      'Married 12 Jun 1947 · Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
+      'No marriage recorded',
+    ])
+    const edit = named('Edit the marriage, 12 Jun 1947')!
+    expect(edit.textContent?.trim()).toBe('')
+    edit.click()
+    await flushPromises()
+    expect(eventSheet()).toBe('Edit marriage')
+  })
+
+  it('adds a missing marriage from the "+" on that family’s line', async () => {
+    await open()
+    named('Add marriage')!.click()
+    await flushPromises()
+    expect(eventSheet()).toBe('Add event')
+  })
+
+  it('leads to all the person’s photos with a button that counts them', async () => {
+    await open()
+    const all = [...document.body.querySelectorAll('a')].find(
+      (link) => link.textContent?.trim() === 'All 2 photos',
+    )!
+    expect(all.classList).toContain('ak-soft-button')
+    all.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe(`/photos?person=${record.id}`)
+  })
+
+  it('keeps an event’s place a quiet link to the place, underlined only when pointed at', async () => {
+    await open()
+    const place = document.body.querySelector<HTMLAnchorElement>(
+      '#person-events a[href^="/places/"]',
+    )!
+    expect(place.getAttribute('href')).toBe(`/places/${sorochyntsiAt().id}`)
+    expect(place.classList).toContain('fam-quiet-link')
+  })
+})

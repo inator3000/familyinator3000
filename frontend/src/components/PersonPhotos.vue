@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { RouterLink } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
 import { PageCard, SectionHeader, SoftButton } from '@inator/ui-kit'
 import type { Box, MediaRecord, MediaRef, PortraitRecord } from '../api/contracts'
@@ -13,7 +12,7 @@ import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
 
 // A person's photos and scans (mockup A's tiles): the first, whole, over a
-// blurred copy of itself, the next ones as a strip under it; "Add photos"
+// blurred copy of itself, the next ones as a strip under it; the header's "+"
 // uploads straight onto the person, and the viewer sets their portrait.
 const props = defineProps<{
   person: {
@@ -78,9 +77,14 @@ function uploadClosed(value: boolean) {
       size="sm"
     >
       <template v-if="auth.canWrite" #actions>
-        <SoftButton size="tiny" @click="uploading = true">
-          <template #icon><n-icon :component="AddOutline" /></template>Add
-        </SoftButton>
+        <n-tooltip trigger="hover">
+          <template #trigger>
+            <SoftButton size="tiny" icon-only aria-label="Add photos" @click="uploading = true">
+              <template #icon><n-icon :component="AddOutline" /></template>
+            </SoftButton>
+          </template>
+          Add photos
+        </n-tooltip>
       </template>
     </SectionHeader>
     <div v-if="cover" class="fam-photos">
@@ -103,11 +107,12 @@ function uploadClosed(value: boolean) {
           />
         </div>
       </div>
-      <RouterLink
+      <SoftButton
         v-if="media.length > 1"
         class="fam-photos__all"
+        size="tiny"
         :to="{ path: '/photos', query: { person: person.id } }"
-        >All {{ media.length }} in Photos</RouterLink
+        >All {{ media.length }} photos</SoftButton
       >
     </div>
     <p v-else-if="!auth.canWrite" class="fam-photos__none">No photos yet</p>
@@ -146,6 +151,7 @@ function uploadClosed(value: boolean) {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  margin-top: 12px;
 }
 .fam-photos__cover {
   margin: 0;
@@ -182,18 +188,13 @@ function uploadClosed(value: boolean) {
 }
 .fam-photos__all {
   align-self: flex-start;
-  font-size: 12.5px;
-  color: var(--color-brand);
-  text-decoration: none;
-}
-.fam-photos__all:hover {
-  text-decoration: underline;
 }
 .fam-photos__none {
   display: flex;
   align-items: center;
   gap: 10px;
   width: 100%;
+  margin: 12px 0 0;
   padding: 4px 0;
   border: 0;
   background: none;

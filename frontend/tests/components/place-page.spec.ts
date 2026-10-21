@@ -33,9 +33,10 @@ const sent = (method: string, route: string) =>
     (request) => request.method === method && path(request.url) === route,
   )
 
+// A button by its name: its text, or the aria-label of an icon-only one.
 function buttons(label: string): HTMLButtonElement[] {
   return [...document.body.querySelectorAll('button')].filter(
-    (b) => b.textContent?.replace(/\s+/g, ' ').trim() === label,
+    (b) => (b.getAttribute('aria-label') ?? b.textContent?.replace(/\s+/g, ' ').trim()) === label,
   )
 }
 
@@ -129,6 +130,55 @@ describe('Place page', () => {
     expect(mykola.textContent).toContain('Velyki Sorochyntsi, Myrhorod raion, Poltava gubernia')
     expect(mykola.textContent).toContain('now: … Poltava oblast')
     expect(document.body.textContent).toContain('Born here')
+  })
+
+  // The header card's buttons: the icon-only ones carry no text, only their name.
+  const headerButtons = () =>
+    [...document.body.querySelectorAll('.place-head button')].map((b) => ({
+      name: b.getAttribute('aria-label'),
+      text: b.textContent?.trim(),
+    }))
+
+  it('puts Edit, Merge and Delete at the top of the header as named icon buttons on a desktop', async () => {
+    record = unused()
+    await visit()
+    expect(headerButtons()).toEqual([
+      { name: 'Edit', text: '' },
+      { name: 'Merge into another place', text: '' },
+      { name: 'Delete', text: '' },
+    ])
+    buttons('Merge into another place')[0]!.click()
+    await flushPromises()
+    expect(modal('Merge').props('show')).toBe(true)
+  })
+
+  it('gathers the actions into "..." on a phone, where each still opens its dialog', async () => {
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    happy.setViewport({ width: 390, height: 844 })
+    try {
+      record = unused()
+      await visit()
+      expect(headerButtons()).toEqual([{ name: 'Place actions', text: '' }])
+      const menu = () => buttons('Place actions')[0]!
+
+      menu().click()
+      await flushPromises()
+      buttons('Merge into another place')[0]!.click()
+      await flushPromises()
+      expect(modal('Merge').props('show')).toBe(true)
+      buttons('Cancel').at(-1)!.click()
+      await flushPromises()
+
+      menu().click()
+      await flushPromises()
+      buttons('Delete')[0]!.click()
+      await flushPromises()
+      expect(modal('Delete').props('show')).toBe(true)
+      expect(modalText()).toContain('Velyki Sorochyntsi goes with its 2 names and 2 jurisdictions.')
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
   })
 
   it('offers delete only when nothing uses the place', async () => {

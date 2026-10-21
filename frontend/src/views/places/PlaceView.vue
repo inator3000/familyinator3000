@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
+  ActionMenu,
   EmptyState,
   Eyebrow,
   FormField,
@@ -42,9 +43,11 @@ import {
   validText,
 } from '../../lib/places'
 import { PROOF_LABELS } from '../../lib/sources'
+import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const place = shallowRef<PlaceRecord | null>(null)
@@ -103,6 +106,17 @@ const unused = computed(() => {
   const record = p.value
   return !!record && !record.events && !record.children && !record.sources.length
 })
+/** The header's actions; on a phone they sit in "...". Delete only while nothing uses the place. */
+const menu = computed(() => [
+  { label: 'Edit', key: 'edit' },
+  { label: 'Merge into another place', key: 'merge' },
+  ...(unused.value ? [{ label: 'Delete', key: 'delete' }] : []),
+])
+function onMenu(key: string | number) {
+  if (key === 'edit') editing.value = true
+  else if (key === 'merge') askMerge()
+  else if (key === 'delete') askDelete()
+}
 
 function eventPlace(event: PlaceRecord['people_here'][number]['events'][number]) {
   return placeLines(event.place, event.place_text)
@@ -262,18 +276,40 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             </div>
             <div class="place-head__summary">{{ summary }}</div>
           </div>
-        </div>
-        <div class="fam-chip-row place-head__actions">
-          <SoftButton size="small" @click="editing = true">
-            <template #icon><n-icon :component="CreateOutline" /></template>Edit
-          </SoftButton>
-          <SoftButton size="small" @click="askMerge">
-            <template #icon><n-icon :component="GitMergeOutline" /></template>Merge into another
-            place
-          </SoftButton>
-          <SoftButton v-if="unused" size="small" tone="danger" @click="askDelete">
-            <template #icon><n-icon :component="TrashOutline" /></template>Delete
-          </SoftButton>
+          <div class="place-head__actions">
+            <ActionMenu
+              v-if="isMobile"
+              :options="menu"
+              aria-label="Place actions"
+              @select="onMenu"
+            />
+            <template v-else>
+              <n-tooltip trigger="hover">
+                <template #trigger>
+                  <SoftButton icon-only aria-label="Edit" @click="editing = true">
+                    <template #icon><n-icon :component="CreateOutline" /></template>
+                  </SoftButton>
+                </template>
+                Edit
+              </n-tooltip>
+              <n-tooltip trigger="hover">
+                <template #trigger>
+                  <SoftButton icon-only aria-label="Merge into another place" @click="askMerge">
+                    <template #icon><n-icon :component="GitMergeOutline" /></template>
+                  </SoftButton>
+                </template>
+                Merge into another place
+              </n-tooltip>
+              <n-tooltip v-if="unused" trigger="hover">
+                <template #trigger>
+                  <SoftButton icon-only tone="danger" aria-label="Delete" @click="askDelete">
+                    <template #icon><n-icon :component="TrashOutline" /></template>
+                  </SoftButton>
+                </template>
+                Delete
+              </n-tooltip>
+            </template>
+          </div>
         </div>
       </PageCard>
 
@@ -501,6 +537,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   border-radius: 12px;
 }
 .place-head__copy {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .place-head__title {
@@ -524,7 +561,10 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   font-variant-numeric: tabular-nums;
 }
 .place-head__actions {
-  margin-top: 16px;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  align-items: center;
 }
 .place-muted {
   margin: 8px 0 0;

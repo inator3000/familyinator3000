@@ -79,7 +79,7 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
               <span class="tl-event__place-lines">
                 <RouterLink
                   v-if="event.place"
-                  class="tl-event__link"
+                  class="fam-quiet-link"
                   :to="placePath(event.place.id)"
                   >{{
                     place.main

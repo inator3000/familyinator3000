@@ -1,12 +1,33 @@
 <script setup lang="ts">
-import { NIcon } from 'naive-ui'
-import { AddOutline } from '@vicons/ionicons5'
+import { computed } from 'vue'
+import { NIcon, NTooltip } from 'naive-ui'
+import { AddOutline, CreateOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
+import { SoftButton } from '@inator/ui-kit'
 import type { PartnerFamily } from '../api/contracts'
+import { placeFull } from '../lib/places'
 import type { EventRequest } from './EventDrawer.vue'
 
-/** A partner row's marriage and divorce as buttons that open the family event ("Add marriage" when none). */
+/**
+ * A partner row's marriage and divorce as quiet lines, the way the Events card writes a record
+ * (an icon, the date, the place), each with a pencil that opens the family event; a "+" adds
+ * the marriage when none is recorded.
+ */
 const props = defineProps<{ family: PartnerFamily }>()
 const emit = defineEmits<{ open: [request: EventRequest] }>()
+
+const lines = computed(() =>
+  (
+    [
+      ['marriage', 'Married', HeartOutline, props.family.marriage],
+      ['divorce', 'Divorced', HeartDislikeOutline, props.family.divorce],
+    ] as const
+  ).flatMap(([type, verb, icon, record]) => {
+    if (!record) return []
+    const date = record.date?.display ?? 'date unknown'
+    const place = placeFull(record.place, record.place_text)
+    return [{ type, verb, icon, date, place, eventId: record.event_id }]
+  }),
+)
 
 function edit(eventId: string) {
   emit('open', { familyId: props.family.family_id, eventId })
@@ -15,56 +36,77 @@ function edit(eventId: string) {
 
 <template>
   <div class="fam-family-events">
-    <button
-      v-if="family.marriage"
-      type="button"
-      class="fam-family-events__link"
-      :aria-label="`Edit the marriage, ${family.marriage.date?.display ?? 'no date'}`"
-      @click="edit(family.marriage.event_id)"
-    >
-      m. {{ family.marriage.date?.display ?? 'date unknown' }}
-    </button>
-    <button
-      v-else
-      type="button"
-      class="fam-family-events__link"
-      @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
-    >
-      <n-icon :component="AddOutline" size="13" />Add marriage
-    </button>
-    <button
-      v-if="family.divorce"
-      type="button"
-      class="fam-family-events__link"
-      :aria-label="`Edit the divorce, ${family.divorce.date?.display ?? 'no date'}`"
-      @click="edit(family.divorce.event_id)"
-    >
-      div. {{ family.divorce.date?.display ?? 'date unknown' }}
-    </button>
+    <div v-for="line in lines" :key="line.type" class="fam-family-events__line">
+      <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
+      <span class="fam-family-events__text fam-ellipsis" :title="line.place || undefined">
+        {{ line.verb }} {{ line.date }}<template v-if="line.place"> · {{ line.place }}</template>
+      </span>
+      <n-tooltip trigger="hover">
+        <template #trigger>
+          <SoftButton
+            size="tiny"
+            variant="quiet"
+            icon-only
+            :aria-label="`Edit the ${line.type}, ${line.date}`"
+            @click="edit(line.eventId)"
+          >
+            <template #icon><n-icon :component="CreateOutline" /></template>
+          </SoftButton>
+        </template>
+        Edit the {{ line.type }}
+      </n-tooltip>
+    </div>
+    <div v-if="!family.marriage" class="fam-family-events__line">
+      <n-icon class="fam-family-events__icon" :component="HeartOutline" size="13" />
+      <span class="fam-family-events__text fam-family-events__text--none"
+        >No marriage recorded</span
+      >
+      <n-tooltip trigger="hover">
+        <template #trigger>
+          <SoftButton
+            size="tiny"
+            variant="quiet"
+            icon-only
+            aria-label="Add marriage"
+            @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
+          >
+            <template #icon><n-icon :component="AddOutline" /></template>
+          </SoftButton>
+        </template>
+        Add marriage
+      </n-tooltip>
+    </div>
   </div>
 </template>
 
 <style scoped>
+/* Under the partner's name, where the row's text starts (its padding and 32 px portrait). */
 .fam-family-events {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin: -4px 6px 4px calc(6px + 32px + 12px);
+  flex-direction: column;
+  margin: -6px 6px 4px calc(6px + 32px + 12px);
 }
-.fam-family-events__link {
-  display: inline-flex;
+.fam-family-events__line {
+  display: flex;
   align-items: center;
-  gap: 3px;
-  padding: 2px 0;
-  font: inherit;
+  gap: 5px;
+  min-width: 0;
   font-size: 12px;
-  color: var(--color-brand);
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+  color: var(--color-text-muted);
 }
-.fam-family-events__link:hover,
-.fam-family-events__link:focus-visible {
-  text-decoration: underline;
+.fam-family-events__icon {
+  flex: 0 0 auto;
+}
+.fam-family-events__text {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+}
+/* The pencil and the "+" line up at the row's end, as the Events card's pencils do. */
+.fam-family-events__line > :last-child {
+  margin-left: auto;
+}
+.fam-family-events__text--none {
+  color: var(--color-text-dim);
 }
 </style>

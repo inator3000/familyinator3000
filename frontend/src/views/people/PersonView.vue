@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import {
   AddOutline,
   AlertCircle,
   CreateOutline,
-  GitNetworkOutline,
   HomeOutline,
   PersonAddOutline,
   SearchOutline,
@@ -243,9 +242,13 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
     deleteFailure.value = requestFailureMessage(error, 'The person could not be deleted')
   }
 })
-const menu = [{ label: 'Delete person', key: 'delete' }]
+const menu = [
+  { label: 'Open in tree', key: 'tree' },
+  { label: 'Delete person', key: 'delete' },
+]
 function onMenu(key: string | number) {
-  if (key === 'delete') confirming.value = true
+  if (key === 'tree') void router.push({ path: '/tree', query: { focus: id.value } })
+  else if (key === 'delete') confirming.value = true
 }
 function saved(added: PersonSummary) {
   void added
@@ -386,9 +389,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             </div>
           </div>
           <div class="person-head__actions">
-            <SoftButton size="small" :to="{ path: '/tree', query: { focus: p.id } }">
-              <template #icon><n-icon :component="GitNetworkOutline" /></template>Open in tree
-            </SoftButton>
             <SoftButton size="small" @click="editing = true">
               <template #icon><n-icon :component="CreateOutline" /></template>Edit
             </SoftButton>
@@ -432,7 +432,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               hint="next steps"
               size="sm"
             />
-            <div class="fam-rows">
+            <div class="fam-rows person-suggest">
               <InteractiveRow
                 v-for="(item, index) in suggestions"
                 :key="item.key"
@@ -463,9 +463,19 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <PageCard>
             <SectionHeader class="fam-head-inline" title="Relatives" size="sm">
               <template #actions>
-                <SoftButton size="tiny" @click="addRelative">
-                  <template #icon><n-icon :component="AddOutline" /></template>Add
-                </SoftButton>
+                <n-tooltip trigger="hover">
+                  <template #trigger>
+                    <SoftButton
+                      size="tiny"
+                      icon-only
+                      aria-label="Add relative"
+                      @click="addRelative"
+                    >
+                      <template #icon><n-icon :component="AddOutline" /></template>
+                    </SoftButton>
+                  </template>
+                  Add relative
+                </n-tooltip>
               </template>
             </SectionHeader>
             <div class="fam-rows person-rel">
@@ -501,9 +511,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       :source="source"
                     />
                   </span>
-                  <SoftButton size="tiny" variant="quiet" @click="editFamily(family.family_id)"
-                    >Edit parents' family</SoftButton
-                  >
+                  <n-tooltip trigger="hover">
+                    <template #trigger>
+                      <SoftButton
+                        size="tiny"
+                        variant="quiet"
+                        icon-only
+                        aria-label="Edit parents' family"
+                        @click="editFamily(family.family_id)"
+                      >
+                        <template #icon><n-icon :component="CreateOutline" /></template>
+                      </SoftButton>
+                    </template>
+                    Edit parents' family
+                  </n-tooltip>
                 </div>
               </template>
               <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
@@ -576,9 +597,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   >
                 </InteractiveRow>
                 <div class="person-rel__edit">
-                  <SoftButton size="tiny" variant="quiet" @click="editFamily(family.family_id)"
-                    >Edit family</SoftButton
-                  >
+                  <n-tooltip trigger="hover">
+                    <template #trigger>
+                      <SoftButton
+                        size="tiny"
+                        variant="quiet"
+                        icon-only
+                        aria-label="Edit family"
+                        @click="editFamily(family.family_id)"
+                      >
+                        <template #icon><n-icon :component="CreateOutline" /></template>
+                      </SoftButton>
+                    </template>
+                    Edit family
+                  </n-tooltip>
                 </div>
               </template>
 
@@ -809,6 +841,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 .person-rel__group {
   margin: 8px 6px 2px;
+}
+.person-suggest {
+  margin: 6px -6px 0;
 }
 .person-suggest__icon {
   color: var(--color-text-muted);
