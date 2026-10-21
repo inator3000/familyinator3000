@@ -59,6 +59,11 @@ export function nodeSurname(person: NameParts): string {
   return displaySurname(person) || 'unknown'
 }
 
+/** Whether the node's surname line is the "unknown" placeholder, drawn muted. */
+export function surnameUnknown(person: NameParts): boolean {
+  return !displaySurname(person)
+}
+
 /** "née Bondar" ("born Bondar" for anyone not recorded as a woman) when the
  *  birth surname differs from the one the person is shown by; else ''. */
 export function bornAs(person: NameParts & Pick<PersonLike, 'sex'>): string {

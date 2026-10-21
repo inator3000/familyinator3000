@@ -4,7 +4,7 @@ import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
 import { localDay } from '../lib/dates'
-import { count, givenName, nodeSurname, nodeYears } from '../lib/people'
+import { count, givenName, nodeSurname, nodeYears, surnameUnknown } from '../lib/people'
 import { type GapKind, gapText } from '../lib/research'
 import {
   type CardField,
@@ -870,7 +870,13 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
             <span v-if="patronymic(person(node.personId)!)" class="fam-node__patronymic">{{
               patronymic(person(node.personId)!)
             }}</span>
-            <span class="fam-node__surname">{{ nodeSurname(person(node.personId)!) }}</span>
+            <span
+              class="fam-node__surname"
+              :class="{ 'fam-node__surname--unknown': surnameUnknown(person(node.personId)!) }"
+              >{{
+                nodeSurname(person(node.personId)!)
+              }}</span
+            >
             <!-- Kept empty for the Home person and anyone unrelated: the years stay in place. -->
             <span
               v-if="showsKin"
@@ -1197,10 +1203,14 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
 .fam-tree--canvas .fam-node__years {
   line-height: 12px;
 }
-/* The surname in the name's colour, then the name's gap before the facts (NAME_GAP). */
+/* The surname in the name's colour, then the name's gap before the facts (NAME_GAP); the
+   "unknown" placeholder stays muted, so it does not read as a real surname. */
 .fam-tree--canvas .fam-node__surname {
   margin-bottom: 4px;
   color: inherit;
+}
+.fam-tree--canvas .fam-node__surname--unknown {
+  color: var(--color-text-muted);
 }
 .fam-tree--canvas.fam-tree--compact .fam-node__surname {
   margin-bottom: 3px;

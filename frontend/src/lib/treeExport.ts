@@ -10,7 +10,7 @@
  * explains on screen only.
  */
 import type { Tree, TreePerson } from '../api/contracts'
-import { givenName, nodeSurname, nodeYears } from './people'
+import { givenName, nodeSurname, nodeYears, surnameUnknown } from './people'
 import {
   type CardLook,
   type CardMetrics,
@@ -411,14 +411,15 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
     return `<g clip-path="url(#${id})">${bands.join('')}</g>`
   }
 
-  function lines(person: TreePerson): [Line, string][] {
+  /** A card's lines; the third item overrides the line's tone (the "unknown" surname). */
+  function lines(person: TreePerson): [Line, string, Tone?][] {
     const shows = (field: CardLook['fields'][number]) => look.fields.includes(field)
     const age = shows('age') ? cardAge(person, today) : ''
     const years = nodeYears(person.lifespan)
-    const out: [Line, string][] = [['given', givenName(person)]]
+    const out: [Line, string, Tone?][] = [['given', givenName(person)]]
     if (shows('patronymic') && person.given && person.patronymic)
       out.push(['patronymic', person.patronymic])
-    out.push(['surname', nodeSurname(person)])
+    out.push(['surname', nodeSurname(person), surnameUnknown(person) ? 'muted' : undefined])
     // The relation line keeps its row when it is empty (the Home person, no connection).
     if (shows('relation') || shows('distance')) out.push(['kin', cardKin(person, look.fields)])
     out.push(['years', age ? `${years} (${age})` : years])
@@ -437,8 +438,10 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       parts.push(portrait(person, node.x + node.w / 2 - size / 2, top, size))
       let y = top + size + box.topGap
       const width = node.w - 2 - box.topSide * 2
-      for (const [line, content] of lines(person)) {
-        if (content) parts.push(text(content, node.x + node.w / 2, y, type[line], width, 'middle'))
+      for (const [line, content, tone] of lines(person)) {
+        const fill = colour(tone ?? type[line].tone)
+        if (content)
+          parts.push(text(content, node.x + node.w / 2, y, type[line], width, 'middle', fill))
         y += type[line].height + (line === 'surname' ? m.nameGap : 0)
       }
     } else {
@@ -447,8 +450,9 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       const x = left + size + box.gap
       const width = node.x + node.w - 1 - box.right - x
       let y = node.y + (node.h - m.text) / 2
-      for (const [line, content] of lines(person)) {
-        if (content) parts.push(text(content, x, y, type[line], width))
+      for (const [line, content, tone] of lines(person)) {
+        const fill = colour(tone ?? type[line].tone)
+        if (content) parts.push(text(content, x, y, type[line], width, 'start', fill))
         y += type[line].height + (line === 'surname' ? m.nameGap : 0)
       }
     }

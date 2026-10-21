@@ -196,13 +196,27 @@ describe('tree export: the SVG', () => {
           lines.every((_, i) => i === 0 || y(i) > y(i - 1)),
           label,
         ).toBe(true)
-        console.log('DBG', label, y(3) - y(2) - gap[`${compact}`])
         expect(y(3) - y(2), label).toBeCloseTo(before[`${compact}`].kin + gap[`${compact}`], 2)
         // The card grew with it: the last line stays inside its border.
         expect(y(5), label).toBeLessThan(node.y + node.h - 4)
+        // A card without a surname keeps the "unknown" placeholder muted, not a name.
+        const nameless = structuredClone(kovalenko)
+        const plain = nameless.people.find((person) => person.id === focus.id)!
+        plain.surname = null
+        plain.birth_surname = null
+        const look: CardLook = { fields, avatar: 'large', style }
+        const unknown = build({
+          tree: nameless,
+          look,
+          compact,
+          layout: exportLayout(nameless, look, { compact, newerOnTop: false }),
+        }).doc.querySelectorAll(`g.card[data-person="${focus.id}"] text`)[2]!
+        expect([unknown.textContent, unknown.getAttribute('fill')], label).toEqual([
+          'unknown',
+          LIGHT_PALETTE.muted,
+        ])
         // With only the years under the name, the gap sits before them.
         const bare = draw({ fields: [], avatar: 'small', style })
-        console.log('DBG2', label, bare.y(2) - bare.y(1) - gap[`${compact}`])
         expect(bare.y(2) - bare.y(1), label).toBeCloseTo(
           before[`${compact}`].years + gap[`${compact}`],
           2,
