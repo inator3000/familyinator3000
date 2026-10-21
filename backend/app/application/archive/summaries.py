@@ -252,8 +252,9 @@ def name_display(name: PersonName) -> str:
 
 
 def birth_surname(names: list[PersonName]) -> str:
-    """Tree nodes show the birth surname of a married woman: the first birth
-    name in the primary name's script, else the primary's own surname."""
+    """The birth family's surname: the first birth name in the primary name's
+    script, else the primary's own surname. It feeds the quiet "née" line and the
+    person page's "<Surname> family" eyebrow; names are shown by the primary."""
 
     if not names:
         return "unknown"
