@@ -73,7 +73,9 @@ class FamilyPatch(StrictRequestModel):
     children_relation: ChildRelation | None = Field(
         default=None,
         description="With exactly one partner set: every child's relation to that partner, "
-        "changed and checked in the same command",
+        "changed and checked in the same command (the children are theirs too: a partner "
+        "who is not their parent is a separate couple, `relation: partner` on the other "
+        "partner)",
     )
 
     @field_validator("kind", "children_relation")
@@ -141,9 +143,9 @@ class RelativeIn(StrictRequestModel):
     """Add a relative in one call: a new ``person`` or an existing
     ``person_id`` (exactly one). parent → the person's birth family (made
     with the person as its child if there is none; 409 when it has two); an
-    adoptive, step or foster parent (``child_relation``) → a family of that
+    adoptive or foster parent (``child_relation``) → a family of that
     kind with a free slot, else a new one; partner → a new family
-    with both; child → ``family_id`` (the person must be its partner), else
+    with both (a step-parent is a partner of the parent: add them there); child → ``family_id`` (the person must be its partner), else
     the person's only family, else a new single-parent family; sibling → the
     person's birth family (a parentless one is made if there is none)."""
 
@@ -153,7 +155,8 @@ class RelativeIn(StrictRequestModel):
     family_id: UUID | None = Field(default=None, description="For a child: the family it joins")
     child_relation: ChildRelation = Field(
         default=ChildRelation.BIRTH,
-        description="The child's relation to the parent(s) the link creates",
+        description="The child's relation to the parent(s) the link creates; never step "
+        "(a step-parent is a partner of the child's parent, not a link)",
     )
 
     @model_validator(mode="after")

@@ -1,0 +1,376 @@
+"""``0011_step_links_derived`` on archives with stored step links, on SQLite and
+PostgreSQL: every link takes the derived shape (the child in its own parent's
+family, the step-parent that parent's partner), nothing cited is lost, an imported
+family the migration splits still goes whole with the undo, and the deploy log gets
+one line of counts."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from uuid import UUID, uuid4
+
+import pytest
+import sqlalchemy as sa
+from alembic import command
+from alembic.config import Config
+from sqlalchemy import event, make_url
+from sqlalchemy.schema import CreateTable
+
+import db.models  # noqa: F401  # registers every table on Base.metadata
+from app.application.imports import writer
+from db.base import Base
+from tests.databases import database_bundle_on
+from tests.family_support import member
+from tests.gedcom_support import imported, lines, run_worker
+
+ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
+BEFORE = "0010_tree_cards"
+OLD_CHECK = "'adopted', 'step', 'foster'"
+
+
+def _alembic(connection, action, revision: str) -> None:
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["connection"] = connection
+    action(config, revision)
+
+
+def _sqlite_at_0010(engine) -> None:
+    """Today's tables with the 0010 ``family_children`` CHECKs (``step`` allowed), stamped."""
+
+    children = Base.metadata.tables["family_children"]
+    ddl = str(CreateTable(children).compile(dialect=engine.dialect))
+    ddl, replaced = re.subn(r"'adopted', 'foster'", OLD_CHECK, ddl)
+    assert replaced == 2
+    with engine.begin() as connection:
+        Base.metadata.create_all(
+            connection, tables=[t for t in Base.metadata.sorted_tables if t is not children]
+        )
+        connection.exec_driver_sql(ddl)
+        for index in children.indexes:
+            index.create(connection)
+        _alembic(connection, command.stamp, BEFORE)
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+def database(request, tmp_path):
+    """(sync engine, async URL) of a database at 0010."""
+
+    if request.param == "sqlite":
+        path = tmp_path / "migrate.db"
+        engine = sa.create_engine(f"sqlite:///{path}")
+
+        @event.listens_for(engine, "connect")
+        def _foreign_keys(dbapi_connection, _record):
+            dbapi_connection.execute("PRAGMA foreign_keys = ON")
+
+        _sqlite_at_0010(engine)
+        async_url = f"sqlite+aiosqlite:///{path}"
+    else:
+        url = make_url(request.getfixturevalue("postgres_database"))
+        engine = sa.create_engine(url.set(drivername="postgresql+psycopg2"))
+        with engine.begin() as connection:
+            _alembic(connection, command.upgrade, BEFORE)
+        async_url = url.set(drivername="postgresql+asyncpg").render_as_string(hide_password=False)
+    try:
+        yield engine, async_url
+    finally:
+        engine.dispose()
+
+
+def _table(name: str, *columns: str) -> sa.TableClause:
+    return sa.table(
+        name,
+        *(
+            sa.column(column, sa.Uuid() if column == "id" or column.endswith("_id") else None)
+            for column in columns
+        ),
+    )
+
+
+class Archive:
+    """Rows written the way the app before 0011 wrote them."""
+
+    def __init__(self, connection) -> None:
+        self.connection = connection
+        self.workspace = uuid4()
+        self._insert("workspaces", id=self.workspace, name="w", kind="shared")
+        self.source = uuid4()
+        self._insert("sources", id=self.source, workspace_id=self.workspace, number=1, title="Book")
+
+    def _insert(self, table: str, **values) -> None:
+        self.connection.execute(_table(table, *values).insert().values(**values))
+
+    def person(self) -> UUID:
+        person_id = uuid4()
+        self._insert("people", id=person_id, workspace_id=self.workspace)
+        return person_id
+
+    def family(self, partner1=None, partner2=None, kind="married") -> UUID:
+        family_id = uuid4()
+        key = None
+        if partner1 and partner2:
+            low, high = sorted((str(partner1), str(partner2)))
+            key = f"{low}:{high}"
+        self._insert(
+            "families",
+            id=family_id,
+            workspace_id=self.workspace,
+            partner1_id=partner1,
+            partner2_id=partner2,
+            pair_key=key,
+            kind=kind,
+        )
+        return family_id
+
+    def child(self, family_id, child_id, relation1="birth", relation2="birth", position=0):
+        self._insert(
+            "family_children",
+            family_id=family_id,
+            child_id=child_id,
+            workspace_id=self.workspace,
+            position=position,
+            relation1=relation1,
+            relation2=relation2,
+        )
+
+    def cite_link(self, family_id, child_id) -> UUID:
+        citation_id = uuid4()
+        self._insert(
+            "citations",
+            id=citation_id,
+            workspace_id=self.workspace,
+            source_id=self.source,
+            family_id=family_id,
+            child_id=child_id,
+        )
+        return citation_id
+
+    def marriage(self, family_id) -> None:
+        event_id = uuid4()
+        self._insert("events", id=event_id, workspace_id=self.workspace, type="marriage")
+        self._insert(
+            "event_participants",
+            id=uuid4(),
+            workspace_id=self.workspace,
+            event_id=event_id,
+            family_id=family_id,
+            role="principal",
+        )
+
+
+def _links(connection) -> dict[UUID, set[tuple[UUID, str, str]]]:
+    found: dict = {}
+    for family_id, child_id, relation1, relation2 in connection.execute(
+        sa.select(
+            sa.column("family_id", sa.Uuid()),
+            sa.column("child_id", sa.Uuid()),
+            sa.column("relation1"),
+            sa.column("relation2"),
+        ).select_from(sa.table("family_children"))
+    ):
+        found.setdefault(child_id, set()).add((family_id, relation1, relation2))
+    return found
+
+
+def _families(connection) -> dict[UUID, tuple[UUID | None, UUID | None]]:
+    return {
+        row[0]: (row[1], row[2])
+        for row in connection.execute(
+            sa.select(
+                sa.column("id", sa.Uuid()),
+                sa.column("partner1_id", sa.Uuid()),
+                sa.column("partner2_id", sa.Uuid()),
+            ).select_from(sa.table("families"))
+        )
+    }
+
+
+def _citation(connection, citation_id) -> tuple:
+    return connection.execute(
+        sa.select(
+            sa.column("family_id", sa.Uuid()),
+            sa.column("child_id", sa.Uuid()),
+            sa.column("person_id", sa.Uuid()),
+        )
+        .select_from(sa.table("citations"))
+        .where(sa.column("id", sa.Uuid()) == citation_id)
+    ).one()
+
+
+def test_stored_step_links_take_the_derived_shape(database, capsys):
+    engine, _url = database
+    with engine.begin() as connection:
+        a = Archive(connection)
+        # (a) Ivan's son Petro was linked to Ivan and his second wife Oksana as Birth/Step.
+        ivan, oksana, petro = a.person(), a.person(), a.person()
+        second = a.family(ivan, oksana)
+        a.child(second, petro, "birth", "step")
+        petro_cited = a.cite_link(second, petro)
+        # (a) Taras is already in Mykola and Hanna's family; Mykola's second marriage
+        # to Vira also listed him, Birth/Step.
+        mykola, hanna, vira, taras = a.person(), a.person(), a.person(), a.person()
+        first = a.family(mykola, hanna)
+        a.child(first, taras)
+        remarried = a.family(mykola, vira)
+        a.child(remarried, taras, "birth", "step")
+        taras_cited = a.cite_link(remarried, taras)
+        # (b) derivable: Iryna is Olena's daughter; Olena and her husband Bohdan added her
+        # again with Child relation Step to both.
+        olena, bohdan, iryna = a.person(), a.person(), a.person()
+        olena_alone = a.family(None, olena, kind="unknown")
+        a.child(olena_alone, iryna)
+        couple = a.family(bohdan, olena)
+        a.child(couple, iryna, "step", "step")
+        iryna_cited = a.cite_link(couple, iryna)
+        # (b) not derivable: Roman's only link is Step to Danylo and Zoia.
+        danylo, zoia, roman = a.person(), a.person(), a.person()
+        raised = a.family(danylo, zoia)
+        a.child(raised, roman, "step", "step")
+        # A lone step-parent (Add parent → Step), nobody else recorded: foster.
+        lone, yarema = a.person(), a.person()
+        lone_family = a.family(lone, None, kind="unknown")
+        a.child(lone_family, yarema, "step", "step")
+        # A lone step-parent who is the father's wife: derivable; the empty family goes,
+        # its link's citation stays with the child.
+        father, stepmother, lida = a.person(), a.person(), a.person()
+        father_alone = a.family(father, None, kind="unknown")
+        a.child(father_alone, lida)
+        a.family(father, stepmother)
+        step_alone = a.family(None, stepmother, kind="unknown")
+        a.child(step_alone, lida, "step", "step")
+        lida_cited = a.cite_link(step_alone, lida)
+        # The same, but that family has a marriage event: it stays.
+        nazar, kira, maksym = a.person(), a.person(), a.person()
+        nazar_alone = a.family(nazar, None, kind="unknown")
+        a.child(nazar_alone, maksym)
+        a.family(nazar, kira)
+        kira_alone = a.family(None, kira, kind="unknown")
+        a.child(kira_alone, maksym, "step", "step")
+        a.marriage(kira_alone)
+        # Step to an empty slot.
+        hryhorii, zakhar = a.person(), a.person()
+        hryhorii_alone = a.family(hryhorii, None, kind="unknown")
+        a.child(hryhorii_alone, zakhar, "birth", "step")
+
+    with engine.begin() as connection:
+        _alembic(connection, command.upgrade, "head")
+    printed = capsys.readouterr().out
+    assert (
+        "0011 step links: moved 1, already there 1, derivable dropped 3, kept as foster 2, "
+        "empty-slot fixed 4, families created 1, families deleted 1"
+    ) in printed
+
+    with engine.connect() as connection:
+        links = _links(connection)
+        families = _families(connection)
+        # Petro: in a new family of Ivan alone; Ivan and Oksana stay a couple.
+        ((petro_family, relation1, relation2),) = links[petro]
+        assert families[petro_family] == (ivan, None)
+        assert (relation1, relation2) == ("birth", "birth")
+        assert families[second] == (ivan, oksana)
+        assert _citation(connection, petro_cited) == (petro_family, petro, None)
+        # Taras: only his birth family; the evidence moved there.
+        assert links[taras] == {(first, "birth", "birth")}
+        assert families[remarried] == (mykola, vira)
+        assert _citation(connection, taras_cited) == (first, taras, None)
+        # Iryna: the step row is gone, its citation on her link to her mother.
+        assert links[iryna] == {(olena_alone, "birth", "birth")}
+        assert _citation(connection, iryna_cited) == (olena_alone, iryna, None)
+        # Roman and Yarema: raised by them, kept as foster.
+        assert links[roman] == {(raised, "foster", "foster")}
+        assert links[yarema] == {(lone_family, "foster", "birth")}
+        # Lida: the step-only family is deleted; its citation is on Lida herself.
+        assert links[lida] == {(father_alone, "birth", "birth")}
+        assert step_alone not in families
+        assert _citation(connection, lida_cited) == (None, None, lida)
+        # Maksym: the step row goes, the family with the marriage stays.
+        assert links[maksym] == {(nazar_alone, "birth", "birth")}
+        assert families[kira_alone] == (None, kira)
+        assert links[zakhar] == {(hryhorii_alone, "birth", "birth")}
+        assert not any(
+            "step" in (relation1, relation2)
+            for found in links.values()
+            for _family, relation1, relation2 in found
+        )
+
+    if engine.dialect.name == "postgresql":
+        # The CHECK refuses step now; the downgrade gives it back.
+        with pytest.raises(sa.exc.IntegrityError), engine.begin() as connection:
+            connection.execute(
+                sa.text("UPDATE family_children SET relation1 = 'step' WHERE child_id = :c"),
+                {"c": zakhar},
+            )
+        with engine.begin() as connection:
+            _alembic(connection, command.downgrade, BEFORE)
+            connection.execute(
+                sa.text("UPDATE family_children SET relation1 = 'step' WHERE child_id = :c"),
+                {"c": zakhar},
+            )
+
+
+FTM = lines(
+    "0 @I1@ INDI", "1 NAME Ivan /Hnatiuk/", "1 SEX M", "1 FAMS @F1@", "1 FAMS @F2@",
+    "0 @I2@ INDI", "1 NAME Hanna /Hnatiuk/", "1 SEX F", "1 FAMS @F1@",
+    "0 @I3@ INDI", "1 NAME Oksana /Hnatiuk/", "1 SEX F", "1 FAMS @F2@",
+    "0 @I4@ INDI", "1 NAME Petro /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
+    "0 @I5@ INDI", "1 NAME Marta /Hnatiuk/", "1 SEX F", "1 FAMC @F2@", "2 SOUR @S1@",
+    "3 PAGE p. 7",
+    "0 @I6@ INDI", "1 NAME Lev /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
+    "2 PEDI STEP",
+    "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I4@", "1 CHIL @I6@",
+    "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 MARR", "2 DATE 1950",
+    "1 CHIL @I4@", "2 _FREL Natural", "2 _MREL Step",
+    "1 CHIL @I5@", "2 _FREL Natural", "2 _MREL Step",
+    "1 CHIL @I6@",
+    "0 @S1@ SOUR", "1 TITL Parish book",
+)  # fmt: skip
+
+
+@pytest.mark.asyncio
+async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
+    database, stores, monkeypatch
+):
+    engine, url = database
+    # The import as it ran before 0011: step links written as they came.
+    monkeypatch.setattr(writer, "derive_step_links", lambda plans, _report: plans)
+    async with database_bundle_on(url) as bundle:
+        owner = await member(bundle, "importer")
+        job = await imported(owner, bundle, stores, FTM.encode())
+        assert job["status"] == "done", job
+    with engine.connect() as connection:
+        stepped = [
+            relations
+            for found in _links(connection).values()
+            for _family, *relations in found
+            if "step" in relations
+        ]
+    assert len(stepped) == 3
+
+    with engine.begin() as connection:
+        _alembic(connection, command.upgrade, "head")
+    with engine.connect() as connection:
+        families = _families(connection)
+        links = _links(connection)
+        recorded = set(
+            connection.execute(
+                sa.select(sa.column("record_id", sa.Uuid()))
+                .select_from(sa.table("gedcom_records"))
+                .where(sa.column("kind") == "family")
+            ).scalars()
+        )
+    # Marta now hangs from a family of Ivan alone, recorded under the import.
+    single = [fid for fid, partners in families.items() if None in partners]
+    assert len(single) == 1 and single[0] in recorded
+    assert sum(len(found) for found in links.values()) == 3  # Petro, Lev in F1; Marta
+
+    async with database_bundle_on(url) as bundle:
+        await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+        await run_worker(bundle, stores[1], stores[0])
+        assert (await owner.ok("GET", f"/api/imports/{job['id']}"))["status"] == "undone"
+    with engine.connect() as connection:
+        left = {
+            table: connection.execute(sa.text(f"SELECT count(*) FROM {table}")).scalar_one()
+            for table in ("people", "families", "family_children", "citations", "sources")
+        }
+    assert left == dict.fromkeys(left, 0)

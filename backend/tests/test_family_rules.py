@@ -34,19 +34,19 @@ async def test_nobody_becomes_their_own_ancestor_through_any_relation(api_databa
             "partner1_id": family["andrii"],
             "children": [
                 {"person_id": family["lidiia"], "relation1": "adopted"},
-                {"person_id": family["petro_h"], "relation1": "step"},
+                {"person_id": family["petro_h"], "relation1": "foster"},
             ],
         },
     )
     assert (status, code, params["path"]) == (422, "family.cycle", "children[1].person_id")
-    # A step link two generations down closes the circle too.
+    # A foster link two generations down closes the circle too.
     step = await alice.ok(
         "POST", "/api/families", {"partner1_id": family["oksana"], "kind": "partners"}
     )
     status, code, params = await alice.refused(
         "POST",
         f"/api/families/{step['id']}/children",
-        {"person_id": family["mykola"], "relation1": "step"},
+        {"person_id": family["mykola"], "relation1": "foster"},
     )
     assert (status, code, params["path"]) == (422, "family.cycle", "person_id")
     # Moving a descendant into a partner slot above them as well.
@@ -435,7 +435,7 @@ async def test_quick_added_adoptive_and_birth_parents_keep_their_own_families(ap
         frozenset({"Birth father", "Birth mother"}): {"birth"},
     }
     # Both adoptive slots taken: a third adoptive parent starts another family.
-    step_parent = await parent("Step-parent", "step")
+    step_parent = await parent("Foster parent", "foster")
     third = await parent("Third adoptive parent", "adopted")
     assert third["family"]["id"] not in {
         adoptive_mother["family"]["id"],

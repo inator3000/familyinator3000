@@ -2,7 +2,8 @@
 
 A person can be a partner in several families and a child in several (birth
 and adoptive), so this is a graph, not a tree. Half- and step-relatives fall
-out of it. Pure: the application layer loads the rows into ``FamilyGraph``.
+out of it: a child link says how a child belongs to its own parents, and a
+step-parent is a parent's partner who is not the child's parent, never a link. Pure: the application layer loads the rows into ``FamilyGraph``.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from uuid import UUID
 
-CHILD_RELATIONS = ("birth", "adopted", "step", "foster", "unknown")
+CHILD_RELATIONS = ("birth", "adopted", "foster", "unknown")
 FAMILY_KINDS = ("married", "partners", "unknown")
 SIBLING_KINDS = ("full", "half", "step", "adoptive")
 MAX_WINDOW = 8
@@ -177,7 +178,7 @@ class FamilyGraph:
 
     def family_for_parent(self, person_id: UUID, relation: str) -> FamilyNode | None:
         """Where a new parent of ``person_id`` goes: a birth parent into the
-        birth family; an adoptive, step, foster or unknown one into a family
+        birth family; an adoptive, foster or unknown one into a family
         the person is that kind of child of, with a free slot. ``None``: a
         new family."""
 
@@ -314,6 +315,41 @@ class FamilyGraph:
                             continue
                         if not own_parents & self.parent_ids(other):
                             found[other] = Sibling(other, "step", family.id, (partner_id,))
+        return list(found.values())
+
+    def step_parents(self, person_id: UUID) -> list[tuple[UUID, UUID, UUID]]:
+        """``(step-parent, parent, family)``: each partner of the person's parents
+        who is not their parent, with the family of that couple; in the order of
+        the parents, a step-parent once."""
+
+        parents = self.parent_ids(person_id)
+        found: dict[UUID, tuple[UUID, UUID, UUID]] = {}
+        for parent in self.parents(person_id):
+            for family in self.partner_families(parent.person_id):
+                other = family.other_partner(parent.person_id)
+                if other is None or other == person_id or other in parents or other in found:
+                    continue
+                found[other] = (other, parent.person_id, family.id)
+        return list(found.values())
+
+    def stepchildren(self, person_id: UUID, family_id: UUID) -> list[tuple[UUID, UUID]]:
+        """``(child, family)``: the children of the person's partner in
+        ``family_id`` from the partner's other families who are not the person's
+        own children, in birth order."""
+
+        partner = self.families[family_id].other_partner(person_id)
+        if partner is None:
+            return []
+        own = set(self.children_ids(person_id))
+        found: dict[UUID, tuple[UUID, UUID]] = {}
+        for family in self.partner_families(partner):
+            if family.id == family_id:
+                continue
+            for link in sorted(family.children, key=lambda link: link.position):
+                child = link.child_id
+                if child in own or child == person_id or child in found:
+                    continue
+                found[child] = (child, family.id)
         return list(found.values())
 
     def kin_distances(self, person_id: UUID) -> dict[UUID, int]:

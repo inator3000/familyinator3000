@@ -24,10 +24,10 @@ async def test_linking_partner1_sets_only_the_relation_to_partner1(api_database)
     linked = await alice.ok(
         "PATCH",
         f"/api/families/{family['id']}",
-        {"partner1_id": stepmother, "children_relation": "step"},
+        {"partner1_id": stepmother, "children_relation": "adopted"},
     )
     assert linked["partner1"]["id"] == stepmother
-    assert [(c["relation1"], c["relation2"]) for c in linked["children"]] == [("step", "birth")]
+    assert [(c["relation1"], c["relation2"]) for c in linked["children"]] == [("adopted", "birth")]
 
 
 async def _relations(alice, family_id: str) -> tuple[str | None, list[str]]:
@@ -53,15 +53,17 @@ async def test_a_refused_partner_leaves_the_childrens_relations_alone(api_databa
     status, code, params = await alice.refused(
         "PATCH",
         f"/api/families/{family['id']}",
-        {"partner2_id": other, "children_relation": "step"},
+        {"partner2_id": other, "children_relation": "adopted"},
     )
     assert (status, code, params["family_id"]) == (409, "family.duplicate_pair", existing["id"])
     assert await _relations(alice, family["id"]) == (None, ["birth", "birth"])
 
     await alice.ok(
-        "PATCH", f"/api/families/{family['id']}", {"partner2_id": new, "children_relation": "step"}
+        "PATCH",
+        f"/api/families/{family['id']}",
+        {"partner2_id": new, "children_relation": "adopted"},
     )
-    assert await _relations(alice, family["id"]) == (new, ["step", "step"])
+    assert await _relations(alice, family["id"]) == (new, ["adopted", "adopted"])
 
 
 async def test_a_third_birth_parent_through_the_link_is_refused_whole(api_database):
@@ -77,7 +79,7 @@ async def test_a_third_birth_parent_through_the_link_is_refused_whole(api_databa
     family = await alice.ok(
         "POST",
         "/api/families",
-        {"partner1_id": stepmother, "children": [{"person_id": child, "relation1": "step"}]},
+        {"partner1_id": stepmother, "children": [{"person_id": child, "relation1": "foster"}]},
     )
 
     status, code, params = await alice.refused(
@@ -100,6 +102,6 @@ async def test_the_relation_needs_one_partner_in_the_patch(api_database):
         "POST", "/api/families", {"partner1_id": mother, "children": [{"person_id": child}]}
     )
     status, _, _ = await alice.refused(
-        "PATCH", f"/api/families/{family['id']}", {"children_relation": "step"}
+        "PATCH", f"/api/families/{family['id']}", {"children_relation": "adopted"}
     )
     assert status == 422

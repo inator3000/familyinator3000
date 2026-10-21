@@ -51,9 +51,11 @@ class NameScript(StrEnum):
 
 
 class ChildRelation(StrEnum):
+    """How a child belongs to its own parent. A step-parent is not a link: it is a
+    parent's partner who is not the child's parent, worked out from the families."""
+
     BIRTH = "birth"
     ADOPTED = "adopted"
-    STEP = "step"
     FOSTER = "foster"
     UNKNOWN = "unknown"
 
@@ -317,7 +319,26 @@ class PartnerFamilyOut(StrictResponseModel):
     divorce: FamilyDateOut | None
     ended: bool = Field(description="A divorce, annulment or separation is recorded")
     children: list[FamilyChildOut]
+    stepchildren: list[StepChildOut] = Field(
+        description="The partner's children from their other families who are not this "
+        "person's children (worked out, not stored)"
+    )
     citations: list[CitationOut] = Field(description="Cited for the family itself (GEDCOM FAM)")
+
+
+class StepChildOut(StrictResponseModel):
+    person: PersonSummaryOut
+    family_id: UUID = Field(
+        description="The partner's family the child belongs to (a family without this person)"
+    )
+
+
+class StepParentOut(StrictResponseModel):
+    person: PersonSummaryOut = Field(description="The step-parent")
+    parent: PersonSummaryOut = Field(description="The person's parent they are a partner of")
+    family_id: UUID = Field(description="The family of the parent and the step-parent")
+    kind: FamilyKind = Field(description="That family's kind: a wife or husband when married")
+    ended: bool = Field(description="A divorce, annulment or separation is recorded for it")
 
 
 class SiblingOut(StrictResponseModel):
@@ -331,6 +352,10 @@ class SiblingOut(StrictResponseModel):
 
 class RelativesOut(StrictResponseModel):
     parents: list[ParentFamilyOut]
+    step_parents: list[StepParentOut] = Field(
+        description="Partners of the person's parents who are not their parents, from the "
+        "families (a step-parent is never a stored link)"
+    )
     families: list[PartnerFamilyOut]
     siblings: list[SiblingOut]
 

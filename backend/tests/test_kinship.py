@@ -225,11 +225,12 @@ def test_a_partner_outside_marriage_is_a_partner_and_an_ended_family_an_ex():
     assert f.name("dina", "anton") == "ex-husband"
 
 
-def test_a_step_link_makes_a_step_parent_and_their_other_children_stepsiblings():
+def test_a_mothers_husband_is_a_step_parent_and_his_other_children_stepsiblings():
     f = Family()
     f.people(arsen="male", larysa="female", nina="female", ella="female", lev="male")
-    # Nina is Larysa's daughter; the family records Arsen as her step-parent.
-    f.union("arsen", "arsen", "larysa", (("nina", "step", "birth"),))
+    # Nina is Larysa's daughter, her father unknown; Arsen is Larysa's husband.
+    f.union("larysa0", None, "larysa", ("nina",))
+    f.union("arsen", "arsen", "larysa")
     f.union("arsen0", "arsen", "ella", ("lev",))
     assert f.name("nina", "arsen") == "stepfather"
     assert f.name("arsen", "nina") == "stepdaughter"
@@ -492,9 +493,9 @@ def couple_family() -> Family:
             "myroslava",
             "khrystyna",
             ("orest", "adopted", "adopted"),
-            ("ostap", "birth", "step"),
         ),
     )
+    f.union("zakhar1", "zakhar", None, ("ostap",))
     f.union("zakhar2", "zakhar", "oryna", ("raisa",))
     f.union("myroslava", "nazar", "myroslava", ("marko",))
     f.union("khrystyna", "matvii", "khrystyna", ("solomiia_v",))

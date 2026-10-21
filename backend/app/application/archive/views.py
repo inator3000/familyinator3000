@@ -243,11 +243,17 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
     partner_families = graph.partner_families(person_id)
     own = await store.load_participations(db, workspace_id, person_ids={person_id}, family_ids=())
     siblings = graph.siblings(person_id)
+    step_parents = graph.step_parents(person_id)
+    stepchildren = {
+        family.id: graph.stepchildren(person_id, family.id) for family in partner_families
+    }
     shown = {
         person_id,
         *(parent.person_id for parent in graph.parents(person_id)),
         *(sibling.person_id for sibling in siblings),
         *(pid for sibling in siblings for pid in sibling.through),
+        *(step_parent for step_parent, _parent, _family in step_parents),
+        *(child for found in stepchildren.values() for child, _family in found),
     }
     own_names = (await store.load_names(db, workspace_id, {person_id})).get(person_id, [])
     view = await load_view(
@@ -255,7 +261,8 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         workspace_id,
         person_ids=shown,
         family_ids={family.id for family in partner_families}
-        | {family.id for family in graph.child_families(person_id)},
+        | {family.id for family in graph.child_families(person_id)}
+        | {family_id for _step_parent, _parent, family_id in step_parents},
         participations=own,
         rows=rows,
         name_ids={name.id for name in own_names},
@@ -323,6 +330,16 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
             }
             for family in graph.child_families(person_id)
         ],
+        "step_parents": [
+            {
+                "person": snap.summary(step_parent),
+                "parent": snap.summary(parent_id),
+                "family_id": family_id,
+                "kind": rows.families[family_id].kind,
+                "ended": view.family_dates.ended(family_id),
+            }
+            for step_parent, parent_id, family_id in step_parents
+        ],
         "families": [
             {
                 "family_id": family.id,
@@ -342,6 +359,10 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                         "citations": view.citations.link(family.id, link.child_id),
                     }
                     for link in family.children
+                ],
+                "stepchildren": [
+                    {"person": snap.summary(child_id), "family_id": child_family}
+                    for child_id, child_family in stepchildren[family.id]
                 ],
                 "citations": view.citations.family(family.id),
             }

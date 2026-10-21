@@ -1383,9 +1383,11 @@ export interface components {
         };
         /**
          * ChildRelation
+         * @description How a child belongs to its own parent. A step-parent is not a link: it is a
+         *     parent's partner who is not the child's parent, worked out from the families.
          * @enum {string}
          */
-        ChildRelation: "birth" | "adopted" | "step" | "foster" | "unknown";
+        ChildRelation: "birth" | "adopted" | "foster" | "unknown";
         /** ChildRemovedOut */
         ChildRemovedOut: {
             /**
@@ -1993,7 +1995,7 @@ export interface components {
          * @description Only the fields sent change; a partner set to null leaves the family.
          */
         FamilyPatch: {
-            /** @description With exactly one partner set: every child's relation to that partner, changed and checked in the same command */
+            /** @description With exactly one partner set: every child's relation to that partner, changed and checked in the same command (the children are theirs too: a partner who is not their parent is a separate couple, `relation: partner` on the other partner) */
             children_relation?: components["schemas"]["ChildRelation"] | null;
             kind?: components["schemas"]["FamilyKind"] | null;
             /** Note */
@@ -2252,6 +2254,8 @@ export interface components {
         /**
          * KinshipOut
          * @description How one person is related to another, named from the closest relationship.
+         *     Step relatives come from partnerships (a parent's partner who is no parent, a
+         *     partner's child who is not one's own), never from a stored link.
          */
         KinshipOut: {
             /**
@@ -2261,7 +2265,7 @@ export interface components {
             blood: boolean;
             /**
              * Coefficient
-             * @description The coefficient of relationship as an exact reduced fraction ('1/2', '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step and adoptive-only relatives) and when it cannot be worked out because one of the two is on or below a loop of parent records
+             * @description The coefficient of relationship as an exact reduced fraction ('1/2', '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step relatives through a partnership and adoptive-only relatives) and when it cannot be worked out because one of the two is on or below a loop of parent records
              */
             coefficient: string | null;
             /**
@@ -2984,6 +2988,11 @@ export interface components {
             kind: components["schemas"]["FamilyKind"];
             marriage: components["schemas"]["FamilyDateOut"] | null;
             partner: components["schemas"]["PersonSummaryOut"] | null;
+            /**
+             * Stepchildren
+             * @description The partner's children from their other families who are not this person's children (worked out, not stored)
+             */
+            stepchildren: components["schemas"]["StepChildOut"][];
         };
         /** PersonCreate */
         PersonCreate: {
@@ -3898,15 +3907,15 @@ export interface components {
          * @description Add a relative in one call: a new ``person`` or an existing
          *     ``person_id`` (exactly one). parent → the person's birth family (made
          *     with the person as its child if there is none; 409 when it has two); an
-         *     adoptive, step or foster parent (``child_relation``) → a family of that
+         *     adoptive or foster parent (``child_relation``) → a family of that
          *     kind with a free slot, else a new one; partner → a new family
-         *     with both; child → ``family_id`` (the person must be its partner), else
+         *     with both (a step-parent is a partner of the parent: add them there); child → ``family_id`` (the person must be its partner), else
          *     the person's only family, else a new single-parent family; sibling → the
          *     person's birth family (a parentless one is made if there is none).
          */
         RelativeIn: {
             /**
-             * @description The child's relation to the parent(s) the link creates
+             * @description The child's relation to the parent(s) the link creates; never step (a step-parent is a partner of the child's parent, not a link)
              * @default birth
              */
             child_relation?: components["schemas"]["ChildRelation"];
@@ -3938,6 +3947,11 @@ export interface components {
             parents: components["schemas"]["ParentFamilyOut"][];
             /** Siblings */
             siblings: components["schemas"]["SiblingOut"][];
+            /**
+             * Step Parents
+             * @description Partners of the person's parents who are not their parents, from the families (a step-parent is never a stored link)
+             */
+            step_parents: components["schemas"]["StepParentOut"][];
         };
         /** RepositoryDeletedOut */
         RepositoryDeletedOut: {
@@ -4359,6 +4373,36 @@ export interface components {
              */
             updated_at: string;
         };
+        /** StepChildOut */
+        StepChildOut: {
+            /**
+             * Family Id
+             * Format: uuid
+             * @description The partner's family the child belongs to (a family without this person)
+             */
+            family_id: string;
+            person: components["schemas"]["PersonSummaryOut"];
+        };
+        /** StepParentOut */
+        StepParentOut: {
+            /**
+             * Ended
+             * @description A divorce, annulment or separation is recorded for it
+             */
+            ended: boolean;
+            /**
+             * Family Id
+             * Format: uuid
+             * @description The family of the parent and the step-parent
+             */
+            family_id: string;
+            /** @description That family's kind: a wife or husband when married */
+            kind: components["schemas"]["FamilyKind"];
+            /** @description The person's parent they are a partner of */
+            parent: components["schemas"]["PersonSummaryOut"];
+            /** @description The step-parent */
+            person: components["schemas"]["PersonSummaryOut"];
+        };
         /** TagCountOut */
         TagCountOut: {
             /** Count */
@@ -4430,7 +4474,9 @@ export interface components {
             person_id: string;
             /** Position */
             position: number;
+            /** @description The child's relation to partner1 */
             relation1: components["schemas"]["ChildRelation"];
+            /** @description The child's relation to partner2 */
             relation2: components["schemas"]["ChildRelation"];
         };
         /** TreeFamilyOut */
@@ -4555,7 +4601,7 @@ export interface components {
             people: string[];
             /**
              * Turn Partners
-             * @description Where the chain turns from a parent down to another child (a `parent` link followed by a `child` link), the other parents those two children share by their line links (birth, unknown, adopted, foster; never step): the second partner of a couple above full siblings, nobody above half siblings. In chain order, no duplicates, never a person already in `people`
+             * @description Where the chain turns from a parent down to another child (a `parent` link followed by a `child` link), the other parents those two children share by their child links (birth, unknown, adopted, foster): the second partner of a couple above full siblings, nobody above half siblings. In chain order, no duplicates, never a person already in `people`
              */
             turn_partners: string[];
         };

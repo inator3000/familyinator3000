@@ -6,10 +6,10 @@ Names read "X is H's {name}", in English and lower case, from the closest
 relationship:
 
 1. blood and legal relatives through the nearest common ancestor in the parent
-   graph (``birth`` / ``unknown`` links are blood, ``adopted`` / ``foster`` legal;
-   ``step`` links never make a line);
+   graph (``birth`` / ``unknown`` links are blood, ``adopted`` / ``foster`` legal);
 2. partners;
-3. step relatives, one hop;
+3. step relatives, one hop, from the partnerships: a parent's partner who is no
+   parent, a partner's child who is not one's own, and their children;
 4. in-laws, exactly one partner hop at either end;
 5. anyone else connected: "relative by marriage".
 
@@ -30,7 +30,7 @@ from uuid import UUID
 
 from app.domain.graph import FamilyGraph
 
-# Child links that make a line of descent; the legal ones carry a mark.
+# Child links make a line of descent; the legal ones carry a mark.
 LINE_RELATIONS = ("birth", "unknown", "adopted", "foster")
 BIRTH_RELATIONS = ("birth", "unknown")
 ADOPTED, FOSTER = 1, 2
@@ -562,16 +562,9 @@ class KinshipEngine:
 
         origin = (start, None, None)
         parent_ids = graph.parent_ids(start)
-        # Step-parents: through a step link, or a parent's partner who is no parent.
+        # Step-parents: a parent's partner who is no parent.
         step_parents: list[tuple[UUID, list]] = []
         for parent in graph.parents(start):
-            if parent.relation == "step":
-                step_parents.append(
-                    (parent.person_id, [origin, (parent.person_id, parent.family_id, "parent")])
-                )
-        for parent in graph.parents(start):
-            if parent.relation == "step":
-                continue
             for partner_id, family_id in self._partners(parent.person_id):
                 if partner_id in parent_ids or partner_id == start:
                     continue
@@ -588,17 +581,10 @@ class KinshipEngine:
         for person_id, chain in step_parents:
             offer(person_id, "step_parent", chain)
 
-        # Stepchildren: through a step link, or a partner's child who is not the start's.
+        # Stepchildren: a partner's child who is not the start's.
         own_children = set(graph.children_ids(start))
-        for family in graph.partner_families(start):
-            slot = family.slot_of(start) or 1
-            for link in family.children:
-                if link.relation_to(slot) == "step":
-                    offer(
-                        link.child_id, "step_child", [origin, (link.child_id, family.id, "child")]
-                    )
         for partner_id, family_id in self._partners(start):
-            for child_id, child_family, _relation in self._non_step_children(partner_id):
+            for child_id, child_family, _relation in self.line_children(partner_id):
                 if child_id in own_children:
                     continue
                 offer(
@@ -608,29 +594,12 @@ class KinshipEngine:
                 )
 
         # Stepsiblings: a step-parent's child who shares no parent with the start.
-        own_parents = self._own_parents(start)
+        own_parents = graph.parent_ids(start)
         for step_parent, chain in step_parents:
-            for child_id, child_family, _relation in self._non_step_children(step_parent):
-                if child_id == start or self._own_parents(child_id) & own_parents:
+            for child_id, child_family, _relation in self.line_children(step_parent):
+                if child_id == start or graph.parent_ids(child_id) & own_parents:
                     continue
                 offer(child_id, "step_sibling", [*chain, (child_id, child_family, "child")])
-        return found
-
-    def _own_parents(self, person_id: UUID) -> set[UUID]:
-        return {
-            parent.person_id
-            for parent in self.graph.parents(person_id)
-            if parent.relation != "step"
-        }
-
-    def _non_step_children(self, person_id: UUID) -> list[tuple[UUID, UUID, str]]:
-        found = []
-        for family in self.graph.partner_families(person_id):
-            slot = family.slot_of(person_id) or 1
-            for link in sorted(family.children, key=lambda link: link.position):
-                relation = link.relation_to(slot)
-                if relation != "step":
-                    found.append((link.child_id, family.id, relation))
         return found
 
     def _connected(

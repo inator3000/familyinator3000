@@ -102,7 +102,6 @@ PEDIGREE_WORDS = {
     "birth": "Birth",
     "adopted": "Adopted",
     "foster": "Foster",
-    "step": "Step",
     "unknown": "Unknown",
 }
 NAME_TYPE_V7 = {"married": "MARRIED", "also_known_as": "AKA"}
@@ -963,6 +962,8 @@ class Exporter:
             for pointer, children in chil_ext.items():
                 if import_id and self.xrefs.imported.get((import_id, pointer)) == chil.value:
                     for child in children:
+                        if not _relation_line_holds(child, row):
+                            continue
                         chil.children.append(self.raw(child, "PHRASED", import_id, chil.children))
         events = self._ordered(self.family_claims.get(family.id, []))
         for event in events:
@@ -1198,6 +1199,21 @@ class Exporter:
     def text_lines(self) -> Iterator[str]:
         for record in self.records():
             yield from lines([record], v7=self.v7)
+
+
+def _relation_line_holds(item: dict, link: FamilyChild) -> bool:
+    """Whether a kept line under FAM.CHIL may be written back: a ``_FREL`` / ``_MREL``
+    only while it still says the child's relation to that partner. ``Step`` never does
+    (a step-parent is a partnership, not a link), nor a relation the import or a
+    migration changed since."""
+
+    tag = item.get("t")
+    if tag not in ("_FREL", "_MREL"):
+        return True
+    relation = mapping.PEDIGREE.get(str(item.get("v") or "").strip().upper())
+    if relation is None:
+        return True  # a word the archive never read: kept as written
+    return relation == (link.relation1 if tag == "_FREL" else link.relation2)
 
 
 def _date_551(value: dates.GenealogicalDate) -> tuple[str, str | None]:

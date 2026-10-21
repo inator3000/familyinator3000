@@ -75,7 +75,9 @@ class CityOut(StrictResponseModel):
 
 
 class KinshipOut(StrictResponseModel):
-    """How one person is related to another, named from the closest relationship."""
+    """How one person is related to another, named from the closest relationship.
+    Step relatives come from partnerships (a parent's partner who is no parent, a
+    partner's child who is not one's own), never from a stored link."""
 
     name: str = Field(
         description="English, lower case, read as '<person> is <other>'s {name}': father,"
@@ -85,7 +87,7 @@ class KinshipOut(StrictResponseModel):
     coefficient: str | None = Field(
         description="The coefficient of relationship as an exact reduced fraction ('1/2',"
         " '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step"
-        " and adoptive-only relatives) and when it cannot be worked out because one of the"
+        " relatives through a partnership and adoptive-only relatives) and when it cannot be worked out because one of the"
         " two is on or below a loop of parent records"
     )
     blood: bool = Field(description="Whether the coefficient is above 0 (false when it is null)")
@@ -104,8 +106,8 @@ class TreePersonOut(PersonSummaryOut):
 
 class TreeChildOut(StrictResponseModel):
     person_id: UUID
-    relation1: ChildRelation
-    relation2: ChildRelation
+    relation1: ChildRelation = Field(description="The child's relation to partner1")
+    relation2: ChildRelation = Field(description="The child's relation to partner2")
     position: int
 
 
@@ -229,7 +231,7 @@ class TreePathOut(StrictResponseModel):
     turn_partners: list[UUID] = Field(
         description="Where the chain turns from a parent down to another child (a `parent`"
         " link followed by a `child` link), the other parents those two children share by"
-        " their line links (birth, unknown, adopted, foster; never step): the second partner"
+        " their child links (birth, unknown, adopted, foster): the second partner"
         " of a couple above full siblings, nobody above half siblings. In chain order, no"
         " duplicates, never a person already in `people`"
     )

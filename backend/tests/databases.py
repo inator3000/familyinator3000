@@ -73,6 +73,28 @@ async def database_bundle(database_url: str) -> AsyncIterator[AsyncSessionBundle
 
 
 @asynccontextmanager
+async def database_bundle_on(database_url: str) -> AsyncIterator[AsyncSessionBundle]:
+    """The app's routes on the schema already at ``database_url`` (a migration
+    test's database), for the length of the block; the rows stay."""
+
+    from app.main import app
+    from app.transport.dependencies import get_db
+
+    bundle = create_async_session_bundle(database_url)
+
+    async def _db():
+        async with bundle.session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_db] = _db
+    try:
+        yield bundle
+    finally:
+        app.dependency_overrides.pop(get_db, None)
+        await bundle.dispose()
+
+
+@asynccontextmanager
 async def empty_schema(engine: AsyncEngine) -> AsyncIterator[None]:
     """Familyinator's tables, empty, on ``engine`` for the length of the block."""
 
