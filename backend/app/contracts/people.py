@@ -97,6 +97,7 @@ LIVING_RULE = (
 
 
 class PersonSort(StrEnum):
+    KIN = "kin"
     NAME = "name"
     BIRTH = "birth"
     UPDATED = "updated"

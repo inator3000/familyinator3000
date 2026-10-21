@@ -5293,6 +5293,7 @@
       },
       "PersonSort": {
         "enum": [
+          "kin",
           "name",
           "birth",
           "updated"
@@ -33144,14 +33145,14 @@
             }
           },
           {
-            "description": "name: surname, then given name; birth: oldest first; updated: newest first",
+            "description": "kin: the caller's Home person first, then everyone by the steps between them in the family graph (a step: parents, siblings, partners, children), unconnected people last, ties by name; without a Home person the same as name. name: surname, then given name; birth: oldest first; updated: newest first",
             "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "$ref": "#/components/schemas/PersonSort",
               "default": "name",
-              "description": "name: surname, then given name; birth: oldest first; updated: newest first"
+              "description": "kin: the caller's Home person first, then everyone by the steps between them in the family graph (a step: parents, siblings, partners, children), unconnected people last, ties by name; without a Home person the same as name. name: surname, then given name; birth: oldest first; updated: newest first"
             }
           },
           {

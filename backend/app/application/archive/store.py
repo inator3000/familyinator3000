@@ -21,6 +21,7 @@ from db.models import (
     EventParticipant,
     Family,
     FamilyChild,
+    HomePerson,
     Person,
     PersonName,
     Workspace,
@@ -177,6 +178,18 @@ async def load_graph(db: AsyncSession, workspace_id: UUID) -> GraphRows:
         for order, family in enumerate(families)
     )
     return GraphRows(graph, {family.id: family for family in families}, links)
+
+
+async def home_person_id(db: AsyncSession, workspace_id: UUID, user_id: UUID) -> UUID | None:
+    """The member's Home person in this archive, if they chose one."""
+
+    return (
+        await db.execute(
+            select(HomePerson.person_id).where(
+                HomePerson.workspace_id == workspace_id, HomePerson.user_id == user_id
+            )
+        )
+    ).scalar_one_or_none()
 
 
 # -- names ---------------------------------------------------------------------

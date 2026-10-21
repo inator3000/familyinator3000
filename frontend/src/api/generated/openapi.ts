@@ -3011,7 +3011,7 @@ export interface components {
          * PersonSort
          * @enum {string}
          */
-        PersonSort: "name" | "birth" | "updated";
+        PersonSort: "kin" | "name" | "birth" | "updated";
         /**
          * PersonSourceOut
          * @description A source cited for this person, with what it supports.
@@ -12822,7 +12822,7 @@ export interface operations {
                 missing_parents?: boolean | null;
                 /** @description Only people with a fact without a source (an own or family event, or a name, without a citation) */
                 unsourced?: boolean | null;
-                /** @description name: surname, then given name; birth: oldest first; updated: newest first */
+                /** @description kin: the caller's Home person first, then everyone by the steps between them in the family graph (a step: parents, siblings, partners, children), unconnected people last, ties by name; without a Home person the same as name. name: surname, then given name; birth: oldest first; updated: newest first */
                 sort?: components["schemas"]["PersonSort"];
                 limit?: number;
                 cursor?: string | null;

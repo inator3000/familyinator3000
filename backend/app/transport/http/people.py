@@ -64,7 +64,12 @@ async def list_people(
     ),
     sort: PersonSort = Query(
         default=PersonSort.NAME,
-        description="name: surname, then given name; birth: oldest first; updated: newest first",
+        description=(
+            "kin: the caller's Home person first, then everyone by the steps between them in "
+            "the family graph (a step: parents, siblings, partners, children), unconnected "
+            "people last, ties by name; without a Home person the same as name. name: "
+            "surname, then given name; birth: oldest first; updated: newest first"
+        ),
     ),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None, max_length=2048),

@@ -33,14 +33,7 @@ COVERAGE_GENERATIONS = 5
 
 
 async def _home_person_id(db: AsyncSession, workspace: OperationContext) -> UUID | None:
-    return (
-        await db.execute(
-            select(HomePerson.person_id).where(
-                HomePerson.workspace_id == workspace.workspace_id,
-                HomePerson.user_id == workspace.actor_id,
-            )
-        )
-    ).scalar_one_or_none()
+    return await store.home_person_id(db, workspace.workspace_id, workspace.actor_id)
 
 
 async def default_focus(db: AsyncSession, workspace: OperationContext) -> UUID | None:

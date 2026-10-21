@@ -311,6 +311,32 @@ class FamilyGraph:
                             found[other] = Sibling(other, "step", family.id, (partner_id,))
         return list(found.values())
 
+    def kin_distances(self, person_id: UUID) -> dict[UUID, int]:
+        """Steps from ``person_id`` to everyone connected, the person at 0.
+
+        One step is everyone sharing a family with a person (parents, partners,
+        children, the family's other children) and every sibling ``siblings``
+        names, so half- and step-siblings from a parent's other families are one
+        step too. Grandparents, aunts and uncles, nephews and nieces, grandchildren
+        and in-laws come at two, cousins at three. People not reached are left out.
+        """
+
+        distances = {person_id: 0}
+        queue = deque([person_id])
+        while queue:
+            current = queue.popleft()
+            step = distances[current] + 1
+            near: list[UUID] = []
+            for family in (*self.child_families(current), *self.partner_families(current)):
+                near.extend(family.partners)
+                near.extend(link.child_id for link in family.children)
+            near.extend(sibling.person_id for sibling in self.siblings(current))
+            for other in near:
+                if other not in distances:
+                    distances[other] = step
+                    queue.append(other)
+        return distances
+
     # -- whole graph -----------------------------------------------------------
 
     def generations(self) -> int:

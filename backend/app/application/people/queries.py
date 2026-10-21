@@ -7,12 +7,15 @@ from inator_backend_kit.context import OperationContext
 from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.archive import views
+from app.application.archive import store, views
 from app.application.archive.summaries import Snapshot, snapshot
 from app.contracts.people import PersonOut, PersonPageOut, PersonSort, Sex
 from app.domain import names as name_rules
 
 PERSON_CURSORS = {
+    PersonSort.KIN: CursorCodec(
+        namespace="familyinator.people", sort="kin", key_types=(int, str, str, UUID)
+    ),
     PersonSort.NAME: CursorCodec(
         namespace="familyinator.people", sort="name", key_types=(str, str, UUID)
     ),
@@ -25,6 +28,8 @@ PERSON_CURSORS = {
 }
 # People without a birth date sort after everyone with one.
 _NO_BIRTH = 2**62
+# People with no connection to the Home person sort after everyone connected.
+_UNCONNECTED = 2**31
 
 
 async def get_person(person_id: UUID, workspace: OperationContext, db: AsyncSession) -> PersonOut:
@@ -49,12 +54,22 @@ def has_unsourced(summary: dict) -> bool:
     return bool(summary["unsourced_events"] or summary["unsourced_names"])
 
 
-def _sort_key(snap: Snapshot, person_id: UUID, sort: PersonSort) -> tuple:
+def _name_key(summary: dict, person_id: UUID) -> tuple:
+    surname = name_rules.sort_key(summary["surname"])
+    # Unknown surnames after the known ones.
+    return (f"0{surname}" if surname else "1", name_rules.sort_key(summary["given"]), person_id)
+
+
+def _sort_key(
+    snap: Snapshot, person_id: UUID, sort: PersonSort, kin: dict[UUID, int] | None
+) -> tuple:
     summary = snap.summary(person_id)
+    if sort is PersonSort.KIN:
+        # Without a Home person everyone is at 0: the name order.
+        distance = 0 if kin is None else kin.get(person_id, _UNCONNECTED)
+        return (distance, *_name_key(summary, person_id))
     if sort is PersonSort.NAME:
-        surname = name_rules.sort_key(summary["surname"])
-        # Unknown surnames after the known ones.
-        return (f"0{surname}" if surname else "1", name_rules.sort_key(summary["given"]), person_id)
+        return _name_key(summary, person_id)
     if sort is PersonSort.BIRTH:
         birth = snap.birth_date(person_id)
         key = birth.sort_key if birth is not None and birth.sort_key is not None else _NO_BIRTH
@@ -91,6 +106,11 @@ async def list_people(
     }
     after = codec.decode(cursor, query=query) if cursor else None
     snap = await snapshot(db, workspace.workspace_id)
+    kin = None
+    if sort is PersonSort.KIN:
+        home = await store.home_person_id(db, workspace.workspace_id, workspace.actor_id)
+        if home is not None:
+            kin = snap.graph.kin_distances(home)
     words = [name_rules.search_forms(word) for word in (q or "").split()]
     words = [forms for forms in words if forms]
     selected = []
@@ -108,7 +128,7 @@ async def list_people(
             continue
         if unsourced is not None and has_unsourced(summary) != unsourced:
             continue
-        selected.append((_sort_key(snap, person_id, sort), person_id))
+        selected.append((_sort_key(snap, person_id, sort, kin), person_id))
     descending = sort is PersonSort.UPDATED
     selected.sort(key=lambda item: _comparable(item[0]), reverse=descending)
     total = len(selected)
