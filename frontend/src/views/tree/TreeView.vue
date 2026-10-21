@@ -51,6 +51,9 @@ function openExport() {
   viewOpen.value = false
   exporting.value = true
 }
+/** The View fields are taller than a laptop screen: the popover scrolls inside the window,
+ * so its last controls ("Export image") stay reachable. */
+const viewPopoverHeight = { maxHeight: 'calc(100dvh - 76px)' }
 const viewPopoverTheme = { borderRadius: '14px', padding: '14px 16px' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -369,6 +372,8 @@ const focusLabel = computed(() =>
           placement="bottom-start"
           :width="340"
           :theme-overrides="viewPopoverTheme"
+          scrollable
+          :style="viewPopoverHeight"
         >
           <template #trigger>
             <button

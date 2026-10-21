@@ -206,12 +206,67 @@ function fitText(text: string, font: string, width: number, measure: Measure): s
   return low ? `${chars.slice(0, low).join('').trimEnd()}…` : ''
 }
 
-/** "family-tree-оксана-коваленко-2026-10-21.svg": letters of any script kept, the rest dashes. */
+/** Ukrainian (and Russian) letters in Latin, by the national transliteration (2010): the
+ * second form of є, ї, й, ю, я starts a word. */
+const LATIN: Record<string, string | [string, string]> = {
+  а: 'a',
+  б: 'b',
+  в: 'v',
+  г: 'h',
+  ґ: 'g',
+  д: 'd',
+  е: 'e',
+  є: ['ie', 'ye'],
+  ж: 'zh',
+  з: 'z',
+  и: 'y',
+  і: 'i',
+  ї: ['i', 'yi'],
+  й: ['i', 'y'],
+  к: 'k',
+  л: 'l',
+  м: 'm',
+  н: 'n',
+  о: 'o',
+  п: 'p',
+  р: 'r',
+  с: 's',
+  т: 't',
+  у: 'u',
+  ф: 'f',
+  х: 'kh',
+  ц: 'ts',
+  ч: 'ch',
+  ш: 'sh',
+  щ: 'shch',
+  ь: '',
+  ю: ['iu', 'yu'],
+  я: ['ia', 'ya'],
+  ы: 'y',
+  э: 'e',
+  ё: 'e',
+  ъ: '',
+  '’': '',
+  "'": '',
+  ʼ: '',
+}
+function latin(text: string): string {
+  let out = ''
+  let start = true
+  for (const char of text) {
+    const latin = LATIN[char]
+    out += latin === undefined ? char : typeof latin === 'string' ? latin : latin[start ? 1 : 0]
+    start = !/\p{L}/u.test(char)
+  }
+  // Other accented letters lose their marks ("Nováková" → "novakova").
+  return out.normalize('NFKD').replace(/\p{M}/gu, '')
+}
+
+/** "family-tree-oksana-kovalenko-2026-10-21.svg": the focus's name in Latin letters, since
+ * browsers and messengers do not all keep other scripts in a file name. */
 export function exportFileName(focusName: string, today: string, ext: 'svg' | 'png'): string {
-  const slug = focusName
-    .toLowerCase()
-    .normalize('NFC')
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
+  const slug = latin(focusName.toLowerCase())
+    .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 60)
     .replace(/-+$/, '')
@@ -256,8 +311,8 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
     const fitted = fitText(content, fontOf(line.size, line.weight), width, measure)
     if (!fitted) return ''
     const lineTop = top + line.top
-    const box = line.height - line.top
-    const baseline = lineTop + (box - (ASCENT + DESCENT) * line.size) / 2 + ASCENT * line.size
+    const room = line.height - line.top
+    const baseline = lineTop + (room - (ASCENT + DESCENT) * line.size) / 2 + ASCENT * line.size
     return (
       `<text x="${n(x)}" y="${n(baseline)}" font-size="${line.size}"` +
       (line.weight !== 400 ? ` font-weight="${line.weight}"` : '') +

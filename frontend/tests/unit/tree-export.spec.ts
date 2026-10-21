@@ -150,8 +150,12 @@ describe('tree export: the file', () => {
     expect(exportFileName('Taras Lysenko', TODAY, 'svg')).toBe(
       'family-tree-taras-lysenko-2026-10-21.svg',
     )
+    // Browsers drop a file name in another script (Chromium saves it as "download").
     expect(exportFileName('Оксана (Мельник) Коваленко', TODAY, 'png')).toBe(
-      'family-tree-оксана-мельник-коваленко-2026-10-21.png',
+      'family-tree-oksana-melnyk-kovalenko-2026-10-21.png',
+    )
+    expect(exportFileName('Юрій Їжакевич-Щербань', TODAY, 'svg')).toBe(
+      'family-tree-yurii-yizhakevych-shcherban-2026-10-21.svg',
     )
     expect(exportFileName('', TODAY, 'png')).toBe('family-tree-2026-10-21.png')
   })
