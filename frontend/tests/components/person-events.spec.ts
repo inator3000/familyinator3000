@@ -1,11 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
+  globalThis.URL.createObjectURL = () => 'blob:picture'
+  globalThis.URL.revokeObjectURL = () => {}
   return { fetcher }
 })
 
@@ -19,6 +22,26 @@ const BIRTH_1921 = '01a1556d-0000-7000-8000-0000000000b1'
 const BIRTH_1923 = '01a1556d-0000-7000-8000-0000000000b2'
 const MARRIAGE_A = '01a1556d-0000-7000-8000-0000000000c1'
 const MARRIAGE_B = '01a1556d-0000-7000-8000-0000000000c2'
+const WEDDING = '01a1556d-0000-7000-8000-00000000aa01'
+const RING = '01a1556d-0000-7000-8000-00000000aa02'
+const LICENCE = '01a1556d-0000-7000-8000-00000000aa03'
+
+const picture = (id: string, title: string) => ({
+  id,
+  kind: 'photo',
+  title,
+  date: null,
+  place: null,
+  content_type: 'image/jpeg',
+  width: 2400,
+  height: 1600,
+  thumbnail_url: `/api/media/${id}/thumbnail`,
+  preview_url: `/api/media/${id}/preview`,
+  file_url: `/api/media/${id}/file`,
+  link_id: `link-${id}`,
+  position: 0,
+  region: null,
+})
 
 const event = (
   id: string,
@@ -26,6 +49,7 @@ const event = (
   year: number,
   preferred: boolean,
   family: { id: string; partner_id: string; partner_name: string } | null = null,
+  media: unknown[] = [],
 ) => ({
   id,
   type,
@@ -55,6 +79,7 @@ const event = (
   // Every record here is one of two competing ones.
   proof: 'conflicting',
   citations: [],
+  media,
 })
 
 const hanna = { id: FAMILY, partner_id: 'h', partner_name: 'Hanna Shevchuk' }
@@ -63,9 +88,13 @@ const person = {
   display_name: 'Mykola Kovalenko',
   conflicts: ['birth'],
   events: [
-    event(BIRTH_1921, 'birth', 1921, true),
+    event(BIRTH_1921, 'birth', 1921, true, null, [picture(RING, 'Birth record')]),
     event(BIRTH_1923, 'birth', 1923, false),
-    event(MARRIAGE_A, 'marriage', 1947, true, hanna),
+    event(MARRIAGE_A, 'marriage', 1947, true, hanna, [
+      picture(WEDDING, 'Wedding, Lubny, 1947'),
+      picture(RING, 'The rings'),
+      picture(LICENCE, 'Marriage record'),
+    ]),
     event(MARRIAGE_B, 'marriage', 1948, false, hanna),
   ],
   relatives: { parents: [], siblings: [], families: [] },
@@ -97,7 +126,15 @@ describe('Person timeline', () => {
     mocks.fetcher.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)))
     setActivePinia(createPinia())
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
-    wrapper = mount(PersonEvents, { attachTo: document.body, props: { person, refresh } })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:any(.*)*', component: { template: '<p />' } }],
+    })
+    wrapper = mount(PersonEvents, {
+      attachTo: document.body,
+      props: { person, refresh },
+      global: { plugins: [router] },
+    })
   })
 
   afterEach(() => {
@@ -137,5 +174,65 @@ describe('Person timeline', () => {
     const [request] = sent()
     expect(new URL(request!.url).pathname).toBe(`/api/events/${MARRIAGE_B}/preferred`)
     expect(await request!.json()).toEqual({ family_id: FAMILY })
+  })
+
+  const rows = () => [...document.body.querySelectorAll<HTMLElement>('.timeline__item')]
+  const row = (title: string) =>
+    rows().find((item) => item.querySelector('.timeline__type')?.textContent?.trim() === title)!
+
+  it("links each event's title to its page", () => {
+    const titles = rows().map((item) => item.querySelector('a.timeline__type'))
+    expect(titles.map((link) => link?.getAttribute('href'))).toEqual([
+      `/events/${BIRTH_1921}`,
+      `/events/${MARRIAGE_A}`,
+    ])
+  })
+
+  it('shows one thumbnail for an event with photos, counting the rest', () => {
+    const marriage = row('Marriage')
+    expect(marriage.querySelectorAll('.timeline__thumb button')).toHaveLength(1)
+    expect(marriage.querySelector('.timeline__thumb')?.textContent?.trim()).toBe('+2')
+    const birth = row('Birth')
+    expect(birth.querySelectorAll('.timeline__thumb button')).toHaveLength(1)
+    expect(birth.querySelector('.timeline__thumb')?.textContent?.trim()).toBe('')
+  })
+
+  it('shows no thumbnail for an event without photos', async () => {
+    await wrapper!.setProps({
+      person: { ...person, events: [event(BIRTH_1923, 'birth', 1923, true)] } as Person,
+    })
+    expect(rows()).toHaveLength(1)
+    expect(document.body.querySelector('.timeline__thumb')).toBeNull()
+  })
+
+  it("opens the viewer on the event's first photo and steps through its photos", async () => {
+    const opened: string[] = []
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const at = new URL(String(input), 'https://family.example.test').pathname
+      const found = /^\/api\/media\/([^/]+)$/.exec(at)
+      if (!found) return new Response(new Blob(['x']))
+      opened.push(found[1]!)
+      const item = person.events[2]!.media.find((media) => media.id === found[1])!
+      return Response.json({
+        ...item,
+        links: [],
+        created_at: '2026-10-19T00:00:00Z',
+        description: null,
+        file_name: 'x.jpg',
+        size_bytes: 1,
+        uploaded_by: null,
+        portraits: [],
+        updated_at: '2026-10-19T00:00:00Z',
+      })
+    })
+    row('Marriage').querySelector<HTMLButtonElement>('.timeline__thumb button')!.click()
+    await flushPromises()
+
+    expect(opened).toEqual([WEDDING])
+    expect(document.body.textContent).toContain('Wedding, Lubny, 1947')
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    await flushPromises()
+    expect(opened).toEqual([WEDDING, RING])
+    expect(document.body.textContent).toContain('The rings')
   })
 })

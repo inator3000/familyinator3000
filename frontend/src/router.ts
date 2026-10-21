@@ -51,6 +51,11 @@ export const router = createRouter({
       meta: { title: 'Place', requiresAuth: true },
     },
     {
+      path: '/events/:id([0-9a-fA-F-]{36})',
+      component: () => import('./views/events/EventView.vue'),
+      meta: { title: 'Event', requiresAuth: true },
+    },
+    {
       path: '/photos',
       component: () => import('./views/photos/PhotosView.vue'),
       meta: { title: 'Photos', requiresAuth: true },

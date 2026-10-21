@@ -79,3 +79,8 @@ export function competingClaims(
   }
   return found
 }
+
+/** An event's own page. */
+export function eventPath(id: string): string {
+  return `/events/${id}`
+}

@@ -13,12 +13,14 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
-import { competingClaims } from '../lib/events'
+import { competingClaims, eventPath } from '../lib/events'
 import { count } from '../lib/people'
 import { placeShort } from '../lib/places'
 import { citedSources, claimComparison, isOwnFact } from '../lib/proof'
 import { PROOF_LABELS } from '../lib/sources'
 import EventDrawer, { type EventRequest } from './EventDrawer.vue'
+import MediaTile from './MediaTile.vue'
+import MediaViewer from './MediaViewer.vue'
 import PlaceLines from './PlaceLines.vue'
 import ProofChip from './ProofChip.vue'
 import ProofMark from './ProofMark.vue'
@@ -112,6 +114,21 @@ const { pending: switching, run: makePreferred } = useAsyncAction(async (claim: 
 function changed() {
   void props.refresh()
 }
+
+// The row's thumbnail opens the viewer on the event's own photos and scans.
+const viewing = ref<string[]>([])
+const viewerAt = ref<number | null>(null)
+function viewMedia(event: PersonEvent) {
+  viewing.value = event.media.map((item) => item.id)
+  viewerAt.value = 0
+}
+function thumbLabel(event: PersonEvent): string {
+  const [first] = event.media
+  const of = `${event.label.toLowerCase()}${event.date ? `, ${event.date.display}` : ''}`
+  return event.media.length > 1
+    ? `${first!.title}, 1 of ${event.media.length} of the ${of}`
+    : `${first!.title} of the ${of}`
+}
 </script>
 
 <template>
@@ -142,96 +159,115 @@ function changed() {
           <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
         </div>
         <div class="timeline__body">
-          <div class="timeline__head">
-            <span class="timeline__title">
-              <span class="timeline__type">{{ item.event.label }}</span>
-              <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
-                othersText(item)
-              }}</span>
-            </span>
-            <span class="timeline__actions">
-              <SourceBadge
-                v-for="source in citedSources(item.event.citations)"
-                :key="source.id"
-                :source="source"
-              />
-              <n-tooltip trigger="hover">
-                <template #trigger>
-                  <SoftButton
-                    class="timeline__edit"
-                    size="tiny"
-                    variant="quiet"
-                    icon-only
-                    :aria-label="`Edit ${item.event.label.toLowerCase()}`"
-                    @click="openEvent({ eventId: item.event.id })"
-                  >
-                    <template #icon><n-icon :component="CreateOutline" /></template>
-                  </SoftButton>
-                </template>
-                Edit {{ item.event.label.toLowerCase() }}
-              </n-tooltip>
-            </span>
-          </div>
-          <div v-if="item.event.place || item.event.place_text" class="timeline__place">
-            <n-icon class="timeline__pin" :component="LocationOutline" size="12" />
-            <PlaceLines :place="item.event.place" :text="item.event.place_text" />
-          </div>
-          <div v-if="item.event.description" class="timeline__text">{{
-            item.event.description
-          }}</div>
-          <div v-if="unsourcedOwn(item.event)" class="timeline__note">
-            <ProofChip state="unconfirmed" />
-          </div>
-          <div v-if="item.claims.length" class="timeline__claims">
-            <div class="timeline__compare">
-              <ToneChip compact color="var(--fam-conflict)">
-                <template #leading><n-icon :component="AlertCircle" /></template>
-                Preferred of {{ item.claims.length + 1 }} records
-              </ToneChip>
-              <span class="timeline__versus">
-                <template
-                  v-for="(side, index) in claimComparison([item.event, ...item.claims])"
-                  :key="side.id"
-                >
-                  <span v-if="index" class="timeline__vs">vs</span>
-                  <span class="timeline__side">
-                    {{ side.text }}
-                    <SourceBadge v-for="source in side.sources" :key="source.id" :source="source" />
-                    <SourceBadge v-if="!side.sources.length" />
-                  </span>
-                </template>
+          <div class="timeline__main">
+            <div class="timeline__head">
+              <span class="timeline__title">
+                <router-link class="timeline__type fam-quiet-link" :to="eventPath(item.event.id)">{{
+                  item.event.label
+                }}</router-link>
+                <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
+                  othersText(item)
+                }}</span>
               </span>
-            </div>
-            <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
-              <span class="timeline__claim-text">
-                <span class="timeline__claim-label">Also recorded</span>
-                {{ claimText(claim) }}
-              </span>
-              <span class="timeline__claim-actions">
-                <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
-                  >Make preferred</SoftButton
-                >
+              <span class="timeline__actions">
+                <SourceBadge
+                  v-for="source in citedSources(item.event.citations)"
+                  :key="source.id"
+                  :source="source"
+                />
                 <n-tooltip trigger="hover">
                   <template #trigger>
                     <SoftButton
+                      class="timeline__edit"
                       size="tiny"
                       variant="quiet"
                       icon-only
-                      :disabled="switching"
-                      :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
-                      @click="openEvent({ eventId: claim.id })"
+                      :aria-label="`Edit ${item.event.label.toLowerCase()}`"
+                      @click="openEvent({ eventId: item.event.id })"
                     >
                       <template #icon><n-icon :component="CreateOutline" /></template>
                     </SoftButton>
                   </template>
-                  Edit the {{ claim.date?.display ?? 'undated' }} record
+                  Edit {{ item.event.label.toLowerCase() }}
                 </n-tooltip>
               </span>
             </div>
+            <div v-if="item.event.place || item.event.place_text" class="timeline__place">
+              <n-icon class="timeline__pin" :component="LocationOutline" size="12" />
+              <PlaceLines :place="item.event.place" :text="item.event.place_text" />
+            </div>
+            <div v-if="item.event.description" class="timeline__text">{{
+              item.event.description
+            }}</div>
+            <div v-if="unsourcedOwn(item.event)" class="timeline__note">
+              <ProofChip state="unconfirmed" />
+            </div>
+            <div v-if="item.claims.length" class="timeline__claims">
+              <div class="timeline__compare">
+                <ToneChip compact color="var(--fam-conflict)">
+                  <template #leading><n-icon :component="AlertCircle" /></template>
+                  Preferred of {{ item.claims.length + 1 }} records
+                </ToneChip>
+                <span class="timeline__versus">
+                  <template
+                    v-for="(side, index) in claimComparison([item.event, ...item.claims])"
+                    :key="side.id"
+                  >
+                    <span v-if="index" class="timeline__vs">vs</span>
+                    <span class="timeline__side">
+                      {{ side.text }}
+                      <SourceBadge
+                        v-for="source in side.sources"
+                        :key="source.id"
+                        :source="source"
+                      />
+                      <SourceBadge v-if="!side.sources.length" />
+                    </span>
+                  </template>
+                </span>
+              </div>
+              <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
+                <span class="timeline__claim-text">
+                  <span class="timeline__claim-label">Also recorded</span>
+                  {{ claimText(claim) }}
+                </span>
+                <span class="timeline__claim-actions">
+                  <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
+                    >Make preferred</SoftButton
+                  >
+                  <n-tooltip trigger="hover">
+                    <template #trigger>
+                      <SoftButton
+                        size="tiny"
+                        variant="quiet"
+                        icon-only
+                        :disabled="switching"
+                        :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
+                        @click="openEvent({ eventId: claim.id })"
+                      >
+                        <template #icon><n-icon :component="CreateOutline" /></template>
+                      </SoftButton>
+                    </template>
+                    Edit the {{ claim.date?.display ?? 'undated' }} record
+                  </n-tooltip>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div v-if="item.event.media.length" class="timeline__thumb">
+            <MediaTile
+              :item="item.event.media[0]!"
+              :label="thumbLabel(item.event)"
+              @open="viewMedia(item.event)"
+            />
+            <span v-if="item.event.media.length > 1" class="timeline__more" aria-hidden="true"
+              >+{{ item.event.media.length - 1 }}</span
+            >
           </div>
         </div>
       </li>
     </ol>
+    <MediaViewer v-model:index="viewerAt" :ids="viewing" @changed="changed" @deleted="changed" />
     <EventDrawer ref="drawer" :person="person" @saved="changed" @deleted="changed" />
   </PageCard>
 </template>
@@ -298,7 +334,40 @@ function changed() {
   box-shadow: 0 0 0 2px var(--inator-page-card-background, var(--color-surface-1));
 }
 .timeline__body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   min-width: 0;
+}
+.timeline__main {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* One small picture of the event's own photos at the row's end; "+2" counts the rest. */
+.timeline__thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+}
+.timeline__thumb :deep(.fam-tile) {
+  border-radius: 8px;
+}
+.timeline__more {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 18px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  background: var(--color-surface-0);
+  box-shadow: 0 0 0 1px var(--color-border);
+  color: var(--color-text-strong);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  pointer-events: none;
 }
 .timeline__head {
   display: flex;

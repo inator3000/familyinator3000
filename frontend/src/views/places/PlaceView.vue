@@ -42,6 +42,7 @@ import {
   placeTypeLabel,
   validText,
 } from '../../lib/places'
+import { eventPath } from '../../lib/events'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile } from '../../lib/viewport'
 
@@ -394,7 +395,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               <span class="place-event__date">{{ event.date?.display ?? 'no date' }}</span>
               <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
               <span class="place-event__body">
-                <span class="place-event__label">{{ event.label }}</span>
+                <router-link class="place-event__label fam-quiet-link" :to="eventPath(event.id)">{{
+                  event.label
+                }}</router-link>
                 <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
                   eventPlace(event)!.main
                 }}</span>

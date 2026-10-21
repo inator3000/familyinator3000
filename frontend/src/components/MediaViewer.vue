@@ -25,6 +25,7 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api } from '../api/client'
 import type { MediaLink, MediaRecord } from '../api/contracts'
+import { eventPath } from '../lib/events'
 import { deleteConsequences, images, KIND_LABELS } from '../lib/media'
 import { useIsMobile } from '../lib/viewport'
 import { useAuthStore } from '../stores/auth'
@@ -132,6 +133,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
 function chipTo(link: MediaLink): string | null {
   if (link.target.kind === 'person') return `/person/${link.target.id}`
   if (link.target.kind === 'source') return `/sources/${link.target.id}`
+  if (link.target.kind === 'event') return eventPath(link.target.id)
   return null
 }
 

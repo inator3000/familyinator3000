@@ -1,0 +1,542 @@
+<script setup lang="ts">
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { NIcon, NTooltip } from 'naive-ui'
+import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
+import {
+  ActionButton,
+  EmptyState,
+  Eyebrow,
+  InlineNotice,
+  LoadingState,
+  PageCard,
+  PageShell,
+  SectionHeader,
+  SoftButton,
+  useAsyncAction,
+} from '@inator/ui-kit'
+import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+import { api } from '../../api/client'
+import type { EventPage, Person } from '../../api/contracts'
+import EventDrawer from '../../components/EventDrawer.vue'
+import MediaGallery from '../../components/MediaGallery.vue'
+import MediaViewer from '../../components/MediaViewer.vue'
+import PlaceLines from '../../components/PlaceLines.vue'
+import ProofChip from '../../components/ProofChip.vue'
+import SourceBadge from '../../components/SourceBadge.vue'
+import UploadDrawer from '../../components/UploadDrawer.vue'
+import { roleLabel } from '../../lib/events'
+import { qualityLabel } from '../../lib/sources'
+import { useAuthStore } from '../../stores/auth'
+
+// One event to read: its date and place, who took part, what it says, the sources that show
+// it and its photos and scans in the gallery's viewer. The pencil opens the event form of a
+// person in it (the form edits an event of a person's timeline); "+" adds photos to it.
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+
+const id = computed(() => String(route.params.id ?? ''))
+const event = shallowRef<EventPage | null>(null)
+const loading = ref(true)
+const failure = ref('')
+const notFound = ref(false)
+/** The person whose event form edits it, loaded when the pencil is pressed. */
+const editor = shallowRef<Person | null>(null)
+let generation = 0
+
+async function load() {
+  const mine = ++generation
+  loading.value = true
+  failure.value = ''
+  notFound.value = false
+  try {
+    const record = await api.event(id.value)
+    if (mine !== generation) return
+    event.value = record
+  } catch (error) {
+    if (mine !== generation) return
+    if (isNotFoundFailure(error)) notFound.value = true
+    else failure.value = requestFailureMessage(error, 'This event could not be loaded')
+  } finally {
+    if (mine === generation) loading.value = false
+  }
+}
+watch(
+  id,
+  () => {
+    event.value = null
+    editor.value = null
+    void load()
+  },
+  { immediate: true },
+)
+
+const e = computed(() => event.value)
+
+interface Someone {
+  key: string
+  id: string | null
+  name: string
+  lifespan: string
+  role: string
+}
+
+/** Everyone in it, in the participants' order: a family as its partners. */
+const people = computed<Someone[]>(() => {
+  const record = e.value
+  if (!record) return []
+  const partners = new Map(record.families.map((family) => [family.id, family.partners]))
+  return record.participants.flatMap((participant): Someone[] => {
+    const role = participant.role === 'principal' ? '' : roleLabel(participant.role)
+    if (participant.family_id) {
+      const found = partners.get(participant.family_id) ?? []
+      if (!found.length)
+        return [
+          {
+            key: participant.family_id,
+            id: null,
+            name: participant.display_name,
+            lifespan: '',
+            role,
+          },
+        ]
+      return found.map((partner) => ({
+        key: `${participant.family_id}:${partner.id}`,
+        id: partner.id,
+        name: partner.display_name,
+        lifespan: partner.lifespan,
+        role: role || 'Partner',
+      }))
+    }
+    return [
+      {
+        key: participant.person_id ?? String(participant.position),
+        id: participant.person_id,
+        name: participant.display_name,
+        lifespan: '',
+        role,
+      },
+    ]
+  })
+})
+/** Who it is about, under the title: "Mykola Kovalenko & Hanna Shevchuk". */
+const about = computed(() =>
+  people.value.filter((someone) => someone.role === '' || someone.role === 'Partner'),
+)
+const subtitle = computed(() => {
+  const record = e.value
+  if (!record) return ''
+  return [record.date?.display, record.description].filter(Boolean).join(' · ')
+})
+
+// -- photos -----------------------------------------------------------------------
+
+const media = computed(() => e.value?.media ?? [])
+const ids = computed(() => media.value.map((item) => item.id))
+const open = ref<number | null>(null)
+const uploading = ref(false)
+let uploaded = false
+const uploadOf = computed(() => {
+  const record = e.value
+  if (!record) return ''
+  return [record.label, record.date?.display].filter(Boolean).join(', ')
+})
+
+// A file that lands while the drawer is open refreshes once it closes; one
+// that lands after (the queue goes on) refreshes at once.
+function onUploaded() {
+  if (uploading.value) uploaded = true
+  else void load()
+}
+function uploadClosed(value: boolean) {
+  uploading.value = value
+  if (!value && uploaded) {
+    uploaded = false
+    void load()
+  }
+}
+
+// -- editing ----------------------------------------------------------------------
+
+/**
+ * The person whose form edits it: the first person it is about, else a partner of its
+ * family, else anyone in it. The form finds the event among that person's events.
+ */
+const anchorId = computed(() => {
+  const record = e.value
+  if (!record) return null
+  const principal = record.participants.find((p) => p.role === 'principal' && p.person_id)
+  if (principal?.person_id) return principal.person_id
+  const partner = record.families.flatMap((family) => family.partners)[0]
+  if (partner) return partner.id
+  return record.participants.find((p) => p.person_id)?.person_id ?? null
+})
+const drawer = ref<InstanceType<typeof EventDrawer> | null>(null)
+const editFailure = ref('')
+
+const { pending: opening, run: edit } = useAsyncAction(async () => {
+  const record = e.value
+  const anchor = anchorId.value
+  if (!record || !anchor) return
+  editFailure.value = ''
+  try {
+    editor.value = await api.person(anchor)
+  } catch (error) {
+    editFailure.value = requestFailureMessage(error, 'The event form could not be opened')
+    return
+  }
+  await nextTick()
+  drawer.value?.open({ eventId: record.id })
+})
+
+function saved() {
+  void load()
+}
+function deleted() {
+  const anchor = anchorId.value
+  void router.replace(anchor ? `/person/${anchor}` : '/timeline')
+}
+</script>
+
+<template>
+  <PageShell :padding-bottom="96">
+    <LoadingState v-if="loading && !e" label="Loading…" />
+    <PageCard v-else-if="notFound">
+      <EmptyState title="Not in the archive" description="This event may have been deleted.">
+        <template #actions><ActionButton to="/timeline">Timeline</ActionButton></template>
+      </EmptyState>
+    </PageCard>
+    <InlineNotice v-else-if="failure && !e" tone="error">{{ failure }}</InlineNotice>
+
+    <div v-else-if="e" class="fam-stack">
+      <PageCard>
+        <div class="event-head">
+          <span class="event-head__icon" aria-hidden="true">
+            <n-icon :component="CalendarOutline" size="22" />
+          </span>
+          <div class="event-head__copy">
+            <Eyebrow>Event</Eyebrow>
+            <h1 class="event-head__title">{{ e.label }}</h1>
+            <div v-if="about.length" class="event-head__about">
+              <template v-for="(someone, index) in about" :key="someone.key">
+                <span v-if="index" aria-hidden="true"> & </span>
+                <router-link
+                  v-if="someone.id"
+                  class="fam-quiet-link"
+                  :to="`/person/${someone.id}`"
+                  >{{
+                    someone.name
+                  }}</router-link
+                >
+                <span v-else>{{ someone.name }}</span>
+              </template>
+            </div>
+            <div v-if="subtitle" class="event-head__summary">{{ subtitle }}</div>
+          </div>
+          <div v-if="auth.canWrite && anchorId" class="event-head__actions">
+            <n-tooltip trigger="hover">
+              <template #trigger>
+                <SoftButton icon-only aria-label="Edit" :loading="opening" @click="edit">
+                  <template #icon><n-icon :component="CreateOutline" /></template>
+                </SoftButton>
+              </template>
+              Edit
+            </n-tooltip>
+          </div>
+        </div>
+        <dl class="event-head__details">
+          <dt>Date</dt>
+          <dd>{{ e.date?.display ?? 'Not known' }}</dd>
+          <template v-if="e.place || e.place_text">
+            <dt>Place</dt>
+            <dd><PlaceLines :place="e.place" :text="e.place_text" /></dd>
+          </template>
+          <dt>Proof</dt>
+          <dd><ProofChip :state="e.proof" /></dd>
+        </dl>
+        <InlineNotice v-if="editFailure" tone="error" class="event-head__notice">{{
+          editFailure
+        }}</InlineNotice>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader
+          class="fam-head-inline"
+          title="Photos & scans"
+          :hint="media.length ? String(media.length) : ''"
+          size="sm"
+        >
+          <template v-if="auth.canWrite" #actions>
+            <n-tooltip trigger="hover">
+              <template #trigger>
+                <SoftButton size="tiny" icon-only aria-label="Add photos" @click="uploading = true">
+                  <template #icon><n-icon :component="AddOutline" /></template>
+                </SoftButton>
+              </template>
+              Add photos
+            </n-tooltip>
+          </template>
+        </SectionHeader>
+        <MediaGallery v-if="media.length" :media="media" @open="open = $event" />
+        <p v-else-if="!auth.canWrite" class="event-none">No photos yet</p>
+        <button v-else type="button" class="event-none" @click="uploading = true">
+          <n-icon :size="18"><ImagesOutline /></n-icon>
+          <span>No photos yet · <span class="event-none__add">Add</span></span>
+        </button>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader title="People" :hint="String(people.length)" size="sm" />
+        <p v-if="!people.length" class="event-muted">Nobody is named in it.</p>
+        <ul v-else class="event-people">
+          <li v-for="someone in people" :key="someone.key" class="event-person">
+            <span class="event-person__name">
+              <router-link v-if="someone.id" :to="`/person/${someone.id}`">{{
+                someone.name
+              }}</router-link>
+              <span v-else>{{ someone.name }}</span>
+              <span v-if="someone.lifespan" class="fam-years event-person__life">{{
+                someone.lifespan
+              }}</span>
+            </span>
+            <span v-if="someone.role" class="event-person__role">{{ someone.role }}</span>
+          </li>
+        </ul>
+      </PageCard>
+
+      <PageCard>
+        <SectionHeader
+          title="Sources"
+          :hint="e.citations.length ? String(e.citations.length) : ''"
+          size="sm"
+        />
+        <p v-if="!e.citations.length" class="event-muted">
+          No source cites it yet. Cite one in the event form.
+        </p>
+        <ul v-else class="event-cites">
+          <li v-for="citation in e.citations" :key="citation.id" class="event-cite">
+            <div class="event-cite__source">
+              <SourceBadge :source="citation.source" :link="false" />
+              <router-link class="event-cite__title" :to="`/sources/${citation.source.id}`">{{
+                citation.source.title
+              }}</router-link>
+            </div>
+            <div v-if="citation.page || citation.quality" class="fam-row-sub event-cite__meta">
+              {{ [citation.page, qualityLabel(citation.quality)].filter(Boolean).join(' · ') }}
+            </div>
+            <blockquote v-if="citation.excerpt" class="event-cite__excerpt">{{
+              citation.excerpt
+            }}</blockquote>
+            <p v-if="citation.note" class="event-text">{{ citation.note }}</p>
+          </li>
+        </ul>
+      </PageCard>
+
+      <PageCard v-if="e.note">
+        <SectionHeader title="Note" size="sm" />
+        <p class="event-text event-note">{{ e.note }}</p>
+      </PageCard>
+    </div>
+
+    <MediaViewer v-model:index="open" :ids="ids" @changed="load" @deleted="load" />
+    <UploadDrawer
+      v-if="e"
+      :show="uploading"
+      :target="{ event_id: e.id }"
+      :subtitle="`Of ${uploadOf}`"
+      @update:show="uploadClosed"
+      @uploaded="onUploaded"
+    />
+    <EventDrawer v-if="editor" ref="drawer" :person="editor" @saved="saved" @deleted="deleted" />
+  </PageShell>
+</template>
+
+<style scoped>
+.event-head {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.event-head__icon {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  border-radius: 12px;
+}
+.event-head__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.event-head__title {
+  margin: 4px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--color-text-strong);
+  overflow-wrap: anywhere;
+}
+.event-head__about {
+  margin-top: 2px;
+  font-size: 14px;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.event-head__summary {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  overflow-wrap: anywhere;
+}
+.event-head__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 6px;
+}
+.event-head__details {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  align-items: baseline;
+  margin: 16px 0 0;
+  font-size: 13.5px;
+}
+.event-head__details dt {
+  color: var(--color-text-muted);
+}
+.event-head__details dd {
+  margin: 0;
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+.event-head__notice {
+  margin-top: 12px;
+}
+.event-muted {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+.event-none {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin: 12px 0 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+p.event-none {
+  cursor: default;
+}
+.event-none__add {
+  color: var(--color-brand);
+}
+.event-people,
+.event-cites {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.event-person {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.event-person:first-child {
+  border-top: 0;
+}
+.event-person__name {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.event-person__name a,
+.event-cite__title {
+  color: var(--color-text-strong);
+  text-decoration: none;
+}
+.event-person__name a:focus-visible,
+.event-cite__title:focus-visible {
+  color: var(--color-brand);
+  text-decoration: underline;
+}
+@media (hover: hover) {
+  .event-person__name a:hover,
+  .event-cite__title:hover {
+    color: var(--color-brand);
+    text-decoration: underline;
+  }
+}
+.event-person__life {
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.event-person__role {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.event-cites {
+  gap: 0;
+}
+.event-cite {
+  padding: 10px 0;
+  border-top: 1px solid var(--color-divider);
+}
+.event-cite:first-child {
+  border-top: 0;
+}
+.event-cite__source {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.event-cite__meta {
+  margin-top: 2px;
+}
+.event-cite__excerpt {
+  margin: 6px 0 0;
+  padding: 6px 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--color-text);
+  background: var(--color-surface-inset);
+  border-left: 3px solid var(--color-border-strong);
+  border-radius: 0 6px 6px 0;
+}
+.event-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  color: var(--color-text);
+}
+.event-note {
+  margin-top: 8px;
+}
+</style>

@@ -88,6 +88,18 @@ describe('Source page', () => {
     expect(mykola.querySelector('blockquote')?.textContent).toContain('Born 14 May')
   })
 
+  it("links a fact about an event to the event's page, and only those", async () => {
+    const BIRTH = '01a1556d-e000-7000-8000-0000000000e9'
+    const fact = record.shows[1]!.facts[0]!
+    fact.citation = { ...fact.citation, target: { ...fact.citation.target, event_id: BIRTH } }
+    await visit()
+
+    const facts = [...document.body.querySelectorAll('.source-fact__label')]
+    const linked = facts.filter((label) => label.querySelector('a'))
+    expect(linked.map((label) => label.textContent?.trim())).toEqual(['Birth · 14 May 1921'])
+    expect(linked[0]!.querySelector('a')?.getAttribute('href')).toBe(`/events/${BIRTH}`)
+  })
+
   it('names every citation that goes and deletes them with the source', async () => {
     await visit()
     buttons('Delete')[0]!.click()

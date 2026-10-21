@@ -1,0 +1,97 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { MediaRef } from '../api/contracts'
+import { mediaCaption } from '../lib/media'
+import MediaTile from './MediaTile.vue'
+
+// Photos and scans as mockup A's tiles: the first, whole, over a blurred copy
+// of itself, the next ones as squares in rows of four under it. With `strip`
+// only that many squares show, the last one counting the rest ("+3").
+const props = withDefaults(
+  defineProps<{
+    media: MediaRef[]
+    /** At most this many squares under the cover; all of them without it. */
+    strip?: number | null
+  }>(),
+  { strip: null },
+)
+defineEmits<{ open: [index: number] }>()
+
+const cover = computed(() => props.media[0] ?? null)
+const rest = computed(() => props.media.slice(1))
+const squares = computed(() =>
+  props.strip === null ? rest.value : rest.value.slice(0, props.strip),
+)
+const hidden = computed(() => rest.value.length - squares.value.length)
+
+function label(item: MediaRef, index: number) {
+  return `${item.title}, ${index + 1} of ${props.media.length}`
+}
+</script>
+
+<template>
+  <div v-if="cover" class="fam-gallery">
+    <figure class="fam-gallery__cover">
+      <div class="fam-gallery__cover-frame">
+        <MediaTile :item="cover" :label="label(cover, 0)" preview @open="$emit('open', 0)" />
+      </div>
+      <figcaption class="fam-gallery__caption">
+        <span class="fam-ellipsis fam-gallery__title">{{ cover.title }}</span>
+        <span v-if="mediaCaption(cover)" class="fam-gallery__date">{{ mediaCaption(cover) }}</span>
+      </figcaption>
+    </figure>
+    <div v-if="squares.length" class="fam-gallery__strip">
+      <div v-for="(item, index) in squares" :key="item.id" class="fam-gallery__cell">
+        <MediaTile
+          :item="item"
+          :label="label(item, index + 1)"
+          :more="index === squares.length - 1 ? hidden : 0"
+          @open="$emit('open', index + 1)"
+        />
+      </div>
+    </div>
+    <slot />
+  </div>
+</template>
+
+<style scoped>
+.fam-gallery {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+.fam-gallery__cover {
+  margin: 0;
+}
+.fam-gallery__cover-frame {
+  aspect-ratio: 4 / 3;
+}
+.fam-gallery__caption {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 6px;
+  font-size: 12.5px;
+}
+.fam-gallery__title {
+  flex: 1;
+  color: var(--color-text-strong);
+}
+.fam-gallery__date {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+/* Equal squares in rows of four, whatever the photos' shapes. */
+.fam-gallery__strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.fam-gallery__cell {
+  aspect-ratio: 1;
+  min-width: 0;
+}
+</style>

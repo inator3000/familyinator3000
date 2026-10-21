@@ -14,6 +14,7 @@ import type {
   EventChanges,
   EventDeleted,
   EventInput,
+  EventPage,
   EventRecord,
   Family,
   FamilyDeleted,
@@ -174,6 +175,7 @@ export const api = {
     query: Pick<TimelineQuery, 'person_id' | 'scope'>,
     init: ApiRequestOptions = {},
   ) => request<TimelinePeople>('/timeline/people', { ...init, query }),
+  event: (id: string, init: ApiRequestOptions = {}) => request<EventPage>(`/events/${id}`, init),
   createEvent: (data: EventInput) =>
     request<EventRecord>('/events', { method: 'POST', json: data }),
   updateEvent: (id: string, data: EventChanges) =>

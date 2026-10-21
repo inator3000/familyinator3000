@@ -24,6 +24,7 @@ import { api } from '../../api/client'
 import type { SourceRecord } from '../../api/contracts'
 import PlaceLines from '../../components/PlaceLines.vue'
 import SourceDrawer from '../../components/SourceDrawer.vue'
+import { eventPath } from '../../lib/events'
 import { count } from '../../lib/people'
 import { qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 
@@ -219,7 +220,17 @@ function saved(record: SourceRecord) {
           </h2>
           <ul class="source-facts">
             <li v-for="fact in person.facts" :key="fact.citation.id" class="source-fact">
-              <div class="source-fact__label">{{ fact.label }}</div>
+              <div class="source-fact__label">
+                <router-link
+                  v-if="fact.citation.target.event_id"
+                  class="fam-quiet-link"
+                  :to="eventPath(fact.citation.target.event_id)"
+                  >{{
+                    fact.label
+                  }}</router-link
+                >
+                <template v-else>{{ fact.label }}</template>
+              </div>
               <div
                 v-if="fact.citation.page || fact.citation.quality"
                 class="fam-row-sub source-fact__meta"

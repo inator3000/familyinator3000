@@ -4,7 +4,7 @@ import { RouterLink } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import { LocationOutline } from '@vicons/ionicons5'
 import { Eyebrow } from '@inator/ui-kit'
-import { roleLabel } from '../../lib/events'
+import { eventPath, roleLabel } from '../../lib/events'
 import { placeLines, placePath } from '../../lib/places'
 import { citedSources } from '../../lib/proof'
 import { PROOF_LABELS } from '../../lib/sources'
@@ -49,7 +49,9 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
           <div class="tl-event__body">
             <div class="tl-event__head">
               <span class="tl-event__title">
-                <span class="tl-event__type">{{ event.label }}</span>
+                <RouterLink class="tl-event__type fam-quiet-link" :to="eventPath(event.id)">{{
+                  event.label
+                }}</RouterLink>
                 <span class="tl-event__people">
                   <template v-for="(person, index) in people" :key="index">
                     <span v-if="index" class="tl-event__sep" aria-hidden="true">·</span>

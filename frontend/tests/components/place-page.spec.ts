@@ -132,6 +132,14 @@ describe('Place page', () => {
     expect(document.body.textContent).toContain('Born here')
   })
 
+  it("links each event here to the event's page", async () => {
+    await visit()
+    const birth = [...document.body.querySelectorAll('.place-event a')].find(
+      (link) => link.textContent?.trim() === 'Birth',
+    )
+    expect(birth?.getAttribute('href')).toBe('/events/01a1566f-0000-7000-8000-0000000000e1')
+  })
+
   // The header card's buttons: the icon-only ones carry no text, only their name.
   const headerButtons = () =>
     [...document.body.querySelectorAll('.place-head button')].map((b) => ({

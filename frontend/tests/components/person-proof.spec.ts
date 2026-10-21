@@ -103,7 +103,9 @@ describe('proof on the person page', () => {
       'timeline__item timeline__item--unconfirmed',
     ])
     expect(badges(items[0]!)).toEqual(['S2', 'S1'])
-    expect(items[0]!.querySelector('a')?.getAttribute('href')).toBe(`/sources/${S2.id}`)
+    expect(items[0]!.querySelector('a.fam-source-badge')?.getAttribute('href')).toBe(
+      `/sources/${S2.id}`,
+    )
     expect(text(items[0]!)).not.toContain('No source')
     // The unsourced one has no badge, a quiet chip instead.
     expect(badges(items[1]!)).toEqual([])

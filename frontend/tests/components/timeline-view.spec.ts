@@ -321,6 +321,8 @@ describe('Timeline', () => {
       p.textContent?.replace(/\s+/g, ' ').trim(),
     )
     expect(people).toEqual(['Mykola Kovalenko', 'godparent Ivan Shevchuk'])
+    expect(first.querySelector('a.tl-event__type')?.textContent?.trim()).toBe('Birth')
+    expect(first.querySelector('a.tl-event__type')?.getAttribute('href')).toMatch(/^\/events\/.+/)
     expect(first.querySelector('a[href="/person/P-MYKOLA"]')).not.toBeNull()
     const placeLink = first.querySelector<HTMLAnchorElement>('a[href="/places/PL-VS"]')!
     expect(placeLink.textContent).toBe('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia')

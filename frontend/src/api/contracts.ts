@@ -98,6 +98,8 @@ export type ParticipantInput = Component<'ParticipantIn'>
 export type EventInput = JsonRequest<'/api/events', 'post'>
 export type EventChanges = JsonRequest<'/api/events/{event_id}', 'patch'>
 export type EventRecord = SuccessJson<'/api/events', 'post'>
+/** An event as its own page shows it: with each family taking part and its partners. */
+export type EventPage = SuccessJson<'/api/events/{event_id}', 'get'>
 export type EventDeleted = SuccessJson<'/api/events/{event_id}', 'delete'>
 export type PreferredInput = JsonRequest<'/api/events/{event_id}/preferred', 'post'>
 export type DateValue = Component<'DateIn'>
