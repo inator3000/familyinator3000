@@ -259,9 +259,9 @@ describe('Place page', () => {
   })
 
   it('shows a long note that fits its column whole, with no fade and no More', async () => {
-    // Five short paragraphs in a wide column: all of it within the six lines.
-    noteRenders(126, 126)
-    record = sorochyntsi({ note: history })
+    // One paragraph of about 400 characters wraps into five lines in a wide desktop column.
+    noteRenders(105, 105)
+    record = sorochyntsi({ note: 'The mill stood by the pond until 1932. '.repeat(10).trim() })
     await visit()
     expect(card('Note')!.querySelector('p')!.classList).not.toContain('place-note--clipped')
     expect(buttons('More')).toEqual([])
