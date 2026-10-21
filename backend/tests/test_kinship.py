@@ -372,6 +372,24 @@ def test_a_cousin_marriage_gets_the_closer_name_and_both_lines():
     assert f.coefficient("zakhar", "alina") == "1/8"
 
 
+def test_an_inbred_parent_shares_more_with_their_children():
+    f = Family()
+    f.people(
+        g1="male", g2="female", s1="male", s2="male", w1="female", w2="female",
+        c1="male", c2="female", father="male", mother="female", h="male", sister="female",
+    )  # fmt: skip
+    f.union("g", "g1", "g2", ("s1", "s2"))
+    f.union("s1", "s1", "w1", ("c1",))
+    f.union("s2", "s2", "w2", ("c2",))
+    # The father's parents are first cousins: his own φ is ½(1 + 1/16).
+    f.union("c", "c1", "c2", ("father",))
+    f.union("father", "father", "mother", ("h", "sister"))
+    assert f.name("h", "father") == "father"
+    assert f.coefficient("h", "father") == "17/32"
+    assert f.coefficient("h", "sister") == "33/64"
+    assert f.coefficient("h", "mother") == "1/2"
+
+
 def test_a_loop_of_parent_records_does_not_hang_and_has_no_coefficient():
     f = Family()
     f.people(anton="male", bella="female", chrys="male", dmytro="male", outsider="female")
