@@ -85,9 +85,10 @@ class KinshipOut(StrictResponseModel):
     coefficient: str | None = Field(
         description="The coefficient of relationship as an exact reduced fraction ('1/2',"
         " '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step"
-        " and adoptive-only relatives)"
+        " and adoptive-only relatives) and when it cannot be worked out because one of the"
+        " two is on or below a loop of parent records"
     )
-    blood: bool = Field(description="Whether the coefficient is above 0")
+    blood: bool = Field(description="Whether the coefficient is above 0 (false when it is null)")
 
 
 class TreePersonOut(PersonSummaryOut):
@@ -95,8 +96,9 @@ class TreePersonOut(PersonSummaryOut):
     city: CityOut | None = Field(description=CITY_RULE + "; null when neither has a place")
 
     kinship: KinshipOut | None = Field(
-        description="How this person is related to `home_id` (never to the focus); null for"
-        " the Home person themself, without a Home person, and when the two are not connected"
+        description="How this person is related to the member's Home person (never to the"
+        " focus); null for the Home person themself, without a Home person, and when the two"
+        " are not connected"
     )
 
 

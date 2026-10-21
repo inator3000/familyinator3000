@@ -698,71 +698,159 @@ def _sibling_in_law(half: bool, sex: str | None) -> str:
 
 
 class _BirthGraph:
-    """φ on the birth parent graph (``birth`` / ``unknown`` links). People on a
-    loop of parent records, and everyone descending from one, have none."""
+    """φ on the birth parent graph (``birth`` / ``unknown`` links), exact. People
+    on a loop of parent records, and everyone descending from one, have none.
+
+    People are numbered in Kahn's order, so a parent always comes before its
+    child, and φ is kept as an integer scaled by ``2**shift``: every φ here is a
+    dyadic fraction whose denominator divides ``2**(depth(x) + depth(y) + 1)``,
+    so the halvings are exact."""
 
     def __init__(self, graph: FamilyGraph) -> None:
-        self.parents: dict[UUID, list[UUID]] = {}
         people = graph.people()
+        birth: dict[UUID, list[UUID]] = {}
         children: dict[UUID, list[UUID]] = {}
         for person_id in people:
             seen: dict[UUID, None] = {}
             for parent in graph.parents(person_id):
                 if parent.relation in BIRTH_RELATIONS:
                     seen.setdefault(parent.person_id, None)
-            self.parents[person_id] = list(seen)
+            birth[person_id] = list(seen)
             for parent_id in seen:
                 children.setdefault(parent_id, []).append(person_id)
+        self.people = people
         # Kahn's order: whoever it never reaches sits on or below a loop.
-        waiting = {pid: len(self.parents.get(pid, ())) for pid in people}
-        self.depth: dict[UUID, int] = {}
-        # Founders below each person, as bits: sharing one is sharing an ancestor.
-        self.founders: dict[UUID, int] = {}
+        waiting = {pid: len(birth[pid]) for pid in people}
         queue = deque(sorted((pid for pid, count in waiting.items() if not count), key=str))
-        bit = 0
+        self.index: dict[UUID, int] = {}
+        self.parents: list[tuple[int, ...]] = []
+        # Founders above each person, as bits: sharing one is sharing an ancestor.
+        self.founders: list[int] = []
+        depth: list[int] = []
         while queue:
             person_id = queue.popleft()
-            parents = self.parents.get(person_id, [])
+            parents = tuple(self.index[p] for p in birth[person_id])
+            self.index[person_id] = len(self.parents)
+            self.parents.append(parents)
             if parents:
-                self.depth[person_id] = 1 + max(self.depth[p] for p in parents)
                 mask = 0
                 for p in parents:
                     mask |= self.founders[p]
-                self.founders[person_id] = mask
+                self.founders.append(mask)
+                depth.append(1 + max(depth[p] for p in parents))
             else:
-                self.depth[person_id] = 0
-                self.founders[person_id] = 1 << bit
-                bit += 1
+                self.founders.append(1 << len(self.founders))
+                depth.append(0)
             for child_id in children.get(person_id, ()):
                 waiting[child_id] -= 1
                 if not waiting[child_id]:
                     queue.append(child_id)
-        self._memo: dict[tuple[UUID, UUID], Fraction] = {}
+        self.shift = 2 * max(depth, default=0) + 2
+        self.one = 1 << self.shift
+        self.size = len(self.parents)
+        self._pairs: dict[int, int] = {}
+        self._rows: dict[int, tuple[set[int], dict[int, int]]] = {}
 
     def coefficient(self, one: UUID, other: UUID) -> Fraction | None:
-        if any(pid in self.parents and pid not in self.depth for pid in (one, other)):
+        if any(pid in self.people and pid not in self.index for pid in (one, other)):
             return None  # on or below a loop of parent records
-        if one not in self.depth or other not in self.depth:
+        if one not in self.index or other not in self.index:
             return Fraction(0)  # someone in no family at all
-        return 2 * self.phi(one, other)
+        return Fraction(2 * self._row(self.index[one], self.index[other]), self.one)
 
-    def phi(self, one: UUID, other: UUID) -> Fraction:
-        if one == other:
-            parents = self.parents[one]
-            if len(parents) == 2:
-                return (1 + self.phi(parents[0], parents[1])) / 2
-            return Fraction(1, 2)
-        if not self.founders[one] & self.founders[other]:
-            return Fraction(0)
-        # Expand the later one: an ancestor is always shallower than its descendant.
-        if (self.depth[one], str(one)) > (self.depth[other], str(other)):
+    def _row(self, source: int, target: int) -> int:
+        """φ(source, ·), memoized per source: someone who is not an ancestor of the
+        source expands into their parents, ½ Σ φ(source, parent)."""
+
+        row = self._rows.get(source)
+        if row is None:
+            ancestry = {source}
+            stack = [source]
+            while stack:
+                for parent in self.parents[stack.pop()]:
+                    if parent not in ancestry:
+                        ancestry.add(parent)
+                        stack.append(parent)
+            row = (ancestry, {})
+            self._rows[source] = row
+        ancestry, values = row
+        founders = self.founders[source]
+        parents = self.parents
+        stack = [target]
+        while stack:
+            person = stack[-1]
+            if person in values:
+                stack.pop()
+                continue
+            if not self.founders[person] & founders:
+                values[person] = 0
+            elif person in ancestry:
+                values[person] = self._phi(source, person)
+            else:
+                missing = [p for p in parents[person] if p not in values]
+                if missing:
+                    stack.extend(missing)
+                    continue
+                values[person] = sum(values[p] for p in parents[person]) >> 1
+            stack.pop()
+        return values[target]
+
+    def _known(self, one: int, other: int) -> int | None:
+        if one != other and not self.founders[one] & self.founders[other]:
+            return 0
+        if one > other:
             one, other = other, one
-        key = (one, other)
-        found = self._memo.get(key)
-        if found is None:
-            found = sum((self.phi(one, p) for p in self.parents[other]), Fraction(0)) / 2
-            self._memo[key] = found
-        return found
+        return self._pairs.get(one * self.size + other)
+
+    def _phi(self, first: int, second: int) -> int:
+        """φ of two people, expanding the later-numbered one (never an ancestor of
+        the other); iterative, so a deep pedigree cannot exhaust the stack."""
+
+        found = self._known(first, second)
+        if found is not None:
+            return found
+        parents = self.parents
+        founders = self.founders
+        pairs = self._pairs
+        size = self.size
+        half_one = self.one >> 1
+        stack = [(first, second) if first <= second else (second, first)]
+        while stack:
+            one, other = stack[-1]
+            key = one * size + other
+            if key in pairs:
+                stack.pop()
+                continue
+            if one == other:
+                own = parents[one]
+                if len(own) == 2:
+                    inbred = self._known(own[0], own[1])
+                    if inbred is None:
+                        stack.append((own[0], own[1]) if own[0] <= own[1] else (own[1], own[0]))
+                        continue
+                    pairs[key] = (self.one + inbred) >> 1
+                else:
+                    pairs[key] = half_one
+                stack.pop()
+                continue
+            total = 0
+            missing = None
+            mask = founders[one]
+            for parent in parents[other]:
+                if not mask & founders[parent]:
+                    continue
+                pair = (one, parent) if one <= parent else (parent, one)
+                value = pairs.get(pair[0] * size + pair[1])
+                if value is None:
+                    missing = pair
+                    break
+                total += value
+            if missing is not None:
+                stack.append(missing)
+                continue
+            pairs[key] = total >> 1
+            stack.pop()
+        return pairs[(min(first, second)) * size + max(first, second)]
 
 
 __all__ = ["BY_MARRIAGE", "KinPath", "Kinship", "KinshipEngine", "PathLink", "ordinal"]

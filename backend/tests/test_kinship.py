@@ -248,6 +248,33 @@ def test_a_foster_link_reads_foster():
     assert f.name("ivanko", "raisa") == "grandmother (foster)"
 
 
+def test_a_birth_line_wins_over_an_adoptive_line_of_the_same_length():
+    f = Family()
+    f.people(zakhar="male", ola="female", alina="female", sofiia="female", matvii="male", h="male")
+    # H was born to Alina and adopted by her sister Sofiia and Matvii; the adoptive
+    # family is recorded first.
+    f.union("sofiia", "matvii", "sofiia", (("h", "adopted", "adopted"),))
+    f.union("zakhar", "zakhar", "ola", ("sofiia", "alina"))
+    f.union("alina", None, "alina", ("h",))
+    assert f.name("h", "zakhar") == "grandfather"
+    assert f.name("h", "ola") == "grandmother"
+    assert f.name("h", "sofiia") == "adoptive mother"
+    assert f.coefficient("h", "zakhar") == "1/4"
+
+
+def test_an_ended_partnership_gives_no_in_law_word_on_either_side():
+    f = Family()
+    f.people(h="male", wife="female", daughter="female", son_in_law="male", father_in_law="male")
+    f.union("h", "h", "wife", ("daughter",))
+    f.union("daughter", "son_in_law", "daughter", ended=True)
+    f.union("wife", "father_in_law", None, ("wife",))
+    assert f.name("h", "son_in_law") == "daughter's ex-husband"
+    assert f.name("son_in_law", "h") == "ex-wife's father"
+    f.ended.discard(f.families["daughter"])
+    assert f.name("h", "son_in_law") == "son-in-law"
+    assert f.name("son_in_law", "h") == "father-in-law"
+
+
 def test_unconnected_people_have_no_kinship():
     f = Family()
     f.people(anton="male", bella="female", zinaida="female")
