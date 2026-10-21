@@ -80,11 +80,12 @@ function edit(eventId: string) {
 </template>
 
 <style scoped>
-/* Under the partner's name, where the row's text starts (its padding and 32 px portrait). */
+/* Under the partner's name, where the row's text starts (its padding and 32 px portrait), and
+   as far from the partner's last line as from the first child's name (16 / 16 px of text gap). */
 .fam-family-events {
   display: flex;
   flex-direction: column;
-  margin: -6px 6px 4px calc(6px + 32px + 12px);
+  margin: -1px 6px -1px calc(6px + 32px + 12px);
 }
 .fam-family-events__line {
   display: flex;
