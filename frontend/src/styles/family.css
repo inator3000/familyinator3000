@@ -92,20 +92,3 @@
     flex: 0 1 auto;
   }
 }
-/* TEMPORARY, until ui-kit's FormField.vue spaces a group itself; then delete these
-   three rules. A grouped field (FormField group: segmented pickers, place and people
-   pickers) puts its caption in a <legend>, which is not a flex item, so ui-kit 1.2.0
-   leaves it no gap above the control. Give it the 6 px every other field's label
-   has. A group often holds several controls (a role picker, a search, its results,
-   Done): they sit 10 px apart, closer than two fields (14 px), and an error stays
-   6 px under. The kit change owed: the legend's 6 px (and this group spacing) in
-   FormField.vue (ui-kit #115), so no app copies it (thinginator has it twice). */
-.inator-form-field--group > legend.inator-form-field__label {
-  padding-bottom: 6px;
-}
-fieldset.inator-form-field.inator-form-field--group {
-  gap: 10px;
-}
-fieldset.inator-form-field--group > .inator-form-field__error {
-  margin-top: -4px;
-}
