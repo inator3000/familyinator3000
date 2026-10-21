@@ -116,6 +116,7 @@ class View:
                 self.participants.get(event_id, []),
                 person_name=self.snap.display_name,
                 family_name=self.family_name,
+                portrait=self.snap.portrait,
                 event_date=store.event_date,
             ),
             "place": self.snap.places.of(self.events[event_id]),

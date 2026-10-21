@@ -667,6 +667,38 @@ async def test_a_portrait_is_a_square_of_a_linked_photo(api_database, file_store
     assert (status, code) == (404, "portrait.not_found")
 
 
+async def test_event_participants_carry_their_portraits(api_database, file_store) -> None:
+    """The event form shows each participant's portrait, not the placeholder (Misaka 18634)."""
+    alice = await member(api_database, "alice")
+    people = await _family(alice)
+    mykola, hanna = people["mykola"]["id"], people["hanna"]["id"]
+    photo = await _photo(alice, two_halves(), "wedding.png", person_id=mykola)
+    square = {"x": 0.05, "y": 0.1, "w": 0.3, "h": 0.4}
+    portrait = await alice.ok(
+        "PUT", f"/api/people/{mykola}/portrait", {"media_id": photo["id"], "crop": square}
+    )
+    birth = await alice.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "birth",
+            "date": {"text": "1920"},
+            "participants": [{"person_id": mykola}, {"person_id": hanna, "role": "witness"}],
+        },
+    )
+
+    urls = {p["person_id"]: p["portrait_url"] for p in birth["participants"]}
+    assert urls == {mykola: portrait["portrait_url"], hanna: None}
+    page = await alice.ok("GET", f"/api/people/{mykola}")
+    on_page = next(item for item in page["events"] if item["id"] == birth["id"])
+    assert {p["person_id"]: p["portrait_url"] for p in on_page["participants"]} == urls
+    event = await alice.ok("GET", f"/api/events/{birth['id']}")
+    assert {p["person_id"]: p["portrait_url"] for p in event["participants"]} == urls
+    # A family takes part as its partners; it has no portrait of its own.
+    wedding = await alice.ok("GET", f"/api/events/{people['wedding']['id']}")
+    assert [p["portrait_url"] for p in wedding["participants"]] == [None]
+
+
 async def test_portrait_crop_rules(api_database, file_store) -> None:
     alice = await member(api_database, "alice")
     people = await _family(alice)

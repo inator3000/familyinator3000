@@ -191,6 +191,11 @@ class Snapshot:
         primary = names[0]
         return name_rules.full_name(primary.given, primary.patronymic, primary.surname)
 
+    def portrait(self, person_id: UUID) -> str | None:
+        """The person's portrait url; None: the placeholder."""
+        found = self.portraits.get(person_id)
+        return portrait_url(found) if found is not None else None
+
     def summary(self, person_id: UUID) -> dict:
         if person_id in self._cache:
             return self._cache[person_id]
@@ -222,9 +227,7 @@ class Snapshot:
             "age": vitals.age,
             "age_at_death": vitals.age_at_death,
             **self.sources_state(person_id),
-            "portrait_url": (
-                portrait_url(self.portraits[person_id]) if person_id in self.portraits else None
-            ),
+            "portrait_url": self.portrait(person_id),
             "updated_at": person.updated_at,
         }
         self._cache[person_id] = summary

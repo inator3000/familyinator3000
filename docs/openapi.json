@@ -4755,6 +4755,18 @@
             ],
             "title": "Person Id"
           },
+          "portrait_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's 256 px square portrait; null: a family, or the placeholder",
+            "title": "Portrait Url"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -4774,7 +4786,8 @@
           "role",
           "position",
           "display_name",
-          "preferred"
+          "preferred",
+          "portrait_url"
         ],
         "title": "ParticipantOut",
         "type": "object"

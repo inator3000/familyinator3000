@@ -48,6 +48,7 @@ def event_out(
     *,
     person_name: Callable[[UUID], str],
     family_name: Callable[[UUID], str],
+    portrait: Callable[[UUID], str | None],
     event_date: Callable[[Event], GenealogicalDate | None],
 ) -> dict:
     return {
@@ -69,6 +70,9 @@ def event_out(
                 if participant.person_id is not None
                 else family_name(participant.family_id),  # type: ignore[arg-type]
                 "preferred": participant.preferred,
+                "portrait_url": portrait(participant.person_id)
+                if participant.person_id is not None
+                else None,
             }
             for participant in sorted(participants, key=lambda item: item.position)
         ],

@@ -165,6 +165,9 @@ class ParticipantOut(StrictResponseModel):
     position: int
     display_name: str = Field(description="The person, or the family's partners")
     preferred: bool = Field(description="Its preferred event of this type (principals only)")
+    portrait_url: str | None = Field(
+        description="The person's 256 px square portrait; null: a family, or the placeholder"
+    )
 
 
 class EventOut(StrictResponseModel):

@@ -256,11 +256,20 @@ function fill(event: PersonEvent) {
   note.value = event.note ?? ''
   const people = event.participants.filter((x) => x.role === 'principal' && x.person_id)
   if (people.length || !familyPrincipal)
-    principals.value = people.map((x) => ({ id: x.person_id!, name: x.display_name }))
+    principals.value = people.map((x) => ({
+      id: x.person_id!,
+      name: x.display_name,
+      portrait_url: x.portrait_url,
+    }))
   if (familyPrincipal) familyId.value = familyPrincipal.family_id!
   others.value = event.participants
     .filter((x) => x.role !== 'principal' && x.person_id)
-    .map((x) => ({ id: x.person_id!, name: x.display_name, role: x.role }))
+    .map((x) => ({
+      id: x.person_id!,
+      name: x.display_name,
+      portrait_url: x.portrait_url,
+      role: x.role,
+    }))
   citations.value = citationDrafts(event.citations)
 }
 

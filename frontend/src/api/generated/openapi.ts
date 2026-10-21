@@ -2857,6 +2857,11 @@ export interface components {
             family_id: string | null;
             /** Person Id */
             person_id: string | null;
+            /**
+             * Portrait Url
+             * @description The person's 256 px square portrait; null: a family, or the placeholder
+             */
+            portrait_url: string | null;
             /** Position */
             position: number;
             /**

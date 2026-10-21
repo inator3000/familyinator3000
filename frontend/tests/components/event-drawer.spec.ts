@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
+  globalThis.URL.createObjectURL = (blob) => `blob:${(blob as Blob).type}`
   return { fetcher }
 })
 
@@ -255,6 +256,54 @@ describe('Event sheet', () => {
       citations: [],
     })
     expect(wrapper!.emitted('saved')).toHaveLength(1)
+  })
+
+  it("shows each person's portrait in Edit birth, the silhouette without one (Misaka 18634)", async () => {
+    const birth = {
+      ...residence,
+      id: '01a1556d-0000-7000-8000-0000000000e2',
+      type: 'birth',
+      label: 'Birth',
+      participants: [
+        { ...residence.participants[0], portrait_url: '/api/portraits/MYKOLA' },
+        {
+          ...residence.participants[1],
+          role: 'godparent',
+          portrait_url: '/api/portraits/HANNA',
+        },
+        {
+          person_id: LIUDMYLA,
+          family_id: null,
+          role: 'witness',
+          position: 2,
+          display_name: 'Liudmyla Sydorenko',
+          preferred: false,
+          portrait_url: null,
+        },
+      ],
+    }
+    const withBirth = { ...person, events: [birth] } as unknown as Person
+    const fetcher = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const route = path(input)
+      if (route.startsWith('/portraits/'))
+        return new Response(new Blob(['x'], { type: `image/${route.slice(11).toLowerCase()}` }))
+      return fetcher(input, init)
+    })
+    wrapper = mount(EventDrawer, { attachTo: document.body, props: { person: withBirth } })
+    wrapper.vm.open({ eventId: birth.id })
+    await flushPromises()
+
+    const pictures = (legend: string) =>
+      [...fieldset(legend).querySelectorAll('.fam-event__chip')].map((chip) => [
+        chip.textContent?.replace(/\s+/g, ' ').trim(),
+        chip.querySelector('img')?.getAttribute('src') ?? 'silhouette',
+      ])
+    expect(pictures('People')).toEqual([['Mykola Kovalenko', 'blob:image/mykola']])
+    expect(pictures('Others')).toEqual([
+      ['Godparent Hanna Shevchuk', 'blob:image/hanna'],
+      ['Witness Liudmyla Sydorenko', 'silhouette'],
+    ])
   })
 
   describe('sources', () => {
