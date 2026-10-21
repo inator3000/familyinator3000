@@ -197,6 +197,7 @@ describe('the tree view settings', () => {
     expect(toolbarButtons()).toEqual([
       expect.stringContaining('Mykola'),
       'View',
+      'Export image',
       'Zoom out',
       'Zoom in',
       'Fit the whole tree',
