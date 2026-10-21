@@ -24,6 +24,7 @@ import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { PersonSummary, PlaceRecord, PlaceSummary } from '../../api/contracts'
 import PlaceDrawer from '../../components/PlaceDrawer.vue'
+import PlacePhotos from '../../components/PlacePhotos.vue'
 import PlaceSearchPick from '../../components/PlaceSearchPick.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
@@ -321,71 +322,77 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         </div>
       </PageCard>
 
-      <PageCard v-if="p.note?.trim()">
-        <SectionHeader title="Note" size="sm" />
-        <p
-          id="place-note"
-          class="place-note"
-          :class="{ 'place-note--folded': noteLong && !noteOpen }"
-          >{{
-            p.note
-          }}</p
-        >
-        <SoftButton
-          v-if="noteLong"
-          class="place-note__more"
-          size="tiny"
-          aria-controls="place-note"
-          :aria-expanded="noteOpen"
-          @click="noteOpen = !noteOpen"
-          >{{
-            noteOpen ? 'Less' : 'More'
-          }}</SoftButton
-        >
-      </PageCard>
+      <!-- Its history and where it lay beside its photos; on a phone, one after the other. -->
+      <div class="fam-grid fam-grid--wide">
+        <div class="fam-stack">
+          <PageCard v-if="p.note?.trim()">
+            <SectionHeader title="Note" size="sm" />
+            <p
+              id="place-note"
+              class="place-note"
+              :class="{ 'place-note--folded': noteLong && !noteOpen }"
+              >{{
+                p.note
+              }}</p
+            >
+            <SoftButton
+              v-if="noteLong"
+              class="place-note__more"
+              size="tiny"
+              aria-controls="place-note"
+              :aria-expanded="noteOpen"
+              @click="noteOpen = !noteOpen"
+              >{{
+                noteOpen ? 'Less' : 'More'
+              }}</SoftButton
+            >
+          </PageCard>
 
-      <PageCard>
-        <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
-        <ul class="place-dated">
-          <li v-for="item in p.names" :key="item.position" class="place-dated__row">
-            <span class="place-dated__main">
-              <span class="place-dated__name">{{ item.name }}</span>
-              <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
-              <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
-                >Today</ToneChip
-              >
-            </span>
-            <span v-if="validText(item.valid)" class="place-dated__range">{{
-              validText(item.valid)
-            }}</span>
-          </li>
-        </ul>
-      </PageCard>
+          <PageCard>
+            <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
+            <ul class="place-dated">
+              <li v-for="item in p.names" :key="item.position" class="place-dated__row">
+                <span class="place-dated__main">
+                  <span class="place-dated__name">{{ item.name }}</span>
+                  <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
+                  <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
+                    >Today</ToneChip
+                  >
+                </span>
+                <span v-if="validText(item.valid)" class="place-dated__range">{{
+                  validText(item.valid)
+                }}</span>
+              </li>
+            </ul>
+          </PageCard>
 
-      <PageCard>
-        <SectionHeader title="Lies in" size="sm" />
-        <p v-if="!p.parents.length" class="place-muted">
-          Not inside another place yet. Edit to say which district, region or parish it lay in.
-        </p>
-        <template v-else>
-          <!-- In time order, each with its range: one row per jurisdiction says it all. -->
-          <ul class="place-dated">
-            <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
-              <span class="place-dated__main">
-                <router-link class="place-link" :to="placePath(item.parent.id)">{{
-                  jurisdictionName(item)
-                }}</router-link>
-                <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
-                  >Today</ToneChip
-                >
-              </span>
-              <span v-if="validText(item.valid)" class="place-dated__range">{{
-                validText(item.valid)
-              }}</span>
-            </li>
-          </ul>
-        </template>
-      </PageCard>
+          <PageCard>
+            <SectionHeader title="Lies in" size="sm" />
+            <p v-if="!p.parents.length" class="place-muted">
+              Not inside another place yet. Edit to say which district, region or parish it lay in.
+            </p>
+            <template v-else>
+              <!-- In time order, each with its range: one row per jurisdiction says it all. -->
+              <ul class="place-dated">
+                <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
+                  <span class="place-dated__main">
+                    <router-link class="place-link" :to="placePath(item.parent.id)">{{
+                      jurisdictionName(item)
+                    }}</router-link>
+                    <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
+                      >Today</ToneChip
+                    >
+                  </span>
+                  <span v-if="validText(item.valid)" class="place-dated__range">{{
+                    validText(item.valid)
+                  }}</span>
+                </li>
+              </ul>
+            </template>
+          </PageCard>
+        </div>
+        <PlacePhotos :place="p" />
+      </div>
 
       <PageCard v-if="p.child_places.length">
         <SectionHeader title="Places inside" :hint="String(p.child_places.length)" size="sm" />
@@ -749,13 +756,12 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
-/* The first lines of a long note; "More" unfolds the rest. */
+/* The first six lines of a long note, fading out; "More" unfolds the rest. A height,
+   not line-clamp: its ellipsis lands alone on the blank line between two paragraphs. */
 .place-note--folded {
-  display: -webkit-box;
+  max-height: calc(1.55em * 6);
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 6;
-  line-clamp: 6;
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 .place-note__more {
   margin-top: 6px;

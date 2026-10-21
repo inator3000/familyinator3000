@@ -109,7 +109,7 @@ export function send(
  */
 export async function uploadFile(
   file: File,
-  options: { kind: MediaKind; target?: UploadTarget; title?: string },
+  options: { kind: MediaKind; target?: UploadTarget; placeId?: string | null; title?: string },
   onProgress: (fraction: number) => void = () => {},
   signal?: AbortSignal,
 ): Promise<MediaRecord> {
@@ -117,6 +117,7 @@ export async function uploadFile(
     const form = new FormData()
     form.append('kind', options.kind)
     if (options.title) form.append('title', options.title)
+    if (options.placeId) form.append('place_id', options.placeId)
     for (const [key, value] of Object.entries(options.target ?? {})) {
       if (value) form.append(key, value)
     }

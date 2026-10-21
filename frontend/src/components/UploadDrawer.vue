@@ -28,12 +28,20 @@ const props = withDefaults(
   defineProps<{
     /** Every file is linked to it as it is stored. */
     target?: UploadTarget | null
+    /** Every file was taken or made at this place (the place page's "+"). */
+    placeId?: string | null
     /** "Photos of Mykola Kovalenko" */
     subtitle?: string
     kind?: MediaKind
     kinds?: MediaKind[]
   }>(),
-  { target: null, subtitle: '', kind: 'photo', kinds: () => ['photo', 'scan', 'document'] },
+  {
+    target: null,
+    placeId: null,
+    subtitle: '',
+    kind: 'photo',
+    kinds: () => ['photo', 'scan', 'document'],
+  },
 )
 const emit = defineEmits<{ uploaded: [media: MediaRecord] }>()
 
@@ -43,6 +51,7 @@ interface Row {
   kind: MediaKind
   /** Fixed when the file is picked: a batch outlives a change of the page it started on. */
   target: UploadTarget | undefined
+  placeId: string | null
   state: 'waiting' | 'sending' | 'done' | 'failed'
   progress: number
   message: string
@@ -79,6 +88,7 @@ watch(picked, (files) => {
       file,
       kind: kind.value,
       target: props.target ? { ...props.target } : undefined,
+      placeId: props.placeId,
       state: 'waiting',
       progress: 0,
       message: '',
@@ -100,7 +110,7 @@ async function run() {
       try {
         const media = await uploadFile(
           row.file,
-          { kind: row.kind, target: row.target },
+          { kind: row.kind, target: row.target, placeId: row.placeId },
           (fraction) => (row.progress = fraction),
           controller.current.signal,
         )

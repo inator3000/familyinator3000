@@ -9,13 +9,19 @@ import MediaTile from './MediaTile.vue'
 // of itself, the next ones as squares in rows of four under it (six on a wide
 // page when all show). With `strip` at most `size` squares show; when there are
 // more photos, the last square is a "+N" tile (N photos not shown) over a dimmed
-// photo, leading to `more`.
+// photo, leading to `more`, or without one opening the viewer at that photo.
+/** What a tile and its caption show: a linked item (MediaRef) or a gallery one (MediaSummary). */
+type Shown = Pick<
+  MediaRef,
+  'id' | 'title' | 'thumbnail_url' | 'preview_url' | 'content_type' | 'date'
+>
+
 const props = withDefaults(
   defineProps<{
-    media: MediaRef[]
+    media: Shown[]
     /** At most `size` squares under the cover, the last one "+N" to `more` when
      *  they do not all fit; all of them without it. */
-    strip?: { size: number; more: RouteLocationRaw } | null
+    strip?: { size: number; more?: RouteLocationRaw | null } | null
   }>(),
   { strip: null },
 )
@@ -30,7 +36,7 @@ const squares = computed(() =>
 const moreTile = computed(() => (overflows.value ? rest.value[squares.value.length]! : null))
 const hidden = computed(() => rest.value.length - squares.value.length)
 
-function label(item: MediaRef, index: number) {
+function label(item: Shown, index: number) {
   return `${item.title}, ${index + 1} of ${props.media.length}`
 }
 </script>
@@ -58,8 +64,13 @@ function label(item: MediaRef, index: number) {
         <MediaTile
           :item="moreTile"
           :more="hidden"
-          :label="`+${hidden} more: all ${media.length} photos`"
-          :to="strip.more"
+          :label="
+            strip.more
+              ? `+${hidden} more: all ${media.length} photos`
+              : label(moreTile, squares.length + 1)
+          "
+          :to="strip.more ?? null"
+          @open="$emit('open', squares.length + 1)"
         />
       </div>
     </div>

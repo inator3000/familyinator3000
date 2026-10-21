@@ -10,9 +10,10 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ModalCard } from '@inator/ui-kit'
-import { setTokensFromResponse } from '../../src/api/client'
-import type { PlaceRecord } from '../../src/api/contracts'
+import { FileDropzone, ModalCard } from '@inator/ui-kit'
+import { setTokensFromResponse, type User } from '../../src/api/client'
+import type { MediaSummary, PlaceRecord } from '../../src/api/contracts'
+import { useAuthStore } from '../../src/stores/auth'
 import PlaceView from '../../src/views/places/PlaceView.vue'
 import {
   MYKOLA_ID,
@@ -26,6 +27,30 @@ import {
 import { path, requests } from '../support/sources'
 
 let record: PlaceRecord
+let photos: MediaSummary[]
+
+const WORKSPACE = '01a1566f-0000-7000-8000-0000000000f0'
+const HOUSE = '01a1566f-0000-7000-8000-0000000000c9'
+
+// A photo of the village itself, a scan made at a house inside it.
+function photo(id: string, title: string, at: string, fields: Partial<MediaSummary> = {}) {
+  return {
+    id,
+    kind: 'photo',
+    title,
+    date: null,
+    place: { id: at, name: title, full_name: title, current_name: null },
+    content_type: 'image/jpeg',
+    width: 1200,
+    height: 900,
+    thumbnail_url: null,
+    preview_url: null,
+    file_url: `/api/media/${id}/file`,
+    links: [],
+    created_at: '2026-10-20T00:00:00Z',
+    ...fields,
+  } as unknown as MediaSummary
+}
 let deleteReply: () => Response | Promise<Response>
 let mergeReply: () => Response | Promise<Response>
 
@@ -59,6 +84,12 @@ describe('Place page', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     record = sorochyntsi()
+    photos = [
+      photo('01a1566f-0000-7000-8000-0000000000d1', 'The church square, 1910', SOROCHYNTSI),
+      photo('01a1566f-0000-7000-8000-0000000000d2', 'Kovalenko house, front', HOUSE, {
+        kind: 'scan',
+      }),
+    ]
     deleteReply = () => Response.json({ ok: true })
     mergeReply = () =>
       Response.json({
@@ -72,6 +103,13 @@ describe('Place page', () => {
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       const route = path(input)
       const method = init?.method ?? 'GET'
+      if (route === '/media' && method === 'GET')
+        return Response.json({
+          items: photos,
+          total: photos.length,
+          has_more: false,
+          next_cursor: null,
+        })
       if (route === '/places')
         return Response.json({ items: placeRows, total: 3, has_more: false, next_cursor: null })
       if (route.endsWith('/merge')) return mergeReply()
@@ -198,6 +236,85 @@ describe('Place page', () => {
     await visit()
     expect(card('Note')!.textContent).toContain('Gogol was born here.')
     expect(buttons('More')).toEqual([])
+  })
+
+  it('shows the photos and scans taken at it or at a place inside it', async () => {
+    await visit()
+    const [asked] = sent('GET', '/media')
+    const query = new URL(asked!.url).searchParams
+    expect(query.get('place_id')).toBe(SOROCHYNTSI)
+    expect(query.get('place_inside')).toBe('true')
+    const gallery = card('Photos & scans')!
+    expect(gallery.querySelector('.inator-section-header')?.textContent).toContain('2')
+    const tiles = [...gallery.querySelectorAll('button')]
+      .map((b) => b.getAttribute('aria-label'))
+      .filter((label) => label?.startsWith('Open '))
+    expect(tiles).toEqual([
+      'Open The church square, 1910, 1 of 2',
+      'Open Kovalenko house, front, 2 of 2',
+    ])
+    expect(gallery.textContent).toContain('The church square, 1910')
+  })
+
+  describe('for an editor', () => {
+    const original = globalThis.XMLHttpRequest
+    afterEach(() => {
+      globalThis.XMLHttpRequest = original
+    })
+
+    it('"+" uploads new photos with this place already set, then shows them', async () => {
+      useAuthStore().applyUser({
+        id: '01a1566f-0000-7000-8000-0000000000e0',
+        username: 'editor',
+        email: null,
+        avatar_url: null,
+        locale: 'en',
+        is_admin: false,
+        workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role: 'editor' }],
+        default_workspace_id: WORKSPACE,
+      } as unknown as User)
+      const forms: FormData[] = []
+      const stored = photo('01a1566f-0000-7000-8000-0000000000d3', 'yard', SOROCHYNTSI)
+      class FakeXhr {
+        upload = { onprogress: null }
+        onload: (() => void) | null = null
+        onerror = null
+        onabort = null
+        status = 201
+        responseText = JSON.stringify({ items: [stored] })
+        open() {}
+        setRequestHeader() {}
+        send(form: FormData) {
+          forms.push(form)
+          queueMicrotask(() => this.onload?.())
+        }
+      }
+      globalThis.XMLHttpRequest = FakeXhr as unknown as typeof XMLHttpRequest
+      await visit()
+
+      buttons('Add photos')[0]!.click()
+      await flushPromises()
+      const upload = wrapper!
+        .findAllComponents(ModalCard)
+        .find((m) => m.props('title') === 'Upload')!
+      expect(upload.props('show')).toBe(true)
+      expect(upload.props('subtitle')).toBe('At Velyki Sorochyntsi')
+      photos = [...photos, stored]
+      wrapper!
+        .findComponent(FileDropzone)
+        .vm.$emit('update:modelValue', [new File(['jpeg'], 'yard.jpg')])
+      await flushPromises()
+      await flushPromises()
+
+      expect(forms).toHaveLength(1)
+      expect(forms[0]!.get('place_id')).toBe(SOROCHYNTSI)
+      expect([...forms[0]!.keys()].sort()).toEqual(['file', 'kind', 'place_id'])
+      // Closing the popup brings the new photo into the card.
+      upload.vm.$emit('update:show', false)
+      await flushPromises()
+      expect(sent('GET', '/media')).toHaveLength(2)
+      expect(card('Photos & scans')!.textContent).toContain('3')
+    })
   })
 
   it('groups the events here by person with the place then and now', async () => {
