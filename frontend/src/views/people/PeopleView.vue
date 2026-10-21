@@ -44,7 +44,7 @@ const pick = <T extends string>(
 const hasHome = ref<boolean | null>(null)
 const defaultSort = computed<Sort>(() => (hasHome.value ? 'kin' : 'name'))
 
-// Filters live in the address, so Home's research links and back / forward work.
+// Filters live in the address, so the dashboard's research links and back / forward work.
 const fromAddress = () => ({
   q: firstQueryValue(route.query.q) ?? '',
   living: pick<'' | 'true' | 'false'>(firstQueryValue(route.query.living), ['true', 'false'], ''),
@@ -198,7 +198,7 @@ onMounted(async () => {
   void pager.reset()
 })
 
-// The import opens here, in a popup; /import and Home's links come as ?import=1.
+// The import opens here, in a popup; /import and the dashboard's empty archive come as ?import=1.
 const importing = ref(false)
 const headerMenu = [
   {

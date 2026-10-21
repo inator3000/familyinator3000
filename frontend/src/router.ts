@@ -17,8 +17,8 @@ export const router = createRouter({
     },
     {
       path: '/',
-      component: () => import('./views/home/HomeView.vue'),
-      meta: { title: 'Home', requiresAuth: true },
+      component: () => import('./views/dashboard/DashboardView.vue'),
+      meta: { title: 'Dashboard', requiresAuth: true },
     },
     {
       path: '/people',

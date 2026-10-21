@@ -10,6 +10,8 @@ import MediaTile from './MediaTile.vue'
 // page when all show). With `strip` at most `size` squares show; when there are
 // more photos, the last square is a "+N" tile (N photos not shown) over a dimmed
 // photo, leading to `more`, or without one opening the viewer at that photo.
+// The cover carries no title under it: titles are mostly file names or a word
+// ("wedding"); the viewer, the photo's edit popup and Photos show them.
 /** What a tile and its caption show: a linked item (MediaRef) or a gallery one (MediaSummary). */
 type Shown = Pick<
   MediaRef,
@@ -47,9 +49,8 @@ function label(item: Shown, index: number) {
       <div class="fam-gallery__cover-frame">
         <MediaTile :item="cover" :label="label(cover, 0)" preview @open="$emit('open', 0)" />
       </div>
-      <figcaption class="fam-gallery__caption">
-        <span class="fam-ellipsis fam-gallery__title">{{ cover.title }}</span>
-        <span v-if="mediaCaption(cover)" class="fam-gallery__date">{{ mediaCaption(cover) }}</span>
+      <figcaption v-if="mediaCaption(cover)" class="fam-gallery__caption">
+        {{ mediaCaption(cover) }}
       </figcaption>
     </figure>
     <div
@@ -94,19 +95,8 @@ function label(item: Shown, index: number) {
   width: 100%;
 }
 .fam-gallery__caption {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
   margin-top: 6px;
   font-size: 12.5px;
-}
-.fam-gallery__title {
-  flex: 1;
-  color: var(--color-text-strong);
-}
-.fam-gallery__date {
-  flex: 0 0 auto;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
 }

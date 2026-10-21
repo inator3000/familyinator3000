@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
-import HomeView from '../../src/views/home/HomeView.vue'
+import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
 
 const urlOf = (input: unknown) =>
@@ -87,7 +87,7 @@ async function mountHome() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: HomeView },
+      { path: '/', component: DashboardView },
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
   })
@@ -114,7 +114,7 @@ describe('the floating Add person button', () => {
   })
 })
 
-describe('today on Home', () => {
+describe('today on the dashboard', () => {
   it('the client names the browser’s zone on every request', async () => {
     const resolved = Intl.DateTimeFormat.prototype.resolvedOptions
     vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (

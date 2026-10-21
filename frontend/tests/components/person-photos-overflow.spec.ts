@@ -108,3 +108,57 @@ describe('the person’s Photos & scans card', () => {
     },
   )
 })
+
+describe('the cover photo', () => {
+  // Titles are mostly a file name or a word ("wedding") and say little on the card;
+  // the viewer keeps them (Misaka 18634).
+  it('shows no title under it, only its date; the viewer still shows the title', async () => {
+    const cover = { ...photo(1), title: 'wedding_scan_0042', date: { display: '1947' } }
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const url = String(input instanceof Request ? input.url : input)
+      if (url.endsWith('/api/media/m1'))
+        return Response.json({
+          ...cover,
+          links: [],
+          created_at: '2026-10-19T00:00:00Z',
+          updated_at: '2026-10-19T00:00:00Z',
+          description: null,
+          file_name: 'wedding_scan_0042.jpg',
+          size_bytes: 1000,
+          uploaded_by: null,
+          portraits: [],
+        })
+      return new Response(new Blob(['x']))
+    })
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }],
+    })
+    await router.push(`/person/${PERSON}`)
+    wrapper = mount(PersonPhotos, {
+      props: {
+        person: {
+          id: PERSON,
+          display_name: 'Mykola Kovalenko',
+          media: [cover as MediaRef, photo(2)],
+          portrait: null,
+        },
+      },
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+    await flushPromises()
+
+    const card = wrapper.element as HTMLElement
+    expect(card.textContent).not.toContain('wedding_scan_0042')
+    expect(card.textContent).toContain('1947')
+    // The picture keeps its accessible name.
+    const tile = document.body.querySelector<HTMLButtonElement>(
+      'button[aria-label="Open wedding_scan_0042, 1 of 2"]',
+    )!
+    tile.click()
+    await flushPromises()
+    const viewer = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
+    expect(viewer.textContent).toContain('wedding_scan_0042')
+  })
+})

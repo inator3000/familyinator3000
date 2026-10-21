@@ -89,6 +89,18 @@ watch(
 )
 
 const p = computed(() => place.value)
+
+type Section = 'note' | 'events' | 'inside' | 'photos' | 'names' | 'lies' | 'lived' | 'sources'
+// Like the person page: the long reading on the left, the photos and the short facts on the
+// right. A phone has one column: the note, then the photos and short facts, then the lists.
+const WIDE: Section[][] = [
+  ['note', 'events', 'inside'],
+  ['photos', 'names', 'lies', 'lived', 'sources'],
+]
+const PHONE: Section[][] = [
+  ['note', 'photos', 'names', 'lies', 'events', 'inside', 'lived', 'sources'],
+]
+const columns = computed(() => (isMobile.value ? PHONE : WIDE))
 const summary = computed(() => {
   const record = p.value
   if (!record) return ''
@@ -336,68 +348,100 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         </div>
       </PageCard>
 
-      <!-- Its history and where it lay beside its photos; on a phone, one after the other. -->
+      <!-- Two columns like the person page: its history and lists, its photos and facts. -->
       <div class="fam-grid fam-grid--wide">
-        <div class="fam-stack">
-          <PageCard v-if="p.note?.trim()">
-            <SectionHeader title="Note" size="sm" />
-            <p
-              id="place-note"
-              ref="noteEl"
-              class="place-note"
-              :class="{
-                'place-note--folded': !noteOpen,
-                'place-note--clipped': !noteOpen && noteClipped,
-              }"
-              >{{
-                p.note
-              }}</p
-            >
-            <SoftButton
-              v-if="noteClipped || noteOpen"
-              class="place-note__more"
-              size="tiny"
-              aria-controls="place-note"
-              :aria-expanded="noteOpen"
-              @click="noteOpen = !noteOpen"
-              >{{
-                noteOpen ? 'Less' : 'More'
-              }}</SoftButton
-            >
-          </PageCard>
-
-          <PageCard>
-            <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
-            <ul class="place-dated">
-              <li v-for="item in p.names" :key="item.position" class="place-dated__row">
-                <span class="place-dated__main">
-                  <span class="place-dated__name">{{ item.name }}</span>
-                  <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
-                  <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
-                    >Today</ToneChip
-                  >
-                </span>
-                <span v-if="validText(item.valid)" class="place-dated__range">{{
-                  validText(item.valid)
-                }}</span>
-              </li>
-            </ul>
-          </PageCard>
-
-          <PageCard>
-            <SectionHeader title="Lies in" size="sm" />
-            <p v-if="!p.parents.length" class="place-muted">
-              Not inside another place yet. Edit to say which district, region or parish it lay in.
-            </p>
-            <template v-else>
-              <!-- In time order, each with its range: one row per jurisdiction says it all. -->
+        <div v-for="(column, index) in columns" :key="index" class="fam-stack">
+          <template v-for="section in column" :key="section">
+            <PageCard v-if="section === 'note' && p.note?.trim()">
+              <SectionHeader title="Note" size="sm" />
+              <p
+                id="place-note"
+                :ref="(el) => (noteEl = el as HTMLElement | null)"
+                class="place-note"
+                :class="{
+                  'place-note--folded': !noteOpen,
+                  'place-note--clipped': !noteOpen && noteClipped,
+                }"
+                >{{
+                  p.note
+                }}</p
+              >
+              <SoftButton
+                v-if="noteClipped || noteOpen"
+                class="place-note__more"
+                size="tiny"
+                aria-controls="place-note"
+                :aria-expanded="noteOpen"
+                @click="noteOpen = !noteOpen"
+                >{{
+                  noteOpen ? 'Less' : 'More'
+                }}</SoftButton
+              >
+            </PageCard>
+            <PageCard v-else-if="section === 'events'">
+              <SectionHeader title="Events here" :hint="summary" size="sm" />
+              <p v-if="!p.people_here.length" class="place-muted">
+                No events here yet. Pick this place on an event or a source.
+              </p>
+              <section v-for="group in p.people_here" :key="group.person.id" class="place-person">
+                <h2 class="place-person__name">
+                  <router-link :to="`/person/${group.person.id}`">{{
+                    group.person.display_name
+                  }}</router-link>
+                  <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
+                </h2>
+                <ul class="place-events">
+                  <li v-for="event in group.events" :key="event.id" class="place-event">
+                    <span class="place-event__date">{{ event.date?.display ?? 'no date' }}</span>
+                    <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
+                    <span class="place-event__body">
+                      <router-link
+                        class="place-event__label fam-quiet-link"
+                        :to="eventPath(event.id)"
+                        >{{
+                          event.label
+                        }}</router-link
+                      >
+                      <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
+                        eventPlace(event)!.main
+                      }}</span>
+                      <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
+                        >now: {{ eventPlace(event)!.now }}</span
+                      >
+                    </span>
+                  </li>
+                </ul>
+              </section>
+            </PageCard>
+            <PageCard v-else-if="section === 'inside' && p.child_places.length">
+              <SectionHeader
+                title="Places inside"
+                :hint="String(p.child_places.length)"
+                size="sm"
+              />
               <ul class="place-dated">
-                <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
+                <li v-for="item in p.child_places" :key="item.place.id" class="place-dated__row">
                   <span class="place-dated__main">
-                    <router-link class="place-link" :to="placePath(item.parent.id)">{{
-                      jurisdictionName(item)
+                    <router-link class="place-link" :to="placePath(item.place.id)">{{
+                      item.place.name
                     }}</router-link>
-                    <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
+                    <span class="place-dated__lang">{{ placeTypeLabel(item.place.type) }}</span>
+                  </span>
+                  <span v-if="validText(item.valid)" class="place-dated__range">{{
+                    validText(item.valid)
+                  }}</span>
+                </li>
+              </ul>
+            </PageCard>
+            <PlacePhotos v-else-if="section === 'photos'" :place="p" />
+            <PageCard v-else-if="section === 'names'">
+              <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
+              <ul class="place-dated">
+                <li v-for="item in p.names" :key="item.position" class="place-dated__row">
+                  <span class="place-dated__main">
+                    <span class="place-dated__name">{{ item.name }}</span>
+                    <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
+                    <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
                       >Today</ToneChip
                     >
                   </span>
@@ -406,92 +450,65 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   }}</span>
                 </li>
               </ul>
-            </template>
-          </PageCard>
+            </PageCard>
+            <PageCard v-else-if="section === 'lies'">
+              <SectionHeader title="Lies in" size="sm" />
+              <p v-if="!p.parents.length" class="place-muted">
+                Not inside another place yet. Edit to say which district, region or parish it lay
+                in.
+              </p>
+              <template v-else>
+                <!-- In time order, each with its range: one row per jurisdiction says it all. -->
+                <ul class="place-dated">
+                  <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
+                    <span class="place-dated__main">
+                      <router-link class="place-link" :to="placePath(item.parent.id)">{{
+                        jurisdictionName(item)
+                      }}</router-link>
+                      <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
+                        >Today</ToneChip
+                      >
+                    </span>
+                    <span v-if="validText(item.valid)" class="place-dated__range">{{
+                      validText(item.valid)
+                    }}</span>
+                  </li>
+                </ul>
+              </template>
+            </PageCard>
+            <PageCard v-else-if="section === 'lived' && lived.length">
+              <SectionHeader title="Born, married, died here" size="sm" />
+              <section v-for="group in lived" :key="group.title" class="place-lived">
+                <h3 class="place-lived__title">{{ group.title }}</h3>
+                <ul class="place-lived__people">
+                  <li v-for="person in group.people" :key="person.id">
+                    <router-link
+                      class="place-link"
+                      :to="`/person/${person.id}`"
+                      :aria-label="personLine(person)"
+                      >{{
+                        person.display_name
+                      }}</router-link
+                    >
+                    <span class="fam-years place-person__life">{{ person.lifespan }}</span>
+                  </li>
+                </ul>
+              </section>
+            </PageCard>
+            <PageCard v-else-if="section === 'sources' && p.sources.length">
+              <SectionHeader title="Sources made here" :hint="String(p.sources.length)" size="sm" />
+              <ul class="place-sources">
+                <li v-for="source in p.sources" :key="source.id" class="place-source">
+                  <SourceBadge :source="source" />
+                  <router-link class="place-link" :to="`/sources/${source.id}`">{{
+                    source.title
+                  }}</router-link>
+                </li>
+              </ul>
+            </PageCard>
+          </template>
         </div>
-        <PlacePhotos :place="p" />
       </div>
-
-      <PageCard v-if="p.child_places.length">
-        <SectionHeader title="Places inside" :hint="String(p.child_places.length)" size="sm" />
-        <ul class="place-dated">
-          <li v-for="item in p.child_places" :key="item.place.id" class="place-dated__row">
-            <span class="place-dated__main">
-              <router-link class="place-link" :to="placePath(item.place.id)">{{
-                item.place.name
-              }}</router-link>
-              <span class="place-dated__lang">{{ placeTypeLabel(item.place.type) }}</span>
-            </span>
-            <span v-if="validText(item.valid)" class="place-dated__range">{{
-              validText(item.valid)
-            }}</span>
-          </li>
-        </ul>
-      </PageCard>
-
-      <PageCard>
-        <SectionHeader title="Events here" :hint="summary" size="sm" />
-        <p v-if="!p.people_here.length" class="place-muted">
-          No events here yet. Pick this place on an event or a source.
-        </p>
-        <section v-for="group in p.people_here" :key="group.person.id" class="place-person">
-          <h2 class="place-person__name">
-            <router-link :to="`/person/${group.person.id}`">{{
-              group.person.display_name
-            }}</router-link>
-            <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
-          </h2>
-          <ul class="place-events">
-            <li v-for="event in group.events" :key="event.id" class="place-event">
-              <span class="place-event__date">{{ event.date?.display ?? 'no date' }}</span>
-              <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
-              <span class="place-event__body">
-                <router-link class="place-event__label fam-quiet-link" :to="eventPath(event.id)">{{
-                  event.label
-                }}</router-link>
-                <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
-                  eventPlace(event)!.main
-                }}</span>
-                <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
-                  >now: {{ eventPlace(event)!.now }}</span
-                >
-              </span>
-            </li>
-          </ul>
-        </section>
-      </PageCard>
-
-      <PageCard v-if="lived.length">
-        <SectionHeader title="Born, married, died here" size="sm" />
-        <section v-for="group in lived" :key="group.title" class="place-lived">
-          <h3 class="place-lived__title">{{ group.title }}</h3>
-          <ul class="place-lived__people">
-            <li v-for="person in group.people" :key="person.id">
-              <router-link
-                class="place-link"
-                :to="`/person/${person.id}`"
-                :aria-label="personLine(person)"
-                >{{
-                  person.display_name
-                }}</router-link
-              >
-              <span class="fam-years place-person__life">{{ person.lifespan }}</span>
-            </li>
-          </ul>
-        </section>
-      </PageCard>
-
-      <PageCard v-if="p.sources.length">
-        <SectionHeader title="Sources made here" :hint="String(p.sources.length)" size="sm" />
-        <ul class="place-sources">
-          <li v-for="source in p.sources" :key="source.id" class="place-source">
-            <SourceBadge :source="source" />
-            <router-link class="place-link" :to="`/sources/${source.id}`">{{
-              source.title
-            }}</router-link>
-          </li>
-        </ul>
-      </PageCard>
     </div>
 
     <PlaceDrawer v-if="p" v-model:show="editing" :place="p" @saved="saved" />

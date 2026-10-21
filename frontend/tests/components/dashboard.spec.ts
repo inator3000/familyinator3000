@@ -1,0 +1,150 @@
+// The first page is the Dashboard, as in the other inator apps, and it keeps to the archive's
+// overview: importing and searching live on People (Misaka 18634).
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import App from '../../src/App.vue'
+import { setTokensFromResponse, type User } from '../../src/api/client'
+import { useAuthStore } from '../../src/stores/auth'
+import DashboardView from '../../src/views/dashboard/DashboardView.vue'
+import { summary } from '../support/proofFixtures'
+
+const urlOf = (input: unknown) =>
+  new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
+
+const zoriana = summary({ id: 'p-zoriana', display_name: 'Zoriana Testenko', living: true })
+const board = (people: number) => ({
+  today: '2026-10-21',
+  totals: {
+    people,
+    families: 0,
+    events: people,
+    living: people,
+    generations: people ? 1 : 0,
+    sources: 0,
+    first_birth_year: people ? 2017 : null,
+    last_birth_year: people ? 2017 : null,
+  },
+  research: {
+    missing_parents: 0,
+    with_conflicts: 0,
+    without_birth_date: 0,
+    without_parents: people,
+    without_sources: people,
+    unsourced_events: 0,
+    unsourced_names: 0,
+    unsourced_facts: 0,
+    unsourced_people: 0,
+  },
+  home: null,
+  coverage: [],
+  on_this_day: [],
+  recent: people ? [{ person: zoriana, updated_at: '2026-10-20T10:00:00Z' }] : [],
+})
+let people = 1
+
+const member = {
+  id: '019f0000-0000-7000-8000-00000000000a',
+  username: 'tester',
+  email: null,
+  avatar_url: null,
+  locale: 'en',
+  is_admin: false,
+  workspaces: [],
+  default_workspace_id: null,
+} as unknown as User
+
+let wrapper: ReturnType<typeof mount> | null = null
+beforeEach(() => {
+  people = 1
+  document.body.innerHTML = ''
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown) => {
+    const path = urlOf(input).pathname
+    if (path === '/api/dashboard') return Response.json(board(people))
+    if (path === '/api/me/tree-settings') return Response.json({})
+    if (path === '/api/version') return new Response(null, { status: 404 })
+    return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+  })
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  useAuthStore().applyUser(member)
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+async function mountDashboard() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: DashboardView },
+      { path: '/:p(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+  return router
+}
+
+const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? ''
+const named = (label: string) =>
+  [...document.body.querySelectorAll('button, a, [role="button"]')].filter(
+    (el) =>
+      el.textContent?.trim() === label ||
+      el.getAttribute('aria-label') === label ||
+      el.getAttribute('title') === label,
+  )
+
+describe('the Dashboard', () => {
+  it('is called Dashboard in the main menu and the window title', async () => {
+    const { router } = await import('../../src/router')
+    await router.push('/')
+    wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+    await flushPromises()
+
+    const menu = [...document.body.querySelectorAll('.n-menu-item-content')].map((item) =>
+      item.textContent?.trim(),
+    )
+    expect(menu).toContain('Dashboard')
+    expect(menu).not.toContain('Home')
+    expect(document.title).toBe('Dashboard - Familyinator3000')
+  })
+
+  it('has no Import GEDCOM and no search: both live on People', async () => {
+    await mountDashboard()
+    expect(text()).toContain('Recently edited')
+    expect(named('Import GEDCOM')).toEqual([])
+    expect(text()).not.toContain('Import GEDCOM')
+    expect(document.body.querySelector('[role="search"], input')).toBeNull()
+  })
+
+  it('an empty archive offers Add person and points to the import on People', async () => {
+    people = 0
+    const router = await mountDashboard()
+    expect(text()).toContain('No people yet')
+    expect(named('Add person')).not.toEqual([])
+    expect(named('Import GEDCOM')).toEqual([])
+
+    const link = [...document.body.querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Import it on People'),
+    )!
+    link.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe('/people?import=1')
+  })
+})

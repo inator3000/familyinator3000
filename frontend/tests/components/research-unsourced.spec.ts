@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import PersonRow from '../../src/components/PersonRow.vue'
-import HomeView from '../../src/views/home/HomeView.vue'
+import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import PeopleView from '../../src/views/people/PeopleView.vue'
 import { summary } from '../support/proofFixtures'
 
@@ -56,7 +56,7 @@ function routerAt() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: HomeView },
+      { path: '/', component: DashboardView },
       { path: '/people', component: PeopleView },
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
@@ -92,7 +92,7 @@ async function mountAt(path: string) {
 }
 
 describe('facts without a source', () => {
-  it('Home counts them and opens the filtered People list', async () => {
+  it('the dashboard counts them and opens the filtered People list', async () => {
     const router = await mountAt('/')
     const row = [...document.body.querySelectorAll('.inator-interactive-row')].find((element) =>
       element.textContent?.includes('without a source'),

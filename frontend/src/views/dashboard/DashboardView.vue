@@ -7,7 +7,6 @@ import {
   AlertCircleOutline,
   CalendarOutline,
   ChevronForwardOutline,
-  CloudUploadOutline,
   HeartOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
@@ -24,7 +23,6 @@ import {
   PageCard,
   PageShell,
   ResponsivePageAction,
-  SearchInput,
   SectionHeader,
   SoftButton,
   TimeAgo,
@@ -33,7 +31,6 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, Tree } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
-import ImportDialog from '../../components/imports/ImportDialog.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
@@ -55,9 +52,7 @@ const board = shallowRef<Dashboard | null>(null)
 const tree = shallowRef<Tree | null>(null)
 const loading = ref(true)
 const failure = ref('')
-const query = ref('')
 const adding = ref(false)
-const importing = ref(false)
 const target: AddTarget = { anchor: null, relation: null }
 const choosing = ref<string | null>(null)
 // The browser's date when the board was asked for; the server answers for it.
@@ -74,7 +69,7 @@ async function load() {
       ? familyScope(await api.tree({ focus: answer.home.person.id, ...FAMILY_SCOPE_WINDOW }))
       : null
   } catch (error) {
-    failure.value = requestFailureMessage(error, 'Home could not be loaded')
+    failure.value = requestFailureMessage(error, 'The dashboard could not be loaded')
   } finally {
     loading.value = false
   }
@@ -178,11 +173,6 @@ const research = computed(() => {
   return items
 })
 
-function search() {
-  const q = query.value.trim()
-  void router.push({ path: '/people', query: q ? { q } : {} })
-}
-
 async function chooseHome(person: PersonSummary) {
   choosing.value = person.id
   try {
@@ -204,15 +194,6 @@ function saved(person: PersonSummary) {
   <PageShell :padding-bottom="96">
     <DashboardHeader :username="auth.user?.username ?? ''">
       <template #actions>
-        <SoftButton
-          v-if="!empty && auth.canWrite"
-          :icon-only="isMobile"
-          aria-label="Import GEDCOM"
-          @click="importing = true"
-        >
-          <template #icon><n-icon :component="CloudUploadOutline" /></template>
-          <template v-if="!isMobile">Import GEDCOM</template>
-        </SoftButton>
         <ResponsivePageAction
           v-if="!empty"
           label="Add person"
@@ -233,22 +214,19 @@ function saved(person: PersonSummary) {
         title="No people yet"
         description="Start with yourself or the oldest relative you know; the tree grows from there."
       >
+        <p class="home-note">
+          Have a GEDCOM file?
+          <RouterLink :to="{ path: '/people', query: { import: '1' } }"
+            >Import it on People</RouterLink
+          >.
+        </p>
         <template #actions>
           <ActionButton @click="adding = true">Add person</ActionButton>
-          <SoftButton @click="importing = true">Import GEDCOM</SoftButton>
         </template>
       </EmptyState>
     </PageCard>
 
     <template v-else-if="board && totals">
-      <form class="home-search" role="search" @submit.prevent="search">
-        <SearchInput
-          v-model="query"
-          size="large"
-          placeholder="Search people in any script…"
-          aria-label="Search people"
-        />
-      </form>
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
 
       <div class="fam-grid fam-grid--main">
@@ -304,7 +282,7 @@ function saved(person: PersonSummary) {
           <PageCard v-else>
             <SectionHeader title="Choose your home person" size="sm" />
             <p class="home-note"
-              >The tree opens on them and Home counts your ancestors. Who here is you?</p
+              >The tree opens on them and the dashboard counts your ancestors. Who here is you?</p
             >
             <div class="fam-rows home-rows">
               <InteractiveRow
@@ -461,14 +439,10 @@ function saved(person: PersonSummary) {
     </template>
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="saved" />
-    <ImportDialog v-model:show="importing" @changed="load" />
   </PageShell>
 </template>
 
 <style scoped>
-.home-search {
-  margin-bottom: var(--inator-page-section-gap, 16px);
-}
 .home-person {
   display: flex;
   align-items: center;

@@ -294,7 +294,8 @@ describe('Place page', () => {
       'Open The church square, 1910, 1 of 2',
       'Open Kovalenko house, front, 2 of 2',
     ])
-    expect(gallery.textContent).toContain('The church square, 1910')
+    // The cover's title stays in the viewer, not under the picture (Misaka 18634).
+    expect(gallery.textContent).not.toContain('The church square, 1910')
   })
 
   it('opens the viewer at the photo under "+N" when more than fit, and never Photos', async () => {
@@ -559,5 +560,49 @@ describe('Place page', () => {
     expect(field?.textContent).toContain('A place cannot lie inside itself')
     expect(modal('Merge').props('show')).toBe(true)
     expect(router.currentRoute.value.path).toBe(`/places/${SOROCHYNTSI}`)
+  })
+
+  describe('its layout (Misaka 18634)', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+    })
+    const column = (title: string) => card(title)?.parentElement
+    const LEFT = ['Note', 'Events here', 'Places inside']
+    const RIGHT = [
+      'Photos & scans',
+      'Names over time',
+      'Lies in',
+      'Born, married, died here',
+      'Sources made here',
+    ]
+
+    it('is two columns on a desktop: the long reading left, photos and short facts right', async () => {
+      await visit()
+      const left = column('Note')!
+      const right = column('Photos & scans')!
+      expect(right).not.toBe(left)
+      expect(right.parentElement).toBe(left.parentElement)
+      const titles = (stack: Element) =>
+        [...stack.children].map(
+          (child) => child.querySelector('.inator-section-header__title')?.textContent,
+        )
+      expect(titles(left)).toEqual(LEFT)
+      expect(titles(right)).toEqual(RIGHT)
+    })
+
+    it('is one column on a phone, the note first', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query.includes('max-width'),
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+        addListener() {},
+        removeListener() {},
+      }))
+      await visit()
+      const stack = column('Note')!
+      for (const title of [...LEFT, ...RIGHT]) expect(column(title)).toBe(stack)
+      expect(stack.firstElementChild).toBe(card('Note'))
+    })
   })
 })

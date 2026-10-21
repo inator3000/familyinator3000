@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
-import HomeView from '../../src/views/home/HomeView.vue'
+import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { summary } from '../support/proofFixtures'
 
@@ -80,7 +80,7 @@ async function openHome() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: HomeView },
+      { path: '/', component: DashboardView },
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
   })
@@ -97,7 +97,7 @@ const stripeOf = (given: string) =>
     .find((node) => node.getAttribute('aria-label')?.startsWith(given))!
     .querySelector<HTMLElement>('.fam-node__stripe')?.style.background ?? null
 
-describe('the tree preview on Home', () => {
+describe('the tree preview on the dashboard', () => {
   it('leaves opening the tree to the main menu: the home card has no tree button', async () => {
     await openHome()
     const card = document.body.querySelector('.home-person')!

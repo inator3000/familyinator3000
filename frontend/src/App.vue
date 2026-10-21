@@ -19,7 +19,7 @@ const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
 const menuOptions = [
-  menuItem('Home', '/', navIcons.home),
+  menuItem('Dashboard', '/', navIcons.dashboard),
   menuItem('Tree', '/tree', GitNetworkOutline),
   menuItem('Timeline', '/timeline', TimeOutline),
   menuItem('People', '/people', PeopleOutline),

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// GEDCOM import in a popup, opened from People and Home. Its content mounts
+// GEDCOM import in a popup, opened from People. Its content mounts
 // while it is open; a job keeps running on the server when it closes.
 import { ref, watch } from 'vue'
 import { ModalCard } from '@inator/ui-kit'
