@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon, NSelect } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
@@ -29,13 +29,17 @@ import { count } from '../../lib/people'
 const route = useRoute()
 const router = useRouter()
 
-type Sort = 'name' | 'birth' | 'updated'
+type Sort = 'kin' | 'name' | 'birth' | 'updated'
 const SEXES: readonly string[] = ['male', 'female', 'other', 'unknown']
 const pick = <T extends string>(
   value: string | null | undefined,
   allowed: readonly string[],
   fallback: T,
 ): T => (value && allowed.includes(value) ? (value as T) : fallback)
+
+// Closest to you needs a Home person; null until the page knows whether there is one.
+const hasHome = ref<boolean | null>(null)
+const defaultSort = computed<Sort>(() => (hasHome.value ? 'kin' : 'name'))
 
 // Filters live in the address, so Home's research links and back / forward work.
 const fromAddress = () => ({
@@ -47,7 +51,11 @@ const fromAddress = () => ({
     | ''
     | 'true',
   unsourced: (firstQueryValue(route.query.unsourced) === 'true' ? 'true' : '') as '' | 'true',
-  sort: pick<Sort>(firstQueryValue(route.query.sort), ['name', 'birth', 'updated'], 'name'),
+  sort: pick<Sort>(
+    firstQueryValue(route.query.sort),
+    hasHome.value ? ['kin', 'name', 'birth', 'updated'] : ['name', 'birth', 'updated'],
+    defaultSort.value,
+  ),
 })
 const initial = fromAddress()
 const query = ref(initial.q)
@@ -77,11 +85,12 @@ const yesNo = [
   { value: '', label: 'Everyone' },
   { value: 'true', label: 'Only those' },
 ]
-const sortOptions: { value: Sort; label: string }[] = [
+const sortOptions = computed<{ value: Sort; label: string }[]>(() => [
+  ...(hasHome.value ? [{ value: 'kin' as const, label: 'Closest to you' }] : []),
   { value: 'name', label: 'Name' },
   { value: 'birth', label: 'Birth' },
   { value: 'updated', label: 'Recently updated' },
-]
+])
 
 const activeFilters = computed(
   () =>
@@ -132,18 +141,22 @@ function reload() {
       conflicts: conflicts.value || undefined,
       missing_parents: missingParents.value || undefined,
       unsourced: unsourced.value || undefined,
-      sort: sort.value === 'name' ? undefined : sort.value,
+      sort: sort.value === defaultSort.value ? undefined : sort.value,
     },
   })
   void pager.reset()
 }
 
+// The first page waits for the Home person, which decides the default sort.
+let started = false
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(query, () => {
   clearTimeout(searchTimer)
-  searchTimer = setTimeout(reload, 250)
+  if (started) searchTimer = setTimeout(reload, 250)
 })
-watch([living, sex, conflicts, missingParents, unsourced, sort], reload)
+watch([living, sex, conflicts, missingParents, unsourced, sort], () => {
+  if (started) reload()
+})
 // The address can change under the page (the menu, back / forward): follow it. Values
 // equal to the current ones change nothing, so this view's own replace does not loop.
 watch(
@@ -171,7 +184,16 @@ function added(person: PersonSummary) {
   void router.push(`/person/${person.id}`)
 }
 
-onMounted(() => void pager.reset())
+onMounted(async () => {
+  hasHome.value = await api.homePerson().then(
+    (home) => !!home.person,
+    () => false,
+  )
+  sort.value = fromAddress().sort
+  await nextTick()
+  started = true
+  void pager.reset()
+})
 </script>
 
 <template>
@@ -222,7 +244,7 @@ onMounted(() => void pager.reset())
       </PageCard>
 
       <InlineNotice v-if="loadError" tone="error">{{ loadError }}</InlineNotice>
-      <LoadingState v-if="loading && !items.length" label="Loading people…" />
+      <LoadingState v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
       <PageCard v-else-if="!items.length && !loadError">
         <EmptyState
           v-if="filtered"
