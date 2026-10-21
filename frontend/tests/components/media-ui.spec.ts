@@ -453,6 +453,20 @@ describe('after the review', () => {
     expect(document.body.querySelector('.inator-modal-card .n-card__footer')).toBeNull()
   })
 
+  it('keeps Download in the action bar for a viewer of the workspace on a photo', async () => {
+    signInAs('viewer')
+    wrapper = mount(MediaViewer, {
+      props: { ids: [WEDDING], index: 0 },
+      attachTo: document.body,
+      global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
+    })
+    await flushPromises()
+    const bar = document.body.querySelector('.inator-modal-card .n-card__footer')
+    expect([...(bar?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())).toEqual([
+      'Download',
+    ])
+  })
+
   it('steps with the arrow keys while the picture has focus at its fitted size', async () => {
     wrapper = mount(MediaViewer, {
       props: { ids: [WEDDING, 'M2'], index: 0 },
