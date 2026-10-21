@@ -147,9 +147,10 @@ function onPointerUp(event: PointerEvent) {
 .fam-minimap__focus {
   fill: var(--color-brand);
 }
+/* A lit window over the blocks: a brand tint inside, a soft edge. */
 .fam-minimap__frame {
-  fill: color-mix(in srgb, var(--color-brand) 10%, transparent);
-  stroke: var(--color-text-strong);
+  fill: color-mix(in srgb, var(--color-brand) 24%, transparent);
+  stroke: color-mix(in srgb, var(--color-text-strong) 60%, transparent);
   vector-effect: non-scaling-stroke;
   cursor: grab;
 }

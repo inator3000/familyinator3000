@@ -238,25 +238,33 @@ export function blocksPath(
     .join('')
 }
 
+/** The drawn frame's least width and height in map pixels, like a scrollbar's thumb: a view
+ * that is a small share of a wide tree still reads as a window, not as a line. */
+export const FRAME_MIN = 14
+
 /**
  * The frame as drawn: clipped to the map and inset by half the stroke, so all four sides
- * show when the view is larger than the tree or panned past an edge. Null when the view and
- * the tree do not overlap. Only the drawing is clipped; clicks and drags use the full frame.
+ * show when the view is larger than the tree or panned past an edge. A side shorter than
+ * `min` is drawn `min` long, centred on the whole frame's centre and kept inside the map.
+ * Null when the view and the tree do not overlap. Only the drawing changes; clicks and
+ * drags use the whole frame.
  */
 export function drawnFrame(
   frame: { x: number; y: number; w: number; h: number },
   map: Pick<MinimapScale, 'w' | 'h'>,
   stroke: number,
+  min = FRAME_MIN,
 ) {
   if (frame.x >= map.w || frame.x + frame.w <= 0 || frame.y >= map.h || frame.y + frame.h <= 0)
     return null
   const inset = stroke / 2
-  const MIN = 2
   const side = (from: number, size: number, room: number) => {
     const lo = Math.max(from, inset)
     const hi = Math.min(from + size, room - inset)
-    const length = Math.max(MIN, hi - lo)
-    return { at: Math.max(inset, Math.min(lo, room - inset - length)), length }
+    if (hi - lo >= min) return { at: lo, length: hi - lo }
+    const length = Math.min(min, room - stroke)
+    const at = from + size / 2 - length / 2
+    return { at: Math.max(inset, Math.min(at, room - inset - length)), length }
   }
   const x = side(frame.x, frame.w, map.w)
   const y = side(frame.y, frame.h, map.h)

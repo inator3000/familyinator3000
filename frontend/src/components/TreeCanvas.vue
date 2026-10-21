@@ -50,6 +50,9 @@ const props = withDefaults(
     coverRight?: number
     coverBottom?: number
     coverTop?: number
+    /** Phone: how far the person sheet's top edge sits above the canvas's bottom edge, 0
+     * without one. The minimap keeps clear of it. */
+    coverSheet?: number
     /** The corner the legend takes at the bottom left, from the canvas's edges. */
     coverBottomLeft?: { w: number; h: number }
     /** Descendants above, ancestors below (the user's tree setting). */
@@ -75,6 +78,7 @@ const props = withDefaults(
     coverRight: 0,
     coverBottom: 0,
     coverTop: 0,
+    coverSheet: 0,
     coverBottomLeft: () => ({ w: 0, h: 0 }),
     newerOnTop: false,
     sides: false,
@@ -504,6 +508,12 @@ const minimapMap = computed(() =>
   minimapScale(layout.value.bounds, props.compact ? 128 : 200, props.compact ? 80 : 120),
 )
 const MINIMAP_EDGE = 12
+/** Phone: the minimap's bottom edge stays this far above the person sheet. */
+const SHEET_GAP = 8
+/** Phone: the minimap's bottom, from the canvas's bottom edge. */
+const compactMinimapBottom = computed(() =>
+  props.coverSheet > 0 ? props.coverSheet + SHEET_GAP : Math.max(8, props.coverBottom - 16),
+)
 /** The desktop minimap's bottom edge: in the corner, or above the legend where the canvas is
  * too narrow for both side by side. */
 const minimapBottom = computed(() => {
@@ -530,11 +540,15 @@ const visible = computed<Rect>(() => ({
 const showMinimap = computed(() => {
   if (!canvasMode.value || !props.minimap || !size.value.w || !layout.value.nodes.length)
     return false
+  // Phone: not over the toolbar when the sheet leaves it no room (the sheet opened up).
+  const height = minimapMap.value.h + 8
+  if (props.compact && compactMinimapBottom.value + height > size.value.h - props.coverTop)
+    return false
   return treeOverflows(layout.value.bounds, view.value.k, area())
 })
 const minimapStyle = computed(() =>
   props.compact
-    ? { right: '10px', bottom: `${Math.max(8, props.coverBottom - 16)}px` }
+    ? { right: '10px', bottom: `${compactMinimapBottom.value}px` }
     : {
         right: `${Math.max(MINIMAP_EDGE, props.coverRight)}px`,
         bottom: `${minimapBottom.value}px`,

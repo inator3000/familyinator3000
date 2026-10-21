@@ -490,9 +490,10 @@ describe('the minimap', () => {
     press('pointermove', 8, to, grab.y)
     press('pointerup', 8, to, grab.y)
     await nextTick()
+    // The sliver is drawn at the frame's least width, inside the map.
     const sliver = drawn()
-    expect(sliver.w).toBe(2)
-    expect(sliver.x + sliver.w).toBeLessThan(199.5)
+    expect(sliver.w).toBe(14)
+    expect(sliver.x + sliver.w).toBeLessThan(200)
     // A press on the sliver holds the frame: nothing moves until the pointer does.
     const start = viewOf()
     press('pointerdown', 9, sliver.x + 1, grab.y)
@@ -501,6 +502,41 @@ describe('the minimap', () => {
     expect(viewOf().x).toBeCloseTo(start.x, 6)
     expect(viewOf().y).toBeCloseTo(start.y, 6)
     press('pointerup', 9, sliver.x + 1, grab.y)
+  })
+
+  it('draws a view narrower than the least size as a window, and grips it anywhere', async () => {
+    const wide = builtTree(3, 80)
+    await open({ tree: wide, minimap: true })
+    for (let i = 0; i < 8; i++) canvas().zoomBy(1.5)
+    await nextTick()
+    // The whole view on the map: the canvas is 1000 × 700 with nothing covering it.
+    const view = viewOf()
+    const left = layoutAt(0, 0, wide)
+    const perMap = layoutAt(1, 1, wide)
+    const toMap = (screen: number, axis: 'x' | 'y') =>
+      ((screen - view[axis]) / view.k - left[axis]) / (perMap[axis] - left[axis])
+    const whole = { x: toMap(0, 'x'), w: toMap(width, 'x') - toMap(0, 'x') }
+    expect(whole.w).toBeLessThan(8)
+    const frame = drawn()
+    expect(frame.w).toBe(14)
+    expect(frame.x + frame.w / 2).toBeCloseTo(whole.x + whole.w / 2, 1)
+    expect(frame.x).toBeGreaterThanOrEqual(0)
+    expect(frame.x + frame.w).toBeLessThanOrEqual(box().w)
+    // A press on the drawn frame outside the view holds it: nothing moves.
+    const y = frame.y + frame.h / 2
+    const at = frame.x + 1
+    expect(at).toBeLessThan(whole.x)
+    press('pointerdown', 11, at, y)
+    press('pointermove', 11, at, y)
+    await nextTick()
+    expect(viewOf().x).toBeCloseTo(view.x, 6)
+    expect(viewOf().y).toBeCloseTo(view.y, 6)
+    // A drag pans by the view itself: 12 map pixels stand for what they cover on the tree.
+    press('pointermove', 11, at - 12, y)
+    press('pointerup', 11, at - 12, y)
+    await nextTick()
+    const step = layoutAt(12, 0, wide).x - layoutAt(0, 0, wide).x
+    expect(viewOf().x - view.x).toBeCloseTo(step * view.k, 1)
   })
 
   it('moves up above the legend where the canvas is too narrow for both', async () => {

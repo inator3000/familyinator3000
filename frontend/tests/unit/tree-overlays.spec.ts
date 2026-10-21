@@ -208,15 +208,50 @@ describe('the minimap', () => {
       w: 199,
       h: 79,
     })
-    // A sliver at the edge stays visible; a view clear of the tree draws none.
+    // A sliver at the edge is drawn at the least width, inside the map; a view clear of the
+    // tree draws none.
     expect(drawnFrame({ x: 199.5, y: 10, w: 30, h: 20 }, map, 1)).toEqual({
-      x: 197.5,
+      x: 185.5,
       y: 10,
-      w: 2,
+      w: 14,
       h: 20,
     })
     expect(drawnFrame({ x: 210, y: 10, w: 30, h: 20 }, map, 1)).toBeNull()
     expect(drawnFrame({ x: 10, y: -40, w: 30, h: 40 }, map, 1)).toBeNull()
+  })
+
+  it('draws a narrow or low frame at the least size, centred on the view and inside the map', () => {
+    const map = { w: 128, h: 51 }
+    // A phone on a wide tree: the view is a 3 px column, full height.
+    expect(drawnFrame({ x: 60, y: -5, w: 3, h: 70 }, map, 1.25)).toEqual({
+      x: 54.5,
+      y: 0.625,
+      w: 14,
+      h: 49.75,
+    })
+    // Low as well: both sides grow about the view's centre.
+    const low = drawnFrame({ x: 30, y: 20, w: 4, h: 2 }, map, 1.25)!
+    expect(low).toEqual({ x: 25, y: 14, w: 14, h: 14 })
+    // At the map's edges the grown frame stays inside it.
+    expect(drawnFrame({ x: 1, y: 48, w: 2, h: 2 }, map, 1)).toEqual({
+      x: 0.5,
+      y: 36.5,
+      w: 14,
+      h: 14,
+    })
+    expect(drawnFrame({ x: 126, y: 0, w: 1.5, h: 51 }, map, 1)).toEqual({
+      x: 113.5,
+      y: 0.5,
+      w: 14,
+      h: 50,
+    })
+    // A frame at least that large is drawn as it is.
+    expect(drawnFrame({ x: 40, y: 10, w: 14, h: 20 }, map, 1)).toEqual({
+      x: 40,
+      y: 10,
+      w: 14,
+      h: 20,
+    })
   })
 
   it('shows only when the tree does not fit at the current zoom', () => {

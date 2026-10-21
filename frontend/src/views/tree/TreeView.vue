@@ -75,7 +75,8 @@ const expanded = ref(false)
 const legendOpen = ref(false)
 const canvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
 const panel = ref<InstanceType<typeof PersonPanel> | null>(null)
-const panelHeight = ref(0)
+/** Phone: how far the sheet's top edge sits above the canvas's bottom edge. */
+const sheetRise = ref(0)
 const adding = ref(false)
 const editing = ref(false)
 const target = ref<AddTarget>({ anchor: null, relation: null })
@@ -417,22 +418,27 @@ function onKeydown(event: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onKeydown, true))
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
-// The canvas leaves room for the docked panel (desktop) or the card's peek (phone).
+// The canvas leaves room for the docked panel (desktop) or the card's peek (phone). The
+// sheet is measured by its edges, so its padding, border and a bottom safe area all count.
 let observer: ResizeObserver | null = null
 watch(panel, (component) => {
   observer?.disconnect()
+  sheetRise.value = 0
   const element = component?.$el as HTMLElement | undefined
   if (!element) return
-  observer = new ResizeObserver(([entry]) => {
-    if (entry) panelHeight.value = entry.contentRect.height
+  observer = new ResizeObserver(() => {
+    const host = canvas.value?.$el as HTMLElement | undefined
+    if (!host) return
+    const rise = host.getBoundingClientRect().bottom - element.getBoundingClientRect().top
+    sheetRise.value = Math.max(0, rise)
   })
-  observer.observe(element)
+  observer.observe(element, { box: 'border-box' })
 })
 onBeforeUnmount(() => observer?.disconnect())
 const coverRight = computed(() => (isMobile.value || !selectedPerson.value ? 0 : 328 + 24))
 const coverBottom = computed(() =>
   isMobile.value && selectedPerson.value && !expanded.value
-    ? panelHeight.value + 34
+    ? sheetRise.value + 4
     : isMobile.value
       ? 24
       : 48,
@@ -540,6 +546,7 @@ const focusLabel = computed(() =>
         :selected="selected"
         :cover-right="coverRight"
         :cover-bottom="coverBottom"
+        :cover-sheet="isMobile && selectedPerson ? sheetRise : 0"
         :cover-top="coverTop"
         :cover-bottom-left="isMobile ? undefined : legendBox"
         :newer-on-top="settings.newerOnTop"
