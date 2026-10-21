@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
-import { ResponsiveDrawer } from '@inator/ui-kit'
+import { ModalCard } from '@inator/ui-kit'
 import EventDrawer from '../../src/components/EventDrawer.vue'
 import {
   buttonNamed,
@@ -26,6 +26,7 @@ import {
   summaryOf,
   typeInto,
 } from '../support/citations'
+import { pressOutside } from '../support/modal'
 
 const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
 const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
@@ -214,7 +215,7 @@ describe('Event sheet', () => {
     wrapper = null
   })
 
-  const sheetOpen = () => wrapper!.findComponent(ResponsiveDrawer).props('modelValue')
+  const sheetOpen = () => wrapper!.findComponent(ModalCard).props('show')
 
   async function open(request: Parameters<InstanceType<typeof EventDrawer>['open']>[0]) {
     wrapper ??= mount(EventDrawer, { attachTo: document.body, props: { person } })
@@ -500,7 +501,7 @@ describe('Event sheet', () => {
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
-    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    pressOutside()
     await flushPromises()
     expect(sheetOpen()).toBe(true)
     answer(Response.json(saved, { status: 201 }))

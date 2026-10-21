@@ -4,8 +4,8 @@ import {
   ActionButton,
   FormStack,
   InlineNotice,
+  ModalCard,
   ModalFooter,
-  ResponsiveDrawer,
   SoftButton,
   useAsyncAction,
 } from '@inator/ui-kit'
@@ -142,16 +142,12 @@ async function submit() {
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
+  <ModalCard
+    v-model:show="show"
     :title="title"
     :subtitle="editing?.title"
-    :width="540"
-    height-preset="viewport"
-    :closable="!busy"
-    :mask-closable="!busy"
-    :swipe-to-close="!busy"
-    :close-on-esc="!busy"
+    size="compact"
+    :busy="busy"
   >
     <form @submit.prevent="save">
       <FormStack>
@@ -175,5 +171,5 @@ async function submit() {
         </ActionButton>
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
 </template>

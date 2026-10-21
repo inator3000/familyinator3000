@@ -12,7 +12,6 @@ import {
   InteractiveRow,
   ModalCard,
   ModalFooter,
-  ResponsiveDrawer,
   SearchInput,
   SectionHeader,
   SegmentedPicker,
@@ -238,7 +237,7 @@ async function refreshMedia() {
     const page = await api.media({ event_id: event.id, limit: 200 })
     if (editing.value?.id === event.id) eventMedia.value = page.items
   } catch {
-    // The strip keeps what it showed; the person page reloads with the sheet.
+    // The strip keeps what it showed; the person page reloads with the form.
   }
 }
 
@@ -265,7 +264,7 @@ function fill(event: PersonEvent) {
   citations.value = citationDrafts(event.citations)
 }
 
-/** Opens the sheet: blank, prefilled with a type and / or family, or on an existing event. */
+/** Opens the form: blank, prefilled with a type and / or family, or on an existing event. */
 function open(request: EventRequest = {}) {
   formKey.value = ++opening
   reset()
@@ -457,16 +456,12 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
+  <ModalCard
+    v-model:show="show"
     :title="title"
     :subtitle="person.display_name"
-    :width="540"
-    height-preset="viewport"
-    :closable="!busy"
-    :mask-closable="!busy"
-    :swipe-to-close="!busy"
-    :close-on-esc="!busy"
+    size="compact"
+    :busy="busy"
   >
     <form class="fam-event" @submit.prevent="save">
       <FormStack>
@@ -685,7 +680,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
         >
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
   <ModalCard
     :show="confirming"
     :title="deleteTitle"

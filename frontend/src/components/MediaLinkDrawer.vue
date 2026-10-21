@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import {
   InlineNotice,
   InteractiveRow,
-  ResponsiveDrawer,
+  ModalCard,
   SearchInput,
   SegmentedPicker,
   useRequestGate,
@@ -15,7 +15,7 @@ import Portrait from './Portrait.vue'
 import SourceBadge from './SourceBadge.vue'
 
 // "Link to…": show a media item with a person or a source. Events link from
-// the event sheet, where the event is at hand.
+// the event form, where the event is at hand.
 const show = defineModel<boolean>('show', { required: true })
 const props = defineProps<{ media: MediaRecord | null }>()
 const emit = defineEmits<{ linked: [media: MediaRecord] }>()
@@ -114,13 +114,12 @@ async function pick(item: Found) {
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
+  <ModalCard
+    v-model:show="show"
     title="Link to…"
     :subtitle="media?.title"
-    :width="460"
-    height-preset="viewport"
-    :closable="!busy"
+    size="narrow"
+    :busy="busy"
   >
     <div class="fam-link">
       <SegmentedPicker v-model="kind" :options="options" aria-label="Link to" size="small" />
@@ -150,7 +149,7 @@ async function pick(item: Found) {
         <p v-if="!found.length" class="fam-link__none">Nothing found.</p>
       </div>
     </div>
-  </ResponsiveDrawer>
+  </ModalCard>
 </template>
 
 <style scoped>

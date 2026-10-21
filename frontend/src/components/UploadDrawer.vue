@@ -6,7 +6,7 @@ import {
   FileDropzone,
   FormField,
   ModalFooter,
-  ResponsiveDrawer,
+  ModalCard,
   SegmentedPicker,
   SoftButton,
 } from '@inator/ui-kit'
@@ -135,13 +135,7 @@ function percent(row: Row) {
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
-    title="Upload"
-    :subtitle="subtitle"
-    :width="520"
-    height-preset="viewport"
-  >
+  <ModalCard v-model:show="show" title="Upload" :subtitle="subtitle" size="compact">
     <div class="fam-upload">
       <FormField v-if="kindOptions.length > 1" group label="These files are">
         <SegmentedPicker
@@ -217,7 +211,7 @@ function percent(row: Row) {
         <SoftButton v-else @click="show = false">Done</SoftButton>
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
 </template>
 
 <style scoped>

@@ -9,12 +9,13 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ResponsiveDrawer } from '@inator/ui-kit'
+import { ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { PlaceRecord } from '../../src/api/contracts'
 import PlaceDrawer from '../../src/components/PlaceDrawer.vue'
 import { MYRHOROD_RAION, placeRows, SOROCHYNTSI, sorochyntsi } from '../support/placesUi'
 import { path, requests } from '../support/sources'
+import { pressOutside } from '../support/modal'
 
 let writeReply: () => Response | Promise<Response>
 
@@ -88,7 +89,7 @@ describe('Place sheet', () => {
     wrapper = null
   })
 
-  const sheetOpen = () => wrapper!.findComponent(ResponsiveDrawer).props('modelValue')
+  const sheetOpen = () => wrapper!.findComponent(ModalCard).props('show')
 
   async function open(place: PlaceRecord | null = null) {
     if (!wrapper) {
@@ -283,7 +284,7 @@ describe('Place sheet', () => {
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
-    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    pressOutside()
     await flushPromises()
     expect(sheetOpen()).toBe(true)
     answer(Response.json(sorochyntsi(), { status: 201 }))

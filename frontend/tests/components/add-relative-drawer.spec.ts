@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
+import { pressOutside } from '../support/modal'
 
 const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
 const HANNA_FAMILY = '01a1556d-0000-7000-8000-00000000000a'
@@ -290,7 +291,7 @@ describe('Add a relative', () => {
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
-    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    pressOutside()
     await flushPromises()
     expect(wrapper!.emitted('update:show')).toBeUndefined()
     answer(

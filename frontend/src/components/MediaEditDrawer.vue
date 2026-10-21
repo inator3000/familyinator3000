@@ -7,7 +7,7 @@ import {
   FormStack,
   InlineNotice,
   ModalFooter,
-  ResponsiveDrawer,
+  ModalCard,
   SegmentedPicker,
   SoftButton,
 } from '@inator/ui-kit'
@@ -85,15 +85,12 @@ const at = (key: string) =>
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
+  <ModalCard
+    v-model:show="show"
     title="Edit"
     :subtitle="media?.title"
-    :width="520"
-    height-preset="viewport"
-    :closable="!saving"
-    :mask-closable="!saving"
-    :swipe-to-close="!saving"
+    size="compact"
+    :busy="saving"
   >
     <form @submit.prevent="save">
       <FormStack>
@@ -160,5 +157,5 @@ const at = (key: string) =>
         >
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
 </template>

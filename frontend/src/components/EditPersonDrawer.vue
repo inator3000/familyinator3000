@@ -16,7 +16,7 @@ import {
   FormStack,
   InlineNotice,
   ModalFooter,
-  ResponsiveDrawer,
+  ModalCard,
   SectionHeader,
   SegmentedPicker,
   SoftButton,
@@ -289,16 +289,12 @@ async function submit() {
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
+  <ModalCard
+    v-model:show="show"
     title="Edit person"
     :subtitle="person?.display_name ?? ''"
-    :width="560"
-    height-preset="viewport"
-    :closable="!saving"
-    :mask-closable="!saving"
-    :swipe-to-close="!saving"
-    :close-on-esc="!saving"
+    size="compact"
+    :busy="saving"
   >
     <form class="fam-edit" @submit.prevent="save">
       <FormStack>
@@ -467,7 +463,7 @@ async function submit() {
         <ActionButton :loading="saving" @click="save">Save</ActionButton>
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
 </template>
 
 <style scoped>

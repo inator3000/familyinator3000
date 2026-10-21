@@ -9,11 +9,12 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FormSelect, ResponsiveDrawer } from '@inator/ui-kit'
+import { FormSelect, ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { SourceRecord } from '../../src/api/contracts'
 import SourceDrawer from '../../src/components/SourceDrawer.vue'
 import { DAPO, path, repositories, requests, S1, sourceS1 } from '../support/sources'
+import { pressOutside } from '../support/modal'
 
 let sourceReply: () => Response | Promise<Response>
 
@@ -82,7 +83,7 @@ describe('Source sheet', () => {
     wrapper = null
   })
 
-  const sheetOpen = () => wrapper!.findComponent(ResponsiveDrawer).props('modelValue')
+  const sheetOpen = () => wrapper!.findComponent(ModalCard).props('show')
 
   async function open(source: SourceRecord | null = null) {
     if (!wrapper) {
@@ -201,7 +202,7 @@ describe('Source sheet', () => {
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
-    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    pressOutside()
     await flushPromises()
     expect(sheetOpen()).toBe(true)
     answer(Response.json(created, { status: 201 }))

@@ -24,6 +24,7 @@ import {
   summaryOf,
   typeInto,
 } from '../support/citations'
+import { pressOutside } from '../support/modal'
 
 const FAMILY = '01a1556d-0000-7000-8000-0000000000f1'
 const OTHER = '01a1556d-0000-7000-8000-0000000000f2'
@@ -246,7 +247,7 @@ describe('Edit a family', () => {
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
-    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    pressOutside()
     expect(button('Done').disabled).toBe(true)
     await flushPromises()
     expect(wrapper!.emitted('update:show')).toBeUndefined()

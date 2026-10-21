@@ -20,7 +20,6 @@ import {
   LoadingState,
   ModalCard,
   ModalFooter,
-  ResponsiveDrawer,
   SearchInput,
   SegmentedPicker,
   SelectChip,
@@ -440,16 +439,12 @@ const deleteText = computed(() => {
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
+  <ModalCard
+    v-model:show="show"
     title="Edit family"
     :subtitle="subtitle"
-    :width="540"
-    height-preset="viewport"
-    :closable="!pending"
-    :mask-closable="!pending"
-    :swipe-to-close="!pending"
-    :close-on-esc="!pending"
+    size="compact"
+    :busy="pending"
   >
     <LoadingState v-if="loading && !family" label="Loading the family…" />
     <InlineNotice v-else-if="loadFailure" tone="error">{{ loadFailure }}</InlineNotice>
@@ -722,7 +717,7 @@ const deleteText = computed(() => {
         <ActionButton :disabled="pending" @click="show = false">Done</ActionButton>
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
 
   <ModalCard
     :show="Boolean(unciting)"

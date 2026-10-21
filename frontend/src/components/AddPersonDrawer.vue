@@ -8,7 +8,7 @@ import {
   InlineNotice,
   InteractiveRow,
   ModalFooter,
-  ResponsiveDrawer,
+  ModalCard,
   SearchInput,
   SegmentedPicker,
   SoftButton,
@@ -154,7 +154,7 @@ function reset() {
   touched.value = false
 }
 
-// A reopened sheet or a newer search wins over answers still on their way.
+// A reopened form or a newer search wins over answers still on their way.
 const contextGate = useRequestGate({ abortable: true, invalidateOn: show })
 const searchGate = useRequestGate({ abortable: true, invalidateOn: show })
 
@@ -228,7 +228,7 @@ const predicted = computed(() =>
       : null,
   }),
 )
-// A rule answer goes on the control it names: the picked person, the family, else the sheet.
+// A rule answer goes on the control it names: the picked person, the family, else the form.
 const personRule = computed(() =>
   rule.value && who.value === 'existing' && rule.value.path.startsWith('person_id')
     ? rule.value
@@ -328,17 +328,7 @@ async function submit() {
 </script>
 
 <template>
-  <ResponsiveDrawer
-    v-model="show"
-    :title="title"
-    :subtitle="subtitle"
-    :width="540"
-    height-preset="viewport"
-    :closable="!busy"
-    :mask-closable="!busy"
-    :swipe-to-close="!busy"
-    :close-on-esc="!busy"
-  >
+  <ModalCard v-model:show="show" :title="title" :subtitle="subtitle" size="compact" :busy="busy">
     <form class="fam-add" @submit.prevent="save">
       <FormStack>
         <FormField surface v-if="anchor" group label="Relation">
@@ -507,7 +497,7 @@ async function submit() {
         <ActionButton :loading="saving" :disabled="placePending" @click="save">Save</ActionButton>
       </ModalFooter>
     </template>
-  </ResponsiveDrawer>
+  </ModalCard>
 </template>
 
 <style scoped>

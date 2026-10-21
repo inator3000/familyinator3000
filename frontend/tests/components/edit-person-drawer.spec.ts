@@ -24,6 +24,7 @@ import {
   S4,
   typeInto,
 } from '../support/citations'
+import { pressOutside } from '../support/modal'
 
 const HANNA = '01a1556d-0000-7000-8000-0000000000a1'
 const MARRIED = '01a1556d-0000-7000-8000-0000000000b1'
@@ -307,7 +308,7 @@ describe('Edit a person', () => {
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
-    document.body.querySelector<HTMLElement>('.n-drawer-mask')?.click()
+    pressOutside()
     await flushPromises()
     expect(wrapper!.emitted('update:show')).toBeUndefined()
     answer(saved())
