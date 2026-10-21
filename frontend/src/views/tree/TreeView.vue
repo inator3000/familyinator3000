@@ -342,7 +342,7 @@ const focusLabel = computed(() =>
           <template #trigger>
             <button
               type="button"
-              class="tree-tool tree-tool--button"
+              class="tree-tool tree-tool--button inator-glass"
               aria-haspopup="dialog"
               :aria-expanded="viewOpen"
               @keydown.esc="viewOpen = false"
@@ -354,7 +354,7 @@ const focusLabel = computed(() =>
             <TreeViewFields />
           </div>
         </n-popover>
-        <div v-if="!isMobile" class="tree-tool tree-tool--group">
+        <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
           <button
             type="button"
             class="tree-step"
@@ -370,7 +370,7 @@ const focusLabel = computed(() =>
         </div>
         <button
           type="button"
-          class="tree-tool tree-tool--icon"
+          class="tree-tool tree-tool--icon inator-glass"
           aria-label="Fit the whole tree"
           @click="canvas?.fit()"
         >
@@ -378,7 +378,7 @@ const focusLabel = computed(() =>
         </button>
         <button
           type="button"
-          class="tree-tool tree-tool--icon"
+          class="tree-tool tree-tool--icon inator-glass"
           aria-label="Centre on the focus"
           @click="canvas?.centreOn(tree?.focus_id)"
         >
@@ -410,7 +410,7 @@ const focusLabel = computed(() =>
         @select="selectRelative"
         @edit-family="editFamily"
       />
-      <div v-if="!isMobile" class="tree-legend">
+      <div v-if="!isMobile" class="tree-legend inator-glass">
         <ProofLegend compact lines :sides="sideEntries" />
       </div>
       <div
@@ -422,7 +422,7 @@ const focusLabel = computed(() =>
         <div class="tree-legend__buttons">
           <button
             type="button"
-            class="tree-tool tree-tool--icon"
+            class="tree-tool tree-tool--icon inator-glass"
             aria-label="Tree view"
             aria-haspopup="dialog"
             :aria-expanded="viewOpen"
@@ -432,7 +432,7 @@ const focusLabel = computed(() =>
           </button>
           <button
             type="button"
-            class="tree-tool tree-tool--icon tree-legend__toggle"
+            class="tree-tool tree-tool--icon tree-legend__toggle inator-glass"
             aria-label="Legend"
             :aria-expanded="legendOpen"
             aria-controls="tree-legend"
@@ -441,7 +441,7 @@ const focusLabel = computed(() =>
             <n-icon :component="InformationCircleOutline" size="16" />
           </button>
         </div>
-        <div v-if="legendOpen" id="tree-legend" class="tree-legend__card">
+        <div v-if="legendOpen" id="tree-legend" class="tree-legend__card inator-glass">
           <ProofLegend compact lines :sides="sideEntries" />
         </div>
       </div>
@@ -508,6 +508,9 @@ const focusLabel = computed(() =>
 
 <style scoped>
 .tree-page {
+  /* The floating chrome is kit glass, see-through at 55 % over the tree (Misaka 18680). */
+  --inator-glass-mix: 55%;
+  --inator-glass-filter: blur(20px) saturate(160%);
   position: relative;
   height: 100%;
   min-height: 480px;
@@ -561,10 +564,7 @@ const focusLabel = computed(() =>
   font: inherit;
   font-size: 13px;
   color: var(--color-text-strong);
-  background: var(--color-surface-1);
-  border: 1px solid var(--color-border);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
   white-space: nowrap;
 }
 .tree-tool--icon {
@@ -572,10 +572,6 @@ const focusLabel = computed(() =>
   width: 36px;
   padding: 0;
   cursor: pointer;
-}
-.tree-tool--icon:hover,
-.tree-tool--button:hover {
-  border-color: var(--color-border-strong);
 }
 .tree-tool--button {
   cursor: pointer;
@@ -645,10 +641,7 @@ const focusLabel = computed(() =>
   bottom: 12px;
   z-index: 2;
   padding: 7px 12px;
-  background: var(--color-surface-1);
-  border: 1px solid var(--color-border);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 .tree-legend__buttons {
   display: flex;
@@ -663,9 +656,6 @@ const focusLabel = computed(() =>
   align-items: flex-end;
   gap: 6px;
   padding: 0;
-  background: none;
-  border: 0;
-  box-shadow: none;
 }
 .tree-legend__toggle {
   width: 32px;
@@ -674,10 +664,7 @@ const focusLabel = computed(() =>
 }
 .tree-legend__card {
   padding: 8px 10px;
-  background: var(--color-surface-1);
-  border: 1px solid var(--color-border);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 /* Two columns, the same in every group of the legend. */
 .tree-legend__card :deep(.fam-legend) {

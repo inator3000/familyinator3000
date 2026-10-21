@@ -80,7 +80,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
 
 <template>
   <aside
-    class="fam-panel"
+    class="fam-panel inator-glass"
     :class="{ 'fam-panel--mobile': mobile, 'fam-panel--expanded': mobile && expanded }"
     :aria-label="`Selected: ${person.display_name}`"
   >
@@ -237,10 +237,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   flex-direction: column;
   width: 328px;
   padding: 16px;
-  background: var(--inator-page-card-background);
-  border: 1px solid var(--inator-page-card-border);
   border-radius: var(--inator-page-card-radius);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
 }
 .fam-panel--mobile {
   top: auto;

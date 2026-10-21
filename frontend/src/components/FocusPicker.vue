@@ -61,7 +61,7 @@ function pick(id: string) {
     <template #trigger>
       <button
         type="button"
-        class="fam-picker"
+        class="fam-picker inator-glass"
         :aria-label="focus ? `Focus: ${focus.name}. Change who is in the middle` : 'Choose who is in the middle'"
       >
         <Portrait v-if="focus" :id="focus.id" :url="focus.portrait_url" :size="20" />
@@ -110,14 +110,8 @@ function pick(id: string) {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text-strong);
-  background: var(--color-surface-1);
-  border: 1px solid var(--color-border);
   border-radius: 10px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
   cursor: pointer;
-}
-.fam-picker:hover {
-  border-color: var(--color-border-strong);
 }
 .fam-picker__name {
   min-width: 0;
