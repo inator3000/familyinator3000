@@ -7,7 +7,6 @@ import {
   CalendarOutline,
   ChevronForwardOutline,
   CloudUploadOutline,
-  GitNetworkOutline,
   HeartOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
@@ -267,16 +266,6 @@ function saved(person: PersonSummary) {
                 </RouterLink>
                 <div class="fam-row-sub home-person__life">{{ lifeLine(home.person) }}</div>
               </div>
-              <SoftButton
-                size="small"
-                class="home-person__open"
-                :to="{ path: '/tree', query: { focus: home.person.id } }"
-                :icon-only="isMobile"
-                aria-label="Open tree"
-              >
-                <template #icon><n-icon :component="GitNetworkOutline" /></template>
-                <template v-if="!isMobile">Open tree</template>
-              </SoftButton>
             </div>
             <div v-if="tree" class="home-tree">
               <TreeCanvas
@@ -494,12 +483,9 @@ function saved(person: PersonSummary) {
 .home-person__name:hover {
   color: var(--color-brand);
 }
-/* The places in full wrap rather than cut, and never squeeze the button. */
+/* The places in full wrap rather than cut. */
 .home-person__life {
   overflow-wrap: anywhere;
-}
-.home-person__open {
-  flex: none;
 }
 .home-tree {
   margin-top: 14px;

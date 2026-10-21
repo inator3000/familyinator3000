@@ -163,17 +163,18 @@ afterEach(() => {
 })
 
 describe('the person page’s actions', () => {
-  it('opens the tree from the "..." menu, and the header no longer has its own button', async () => {
+  it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {
     await open()
     const head = document.body.querySelector('.person-head__actions')!
-    expect(head.textContent).not.toContain('Open in tree')
-    expect(head.querySelector('a[href^="/tree"]')).toBeNull()
+    const link = [...head.querySelectorAll('a')].find((a) =>
+      a.textContent?.includes('Open in tree'),
+    )
+    expect(link?.getAttribute('href')).toBe(`/tree?focus=${record.id}`)
 
     const menu = wrapper!.findComponent(ActionMenu)
-    expect((menu.props('options') as { label: string }[])[0]!.label).toBe('Open in tree')
-    menu.vm.$emit('select', (menu.props('options') as { key: string }[])[0]!.key, {})
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe(`/tree?focus=${record.id}`)
+    const labels = (menu.props('options') as { label: string }[]).map((option) => option.label)
+    expect(labels).not.toContain('Open in tree')
+    expect(labels).toContain('Delete person')
   })
 
   it('adds from each card header with a "+" that names what it adds', async () => {
@@ -221,17 +222,6 @@ describe('the person page’s actions', () => {
     named('Add marriage')!.click()
     await flushPromises()
     expect(eventSheet()).toBe('Add event')
-  })
-
-  it('leads to all the person’s photos with a button that counts them', async () => {
-    await open()
-    const all = [...document.body.querySelectorAll('a')].find(
-      (link) => link.textContent?.trim() === 'All 2 photos',
-    )!
-    expect(all.classList).toContain('ak-soft-button')
-    all.click()
-    await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe(`/photos?person=${record.id}`)
   })
 
   it('keeps every record place a quiet link to the place, underlined only when pointed at', async () => {

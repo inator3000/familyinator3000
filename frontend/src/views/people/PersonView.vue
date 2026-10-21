@@ -6,6 +6,7 @@ import {
   AddOutline,
   AlertCircle,
   CreateOutline,
+  GitNetworkOutline,
   HomeOutline,
   PersonAddOutline,
   SearchOutline,
@@ -242,13 +243,9 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
     deleteFailure.value = requestFailureMessage(error, 'The person could not be deleted')
   }
 })
-const menu = [
-  { label: 'Open in tree', key: 'tree' },
-  { label: 'Delete person', key: 'delete' },
-]
+const menu = [{ label: 'Delete person', key: 'delete' }]
 function onMenu(key: string | number) {
-  if (key === 'tree') void router.push({ path: '/tree', query: { focus: id.value } })
-  else if (key === 'delete') confirming.value = true
+  if (key === 'delete') confirming.value = true
 }
 function saved(added: PersonSummary) {
   void added
@@ -389,6 +386,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             </div>
           </div>
           <div class="person-head__actions">
+            <SoftButton size="small" :to="{ path: '/tree', query: { focus: p.id } }">
+              <template #icon><n-icon :component="GitNetworkOutline" /></template>Open in tree
+            </SoftButton>
             <SoftButton size="small" @click="editing = true">
               <template #icon><n-icon :component="CreateOutline" /></template>Edit
             </SoftButton>

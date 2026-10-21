@@ -98,6 +98,14 @@ const stripeOf = (given: string) =>
     .querySelector<HTMLElement>('.fam-node__stripe')?.style.background ?? null
 
 describe('the tree preview on Home', () => {
+  it('leaves opening the tree to the main menu: the home card has no tree button', async () => {
+    await openHome()
+    const card = document.body.querySelector('.home-person')!
+    expect(card.textContent).toContain('Home person')
+    expect(card.querySelector('a[href^="/tree"], button[aria-label="Open tree"]')).toBeNull()
+    expect(card.textContent).not.toContain('Open tree')
+  })
+
   it('marks the family sides of the home person, unless the member turned them off', async () => {
     await openHome()
     expect(stripeOf('Kateryna')).toBe('var(--fam-side-maternal)')
