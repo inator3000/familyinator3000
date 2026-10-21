@@ -112,6 +112,15 @@ const PATHS: Record<string, TreePath> = {
     ],
   },
   [`${IRYNA}>${STEPAN}`]: { kinship: null, people: [], links: [] },
+  [`${OLHA}>${IRYNA}`]: {
+    kinship: { name: 'niece', coefficient: '1/4', blood: true },
+    people: [OLHA, MYKOLA, PETRO, IRYNA],
+    links: [
+      { from_id: OLHA, to_id: MYKOLA, kind: 'parent', family_id: familyOf(OLHA) },
+      { from_id: MYKOLA, to_id: PETRO, kind: 'child', family_id: familyOf(PETRO) },
+      { from_id: PETRO, to_id: IRYNA, kind: 'child', family_id: familyOf(IRYNA) },
+    ],
+  },
 }
 
 const SETTINGS = {
@@ -404,6 +413,16 @@ describe('the path on the tree page', () => {
     // Shift+click on the selected card itself only selects it.
     await select(OLHA, { shiftKey: true })
     expect(calls('/api/tree/path')).toHaveLength(1)
+  })
+
+  it('reads the step after you as yours', async () => {
+    // Petro is the member's Home person here.
+    scene.homeId = PETRO
+    await open()
+    await select(OLHA)
+    await select(IRYNA, { shiftKey: true })
+    expect(chain()).toBe('Olha → Mykola (father) → You (his son) → Iryna (your daughter)')
+    expect(banner()?.textContent?.trim()).toBe('Iryna is Olha’s niece · 1/4')
   })
 
   it('says when two people are not related through recorded links', async () => {

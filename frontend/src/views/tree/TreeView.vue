@@ -406,8 +406,9 @@ function selectOnPath(id: string) {
   canvas.value?.centreOn(id)
 }
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || !path.value || event.defaultPrevented) return
-  // Esc closes an open sheet or popover first.
+  if (event.key !== 'Escape' || !path.value) return
+  // Esc closes an open sheet or popover first: this listener runs before theirs, so it goes
+  // by their open state.
   if (viewOpen.value || adding.value || editing.value || editingFamily.value) return
   clearPath()
 }
