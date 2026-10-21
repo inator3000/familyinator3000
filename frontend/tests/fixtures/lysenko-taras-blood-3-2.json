@@ -8,6 +8,7 @@
     {
       "id": "01a15ad0-3787-75f9-b44c-181afc095286",
       "display_name": "Taras Lysenko",
+      "display_script": "latin",
       "given": "Taras",
       "patronymic": null,
       "surname": "Lysenko",
@@ -54,6 +55,7 @@
     {
       "id": "01a15ad0-37b0-720d-a733-ae60c01815a5",
       "display_name": "Khrystyna Lysenko",
+      "display_script": "latin",
       "given": "Khrystyna",
       "patronymic": null,
       "surname": "Lysenko",
@@ -100,6 +102,7 @@
     {
       "id": "01a15ad0-36a5-7010-a672-764fcc8389f8",
       "display_name": "Ihor Lysenko",
+      "display_script": "latin",
       "given": "Ihor",
       "patronymic": null,
       "surname": "Lysenko",
@@ -146,6 +149,7 @@
     {
       "id": "01a15ad0-3746-777c-9a25-c0adb1150481",
       "display_name": "Olena Lysenko",
+      "display_script": "latin",
       "given": "Olena",
       "patronymic": null,
       "surname": "Lysenko",
@@ -192,6 +196,7 @@
     {
       "id": "01a15ad0-361a-7669-b1d8-13cf41d2caa6",
       "display_name": "Vasyl Lysenko",
+      "display_script": "latin",
       "given": "Vasyl",
       "patronymic": null,
       "surname": "Lysenko",
@@ -238,6 +243,7 @@
     {
       "id": "01a15ad0-3622-727c-897e-03d1c7ee4c76",
       "display_name": "Yaryna Lysenko",
+      "display_script": "latin",
       "given": "Yaryna",
       "patronymic": null,
       "surname": "Lysenko",
@@ -284,6 +290,7 @@
     {
       "id": "01a15ad0-36ce-73db-a3e2-d2842105b705",
       "display_name": "Fedir Moroz",
+      "display_script": "latin",
       "given": "Fedir",
       "patronymic": null,
       "surname": "Moroz",
@@ -330,6 +337,7 @@
     {
       "id": "01a15ad0-36d6-737a-9967-1f40e13968ca",
       "display_name": "Stefaniia Moroz",
+      "display_script": "latin",
       "given": "Stefaniia",
       "patronymic": null,
       "surname": "Moroz",
@@ -376,6 +384,7 @@
     {
       "id": "01a15ad0-35b5-716e-b8c1-4a9b4532ea6f",
       "display_name": "Panas Lysenko",
+      "display_script": "latin",
       "given": "Panas",
       "patronymic": null,
       "surname": "Lysenko",
@@ -422,6 +431,7 @@
     {
       "id": "01a15ad0-35bf-7196-8f35-3dd2d4b2c075",
       "display_name": "Odarka Lysenko",
+      "display_script": "latin",
       "given": "Odarka",
       "patronymic": null,
       "surname": "Lysenko",
@@ -468,6 +478,7 @@
     {
       "id": "01a15ad0-35f2-7106-a356-c65e125327eb",
       "display_name": "Ostap Bilyk",
+      "display_script": "latin",
       "given": "Ostap",
       "patronymic": null,
       "surname": "Bilyk",
@@ -514,6 +525,7 @@
     {
       "id": "01a15ad0-35f9-753c-98fd-a7b788f226f6",
       "display_name": "Yevdokiia Bilyk",
+      "display_script": "latin",
       "given": "Yevdokiia",
       "patronymic": null,
       "surname": "Bilyk",
@@ -560,6 +572,7 @@
     {
       "id": "01a15ad0-37b8-7681-a3f7-b958c2a8c70f",
       "display_name": "Mark Lysenko",
+      "display_script": "latin",
       "given": "Mark",
       "patronymic": null,
       "surname": "Lysenko",
@@ -606,6 +619,7 @@
     {
       "id": "01a15ad0-378f-762f-9a05-a2a4d2dffc7e",
       "display_name": "Dmytro Lysenko",
+      "display_script": "latin",
       "given": "Dmytro",
       "patronymic": null,
       "surname": "Lysenko",
@@ -652,6 +666,7 @@
     {
       "id": "01a15ad0-37a8-70a3-ab8f-4e3c5a66ce08",
       "display_name": "Zoriana Lysenko",
+      "display_script": "latin",
       "given": "Zoriana",
       "patronymic": null,
       "surname": "Lysenko",
@@ -698,6 +713,7 @@
     {
       "id": "01a15ad0-362a-778d-aabc-60592a42c027",
       "display_name": "Zakhar Lysenko",
+      "display_script": "latin",
       "given": "Zakhar",
       "patronymic": null,
       "surname": "Lysenko",
@@ -744,6 +760,7 @@
     {
       "id": "01a15ad0-3663-755d-81da-12c7de7fcd2d",
       "display_name": "Uliana Kravets",
+      "display_script": "latin",
       "given": "Uliana",
       "patronymic": null,
       "surname": "Kravets",
@@ -790,6 +807,7 @@
     {
       "id": "01a15ad0-36ad-72bc-9a7a-07868b65f0c2",
       "display_name": "Lev Lysenko",
+      "display_script": "latin",
       "given": "Lev",
       "patronymic": null,
       "surname": "Lysenko",
@@ -836,6 +854,7 @@
     {
       "id": "01a15ad0-36de-7602-ad37-f6df153916ae",
       "display_name": "Kost Moroz",
+      "display_script": "latin",
       "given": "Kost",
       "patronymic": null,
       "surname": "Moroz",
@@ -882,6 +901,7 @@
     {
       "id": "01a15ad0-370d-7364-be38-0d9f998ad37c",
       "display_name": "Motria Pavlenko",
+      "display_script": "latin",
       "given": "Motria",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -928,6 +948,7 @@
     {
       "id": "01a15ad0-374e-76a7-8ad7-091f28cee9c0",
       "display_name": "Yaroslav Moroz",
+      "display_script": "latin",
       "given": "Yaroslav",
       "patronymic": null,
       "surname": "Moroz",
@@ -974,6 +995,7 @@
     {
       "id": "01a15ad0-3767-70d0-a05a-2ae031215fe3",
       "display_name": "Liliia Hnatiuk",
+      "display_script": "latin",
       "given": "Liliia",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -1020,6 +1042,7 @@
     {
       "id": "01a15ad0-35c7-71a3-804f-825bc92b2c6a",
       "display_name": "Hnat Lysenko",
+      "display_script": "latin",
       "given": "Hnat",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1066,6 +1089,7 @@
     {
       "id": "01a15ad0-3602-7585-8c9c-6ca02715d4fb",
       "display_name": "Sofiia Rudenko",
+      "display_script": "latin",
       "given": "Sofiia",
       "patronymic": null,
       "surname": "Rudenko",
@@ -1112,6 +1136,7 @@
     {
       "id": "01a15ad0-3797-72d8-8e50-41f859dc3734",
       "display_name": "Yana Lysenko",
+      "display_script": "latin",
       "given": "Yana",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1158,6 +1183,7 @@
     {
       "id": "01a15ad0-379f-7177-9f16-17affa8596ec",
       "display_name": "Ustym Lysenko",
+      "display_script": "latin",
       "given": "Ustym",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1204,6 +1230,7 @@
     {
       "id": "01a15ad0-37d9-708c-863e-0f20cf054117",
       "display_name": "Vitalii Hrytsenko",
+      "display_script": "latin",
       "given": "Vitalii",
       "patronymic": null,
       "surname": "Hrytsenko",
@@ -1250,6 +1277,7 @@
     {
       "id": "01a15ad0-37e1-757f-9acf-f4db1ed17eb5",
       "display_name": "Dana Hrytsenko",
+      "display_script": "latin",
       "given": "Dana",
       "patronymic": null,
       "surname": "Hrytsenko",
@@ -1296,6 +1324,7 @@
     {
       "id": "01a15ad0-3632-70fa-9047-d09b88a9c7e5",
       "display_name": "Iryna Lysenko",
+      "display_script": "latin",
       "given": "Iryna",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1342,6 +1371,7 @@
     {
       "id": "01a15ad0-363a-724b-a590-94a45e49191a",
       "display_name": "Orest Lysenko",
+      "display_script": "latin",
       "given": "Orest",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1388,6 +1418,7 @@
     {
       "id": "01a15ad0-365a-7653-8cb6-30e9eb38ed93",
       "display_name": "Yuliia Pavlenko",
+      "display_script": "latin",
       "given": "Yuliia",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -1434,6 +1465,7 @@
     {
       "id": "01a15ad0-366b-75c8-986f-ac8830446415",
       "display_name": "Petro Shevchuk",
+      "display_script": "latin",
       "given": "Petro",
       "patronymic": null,
       "surname": "Shevchuk",
@@ -1480,6 +1512,7 @@
     {
       "id": "01a15ad0-3673-7775-ad81-fc7ddb94fba6",
       "display_name": "Myron Shevchuk",
+      "display_script": "latin",
       "given": "Myron",
       "patronymic": null,
       "surname": "Shevchuk",
@@ -1526,6 +1559,7 @@
     {
       "id": "01a15ad0-367b-71fd-9638-ea1302031d84",
       "display_name": "Larysa Shevchuk",
+      "display_script": "latin",
       "given": "Larysa",
       "patronymic": null,
       "surname": "Shevchuk",
@@ -1572,6 +1606,7 @@
     {
       "id": "01a15ad0-3694-7033-9789-4f79822ebaec",
       "display_name": "Yurii Kravets",
+      "display_script": "latin",
       "given": "Yurii",
       "patronymic": null,
       "surname": "Kravets",
@@ -1618,6 +1653,7 @@
     {
       "id": "01a15ad0-369d-7236-ac80-9d8dbae3d815",
       "display_name": "Kateryna Kravets",
+      "display_script": "latin",
       "given": "Kateryna",
       "patronymic": null,
       "surname": "Kravets",
@@ -1664,6 +1700,7 @@
     {
       "id": "01a15ad0-36b5-76e2-9d22-8b0560736138",
       "display_name": "Alla Lysenko",
+      "display_script": "latin",
       "given": "Alla",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1710,6 +1747,7 @@
     {
       "id": "01a15ad0-36be-763c-85e1-71cdc84f5bd0",
       "display_name": "Ilko Lysenko",
+      "display_script": "latin",
       "given": "Ilko",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1756,6 +1794,7 @@
     {
       "id": "01a15ad0-36c6-709c-9cbc-9fa9c81e37f9",
       "display_name": "Marta Lysenko",
+      "display_script": "latin",
       "given": "Marta",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1802,6 +1841,7 @@
     {
       "id": "01a15ad0-3642-756a-9b3e-24527ae4e96c",
       "display_name": "Daryna Lysenko",
+      "display_script": "latin",
       "given": "Daryna",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1848,6 +1888,7 @@
     {
       "id": "01a15ad0-364a-70a5-ad77-199eba6fc328",
       "display_name": "Maksym Lysenko",
+      "display_script": "latin",
       "given": "Maksym",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1894,6 +1935,7 @@
     {
       "id": "01a15ad0-3653-725b-8efe-a01c86b9386a",
       "display_name": "Melaniia Lysenko",
+      "display_script": "latin",
       "given": "Melaniia",
       "patronymic": null,
       "surname": "Lysenko",
@@ -1940,6 +1982,7 @@
     {
       "id": "01a15ad0-371e-71a2-9622-e28d25d1be4f",
       "display_name": "Yosyp Pavlenko",
+      "display_script": "latin",
       "given": "Yosyp",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -1986,6 +2029,7 @@
     {
       "id": "01a15ad0-3726-76fc-ba5f-ba420b40d294",
       "display_name": "Matvii Pavlenko",
+      "display_script": "latin",
       "given": "Matvii",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -2032,6 +2076,7 @@
     {
       "id": "01a15ad0-3684-7746-8adc-cace67a38ecf",
       "display_name": "Denys Koval",
+      "display_script": "latin",
       "given": "Denys",
       "patronymic": null,
       "surname": "Koval",
@@ -2078,6 +2123,7 @@
     {
       "id": "01a15ad0-368b-72ea-ace4-3fb77efddeb1",
       "display_name": "Ivanna Koval",
+      "display_script": "latin",
       "given": "Ivanna",
       "patronymic": null,
       "surname": "Koval",
@@ -2124,6 +2170,7 @@
     {
       "id": "01a15ad0-36e6-7533-80e0-3c5bca962780",
       "display_name": "Liudmyla Moroz",
+      "display_script": "latin",
       "given": "Liudmyla",
       "patronymic": null,
       "surname": "Moroz",
@@ -2170,6 +2217,7 @@
     {
       "id": "01a15ad0-36ee-7307-9fef-c770dbfd31b1",
       "display_name": "Oleh Moroz",
+      "display_script": "latin",
       "given": "Oleh",
       "patronymic": null,
       "surname": "Moroz",
@@ -2216,6 +2264,7 @@
     {
       "id": "01a15ad0-3705-7287-8472-a3fd44c2801b",
       "display_name": "Halyna Moroz",
+      "display_script": "latin",
       "given": "Halyna",
       "patronymic": null,
       "surname": "Moroz",
@@ -2262,6 +2311,7 @@
     {
       "id": "01a15ad0-3716-7032-ad34-2efd0d068972",
       "display_name": "Stepan Pavlenko",
+      "display_script": "latin",
       "given": "Stepan",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -2308,6 +2358,7 @@
     {
       "id": "01a15ad0-372e-72e0-976c-12e1b01f0a00",
       "display_name": "Olha Bondar",
+      "display_script": "latin",
       "given": "Olha",
       "patronymic": null,
       "surname": "Bondar",
@@ -2354,6 +2405,7 @@
     {
       "id": "01a15ad0-3757-75af-8b83-6fab9aabff28",
       "display_name": "Zlata Moroz",
+      "display_script": "latin",
       "given": "Zlata",
       "patronymic": null,
       "surname": "Moroz",
@@ -2400,6 +2452,7 @@
     {
       "id": "01a15ad0-375f-73d6-898d-a0987a42018c",
       "display_name": "Ilarion Moroz",
+      "display_script": "latin",
       "given": "Ilarion",
       "patronymic": null,
       "surname": "Moroz",
@@ -2446,6 +2499,7 @@
     {
       "id": "01a15ad0-376f-703b-a713-7dfc3d7ccd35",
       "display_name": "Klym Hnatiuk",
+      "display_script": "latin",
       "given": "Klym",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -2492,6 +2546,7 @@
     {
       "id": "01a15ad0-377f-76ae-a500-8cd98d1f8f2d",
       "display_name": "Yarema Hnatiuk",
+      "display_script": "latin",
       "given": "Yarema",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -2538,6 +2593,7 @@
     {
       "id": "01a15ad0-3777-741d-9b70-45d6b20ef898",
       "display_name": "Vira Hnatiuk",
+      "display_script": "latin",
       "given": "Vira",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -2564,6 +2620,7 @@
     {
       "id": "01a15ad0-36f6-7655-9f5b-09513718acd3",
       "display_name": "Solomiia Moroz",
+      "display_script": "latin",
       "given": "Solomiia",
       "patronymic": null,
       "surname": "Moroz",
@@ -2610,6 +2667,7 @@
     {
       "id": "01a15ad0-36fd-713f-9b19-2d280ca33abe",
       "display_name": "Danylo Moroz",
+      "display_script": "latin",
       "given": "Danylo",
       "patronymic": null,
       "surname": "Moroz",
@@ -2656,6 +2714,7 @@
     {
       "id": "01a15ad0-3737-730d-97a4-fd77c541bcc9",
       "display_name": "Ruslan Bondar",
+      "display_script": "latin",
       "given": "Ruslan",
       "patronymic": null,
       "surname": "Bondar",
@@ -2702,6 +2761,7 @@
     {
       "id": "01a15ad0-373e-724f-912d-3ebfc7496ff1",
       "display_name": "Mila Bondar",
+      "display_script": "latin",
       "given": "Mila",
       "patronymic": null,
       "surname": "Bondar",
@@ -2748,6 +2808,7 @@
     {
       "id": "01a15ad0-35d0-71c3-b1fe-85782221a303",
       "display_name": "Zinaida Lysenko",
+      "display_script": "latin",
       "given": "Zinaida",
       "patronymic": null,
       "surname": "Lysenko",
@@ -2794,6 +2855,7 @@
     {
       "id": "01a15ad0-35d8-72db-bd9e-4f08696f4f9a",
       "display_name": "Pavlo Lysenko",
+      "display_script": "latin",
       "given": "Pavlo",
       "patronymic": null,
       "surname": "Lysenko",
@@ -2840,6 +2902,7 @@
     {
       "id": "01a15ad0-35e1-716b-acd4-420a22932f06",
       "display_name": "Raisa Lysenko",
+      "display_script": "latin",
       "given": "Raisa",
       "patronymic": null,
       "surname": "Lysenko",
@@ -2886,6 +2949,7 @@
     {
       "id": "01a15ad0-35e9-7659-9bba-30c83a33cda2",
       "display_name": "Roman Lysenko",
+      "display_script": "latin",
       "given": "Roman",
       "patronymic": null,
       "surname": "Lysenko",
@@ -2932,6 +2996,7 @@
     {
       "id": "01a15ad0-360a-7738-bd0b-13985b86a054",
       "display_name": "Kyrylo Rudenko",
+      "display_script": "latin",
       "given": "Kyrylo",
       "patronymic": null,
       "surname": "Rudenko",
@@ -2978,6 +3043,7 @@
     {
       "id": "01a15ad0-3612-7095-8d8f-d198ec13bcb3",
       "display_name": "Vadym Rudenko",
+      "display_script": "latin",
       "given": "Vadym",
       "patronymic": null,
       "surname": "Rudenko",

@@ -6,6 +6,7 @@
     {
       "id": "01a155a1-86b9-72fa-aeef-da084af89f22",
       "display_name": "Yuliia Prykhodko",
+      "display_script": "latin",
       "given": "Yuliia",
       "patronymic": null,
       "surname": "Prykhodko",
@@ -47,6 +48,7 @@
     {
       "id": "01a155a1-86a2-77a7-8a14-e38a9b97827f",
       "display_name": "Hennadii Prykhodko",
+      "display_script": "latin",
       "given": "Hennadii",
       "patronymic": null,
       "surname": "Prykhodko",
@@ -88,6 +90,7 @@
     {
       "id": "01a155a1-8699-77ce-886f-3d2b833f8658",
       "display_name": "Vira Lytvyn",
+      "display_script": "latin",
       "given": "Vira",
       "patronymic": null,
       "surname": "Lytvyn",
@@ -129,6 +132,7 @@
     {
       "id": "01a155a1-86a9-73c2-897f-e5fb5c607389",
       "display_name": "Taisa Prykhodko",
+      "display_script": "latin",
       "given": "Taisa",
       "patronymic": null,
       "surname": "Prykhodko",
@@ -170,6 +174,7 @@
     {
       "id": "01a155a1-86b2-70e3-b2d1-ed30a74b207f",
       "display_name": "Oleksii Prykhodko",
+      "display_script": "latin",
       "given": "Oleksii",
       "patronymic": null,
       "surname": "Prykhodko",
@@ -211,6 +216,7 @@
     {
       "id": "01a155a1-8676-7095-8f2a-b8f8d271b2cf",
       "display_name": "Matvii Lytvyn",
+      "display_script": "latin",
       "given": "Matvii",
       "patronymic": null,
       "surname": "Lytvyn",
@@ -252,6 +258,7 @@
     {
       "id": "01a155a1-8680-72a4-90a1-88f6a9c5796b",
       "display_name": "Zinaida Lytvyn",
+      "display_script": "latin",
       "given": "Zinaida",
       "patronymic": null,
       "surname": "Lytvyn",
@@ -293,6 +300,7 @@
     {
       "id": "01a155a1-8689-707b-ae07-3a703828f526",
       "display_name": "Raisa Lytvyn",
+      "display_script": "latin",
       "given": "Raisa",
       "patronymic": null,
       "surname": "Lytvyn",

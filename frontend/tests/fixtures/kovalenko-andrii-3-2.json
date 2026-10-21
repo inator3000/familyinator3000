@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-22ad-77f2-8eb6-6f801def4cc8",
       "display_name": "Andrii Petrovych Kovalenko",
+      "display_script": "latin",
       "given": "Andrii",
       "patronymic": "Petrovych",
       "surname": "Kovalenko",
@@ -47,6 +48,7 @@
     {
       "id": "01a1556d-2285-74fd-82dd-a8afb8d4a75b",
       "display_name": "Petro Mykolaiovych Kovalenko",
+      "display_script": "latin",
       "given": "Petro",
       "patronymic": "Mykolaiovych",
       "surname": "Kovalenko",
@@ -107,6 +109,7 @@
     {
       "id": "01a1556d-2299-7001-aa1e-e52394199e26",
       "display_name": "Liudmyla Sydorenko",
+      "display_script": "latin",
       "given": "Liudmyla",
       "patronymic": null,
       "surname": "Sydorenko",
@@ -148,6 +151,7 @@
     {
       "id": "01a1556d-22a6-75c1-a9c5-9b7eb32c95e3",
       "display_name": "Iryna Petrivna Melnyk",
+      "display_script": "latin",
       "given": "Iryna",
       "patronymic": "Petrivna",
       "surname": "Melnyk",
@@ -195,6 +199,7 @@
     {
       "id": "01a1556d-229f-71a9-b3ea-1899cd54fd2b",
       "display_name": "Natalia Viktorivna Hrytsenko",
+      "display_script": "latin",
       "given": "Natalia",
       "patronymic": "Viktorivna",
       "surname": "Hrytsenko",
@@ -236,6 +241,7 @@
     {
       "id": "01a1556d-22b3-76fc-bfd1-1275a56d6033",
       "display_name": "Oksana Petrivna Kovalenko",
+      "display_script": "latin",
       "given": "Oksana",
       "patronymic": "Petrivna",
       "surname": "Kovalenko",
@@ -277,6 +283,7 @@
     {
       "id": "01a1556d-2276-7528-824d-ed9b3df1de3e",
       "display_name": "Mykola Petrovych Kovalenko",
+      "display_script": "latin",
       "given": "Mykola",
       "patronymic": "Petrovych",
       "surname": "Kovalenko",
@@ -348,6 +355,7 @@
     {
       "id": "01a1556d-227e-72fb-bcc8-02c8c201cda2",
       "display_name": "Hanna Ivanivna Kovalenko",
+      "display_script": "latin",
       "given": "Hanna",
       "patronymic": "Ivanivna",
       "surname": "Kovalenko",
@@ -419,6 +427,7 @@
     {
       "id": "01a1556d-228c-7510-9bb8-7a53a52afc15",
       "display_name": "Olha Mykolaivna Kovalenko",
+      "display_script": "latin",
       "given": "Olha",
       "patronymic": "Mykolaivna",
       "surname": "Kovalenko",
@@ -460,6 +469,7 @@
     {
       "id": "01a1556d-2292-77af-afc0-f55f20056afc",
       "display_name": "Ivan Mykolaiovych Kovalenko",
+      "display_script": "latin",
       "given": "Ivan",
       "patronymic": "Mykolaiovych",
       "surname": "Kovalenko",
@@ -501,6 +511,7 @@
     {
       "id": "01a1556d-224a-71d8-967f-aa30d9d935a8",
       "display_name": "Petro Hryhorovych Kovalenko",
+      "display_script": "latin",
       "given": "Petro",
       "patronymic": "Hryhorovych",
       "surname": "Kovalenko",
@@ -561,6 +572,7 @@
     {
       "id": "01a1556d-2251-72f5-bc6d-4d2d0a4b2736",
       "display_name": "Kateryna Fedorivna Bondar",
+      "display_script": "latin",
       "given": "Kateryna",
       "patronymic": "Fedorivna",
       "surname": "Bondar",
@@ -627,6 +639,7 @@
     {
       "id": "01a1556d-2259-75fe-880a-e5a1948e2e6d",
       "display_name": "Stepan Bondar",
+      "display_script": "latin",
       "given": "Stepan",
       "patronymic": null,
       "surname": "Bondar",
@@ -687,6 +700,7 @@
     {
       "id": "01a1556d-2260-7731-b185-6f099c0f8dfd",
       "display_name": "Lidiia Stepanivna Bondar",
+      "display_script": "latin",
       "given": "Lidiia",
       "patronymic": "Stepanivna",
       "surname": "Bondar",
@@ -747,6 +761,7 @@
     {
       "id": "01a1556d-2268-75fc-92e3-c367cee9a471",
       "display_name": "Ivan Petrovych Shevchuk",
+      "display_script": "latin",
       "given": "Ivan",
       "patronymic": "Petrovych",
       "surname": "Shevchuk",
@@ -807,6 +822,7 @@
     {
       "id": "01a1556d-226f-7432-b35e-05089b0249af",
       "display_name": "Oleksandra Shevchuk",
+      "display_script": "latin",
       "given": "Oleksandra",
       "patronymic": null,
       "surname": "Shevchuk",

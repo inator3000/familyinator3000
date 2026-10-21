@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-296a-72cf-939a-4b9c02c4a7da",
       "display_name": "Marta Dovzhenko",
+      "display_script": "latin",
       "given": "Marta",
       "patronymic": null,
       "surname": "Dovzhenko",
@@ -47,6 +48,7 @@
     {
       "id": "01a1556d-2962-754f-b300-7a0e9149bcc6",
       "display_name": "Yaroslav Dovzhenko",
+      "display_script": "latin",
       "given": "Yaroslav",
       "patronymic": null,
       "surname": "Dovzhenko",
@@ -88,6 +90,7 @@
     {
       "id": "01a1556d-2970-769a-aaa3-34aabdeea5ac",
       "display_name": "Ilko Dovzhenko",
+      "display_script": "latin",
       "given": "Ilko",
       "patronymic": null,
       "surname": "Dovzhenko",

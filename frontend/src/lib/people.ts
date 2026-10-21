@@ -98,7 +98,8 @@ export function otherNameLabel(name: OtherName, displayScript: string | null): s
 }
 
 function isOtherScript(name: Pick<OtherName, 'type' | 'script'>, displayScript: string | null) {
-  return name.type === 'birth' && displayScript !== null && name.script !== displayScript
+  // A missing script (an answer without the field) shows no other-script name rather than all.
+  return name.type === 'birth' && displayScript != null && name.script !== displayScript
 }
 
 /** The birth names written in another script than the display name (Mykola → Микола). */

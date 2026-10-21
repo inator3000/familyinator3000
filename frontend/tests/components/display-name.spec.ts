@@ -143,9 +143,11 @@ describe('another script is another script than the display name’s', () => {
     wrapper = mount(PersonPanel, {
       props: { person: mykolaLatin, detail: null, mobile: false, isFocus: false },
     })
-    expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toContain(
+    // Only his Cyrillic birth name: "Николай Петровичъ Коваленко" is an "other" name, not his
+    // birth name in another script.
+    expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toEqual([
       'Микола Петрович Коваленко',
-    )
+    ])
   })
 
   it('a People row shows no other-script name for a birth name in the same script', () => {

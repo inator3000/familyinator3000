@@ -6,6 +6,7 @@
     {
       "id": "01a155a1-870a-71b1-8998-d6823dfcd971",
       "display_name": "Danylo Tymoshenko",
+      "display_script": "latin",
       "given": "Danylo",
       "patronymic": null,
       "surname": "Tymoshenko",
@@ -47,6 +48,7 @@
     {
       "id": "01a155a1-86f0-745d-90b2-d2a5dd63557e",
       "display_name": "Volodymyr Tymoshenko",
+      "display_script": "latin",
       "given": "Volodymyr",
       "patronymic": null,
       "surname": "Tymoshenko",
@@ -88,6 +90,7 @@
     {
       "id": "01a155a1-86f9-7520-b6dc-f498a957156b",
       "display_name": "Svitlana Tymoshenko",
+      "display_script": "latin",
       "given": "Svitlana",
       "patronymic": null,
       "surname": "Tymoshenko",
@@ -129,6 +132,7 @@
     {
       "id": "01a155a1-8701-731f-94a1-24bfbe372bb4",
       "display_name": "Ihor Bilous",
+      "display_script": "latin",
       "given": "Ihor",
       "patronymic": null,
       "surname": "Bilous",

@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-240b-723b-923e-75cb7b9fd4be",
       "display_name": "Taras Hnatiuk",
+      "display_script": "latin",
       "given": "Taras",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -66,6 +67,7 @@
     {
       "id": "01a1556d-2413-712f-a4b2-bec468756bc7",
       "display_name": "Oksana Lysenko",
+      "display_script": "latin",
       "given": "Oksana",
       "patronymic": null,
       "surname": "Lysenko",
@@ -107,6 +109,7 @@
     {
       "id": "01a1556d-2428-75ae-8dd9-4d6f4a6f9c9c",
       "display_name": "Vira Hnatiuk",
+      "display_script": "latin",
       "given": "Vira",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -148,6 +151,7 @@
     {
       "id": "01a1556d-242f-7245-8399-5e4142472857",
       "display_name": "Yurii Hnatiuk",
+      "display_script": "latin",
       "given": "Yurii",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -189,6 +193,7 @@
     {
       "id": "01a1556d-241a-77a6-b9df-837f1aade216",
       "display_name": "Maryna Tkachenko",
+      "display_script": "latin",
       "given": "Maryna",
       "patronymic": null,
       "surname": "Tkachenko",
@@ -230,6 +235,7 @@
     {
       "id": "01a1556d-2436-760a-8650-ccdcd2f860b0",
       "display_name": "Olena Hnatiuk",
+      "display_script": "latin",
       "given": "Olena",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -271,6 +277,7 @@
     {
       "id": "01a1556d-243d-72ba-a88f-7a77dedc89e4",
       "display_name": "Denys Hnatiuk",
+      "display_script": "latin",
       "given": "Denys",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -312,6 +319,7 @@
     {
       "id": "01a1556d-2443-73f2-97f5-9969ef422a10",
       "display_name": "Bohdan Hnatiuk",
+      "display_script": "latin",
       "given": "Bohdan",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -353,6 +361,7 @@
     {
       "id": "01a1556d-2422-767c-b898-eb84db78c19b",
       "display_name": "Daryna Moroz",
+      "display_script": "latin",
       "given": "Daryna",
       "patronymic": null,
       "surname": "Moroz",
@@ -394,6 +403,7 @@
     {
       "id": "01a1556d-244a-70b2-9bac-ececeffc6be3",
       "display_name": "Bohdan Hnatiuk",
+      "display_script": "latin",
       "given": "Bohdan",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -435,6 +445,7 @@
     {
       "id": "01a1556d-2450-76ba-b089-fcadb954f230",
       "display_name": "Iryna Hnatiuk",
+      "display_script": "latin",
       "given": "Iryna",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -476,6 +487,7 @@
     {
       "id": "01a1556d-23fb-7444-80a1-a998d81a4f7d",
       "display_name": "Ostap Hnatiuk",
+      "display_script": "latin",
       "given": "Ostap",
       "patronymic": null,
       "surname": "Hnatiuk",
@@ -536,6 +548,7 @@
     {
       "id": "01a1556d-2404-7000-9a71-81099acbe828",
       "display_name": "Yevdokiia Hnatiuk",
+      "display_script": "latin",
       "given": "Yevdokiia",
       "patronymic": null,
       "surname": "Hnatiuk",

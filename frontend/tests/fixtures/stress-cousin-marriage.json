@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-28f9-745f-9240-14eefa4bb0b7",
       "display_name": "Nazar Melnyk",
+      "display_script": "latin",
       "given": "Nazar",
       "patronymic": null,
       "surname": "Melnyk",
@@ -47,6 +48,7 @@
     {
       "id": "01a1556d-28eb-7021-93fe-492e667ba2bd",
       "display_name": "Oleh Melnyk",
+      "display_script": "latin",
       "given": "Oleh",
       "patronymic": null,
       "surname": "Melnyk",
@@ -88,6 +90,7 @@
     {
       "id": "01a1556d-28f1-7206-8ae9-60815ca950ef",
       "display_name": "Zoia Hrytsai",
+      "display_script": "latin",
       "given": "Zoia",
       "patronymic": null,
       "surname": "Hrytsai",
@@ -129,6 +132,7 @@
     {
       "id": "01a1556d-28ce-70e5-9059-755350f76bd7",
       "display_name": "Pavlo Melnyk",
+      "display_script": "latin",
       "given": "Pavlo",
       "patronymic": null,
       "surname": "Melnyk",
@@ -170,6 +174,7 @@
     {
       "id": "01a1556d-28d6-72fa-9e19-da4a42977656",
       "display_name": "Liubov Koval",
+      "display_script": "latin",
       "given": "Liubov",
       "patronymic": null,
       "surname": "Koval",
@@ -211,6 +216,7 @@
     {
       "id": "01a1556d-28e4-713f-af5d-60c0550dbdfc",
       "display_name": "Mykola Hrytsai",
+      "display_script": "latin",
       "given": "Mykola",
       "patronymic": null,
       "surname": "Hrytsai",
@@ -252,6 +258,7 @@
     {
       "id": "01a1556d-28dd-7101-a668-1ff13140aa17",
       "display_name": "Halyna Hrytsai",
+      "display_script": "latin",
       "given": "Halyna",
       "patronymic": null,
       "surname": "Hrytsai",
@@ -293,6 +300,7 @@
     {
       "id": "01a1556d-28c0-746a-a621-910a0d80f6d0",
       "display_name": "Danylo Melnyk",
+      "display_script": "latin",
       "given": "Danylo",
       "patronymic": null,
       "surname": "Melnyk",
@@ -334,6 +342,7 @@
     {
       "id": "01a1556d-28c7-751b-8a9a-e4832991ec85",
       "display_name": "Ustyna Melnyk",
+      "display_script": "latin",
       "given": "Ustyna",
       "patronymic": null,
       "surname": "Melnyk",

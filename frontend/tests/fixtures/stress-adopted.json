@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-299c-7444-bc33-fed78204517f",
       "display_name": "Kostiantyn Marchuk",
+      "display_script": "latin",
       "given": "Kostiantyn",
       "patronymic": null,
       "surname": "Marchuk",
@@ -47,6 +48,7 @@
     {
       "id": "01a1556d-2980-75f4-ba9b-1e7bd0533636",
       "display_name": "Viktor Pavlenko",
+      "display_script": "latin",
       "given": "Viktor",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -88,6 +90,7 @@
     {
       "id": "01a1556d-2987-731c-bca4-1f7391a98b41",
       "display_name": "Inna Pavlenko",
+      "display_script": "latin",
       "given": "Inna",
       "patronymic": null,
       "surname": "Pavlenko",
@@ -129,6 +132,7 @@
     {
       "id": "01a1556d-298e-7107-a15e-a68c7afe62b8",
       "display_name": "Serhii Marchuk",
+      "display_script": "latin",
       "given": "Serhii",
       "patronymic": null,
       "surname": "Marchuk",
@@ -170,6 +174,7 @@
     {
       "id": "01a1556d-2995-730c-bbce-ec3964a55762",
       "display_name": "Alla Marchuk",
+      "display_script": "latin",
       "given": "Alla",
       "patronymic": null,
       "surname": "Marchuk",
@@ -211,6 +216,7 @@
     {
       "id": "01a1556d-29a4-7270-ad1d-62e34a8fb1fb",
       "display_name": "Lesia Marchuk",
+      "display_script": "latin",
       "given": "Lesia",
       "patronymic": null,
       "surname": "Marchuk",

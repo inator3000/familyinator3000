@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-2230-72a9-8ca3-6969e1feaae5",
       "display_name": "Paraskeviia",
+      "display_script": "latin",
       "given": "Paraskeviia",
       "patronymic": null,
       "surname": null,
@@ -47,6 +48,7 @@
     {
       "id": "01a1556d-221f-761a-8607-28bf7bf005c2",
       "display_name": "Hryhorii Kovalenko",
+      "display_script": "latin",
       "given": "Hryhorii",
       "patronymic": null,
       "surname": "Kovalenko",
@@ -107,6 +109,7 @@
     {
       "id": "01a1556d-224a-71d8-967f-aa30d9d935a8",
       "display_name": "Petro Hryhorovych Kovalenko",
+      "display_script": "latin",
       "given": "Petro",
       "patronymic": "Hryhorovych",
       "surname": "Kovalenko",
@@ -167,6 +170,7 @@
     {
       "id": "01a1556d-2251-72f5-bc6d-4d2d0a4b2736",
       "display_name": "Kateryna Fedorivna Bondar",
+      "display_script": "latin",
       "given": "Kateryna",
       "patronymic": "Fedorivna",
       "surname": "Bondar",

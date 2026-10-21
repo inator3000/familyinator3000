@@ -6,6 +6,7 @@
     {
       "id": "01a1556d-294b-727c-be15-ef858026980a",
       "display_name": "Artem Romaniuk",
+      "display_script": "latin",
       "given": "Artem",
       "patronymic": null,
       "surname": "Romaniuk",
@@ -47,6 +48,7 @@
     {
       "id": "01a1556d-2944-7155-a5e7-d5e1414b145d",
       "display_name": "Larysa Romaniuk",
+      "display_script": "latin",
       "given": "Larysa",
       "patronymic": null,
       "surname": "Romaniuk",
@@ -88,6 +90,7 @@
     {
       "id": "01a1556d-2952-758c-8101-0d8c8348b475",
       "display_name": "Dana Romaniuk",
+      "display_script": "latin",
       "given": "Dana",
       "patronymic": null,
       "surname": "Romaniuk",
