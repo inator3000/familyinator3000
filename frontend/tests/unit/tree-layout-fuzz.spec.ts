@@ -13,6 +13,9 @@ import { definedSides, fuzzWindow, layoutViolations } from '../support/treeFuzz'
 // sizes and both orientations (ancestors on top, newer generations on top).
 const WINDOWS = 6000
 const BLOCK = 1500
+// A block of layouts takes ~2.4 s here and ~5.4 s on a busy CI runner, past vitest's 5 s
+// default; this limit only has to catch a hang.
+const BLOCK_TIMEOUT = 30_000
 const MODES = [
   ['desktop', DESKTOP_LAYOUT],
   ['compact', COMPACT_LAYOUT],
@@ -41,27 +44,35 @@ function failures(from: number, to: number): string[] {
 describe(`tree layout on ${WINDOWS} seeded random windows, desktop and compact, both ways up`, () => {
   for (let from = 1; from <= WINDOWS; from += BLOCK) {
     const to = from + BLOCK - 1
-    it(`windows ${from}–${to}: no overlap, generation rows, every person once, children under their bar, partners adjacent, orthogonal connectors through no node, no overlapping bars, every bar inside its gap, ghost slots on the parents' side, and no ghost slot's line (a ghost for both parents, or the stem between a single parent and the other's ghost) crossing another family's children bar`, () => {
-      expect(failures(from, to)).toEqual([])
-    })
+    it(
+      `windows ${from}–${to}: no overlap, generation rows, every person once, children under their bar, partners adjacent, orthogonal connectors through no node, no overlapping bars, every bar inside its gap, ghost slots on the parents' side, and no ghost slot's line (a ghost for both parents, or the stem between a single parent and the other's ghost) crossing another family's children bar`,
+      () => {
+        expect(failures(from, to)).toEqual([])
+      },
+      BLOCK_TIMEOUT,
+    )
   }
 
   for (let from = 1; from <= WINDOWS; from += BLOCK) {
     const to = from + BLOCK - 1
-    it(`windows ${from}–${to}: every person on the family sides of the definition (the focus's and the partner's father's and mother's sides, married-in people, several sides)`, () => {
-      const wrong: string[] = []
-      for (let seed = from; seed <= to && wrong.length < 20; seed++) {
-        const { tree } = fuzzWindow(seed)
-        const { sides } = familySides(tree)
-        const expected = definedSides(tree)
-        for (const person of tree.people) {
-          const got = (sides.get(person.id) ?? []).join()
-          const want = (expected.get(person.id) ?? []).join()
-          if (got !== want) wrong.push(`window ${seed} ${person.id}: ${got} for ${want}`)
+    it(
+      `windows ${from}–${to}: every person on the family sides of the definition (the focus's and the partner's father's and mother's sides, married-in people, several sides)`,
+      () => {
+        const wrong: string[] = []
+        for (let seed = from; seed <= to && wrong.length < 20; seed++) {
+          const { tree } = fuzzWindow(seed)
+          const { sides } = familySides(tree)
+          const expected = definedSides(tree)
+          for (const person of tree.people) {
+            const got = (sides.get(person.id) ?? []).join()
+            const want = (expected.get(person.id) ?? []).join()
+            if (got !== want) wrong.push(`window ${seed} ${person.id}: ${got} for ${want}`)
+          }
         }
-      }
-      expect(wrong).toEqual([])
-    })
+        expect(wrong).toEqual([])
+      },
+      BLOCK_TIMEOUT,
+    )
   }
 
   it('reaches every family side and people on several', () => {

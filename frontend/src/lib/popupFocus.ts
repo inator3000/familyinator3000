@@ -3,7 +3,7 @@
 // delete confirmation) can be left with focus on the trap's own sentinel, outside
 // the card, so Tab and a screen reader start from nowhere. ui-kit's ResponsiveDrawer
 // moves focus in after it opens; ModalCard (ui-kit 1.2.0) does not.
-// TEMPORARY, until ModalCard moves focus in itself (the same kit change as the
+// TEMPORARY, until ModalCard moves focus in itself (ui-kit #115, the same kit change as the
 // FormField group spacing in styles/family.css); then delete this file and its callers.
 
 const FOCUSABLE =

@@ -588,6 +588,7 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
           <SegmentedPicker
             v-if="picking === 'other'"
             v-model="pickRole"
+            class="fam-event__roles"
             :options="OTHER_ROLES"
             aria-label="Role"
             size="small"
@@ -757,5 +758,11 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
   margin: 0 0 12px;
   font-size: 13.5px;
   line-height: 1.5;
+}
+/* Five roles do not fit one row on a phone ("Godpar…"): rows of three, like the date's qualifiers. */
+@media (max-width: 520px) {
+  .fam-event__roles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 </style>
