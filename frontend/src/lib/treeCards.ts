@@ -111,7 +111,7 @@ export function cardKin(person: Related, fields: readonly CardField[]): string {
 export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
   const device = compact ? 'compact' : 'desktop'
   const portrait = AVATAR_PX[look.avatar][device]
-  const nameGap = NAME_GAP[device]
+  const nameGap: number = NAME_GAP[device]
   const lines = cardLines(look).reduce((sum, line) => sum + LINE[device][line], nameGap)
   if (look.style === 'top') {
     // The marks sit in the top corner, by the photo: a big photo widens the card so that all
