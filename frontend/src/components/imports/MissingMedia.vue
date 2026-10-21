@@ -88,11 +88,16 @@ const confirmTitle = computed(() => {
 })
 const confirmText = computed(() => {
   const item = asked.value?.item
-  const links = item ? item.links : (list.value?.link_total ?? 0)
-  const what = item
-    ? `This forgets ${item.path} and its ${count(links, 'link', 'links')} to people, events and sources.`
-    : `This forgets ${count(total.value, 'missing file', 'missing files')} and their ${count(links, 'link', 'links')} to people, events and sources.`
-  return `${what} The people, events and sources stay; a file uploaded later is no longer attached to them.`
+  const stay = 'The people, events and sources stay; a file uploaded later is not attached to them.'
+  if (!item) {
+    const links = list.value?.link_total ?? 0
+    return `This forgets ${count(total.value, 'missing file', 'missing files')} and their ${count(links, 'link', 'links')} to people, events and sources. ${stay}`
+  }
+  const shown = item.targets.slice(0, 3).map(targetText)
+  if (item.targets.length > 3) shown.push(count(item.targets.length - 3, 'more', 'more'))
+  return shown.length
+    ? `This forgets ${item.path}, shown with ${shown.join(', ')}. ${stay}`
+    : `This forgets ${item.path}. ${stay}`
 })
 
 const { pending: deleting, run: remove } = useAsyncAction(async () => {
@@ -164,7 +169,6 @@ watch(attaching, (value) => emit('attaching', value))
           ? count(total, 'media file is missing', 'media files are missing')
           : 'No media files are missing'
       "
-      :hint="total ? 'Imported records point to them by path' : ''"
     >
       <template v-if="total" #actions>
         <SoftButton size="small" tone="danger" :disabled="deleting" @click="ask(null)">
@@ -222,8 +226,9 @@ watch(attaching, (value) => emit('attaching', value))
 
     <template v-if="total">
       <p class="missing-text">
-        Upload the files, or a ZIP of the program's photo folder: each is matched by its name (a ZIP
-        by the path the GEDCOM file wrote) and appears where the file showed it.
+        Imported records point to these files by path. Upload them, or a ZIP of the program's photo
+        folder: each is matched by its name (a ZIP by the path the GEDCOM file wrote) and appears
+        where the file showed it.
       </p>
       <FileDropzone
         v-model="picked"

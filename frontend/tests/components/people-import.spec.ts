@@ -308,6 +308,9 @@ describe('the missing media files', () => {
     buttons(/^Delete parish-page\.jpg$/)[0]!.click()
     await flushPromises()
     expect(confirmDialog().textContent).toContain('Delete the missing file parish-page.jpg?')
+    expect(confirmDialog().textContent).toContain(
+      'This forgets photos/parish-page.jpg, shown with S1 · Parish book of Zelenyi Hai.',
+    )
     expect(sent('DELETE', `/missing-media/${M2}`)).toHaveLength(0)
     buttons(/^Delete file$/, confirmDialog())[0]!.click()
     await flushPromises()

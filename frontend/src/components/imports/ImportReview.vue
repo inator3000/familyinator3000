@@ -222,7 +222,7 @@ const after = computed(() => {
           </div>
           <SoftButton size="small" :disabled="busy" @click="emit('replace')">Replace</SoftButton>
         </div>
-        <MetricGrid :columns="4" :mobile-columns="2" class="import-file__metrics">
+        <MetricGrid :columns="2" :mobile-columns="2" class="import-file__metrics">
           <MetricCard label="People" :value="preview.counts.people" tone="brand" />
           <MetricCard label="Families" :value="preview.counts.families" />
           <MetricCard label="Events" :value="preview.counts.events" />
