@@ -10,6 +10,8 @@ const emit = defineEmits<{ changed: [] }>()
 
 // An upload or an attach runs in this tab: closing would drop it.
 const busy = ref(false)
+// The import the popup follows, kept while it is closed.
+const current = ref<string | null>(null)
 watch(show, (open) => {
   if (!open) busy.value = false
 })
@@ -17,6 +19,10 @@ watch(show, (open) => {
 
 <template>
   <ModalCard v-model:show="show" title="Import GEDCOM" size="wide" :busy="busy">
-    <ImportFlow @busy="(value: boolean) => (busy = value)" @changed="emit('changed')" />
+    <ImportFlow
+      v-model:current="current"
+      @busy="(value: boolean) => (busy = value)"
+      @changed="emit('changed')"
+    />
   </ModalCard>
 </template>

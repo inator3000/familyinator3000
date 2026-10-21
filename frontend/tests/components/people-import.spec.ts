@@ -88,6 +88,26 @@ function missingFiles(): MissingMediaList {
   }
 }
 
+function finishedRun(): ImportRecord {
+  return {
+    ...running(),
+    status: 'done',
+    done: 500,
+    result: { people: 3, families: 1, events: 4, sources: 0, first_person_id: TARAS },
+    finished_at: '2026-10-20T02:05:00Z',
+  } as unknown as ImportRecord
+}
+
+// ModalCard without naive-ui's transition: shown or gone at once.
+const InstantModal = {
+  props: { show: Boolean, title: { type: String, default: '' } },
+  emits: ['update:show'],
+  template: `<div v-if="show" role="dialog" :aria-label="title">
+    <button type="button" aria-label="Close" @click="$emit('update:show', false)">×</button>
+    <slot /><slot name="footer" />
+  </div>`,
+}
+
 let jobs: ImportRecord[]
 let missing: MissingMediaList
 
@@ -178,7 +198,9 @@ describe('the import on People', () => {
     window.happyDOM?.setViewport({ width: 1024, height: 768 })
   })
 
-  async function visit(address = '/people') {
+  // `instant`: popups open and close without naive-ui's transition, which never
+  // ends under happy-dom, so a closed popup's content really goes.
+  async function visit(address = '/people', instant = false) {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -190,7 +212,10 @@ describe('the import on People', () => {
     await router.push(address)
     wrapper = mount(
       { template: '<router-view />' },
-      { global: { plugins: [router] }, attachTo: document.body },
+      {
+        global: { plugins: [router], stubs: instant ? { ModalCard: InstantModal } : {} },
+        attachTo: document.body,
+      },
     )
     await flushPromises()
   }
@@ -233,18 +258,32 @@ describe('the import on People', () => {
 
   it('keeps an import running when the popup closes and shows it again on reopening', async () => {
     jobs = [running()]
-    await visit('/people?import=1')
+    await visit('/people?import=1', true)
     expect(importDialog()?.textContent).toContain('25% · 125 of 500 records')
-    const close = importDialog()!.querySelector<HTMLElement>('.n-base-close')
-    close!.click()
+    buttons(/^Close$/, importDialog()!)[0]!.click()
     await flushPromises()
-    expect(wrapper!.findComponent({ name: 'ImportDialog' }).props('show')).toBe(false)
+    expect(importDialog()).toBeNull()
     expect(sent('POST', `/imports/${RUNNING}/cancel`)).toHaveLength(0)
 
     buttons(/^Import GEDCOM$/)[0]!.click()
     await flushPromises()
+    // Opened again, it asks the server afresh and finds the job still running.
+    expect(sent('GET', '/imports')).toHaveLength(2)
     expect(importDialog()?.textContent).toContain('25% · 125 of 500 records')
     expect(sent('POST', `/imports/${RUNNING}/cancel`)).toHaveLength(0)
+  })
+
+  it('shows the result of a run that ended while the popup was closed', async () => {
+    jobs = [running()]
+    await visit('/people?import=1', true)
+    buttons(/^Close$/, importDialog()!)[0]!.click()
+    await flushPromises()
+    jobs = [finishedRun()]
+
+    buttons(/^Import GEDCOM$/)[0]!.click()
+    await flushPromises()
+    expect(importDialog()?.textContent).toContain('Imported')
+    expect(importDialog()?.textContent).toContain('Open the tree')
   })
 })
 

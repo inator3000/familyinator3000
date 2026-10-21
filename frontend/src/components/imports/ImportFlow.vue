@@ -51,7 +51,8 @@ const jobs = ref<ImportRecord[]>([])
 const loading = ref(true)
 const loadFailure = ref('')
 // The import this screen follows: the one being reviewed, run or just finished.
-const currentId = ref<string | null>(null)
+// The popup keeps it while closed, so a run that ended meanwhile shows its result.
+const currentId = defineModel<string | null>('current', { default: null })
 // Bumped when a job ends, so the missing files are read again.
 const missingVersion = ref(0)
 const attaching = ref(false)
