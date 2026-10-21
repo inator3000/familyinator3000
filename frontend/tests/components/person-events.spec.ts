@@ -22,6 +22,7 @@ const BIRTH_1921 = '01a1556d-0000-7000-8000-0000000000b1'
 const BIRTH_1923 = '01a1556d-0000-7000-8000-0000000000b2'
 const MARRIAGE_A = '01a1556d-0000-7000-8000-0000000000c1'
 const MARRIAGE_B = '01a1556d-0000-7000-8000-0000000000c2'
+const BAPTISM = '01a1556d-0000-7000-8000-0000000000d1'
 const WEDDING = '01a1556d-0000-7000-8000-00000000aa01'
 const RING = '01a1556d-0000-7000-8000-00000000aa02'
 const LICENCE = '01a1556d-0000-7000-8000-00000000aa03'
@@ -196,6 +197,37 @@ describe('Person timeline', () => {
       'Hanna Shevchuk',
       '/person/h',
     ])
+  })
+
+  it('links the other participants by role, and leaves one without a person as text', async () => {
+    const participant = (person_id: string | null, display_name: string, role: string) => ({
+      person_id,
+      display_name,
+      role,
+    })
+    const baptism = {
+      ...event(BAPTISM, 'baptism', 1921, true),
+      label: 'Baptism',
+      proof: 'unconfirmed',
+      participants: [
+        participant(MYKOLA, 'Mykola Kovalenko', 'principal'),
+        participant('olena', 'Olena Bondar', 'godparent'),
+        participant(null, 'Ivan Hrytsenko', 'witness'),
+      ],
+    }
+    await wrapper!.setProps({
+      person: { ...person, events: [...person.events, baptism] } as Person,
+    })
+    const people = row('Baptism').querySelector('.timeline__people')!
+    expect(people.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'godparent Olena Bondar · witness Ivan Hrytsenko',
+    )
+    expect(
+      [...people.querySelectorAll('a')].map((link) => [
+        link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]),
+    ).toEqual([['Olena Bondar', '/person/olena']])
   })
 
   it('shows one thumbnail for an event with photos, counting the rest', () => {
