@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ActionMenu, ResponsiveDrawer } from '@inator/ui-kit'
+import { ActionMenu, ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { MediaRef, Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
@@ -132,13 +132,11 @@ async function open() {
 
 const named = (name: string) =>
   document.body.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
-/** The open event sheet's title, or null while none is open. */
+/** The open event form's title, or null while none is open. */
 const eventSheet = () =>
   wrapper!
-    .findAllComponents(ResponsiveDrawer)
-    .find(
-      (drawer) => drawer.props('modelValue') && drawer.props('subtitle') === record.display_name,
-    )
+    .findAllComponents(ModalCard)
+    .find((popup) => popup.props('show') && popup.props('subtitle') === record.display_name)
     ?.props('title') ?? null
 
 beforeEach(() => {
