@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import type { PlacedLabel } from '../lib/treeOverlays'
 
 /**
@@ -19,10 +20,51 @@ function length(label: PlacedLabel): number {
   const room = Math.min(label.room - 8, 2 * (label.y - props.top), 2 * (props.bottom - label.y))
   return Math.max(24, Math.min(150, room))
 }
+
+// Phone labels are measured in their own font: 600 10px, 7 px of padding at each end.
+const root = ref<HTMLElement | null>(null)
+const fontsLoaded = ref(0)
+const widths = new Map<string, number>()
+let context: CanvasRenderingContext2D | null | undefined
+onMounted(() =>
+  document.fonts?.ready.then(() => {
+    widths.clear()
+    fontsLoaded.value++
+  }),
+)
+/** The text's width in a phone label, or null where nothing can measure it. */
+function textWidth(text: string): number | null {
+  void fontsLoaded.value
+  if (context === undefined) context = document.createElement('canvas').getContext?.('2d') ?? null
+  if (!context) return null
+  let width = widths.get(text)
+  if (width === undefined) {
+    // The page's font until the strip is in the page.
+    context.font = `600 10px ${getComputedStyle(root.value ?? document.body).fontFamily}`
+    width = context.measureText(text).width
+    widths.set(text, width)
+  }
+  return width
+}
+/** A phone label too long for one line takes a second one after a hyphen (or a space), but
+ * only when the rest fits on it; otherwise it keeps one line that ends in "…". */
+function twoLines(label: PlacedLabel): boolean {
+  const room = length(label) - 14
+  const fits = (text: string) => (textWidth(text) ?? Infinity) <= room
+  if (textWidth(label.text) === null || fits(label.text)) return false
+  // The first line takes as much as fits, as the browser breaks it.
+  let first = 0
+  for (const match of label.text.matchAll(/[- ]/g)) {
+    const at = match.index + 1
+    if (fits(label.text.slice(0, at).trimEnd())) first = at
+  }
+  return first > 0 && fits(label.text.slice(first))
+}
 </script>
 
 <template>
   <div
+    ref="root"
     class="fam-gens"
     :class="{ 'fam-gens--compact': compact }"
     role="list"
@@ -33,7 +75,10 @@ function length(label: PlacedLabel): number {
       :key="label.generation"
       role="listitem"
       class="fam-gens__label inator-glass"
-      :class="{ 'fam-gens__label--focus': label.generation === 0 }"
+      :class="{
+        'fam-gens__label--focus': label.generation === 0,
+        'fam-gens__label--two-lines': compact && twoLines(label),
+      }"
       :style="{
         top: `${label.y}px`,
         ...(compact ? { maxHeight: `${length(label)}px` } : {}),
@@ -65,8 +110,11 @@ function length(label: PlacedLabel): number {
   line-height: 13px;
   color: var(--color-text-muted);
   border-radius: 8px;
-  /* Long names wrap after a hyphen ("Great-great-" / "grandchildren"), never inside a word. */
+  /* Long names wrap after a hyphen ("Great-great-" / "grandchildren"), never inside a word;
+     a single word too wide for the label (a long given name) ends in "…". */
   overflow-wrap: normal;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .fam-gens__label--focus {
   color: var(--color-brand);
@@ -77,12 +125,14 @@ function length(label: PlacedLabel): number {
   padding: 7px 3px;
   transform: translateY(-50%) rotate(180deg);
   writing-mode: vertical-rl;
-  /* At most two lines, the second after a hyphen; a word with no room left ends in "…". */
-  max-width: 30px;
   font-size: 10px;
   line-height: 12px;
-  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
   border-radius: 7px;
+}
+.fam-gens--compact .fam-gens__label--two-lines {
+  max-width: 30px;
+  white-space: normal;
 }
 </style>

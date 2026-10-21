@@ -24,7 +24,8 @@ import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 // browser gives them: the canvas under the 57 px header, the sheet 10 px above the bottom,
 // 203 px tall with its padding (12 + 6) and border (1 + 1), which its content box leaves out.
 const CANVAS = { left: 0, top: 57, right: 390, bottom: 844 }
-const SHEET = { left: 10, top: 631, right: 380, bottom: 834 }
+const PEEK = { left: 10, top: 631, right: 380, bottom: 834 }
+let SHEET = PEEK
 const SHEET_CONTENT = { width: 346, height: 183 }
 
 const SETTINGS = {
@@ -81,6 +82,7 @@ describe('the phone minimap and the person sheet', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
   beforeEach(() => {
+    SHEET = PEEK
     document.body.innerHTML = ''
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
@@ -113,7 +115,8 @@ describe('the phone minimap and the person sheet', () => {
     vi.restoreAllMocks()
   })
 
-  it('keeps the minimap’s bottom edge at least 8 px above the peeking sheet during a pan', async () => {
+  /** The tree page with someone selected, so the sheet is up. */
+  async function openWithSheet() {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/tree', component: TreeView }],
@@ -128,8 +131,10 @@ describe('the phone minimap and the person sheet', () => {
     document.querySelectorAll<HTMLButtonElement>('button.fam-node')[1]!.click()
     await flushPromises()
     expect(document.querySelector('.fam-panel')).toBeTruthy()
+  }
 
-    // The tree is wider than the phone: a pan wakes the minimap.
+  /** A pan held down; the returned function lets go. */
+  async function pan() {
     const host = document.querySelector('.fam-tree')!
     const send = (type: string, x: number, y: number) =>
       host.dispatchEvent(
@@ -139,11 +144,28 @@ describe('the phone minimap and the person sheet', () => {
     send('pointermove', 180, 290)
     send('pointermove', 160, 280)
     await flushPromises()
+    return () => send('pointerup', 160, 280)
+  }
+
+  it('keeps the minimap’s bottom edge at least 8 px above the peeking sheet during a pan', async () => {
+    await openWithSheet()
+
+    // The tree is wider than the phone: a pan wakes the minimap.
+    const end = await pan()
     const map = document.querySelector<HTMLElement>('.fam-minimap')!
     expect(map.classList.contains('fam-minimap--awake')).toBe(true)
 
     const bottomEdge = CANVAS.bottom - Number.parseFloat(map.style.bottom)
     expect(SHEET.top - bottomEdge).toBeGreaterThanOrEqual(8)
-    send('pointerup', 160, 280)
+    end()
+  })
+
+  it('leaves the minimap out while the opened sheet leaves it no room under the toolbar', async () => {
+    // "Relatives and more": the sheet reaches up to 70 px under the canvas's top.
+    SHEET = { ...PEEK, top: CANVAS.top + 70 }
+    await openWithSheet()
+    const end = await pan()
+    expect(document.querySelector('.fam-minimap')).toBeNull()
+    end()
   })
 })
