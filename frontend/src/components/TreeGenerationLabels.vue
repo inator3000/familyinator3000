@@ -65,7 +65,8 @@ function length(label: PlacedLabel): number {
   line-height: 13px;
   color: var(--color-text-muted);
   border-radius: 8px;
-  overflow-wrap: anywhere;
+  /* Long names wrap after a hyphen ("Great-great-" / "grandchildren"), never inside a word. */
+  overflow-wrap: normal;
 }
 .fam-gens__label--focus {
   color: var(--color-brand);
@@ -73,14 +74,14 @@ function length(label: PlacedLabel): number {
 /* Phone: a narrow strip of vertical text read bottom to top, so cards keep their width. */
 .fam-gens--compact .fam-gens__label {
   left: 4px;
-  max-width: none;
   padding: 7px 3px;
   transform: translateY(-50%) rotate(180deg);
   writing-mode: vertical-rl;
+  /* At most two lines, the second after a hyphen; a word with no room left ends in "…". */
+  max-width: 30px;
   font-size: 10px;
   line-height: 12px;
   overflow: hidden;
-  white-space: nowrap;
   text-overflow: ellipsis;
   border-radius: 7px;
 }
