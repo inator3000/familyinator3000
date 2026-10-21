@@ -165,6 +165,11 @@ describe('the tree view settings', () => {
       (item) => item.textContent?.trim() === label,
     )!
 
+  const switchOf = (label: string) =>
+    [...document.body.querySelectorAll('.inator-toggle-field')]
+      .find((field) => field.querySelector('.inator-toggle-field__label')?.textContent === label)!
+      .querySelector<HTMLElement>('[role="switch"]')!
+
   const limitFields = () =>
     wrapper!
       .findAllComponents(FormSelect)
@@ -304,7 +309,7 @@ describe('the tree view settings', () => {
   it('turns the tree the classic way up and back', async () => {
     await open()
     await openView()
-    const toggle = document.body.querySelector<HTMLElement>('[role="switch"]')!
+    const toggle = switchOf('Newer generations on top')
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     toggle.click()
     await flushPromises()
@@ -395,7 +400,7 @@ describe('the tree view settings', () => {
   it('turns the family-side colours off and keeps that as the default', async () => {
     await open()
     await openView()
-    const toggle = [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].at(-1)!
+    const toggle = switchOf('Colour by family side')
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     toggle.click()
     await flushPromises()

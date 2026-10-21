@@ -298,6 +298,11 @@ const sideEntries = computed(() => {
     label: labels[side],
   }))
 })
+const cards = computed(() => ({
+  fields: settings.cardFields,
+  avatar: settings.avatarSize,
+  style: settings.cardStyle,
+}))
 const focusLabel = computed(() =>
   focusPerson.value
     ? {
@@ -323,6 +328,7 @@ const focusLabel = computed(() =>
         :cover-top="coverTop"
         :newer-on-top="settings.newerOnTop"
         :sides="settings.familySides"
+        :cards="cards"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"

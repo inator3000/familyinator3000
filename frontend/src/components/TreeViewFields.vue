@@ -10,6 +10,7 @@ import {
   ToggleField,
 } from '@inator/ui-kit'
 import type { TreeMode, TreeSettings } from '../api/contracts'
+import type { AvatarSize, CardField, CardStyle } from '../lib/treeCards'
 import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
 
 /** The tree's view settings: which relatives, how many generations, which way up and the
@@ -57,6 +58,40 @@ const limit = (key: 'ancestors' | 'descendants') =>
   })
 const ancestors = limit('ancestors')
 const descendants = limit('descendants')
+/** Cards: the lines a card can add, its photo size and style. Relation and distance are
+ * settings too; they get their toggles with the relation names, and a save keeps them. */
+const CARD_TOGGLES: { field: CardField; label: string }[] = [
+  { field: 'patronymic', label: 'Patronymic' },
+  { field: 'age', label: 'Age' },
+  { field: 'city', label: 'City' },
+]
+const cardField = (field: CardField) =>
+  computed({
+    get: () => settings.cardFields.includes(field),
+    set: (on: boolean) => {
+      const others = settings.cardFields.filter((f) => f !== field)
+      void save({ card_fields: on ? [...others, field] : others })
+    },
+  })
+const cardToggles = CARD_TOGGLES.map((toggle) => ({ ...toggle, model: cardField(toggle.field) }))
+const AVATAR_OPTIONS: { value: AvatarSize; label: string }[] = [
+  { value: 'small', label: 'Small' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'large', label: 'Large' },
+]
+const STYLE_OPTIONS: { value: CardStyle; label: string }[] = [
+  { value: 'side', label: 'Photo left' },
+  { value: 'top', label: 'Photo on top' },
+]
+const avatarSize = computed({
+  get: () => settings.avatarSize,
+  set: (value: AvatarSize) => void save({ avatar_size: value }),
+})
+const cardStyle = computed({
+  get: () => settings.cardStyle,
+  set: (value: CardStyle) => void save({ card_style: value }),
+})
+
 /** In the order the generations are drawn. */
 const limits = computed(() => {
   const up = { key: 'ancestors', label: 'Ancestors', model: ancestors }
@@ -88,6 +123,35 @@ const limits = computed(() => {
         </FormField>
       </div>
     </FormField>
+    <FormField surface group label="On cards">
+      <div class="fam-tree-view__toggles">
+        <ToggleField
+          v-for="toggle in cardToggles"
+          :key="toggle.field"
+          v-model="toggle.model.value"
+          :label="toggle.label"
+          size="small"
+        />
+      </div>
+    </FormField>
+    <FormField surface group label="Photo size">
+      <SegmentedPicker
+        v-model="avatarSize"
+        :options="AVATAR_OPTIONS"
+        aria-label="Photo size"
+        size="small"
+        fit="content"
+      />
+    </FormField>
+    <FormField surface group label="Card style">
+      <SegmentedPicker
+        v-model="cardStyle"
+        :options="STYLE_OPTIONS"
+        aria-label="Card style"
+        size="small"
+        fit="content"
+      />
+    </FormField>
     <ToggleField
       v-model="newerOnTop"
       label="Newer generations on top"
@@ -107,6 +171,10 @@ const limits = computed(() => {
   font-size: var(--inator-font-caption);
   line-height: 1.4;
   color: var(--color-text-muted);
+}
+.fam-tree-view__toggles {
+  display: grid;
+  gap: 4px;
 }
 .fam-tree-view__limits {
   display: grid;

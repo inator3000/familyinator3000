@@ -3,7 +3,16 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
+import { localDay } from '../lib/dates'
 import { givenName, nodeSurname, nodeYears } from '../lib/people'
+import {
+  type CardField,
+  type CardLine,
+  type CardLook,
+  cardAge,
+  cardLayoutOptions,
+  cardMetrics,
+} from '../lib/treeCards'
 import {
   COMPACT_LAYOUT,
   DESKTOP_LAYOUT,
@@ -33,6 +42,9 @@ const props = withDefaults(
     newerOnTop?: boolean
     /** A stripe on each card in its family side's colour (the user's tree setting). */
     sides?: boolean
+    /** The tree page's cards (the user's tree settings): lines, photo size, style. Null keeps
+     * the plain card; the mini diagram always does. */
+    cards?: CardLook | null
   }>(),
   {
     mode: 'canvas',
@@ -43,6 +55,7 @@ const props = withDefaults(
     coverTop: 0,
     newerOnTop: false,
     sides: false,
+    cards: null,
   },
 )
 
@@ -53,16 +66,32 @@ const emit = defineEmits<{
   expand: [request: { personId: string; direction: 'up' | 'down'; extend: boolean }]
 }>()
 
-const options = computed(() =>
-  props.mode === 'mini'
-    ? props.compact
-      ? MINI_LAYOUT
-      : DESKTOP_LAYOUT
-    : props.compact
-      ? COMPACT_LAYOUT
-      : DESKTOP_LAYOUT,
-)
+const look = computed(() => (props.mode === 'canvas' ? props.cards : null))
+const metrics = computed(() => (look.value ? cardMetrics(look.value, props.compact) : null))
+const options = computed(() => {
+  if (props.mode === 'mini') return props.compact ? MINI_LAYOUT : DESKTOP_LAYOUT
+  const base = props.compact ? COMPACT_LAYOUT : DESKTOP_LAYOUT
+  return look.value ? cardLayoutOptions(base, look.value, props.compact) : base
+})
 const tiny = computed(() => props.mode === 'mini' && props.compact)
+const onTop = computed(() => look.value?.style === 'top')
+const shows = (field: CardField) => !!look.value?.fields.includes(field)
+const today = localDay()
+/** The patronymic's own line, when the given name is its own too. */
+function patronymic(p: TreePerson): string {
+  return shows('patronymic') && p.given ? (p.patronymic ?? '') : ''
+}
+/** "1911–1985 (74)", "b. 1972 (~52)": the years, with the age when it is on and known. */
+function years(p: TreePerson): string {
+  const age = shows('age') ? cardAge(p, today) : ''
+  return age ? `${nodeYears(p.lifespan)} (${age})` : nodeYears(p.lifespan)
+}
+function city(p: TreePerson): string {
+  return shows('city') ? (p.city?.name ?? '') : ''
+}
+/** The member's Home person carries a "You" chip on the tree page, whoever is the focus. */
+const isHome = (node: PlacedNode) =>
+  props.mode === 'canvas' && !!node.personId && node.personId === props.tree.home_id
 const layout = computed<TreeLayout>(() =>
   layoutTree(props.tree, options.value, { newerOnTop: props.newerOnTop }),
 )
@@ -380,14 +409,32 @@ function place(node: PlacedNode) {
 function nodeLabel(node: PlacedNode) {
   const p = person(node.personId)
   if (!p) return ''
-  const marks = [p.living ? 'living' : '', p.sourced === false ? 'no source' : '', sidesLabel(node)]
-  return [`${p.display_name}, ${p.lifespan}`, ...marks.filter(Boolean)].join(', ')
+  const marks = [
+    isHome(node) ? 'you' : '',
+    p.living ? 'living' : '',
+    p.sourced === false ? 'no source' : '',
+    sidesLabel(node),
+  ]
+  const age = shows('age') ? cardAge(p, today) : ''
+  const lines = [
+    `${p.display_name}, ${p.lifespan}`,
+    age ? `age ${age.replace('~', 'about ')}` : '',
+    city(p),
+  ]
+  return [...lines, ...marks].filter(Boolean).join(', ')
 }
 /** Marks at the node's corner: no source (hollow ring), conflict, living. */
 function glyphCount(node: PlacedNode): number {
   const p = person(node.personId)
   if (!p) return 0
   return Number(p.sourced === false) + Number(p.conflict) + Number(p.living)
+}
+/** Room at the end of the bottom lines for the marks in the corner (photo left only: on top
+ * they sit in the upper corner). */
+function glyphRoom(node: PlacedNode, line: CardLine): string {
+  const count = glyphCount(node)
+  const beside = metrics.value ? metrics.value.besideMarks.includes(line) : line === 'years'
+  return count && beside ? `fam-node__years--glyphs-${count}` : ''
 }
 function ghostLines(node: PlacedNode): { label: string; sex: 'male' | 'female' | null }[] {
   if (node.missing === 1) {
@@ -524,6 +571,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
             'fam-node--focus': node.personId === tree.focus_id,
             'fam-node--selected': node.personId === selected,
             'fam-node--living': person(node.personId)?.living,
+            'fam-node--top': onTop,
           }"
           :style="place(node)"
           :aria-label="nodeLabel(node)"
@@ -534,19 +582,30 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           <span v-if="stripe(node)" class="fam-node__side" aria-hidden="true"
             ><span class="fam-node__stripe" :style="stripe(node)!" /></span
           >
+          <span v-if="isHome(node)" class="fam-node__you" aria-hidden="true">You</span>
           <Portrait
             :id="node.personId!"
             :url="person(node.personId)?.portrait_url"
-            :size="tiny ? 16 : compact ? 24 : 28"
+            :size="tiny ? 16 : (metrics?.portrait ?? (compact ? 24 : 28))"
           />
-          <span class="fam-node__text">
+          <span
+            class="fam-node__text"
+            :style="metrics ? { height: `${metrics.text}px` } : undefined"
+          >
             <span class="fam-node__given">{{ givenName(person(node.personId)!) }}</span>
+            <span v-if="patronymic(person(node.personId)!)" class="fam-node__patronymic">{{
+              patronymic(person(node.personId)!)
+            }}</span>
             <span class="fam-node__surname">{{ nodeSurname(person(node.personId)!) }}</span>
+            <span class="fam-node__years" :class="glyphRoom(node, 'years')">{{
+              years(person(node.personId)!)
+            }}</span>
             <span
-              class="fam-node__years"
-              :class="glyphCount(node) ? `fam-node__years--glyphs-${glyphCount(node)}` : ''"
+              v-if="city(person(node.personId)!)"
+              class="fam-node__city"
+              :class="glyphRoom(node, 'city')"
               >{{
-                nodeYears(person(node.personId)!.lifespan)
+                city(person(node.personId)!)
               }}</span
             >
           </span>
@@ -794,6 +853,75 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   height: 7px;
 }
 
+/* The tree page's cards: line heights the layout's card height counts on (lib/treeCards). */
+.fam-tree--canvas .fam-node__text {
+  line-height: 15px;
+}
+.fam-tree--canvas .fam-node__patronymic,
+.fam-tree--canvas .fam-node__surname {
+  line-height: 14px;
+}
+.fam-tree--canvas .fam-node__years {
+  line-height: 12px;
+}
+.fam-tree--canvas .fam-node__city {
+  line-height: 13px;
+}
+.fam-node__patronymic,
+.fam-node__city {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fam-node__patronymic {
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.fam-node__city {
+  font-size: 10px;
+  color: var(--color-text-muted);
+}
+/* Photo on top: the portrait centred over centred lines; the marks move to the top corner. */
+.fam-node--top {
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 5px;
+  padding: 9px 8px;
+  text-align: center;
+}
+.fam-node--top .fam-node__text {
+  flex: 0 0 auto;
+  align-items: center;
+  width: 100%;
+}
+.fam-node--top .fam-node__text > span {
+  max-width: 100%;
+}
+/* Over the phone's corner rule too. */
+.fam-node.fam-node--top .fam-node__glyphs {
+  top: 6px;
+  bottom: auto;
+}
+.fam-tree--compact .fam-node.fam-node--top .fam-node__glyphs {
+  top: 5px;
+}
+/* "You": the member's Home person, on the card's top edge left of the wires. */
+.fam-node__you {
+  position: absolute;
+  left: 10px;
+  top: 0;
+  transform: translateY(-58%);
+  padding: 0 6px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  letter-spacing: 0.02em;
+  color: var(--color-brand-fg);
+  background: var(--color-brand);
+  border-radius: 999px;
+  pointer-events: none;
+}
+
 .fam-node--ref {
   gap: 6px;
   border-style: dashed;
@@ -915,6 +1043,32 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 }
 .fam-tree--compact .fam-node__years {
   font-size: 9.5px;
+}
+.fam-tree--canvas.fam-tree--compact .fam-node__text {
+  line-height: 14px;
+}
+.fam-tree--canvas.fam-tree--compact .fam-node__patronymic,
+.fam-tree--canvas.fam-tree--compact .fam-node__surname {
+  line-height: 13px;
+}
+.fam-tree--compact .fam-node__patronymic {
+  font-size: 10.5px;
+}
+.fam-tree--compact .fam-node__city {
+  font-size: 9.5px;
+}
+.fam-tree--canvas.fam-tree--compact .fam-node__city {
+  line-height: 12px;
+}
+.fam-tree--compact .fam-node--top {
+  gap: 4px;
+  padding: 7px 6px;
+}
+.fam-tree--compact .fam-node__you {
+  left: 8px;
+  font-size: 9px;
+  line-height: 14px;
+  padding: 0 5px;
 }
 .fam-tree--compact .fam-node__years--glyphs-1 {
   padding-right: 14px;

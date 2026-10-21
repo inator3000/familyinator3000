@@ -18,6 +18,12 @@ const TREE_SETTINGS_DEFAULT: TreeSettings = {
   generation_labels: true,
 }
 
+/** A setting an older server leaves out reads as its default. */
+const withDefaults = (answer: Partial<TreeSettings>): TreeSettings => ({
+  ...TREE_SETTINGS_DEFAULT,
+  ...answer,
+})
+
 /** The most generations a limit can be; past it the limit is "All" (null). */
 export const MAX_GENERATIONS = 8
 
@@ -76,9 +82,9 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
       .treeSettings()
       .then((answer) => {
         if (scope.value !== key) return
-        saved.value = answer
+        saved.value = withDefaults(answer)
         // A change made while this was loading wins.
-        if (writes === writesBefore) shown.value = { ...answer }
+        if (writes === writesBefore) shown.value = { ...saved.value }
         loadedFor.value = key
       })
       .catch(() => {
@@ -108,8 +114,8 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
       try {
         const answer = await api.updateTreeSettings(patch)
         if (scope.value !== key) return true
-        saved.value = answer
-        if (mine === writes) shown.value = { ...answer }
+        saved.value = withDefaults(answer)
+        if (mine === writes) shown.value = { ...saved.value }
         return true
       } catch {
         if (scope.value === key && mine === writes) shown.value = { ...saved.value }
@@ -134,6 +140,10 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
     ancestors: computed(() => shown.value.ancestors),
     /** Generations of descendants the tree shows; null is all of them. */
     descendants: computed(() => shown.value.descendants),
+    /** What the tree page's cards show: the extra lines, the photo size and the style. */
+    cardFields: computed(() => shown.value.card_fields),
+    avatarSize: computed(() => shown.value.avatar_size),
+    cardStyle: computed(() => shown.value.card_style),
     ensure,
     refresh,
     update,
