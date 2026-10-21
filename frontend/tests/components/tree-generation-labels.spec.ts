@@ -28,19 +28,19 @@ const twoLines = (text: string, room: number, compact = true) =>
 
 describe('phone generation labels', () => {
   it('keep one line when the whole name fits along the row', () => {
-    // 150 px along the edge, 136 for the text: "Great-great-grandchildren" is 125.
+    // 150 px along the edge, 134 for the text: "Great-great-grandchildren" is 125.
     expect(twoLines('Great-great-grandchildren', 200)).toBe(false)
   })
 
   it('take a second line after the hyphen when both lines fit', () => {
-    // 92 px, 78 for the text: "Great-great-" (60) and "grandchildren" (65).
+    // 92 px, 76 for the text: "Great-great-" (60) and "grandchildren" (65).
     expect(twoLines('Great-great-grandchildren', 100)).toBe(true)
     // After the space as well: "3rd great-" (50) and "grandchildren" (65).
     expect(twoLines('3rd great-grandchildren', 100)).toBe(true)
   })
 
   it('keep one line that ends in "…" when the rest would not fit on a second', () => {
-    // 62 px, 48 for the text: only "Great-" fits first, "great-grandchildren" (95) not after.
+    // 62 px, 46 for the text: only "Great-" fits first, "great-grandchildren" (95) not after.
     expect(twoLines('Great-great-grandchildren', 70)).toBe(false)
     expect(twoLines('3rd great-grandchildren', 70)).toBe(false)
     // One word has nowhere to break.

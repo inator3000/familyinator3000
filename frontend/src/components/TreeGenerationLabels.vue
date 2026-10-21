@@ -21,7 +21,8 @@ function length(label: PlacedLabel): number {
   return Math.max(24, Math.min(150, room))
 }
 
-// Phone labels are measured in their own font: 600 10px, 7 px of padding at each end.
+// Phone labels are measured in their own font: 600 10px, with 7 px of padding and the glass's
+// 1 px border at each end.
 const root = ref<HTMLElement | null>(null)
 const fontsLoaded = ref(0)
 const widths = new Map<string, number>()
@@ -49,7 +50,7 @@ function textWidth(text: string): number | null {
 /** A phone label too long for one line takes a second one after a hyphen (or a space), but
  * only when the rest fits on it; otherwise it keeps one line that ends in "…". */
 function twoLines(label: PlacedLabel): boolean {
-  const room = length(label) - 14
+  const room = length(label) - 16
   const fits = (text: string) => (textWidth(text) ?? Infinity) <= room
   if (textWidth(label.text) === null || fits(label.text)) return false
   // The first line takes as much as fits, as the browser breaks it.
