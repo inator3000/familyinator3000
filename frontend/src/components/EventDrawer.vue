@@ -468,7 +468,7 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
   >
     <form class="fam-event" @submit.prevent="save">
       <FormStack>
-        <FormField surface label="Event type" :error="typeError">
+        <FormField label="Event type" :error="typeError">
           <FormSelect
             :value="choice"
             :options="typeOptions"
@@ -477,7 +477,7 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
             @update:value="(value) => (choice = value as TypeChoice)"
           />
         </FormField>
-        <FormField surface v-if="isCustom" label="Event name" :error="customError">
+        <FormField v-if="isCustom" label="Event name" :error="customError">
           <n-input v-model:value="customType" placeholder="e.g. Name day" maxlength="100" />
         </FormField>
 
@@ -497,7 +497,6 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
           @pending="(value: boolean) => (placePending = value)"
         />
         <FormField
-          surface
           label="As written in the record"
           optional
           hint="the place in the record's own words"
@@ -510,11 +509,11 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
             :input-props="{ 'aria-label': 'Place as written in the record' }"
           />
         </FormField>
-        <FormField surface label="Description" optional :error="errorAt(errors, 'description')">
+        <FormField label="Description" optional :error="errorAt(errors, 'description')">
           <n-input v-model:value="description" placeholder="Fitter, Red Army, …" maxlength="500" />
         </FormField>
 
-        <FormField surface v-if="forFamily" group label="Family" :error="peopleError">
+        <FormField v-if="forFamily" group label="Family" :error="peopleError">
           <SegmentedPicker
             v-if="familyOptions.length > 1"
             v-model="familyId"
@@ -528,14 +527,7 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
             >Add a partner first: family events belong to a family.</p
           >
         </FormField>
-        <FormField
-          surface
-          v-else
-          group
-          label="People"
-          hint="who the event is about"
-          :error="peopleError"
-        >
+        <FormField v-else group label="People" hint="who the event is about" :error="peopleError">
           <div class="fam-chip-row">
             <span v-for="someone in principals" :key="someone.id" class="fam-event__chip">
               <Portrait :id="someone.id" :url="someone.portrait_url" :size="20" />
@@ -561,13 +553,7 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
           </div>
         </FormField>
 
-        <FormField
-          surface
-          group
-          label="Others"
-          optional
-          hint="witnesses, godparents, officiant, informant"
-        >
+        <FormField group label="Others" optional hint="witnesses, godparents, officiant, informant">
           <div class="fam-chip-row">
             <span v-for="other in others" :key="other.id" class="fam-event__chip">
               <Portrait :id="other.id" :url="other.portrait_url" :size="20" />
@@ -595,7 +581,6 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
         </FormField>
 
         <FormField
-          surface
           v-if="picking"
           group
           :label="picking === 'principal' ? 'Add principal' : 'Add a witness or another role'"
@@ -657,7 +642,7 @@ const confirmNote = useTemplateRef<HTMLElement>('confirmNote')
           />
         </template>
 
-        <FormField surface label="Note" optional :error="errorAt(errors, 'note')">
+        <FormField label="Note" optional :error="errorAt(errors, 'note')">
           <n-input
             v-model:value="note"
             type="textarea"

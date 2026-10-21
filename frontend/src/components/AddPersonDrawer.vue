@@ -331,7 +331,7 @@ async function submit() {
   <ModalCard v-model:show="show" :title="title" :subtitle="subtitle" size="compact" :busy="busy">
     <form class="fam-add" @submit.prevent="save">
       <FormStack>
-        <FormField surface v-if="anchor" group label="Relation">
+        <FormField v-if="anchor" group label="Relation">
           <SegmentedPicker
             v-model="relation"
             :options="relationOptions"
@@ -339,7 +339,7 @@ async function submit() {
             size="small"
           />
         </FormField>
-        <FormField surface v-if="anchor" group label="Who">
+        <FormField v-if="anchor" group label="Who">
           <SegmentedPicker
             v-model="who"
             :options="whoOptions"
@@ -350,22 +350,21 @@ async function submit() {
 
         <template v-if="who === 'new'">
           <div class="fam-add__grid">
-            <FormField surface label="Given name" :error="nameError || errorAt(errors, 'given')">
+            <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
               <n-input v-model:value="given" placeholder="e.g. Mykola" maxlength="120" />
             </FormField>
-            <FormField surface label="Patronymic" optional>
+            <FormField label="Patronymic" optional>
               <n-input v-model:value="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
             </FormField>
           </div>
           <FormField
-            surface
             label="Birth surname"
             optional
             hint="The surname at birth; married names come later"
           >
             <n-input v-model:value="surname" placeholder="e.g. Kovalenko" maxlength="120" />
           </FormField>
-          <FormField surface group label="Sex">
+          <FormField group label="Sex">
             <SegmentedPicker
               v-model="sex"
               :options="SEX_OPTIONS"
@@ -374,7 +373,7 @@ async function submit() {
               fit="content"
             />
           </FormField>
-          <FormField surface label="Born" optional :error="errorAt(errors, 'birth', 'date')">
+          <FormField label="Born" optional :error="errorAt(errors, 'birth', 'date')">
             <n-input
               v-model:value="birthDate"
               placeholder="14 May 1921, abt. 1890"
@@ -390,7 +389,7 @@ async function submit() {
             :disabled="saving"
             @pending="(value: boolean) => (placesPending.birth = value)"
           />
-          <FormField surface label="Died" optional :error="errorAt(errors, 'death', 'date')">
+          <FormField label="Died" optional :error="errorAt(errors, 'death', 'date')">
             <n-input
               v-model:value="deathDate"
               placeholder="bef. 1920, 1941–1945"
@@ -414,7 +413,6 @@ async function submit() {
         </template>
 
         <FormField
-          surface
           v-else
           group
           label="Person"
@@ -444,7 +442,6 @@ async function submit() {
         </FormField>
 
         <FormField
-          surface
           v-if="showsChildRelation"
           group
           label="Child relation"
@@ -458,7 +455,6 @@ async function submit() {
           />
         </FormField>
         <FormField
-          surface
           v-if="asksFamily"
           group
           label="Family"

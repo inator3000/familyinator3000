@@ -174,6 +174,22 @@ describe('Edit a family', () => {
     vi.useRealTimers()
   })
 
+  /** With real transitions: a popup acts once it has opened (after-enter). */
+  async function openLive() {
+    wrapper = mount(FamilyEditorDrawer, {
+      attachTo: document.body,
+      props: { show: false, familyId: FAMILY },
+      global: { stubs: { transition: false } },
+    })
+    await wrapper.setProps({ show: true })
+    await opened()
+  }
+  async function opened() {
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await flushPromises()
+  }
+  const focusedPopup = () => document.activeElement?.closest('[role="dialog"]')?.textContent ?? ''
+
   async function open(familyId = FAMILY) {
     wrapper = mount(FamilyEditorDrawer, {
       attachTo: document.body,
@@ -237,18 +253,23 @@ describe('Edit a family', () => {
   })
 
   it('moves the focus into the popup once the family is loaded', async () => {
-    // Real transitions: the popup opens on "Loading…", with nothing to focus yet.
-    wrapper = mount(FamilyEditorDrawer, {
-      attachTo: document.body,
-      props: { show: false, familyId: FAMILY },
-      global: { stubs: { transition: false } },
-    })
-    await wrapper.setProps({ show: true })
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    await flushPromises()
+    await openLive()
+    expect(focusedPopup()).toContain('Petro Kovalenko')
+  })
 
-    const dialog = document.activeElement?.closest('[role="dialog"]')
-    expect(dialog?.textContent).toContain('Petro Kovalenko')
+  it('gives the delete confirmation the focus, and Esc closes only it', async () => {
+    await openLive()
+    button('Delete family').click()
+    await opened()
+    expect(focusedPopup()).toContain('stay in the archive')
+
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    await opened()
+    expect(text()).not.toContain('stay in the archive')
+    expect(text()).toContain('Petro Kovalenko')
+    expect(sent('DELETE')).toEqual([])
   })
 
   it('opens a child’s relation menu inside the popup and takes the option clicked there', async () => {
@@ -556,6 +577,16 @@ describe('Edit a family', () => {
       const field = control('Source title', andrii()).closest('.inator-form-field')!
       expect(field.textContent).toContain('Title is too long')
       expect(andrii().querySelector('.fam-family__evidence-body > [role="alert"]')).toBeNull()
+    })
+
+    it('gives the confirmation the focus', async () => {
+      replies[`GET /families/${FAMILY}`] = () => Response.json(withEvidence())
+      await openLive()
+      buttonNamed('Evidence · 1', andrii()).click()
+      await flushPromises()
+      buttonNamed(`Remove the citation of S1 ${S1.title}`, andrii()).click()
+      await opened()
+      expect(focusedPopup()).toContain('no longer shows Andrii Kovalenko as a child')
     })
 
     it('removes evidence after a confirmation that names it, then reloads', async () => {

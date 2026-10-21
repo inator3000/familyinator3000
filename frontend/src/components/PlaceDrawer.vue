@@ -329,7 +329,7 @@ async function submit() {
   >
     <form @submit.prevent="save">
       <FormStack>
-        <FormField surface label="Type" :error="at('type')">
+        <FormField label="Type" :error="at('type')">
           <FormSelect v-model:value="type" :options="typeOptions" aria-label="Place type" />
         </FormField>
 
@@ -383,7 +383,7 @@ async function submit() {
             </span>
           </div>
           <div class="fam-place-edit__name">
-            <FormField surface label="Name" :error="nameAt(row, 'name')">
+            <FormField label="Name" :error="nameAt(row, 'name')">
               <n-input
                 v-model:value="row.name"
                 placeholder="Velyki Sorochyntsi"
@@ -391,7 +391,7 @@ async function submit() {
                 :input-props="{ 'aria-label': `Name ${index + 1}` }"
               />
             </FormField>
-            <FormField surface label="Language" optional :error="nameAt(row, 'lang')">
+            <FormField label="Language" optional :error="nameAt(row, 'lang')">
               <n-input
                 v-model:value="row.lang"
                 placeholder="uk"
@@ -401,7 +401,6 @@ async function submit() {
             </FormField>
           </div>
           <FormField
-            surface
             group
             label="In use"
             :hint="recordedAs(row) || 'A year or a date; both empty: always'"
@@ -468,7 +467,7 @@ async function submit() {
             :error="parentAt(row, 'parent_id')"
             @pick="(place) => pickParent(row, place)"
           />
-          <FormField v-else surface group label="Lay in" :error="parentAt(row, 'parent_id')">
+          <FormField v-else group label="Lay in" :error="parentAt(row, 'parent_id')">
             <div class="fam-place-edit__picked">
               <span class="fam-place-edit__picked-name">
                 <span class="fam-row-title">{{ row.parent.name }}</span>
@@ -482,7 +481,6 @@ async function submit() {
             </div>
           </FormField>
           <FormField
-            surface
             group
             label="When"
             :hint="recordedAs(row) || 'A year or a date; both empty: always'"
@@ -513,13 +511,7 @@ async function submit() {
         </SoftButton>
 
         <div class="fam-place-edit__coords">
-          <FormField
-            surface
-            label="Latitude"
-            optional
-            hint="Both or neither"
-            :error="at('latitude')"
-          >
+          <FormField label="Latitude" optional hint="Both or neither" :error="at('latitude')">
             <n-input
               v-model:value="latitude"
               placeholder="49.98"
@@ -527,7 +519,7 @@ async function submit() {
               :input-props="{ 'aria-label': 'Latitude', inputmode: 'decimal' }"
             />
           </FormField>
-          <FormField surface label="Longitude" optional :error="at('longitude')">
+          <FormField label="Longitude" optional :error="at('longitude')">
             <n-input
               v-model:value="longitude"
               placeholder="33.62"
@@ -536,7 +528,7 @@ async function submit() {
             />
           </FormField>
         </div>
-        <FormField surface label="Note" optional :error="at('note')">
+        <FormField label="Note" optional :error="at('note')">
           <n-input
             v-model:value="note"
             type="textarea"

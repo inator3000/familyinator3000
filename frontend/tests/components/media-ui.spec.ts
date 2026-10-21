@@ -17,10 +17,13 @@ import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import MediaStrip from '../../src/components/MediaStrip.vue'
 import PersonPhotos from '../../src/components/PersonPhotos.vue'
+import MediaEditDrawer from '../../src/components/MediaEditDrawer.vue'
+import MediaLinkDrawer from '../../src/components/MediaLinkDrawer.vue'
 import MediaViewer from '../../src/components/MediaViewer.vue'
 import Portrait from '../../src/components/Portrait.vue'
 import UploadDrawer from '../../src/components/UploadDrawer.vue'
 import PhotosView from '../../src/views/photos/PhotosView.vue'
+import { pressOutside } from '../support/modal'
 import { path, requests } from '../support/sources'
 
 const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
@@ -98,7 +101,7 @@ beforeEach(() => {
   mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init)
     const key = `${request.method} ${path(request.url)}`
-    const answer = answers[key]?.(request)
+    const answer = await answers[key]?.(request)
     if (answer === undefined) return Response.json({ detail: 'not mocked' }, { status: 500 })
     return answer instanceof Response ? answer : Response.json(answer)
   })
@@ -507,5 +510,67 @@ describe('after the review', () => {
     // No button at all: neither the header's Add nor the empty card's "No photos yet · Add".
     expect(document.body.querySelectorAll('.fam-photos__none')).toHaveLength(1)
     expect(document.body.querySelector('button')).toBeNull()
+  })
+})
+
+describe('the edit and link popups', () => {
+  /** An answer that waits until the test gives it. */
+  function held() {
+    let give: (value: unknown) => void = () => {}
+    const reply = () => new Promise<unknown>((resolve) => (give = resolve))
+    return { reply, give: (value: unknown) => give(value) }
+  }
+  function tryToDismiss() {
+    document.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
+    )
+    pressOutside()
+  }
+
+  it('cannot be dismissed while an edit saves', async () => {
+    const save = held()
+    answers[`PATCH /media/${WEDDING}`] = save.reply
+    wrapper = mount(MediaEditDrawer, {
+      attachTo: document.body,
+      props: { show: false, media: mediaRecord() },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    buttons('Save')[0]!.click()
+    await flushPromises()
+
+    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    tryToDismiss()
+    await flushPromises()
+    expect(wrapper.emitted('update:show')).toBeUndefined()
+    save.give(mediaRecord())
+    await flushPromises()
+    expect(wrapper.emitted('update:show')).toEqual([[false]])
+  })
+
+  it('cannot be dismissed while a link is being added', async () => {
+    const link = held()
+    answers['GET /people'] = () =>
+      page([{ id: MYKOLA, display_name: 'Mykola Kovalenko', lifespan: '1921–1990' }])
+    answers[`POST /media/${WEDDING}/links`] = link.reply
+    wrapper = mount(MediaLinkDrawer, {
+      attachTo: document.body,
+      props: { show: false, media: mediaRecord({ links: [] }) },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    const row = [...document.body.querySelectorAll<HTMLElement>('button, [role="button"]')].find(
+      (item) => item.textContent?.includes('Mykola Kovalenko'),
+    )
+    row!.click()
+    await flushPromises()
+
+    expect(sent(`/media/${WEDDING}/links`, 'POST')).toHaveLength(1)
+    tryToDismiss()
+    await flushPromises()
+    expect(wrapper.emitted('update:show')).toBeUndefined()
+    link.give(mediaRecord())
+    await flushPromises()
+    expect(wrapper.emitted('update:show')).toEqual([[false]])
   })
 })

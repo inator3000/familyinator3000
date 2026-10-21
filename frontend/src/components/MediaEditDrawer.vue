@@ -94,7 +94,7 @@ const at = (key: string) =>
   >
     <form @submit.prevent="save">
       <FormStack>
-        <FormField surface label="Title" :error="at('title')">
+        <FormField label="Title" :error="at('title')">
           <n-input
             v-model:value="title"
             :disabled="saving"
@@ -112,13 +112,7 @@ const at = (key: string) =>
             fit="content"
           />
         </FormField>
-        <FormField
-          surface
-          label="Date"
-          optional
-          hint="1947; abt. 1953; 12 Oct 1947"
-          :error="at('date')"
-        >
+        <FormField label="Date" optional hint="1947; abt. 1953; 12 Oct 1947" :error="at('date')">
           <n-input
             v-model:value="dateText"
             :disabled="saving"
@@ -135,7 +129,7 @@ const at = (key: string) =>
           :disabled="saving"
           @pending="(value: boolean) => (placePending = value)"
         />
-        <FormField surface label="Description" optional :error="at('description')">
+        <FormField label="Description" optional :error="at('description')">
           <n-input
             v-model:value="description"
             type="textarea"
