@@ -839,6 +839,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-suggest__icon {
   color: var(--color-text-muted);
 }
+/* Without children the family's pencil comes straight after the marriage line's own pencil:
+   keep the two apart (the line's -1px bottom is tuned to a child row coming next). */
+.fam-family-events + .person-rel__edit {
+  margin-top: 5px;
+}
 .person-rel__edit {
   display: flex;
   flex-wrap: wrap;
