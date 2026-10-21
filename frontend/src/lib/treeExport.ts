@@ -56,8 +56,9 @@ export const LIGHT_PALETTE: ExportPalette = {
   accent: '#4255c9',
   // The page's hues (sky, rose, purple, yellow) are tuned for the dark card and fade on paper
   // (sky 1.8:1, yellow 1.3:1 on white). The same four families, darker: each 3.2:1 or more on
-  // white, and any two apart by a CIEDE2000 of 24 or more in normal, protan, deutan and tritan
-  // vision (Machado 2009); the tightest pairs are sky / purple (deutan) and wine / ochre (tritan).
+  // white, and any two apart by a CIEDE2000 of 22 or more in normal, protan, deutan and tritan
+  // vision (Machado 2009, as tailwind.css measures the page's): sky / purple under deutan 22.5,
+  // the rest 24 or more (wine / ochre under tritan 24.4).
   sides: {
     paternal: '#4497d2',
     maternal: '#8b333e',
