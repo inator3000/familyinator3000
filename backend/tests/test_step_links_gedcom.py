@@ -122,3 +122,75 @@ async def test_a_round_trip_of_the_derived_shape_adds_no_step(owner, api_databas
     await imported(owner, api_database, stores, FTM.encode())
     first = (await export(owner, "5.5.1")).decode("utf-8-sig")
     assert "_FREL" not in first and "_MREL" not in first
+
+
+# Oksana's FAM of her own with Ruslan PEDI STEP: his link is left out (he is Ivan's son,
+# and she is Ivan's wife), and the FAM is written only when it still holds something.
+LONE_BASE = (
+    "0 @I1@ INDI", "1 NAME Ivan /Hnatiuk/", "1 SEX M", "1 FAMS @F2@", "1 FAMS @F5@",
+    "0 @I3@ INDI", "1 NAME Oksana /Hnatiuk/", "1 SEX F", "1 FAMS @F2@", "1 FAMS @F4@",
+    "0 @I10@ INDI", "1 NAME Ruslan /Hnatiuk/", "1 SEX M", "1 FAMC @F5@", "1 FAMC @F4@",
+    "2 PEDI STEP",
+    "0 @I11@ INDI", "1 NAME Bohdan /Hnatiuk/", "1 SEX M",
+    "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@", "1 MARR", "2 DATE 1950",
+    "0 @F5@ FAM", "1 HUSB @I1@", "1 CHIL @I10@",
+    "0 @S1@ SOUR", "1 TITL Parish book",
+    "0 @F4@ FAM", "1 WIFE @I3@", "1 CHIL @I10@",
+)  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("extra", "written", "kept"),
+    [
+        ((), False, None),
+        (("1 CHIL @I11@",), True, None),
+        (("1 NOTE Kept the household book",), True, "Kept the household book"),
+        (("1 SOUR @S1@", "2 PAGE p. 11"), True, "p. 11"),
+        (("1 OBJE", "2 FILE photos/house.jpg", "3 FORM jpg"), True, "house.jpg"),
+        (("1 MARR", "2 DATE 1960"), True, "1960"),
+        (("1 _HOUSEHOLD Kept",), True, "_HOUSEHOLD"),
+        # An untouched lone FAM with nothing in it is written as before.
+        (("0 @F6@ FAM", "1 WIFE @I3@"), True, None),
+    ],
+    ids=["empty", "own-child", "note", "source", "media", "marriage", "extension", "untouched"],
+)
+async def test_a_step_parents_own_fam_is_written_while_it_holds_anything(
+    owner, api_database, stores, extra, written, kept
+):
+    done = await imported(owner, api_database, stores, lines(*LONE_BASE, *extra).encode())
+    assert done["status"] == "done", done
+    text = (await export(owner, "7.0")).decode("utf-8-sig")
+    assert len(re.findall(r"(?m)^0 @[^@]+@ FAM\b", text)) == (3 if written else 2), text
+    if kept:
+        assert kept in text
+    people = await _people(owner)
+    ruslan = await owner.ok("GET", f"/api/people/{people['Ruslan']}")
+    assert [p["person"]["given"] for p in ruslan["relatives"]["step_parents"]] == ["Oksana"]
+    if extra == ("1 CHIL @I11@",):
+        bohdan = await owner.ok("GET", f"/api/people/{people['Bohdan']}")
+        (family,) = bohdan["relatives"]["parents"]
+        assert [p["person"]["given"] for p in family["parents"]] == ["Oksana"]
+
+
+async def test_a_couple_left_without_children_or_marriage_stays_a_couple(
+    owner, api_database, stores
+):
+    # Petro is in Ivan and Hanna's family and again, Natural/Step, in Ivan and Oksana's,
+    # which has no MARR: after his link is left out, Ivan and Oksana are still a couple.
+    data = lines(
+        "0 @I1@ INDI", "1 NAME Ivan /Hnatiuk/", "1 SEX M", "1 FAMS @F1@", "1 FAMS @F2@",
+        "0 @I2@ INDI", "1 NAME Hanna /Hnatiuk/", "1 SEX F", "1 FAMS @F1@",
+        "0 @I3@ INDI", "1 NAME Oksana /Hnatiuk/", "1 SEX F", "1 FAMS @F2@",
+        "0 @I4@ INDI", "1 NAME Petro /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
+        "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I4@",
+        "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I3@",
+        "1 CHIL @I4@", "2 _FREL Natural", "2 _MREL Step",
+    )  # fmt: skip
+    await imported(owner, api_database, stores, data.encode())
+    people = await _people(owner)
+    oksana = await owner.ok("GET", f"/api/people/{people['Oksana']}")
+    (with_ivan,) = oksana["relatives"]["families"]
+    assert with_ivan["partner"]["given"] == "Ivan"
+    assert [c["person"]["given"] for c in with_ivan["stepchildren"]] == ["Petro"]
+    petro = await owner.ok("GET", f"/api/people/{people['Petro']}")
+    assert [p["person"]["given"] for p in petro["relatives"]["step_parents"]] == ["Oksana"]
