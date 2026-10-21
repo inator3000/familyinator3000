@@ -152,6 +152,65 @@ describe('tree export: the SVG', () => {
     expect(texts(top.querySelector(`g.card[data-person="${focus.id}"]`)!)).toEqual(texts(card))
   })
 
+  it('draws the surname in the name’s colour and the facts a gap below it, as the page does', () => {
+    const kovalenko = structuredClone(mykola) as unknown as Tree
+    const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!
+    focus.kinship = { name: 'grandfather', coefficient: '1/4', blood: true }
+    focus.city = { name: 'Полтава', place_id: null, source: 'residence' }
+    const fields: CardLook['fields'] = ['patronymic', 'age', 'city', 'relation', 'distance']
+    // Before the gap the relation's baseline sat 12.95 px under the surname's (12.14 on a
+    // phone), and the years' 13.45 px under it with the relation line off (13.14 on a phone).
+    const before = { false: { kin: 12.95, years: 13.45 }, true: { kin: 12.14, years: 13.14 } }
+    const gap = { false: 4, true: 3 }
+    for (const compact of [false, true]) {
+      for (const style of ['side', 'top'] as const) {
+        const draw = (look: CardLook) => {
+          const { doc, input } = build({
+            tree: kovalenko,
+            look,
+            compact,
+            layout: exportLayout(kovalenko, look, { compact, newerOnTop: false }),
+          })
+          const card = doc.querySelector(`g.card[data-person="${focus.id}"]`)!
+          const node = input.layout.personNode.get(focus.id)!
+          const lines = Array.from(card.querySelectorAll('text'))
+          return { node, lines, y: (i: number) => Number(lines[i]!.getAttribute('y')) }
+        }
+        const label = `${style} ${compact ? 'phone' : 'desktop'}`
+        const { node, lines, y } = draw({ fields, avatar: 'large', style })
+        // (The stand-in measure cuts the relation on the phone's narrower card.)
+        const shown = lines.map((line) => line.textContent ?? '')
+        expect([...shown.slice(0, 3), ...shown.slice(4)], label).toEqual([
+          'Mykola',
+          'Petrovych',
+          'Kovalenko',
+          '1921–1998 (76)',
+          'Полтава',
+        ])
+        expect(shown[3]!.startsWith('grandfather ·'), label).toBe(true)
+        const fill = lines.map((line) => line.getAttribute('fill'))
+        expect(fill.slice(0, 3), label).toEqual(Array(3).fill(LIGHT_PALETTE.text))
+        expect(fill[3], label).toBe(LIGHT_PALETTE.muted)
+        // Top to bottom, and the facts start lower by the gap.
+        expect(
+          lines.every((_, i) => i === 0 || y(i) > y(i - 1)),
+          label,
+        ).toBe(true)
+        console.log('DBG', label, y(3) - y(2) - gap[`${compact}`])
+        expect(y(3) - y(2), label).toBeCloseTo(before[`${compact}`].kin + gap[`${compact}`], 2)
+        // The card grew with it: the last line stays inside its border.
+        expect(y(5), label).toBeLessThan(node.y + node.h - 4)
+        // With only the years under the name, the gap sits before them.
+        const bare = draw({ fields: [], avatar: 'small', style })
+        console.log('DBG2', label, bare.y(2) - bare.y(1) - gap[`${compact}`])
+        expect(bare.y(2) - bare.y(1), label).toBeCloseTo(
+          before[`${compact}`].years + gap[`${compact}`],
+          2,
+        )
+      }
+    }
+  })
+
   it('writes the relation line under the surname, kept empty where there is no relation', () => {
     const kovalenko = structuredClone(mykola) as unknown as Tree
     const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!
@@ -185,7 +244,7 @@ describe('tree export: the SVG', () => {
       'Kovalenko',
       '1921–1998',
     ])
-    expect(gap(doc) - gap(off)).toBe(13)
+    expect(gap(doc) - gap(off)).toBeCloseTo(13, 6)
     // The years sit at the same height on both cards of the row.
     const yearsY = (personId: string) => {
       const all = Array.from(card(personId).querySelectorAll('text'))

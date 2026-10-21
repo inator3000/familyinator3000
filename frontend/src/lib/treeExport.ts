@@ -129,7 +129,7 @@ const TYPE: Record<'desktop' | 'compact', Record<Line, LineType>> = {
   desktop: {
     given: { size: 12.5, weight: 600, height: 15, top: 0, tone: 'text' },
     patronymic: { size: 11.5, weight: 500, height: 14, top: 0, tone: 'text' },
-    surname: { size: 11.5, weight: 400, height: 14, top: 0, tone: 'muted' },
+    surname: { size: 11.5, weight: 400, height: 14, top: 0, tone: 'text' },
     kin: { size: 10, weight: 400, height: 13, top: 0, tone: 'muted' },
     years: { size: 10, weight: 400, height: 13, top: 1, tone: 'dim' },
     city: { size: 10, weight: 400, height: 13, top: 0, tone: 'muted' },
@@ -137,7 +137,7 @@ const TYPE: Record<'desktop' | 'compact', Record<Line, LineType>> = {
   compact: {
     given: { size: 11.5, weight: 600, height: 14, top: 0, tone: 'text' },
     patronymic: { size: 10.5, weight: 500, height: 13, top: 0, tone: 'text' },
-    surname: { size: 10.5, weight: 400, height: 13, top: 0, tone: 'muted' },
+    surname: { size: 10.5, weight: 400, height: 13, top: 0, tone: 'text' },
     kin: { size: 9.5, weight: 400, height: 12, top: 0, tone: 'muted' },
     years: { size: 9.5, weight: 400, height: 13, top: 1, tone: 'dim' },
     city: { size: 9.5, weight: 400, height: 12, top: 0, tone: 'muted' },
@@ -439,7 +439,7 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       const width = node.w - 2 - box.topSide * 2
       for (const [line, content] of lines(person)) {
         if (content) parts.push(text(content, node.x + node.w / 2, y, type[line], width, 'middle'))
-        y += type[line].height
+        y += type[line].height + (line === 'surname' ? m.nameGap : 0)
       }
     } else {
       const left = node.x + 1 + box.left
@@ -449,7 +449,7 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       let y = node.y + (node.h - m.text) / 2
       for (const [line, content] of lines(person)) {
         if (content) parts.push(text(content, x, y, type[line], width))
-        y += type[line].height
+        y += type[line].height + (line === 'surname' ? m.nameGap : 0)
       }
     }
     return `<g class="card" data-person="${escape(person.id)}">${parts.join('')}</g>`

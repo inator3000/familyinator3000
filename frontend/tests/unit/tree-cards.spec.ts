@@ -104,14 +104,42 @@ const DEVICES = [
 const name = (look: CardLook) => `${look.style}/${look.avatar}/${look.fields.join('+') || 'none'}`
 
 describe('card sizes', () => {
-  it('keeps today’s card for small photos on the left without extra lines', () => {
+  it('keeps the card before the settings for small photos on the left, taller by the name’s gap', () => {
+    // 140 × 60 (116 × 52 on a phone), and the gap before the years: 4 px (3 on a phone).
     const look: CardLook = { style: 'side', avatar: 'small', fields: [] }
     const size = (compact: boolean) => {
       const { nodeW, nodeH, portrait } = cardMetrics(look, compact)
       return { nodeW, nodeH, portrait }
     }
-    expect(size(false)).toEqual({ nodeW: 140, nodeH: 60, portrait: 28 })
-    expect(size(true)).toEqual({ nodeW: 116, nodeH: 52, portrait: 24 })
+    expect(size(false)).toEqual({ nodeW: 140, nodeH: 64, portrait: 28 })
+    expect(size(true)).toEqual({ nodeW: 116, nodeH: 55, portrait: 24 })
+  })
+
+  it('sets the name apart from the facts under it: every card grows by the gap', () => {
+    // The cards with the relation line before the gap (Misaka 18847: the surname and the
+    // relation under it read as one block), photo left and on top, small and large photos.
+    const before = {
+      desktop: { side: 73, top: 106, sideAll: 100, topAll: 161 },
+      compact: { side: 64, top: 94, sideAll: 89, topAll: 139 },
+    }
+    const gap = { desktop: 4, compact: 3 }
+    const all: CardField[] = ['patronymic', 'age', 'city', 'relation', 'distance']
+    for (const [device, , compact] of DEVICES) {
+      const height = (style: CardStyle, avatar: AvatarSize, fields: CardField[]) =>
+        cardMetrics({ style, avatar, fields }, compact).nodeH
+      expect(height('side', 'small', ['relation']), device).toBe(before[device].side + gap[device])
+      expect(height('top', 'small', ['relation']), device).toBe(before[device].top + gap[device])
+      expect(height('side', 'large', all), device).toBe(before[device].sideAll + gap[device])
+      expect(height('top', 'large', all), device).toBe(before[device].topAll + gap[device])
+      // The marks' row still holds the bottom line only: the years, or the city under them.
+      const beside = (fields: CardField[]) =>
+        cardMetrics({ style: 'side', avatar: 'small', fields }, compact).besideMarks
+      expect(beside(['relation']), device).toEqual(['years'])
+      expect(beside(all), device).toEqual(['city'])
+      expect(
+        cardMetrics({ style: 'side', avatar: 'large', fields: all }, compact).besideMarks,
+      ).toEqual(['city'])
+    }
   })
 
   it('ends only the lines in the marks’ row short of them, so the age before them reads whole', () => {

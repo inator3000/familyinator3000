@@ -30,6 +30,10 @@ const LINE = {
   compact: { given: 14, patronymic: 13, surname: 13, years: 13, city: 12, kin: 12 },
 } as const
 
+/** The space between the name (given, patronymic, surname) and the facts below it (relation,
+ * years, city), so that the two read as two blocks; the card grows by it. */
+const NAME_GAP = { desktop: 4, compact: 3 } as const
+
 /** The side card's size before the setting: 140 × 60 (116 × 52 on the phone). */
 const SIDE = {
   desktop: { w: 140, h: 60, minPad: 8, patronymic: 12, age: 18, relation: 24 },
@@ -60,8 +64,11 @@ export interface CardMetrics {
   nodeW: number
   nodeH: number
   portrait: number
-  /** The text block's height: every line switched on, so a missing field leaves its row empty. */
+  /** The text block's height: every line switched on, so a missing field leaves its row empty;
+   * the gap after the name included. */
   text: number
+  /** The space after the surname, before the first fact line. */
+  nameGap: number
   /** The lines that share a row with the marks and end short of them. */
   besideMarks: CardLine[]
 }
@@ -104,7 +111,8 @@ export function cardKin(person: Related, fields: readonly CardField[]): string {
 export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
   const device = compact ? 'compact' : 'desktop'
   const portrait = AVATAR_PX[look.avatar][device]
-  const lines = cardLines(look).reduce((sum, line) => sum + LINE[device][line], 0)
+  const nameGap = NAME_GAP[device]
+  const lines = cardLines(look).reduce((sum, line) => sum + LINE[device][line], nameGap)
   if (look.style === 'top') {
     // The marks sit in the top corner, by the photo: a big photo widens the card so that all
     // three stay clear of it.
@@ -112,11 +120,12 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
     const marks = MARKS[device]
     const nodeW = Math.max(top.w, portrait + 2 * (marks.right + marks.w + MARKS_CLEAR))
     const nodeH = top.pad * 2 + portrait + top.gap + lines
-    return { nodeW, nodeH, portrait, text: lines, besideMarks: [] }
+    return { nodeW, nodeH, portrait, text: lines, nameGap, besideMarks: [] }
   }
   const side = SIDE[device]
   const base = cardLines({ ...look, fields: [] }).reduce((s, line) => s + LINE[device][line], 0)
-  // Today's padding around the three lines, at least `minPad` around the photo.
+  // The padding the card had around its three lines before the setting (and before the name's
+  // gap, which the card adds to its height), at least `minPad` around the photo.
   const pad = side.h - base
   const nodeH = Math.max(lines + pad, portrait + side.minPad * 2)
   // The text block is centred; the marks' row is at the bottom.
@@ -127,7 +136,7 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
   for (const line of cardLines(look)) {
     const end = y + LINE[device][line]
     if (end > row[0]! && y < row[1]!) besideMarks.push(line)
-    y = end
+    y = line === 'surname' ? end + nameGap : end
   }
   return {
     // The text column keeps its width, a little wider for the patronymic ("Костянтинович"
@@ -145,6 +154,7 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
     nodeH,
     portrait,
     text: lines,
+    nameGap,
     besideMarks,
   }
 }

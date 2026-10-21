@@ -1197,6 +1197,14 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
 .fam-tree--canvas .fam-node__years {
   line-height: 12px;
 }
+/* The surname in the name's colour, then the name's gap before the facts (NAME_GAP). */
+.fam-tree--canvas .fam-node__surname {
+  margin-bottom: 4px;
+  color: inherit;
+}
+.fam-tree--canvas.fam-tree--compact .fam-node__surname {
+  margin-bottom: 3px;
+}
 .fam-tree--canvas .fam-node__city,
 .fam-tree--canvas .fam-node__kin {
   line-height: 13px;
