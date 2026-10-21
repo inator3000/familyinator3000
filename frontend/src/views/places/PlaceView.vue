@@ -31,7 +31,6 @@ import { count } from '../../lib/people'
 import {
   coordinatesText,
   countsText,
-  jurisdictionChain,
   jurisdictionName,
   placeWithin,
   placeLines,
@@ -56,6 +55,8 @@ const loading = ref(true)
 const failure = ref('')
 const notFound = ref(false)
 const editing = ref(false)
+/** A long note unfolded with "More"; folded again on the next place. */
+const noteOpen = ref(false)
 let generation = 0
 
 async function load() {
@@ -79,6 +80,7 @@ watch(
   id,
   () => {
     place.value = null
+    noteOpen.value = false
     void load()
   },
   { immediate: true },
@@ -92,7 +94,12 @@ const summary = computed(() => {
   if (record.children) parts.push(count(record.children, 'place inside', 'places inside'))
   return parts.join(' · ')
 })
-const chain = computed(() => jurisdictionChain(p.value?.parents ?? []))
+/** A note past a few lines (a house's history) starts folded, so the page below stays in reach. */
+const NOTE_LINES = 6
+const noteLong = computed(() => {
+  const note = p.value?.note ?? ''
+  return note.split('\n').length > NOTE_LINES || note.length > 360
+})
 const lived = computed(() => {
   const record = p.value
   if (!record) return []
@@ -314,6 +321,29 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         </div>
       </PageCard>
 
+      <PageCard v-if="p.note?.trim()">
+        <SectionHeader title="Note" size="sm" />
+        <p
+          id="place-note"
+          class="place-note"
+          :class="{ 'place-note--folded': noteLong && !noteOpen }"
+          >{{
+            p.note
+          }}</p
+        >
+        <SoftButton
+          v-if="noteLong"
+          class="place-note__more"
+          size="tiny"
+          aria-controls="place-note"
+          :aria-expanded="noteOpen"
+          @click="noteOpen = !noteOpen"
+          >{{
+            noteOpen ? 'Less' : 'More'
+          }}</SoftButton
+        >
+      </PageCard>
+
       <PageCard>
         <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
         <ul class="place-dated">
@@ -333,16 +363,12 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
       </PageCard>
 
       <PageCard>
-        <SectionHeader
-          title="Jurisdictions"
-          :hint="p.parents.length ? String(p.parents.length) : ''"
-          size="sm"
-        />
+        <SectionHeader title="Lies in" size="sm" />
         <p v-if="!p.parents.length" class="place-muted">
           Not inside another place yet. Edit to say which district, region or parish it lay in.
         </p>
         <template v-else>
-          <p class="place-chain">{{ chain }}</p>
+          <!-- In time order, each with its range: one row per jurisdiction says it all. -->
           <ul class="place-dated">
             <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
               <span class="place-dated__main">
@@ -440,11 +466,6 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             }}</router-link>
           </li>
         </ul>
-      </PageCard>
-
-      <PageCard v-if="p.note">
-        <SectionHeader title="Note" size="sm" />
-        <p class="place-note">{{ p.note }}</p>
       </PageCard>
     </div>
 
@@ -573,13 +594,6 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--color-text-muted);
-}
-.place-chain {
-  margin: 8px 0 0;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: var(--color-text);
-  overflow-wrap: anywhere;
 }
 .place-dated {
   display: grid;
@@ -729,10 +743,22 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 }
 .place-note {
   margin: 8px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 13.5px;
+  line-height: 1.55;
   white-space: pre-wrap;
   color: var(--color-text);
+  overflow-wrap: anywhere;
+}
+/* The first lines of a long note; "More" unfolds the rest. */
+.place-note--folded {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}
+.place-note__more {
+  margin-top: 6px;
 }
 .place-confirm {
   margin: 0 0 12px;

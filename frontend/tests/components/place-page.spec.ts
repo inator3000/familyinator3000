@@ -16,6 +16,7 @@ import type { PlaceRecord } from '../../src/api/contracts'
 import PlaceView from '../../src/views/places/PlaceView.vue'
 import {
   MYKOLA_ID,
+  MYRHOROD_RAION,
   MYRHOROD_UYEZD,
   POLTAVA,
   placeRows,
@@ -115,9 +116,88 @@ describe('Place page', () => {
     expect(text).toContain('49.98° N, 33.62° E')
     expect(text).toContain('until 1919')
     expect(text).toContain('from 1919')
-    expect(text).toContain('In Myrhorod uyezd until 1923 → Myrhorod raion')
     const uyezd = document.body.querySelector(`a[href="/places/${MYRHOROD_UYEZD}"]`)
     expect(uyezd?.textContent).toBe('Myrhorod uyezd, Poltava gubernia')
+  })
+
+  // A card by the title of its header.
+  const card = (title: string) =>
+    [...document.body.querySelectorAll<HTMLElement>('.inator-page-card')].find(
+      (element) => element.querySelector('.inator-section-header__title')?.textContent === title,
+    )
+  const cardTitles = () =>
+    [...document.body.querySelectorAll('.inator-section-header__title')].map((h) => h.textContent)
+  // Each row's text pieces (name, chip, range), one space apart.
+  function pieces(element: Node): string[] {
+    if (element.nodeType === Node.TEXT_NODE)
+      return element.textContent?.trim() ? [element.textContent.trim()] : []
+    return [...element.childNodes].flatMap(pieces)
+  }
+  const rows = (element: Element) =>
+    [...element.querySelectorAll('li')].map((li) => pieces(li).join(' '))
+  const times = (text: string, part: string) => text.split(part).length - 1
+
+  it('names the card of its jurisdictions "Lies in", the term of the place form', async () => {
+    await visit()
+    expect(card('Lies in')).toBeDefined()
+    expect(cardTitles()).not.toContain('Jurisdictions')
+  })
+
+  it('shows one jurisdiction once, with no range when it always held', async () => {
+    record = sorochyntsi({
+      parents: [{ ...sorochyntsi().parents[1]!, position: 0, valid: null, current: true }],
+    })
+    await visit()
+    const raion = document.body.querySelector(`a[href="/places/${MYRHOROD_RAION}"]`)!
+    const lies = raion.closest('.inator-page-card')!
+    expect(rows(lies)).toEqual(['Myrhorod raion, Poltava oblast'])
+    expect(times(lies.textContent ?? '', 'Myrhorod raion')).toBe(1)
+  })
+
+  it('shows several jurisdictions once each, in time order with their ranges', async () => {
+    await visit()
+    const raion = document.body.querySelector(`a[href="/places/${MYRHOROD_RAION}"]`)!
+    const lies = raion.closest('.inator-page-card')!
+    expect(rows(lies)).toEqual([
+      'Myrhorod uyezd, Poltava gubernia until 1923',
+      'Myrhorod raion, Poltava oblast Today from 1923',
+    ])
+    const text = lies.textContent ?? ''
+    expect(times(text, 'Myrhorod uyezd')).toBe(1)
+    expect(times(text, 'Myrhorod raion')).toBe(1)
+  })
+
+  it('shows its note first, right under the header, keeping its line breaks', async () => {
+    record = sorochyntsi({ note: 'Built in 1908 by the miller.\nA school from 1921.' })
+    await visit()
+    expect(cardTitles()[0]).toBe('Note')
+    const note = card('Note')!.querySelector('p')!
+    expect(note.textContent).toBe('Built in 1908 by the miller.\nA school from 1921.')
+  })
+
+  it.each([null, '', ' \n '])('shows no Note card for an empty note (%j)', async (note) => {
+    record = sorochyntsi({ note })
+    await visit()
+    expect(cardTitles()).not.toContain('Note')
+    expect(card('Names over time')).toBeDefined()
+  })
+
+  it('folds a long note to its first lines and unfolds it with More', async () => {
+    const history = Array.from({ length: 5 }, (_, i) => `Paragraph ${i + 1} of the house.\n`)
+    record = sorochyntsi({ note: history.join('\n') })
+    await visit()
+    const more = buttons('More')[0]!
+    expect(more.getAttribute('aria-expanded')).toBe('false')
+    more.click()
+    await flushPromises()
+    expect(buttons('Less')[0]?.getAttribute('aria-expanded')).toBe('true')
+    expect(card('Note')!.textContent).toContain('Paragraph 5 of the house.')
+  })
+
+  it('shows a short note whole, with no More', async () => {
+    await visit()
+    expect(card('Note')!.textContent).toContain('Gogol was born here.')
+    expect(buttons('More')).toEqual([])
   })
 
   it('groups the events here by person with the place then and now', async () => {

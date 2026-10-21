@@ -120,16 +120,6 @@ export function placeProblems(error: unknown): Record<string, string> {
 }
 
 /**
- * A jurisdiction's own name as it was then ("Myrhorod uyezd" out of "Myrhorod uyezd,
- * Poltava gubernia"), for the one-line chain on a place's page.
- */
-function parentNameThen(parent: { parent: PlaceRef; name_then: string }): string {
-  const own = parent.parent.name
-  if (parent.name_then === own || parent.name_then.startsWith(`${own}, `)) return own
-  return parent.name_then.split(', ')[0] ?? parent.name_then
-}
-
-/**
  * A jurisdiction row on a place's page: the one it lies in today by its name today
  * ("Myrhorod raion, Poltava oblast"), an earlier one as it was named back then.
  */
@@ -139,19 +129,6 @@ export function jurisdictionName(parent: {
   current: boolean
 }): string {
   return parent.current ? parent.parent.full_name : parent.name_then
-}
-
-/** "In Myrhorod uyezd until 1923 → Myrhorod raion": the ranges of all but today's. */
-export function jurisdictionChain(
-  parents: { parent: PlaceRef; name_then: string; valid: DateRead | null; current: boolean }[],
-): string {
-  if (!parents.length) return ''
-  const steps = parents.map((item) => {
-    const name = parentNameThen(item)
-    const range = item.current ? '' : validText(item.valid)
-    return range ? `${name} ${range}` : name
-  })
-  return `In ${steps.join(' → ')}`
 }
 
 /** "49.98° N, 33.62° E"; empty without coordinates. */
