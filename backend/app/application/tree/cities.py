@@ -12,6 +12,7 @@ from uuid import UUID
 from app.application.archive import store
 from app.application.archive.places import PlaceIndex, record_day
 from app.application.archive.summaries import Snapshot
+from app.domain import dates
 from app.domain import people as people_rules
 from db.models import Event
 
@@ -26,11 +27,16 @@ def _first_segment(text: str | None) -> str:
 
 def _residence_rank(event: Event) -> tuple:
     """Larger is the residence a card names: dated before undated; of dated ones
-    the one that can reach latest (an open end reaches furthest), then the later
-    start; then the person's event order."""
+    the one whose stated date ends latest (an open end reaches furthest; "abt.
+    1990" ends with 1990, not with its margin), then the later start; then the
+    person's event order."""
 
-    dated = event.date_sort_key is not None
-    reach = (event.date_latest or date.max).toordinal() if dated else 0
+    value = store.event_date(event)
+    dated = value is not None and value.start is not None
+    reach = 0
+    if dated:
+        assert value is not None
+        reach = (dates.stated_end(value) or date.max).toordinal()
     return (dated, reach, event.date_sort_key or 0, store.event_order(event))
 
 

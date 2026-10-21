@@ -8949,7 +8949,7 @@
                 "type": "null"
               }
             ],
-            "description": "Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose date can reach latest (an open end such as 'from 1990' reaches furthest), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place"
+            "description": "Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose stated date ends latest (an open end such as 'from 1990' reaches furthest; 'abt. 1990' ends with 1990), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place"
           },
           "conflict": {
             "title": "Conflict",

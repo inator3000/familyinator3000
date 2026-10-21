@@ -280,6 +280,19 @@ def bounds(value: GenealogicalDate) -> tuple[date | None, date | None]:
     return low, _high(value.end, calendar)
 
 
+def stated_end(value: GenealogicalDate) -> date | None:
+    """The last day the date itself states, without the margin ``bounds`` gives an
+    approximate one: "abt. 1990" ends with 1990, "bet. 1960 and 1998" with 1998,
+    "bef. 1950" on 1949-12-31. ``None`` when the end is open ("from 1990", "aft.
+    1990") or the date has no start."""
+
+    if value.start is None:
+        return None
+    if value.qualifier in ("about", "calculated", "estimated"):
+        return _high(value.start, value.calendar)
+    return bounds(value)[1]
+
+
 def sort_key(value: GenealogicalDate) -> int | None:
     """Orders dates by the day they name; phrase-only dates have none."""
 

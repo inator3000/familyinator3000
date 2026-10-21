@@ -189,6 +189,12 @@ async def test_a_residence_beats_the_birth_and_the_latest_dated_one_wins(api_dat
         "place_id": places["village"]["id"],
         "source": "residence",
     }
+    # An approximate date ends with its own year, not with its margin of years.
+    vague = (await alice.person(name("Marta", "Tkachenko")))["id"]
+    await residence(alice, vague, "ABT 1990", place_text="Vague")
+    await residence(alice, vague, "1994", place_text="Known")
+    await residence(alice, vague, "EST 1993", place_text="Estimated")
+    assert (await city_of(alice, vague))["name"] == "Known"
     # An open end reaches furthest: "from 1990" is where they live now.
     await residence(alice, moved, "FROM 1990", place_text="Poltava")
     assert await city_of(alice, moved) == {
@@ -196,6 +202,19 @@ async def test_a_residence_beats_the_birth_and_the_latest_dated_one_wins(api_dat
         "place_id": None,
         "source": "residence",
     }
+
+
+async def test_the_birth_place_is_the_preferred_birth_s(api_database):
+    alice = await member(api_database, "alice")
+    person = (await alice.person(name("Yurii", "Panchenko"), birth={"place_text": "Alpha"}))["id"]
+    second = await alice.ok(
+        "POST",
+        "/api/events",
+        {"type": "birth", "place_text": "Beta", "participants": [{"person_id": person}]},
+    )
+    assert (await city_of(alice, person))["name"] == "Alpha"
+    await alice.ok("POST", f"/api/events/{second['id']}/preferred", {"person_id": person})
+    assert await city_of(alice, person) == {"name": "Beta", "place_id": None, "source": "birth"}
 
 
 async def test_undated_residences_follow_the_event_order(api_database):
