@@ -58,6 +58,10 @@ const dialog = () =>
   [...document.body.querySelectorAll('[role="dialog"]')].find((item) =>
     item.textContent?.includes('Export image'),
   )
+/** The toolbar's icon button (Misaka 18778): right after View on both widths. */
+const exportButton = () =>
+  document.body.querySelector<HTMLButtonElement>('button[aria-label="Export image"]')
+const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } }).happyDOM
 
 describe('exporting the tree', () => {
   let wrapper: ReturnType<typeof mount> | null = null
@@ -87,9 +91,10 @@ describe('exporting the tree', () => {
   afterEach(() => {
     wrapper?.unmount()
     wrapper = null
+    happy.setViewport({ width: 1024, height: 768 })
   })
 
-  async function openExport() {
+  async function openTree() {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/tree', component: TreeView }],
@@ -100,18 +105,41 @@ describe('exporting the tree', () => {
       { global: { plugins: [router], stubs: { transition: false } }, attachTo: document.body },
     )
     await flushPromises()
-    button('View')!.click()
-    await flushPromises()
-    button('Export image')!.click()
-    await flushPromises()
-    await new Promise((done) => setTimeout(done, 50))
   }
 
-  it('opens from View and downloads an SVG of the drawn tree named after the focus', async () => {
+  async function openExport() {
+    await openTree()
+    exportButton()!.click()
+    await vi.waitFor(() => expect(dialog()).toBeTruthy())
+  }
+
+  for (const [width, height, view] of [
+    [1280, 800, 'View'],
+    [390, 844, 'Tree view'],
+  ] as const) {
+    it(`opens from the toolbar's Export image button at ${width} px, not from View`, async () => {
+      happy.setViewport({ width, height })
+      await openTree()
+      // View no longer offers it.
+      const viewButton = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+        (item) => item.textContent?.trim() === view || item.getAttribute('aria-label') === view,
+      )!
+      viewButton.click()
+      await vi.waitFor(() => expect(viewButton.getAttribute('aria-expanded')).toBe('true'))
+      const viewWindow = [...document.body.querySelectorAll('[role="dialog"]')].find((item) =>
+        item.textContent?.includes('Which relatives'),
+      )!
+      expect(viewWindow).toBeTruthy()
+      expect(viewWindow.textContent).not.toContain('Export image')
+      expect(dialog()).toBeUndefined()
+
+      exportButton()!.click()
+      await vi.waitFor(() => expect(dialog()).toBeTruthy())
+    })
+  }
+
+  it('downloads an SVG of the drawn tree named after the focus', async () => {
     await openExport()
-    expect(dialog()).toBeTruthy()
-    // The View popover gives way to the dialog.
-    expect(button('Export image')).toBeUndefined()
 
     button('Export')!.click()
     await vi.waitFor(() => expect(saved).toHaveLength(1))

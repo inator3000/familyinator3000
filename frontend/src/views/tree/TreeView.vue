@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, useMessage } from 'naive-ui'
+import { NIcon, NTooltip, useMessage } from 'naive-ui'
 import {
   AddOutline,
   CloseOutline,
+  DownloadOutline,
   ExpandOutline,
   InformationCircleOutline,
   LocateOutline,
@@ -51,7 +52,7 @@ const message = useMessage()
 const viewOpen = ref(false)
 /** The window centres on the tree page and stays inside it. */
 const page = ref<HTMLElement | null>(null)
-/** The export dialog, opened from the View fields (#44). */
+/** The export dialog, opened from its toolbar button (#44, Misaka 18778). */
 const exporting = ref(false)
 function openExport() {
   viewOpen.value = false
@@ -576,6 +577,19 @@ const focusLabel = computed(() =>
         >
           <n-icon :component="OptionsOutline" size="16" />View
         </button>
+        <n-tooltip v-if="!isMobile">
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--icon inator-glass"
+              aria-label="Export image"
+              @click="openExport"
+            >
+              <n-icon :component="DownloadOutline" size="16" />
+            </button>
+          </template>
+          Export image
+        </n-tooltip>
         <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
           <button
             type="button"
@@ -590,22 +604,32 @@ const focusLabel = computed(() =>
             <n-icon :component="AddOutline" size="14" />
           </button>
         </div>
-        <button
-          type="button"
-          class="tree-tool tree-tool--icon inator-glass"
-          aria-label="Fit the whole tree"
-          @click="canvas?.fit()"
-        >
-          <n-icon :component="ExpandOutline" size="16" />
-        </button>
-        <button
-          type="button"
-          class="tree-tool tree-tool--icon inator-glass"
-          aria-label="Centre on the focus"
-          @click="canvas?.centreOn(tree?.focus_id)"
-        >
-          <n-icon :component="LocateOutline" size="16" />
-        </button>
+        <n-tooltip :disabled="isMobile">
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--icon inator-glass"
+              aria-label="Fit the whole tree"
+              @click="canvas?.fit()"
+            >
+              <n-icon :component="ExpandOutline" size="16" />
+            </button>
+          </template>
+          Fit the whole tree
+        </n-tooltip>
+        <n-tooltip :disabled="isMobile">
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--icon inator-glass"
+              aria-label="Centre on the focus"
+              @click="canvas?.centreOn(tree?.focus_id)"
+            >
+              <n-icon :component="LocateOutline" size="16" />
+            </button>
+          </template>
+          Centre on the focus
+        </n-tooltip>
       </div>
       <InlineNotice
         v-if="capped"
@@ -675,7 +699,7 @@ const focusLabel = computed(() =>
         class="tree-legend tree-legend--mobile"
         :style="{ top: `${toolbarBottom + 8}px` }"
       >
-        <!-- Phones: the View sheet and the legend share the corner under the toolbar. -->
+        <!-- Phones: the View sheet, the export and the legend share the corner under the toolbar. -->
         <div class="tree-legend__buttons">
           <button
             type="button"
@@ -686,6 +710,14 @@ const focusLabel = computed(() =>
             @click="viewOpen = true"
           >
             <n-icon :component="OptionsOutline" size="16" />
+          </button>
+          <button
+            type="button"
+            class="tree-tool tree-tool--icon inator-glass"
+            aria-label="Export image"
+            @click="openExport"
+          >
+            <n-icon :component="DownloadOutline" size="16" />
           </button>
           <button
             type="button"
@@ -744,7 +776,7 @@ const focusLabel = computed(() =>
       :surface="page"
       :width="680"
     >
-      <TreeViewFields :has-home="!!tree?.home_id" @export="openExport" />
+      <TreeViewFields :has-home="!!tree?.home_id" />
       <template v-if="isMobile" #footer>
         <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
       </template>

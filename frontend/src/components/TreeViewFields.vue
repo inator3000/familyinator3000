@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { NIcon, useMessage } from 'naive-ui'
-import { DownloadOutline } from '@vicons/ionicons5'
+import { useMessage } from 'naive-ui'
 import { RouterLink } from 'vue-router'
 import {
   FormField,
@@ -9,7 +8,6 @@ import {
   type FormSelectValue,
   FormStack,
   SegmentedPicker,
-  SoftButton,
   ToggleField,
 } from '@inator/ui-kit'
 import type { TreeMode, TreeSettings } from '../api/contracts'
@@ -27,8 +25,6 @@ const props = withDefaults(
   { hasHome: true },
 )
 const settings = useTreeSettingsStore()
-/** "Export image" at the bottom: the page opens the export dialog (#44). */
-const emit = defineEmits<{ export: [] }>()
 const message = useMessage()
 
 const options = TREE_MODES.map(({ value, label }) => ({ value, label }))
@@ -218,10 +214,6 @@ const limits = computed(() => {
               label="Generation labels"
               description="Parents, Grandparents, Children… at the left edge, counted from the focus."
             />
-            <SoftButton class="fam-tree-view__export" @click="emit('export')">
-              <template #icon><n-icon :component="DownloadOutline" /></template>
-              Export image
-            </SoftButton>
           </FormStack>
         </FormField>
       </div>
@@ -275,9 +267,6 @@ const limits = computed(() => {
   font-size: var(--inator-font-caption);
   line-height: 1.4;
   color: var(--color-text-muted);
-}
-.fam-tree-view__export {
-  justify-self: start;
 }
 .fam-tree-view__why {
   margin: 0;

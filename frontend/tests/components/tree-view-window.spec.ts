@@ -108,7 +108,6 @@ const CONTROLS = [
   'Colour by family side',
   'Minimap',
   'Generation labels',
-  'Export image',
 ]
 
 describe('the tree view window', () => {
