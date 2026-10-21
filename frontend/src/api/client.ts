@@ -68,6 +68,8 @@ import type {
   TreeSettings,
   TreeSettingsPatch,
   TreeQuery,
+  TreePath,
+  TreePathQuery,
   User,
 } from './contracts'
 
@@ -160,6 +162,9 @@ export const api = {
     request<RelativeAdded>(`/people/${id}/relatives`, { method: 'POST', json: data }),
   tree: (query: TreeQuery, init: ApiRequestOptions = {}) =>
     request<Tree>('/tree', { ...init, query }),
+  /** How `to` is related to `from` and the chain of people between them. */
+  treePath: (query: TreePathQuery, init: ApiRequestOptions = {}) =>
+    request<TreePath>('/tree/path', { ...init, query }),
   homePerson: (init: ApiRequestOptions = {}) => request<HomePerson>('/me/home-person', init),
   setHomePerson: (personId: string) =>
     request<HomePerson>('/me/home-person', { method: 'PUT', json: { person_id: personId } }),

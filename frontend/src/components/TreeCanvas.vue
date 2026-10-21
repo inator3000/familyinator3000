@@ -10,6 +10,7 @@ import {
   type CardLine,
   type CardLook,
   cardAge,
+  cardKin,
   cardLayoutOptions,
   cardMetrics,
 } from '../lib/treeCards'
@@ -21,6 +22,7 @@ import {
   type PlacedNode,
   type TreeLayout,
 } from '../lib/treeLayout'
+import { emphasisSegments, segmentPath, type TreeEmphasis } from '../lib/treeEmphasis'
 import { wirePaths } from '../lib/treeLines'
 import {
   generationLabel,
@@ -62,6 +64,9 @@ const props = withDefaults(
     generationLabels?: boolean
     /** The member's Home person: their own row is labelled "You". */
     homeId?: string | null
+    /** Lit people (every other card dims) and the links drawn over the wires between them,
+     * e.g. the path between two people. The tree page only. */
+    emphasis?: TreeEmphasis | null
   }>(),
   {
     mode: 'canvas',
@@ -77,6 +82,7 @@ const props = withDefaults(
     minimap: false,
     generationLabels: false,
     homeId: null,
+    emphasis: null,
   },
 )
 
@@ -85,6 +91,10 @@ const emit = defineEmits<{
   refocus: [personId: string]
   addParents: [request: { childId: string; sex: 'male' | 'female' | null }]
   expand: [request: { personId: string; direction: 'up' | 'down'; extend: boolean }]
+  /** Shift+click (or Shift+Enter) on a card: the path from the selected person to this one. */
+  pathTo: [personId: string]
+  /** A click on the empty canvas, not after a drag. */
+  blank: []
 }>()
 
 const look = computed(() => (props.mode === 'canvas' ? props.cards : null))
@@ -109,6 +119,11 @@ function years(p: TreePerson): string {
 }
 function city(p: TreePerson): string {
   return shows('city') ? (p.city?.name ?? '') : ''
+}
+const showsKin = computed(() => shows('relation') || shows('distance'))
+/** "great-uncle · 1/8": the relation to the Home person and the distance, as switched on. */
+function kin(p: TreePerson): string {
+  return look.value ? cardKin(p, look.value.fields) : ''
 }
 /** The member's Home person carries a "You" chip on the tree page, whoever is the focus. */
 const isHome = (node: PlacedNode) =>
@@ -145,6 +160,13 @@ const person = (id: string | null): TreePerson | undefined =>
   id ? people.value.get(id) : undefined
 
 // -- connectors ---------------------------------------------------------------
+
+const emphasis = computed(() => (props.mode === 'canvas' ? props.emphasis : null))
+/** Dimmed under an emphasis: everyone outside its lit set. */
+const dim = (personId: string | null) => !!emphasis.value && !emphasis.value.lit.has(personId ?? '')
+const litWires = computed(() =>
+  emphasis.value?.links ? segmentPath(emphasisSegments(layout.value, emphasis.value.links)) : '',
+)
 
 // Lines that only cross hop over each other; junctions stay plain.
 const wires = computed(() => wirePaths(layout.value, layout.value.options.jump))
@@ -219,6 +241,39 @@ function centreOn(personId: string | null | undefined, animate = true, k = view.
       y: a.top + a.h / 2 - (node.y + node.h / 2) * k,
     },
     animate,
+  )
+}
+
+/** Bring these people's cards into the visible part of the canvas: a pan when they fit at
+ * this zoom, else zoomed out until they do. Nothing moves when they are all in view. */
+function frame(personIds: readonly string[]) {
+  const nodes = personIds
+    .map((id) => layout.value.personNode.get(id))
+    .filter((node): node is PlacedNode => !!node)
+  if (!nodes.length) return
+  const a = area()
+  const margin = props.compact ? 16 : 32
+  const { x, y, k } = view.value
+  const minX = Math.min(...nodes.map((n) => n.x))
+  const minY = Math.min(...nodes.map((n) => n.y))
+  const maxX = Math.max(...nodes.map((n) => n.x + n.w))
+  const maxY = Math.max(...nodes.map((n) => n.y + n.h))
+  const inside =
+    x + minX * k >= a.left + margin &&
+    x + maxX * k <= a.right - margin &&
+    y + minY * k >= a.top + margin &&
+    y + maxY * k <= a.bottom - margin
+  if (inside) return
+  const next = clampZoom(
+    Math.min(k, (a.w - margin * 2) / (maxX - minX), (a.h - margin * 2) / (maxY - minY)),
+  )
+  setView(
+    {
+      k: next,
+      x: a.left + a.w / 2 - ((minX + maxX) / 2) * next,
+      y: a.top + a.h / 2 - ((minY + maxY) / 2) * next,
+    },
+    true,
   )
 }
 
@@ -390,6 +445,25 @@ function onClickCapture(event: MouseEvent) {
   suppressClick = false
 }
 
+/** A card's click: a shift+click asks for the path from the selected person instead. */
+function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
+  if (props.mode === 'canvas' && event.shiftKey && props.selected && props.selected !== personId) {
+    event.preventDefault()
+    emit('pathTo', personId)
+    return
+  }
+  if (event instanceof MouseEvent) emit('select', personId)
+}
+/** A click that lands on the canvas itself, not on a card or a control. */
+function onBlank(event: MouseEvent) {
+  // A drag's closing click is stopped in the capture phase, which does not cover the canvas's
+  // own listeners: it is marked as handled.
+  if (props.mode !== 'canvas' || event.defaultPrevented) return
+  const target = event.target as HTMLElement | null
+  if (target?.closest('button, a, [role="button"]')) return
+  emit('blank')
+}
+
 function onWheel(event: WheelEvent) {
   if (props.mode !== 'canvas') return
   event.preventDefault()
@@ -530,6 +604,7 @@ function nodeLabel(node: PlacedNode) {
     `${p.display_name}, ${p.lifespan}`,
     age ? `age ${age.replace('~', 'about ')}` : '',
     city(p),
+    kin(p),
   ]
   return [...lines, ...marks].filter(Boolean).join(', ')
 }
@@ -613,7 +688,7 @@ function expandUp(node: PlacedNode) {
   })
 }
 
-defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
+defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
 </script>
 
 <template>
@@ -627,11 +702,16 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
     @pointerup="onPointerUp"
     @pointercancel="onPointerUp"
     @click.capture="onClickCapture"
+    @click="onBlank"
     @wheel="onWheel"
   >
     <div
       class="fam-tree__layer"
-      :class="{ 'fam-tree__layer--animate': animating }"
+      :class="{
+        'fam-tree__layer--animate': animating,
+        'fam-tree__layer--emphasis': emphasis,
+        'fam-tree__layer--emphasis-links': litWires,
+      }"
       :style="layerStyle"
     >
       <svg
@@ -656,6 +736,16 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           stroke-dasharray="2 4 0 4"
           stroke-linecap="round"
         />
+      </svg>
+      <!-- The emphasised links (a path between two people), over the dimmed wires. -->
+      <svg
+        v-if="litWires"
+        class="fam-tree__wires fam-tree__wires--lit"
+        :style="{ left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` }"
+        :viewBox="`${box.x} ${box.y} ${box.w} ${box.h}`"
+        aria-hidden="true"
+      >
+        <path :d="litWires" stroke-linecap="round" stroke-linejoin="round" />
       </svg>
 
       <span
@@ -682,11 +772,13 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
             'fam-node--selected': node.personId === selected,
             'fam-node--living': person(node.personId)?.living,
             'fam-node--top': onTop,
+            'fam-node--dim': dim(node.personId),
           }"
           :style="place(node)"
           :aria-label="nodeLabel(node)"
           :aria-pressed="node.personId === selected"
-          @click="emit('select', node.personId!)"
+          @click="onCard($event, node.personId!)"
+          @keydown.enter.shift="onCard($event, node.personId!)"
           @dblclick="emit('refocus', node.personId!)"
         >
           <span v-if="stripe(node)" class="fam-node__side" aria-hidden="true"
@@ -707,6 +799,16 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
               patronymic(person(node.personId)!)
             }}</span>
             <span class="fam-node__surname">{{ nodeSurname(person(node.personId)!) }}</span>
+            <!-- Kept empty for the Home person and anyone unrelated: the years stay in place. -->
+            <span
+              v-if="showsKin"
+              class="fam-node__kin"
+              :class="glyphRoom(node, 'kin')"
+              :title="kin(person(node.personId)!) || undefined"
+              >{{
+                kin(person(node.personId)!)
+              }}</span
+            >
             <span class="fam-node__years" :class="glyphRoom(node, 'years')">{{
               years(person(node.personId)!)
             }}</span>
@@ -739,6 +841,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           v-else-if="node.kind === 'ref'"
           type="button"
           class="fam-node fam-node--ref"
+          :class="{ 'fam-node--dim': dim(node.personId) }"
           :style="place(node)"
           :aria-label="`${person(node.personId)?.display_name}: shown elsewhere in the tree`"
           @click="selectRef(node)"
@@ -753,6 +856,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
         <div
           v-else-if="node.kind === 'ghost'"
           class="fam-node fam-node--ghost"
+          :class="{ 'fam-node--dim': emphasis }"
           :style="place(node)"
         >
           <button
@@ -771,6 +875,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           v-else-if="node.kind === 'pill'"
           type="button"
           class="fam-pill"
+          :class="{ 'fam-node--dim': emphasis }"
           :style="place(node)"
           :aria-label="`Show ${node.hidden} more descendants of ${person(node.personId)?.display_name}`"
           @click="expandDown(node)"
@@ -871,6 +976,20 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 /* Non-blood lines: the same neutral wire, told apart by their dots alone (no accent hue). */
 .fam-tree__wire--quiet {
   stroke-width: 2;
+}
+/* An emphasis: every card outside it, and the other wires, fade to about a third. */
+.fam-node--dim,
+.fam-tree__layer--emphasis .fam-badge,
+.fam-tree__layer--emphasis .fam-tree__marriage,
+.fam-tree__layer--emphasis-links .fam-tree__wires:not(.fam-tree__wires--lit) {
+  opacity: 0.35;
+}
+.fam-node--dim {
+  box-shadow: none;
+}
+.fam-tree__wires--lit {
+  stroke: var(--color-brand);
+  stroke-width: 3.5;
 }
 
 .fam-node {
@@ -994,11 +1113,16 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 .fam-tree--canvas .fam-node__years {
   line-height: 12px;
 }
-.fam-tree--canvas .fam-node__city {
+.fam-tree--canvas .fam-node__city,
+.fam-tree--canvas .fam-node__kin {
   line-height: 13px;
 }
+.fam-tree--canvas .fam-node__kin {
+  min-height: 13px;
+}
 .fam-node__patronymic,
-.fam-node__city {
+.fam-node__city,
+.fam-node__kin {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1007,7 +1131,8 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
   font-size: 11.5px;
   font-weight: 500;
 }
-.fam-node__city {
+.fam-node__city,
+.fam-node__kin {
   font-size: 10px;
   color: var(--color-text-muted);
 }
@@ -1184,11 +1309,16 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
 .fam-tree--compact .fam-node__patronymic {
   font-size: 10.5px;
 }
-.fam-tree--compact .fam-node__city {
+.fam-tree--compact .fam-node__city,
+.fam-tree--compact .fam-node__kin {
   font-size: 9.5px;
 }
-.fam-tree--canvas.fam-tree--compact .fam-node__city {
+.fam-tree--canvas.fam-tree--compact .fam-node__city,
+.fam-tree--canvas.fam-tree--compact .fam-node__kin {
   line-height: 12px;
+}
+.fam-tree--canvas.fam-tree--compact .fam-node__kin {
+  min-height: 12px;
 }
 .fam-tree--compact .fam-node--top {
   gap: 4px;

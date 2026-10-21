@@ -6,6 +6,7 @@ import {
   ChevronDownOutline,
   ChevronUpOutline,
   CreateOutline,
+  GitNetworkOutline,
   LocateOutline,
   OpenOutline,
   PersonAddOutline,
@@ -40,6 +41,10 @@ const props = defineProps<{
   failed?: boolean
   mobile: boolean
   isFocus: boolean
+  /** How the person is related to the member's Home person: "Your great-uncle · 1/8". */
+  kinship?: string
+  /** The path from the Home person to this person is drawn ("Show path" reads "Hide path"). */
+  pathShown?: boolean
 }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
 const emit = defineEmits<{
@@ -49,6 +54,8 @@ const emit = defineEmits<{
   add: [relation: RelativeKind]
   select: [personId: string]
   editFamily: [familyId: string]
+  /** Draw (or clear) the path from the Home person. */
+  path: []
 }>()
 
 const quickAdd: { relation: RelativeKind; label: string }[] = [
@@ -93,6 +100,13 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       />
       <div class="fam-panel__title">
         <h2 class="fam-panel__name">{{ person.display_name }}</h2>
+        <div v-if="kinship" class="fam-panel__kin">
+          <span>{{ kinship }}</span>
+          <SoftButton size="tiny" @click="emit('path')">
+            <template #icon><n-icon :component="GitNetworkOutline" /></template>
+            {{ pathShown ? 'Hide path' : 'Show path' }}
+          </SoftButton>
+        </div>
         <div v-if="bornAs(person)" class="fam-panel__other">{{ bornAs(person) }}</div>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
           name.display
@@ -135,6 +149,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       <ToneChip v-if="person.living" compact dot color="var(--fam-living)">Living</ToneChip>
       <ProofChip v-if="person.sourced === false" state="unconfirmed" />
     </div>
+
+    <!-- The chain of a path drawn on the tree. -->
+    <slot name="path" />
 
     <div class="fam-panel__quick">
       <button
@@ -266,6 +283,16 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   line-height: 1.25;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+.fam-panel__kin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 3px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--color-text-strong);
 }
 .fam-panel__other {
   margin-top: 2px;

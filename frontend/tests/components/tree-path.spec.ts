@@ -1,0 +1,486 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher, error: vi.fn() }
+})
+
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
+}))
+
+import type { Tree, TreePath } from '../../src/api/contracts'
+import { setTokensFromResponse } from '../../src/api/client'
+import TreeCanvas from '../../src/components/TreeCanvas.vue'
+import TreeView from '../../src/views/tree/TreeView.vue'
+import mykola from '../fixtures/kovalenko-mykola-3-2.json'
+
+// Relation and distance on the tree page's cards, the person panel's line with "Show path",
+// and the path between two people drawn on the tree (#39, #40).
+
+const id = (given: string, generation: number) =>
+  mykola.people.find((p) => p.given === given && p.generation === generation)!.id
+const ANDRII = id('Andrii', 2)
+const PETRO = id('Petro', 1)
+const MYKOLA = id('Mykola', 0)
+const OLD_PETRO = id('Petro', -1)
+const HRYHORII = id('Hryhorii', -2)
+const IRYNA = id('Iryna', 2)
+const OLHA = id('Olha', 1)
+const LIUDMYLA = id('Liudmyla', 1)
+const LIDIIA = id('Lidiia', 0)
+const STEPAN = id('Stepan', -1)
+/** The child's birth family. */
+const familyOf = (child: string) =>
+  mykola.families.find((f) => f.children.some((c) => c.person_id === child))!.id
+
+/** How each person is related to the Home person Andrii (the rest: not connected). */
+const KINSHIP: Record<string, { name: string; coefficient: string | null; blood: boolean }> = {
+  [PETRO]: { name: 'father', coefficient: '1/2', blood: true },
+  [MYKOLA]: { name: 'grandfather', coefficient: '1/4', blood: true },
+  [OLHA]: { name: 'aunt', coefficient: '1/4', blood: true },
+  [HRYHORII]: { name: 'great-great-grandfather', coefficient: '1/16', blood: true },
+  [LIUDMYLA]: { name: 'relative by marriage', coefficient: null, blood: false },
+  [LIDIIA]: { name: 'half great-aunt', coefficient: '1/16', blood: true },
+}
+
+interface Scene {
+  homeId: string | null
+  /** Who the tree draws, by focus. */
+  drawn: (focus: string) => string[] | null
+}
+let scene: Scene
+function tree(focus: string | null): Tree {
+  const focusId = focus ?? mykola.focus_id
+  const only = scene.drawn(focusId)
+  return {
+    ...mykola,
+    focus_id: focusId,
+    mode: 'blood',
+    up: null,
+    down: null,
+    total: mykola.people.length,
+    home_id: scene.homeId,
+    families: mykola.families.map((family) => ({
+      ...family,
+      children: family.children.filter((child) => !only || only.includes(child.person_id)),
+    })),
+    people: mykola.people
+      .filter((person) => !only || only.includes(person.id))
+      .map((person) => ({
+        ...person,
+        city: null,
+        kinship: scene.homeId === ANDRII ? (KINSHIP[person.id] ?? null) : null,
+      })),
+  } as unknown as Tree
+}
+
+/** The chains the path endpoint knows, by "from>to". */
+const parentLinks = (ids: string[]) =>
+  ids.slice(1).map((to, i) => ({
+    from_id: ids[i]!,
+    to_id: to,
+    kind: 'parent' as const,
+    family_id: familyOf(ids[i]!),
+  }))
+const PATHS: Record<string, TreePath> = {
+  [`${ANDRII}>${HRYHORII}`]: {
+    kinship: KINSHIP[HRYHORII]!,
+    people: [ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII],
+    links: parentLinks([ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII]),
+  },
+  [`${ANDRII}>${OLHA}`]: {
+    kinship: KINSHIP[OLHA]!,
+    people: [ANDRII, PETRO, MYKOLA, OLHA],
+    links: [
+      ...parentLinks([ANDRII, PETRO, MYKOLA]),
+      { from_id: MYKOLA, to_id: OLHA, kind: 'child', family_id: familyOf(OLHA) },
+    ],
+  },
+  [`${IRYNA}>${OLHA}`]: {
+    kinship: { name: 'aunt', coefficient: '1/4', blood: true },
+    people: [IRYNA, PETRO, MYKOLA, OLHA],
+    links: [
+      ...parentLinks([IRYNA, PETRO, MYKOLA]),
+      { from_id: MYKOLA, to_id: OLHA, kind: 'child', family_id: familyOf(OLHA) },
+    ],
+  },
+  [`${IRYNA}>${STEPAN}`]: { kinship: null, people: [], links: [] },
+}
+
+const SETTINGS = {
+  mode: 'blood',
+  newer_on_top: true,
+  family_sides: false,
+  ancestors: null,
+  descendants: null,
+  card_fields: ['patronymic'],
+  avatar_size: 'small',
+  card_style: 'side',
+  minimap: true,
+  generation_labels: true,
+}
+let stored: typeof SETTINGS & Record<string, unknown>
+
+function calls(path: string) {
+  return mocks.fetcher.mock.calls
+    .map(
+      ([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
+    )
+    .filter((url) => url.pathname === path)
+}
+
+async function reply(input: unknown, init?: RequestInit): Promise<Response> {
+  const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+  const method = ((input instanceof Request ? input.method : init?.method) ?? 'GET').toUpperCase()
+  if (url.pathname === '/api/me/tree-settings') {
+    if (method === 'PATCH') stored = { ...stored, ...JSON.parse(String(init?.body)) }
+    return Response.json(stored)
+  }
+  if (url.pathname === '/api/tree') return Response.json(tree(url.searchParams.get('focus')))
+  if (url.pathname === '/api/tree/path') {
+    const found = PATHS[`${url.searchParams.get('from')}>${url.searchParams.get('to')}`]
+    return found ? Response.json(found) : Response.json({ detail: 'no' }, { status: 404 })
+  }
+  const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
+  if (person) {
+    const p = mykola.people.find((entry) => entry.id === person)!
+    return Response.json({
+      ...p,
+      events: [],
+      conflicts: [],
+      relatives: { parents: [], families: [], siblings: [] },
+      media: [],
+      places: [],
+      sources: [],
+    })
+  }
+  return Response.json({ detail: 'not here' }, { status: 404 })
+}
+
+const cards = () => [
+  ...document.body.querySelectorAll<HTMLElement>('button.fam-node:not(.fam-node--ref)'),
+]
+/** A person's card: the label starts with their full name and lifespan. */
+const cardOf = (personId: string) => {
+  const p = mykola.people.find((entry) => entry.id === personId)!
+  return cards().find((card) =>
+    card.getAttribute('aria-label')?.startsWith(`${p.display_name}, ${p.lifespan}`),
+  )!
+}
+const kinLine = (personId: string) =>
+  cardOf(personId).querySelector('.fam-node__kin')?.textContent?.trim() ?? null
+const lit = () =>
+  cards()
+    .filter((card) => !card.classList.contains('fam-node--dim'))
+    .map((card) => card.getAttribute('aria-label')!.split(',')[0])
+    .sort()
+const names = (...ids: string[]) =>
+  ids.map((personId) => mykola.people.find((p) => p.id === personId)!.display_name).sort()
+const banner = () => document.body.querySelector('[role="status"].tree-path-banner')
+/** The chain as it reads: "You → Petro (father) → …". */
+const chain = () => {
+  const list = document.body.querySelector('.fam-path__chain')
+  if (!list) return null
+  return [...list.querySelectorAll('.fam-path__step')]
+    .map((step) => step.textContent!.replace('→', '').replace(/\s+/g, ' ').trim())
+    .join(' → ')
+}
+const button = (text: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('button')].find(
+    (b) => b.textContent?.trim() === text,
+  )
+const panelLine = () =>
+  document.body.querySelector('.fam-panel__kin span')?.textContent?.trim() ?? null
+
+describe('the path on the tree page', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let router: Router
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    stored = { ...SETTINGS }
+    scene = { homeId: ANDRII, drawn: () => null }
+    mocks.fetcher.mockReset()
+    mocks.error.mockReset()
+    mocks.fetcher.mockImplementation(reply)
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function open(focus = mykola.focus_id) {
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/tree', component: TreeView },
+        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/', component: { template: '<p>dashboard</p>' } },
+      ],
+    })
+    await router.push(`/tree?focus=${focus}`)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+  async function select(personId: string, init: MouseEventInit = {}) {
+    cardOf(personId).dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }))
+    await flushPromises()
+  }
+  async function showPath() {
+    button('Show path')!.click()
+    await flushPromises()
+  }
+
+  it('shows the relation and the distance on cards, each by its own toggle', async () => {
+    stored = { ...stored, card_fields: ['relation', 'distance'] }
+    await open()
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
+    expect(kinLine(LIUDMYLA)).toBe('relative by marriage')
+    // The Home person and someone not connected keep the line, empty.
+    expect(kinLine(ANDRII)).toBe('')
+    expect(kinLine(STEPAN)).toBe('')
+    expect(cardOf(HRYHORII).getAttribute('aria-label')).toContain('great-great-grandfather · 1/16')
+
+    stored = { ...stored, card_fields: ['distance'] }
+    wrapper!.unmount()
+    setActivePinia(createPinia())
+    await open()
+    expect(kinLine(HRYHORII)).toBe('1/16')
+    expect(kinLine(LIUDMYLA)).toBe('')
+
+    stored = { ...stored, card_fields: ['relation'] }
+    wrapper!.unmount()
+    setActivePinia(createPinia())
+    await open()
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather')
+
+    stored = { ...stored, card_fields: ['patronymic'] }
+    wrapper!.unmount()
+    setActivePinia(createPinia())
+    await open()
+    expect(cardOf(HRYHORII).querySelector('.fam-node__kin')).toBeNull()
+  })
+
+  it('saves the Relation and Distance toggles', async () => {
+    await open()
+    button('View')!.click()
+    await flushPromises()
+    const toggle = (label: string) =>
+      [...document.body.querySelectorAll('.inator-toggle-field')]
+        .find((field) => field.querySelector('.inator-toggle-field__label')?.textContent === label)!
+        .querySelector<HTMLElement>('[role="switch"]')!
+    toggle('Relation').click()
+    await flushPromises()
+    toggle('Distance').click()
+    await flushPromises()
+    expect(stored.card_fields).toEqual(['patronymic', 'relation', 'distance'])
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
+    // With a Home person there is no hint to choose one.
+    expect(document.body.textContent).not.toContain('counted from your home person')
+  })
+
+  it('says relations are counted from the home person when there is none, with a link', async () => {
+    scene.homeId = null
+    stored = { ...stored, card_fields: ['relation', 'distance'] }
+    await open()
+    expect(kinLine(HRYHORII)).toBe('')
+    expect(panelLine()).toBeNull()
+    button('View')!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain(
+      'Relation and distance are counted from your home person.',
+    )
+    const link = [...document.body.querySelectorAll('a')].find(
+      (a) => a.textContent?.trim() === 'Choose your home person',
+    )!
+    expect(link.getAttribute('href')).toBe('/')
+  })
+
+  it('gives the panel the relation to you and “Show path”, only for a relative', async () => {
+    await open()
+    await select(HRYHORII)
+    expect(panelLine()).toBe('Your great-great-grandfather · 1/16')
+    expect(button('Show path')).toBeTruthy()
+    await select(LIUDMYLA)
+    expect(panelLine()).toBe('Your relative by marriage')
+    // Not connected, and your own panel: neither the line nor the action.
+    await select(STEPAN)
+    expect(panelLine()).toBeNull()
+    expect(button('Show path')).toBeUndefined()
+    await select(ANDRII)
+    expect(panelLine()).toBeNull()
+    expect(button('Show path')).toBeUndefined()
+  })
+
+  it('draws the path from you: the lit cards are the chain, the rest dim', async () => {
+    await open()
+    expect(document.body.querySelector('.fam-node--dim')).toBeNull()
+    await select(HRYHORII)
+    await showPath()
+    expect(calls('/api/tree/path').map((url) => url.search)).toEqual([
+      `?from=${ANDRII}&to=${HRYHORII}`,
+    ])
+    expect(lit()).toEqual(names(ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII))
+    expect(cards().filter((card) => card.classList.contains('fam-node--dim'))).toHaveLength(
+      mykola.people.length - 5,
+    )
+    expect(
+      document.body.querySelector('.fam-tree__wires--lit path')?.getAttribute('d'),
+    ).toBeTruthy()
+    expect(banner()?.textContent?.trim()).toBe('Hryhorii is your great-great-grandfather · 1/16')
+    expect(chain()).toBe(
+      'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
+        'Hryhorii (great-great-grandfather)',
+    )
+    // A name in the chain selects that person.
+    ;[...document.body.querySelectorAll<HTMLElement>('.fam-path__name')]
+      .find((name) => name.textContent === 'Mykola')!
+      .click()
+    await flushPromises()
+    expect(cardOf(MYKOLA).getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('clears the path with Esc, the close button, a click on the empty canvas or Hide path', async () => {
+    await open()
+    await select(HRYHORII)
+    const clears: (() => void)[] = [
+      () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
+      () => document.body.querySelector<HTMLElement>('[aria-label="Clear the path"]')!.click(),
+      () => document.body.querySelector<HTMLElement>('.fam-tree')!.click(),
+      () => button('Hide path')!.click(),
+    ]
+    for (const clear of clears) {
+      await showPath()
+      expect(banner()).toBeTruthy()
+      expect(document.body.querySelector('.fam-node--dim')).toBeTruthy()
+      clear()
+      await flushPromises()
+      expect(banner()).toBeNull()
+      expect(document.body.querySelector('.fam-node--dim')).toBeNull()
+      expect(chain()).toBeNull()
+    }
+  })
+
+  it('draws the path between the selected card and a shift-clicked one', async () => {
+    await open()
+    await select(IRYNA)
+    await select(OLHA, { shiftKey: true })
+    expect(calls('/api/tree/path').map((url) => url.search)).toEqual([`?from=${IRYNA}&to=${OLHA}`])
+    expect(banner()?.textContent?.trim()).toBe('Olha is Iryna’s aunt · 1/4')
+    expect(chain()).toBe('Iryna → Petro (father) → Mykola (grandfather) → Olha (his daughter)')
+    expect(lit()).toEqual(names(IRYNA, PETRO, MYKOLA, OLHA))
+    // The shift-clicked card is the selection now.
+    expect(cardOf(OLHA).getAttribute('aria-pressed')).toBe('true')
+    // Shift+click on the selected card itself only selects it.
+    await select(OLHA, { shiftKey: true })
+    expect(calls('/api/tree/path')).toHaveLength(1)
+  })
+
+  it('says when two people are not related through recorded links', async () => {
+    await open()
+    await select(IRYNA)
+    await select(STEPAN, { shiftKey: true })
+    expect(banner()?.textContent?.trim()).toBe('Not related through recorded links')
+    expect(lit()).toEqual(names(IRYNA, STEPAN))
+    expect(document.body.querySelector('.fam-tree__wires--lit')).toBeNull()
+  })
+
+  /** A window that stops at Mykola's children: Andrii (you) and his sister are not drawn. */
+  const withoutYou = mykola.people
+    .map((p) => p.id)
+    .filter((x) => x !== ANDRII && x !== id('Oksana', 2))
+
+  it('lists people off the tree with links to their pages, and “Show on tree” draws the path', async () => {
+    scene.drawn = (focus) => (focus === mykola.focus_id ? withoutYou : null)
+    await open()
+    await select(HRYHORII)
+    await showPath()
+    expect(chain()).toBe(
+      'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
+        'Hryhorii (great-great-grandfather)',
+    )
+    const away = document.body.querySelector<HTMLAnchorElement>('a.fam-path__name--away')!
+    expect(away.textContent?.trim()).toBe('You')
+    expect(away.getAttribute('href')).toBe(`/person/${ANDRII}`)
+    expect(document.body.querySelectorAll('a.fam-path__name--away')).toHaveLength(1)
+    expect(document.body.textContent).toContain('1 person on this path is not on the tree view.')
+    expect(lit()).toEqual(names(PETRO, MYKOLA, OLD_PETRO, HRYHORII))
+
+    button('Show on tree')!.click()
+    await flushPromises()
+    // Refocused on the chain's top person, whose window holds the whole chain.
+    expect(router.currentRoute.value.query.focus).toBe(HRYHORII)
+    expect(lit()).toEqual(names(ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII))
+    expect(document.body.querySelector('a.fam-path__name--away')).toBeNull()
+    expect(button('Show on tree')).toBeUndefined()
+    expect(banner()?.textContent?.trim()).toBe('Hryhorii is your great-great-grandfather · 1/16')
+  })
+
+  it('says part of the path is outside the view when the top person’s window lacks it', async () => {
+    scene.drawn = () => withoutYou
+    await open()
+    await select(HRYHORII)
+    await showPath()
+    button('Show on tree')!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.query.focus).toBe(HRYHORII)
+    expect(document.body.textContent).toContain('Part of the path is outside this view.')
+    expect(button('Show on tree')).toBeUndefined()
+    expect(document.body.querySelector('a.fam-path__name--away')?.textContent?.trim()).toBe('You')
+  })
+})
+
+describe('the canvas’s shift+click', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+  })
+  const look = { fields: ['patronymic'] as const, avatar: 'small' as const, style: 'side' as const }
+  const base = () => ({ ...mykola, home_id: ANDRII }) as unknown as Tree
+
+  it('asks for a path only with another card selected; a plain click selects', async () => {
+    wrapper = mount(TreeCanvas, { props: { tree: base(), cards: look }, attachTo: document.body })
+    const shift = (personId: string) =>
+      cardOf(personId).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
+    shift(OLHA)
+    expect(wrapper.emitted('pathTo')).toBeUndefined()
+    expect(wrapper.emitted('select')).toEqual([[OLHA]])
+    await wrapper.setProps({ selected: IRYNA })
+    shift(OLHA)
+    expect(wrapper.emitted('pathTo')).toEqual([[OLHA]])
+    expect(wrapper.emitted('select')).toHaveLength(1)
+    // Shift+Enter from the keyboard does the same.
+    cardOf(PETRO).dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }),
+    )
+    expect(wrapper.emitted('pathTo')).toEqual([[OLHA], [PETRO]])
+  })
+
+  it('lights only the emphasised people, and the mini diagram ignores an emphasis', async () => {
+    const emphasis = { lit: new Set([IRYNA, PETRO]) }
+    wrapper = mount(TreeCanvas, {
+      props: { tree: base(), cards: look, emphasis },
+      attachTo: document.body,
+    })
+    expect(lit()).toEqual(names(IRYNA, PETRO))
+    await wrapper.setProps({ emphasis: null })
+    expect(document.body.querySelector('.fam-node--dim')).toBeNull()
+    await wrapper.setProps({ mode: 'mini', emphasis })
+    expect(document.body.querySelector('.fam-node--dim')).toBeNull()
+  })
+})

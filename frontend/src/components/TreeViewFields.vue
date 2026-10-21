@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { NIcon, useMessage } from 'naive-ui'
 import { DownloadOutline } from '@vicons/ionicons5'
+import { RouterLink } from 'vue-router'
 import {
   FormField,
   FormSelect,
@@ -18,6 +19,13 @@ import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/tre
 /** The tree's view settings: which relatives, how many generations, which way up, the
  * family-side colours, the minimap and the generation labels. A change applies at once and is saved as the member's default in this
  * archive. */
+const props = withDefaults(
+  defineProps<{
+    /** Whether the member has a Home person in this archive: relations are counted from them. */
+    hasHome?: boolean
+  }>(),
+  { hasHome: true },
+)
 const settings = useTreeSettingsStore()
 /** "Export image" at the bottom: the page opens the export dialog (#44). */
 const emit = defineEmits<{ export: [] }>()
@@ -70,12 +78,13 @@ const limit = (key: 'ancestors' | 'descendants') =>
   })
 const ancestors = limit('ancestors')
 const descendants = limit('descendants')
-/** Cards: the lines a card can add, its photo size and style. Relation and distance are
- * settings too; they get their toggles with the relation names, and a save keeps them. */
+/** Cards: the lines a card can add, its photo size and style. */
 const CARD_TOGGLES: { field: CardField; label: string }[] = [
   { field: 'patronymic', label: 'Patronymic' },
   { field: 'age', label: 'Age' },
   { field: 'city', label: 'City' },
+  { field: 'relation', label: 'Relation' },
+  { field: 'distance', label: 'Distance' },
 ]
 const cardField = (field: CardField) =>
   computed({
@@ -145,6 +154,10 @@ const limits = computed(() => {
           size="small"
         />
       </div>
+      <p v-if="!props.hasHome" class="fam-tree-view__why">
+        Relation and distance are counted from your home person.
+        <RouterLink class="fam-tree-view__link" to="/">Choose your home person</RouterLink>
+      </p>
     </FormField>
     <FormField surface group label="Photo size">
       <SegmentedPicker
@@ -200,6 +213,9 @@ const limits = computed(() => {
   font-size: var(--inator-font-caption);
   line-height: 1.4;
   color: var(--color-text-muted);
+}
+.fam-tree-view__link {
+  color: var(--color-brand);
 }
 .fam-tree-view__toggles {
   display: grid;

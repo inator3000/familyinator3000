@@ -26,14 +26,14 @@ const AVATAR_PX: Record<AvatarSize, { desktop: number; compact: number }> = {
 
 /** Each text line's height in px (CSS sets the same `line-height`s), desktop and phone. */
 const LINE = {
-  desktop: { given: 15, patronymic: 14, surname: 14, years: 13, city: 13 },
-  compact: { given: 14, patronymic: 13, surname: 13, years: 13, city: 12 },
+  desktop: { given: 15, patronymic: 14, surname: 14, years: 13, city: 13, kin: 13 },
+  compact: { given: 14, patronymic: 13, surname: 13, years: 13, city: 12, kin: 12 },
 } as const
 
 /** The side card's size before the setting: 140 × 60 (116 × 52 on the phone). */
 const SIDE = {
-  desktop: { w: 140, h: 60, minPad: 8, patronymic: 12, age: 18 },
-  compact: { w: 116, h: 52, minPad: 7, patronymic: 10, age: 20 },
+  desktop: { w: 140, h: 60, minPad: 8, patronymic: 12, age: 18, relation: 24 },
+  compact: { w: 116, h: 52, minPad: 7, patronymic: 10, age: 20, relation: 20 },
 } as const
 
 /** The photo-on-top card: its width, the padding above and below, the photo's gap. */
@@ -66,15 +66,39 @@ export interface CardMetrics {
   besideMarks: CardLine[]
 }
 
-/** The lines a card shows, top to bottom; age shares the years line. */
+/** Relation and distance share one line, "great-uncle · 1/8". */
+const showsKin = (look: CardLook) =>
+  look.fields.includes('relation') || look.fields.includes('distance')
+
+/** The lines a card shows, top to bottom; age shares the years line, and the relation line
+ * follows the name, clear of the marks' row at the bottom. */
 function cardLines(look: CardLook): CardLine[] {
   return [
     'given',
     ...(look.fields.includes('patronymic') ? (['patronymic'] as const) : []),
     'surname',
+    ...(showsKin(look) ? (['kin'] as const) : []),
     'years',
     ...(look.fields.includes('city') ? (['city'] as const) : []),
   ]
+}
+
+interface Related {
+  kinship: { name: string; coefficient: string | null } | null
+}
+
+/** The relation line of a card: the relation to the member's Home person and the coefficient
+ * of relationship, each when its field is on: "great-uncle · 1/8", "great-uncle", "1/8".
+ * Empty for the Home person, without one and for someone not connected to them; an in-law's
+ * distance is 0 and shows no number. */
+export function cardKin(person: Related, fields: readonly CardField[]): string {
+  const kin = person.kinship
+  if (!kin) return ''
+  const parts = [
+    fields.includes('relation') ? kin.name : '',
+    fields.includes('distance') ? (kin.coefficient ?? '') : '',
+  ]
+  return parts.filter(Boolean).join(' · ')
 }
 
 export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
@@ -107,8 +131,8 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
   }
   return {
     // The text column keeps its width, a little wider for the patronymic ("Костянтинович"
-    // whole) and more for the age ("1911–1985 (74)" before the marks); a bigger photo widens
-    // the card.
+    // whole), more for the age ("1911–1985 (74)" before the marks) and the relation
+    // ("second cousin · 1/32"); a bigger photo widens the card.
     nodeW:
       side.w +
       portrait -
@@ -116,6 +140,7 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
       Math.max(
         look.fields.includes('patronymic') ? side.patronymic : 0,
         look.fields.includes('age') ? side.age : 0,
+        look.fields.includes('relation') ? side.relation : 0,
       ),
     nodeH,
     portrait,

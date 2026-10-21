@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { NIcon, NPopover, useMessage } from 'naive-ui'
 import {
   AddOutline,
+  CloseOutline,
   ExpandOutline,
   InformationCircleOutline,
   LocateOutline,
@@ -23,7 +24,7 @@ import {
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { Person, PersonSummary, RelativeKind, Tree } from '../../api/contracts'
+import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
@@ -32,8 +33,11 @@ import PersonPanel from '../../components/PersonPanel.vue'
 import ProofLegend from '../../components/ProofLegend.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import TreeExportDialog from '../../components/TreeExportDialog.vue'
+import TreePathChain from '../../components/TreePathChain.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
+import type { TreeEmphasis } from '../../lib/treeEmphasis'
+import { kinText, type PathPerson, pathSentence, pathSteps, pathTop } from '../../lib/treePath'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile } from '../../lib/viewport'
 import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
@@ -245,6 +249,171 @@ function openProfile() {
   if (selected.value) void router.push(`/person/${selected.value}`)
 }
 
+// -- the path between two people ------------------------------------------------
+
+/** The path drawn on the tree: from the Home person ("Show path") or between two cards
+ * (shift+click on the desktop). It stays through refocuses until it is cleared. */
+const path = shallowRef<{
+  from: string
+  to: string
+  answer: TreePath | null
+  failed: boolean
+} | null>(null)
+/** People of the chain whom the tree does not draw: their names come from their records. */
+const away = shallowRef(new Map<string, PathPerson>())
+let pathGeneration = 0
+
+async function showPath(from: string, to: string) {
+  const mine = ++pathGeneration
+  path.value = { from, to, answer: null, failed: false }
+  try {
+    const answer = await api.treePath({ from, to })
+    if (mine !== pathGeneration) return
+    path.value = { from, to, answer, failed: false }
+    void loadAway(mine)
+    void framePath()
+  } catch {
+    if (mine === pathGeneration) path.value = { from, to, answer: null, failed: true }
+  }
+}
+function clearPath() {
+  pathGeneration++
+  path.value = null
+}
+async function loadAway(mine: number) {
+  const ids = (path.value?.answer?.people ?? []).filter(
+    (id) => !people.value.has(id) && !away.value.has(id),
+  )
+  const found = await Promise.all(ids.map((id) => api.person(id).catch(() => null)))
+  if (mine !== pathGeneration) return
+  const next = new Map(away.value)
+  for (const person of found)
+    if (person)
+      next.set(person.id, {
+        id: person.id,
+        name: givenName(person),
+        full: shortName(person),
+        sex: person.sex,
+      })
+  away.value = next
+}
+// A refocus draws other people: the ones now missing get their names.
+watch(tree, () => {
+  if (path.value?.answer) void loadAway(pathGeneration)
+})
+
+function pathPerson(id: string): PathPerson {
+  const drawn = people.value.get(id)
+  const known = drawn
+    ? { id, name: givenName(drawn), full: shortName(drawn), sex: drawn.sex }
+    : (away.value.get(id) ?? { id, name: '…', full: '…', sex: 'unknown' as const })
+  return id === tree.value?.home_id ? { ...known, name: 'You' } : known
+}
+const pathChain = computed(() => {
+  const answer = path.value?.answer
+  if (!answer) return null
+  const partners = new Set(
+    (tree.value?.families ?? []).filter((f) => f.kind === 'partners').map((f) => f.id),
+  )
+  return pathSteps(answer, pathPerson, partners).map((step) => ({
+    ...step,
+    drawn: people.value.has(step.id),
+  }))
+})
+const pathMissing = computed(() => pathChain.value?.filter((step) => !step.drawn).length ?? 0)
+const pathTopId = computed(() => (path.value?.answer ? pathTop(path.value.answer) : null))
+const pathTitle = computed(() =>
+  !path.value || path.value.from === tree.value?.home_id
+    ? 'Path from you'
+    : `Path from ${pathPerson(path.value.from).name}`,
+)
+/** "Petro is your second cousin once removed · 1/32", "Petro is Ivan's …". */
+const pathBanner = computed(() => {
+  const current = path.value
+  if (!current) return ''
+  if (current.failed) return 'The path could not be loaded.'
+  if (!current.answer) return 'Finding the path…'
+  const [toPerson, fromPerson] = [pathPerson(current.to), pathPerson(current.from)]
+  // Two people of one given name go by their full names.
+  const same = toPerson.name === fromPerson.name
+  const [to, from] = same ? [toPerson.full, fromPerson.full] : [toPerson.name, fromPerson.name]
+  return pathSentence(current.answer, {
+    to,
+    from,
+    fromHome: current.from === tree.value?.home_id,
+    toHome: current.to === tree.value?.home_id,
+  })
+})
+const emphasis = computed<TreeEmphasis | null>(() => {
+  const answer = path.value?.answer
+  if (!answer || !path.value) return null
+  if (!answer.people.length) return { lit: new Set([path.value.from, path.value.to]) }
+  return { lit: new Set(answer.people), links: answer.links }
+})
+
+/** The panel's line: "Your great-uncle · 1/8", from the tree data. */
+const kinshipLine = computed(() => {
+  const kinship = selectedPerson.value?.kinship
+  return kinship ? `Your ${kinText(kinship)}` : ''
+})
+const homePathShown = computed(
+  () =>
+    !!path.value &&
+    path.value.from === tree.value?.home_id &&
+    path.value.to === selectedPerson.value?.id,
+)
+function toggleHomePath() {
+  const home = tree.value?.home_id
+  const person = selectedPerson.value
+  if (!home || !person) return
+  if (homePathShown.value) clearPath()
+  else void showPath(home, person.id)
+}
+/** Shift+click: the path from the selected card to this one, which becomes the selection. */
+function pathTo(id: string) {
+  const from = selected.value
+  if (isMobile.value || !from || from === id) {
+    selected.value = id
+    return
+  }
+  selected.value = id
+  void showPath(from, id)
+}
+/** Bring the drawn part of the path into the canvas's free part, once the panel has taken its
+ * new height (its observer reports it before the next frame). */
+async function framePath() {
+  await nextTick()
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await nextTick()
+  const ids = path.value?.answer?.people ?? []
+  if (ids.length) canvas.value?.frame(ids)
+}
+/** Refocus on the chain's top person (their common ancestor), so that the window may hold it. */
+function showPathOnTree() {
+  if (!pathTopId.value) return
+  framePending = true
+  refocus(pathTopId.value)
+}
+/** "Show on tree" frames the path once the new window is drawn. */
+let framePending = false
+watch(tree, () => {
+  if (!framePending) return
+  framePending = false
+  void framePath()
+})
+function selectOnPath(id: string) {
+  selected.value = id
+  canvas.value?.centreOn(id)
+}
+function onKeydown(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !path.value || event.defaultPrevented) return
+  // Esc closes an open sheet or popover first.
+  if (viewOpen.value || adding.value || editing.value || editingFamily.value) return
+  clearPath()
+}
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+
 // The canvas leaves room for the docked panel (desktop) or the card's peek (phone).
 let observer: ResizeObserver | null = null
 watch(panel, (component) => {
@@ -293,8 +462,27 @@ watch(legend, (element) => {
 })
 onBeforeUnmount(() => legendObserver?.disconnect())
 const toolbarBottom = computed(() => (isMobile.value ? 10 : 12) + toolbarHeight.value)
+// The path's banner sits under the toolbar (and the cap notice), and is measured like it.
+const banner = ref<HTMLElement | null>(null)
+const bannerHeight = ref(0)
+let bannerObserver: ResizeObserver | null = null
+watch(banner, (element) => {
+  bannerObserver?.disconnect()
+  bannerHeight.value = 0
+  if (!element) return
+  bannerObserver = new ResizeObserver(([entry]) => {
+    if (entry) bannerHeight.value = entry.contentRect.height
+  })
+  bannerObserver.observe(element)
+})
+onBeforeUnmount(() => bannerObserver?.disconnect())
+const bannerTop = computed(() => toolbarBottom.value + 8 + (capped.value ? 48 : 0))
 const coverTop = computed(
-  () => toolbarBottom.value + (isMobile.value ? 10 : 12) + (capped.value ? 48 : 0),
+  () =>
+    toolbarBottom.value +
+    (isMobile.value ? 10 : 12) +
+    (capped.value ? 48 : 0) +
+    (path.value ? bannerHeight.value + 8 : 0),
 )
 
 const zoom = computed(() => canvas.value?.zoomPercent ?? 100)
@@ -357,10 +545,13 @@ const focusLabel = computed(() =>
         :minimap="settings.minimap"
         :generation-labels="settings.generationLabels"
         :home-id="tree.home_id"
+        :emphasis="emphasis"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"
         @expand="onExpand"
+        @path-to="pathTo"
+        @blank="path && clearPath()"
       />
 
       <div ref="toolbar" class="tree-toolbar" role="toolbar" aria-label="Tree view">
@@ -387,7 +578,7 @@ const focusLabel = computed(() =>
             </button>
           </template>
           <div role="group" aria-label="Tree view" @keydown.esc="viewOpen = false">
-            <TreeViewFields @export="openExport" />
+            <TreeViewFields :has-home="!!tree.home_id" @export="openExport" />
           </div>
         </n-popover>
         <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
@@ -430,6 +621,23 @@ const focusLabel = computed(() =>
           capped
         }}</InlineNotice
       >
+      <div
+        v-if="path"
+        ref="banner"
+        class="tree-path-banner inator-glass"
+        role="status"
+        :style="{ top: `${bannerTop}px` }"
+      >
+        <span class="tree-path-banner__text">{{ pathBanner }}</span>
+        <button
+          type="button"
+          class="tree-step tree-path-banner__close"
+          aria-label="Clear the path"
+          @click="clearPath"
+        >
+          <n-icon :component="CloseOutline" size="16" />
+        </button>
+      </div>
 
       <PersonPanel
         v-if="selectedPerson"
@@ -439,13 +647,30 @@ const focusLabel = computed(() =>
         :detail="detail"
         :mobile="isMobile"
         :is-focus="selectedPerson.id === tree.focus_id"
+        :kinship="kinshipLine"
+        :path-shown="homePathShown"
+        @path="toggleHomePath"
         @open="openProfile"
         @centre="refocus(selectedPerson.id)"
         @add="addRelative"
         @edit="editing = true"
         @select="selectRelative"
         @edit-family="editFamily"
-      />
+      >
+        <template v-if="path" #path>
+          <TreePathChain
+            :title="pathTitle"
+            :steps="pathChain"
+            :failed="path.failed"
+            :current="selectedPerson.id"
+            :missing="pathMissing"
+            :can-refocus="!!pathTopId && pathTopId !== tree.focus_id"
+            :hint="isMobile ? '' : 'Shift+click a card for the path from the selected one.'"
+            @select="selectOnPath"
+            @show-on-tree="showPathOnTree"
+          />
+        </template>
+      </PersonPanel>
       <div v-if="!isMobile" ref="legend" class="tree-legend inator-glass">
         <ProofLegend compact lines :sides="sideEntries" />
       </div>
@@ -517,7 +742,7 @@ const focusLabel = computed(() =>
     </div>
 
     <ResponsiveDrawer v-if="isMobile" v-model="viewOpen" placement="bottom" title="Tree view">
-      <TreeViewFields @export="openExport" />
+      <TreeViewFields :has-home="!!tree?.home_id" @export="openExport" />
       <template #footer>
         <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
       </template>
@@ -630,6 +855,39 @@ const focusLabel = computed(() =>
 .tree-page--mobile .tree-capped {
   left: 10px;
   max-width: calc(100% - 20px);
+}
+.tree-path-banner {
+  position: absolute;
+  left: 12px;
+  z-index: 3;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(560px, calc(100% - 328px - 48px));
+  min-height: 36px;
+  padding: 6px 6px 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--color-text-strong);
+  border: 1px solid color-mix(in srgb, var(--color-brand) 55%, transparent);
+  border-radius: 10px;
+}
+.tree-page--mobile .tree-path-banner {
+  left: 10px;
+  max-width: calc(100% - 20px - 84px);
+  padding-left: 12px;
+  font-size: 12.5px;
+}
+.tree-path-banner__text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.tree-path-banner__close {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
 }
 .tree-tool--group {
   gap: 2px;

@@ -152,7 +152,7 @@ describe('the tree page’s cards', () => {
     expect(line('Mykola', 'city')).toBeNull()
   })
 
-  it('saves the Cards controls and keeps the lines it has no toggles for', async () => {
+  it('saves the Cards controls and keeps the lines it does not touch', async () => {
     stored = { ...stored, card_fields: ['patronymic', 'relation'] }
     await open()
     await openView()
