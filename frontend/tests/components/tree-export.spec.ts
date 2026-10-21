@@ -15,7 +15,9 @@ vi.mock('naive-ui', async (original) => ({
   useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
 }))
 
+import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
+import TreeExportDialog from '../../src/components/TreeExportDialog.vue'
 import { localDay } from '../../src/lib/dates'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
@@ -135,5 +137,80 @@ describe('exporting the tree', () => {
     )
     expect(saved).toHaveLength(0)
     expect(dialog()).toBeTruthy()
+  })
+
+  /** A couple with `count` children: one row as wide as the children. */
+  function brood(count: number): Tree {
+    const person = (id: string, generation: number) => ({
+      id,
+      generation,
+      sex: 'male',
+      given: id,
+      display_name: id,
+      lifespan: '',
+    })
+    const kids = Array.from({ length: count }, (_, i) => `kid${i}`)
+    return {
+      focus_id: 'father',
+      up: null,
+      down: null,
+      people: [person('father', 0), person('mother', 0), ...kids.map((id) => person(id, 1))],
+      families: [
+        {
+          id: 'f',
+          partner1_id: 'father',
+          partner2_id: 'mother',
+          children: kids.map((id, position) => ({
+            person_id: id,
+            position,
+            relation1: 'birth',
+            relation2: 'birth',
+          })),
+          marriage: null,
+          divorce: null,
+          ended: false,
+        },
+      ],
+      missing_parents: [],
+      more_up: [],
+      more_down: [],
+    } as unknown as Tree
+  }
+
+  it('warns before a PNG too wide to stay sharp, and only for the PNG', async () => {
+    const note = () => document.body.textContent?.includes('too wide for a sharp PNG')
+    const radio = (label: string) =>
+      [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+        (item) => item.textContent?.trim() === label,
+      )!
+    const look = { fields: [], avatar: 'small', style: 'side' } as const
+    for (const [count, wide] of [
+      [6, false],
+      [130, true],
+    ] as const) {
+      document.body.innerHTML = ''
+      wrapper = mount(TreeExportDialog, {
+        props: {
+          show: true,
+          tree: brood(count),
+          look,
+          compact: false,
+          newerOnTop: false,
+          sides: false,
+        },
+        global: { stubs: { transition: false } },
+        attachTo: document.body,
+      })
+      await flushPromises()
+      expect(note()).toBe(false)
+      radio('PNG').click()
+      await flushPromises()
+      expect(note(), `${count} children`).toBe(wide)
+      radio('SVG').click()
+      await flushPromises()
+      expect(note()).toBe(false)
+      wrapper.unmount()
+      wrapper = null
+    }
   })
 })

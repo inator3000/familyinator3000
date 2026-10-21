@@ -54,11 +54,15 @@ export const LIGHT_PALETTE: ExportPalette = {
   wire: '#8c8f99',
   label: '#ffffff',
   accent: '#4255c9',
+  // The page's hues (sky, rose, purple, yellow) are tuned for the dark card and fade on paper
+  // (sky 1.8:1, yellow 1.3:1 on white). The same four families, darker: each 3.2:1 or more on
+  // white, and any two apart by a CIEDE2000 of 24 or more in normal, protan, deutan and tritan
+  // vision (Machado 2009); the tightest pairs are sky / purple (deutan) and wine / ochre (tritan).
   sides: {
-    paternal: '#66ccee',
-    maternal: '#e8336b',
-    'partner-paternal': '#a855f7',
-    'partner-maternal': '#f0e442',
+    paternal: '#4497d2',
+    maternal: '#8b333e',
+    'partner-paternal': '#6228bb',
+    'partner-maternal': '#b7852a',
   },
 }
 
@@ -206,8 +210,9 @@ function fitText(text: string, font: string, width: number, measure: Measure): s
   return low ? `${chars.slice(0, low).join('').trimEnd()}…` : ''
 }
 
-/** Ukrainian (and Russian) letters in Latin, by the national transliteration (2010): the
- * second form of є, ї, й, ю, я starts a word. */
+/** Ukrainian (and Russian) letters in Latin, by the national transliteration (2010), as the
+ * archive's search key spells them (backend `app/domain/names.py`): the second form of є, ї, й,
+ * ю, я starts a word, "зг" is "zgh", apostrophes are dropped. */
 const LATIN: Record<string, string | [string, string]> = {
   а: 'a',
   б: 'b',
@@ -244,19 +249,24 @@ const LATIN: Record<string, string | [string, string]> = {
   я: ['ia', 'ya'],
   ы: 'y',
   э: 'e',
-  ё: 'e',
+  ё: 'io',
+  ѣ: 'e',
   ъ: '',
-  '’': '',
-  "'": '',
-  ʼ: '',
 }
+const APOSTROPHES = "'’ʼ`"
 function latin(text: string): string {
   let out = ''
   let start = true
+  let previous = ''
   for (const char of text) {
+    // An apostrophe is no word break: "Мар'яна" is "Mariana".
+    if (APOSTROPHES.includes(char)) continue
     const latin = LATIN[char]
-    out += latin === undefined ? char : typeof latin === 'string' ? latin : latin[start ? 1 : 0]
+    if (char === 'г' && previous === 'з') out += 'gh'
+    else
+      out += latin === undefined ? char : typeof latin === 'string' ? latin : latin[start ? 1 : 0]
     start = !/\p{L}/u.test(char)
+    previous = char
   }
   // Other accented letters lose their marks ("Nováková" → "novakova").
   return out.normalize('NFKD').replace(/\p{M}/gu, '')
@@ -281,6 +291,16 @@ export function pngScale(width: number, height: number): number {
   const byArea = Math.sqrt(PNG_MAX_PIXELS / (width * height))
   const bySide = PNG_MAX_SIDE / Math.max(width, height)
   return Math.min(2, byArea, bySide)
+}
+
+/** The sheet's size without the title: what the PNG's scale is reckoned from before the
+ * export (a title wider than the tree only widens it). */
+export function sheetSize(layout: TreeLayout): { width: number; height: number } {
+  const b = layout.bounds
+  return {
+    width: Math.ceil(b.maxX - b.minX + MARGIN * 2),
+    height: Math.ceil(b.maxY - b.minY + TITLE.height + TITLE.gap + MARGIN * 2),
+  }
 }
 
 export function buildTreeSvg(input: TreeExportInput): TreeExport {
@@ -484,8 +504,9 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
   const titleW = measure(title, titleFont)
   const b = layout.bounds
   const treeW = b.maxX - b.minX
-  const width = Math.ceil(Math.max(treeW, titleW) + MARGIN * 2)
-  const height = Math.ceil(b.maxY - b.minY + TITLE.height + TITLE.gap + MARGIN * 2)
+  const sheet = sheetSize(layout)
+  const width = Math.max(sheet.width, Math.ceil(titleW + MARGIN * 2))
+  const height = sheet.height
   // The tree centred under the title when the title is the wider.
   const originX = b.minX - MARGIN - (width - MARGIN * 2 - treeW) / 2
   const originY = b.minY - MARGIN - TITLE.height - TITLE.gap

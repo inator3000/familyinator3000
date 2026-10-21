@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { NIcon, useMessage } from 'naive-ui'
 import { DownloadOutline } from '@vicons/ionicons5'
 import {
@@ -22,6 +22,8 @@ import {
   exportFileName,
   exportLayout,
   LIGHT_PALETTE,
+  pngScale,
+  sheetSize,
 } from '../lib/treeExport'
 import {
   canvasMeasure,
@@ -55,6 +57,17 @@ const COLOURS: { value: Colours; label: string }[] = [
   { value: 'light', label: 'Light (for printing)' },
   { value: 'screen', label: 'As on screen' },
 ]
+
+/** A PNG of a very wide tree is drawn below 1× (`pngScale`), where names get small. */
+const softPng = computed(() => {
+  if (!show.value || format.value !== 'png') return false
+  const layout = exportLayout(props.tree, props.look, {
+    compact: props.compact,
+    newerOnTop: props.newerOnTop,
+  })
+  const { width, height } = sheetSize(layout)
+  return pngScale(width, height) < 1
+})
 
 const { pending, run: exportImage } = useAsyncAction(async () => {
   try {
@@ -104,6 +117,10 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
           size="small"
           fit="content"
         />
+        <p v-if="softPng" class="tree-export__note" aria-live="polite">
+          The tree is too wide for a sharp PNG: names come out small. The SVG keeps them readable at
+          any size.
+        </p>
       </FormField>
       <ToggleField
         v-model="photos"

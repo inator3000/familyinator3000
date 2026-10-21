@@ -14,6 +14,7 @@ import {
 } from '../../src/lib/treeExport'
 import { cardLayoutOptions } from '../../src/lib/treeCards'
 import { DESKTOP_LAYOUT, layoutTree } from '../../src/lib/treeLayout'
+import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import lysenkoAll from '../fixtures/lysenko-taras-all-3-2.json'
 
 const TODAY = '2026-10-21'
@@ -138,10 +139,56 @@ describe('tree export: the SVG', () => {
     expect(right).toBeLessThanOrEqual(node.x + node.w - 9)
   })
 
+  it("writes the card's lines in the page's order: name, patronymic, surname, years with the age, city", () => {
+    const kovalenko = structuredClone(mykola) as unknown as Tree
+    const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!
+    focus.city = { name: 'Полтава', place_id: null, source: 'residence' }
+    const look: CardLook = { fields: ['patronymic', 'age', 'city'], avatar: 'small', style: 'side' }
+    const { doc } = build({ tree: kovalenko, look })
+    const card = doc.querySelector(`g.card[data-person="${focus.id}"]`)!
+    expect(texts(card)).toEqual(['Mykola', 'Petrovych', 'Kovalenko', '1921–1998 (76)', 'Полтава'])
+    // The same lines on a photo-on-top card.
+    const top = build({ tree: kovalenko, look: { ...look, style: 'top' } }).doc
+    expect(texts(top.querySelector(`g.card[data-person="${focus.id}"]`)!)).toEqual(texts(card))
+  })
+
+  it('keeps a name with markup characters as text, in a file that parses', () => {
+    const marked = structuredClone(tree)
+    const taras = marked.people.find((person) => person.id === marked.focus_id)!
+    taras.given = 'Анна "<&>"'
+    taras.display_name = 'Анна "<&>" Lysenko'
+    const { doc } = build({ tree: marked })
+    expect(doc.querySelector('parsererror')).toBeNull()
+    expect(texts(doc.querySelector(`g.card[data-person="${taras.id}"]`)!)[0]).toBe('Анна "<&>"')
+    expect(doc.querySelector('title')!.textContent).toBe(
+      'Анна "<&>" Lysenko — family tree, 21 October 2026',
+    )
+  })
+
   it('draws a family-side stripe only when the sides are on', () => {
     expect(build({ sides: false }).svg).not.toContain(LIGHT_PALETTE.sides.paternal)
     const on = build({ sides: true }).svg
     expect(on).toContain(LIGHT_PALETTE.sides.paternal)
+  })
+})
+
+/** WCAG 2.2 relative luminance and contrast ratio. */
+function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => {
+      const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!
+  }
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+  return (hi! + 0.05) / (lo! + 0.05)
+}
+
+describe('tree export: the light palette', () => {
+  it('gives every family-side stripe 3:1 against the white card (WCAG 1.4.11)', () => {
+    for (const [side, hue] of Object.entries(LIGHT_PALETTE.sides))
+      expect(contrast(hue, LIGHT_PALETTE.card), side).toBeGreaterThanOrEqual(3)
   })
 })
 
@@ -157,6 +204,11 @@ describe('tree export: the file', () => {
     expect(exportFileName('Юрій Їжакевич-Щербань', TODAY, 'svg')).toBe(
       'family-tree-yurii-yizhakevych-shcherban-2026-10-21.svg',
     )
+    // An apostrophe is no word break, and "зг" is "zgh" (not "zh", ж), as the archive's search.
+    expect(exportFileName("Мар'яна Згурська", TODAY, 'svg')).toBe(
+      'family-tree-mariana-zghurska-2026-10-21.svg',
+    )
+    expect(exportFileName('Знам’янка', TODAY, 'svg')).toBe('family-tree-znamianka-2026-10-21.svg')
     expect(exportFileName('', TODAY, 'png')).toBe('family-tree-2026-10-21.png')
   })
 
