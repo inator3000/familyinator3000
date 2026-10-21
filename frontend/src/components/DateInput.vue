@@ -158,7 +158,7 @@ function setQualifier(next: DateQualifier) {
 .fam-date {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
 }
 .fam-date__parts {
   display: grid;
@@ -173,8 +173,9 @@ function setQualifier(next: DateQualifier) {
   font-size: 12.5px;
   color: var(--color-text-muted);
 }
+/* A note on the date just typed: as close under it as an error would be. */
 .fam-date__preview {
-  margin: 0;
+  margin: -4px 0 0;
   font-size: 12.5px;
   color: var(--color-text-muted);
 }
