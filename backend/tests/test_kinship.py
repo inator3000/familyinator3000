@@ -1,0 +1,435 @@
+"""Kinship names, the coefficient of relationship and the chain, on fictional
+families built straight into ``FamilyGraph``."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from fractions import Fraction
+from itertools import pairwise
+from uuid import UUID, uuid5
+
+import pytest
+
+from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
+from app.domain.kinship import KinshipEngine
+
+NAMESPACE = UUID("6f1f3c52-27a4-4c55-9d43-2b8f3a7f0c11")
+
+
+@dataclass
+class Family:
+    """People and families by key; the engine takes them as they are."""
+
+    sex: dict[UUID, str] = field(default_factory=dict)
+    nodes: list[FamilyNode] = field(default_factory=list)
+    kinds: dict[UUID, str] = field(default_factory=dict)
+    ended: set[UUID] = field(default_factory=set)
+    ids: dict[str, UUID] = field(default_factory=dict)
+    families: dict[str, UUID] = field(default_factory=dict)
+
+    def __getitem__(self, key: str) -> UUID:
+        return self.ids[key]
+
+    def people(self, **sexes: str) -> None:
+        for key, sex in sexes.items():
+            self.ids[key] = uuid5(NAMESPACE, key)
+            self.sex[self.ids[key]] = sex
+
+    def union(
+        self,
+        key: str,
+        partner1: str | None,
+        partner2: str | None,
+        children: tuple = (),
+        *,
+        kind: str = "married",
+        ended: bool = False,
+    ) -> None:
+        """``children``: keys, or ``(key, relation1, relation2)``."""
+
+        family_id = uuid5(NAMESPACE, f"family:{key}")
+        links = []
+        for position, child in enumerate(children):
+            child_key, relation1, relation2 = (
+                (child, "birth", "birth") if isinstance(child, str) else child
+            )
+            links.append(ChildLink(self[child_key], position, relation1, relation2))
+        self.nodes.append(
+            FamilyNode(
+                family_id,
+                self[partner1] if partner1 else None,
+                self[partner2] if partner2 else None,
+                tuple(links),
+                len(self.nodes),
+            )
+        )
+        self.kinds[family_id] = kind
+        if ended:
+            self.ended.add(family_id)
+        self.families[key] = family_id
+
+    def engine(self, **sexes: str) -> KinshipEngine:
+        sex = {**self.sex, **{self[key]: value for key, value in sexes.items()}}
+        return KinshipEngine(FamilyGraph(self.nodes), sex, self.kinds, self.ended)
+
+    def name(self, home: str, other: str, **sexes: str) -> str | None:
+        kinship = self.engine(**sexes).relation(self[home], self[other])
+        return kinship.name if kinship else None
+
+    def coefficient(self, home: str, other: str) -> str | None:
+        kinship = self.engine().relation(self[home], self[other])
+        assert kinship is not None
+        value = kinship.coefficient
+        return None if value is None else str(value)
+
+
+def olha_family() -> Family:
+    """Olha's family: five generations above her, a half-uncle and half-sister,
+    an adopted brother, an adoptive grandmother, in-laws on both sides."""
+
+    f = Family()
+    f.people(
+        hryhorii="male", paraskeviia="female",
+        fedir="male", kateryna="female",
+        mykola="male", hanna="female", marko="male",
+        stepan="male", yevheniia="female", vira="female", lidiia="female",
+        andrii="male", natalia="female", liudmyla="female", iryna="female", mark="male",
+        taras="male", oryna="female", hlib="male", svitlana="female",
+        olha="female", bohdan="male", inna="female", ostap="male", marta="female",
+        maksym="male", alla="female", yaroslav="male",
+        orest="male", yurii="male", zoia="female",
+        ihor="male", pavlo="male", serhii="male", oleh="male",
+        oleksii="male", borys="male", tamara="female", sofiia="female", viktor="male",
+        daria="female", dmytro="male", ruslan="male", ernest="male",
+        gennadii="male", lev="male", ella="female",
+    )  # fmt: skip
+    f.union("hryhorii", "hryhorii", "paraskeviia", ("fedir",))
+    f.union("fedir", "fedir", "kateryna", ("mykola", "marko"))
+    f.union("mykola", "mykola", "hanna", ("stepan", "lidiia"))
+    f.union("stepan", "stepan", "yevheniia", ("andrii", "iryna", "mark"))
+    f.union("stepan2", "stepan", "vira", ("taras",))
+    f.union("taras", "taras", None, ("yaroslav",))
+    f.union("lidiia", None, "lidiia", ("ihor",))
+    f.union("ihor", "ihor", None, ("pavlo",))
+    f.union("pavlo", "pavlo", None, ("serhii",))
+    f.union("serhii", "serhii", None, ("oleh",))
+    # Natalia was adopted by Oryna alone.
+    f.union("oryna", None, "oryna", (("natalia", "adopted", "adopted"),))
+    f.union(
+        "andrii",
+        "andrii",
+        "natalia",
+        ("olha", "bohdan", "inna", ("ostap", "adopted", "adopted")),
+    )
+    f.union("liudmyla", "andrii", "liudmyla", ("marta",), ended=True)
+    f.union("gennadii", "gennadii", "liudmyla", ())
+    f.union("gennadii0", "gennadii", "ella", ("lev",))
+    f.union("iryna", "hlib", "iryna", ("maksym", "alla"))
+    f.union("maksym", "maksym", None, ("zoia",))
+    f.union("alla", "ruslan", "alla", ())
+    f.union("mark", "mark", "svitlana", ())
+    f.union("bohdan", "bohdan", "daria", ("orest",))
+    f.union("orest", "orest", None, ("yurii",))
+    f.union("inna", "dmytro", "inna", ())
+    f.union("olha", "oleksii", "olha", ())
+    f.union("borys", "borys", "tamara", ("oleksii", "sofiia", "viktor"))
+    f.union("sofiia", "ernest", "sofiia", ())
+    return f
+
+
+OLHA = olha_family()
+
+# (home, other, name for a man, for a woman, for an unknown sex)
+# fmt: off
+NAMES = [
+    # blood, straight up and down
+    ("olha", "andrii", "father", "mother", "parent"),
+    ("olha", "stepan", "grandfather", "grandmother", "grandparent"),
+    ("olha", "mykola", "great-grandfather", "great-grandmother", "great-grandparent"),
+    ("olha", "fedir", "great-great-grandfather", "great-great-grandmother", "great-great-grandparent"),
+    ("olha", "hryhorii", "3rd great-grandfather", "3rd great-grandmother", "3rd great-grandparent"),
+    ("andrii", "olha", "son", "daughter", "child"),
+    ("stepan", "olha", "grandson", "granddaughter", "grandchild"),
+    ("mykola", "olha", "great-grandson", "great-granddaughter", "great-grandchild"),
+    ("hryhorii", "olha", "3rd great-grandson", "3rd great-granddaughter", "3rd great-grandchild"),
+    # siblings, aunts and uncles, nieces and nephews
+    ("olha", "bohdan", "brother", "sister", "sibling"),
+    ("olha", "marta", "half-brother", "half-sister", "half-sibling"),
+    ("olha", "iryna", "uncle", "aunt", "aunt or uncle"),
+    ("olha", "taras", "half-uncle", "half-aunt", "half-aunt or uncle"),
+    ("olha", "lidiia", "great-uncle", "great-aunt", "great-aunt or uncle"),
+    ("olha", "marko", "great-great-uncle", "great-great-aunt", "great-great-aunt or uncle"),
+    ("olha", "orest", "nephew", "niece", "niece or nephew"),
+    ("olha", "yurii", "great-nephew", "great-niece", "great-niece or nephew"),
+    # cousins
+    ("olha", "maksym", "first cousin", "first cousin", "first cousin"),
+    ("olha", "zoia", "first cousin once removed", "first cousin once removed", "first cousin once removed"),
+    ("zoia", "olha", "first cousin once removed", "first cousin once removed", "first cousin once removed"),
+    ("olha", "yaroslav", "half first cousin", "half first cousin", "half first cousin"),
+    ("olha", "pavlo", "second cousin", "second cousin", "second cousin"),
+    ("olha", "oleh", "second cousin twice removed", "second cousin twice removed", "second cousin twice removed"),
+    # adopted
+    ("olha", "ostap", "adoptive brother", "adoptive sister", "adoptive sibling"),
+    ("natalia", "oryna", "adoptive father", "adoptive mother", "adoptive parent"),
+    ("oryna", "natalia", "adopted son", "adopted daughter", "adopted child"),
+    ("olha", "oryna", "grandfather (adoptive)", "grandmother (adoptive)", "grandparent (adoptive)"),
+    # partners
+    ("olha", "oleksii", "husband", "wife", "spouse"),
+    ("andrii", "liudmyla", "ex-husband", "ex-wife", "ex-spouse"),
+    # step
+    ("marta", "gennadii", "stepfather", "stepmother", "step-parent"),
+    ("olha", "liudmyla", "stepfather", "stepmother", "step-parent"),
+    ("liudmyla", "olha", "stepson", "stepdaughter", "stepchild"),
+    ("marta", "lev", "stepbrother", "stepsister", "stepsibling"),
+    # in-laws: the partner's relatives
+    ("olha", "borys", "father-in-law", "mother-in-law", "parent-in-law"),
+    ("olha", "viktor", "brother-in-law", "sister-in-law", "sibling-in-law"),
+    ("oleksii", "maksym", "wife's first cousin", "wife's first cousin", "wife's first cousin"),
+    ("oleksii", "stepan", "wife's grandfather", "wife's grandmother", "wife's grandparent"),
+    # in-laws: the relatives' partners
+    ("andrii", "oleksii", "son-in-law", "daughter-in-law", "child-in-law"),
+    ("olha", "dmytro", "brother-in-law", "sister-in-law", "sibling-in-law"),
+    ("olha", "hlib", "uncle by marriage", "aunt by marriage", "aunt or uncle by marriage"),
+    ("bohdan", "svitlana", "uncle by marriage", "aunt by marriage", "aunt or uncle by marriage"),
+    ("olha", "ruslan", "first cousin's husband", "first cousin's wife", "first cousin's spouse"),
+    # further
+    ("olha", "ernest", "relative by marriage", "relative by marriage", "relative by marriage"),
+]
+# fmt: on
+
+
+@pytest.mark.parametrize(("home", "other", "male", "female", "unknown"), NAMES)
+def test_names_follow_the_other_persons_sex(home, other, male, female, unknown):
+    assert OLHA.name(home, other, **{other: "male"}) == male
+    assert OLHA.name(home, other, **{other: "female"}) == female
+    assert OLHA.name(home, other, **{other: "unknown"}) == unknown
+    assert OLHA.name(home, other, **{other: "other"}) == unknown
+
+
+def test_the_partner_word_in_an_in_law_name_follows_the_partners_sex():
+    assert OLHA.name("olha", "tamara") == "mother-in-law"
+    assert OLHA.name("olha", "sofiia") == "sister-in-law"
+    assert OLHA.name("oleksii", "maksym", olha="male") == "husband's first cousin"
+    assert OLHA.name("oleksii", "maksym", olha="unknown") == "spouse's first cousin"
+
+
+def test_a_partner_outside_marriage_is_a_partner_and_an_ended_family_an_ex():
+    f = Family()
+    f.people(anton="male", bella="female", chrys="unknown", dina="female")
+    f.union("ab", "anton", "bella", kind="partners")
+    f.union("ac", "anton", "chrys", kind="unknown", ended=True)
+    f.union("ad", "anton", "dina", ended=True)
+    assert f.name("anton", "bella") == "partner"
+    assert f.name("anton", "chrys") == "ex-partner"
+    assert f.name("anton", "dina") == "ex-wife"
+    assert f.name("dina", "anton") == "ex-husband"
+
+
+def test_a_step_link_makes_a_step_parent_and_their_other_children_stepsiblings():
+    f = Family()
+    f.people(arsen="male", larysa="female", nina="female", ella="female", lev="male")
+    # Nina is Larysa's daughter; the family records Arsen as her step-parent.
+    f.union("arsen", "arsen", "larysa", (("nina", "step", "birth"),))
+    f.union("arsen0", "arsen", "ella", ("lev",))
+    assert f.name("nina", "arsen") == "stepfather"
+    assert f.name("arsen", "nina") == "stepdaughter"
+    assert f.name("nina", "larysa") == "mother"
+    assert f.name("nina", "lev") == "stepbrother"
+    assert f.name("lev", "nina") == "stepsister"
+
+
+def test_a_foster_link_reads_foster():
+    f = Family()
+    f.people(zakhar="male", raisa="female", matvii="male", ivanko="male")
+    f.union("zakhar", "zakhar", "raisa", (("matvii", "foster", "foster"),))
+    f.union("matvii", "matvii", None, ("ivanko",))
+    assert f.name("matvii", "zakhar") == "foster father"
+    assert f.name("zakhar", "matvii") == "foster son"
+    assert f.name("ivanko", "raisa") == "grandmother (foster)"
+
+
+def test_unconnected_people_have_no_kinship():
+    f = Family()
+    f.people(anton="male", bella="female", zinaida="female")
+    f.union("ab", "anton", "bella")
+    assert f.name("anton", "zinaida") is None
+    assert f.name("anton", "anton") is None
+
+
+def test_the_ordinals_go_on_past_the_third():
+    f = Family()
+    keys = [f"g{n}" for n in range(16)]
+    f.people(**dict.fromkeys(keys, "male"))
+    for upper, lower in pairwise(keys):
+        f.union(upper, upper, None, (lower,))
+    # Two lines below g3: a{n} and b{n} are nth cousins.
+    f.people(**{f"a{n}": "male" for n in range(14)}, **{f"b{n}": "male" for n in range(14)})
+    f.union("split", "g3", None, ("a0", "b0"))
+    for side in "ab":
+        for n in range(13):
+            f.union(f"{side}{n}", f"{side}{n}", None, (f"{side}{n + 1}",))
+    assert f.name("g15", "g0") == "13th great-grandfather"
+    assert f.name("g14", "g0") == "12th great-grandfather"
+    assert f.name("g6", "g0") == "4th great-grandfather"
+    assert f.name("a12", "b12") == "12th cousin"
+    assert f.name("a11", "b11") == "11th cousin"
+    assert f.name("a4", "b4") == "4th cousin"
+    assert f.name("a3", "b3") == "third cousin"
+    assert f.name("a4", "b7") == "4th cousin 3 times removed"
+    assert f.name("g0", "g5") == "3rd great-grandson"
+
+
+# -- the coefficient ----------------------------------------------------------------
+
+COEFFICIENTS = [
+    ("olha", "andrii", "1/2"),
+    ("andrii", "olha", "1/2"),
+    ("olha", "bohdan", "1/2"),
+    ("olha", "stepan", "1/4"),
+    ("olha", "iryna", "1/4"),
+    ("olha", "marta", "1/4"),
+    ("olha", "maksym", "1/8"),
+    ("olha", "pavlo", "1/32"),
+    ("olha", "yaroslav", "1/16"),
+]
+
+
+@pytest.mark.parametrize(("home", "other", "coefficient"), COEFFICIENTS)
+def test_the_coefficient_of_relationship(home, other, coefficient):
+    kinship = OLHA.engine().relation(OLHA[home], OLHA[other])
+    assert kinship is not None
+    assert str(kinship.coefficient) == coefficient
+    assert kinship.blood
+
+
+@pytest.mark.parametrize(
+    "other", ["ostap", "oryna", "oleksii", "borys", "liudmyla", "hlib", "ernest"]
+)
+def test_in_laws_step_and_adoptive_relatives_have_no_coefficient(other):
+    kinship = OLHA.engine().relation(OLHA["olha"], OLHA[other])
+    assert kinship is not None
+    assert not kinship.coefficient
+    assert not kinship.blood
+
+
+def test_double_first_cousins_count_both_lines():
+    f = Family()
+    f.people(
+        g1="male", g2="female", g3="male", g4="female",
+        matvii="male", zakhar="male", raisa="female", lesia="female",
+        anna="female", borys="male",
+    )  # fmt: skip
+    f.union("g12", "g1", "g2", ("matvii", "zakhar"))
+    f.union("g34", "g3", "g4", ("raisa", "lesia"))
+    f.union("io", "matvii", "raisa", ("anna",))
+    f.union("po", "zakhar", "lesia", ("borys",))
+    assert f.name("anna", "borys") == "first cousin"
+    assert f.coefficient("anna", "borys") == "1/4"
+
+
+def test_a_cousin_marriage_gets_the_closer_name_and_both_lines():
+    f = Family()
+    f.people(
+        g1="male", g2="female", son1="male", son2="male", w1="female", w2="female",
+        zakhar="male", alina="female", matvii="male",
+    )  # fmt: skip
+    f.union("g", "g1", "g2", ("son1", "son2"))
+    f.union("s1", "son1", "w1", ("zakhar",))
+    f.union("s2", "son2", "w2", ("alina",))
+    f.union("pm", "zakhar", "alina", ("matvii",))
+    # son2 is Matvii's grandfather and his father's uncle (a great-uncle).
+    assert f.name("matvii", "son2") == "grandfather"
+    # 1/4 through Alina, 1/16 through each of g1 and g2.
+    assert f.coefficient("matvii", "son2") == "3/8"
+    assert f.name("zakhar", "alina") == "wife"
+    assert f.coefficient("zakhar", "alina") == "1/8"
+
+
+def test_a_loop_of_parent_records_does_not_hang_and_has_no_coefficient():
+    f = Family()
+    f.people(anton="male", bella="female", chrys="male", dmytro="male", outsider="female")
+    # Anton is Bella's father and Bella is Anton's mother: a loop.
+    f.union("a", "anton", None, ("bella",))
+    f.union("b", None, "bella", ("anton",))
+    f.union("c", "chrys", "bella", ("dmytro",))
+    f.union("o", "outsider", None, ("chrys",))
+    engine = f.engine()
+    assert engine.graph.is_own_ancestor(f["anton"])
+    for home, other in (("anton", "bella"), ("dmytro", "anton"), ("chrys", "dmytro")):
+        kinship = engine.relation(f[home], f[other])
+        assert kinship is not None, (home, other)
+        assert kinship.coefficient is None, (home, other)
+        assert not kinship.blood
+    # Away from the loop the coefficient is exact.
+    assert str(engine.relation(f["outsider"], f["chrys"]).coefficient) == "1/2"
+
+
+# -- the chain ---------------------------------------------------------------------
+
+
+def chain(f: Family, start: str, end: str) -> list[str]:
+    keys = {value: key for key, value in f.ids.items()}
+    return [keys[pid] for pid in f.engine().path(f[start], f[end]).people]
+
+
+def test_a_second_cousins_chain_runs_through_the_great_grandparents():
+    f = OLHA
+    found = f.engine().path(f["olha"], f["pavlo"])
+    assert found.kinship is not None and found.kinship.name == "second cousin"
+    assert chain(f, "olha", "pavlo") == [
+        "olha", "andrii", "stepan", "mykola", "lidiia", "ihor", "pavlo",
+    ]  # fmt: skip
+    assert [(link.kind, link.family_id) for link in found.links] == [
+        ("parent", f.families["andrii"]),
+        ("parent", f.families["stepan"]),
+        ("parent", f.families["mykola"]),
+        ("child", f.families["mykola"]),
+        ("child", f.families["lidiia"]),
+        ("child", f.families["ihor"]),
+    ]
+    assert [link.from_id for link in found.links] == found.people[:-1]
+    assert [link.to_id for link in found.links] == found.people[1:]
+
+
+def test_a_half_relatives_chain_takes_the_shared_parent():
+    assert chain(OLHA, "olha", "yaroslav") == ["olha", "andrii", "stepan", "taras", "yaroslav"]
+    assert chain(OLHA, "olha", "marta") == ["olha", "andrii", "marta"]
+
+
+def test_an_in_laws_chain_runs_through_the_marriage():
+    f = OLHA
+    assert chain(f, "oleksii", "maksym") == [
+        "oleksii", "olha", "andrii", "stepan", "iryna", "maksym",
+    ]  # fmt: skip
+    found = f.engine().path(f["olha"], f["ruslan"])
+    assert [link.kind for link in found.links] == ["parent", "parent", "child", "child", "partner"]
+    assert found.links[-1].family_id == f.families["alla"]
+
+
+def test_a_step_relatives_chain_runs_through_the_parents_family():
+    assert chain(OLHA, "marta", "lev") == ["marta", "liudmyla", "gennadii", "lev"]
+    assert chain(OLHA, "olha", "liudmyla") == ["olha", "andrii", "liudmyla"]
+
+
+def test_a_relative_by_marriage_gets_the_shortest_chain():
+    found = OLHA.engine().path(OLHA["olha"], OLHA["ernest"])
+    assert chain(OLHA, "olha", "ernest") == ["olha", "oleksii", "borys", "sofiia", "ernest"]
+    assert [link.kind for link in found.links] == ["partner", "parent", "child", "partner"]
+
+
+def test_no_chain_without_a_connection_and_one_person_for_oneself():
+    f = Family()
+    f.people(anton="male", zinaida="female")
+    f.union("a", "anton", None, ())
+    engine = f.engine()
+    assert engine.path(f["anton"], f["zinaida"]).people == []
+    alone = engine.path(f["anton"], f["anton"])
+    assert alone.people == [f["anton"]]
+    assert alone.links == []
+    assert alone.kinship is None
+
+
+def test_the_coefficient_is_a_reduced_fraction():
+    kinship = OLHA.engine().relation(OLHA["olha"], OLHA["bohdan"])
+    assert kinship is not None
+    assert kinship.coefficient == Fraction(1, 2)

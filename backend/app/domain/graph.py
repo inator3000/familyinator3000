@@ -193,6 +193,11 @@ class FamilyGraph:
                 return family
         return None
 
+    def people(self) -> set[UUID]:
+        """Everyone who is a partner or a child in some family."""
+
+        return set(self._child_of) | set(self._partner_in)
+
     def ancestors(self, person_id: UUID) -> set[UUID]:
         return self._walk(person_id, self.parent_ids)
 
