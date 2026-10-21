@@ -23,9 +23,9 @@ import {
   conflictHint,
   conflictTexts,
   familyChoices,
-  lifeLine,
   relativeLines,
   shortName,
+  vitalLines,
 } from '../lib/people'
 import Portrait from './Portrait.vue'
 import ProofChip from './ProofChip.vue'
@@ -98,7 +98,11 @@ const otherScript = computed(() =>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
           name.display
         }}</div>
-        <div class="fam-panel__life">{{ lifeLine(person) }}</div>
+        <div class="fam-panel__life">
+          <div v-for="line in vitalLines(person)" :key="line" class="fam-panel__vital">
+            {{ line }}
+          </div>
+        </div>
       </div>
       <SoftButton
         size="small"
@@ -281,7 +285,8 @@ const otherScript = computed(() =>
   line-height: 1.4;
   color: var(--color-text-muted);
 }
-.fam-panel--mobile .fam-panel__life {
+/* On a phone, birth and death keep two lines each until the card is expanded. */
+.fam-panel--mobile:not(.fam-panel--expanded) .fam-panel__vital {
   display: -webkit-box;
   overflow: hidden;
   -webkit-line-clamp: 2;

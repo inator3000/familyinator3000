@@ -80,3 +80,34 @@ describe('The tree panel opens the family editor', () => {
     expect(wrapper!.emitted('editFamily')).toEqual([['parents']])
   })
 })
+
+describe('The tree panel’s birth and death', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  // Linked places, named in full as on each day.
+  const at = (full: string) => ({
+    id: full,
+    type: 'settlement',
+    name: full.split(', ')[0],
+    name_today: full.split(', ')[0],
+    name_then: full,
+    name_now: full,
+  })
+
+  it('gives the death a line of its own on a phone, each place in full', () => {
+    const person = {
+      ...mykola,
+      birth: { ...mykola.birth, place: at('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia') },
+      death: { ...mykola.death, place: at('Poltava, Poltava raion, Poltava oblast') },
+    } as TreePerson
+    wrapper = mount(PersonPanel, { props: { person, detail: null, mobile: true, isFocus: true } })
+    expect(wrapper.findAll('.fam-panel__vital').map((line) => line.text())).toEqual([
+      'b. 14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
+      'd. 3 Feb 1998, Poltava, Poltava raion, Poltava oblast',
+    ])
+  })
+})

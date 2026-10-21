@@ -93,6 +93,16 @@ export function lifeLine(person: Pick<PersonLike, 'birth' | 'death' | 'living'>)
   return person.living ? 'Living, no dates' : 'No dates recorded'
 }
 
+/** Birth and death on lines of their own ("b. 14 May 1921, …", "d. 3 Feb 1998, …"), so that
+ * cutting a long place short on one never hides the other. */
+export function vitalLines(person: Pick<PersonLike, 'birth' | 'death' | 'living'>): string[] {
+  const born = vitalText(person.birth)
+  const died = vitalText(person.death)
+  const lines = [born && `b. ${born}`, died && `d. ${died}`].filter(Boolean)
+  if (lines.length) return lines
+  return [person.living ? 'Living, no dates' : 'No dates recorded']
+}
+
 const EVENT_NOUN: Record<string, string> = {
   birth: 'Birth',
   baptism: 'Baptism',
