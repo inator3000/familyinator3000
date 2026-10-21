@@ -5,8 +5,9 @@ import { mediaCaption } from '../lib/media'
 import MediaTile from './MediaTile.vue'
 
 // Photos and scans as mockup A's tiles: the first, whole, over a blurred copy
-// of itself, the next ones as squares in rows of four under it. With `strip`
-// only that many squares show, the last one counting the rest ("+3").
+// of itself, the next ones as squares in rows of four under it (six on a wide
+// page when all show). With `strip` only that many squares show, the last one
+// counting the rest ("+3").
 const props = withDefaults(
   defineProps<{
     media: MediaRef[]
@@ -40,7 +41,11 @@ function label(item: MediaRef, index: number) {
         <span v-if="mediaCaption(cover)" class="fam-gallery__date">{{ mediaCaption(cover) }}</span>
       </figcaption>
     </figure>
-    <div v-if="squares.length" class="fam-gallery__strip">
+    <div
+      v-if="squares.length"
+      class="fam-gallery__strip"
+      :class="{ 'fam-gallery__strip--all': strip === null }"
+    >
       <div v-for="(item, index) in squares" :key="item.id" class="fam-gallery__cell">
         <MediaTile
           :item="item"
@@ -66,6 +71,9 @@ function label(item: MediaRef, index: number) {
 }
 .fam-gallery__cover-frame {
   aspect-ratio: 4 / 3;
+  /* A wide page keeps the cover to a screenful; the picture stays whole inside. */
+  max-height: 520px;
+  width: 100%;
 }
 .fam-gallery__caption {
   display: flex;
@@ -89,6 +97,12 @@ function label(item: MediaRef, index: number) {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 8px;
+}
+/* Everything shown (an event's page): more squares to a row where the page is wide. */
+@media (min-width: 900px) {
+  .fam-gallery__strip--all {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
 }
 .fam-gallery__cell {
   aspect-ratio: 1;

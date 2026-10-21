@@ -159,100 +159,37 @@ function thumbLabel(event: PersonEvent): string {
           <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
         </div>
         <div class="timeline__body">
-          <div class="timeline__main">
-            <div class="timeline__head">
-              <span class="timeline__title">
-                <router-link class="timeline__type fam-quiet-link" :to="eventPath(item.event.id)">{{
-                  item.event.label
-                }}</router-link>
-                <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
-                  othersText(item)
-                }}</span>
-              </span>
-              <span class="timeline__actions">
-                <SourceBadge
-                  v-for="source in citedSources(item.event.citations)"
-                  :key="source.id"
-                  :source="source"
-                />
-                <n-tooltip trigger="hover">
-                  <template #trigger>
-                    <SoftButton
-                      class="timeline__edit"
-                      size="tiny"
-                      variant="quiet"
-                      icon-only
-                      :aria-label="`Edit ${item.event.label.toLowerCase()}`"
-                      @click="openEvent({ eventId: item.event.id })"
-                    >
-                      <template #icon><n-icon :component="CreateOutline" /></template>
-                    </SoftButton>
-                  </template>
-                  Edit {{ item.event.label.toLowerCase() }}
-                </n-tooltip>
-              </span>
-            </div>
-            <div v-if="item.event.place || item.event.place_text" class="timeline__place">
-              <n-icon class="timeline__pin" :component="LocationOutline" size="12" />
-              <PlaceLines :place="item.event.place" :text="item.event.place_text" />
-            </div>
-            <div v-if="item.event.description" class="timeline__text">{{
-              item.event.description
-            }}</div>
-            <div v-if="unsourcedOwn(item.event)" class="timeline__note">
-              <ProofChip state="unconfirmed" />
-            </div>
-            <div v-if="item.claims.length" class="timeline__claims">
-              <div class="timeline__compare">
-                <ToneChip compact color="var(--fam-conflict)">
-                  <template #leading><n-icon :component="AlertCircle" /></template>
-                  Preferred of {{ item.claims.length + 1 }} records
-                </ToneChip>
-                <span class="timeline__versus">
-                  <template
-                    v-for="(side, index) in claimComparison([item.event, ...item.claims])"
-                    :key="side.id"
+          <div class="timeline__head">
+            <span class="timeline__title">
+              <router-link class="timeline__type fam-quiet-link" :to="eventPath(item.event.id)">{{
+                item.event.label
+              }}</router-link>
+              <span v-if="item.others.length" class="timeline__people fam-ellipsis">{{
+                othersText(item)
+              }}</span>
+            </span>
+            <span class="timeline__actions">
+              <SourceBadge
+                v-for="source in citedSources(item.event.citations)"
+                :key="source.id"
+                :source="source"
+              />
+              <n-tooltip trigger="hover">
+                <template #trigger>
+                  <SoftButton
+                    class="timeline__edit"
+                    size="tiny"
+                    variant="quiet"
+                    icon-only
+                    :aria-label="`Edit ${item.event.label.toLowerCase()}`"
+                    @click="openEvent({ eventId: item.event.id })"
                   >
-                    <span v-if="index" class="timeline__vs">vs</span>
-                    <span class="timeline__side">
-                      {{ side.text }}
-                      <SourceBadge
-                        v-for="source in side.sources"
-                        :key="source.id"
-                        :source="source"
-                      />
-                      <SourceBadge v-if="!side.sources.length" />
-                    </span>
-                  </template>
-                </span>
-              </div>
-              <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
-                <span class="timeline__claim-text">
-                  <span class="timeline__claim-label">Also recorded</span>
-                  {{ claimText(claim) }}
-                </span>
-                <span class="timeline__claim-actions">
-                  <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
-                    >Make preferred</SoftButton
-                  >
-                  <n-tooltip trigger="hover">
-                    <template #trigger>
-                      <SoftButton
-                        size="tiny"
-                        variant="quiet"
-                        icon-only
-                        :disabled="switching"
-                        :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
-                        @click="openEvent({ eventId: claim.id })"
-                      >
-                        <template #icon><n-icon :component="CreateOutline" /></template>
-                      </SoftButton>
-                    </template>
-                    Edit the {{ claim.date?.display ?? 'undated' }} record
-                  </n-tooltip>
-                </span>
-              </div>
-            </div>
+                    <template #icon><n-icon :component="CreateOutline" /></template>
+                  </SoftButton>
+                </template>
+                Edit {{ item.event.label.toLowerCase() }}
+              </n-tooltip>
+            </span>
           </div>
           <div v-if="item.event.media.length" class="timeline__thumb">
             <MediaTile
@@ -263,6 +200,63 @@ function thumbLabel(event: PersonEvent): string {
             <span v-if="item.event.media.length > 1" class="timeline__more" aria-hidden="true"
               >+{{ item.event.media.length - 1 }}</span
             >
+          </div>
+          <div v-if="item.event.place || item.event.place_text" class="timeline__place">
+            <n-icon class="timeline__pin" :component="LocationOutline" size="12" />
+            <PlaceLines :place="item.event.place" :text="item.event.place_text" />
+          </div>
+          <div v-if="item.event.description" class="timeline__text">{{
+            item.event.description
+          }}</div>
+          <div v-if="unsourcedOwn(item.event)" class="timeline__note">
+            <ProofChip state="unconfirmed" />
+          </div>
+          <div v-if="item.claims.length" class="timeline__claims">
+            <div class="timeline__compare">
+              <ToneChip compact color="var(--fam-conflict)">
+                <template #leading><n-icon :component="AlertCircle" /></template>
+                Preferred of {{ item.claims.length + 1 }} records
+              </ToneChip>
+              <span class="timeline__versus">
+                <template
+                  v-for="(side, index) in claimComparison([item.event, ...item.claims])"
+                  :key="side.id"
+                >
+                  <span v-if="index" class="timeline__vs">vs</span>
+                  <span class="timeline__side">
+                    {{ side.text }}
+                    <SourceBadge v-for="source in side.sources" :key="source.id" :source="source" />
+                    <SourceBadge v-if="!side.sources.length" />
+                  </span>
+                </template>
+              </span>
+            </div>
+            <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
+              <span class="timeline__claim-text">
+                <span class="timeline__claim-label">Also recorded</span>
+                {{ claimText(claim) }}
+              </span>
+              <span class="timeline__claim-actions">
+                <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
+                  >Make preferred</SoftButton
+                >
+                <n-tooltip trigger="hover">
+                  <template #trigger>
+                    <SoftButton
+                      size="tiny"
+                      variant="quiet"
+                      icon-only
+                      :disabled="switching"
+                      :aria-label="`Edit the ${claim.date?.display ?? 'undated'} record`"
+                      @click="openEvent({ eventId: claim.id })"
+                    >
+                      <template #icon><n-icon :component="CreateOutline" /></template>
+                    </SoftButton>
+                  </template>
+                  Edit the {{ claim.date?.display ?? 'undated' }} record
+                </n-tooltip>
+              </span>
+            </div>
           </div>
         </div>
       </li>
@@ -333,22 +327,19 @@ function thumbLabel(event: PersonEvent): string {
   background: var(--inator-page-card-background, var(--color-surface-1));
   box-shadow: 0 0 0 2px var(--inator-page-card-background, var(--color-surface-1));
 }
+/* Holds the thumbnail's float, so the next row starts under it. */
 .timeline__body {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
+  display: flow-root;
   min-width: 0;
 }
-.timeline__main {
-  flex: 1 1 auto;
-  min-width: 0;
-}
-/* One small picture of the event's own photos at the row's end; "+2" counts the rest. */
+/* One small picture of the event's own photos under the row's pencil; "+2" counts the rest.
+   The place and the description wrap round it, so the title keeps the row's width. */
 .timeline__thumb {
   position: relative;
-  flex: 0 0 auto;
+  float: right;
   width: 40px;
   height: 40px;
+  margin: 6px 0 4px 10px;
 }
 .timeline__thumb :deep(.fam-tile) {
   border-radius: 8px;

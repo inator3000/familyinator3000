@@ -124,11 +124,6 @@ const people = computed<Someone[]>(() => {
 const about = computed(() =>
   people.value.filter((someone) => someone.role === '' || someone.role === 'Partner'),
 )
-const subtitle = computed(() => {
-  const record = e.value
-  if (!record) return ''
-  return [record.date?.display, record.description].filter(Boolean).join(' · ')
-})
 
 // -- photos -----------------------------------------------------------------------
 
@@ -232,7 +227,7 @@ function deleted() {
                 <span v-else>{{ someone.name }}</span>
               </template>
             </div>
-            <div v-if="subtitle" class="event-head__summary">{{ subtitle }}</div>
+            <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
           </div>
           <div v-if="auth.canWrite && anchorId" class="event-head__actions">
             <n-tooltip trigger="hover">
@@ -287,7 +282,12 @@ function deleted() {
       </PageCard>
 
       <PageCard>
-        <SectionHeader title="People" :hint="String(people.length)" size="sm" />
+        <SectionHeader
+          class="fam-head-inline"
+          title="People"
+          :hint="String(people.length)"
+          size="sm"
+        />
         <p v-if="!people.length" class="event-muted">Nobody is named in it.</p>
         <ul v-else class="event-people">
           <li v-for="someone in people" :key="someone.key" class="event-person">
@@ -307,6 +307,7 @@ function deleted() {
 
       <PageCard>
         <SectionHeader
+          class="fam-head-inline"
           title="Sources"
           :hint="e.citations.length ? String(e.citations.length) : ''"
           size="sm"
@@ -450,11 +451,10 @@ p.event-none {
   list-style: none;
 }
 .event-person {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 12px;
+  gap: 12px;
   padding: 8px 0;
   border-top: 1px solid var(--color-divider);
 }
