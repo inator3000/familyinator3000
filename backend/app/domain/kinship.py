@@ -22,9 +22,10 @@ from __future__ import annotations
 
 import heapq
 from collections import deque
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from fractions import Fraction
+from itertools import pairwise
 from uuid import UUID
 
 from app.domain.graph import FamilyGraph
@@ -177,6 +178,7 @@ def describe_line(a: int, b: int, half: bool, kinds: int, sex: str | None) -> _L
 # -- the search ------------------------------------------------------------------
 
 UP, DOWN = 0, 1
+Chain = tuple[tuple[UUID, UUID | None, str | None], ...]
 # (length, legal, half, a): the order rule 1 and rule 6 pick a line by.
 Key = tuple[int, int, int, int]
 State = tuple[UUID, int]
@@ -213,8 +215,9 @@ class _Candidate:
     rank: int
     half: bool
     name: str
-    # (person, family joining it to the previous one, what it is of the previous one)
-    chain: tuple[tuple[UUID, UUID | None, str | None], ...]
+    # Builds the chain on demand: (person, family joining it to the previous one,
+    # what it is of the previous one), the start first.
+    chain: Callable[[], Chain]
 
     @property
     def order(self) -> tuple[int, int, int]:
@@ -296,7 +299,7 @@ class _Search:
             if known is None or reach[known.state].key > found.key:
                 self.lines[person_id] = line
 
-    def chain(self, person_id: UUID) -> list[tuple[UUID, UUID | None, str | None]]:
+    def chain(self, person_id: UUID) -> Chain:
         line = self.lines[person_id]
         steps = []
         state: State | None = line.state
@@ -305,10 +308,10 @@ class _Search:
             steps.append((state, found.family_id))
             state = found.pred
         steps.reverse()
-        chain: list[tuple[UUID, UUID | None, str | None]] = [(self.start, None, None)]
-        for (person, phase), family_id in steps[1:]:
-            chain.append((person, family_id, "parent" if phase == UP else "child"))
-        return chain
+        return ((self.start, None, None),) + tuple(
+            (person, family_id, "parent" if phase == UP else "child")
+            for (person, phase), family_id in steps[1:]
+        )
 
 
 class KinshipEngine:
@@ -416,7 +419,11 @@ class KinshipEngine:
             offer(
                 person_id,
                 _Candidate(
-                    line.length, BLOOD, line.half, name.text, tuple(search.chain(person_id))
+                    line.length,
+                    BLOOD,
+                    line.half,
+                    name.text,
+                    lambda person_id=person_id: search.chain(person_id),
                 ),
             )
 
@@ -430,7 +437,10 @@ class KinshipEngine:
                     PARTNER,
                     False,
                     self._partner_word(family_id, partner_id),
-                    ((start, None, None), (partner_id, family_id, "partner")),
+                    lambda partner_id=partner_id, family_id=family_id: (
+                        (start, None, None),
+                        (partner_id, family_id, "partner"),
+                    ),
                 ),
             )
 
@@ -443,6 +453,7 @@ class KinshipEngine:
             ended = family_id in self.ended
             partner_word = self._partner_word(family_id, partner_id)
             their = _Search(self, partner_id)
+            through = ((start, None, None), (partner_id, family_id, "partner"))
             for person_id, line in their.lines.items():
                 if person_id == start:
                     continue
@@ -454,7 +465,6 @@ class KinshipEngine:
                     name = _sibling_in_law(line.half, sex)
                 else:
                     name = f"{partner_word}'s {described.text}"
-                chain = ((start, None, None), (partner_id, family_id, "partner"))
                 offer(
                     person_id,
                     _Candidate(
@@ -462,15 +472,20 @@ class KinshipEngine:
                         IN_LAW,
                         line.half,
                         name,
-                        chain + tuple(their.chain(person_id))[1:],
+                        lambda person_id=person_id, their=their, through=through: (
+                            through + their.chain(person_id)[1:]
+                        ),
                     ),
                 )
         # ... and the partners of the start's own blood relatives.
         for relative_id, line in search.lines.items():
+            relative_partners = self._partners(relative_id)
+            if not relative_partners:
+                continue
             relative = describe_line(
                 line.a, line.b, line.half, line.kinds, self.sex.get(relative_id)
             )
-            for person_id, family_id in self._partners(relative_id):
+            for person_id, family_id in relative_partners:
                 if person_id == start:
                     continue
                 sex = self.sex.get(person_id)
@@ -495,14 +510,36 @@ class KinshipEngine:
                         IN_LAW,
                         line.half,
                         name,
-                        tuple(search.chain(relative_id)) + ((person_id, family_id, "partner"),),
+                        lambda relative_id=relative_id, person_id=person_id, family_id=family_id: (
+                            search.chain(relative_id) + ((person_id, family_id, "partner"),)
+                        ),
                     ),
                 )
 
         # 5. Anyone else connected.
-        for person_id, chain in self._connected(start).items():
+        steps = self._connected(start)
+
+        def chain_to(person_id: UUID) -> Chain:
+            found = []
+            current: UUID | None = person_id
+            while current is not None:
+                previous, family_id, kind, _length = steps[current]
+                found.append((current, family_id, kind))
+                current = previous
+            return tuple(reversed(found))
+
+        for person_id, (_previous, _family, _kind, length) in steps.items():
             if person_id not in best:
-                offer(person_id, _Candidate(len(chain) - 1, MARRIAGE, False, BY_MARRIAGE, chain))
+                offer(
+                    person_id,
+                    _Candidate(
+                        length,
+                        MARRIAGE,
+                        False,
+                        BY_MARRIAGE,
+                        lambda person_id=person_id: chain_to(person_id),
+                    ),
+                )
         return best
 
     def _step(self, start: UUID) -> dict[UUID, _Candidate]:
@@ -512,8 +549,9 @@ class KinshipEngine:
         def offer(person_id: UUID, role: str, chain) -> None:
             if person_id == start:
                 return
+            steps = tuple(chain)
             candidate = _Candidate(
-                len(chain) - 1, STEP, False, word(role, self.sex.get(person_id)), tuple(chain)
+                len(steps) - 1, STEP, False, word(role, self.sex.get(person_id)), lambda: steps
             )
             known = found.get(person_id)
             if known is None or candidate.order < known.order:
@@ -592,13 +630,18 @@ class KinshipEngine:
                     found.append((link.child_id, family.id, relation))
         return found
 
-    def _connected(self, start: UUID) -> dict[UUID, tuple]:
-        """The shortest chain to everyone reached over parent, child and partner
-        links, nearest first; on a tie the first found (parents, then children,
-        then partners, in the records' order)."""
+    def _connected(
+        self, start: UUID
+    ) -> dict[UUID, tuple[UUID | None, UUID | None, str | None, int]]:
+        """Everyone reached over parent, child and partner links, the start
+        included: (the previous person, the family joining them, what this one
+        is of the previous, the length). The shortest chain; on a tie the first
+        found (parents, then children, then partners, in the records' order)."""
 
         graph = self.graph
-        chains: dict[UUID, tuple] = {start: ((start, None, None),)}
+        steps: dict[UUID, tuple[UUID | None, UUID | None, str | None, int]] = {
+            start: (None, None, None, 0)
+        }
         queue = deque([start])
         while queue:
             current = queue.popleft()
@@ -611,12 +654,12 @@ class KinshipEngine:
                     for link in sorted(family.children, key=lambda link: link.position)
                 )
             near.extend((pid, fid, "partner") for pid, fid in self._partners(current))
+            length = steps[current][3] + 1
             for other, family_id, kind in near:
-                if other not in chains:
-                    chains[other] = (*chains[current], (other, family_id, kind))
+                if other not in steps:
+                    steps[other] = (current, family_id, kind, length)
                     queue.append(other)
-        del chains[start]
-        return chains
+        return steps
 
     def relations(self, home: UUID, others: Iterable[UUID]) -> dict[UUID, Kinship | None]:
         candidates = self._candidates(home)
@@ -639,12 +682,11 @@ class KinshipEngine:
         candidate = self._candidates(start).get(end)
         if candidate is None:
             return KinPath(None)
-        people = [person for person, _, _ in candidate.chain]
+        chain = candidate.chain()
+        people = [person for person, _, _ in chain]
         links = [
             PathLink(previous[0], person, kind, family_id)
-            for previous, (person, family_id, kind) in zip(
-                candidate.chain, candidate.chain[1:], strict=False
-            )
+            for previous, (person, family_id, kind) in pairwise(chain)
             if family_id is not None and kind is not None
         ]
         return KinPath(Kinship(candidate.name, self.coefficient(start, end)), people, links)

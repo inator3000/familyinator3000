@@ -189,11 +189,10 @@ async def tree(
 async def _kinship_engine(
     db: AsyncSession, workspace_id: UUID, rows: store.GraphRows
 ) -> KinshipEngine:
-    sex = dict(
-        (await db.execute(select(Person.id, Person.sex).where(Person.workspace_id == workspace_id)))
-        .tuples()
-        .all()
+    rows_sex = await db.execute(
+        select(Person.id, Person.sex).where(Person.workspace_id == workspace_id)
     )
+    sex = {person_id: value for person_id, value in rows_sex}
     ended = (
         await db.execute(
             select(EventParticipant.family_id)

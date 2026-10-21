@@ -1,0 +1,196 @@
+"""Kinship over HTTP: ``kinship`` on every tree person, relative to the member's
+Home person, and ``GET /api/tree/path``."""
+
+from __future__ import annotations
+
+from uuid import UUID, uuid4
+
+import pytest
+
+from db.models import WorkspaceMembership
+from tests.app_http import app_request
+from tests.family_support import Kovalenko, Member, member, name, wider_kovalenko
+
+pytestmark = pytest.mark.asyncio
+
+# The wider Kovalenko family seen from Andrii: (name, coefficient).
+FROM_ANDRII = {
+    "petro_m": ("father", "1/2"),
+    "natalia": ("mother", "1/2"),
+    "oksana": ("sister", "1/2"),
+    "iryna": ("half-sister", "1/4"),
+    "maksym": ("half-brother", "1/4"),
+    "mykola": ("grandfather", "1/4"),
+    "olha": ("aunt", "1/4"),
+    "ivan_sh": ("great-grandfather", "1/8"),
+    "pavlo": ("great-uncle", "1/8"),
+    "fedir": ("great-great-grandfather", "1/16"),
+    "lidiia": ("half great-aunt", "1/16"),
+    "roman": ("half first cousin once removed", "1/32"),
+    "taras": ("first cousin twice removed", "1/32"),
+    "zoia": ("second cousin once removed", "1/64"),
+    "liudmyla": ("stepmother", None),
+    "oleh": ("stepfather", None),
+    "serhii": ("uncle by marriage", None),
+    "motria": ("great-great-aunt by marriage", None),
+    "ihor": ("half great-uncle by marriage", None),
+    "vira": ("grandfather's partner", None),
+}
+
+
+async def kovalenko_with_stranger(alice: Member) -> Kovalenko:
+    family = await wider_kovalenko(alice)
+    stranger = await alice.person(name("Zinaida", "Prykhodko"), sex="female")
+    family.people["zinaida"] = stranger["id"]
+    return family
+
+
+def kinship_by_person(tree: dict) -> dict[str, dict | None]:
+    return {person["id"]: person["kinship"] for person in tree["people"]}
+
+
+async def test_tree_names_everyone_from_the_home_person_whatever_the_focus(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+
+    # Without a Home person nobody is named.
+    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
+    assert tree["people"]
+    assert set(kinship_by_person(tree).values()) == {None}
+
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
+    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
+    assert tree["focus_id"] == family["mykola"]
+    found = kinship_by_person(tree)
+    assert found[family["andrii"]] is None
+    for key, (expected_name, coefficient) in FROM_ANDRII.items():
+        assert found[family[key]] == {
+            "name": expected_name,
+            "coefficient": coefficient,
+            "blood": coefficient is not None,
+        }, key
+
+    # Someone with no connection to the Home person has none.
+    alone = await alice.ok("GET", "/api/tree", focus=family["zinaida"])
+    assert kinship_by_person(alone) == {family["zinaida"]: None}
+
+
+async def test_each_member_is_named_from_their_own_home_person(api_database):
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    family = await kovalenko_with_stranger(alice)
+    space = (await alice.ok("GET", "/api/auth/me"))["default_workspace_id"]
+    bob_id = (await bob.ok("GET", "/api/auth/me"))["id"]
+    async with api_database.session_factory() as db:
+        db.add(WorkspaceMembership(workspace_id=UUID(space), user_id=UUID(bob_id), role="viewer"))
+        await db.commit()
+
+    async def bob_get(path: str) -> dict:
+        status, body, _cookies = await app_request(
+            "GET",
+            path,
+            headers={"authorization": f"Bearer {bob.token}", "x-workspace-id": space},
+            client_host=bob.host,
+        )
+        assert status == 200, body
+        return body
+
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
+    status, body, _cookies = await app_request(
+        "PUT",
+        "/api/me/home-person",
+        payload={"person_id": family["mykola"]},
+        headers={"authorization": f"Bearer {bob.token}", "x-workspace-id": space},
+        client_host=bob.host,
+    )
+    assert status == 200, body
+
+    tree = await bob_get(f"/api/tree?focus={family['andrii']}&mode=direct")
+    found = kinship_by_person(tree)
+    assert found[family["mykola"]] is None
+    assert found[family["andrii"]]["name"] == "grandson"
+    path = await bob_get(f"/api/tree/path?from={family['mykola']}&to={family['petro_m']}")
+    assert path["kinship"]["name"] == "son"
+
+
+async def test_path_runs_a_second_cousin_through_the_great_grandparents(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+    path = await alice.ok(
+        "GET", "/api/tree/path", **{"from": family["petro_m"], "to": family["zoia"]}
+    )
+    assert path["kinship"] == {"name": "second cousin", "coefficient": "1/32", "blood": True}
+    chain = ["petro_m", "mykola", "petro_h", "hryhorii", "vasyl", "taras", "zoia"]
+    assert path["people"] == [family[key] for key in chain]
+    assert path["links"] == [
+        {
+            "from_id": family[upper],
+            "to_id": family[lower],
+            "kind": kind,
+            "family_id": family.families[joining],
+        }
+        for upper, lower, kind, joining in (
+            ("petro_m", "mykola", "parent", "mykola"),
+            ("mykola", "petro_h", "parent", "petro_h"),
+            ("petro_h", "hryhorii", "parent", "hryhorii"),
+            ("hryhorii", "vasyl", "child", "hryhorii"),
+            ("vasyl", "taras", "child", "vasyl"),
+            ("taras", "zoia", "child", "taras"),
+        )
+    ]
+
+
+async def test_path_runs_an_in_law_through_the_marriage(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+    path = await alice.ok(
+        "GET", "/api/tree/path", **{"from": family["petro_m"], "to": family["serhii"]}
+    )
+    assert path["kinship"] == {"name": "brother-in-law", "coefficient": None, "blood": False}
+    assert path["people"] == [family[key] for key in ("petro_m", "mykola", "olha", "serhii")]
+    assert [(link["kind"], link["family_id"]) for link in path["links"]] == [
+        ("parent", family.families["mykola"]),
+        ("child", family.families["mykola"]),
+        ("partner", family.families["olha"]),
+    ]
+    back = await alice.ok(
+        "GET", "/api/tree/path", **{"from": family["serhii"], "to": family["petro_m"]}
+    )
+    assert back["kinship"]["name"] == "brother-in-law"
+    assert back["people"] == list(reversed(path["people"]))
+
+
+async def test_path_without_a_connection_and_to_oneself(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+    apart = await alice.ok(
+        "GET", "/api/tree/path", **{"from": family["petro_m"], "to": family["zinaida"]}
+    )
+    assert apart == {"kinship": None, "people": [], "links": []}
+    same = await alice.ok(
+        "GET", "/api/tree/path", **{"from": family["petro_m"], "to": family["petro_m"]}
+    )
+    assert same == {"kinship": None, "people": [family["petro_m"]], "links": []}
+
+
+async def test_path_refuses_people_outside_the_archive(api_database):
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    family = await kovalenko_with_stranger(alice)
+    bobs = await bob.person(name("Borys", "Lytvyn"), sex="male")
+
+    for start, end in (
+        (family["petro_m"], str(uuid4())),
+        (str(uuid4()), family["petro_m"]),
+        (family["petro_m"], bobs["id"]),
+        (bobs["id"], family["petro_m"]),
+    ):
+        status, code, _params = await alice.refused(
+            "GET", "/api/tree/path", **{"from": start, "to": end}
+        )
+        assert (status, code) == (404, "person.not_found"), (start, end)
+
+    status, _body, _cookies = await app_request(
+        "GET", f"/api/tree/path?from={family['petro_m']}&to={family['zoia']}"
+    )
+    assert status == 401
