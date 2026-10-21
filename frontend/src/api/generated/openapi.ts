@@ -4600,7 +4600,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** @description How this person is related to the member's Home person (never to the focus); null for the Home person themself, without a Home person, and when the two are not connected */
+            /** @description How this person is related to `home_id`, the member's Home person (never to the focus); null for the Home person themself, without a Home person, and when the two are not connected */
             kinship: components["schemas"]["KinshipOut"] | null;
             /**
              * Lifespan
