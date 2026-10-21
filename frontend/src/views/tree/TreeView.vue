@@ -405,11 +405,14 @@ function selectOnPath(id: string) {
   selected.value = id
   canvas.value?.centreOn(id)
 }
+/** The panel's "Edit family…" menu. */
+const panelMenuOpen = ref(false)
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || !path.value) return
   // Esc closes an open sheet or popover first: this listener runs before theirs, so it goes
   // by their open state.
-  if (viewOpen.value || adding.value || editing.value || editingFamily.value) return
+  if (viewOpen.value || panelMenuOpen.value || adding.value || editing.value || editingFamily.value)
+    return
   clearPath()
 }
 // In the capture phase, so the open state is read before the popover's own Esc closes it.
@@ -645,6 +648,7 @@ const focusLabel = computed(() =>
         v-if="selectedPerson"
         ref="panel"
         v-model:expanded="expanded"
+        v-model:menu-open="panelMenuOpen"
         :person="selectedPerson"
         :detail="detail"
         :mobile="isMobile"

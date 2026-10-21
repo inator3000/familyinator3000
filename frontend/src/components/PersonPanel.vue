@@ -47,6 +47,8 @@ const props = defineProps<{
   pathShown?: boolean
 }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
+/** The "Edit family…" menu is open (the tree page lets Esc close it before the path). */
+const menuOpen = defineModel<boolean>('menuOpen', { default: false })
 const emit = defineEmits<{
   open: []
   centre: []
@@ -184,6 +186,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           >
           <ActionMenu
             v-else
+            v-model:show="menuOpen"
             :options="familyMenu"
             aria-label="Edit which family"
             @select="(key) => emit('editFamily', String(key))"

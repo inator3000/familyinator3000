@@ -54,6 +54,8 @@ interface Scene {
   homeId: string | null
   /** Who the tree draws, by focus. */
   drawn: (focus: string) => string[] | null
+  /** Whose record has two families of their own. */
+  twoFamilies?: string
 }
 let scene: Scene
 function tree(focus: string | null): Tree {
@@ -160,11 +162,14 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
   const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
   if (person) {
     const p = mykola.people.find((entry) => entry.id === person)!
+    // Two families of their own, so the panel offers "Edit family…" as a menu.
+    const own = (family_id: string) => ({ family_id, partner: null, kind: 'married', children: [] })
+    const families = person === scene.twoFamilies ? [own('f-1'), own('f-2')] : []
     return Response.json({
       ...p,
       events: [],
       conflicts: [],
-      relatives: { parents: [], families: [], siblings: [] },
+      relatives: { parents: [], families, siblings: [] },
       media: [],
       places: [],
       sources: [],
@@ -396,6 +401,23 @@ describe('the path on the tree page', () => {
     expect(view.getAttribute('aria-expanded')).toBe('false')
     expect(banner()).toBeTruthy()
     view.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(banner()).toBeNull()
+  })
+
+  it('lets Esc close the panel’s Edit family menu first, then clear the path', async () => {
+    scene.twoFamilies = HRYHORII
+    await open()
+    await select(HRYHORII)
+    await showPath()
+    const trigger = button('Edit family…')!
+    trigger.click()
+    await flushPromises()
+    expect(document.body.querySelector('.n-dropdown-menu')).toBeTruthy()
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(banner()).toBeTruthy()
+    trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(banner()).toBeNull()
   })
