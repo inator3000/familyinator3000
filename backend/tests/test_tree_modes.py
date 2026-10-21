@@ -10,68 +10,11 @@ import pytest
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import WorkspaceMembership
 from tests.app_http import app_request
-from tests.family_support import Kovalenko, Member, kovalenko, member, name
+from tests.family_support import Kovalenko, Member, member, wider_kovalenko
 
 pytestmark = pytest.mark.asyncio
 
 MODES = ("direct", "direct_siblings", "blood", "all")
-
-
-async def wider_kovalenko(alice: Member) -> Kovalenko:
-    """The fixture with the relatives that tell the modes apart: Mykola's first,
-    childless wife Vira, Petro's brother Vasyl with his line (cousin Taras and
-    Taras's daughter Zoia), Lidiia's son Roman, Hanna's brother Pavlo, Olha's
-    childless husband Serhii and Natalia's son Maksym from her first marriage."""
-
-    family = await kovalenko(alice)
-
-    async def add(key: str, given: str, surname: str, sex: str) -> None:
-        family.people[key] = (await alice.person(name(given, surname), sex=sex))["id"]
-
-    async def union(key: str, partner1: str | None, partner2: str | None, children=()) -> None:
-        body = await alice.ok(
-            "POST",
-            "/api/families",
-            {
-                "partner1_id": family[partner1] if partner1 else None,
-                "partner2_id": family[partner2] if partner2 else None,
-                "children": [{"person_id": family[child]} for child in children],
-            },
-        )
-        family.families[key] = body["id"]
-
-    for key, given, surname, sex in (
-        ("vira", "Vira", "Lysenko", "female"),
-        ("vasyl", "Vasyl", "Kovalenko", "male"),
-        ("motria", "Motria", "Kravets", "female"),
-        ("taras", "Taras", "Kovalenko", "male"),
-        ("yevheniia", "Yevheniia", "Savchenko", "female"),
-        ("zoia", "Zoia", "Kovalenko", "female"),
-        ("ihor", "Ihor", "Tkachenko", "male"),
-        ("roman", "Roman", "Tkachenko", "male"),
-        ("pavlo", "Pavlo", "Shevchuk", "male"),
-        ("serhii", "Serhii", "Moroz", "male"),
-        ("oleh", "Oleh", "Rudenko", "male"),
-        ("maksym", "Maksym", "Rudenko", "male"),
-    ):
-        await add(key, given, surname, sex)
-    await union("vira", "mykola", "vira")
-    await alice.ok(
-        "POST",
-        f"/api/families/{family.families['hryhorii']}/children",
-        {"person_id": family["vasyl"]},
-    )
-    await union("vasyl", "vasyl", "motria", ["taras"])
-    await union("taras", "taras", "yevheniia", ["zoia"])
-    await union("lidiia", "ihor", "lidiia", ["roman"])
-    await alice.ok(
-        "POST",
-        f"/api/families/{family.families['ivan_sh']}/children",
-        {"person_id": family["pavlo"]},
-    )
-    await union("olha", "serhii", "olha")
-    await union("oleh", "oleh", "natalia", ["maksym"])
-    return family
 
 
 def keys(family: Kovalenko, tree: dict) -> set[str]:

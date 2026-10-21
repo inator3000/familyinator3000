@@ -8,8 +8,7 @@ import pytest
 
 from db.models import WorkspaceMembership
 from tests.app_http import app_request
-from tests.family_support import Kovalenko, Member, member, name
-from tests.test_tree_modes import wider_kovalenko
+from tests.family_support import Kovalenko, Member, member, name, wider_kovalenko
 
 pytestmark = pytest.mark.asyncio
 
