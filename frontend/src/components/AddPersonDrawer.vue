@@ -96,7 +96,6 @@ const whoOptions = [
 const childRelationOptions: { label: string; value: ChildRelation }[] = [
   { label: 'Birth', value: 'birth' },
   { label: 'Adopted', value: 'adopted' },
-  { label: 'Step', value: 'step' },
   { label: 'Foster', value: 'foster' },
 ]
 const title = computed(() => {
@@ -453,6 +452,9 @@ async function submit() {
             aria-label="Child relation"
             size="small"
           />
+          <p v-if="relation === 'parent'" class="fam-add__empty">
+            A step-parent is a parent's partner: add them on that parent's page.
+          </p>
         </FormField>
         <FormField
           v-if="asksFamily"

@@ -6,7 +6,7 @@ import ProofMark from './ProofMark.vue'
 /** What the marks mean: confirmed, no source, conflict, living — one line, wrapping on phones.
  * With `lines`, the tree's lines too (koseki style): a marriage's double line, a birth child's
  * single drop, an adopted or foster child's double drop, and the dotted lines of families
- * joined by marriage or step links, not by blood. With `sides`, the family sides' stripes
+ * joined by marriage, not by blood. With `sides`, the family sides' stripes
  * shown on the tree. */
 withDefaults(
   defineProps<{

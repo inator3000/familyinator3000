@@ -110,6 +110,11 @@ const WARNING_LABELS: Record<string, string> = {
   link_cycle: 'child links that would make someone their own ancestor (left out)',
   link_birth_parents: 'child links that would give a third birth parent (left out)',
   link_child_is_partner: 'child links to a family the child is a partner in (left out)',
+  step_link_merged:
+    'step links a marriage already shows (left out: a step-parent is a parent’s partner)',
+  step_link_split:
+    'step children moved to a family of their own parent (the step-parent stays that parent’s partner)',
+  step_link_foster: 'step links no marriage shows (kept as foster)',
   extra_partner: 'third partners of a family (left out)',
   same_partner_twice: 'families with the same person twice',
   too_many_names: 'people with more than 50 names (the rest left out)',

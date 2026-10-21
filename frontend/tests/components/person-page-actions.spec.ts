@@ -3,6 +3,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The family editor inside says what it did in a message (the app's provider).
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}))
+
 // The real API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
@@ -69,6 +75,7 @@ function mykola(): Person {
     divorce: null,
     ended: false,
     children: [],
+    stepchildren: [],
     citations: [],
   })
   return {
@@ -84,6 +91,7 @@ function mykola(): Person {
       ],
       families: [family(HANNA_FAMILY, 'Hanna', true), family(OLHA_FAMILY, 'Olha', false)],
       siblings: [],
+      step_parents: [],
     },
     media: [photo('m1', 'Wedding'), photo('m2', 'House')],
     places: [
@@ -164,6 +172,37 @@ afterEach(() => {
 })
 
 describe('the person page’s actions', () => {
+  it('lists a step-parent under the parents and stepchildren in the family, each a link', async () => {
+    const oksana = summary({ id: 'oksana', display_name: 'Oksana Hnatiuk', given: 'Oksana' })
+    const stepson = summary({ id: 'lev', display_name: 'Lev Bondar', given: 'Lev', sex: 'male' })
+    await open('', (person) => {
+      person.relatives.step_parents = [
+        {
+          person: { ...oksana, sex: 'female' },
+          parent: summary({ display_name: 'Petro Kovalenko', given: 'Petro' }),
+          family_id: 'petro-oksana',
+          kind: 'married',
+          ended: false,
+        },
+      ]
+      person.relatives.families[0]!.stepchildren = [{ person: stepson, family_id: 'hanna-1' }]
+    })
+    const rows = [
+      ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
+    ]
+    const row = (name: string) => rows.find((item) => item.textContent?.includes(name))!
+    expect(row('Oksana Kovalenko').textContent).toContain("Stepmother · Petro's wife")
+    expect(row('Lev Kovalenko').textContent).toContain("Stepson · Hanna's son")
+    let target = ''
+    router.beforeEach((to) => {
+      target = to.fullPath
+      return false
+    })
+    row('Lev Kovalenko').querySelector('button')!.click()
+    await flushPromises()
+    expect(target).toBe('/person/lev')
+  })
+
   it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {
     await open()
     const head = document.body.querySelector('.person-head__actions')!

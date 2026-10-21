@@ -1,6 +1,13 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ActionMenu } from '@inator/ui-kit'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+// The family editor inside says what it did in a message (the app's provider).
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}))
+
 import type { Person, TreePerson } from '../../src/api/contracts'
 import PersonPanel from '../../src/components/PersonPanel.vue'
 import tree from '../fixtures/kovalenko-mykola-3-2.json'
@@ -36,8 +43,10 @@ function detail(families: { family_id: string; partner: ReturnType<typeof relati
         divorce: null,
         ended: false,
         children: [],
+        stepchildren: [],
       })),
       siblings: [],
+      step_parents: [],
     },
   } as unknown as Person
 }

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { NIcon } from 'naive-ui'
+import { NIcon, useMessage } from 'naive-ui'
 import {
   AddOutline,
   ArrowDownOutline,
@@ -77,6 +77,9 @@ const loading = ref(false)
 const loadFailure = ref('')
 const linking = ref<Slot | 'child' | null>(null)
 const linkRelation = ref<ChildRelation>('birth')
+/** Linking a partner into a family with children: are those children theirs too? */
+const theirsToo = ref<'yes' | 'no'>('yes')
+const message = useMessage()
 const query = ref('')
 const results = ref<PersonSummary[]>([])
 const problem = ref<{ key: string; message: string; existingFamilyId: string | null } | null>(null)
@@ -98,11 +101,14 @@ const kindOptions: { label: string; value: FamilyKind }[] = [
 const relationOptions: { label: string; value: ChildRelation }[] = [
   { label: 'Birth', value: 'birth' },
   { label: 'Adopted', value: 'adopted' },
-  { label: 'Step', value: 'step' },
   { label: 'Foster', value: 'foster' },
   { label: 'Unknown', value: 'unknown' },
 ]
-const linkRelationOptions = relationOptions.slice(0, 4)
+const linkRelationOptions = relationOptions.slice(0, 3)
+const theirsTooOptions: { label: string; value: 'yes' | 'no' }[] = [
+  { label: 'Yes', value: 'yes' },
+  { label: 'No — a separate couple', value: 'no' },
+]
 
 const slots = computed(() => {
   const record = family.value
@@ -138,12 +144,21 @@ const subtitle = computed(() => {
 const linkTitle = computed(() =>
   linking.value === 'child' ? 'Link a child' : linking.value ? 'Link a partner' : '',
 )
+/** The partner already in the family when a partner is being linked into the other slot. */
+const otherPartner = computed(() => {
+  const record = family.value
+  if (!record || !linking.value || linking.value === 'child') return null
+  return linking.value === 'partner1' ? record.partner2 : record.partner1
+})
+/** Only a family with children and a partner already in it asks whose children they are. */
+const asksTheirsToo = computed(() => !!otherPartner.value && children.value.length > 0)
 
 function reset() {
   family.value = null
   loadFailure.value = ''
   linking.value = null
   linkRelation.value = 'birth'
+  theirsToo.value = 'yes'
   query.value = ''
   results.value = []
   problem.value = null
@@ -274,6 +289,7 @@ function removePartner(slot: Slot) {
 function openLink(target: Slot | 'child') {
   linking.value = target
   linkRelation.value = 'birth'
+  theirsToo.value = 'yes'
   query.value = ''
   results.value = []
   problem.value = null
@@ -294,13 +310,26 @@ function pick(person: PersonSummary) {
     )
     return
   }
-  // One command: the partner and every child's relation to them, refused whole.
+  const other = otherPartner.value
+  if (asksTheirsToo.value && theirsToo.value === 'no' && other) {
+    // A couple of their own: a new family of the two, this one stays as it is.
+    void run('link', async () => {
+      await api.addRelative(other.id, { relation: 'partner', person_id: person.id })
+      message.success(
+        `${shortName(other)} and ${shortName(person)} are a couple in a new family; this family is unchanged.`,
+      )
+      return family.value!
+    })
+    return
+  }
+  // One command: the partner and every child's relation to them (theirs too: birth,
+  // each can be changed after), refused whole.
   void run('link', (id) =>
     api.updateFamily(
       id,
       target === 'partner1'
-        ? { partner1_id: person.id, children_relation: relation }
-        : { partner2_id: person.id, children_relation: relation },
+        ? { partner1_id: person.id, children_relation: 'birth' }
+        : { partner2_id: person.id, children_relation: 'birth' },
     ),
   )
 }
@@ -498,14 +527,10 @@ const deleteText = computed(() => {
 
       <section v-if="linking" class="fam-family__link" :aria-label="linkTitle">
         <FormField
-          v-if="linking === 'child' || children.length"
+          v-if="linking === 'child'"
           group
-          :label="linking === 'child' ? 'Child relation' : 'Their relation to the children'"
-          :hint="
-            linking === 'child'
-              ? 'To both partners; each can be changed after'
-              : 'For every child here; each can be changed after'
-          "
+          label="Child relation"
+          hint="To both partners; each can be changed after"
         >
           <SegmentedPicker
             v-model="linkRelation"
@@ -514,6 +539,23 @@ const deleteText = computed(() => {
             aria-label="Relation"
             size="small"
           />
+        </FormField>
+        <FormField v-else-if="asksTheirsToo" group label="Are these children theirs too?">
+          <SegmentedPicker
+            v-model="theirsToo"
+            :options="theirsTooOptions"
+            :disabled="pending"
+            aria-label="Are these children theirs too?"
+            size="small"
+            fit="content"
+          />
+          <p class="fam-family__note">
+            {{
+              theirsToo === 'yes'
+                ? 'They become a parent of every child here; each child’s relation can be changed after, e.g. to Adopted.'
+                : `They and ${shortName(otherPartner!)} become a couple in a new family; this family and its children stay as they are.`
+            }}
+          </p>
         </FormField>
         <FormField group :label="linkTitle">
           <SearchInput

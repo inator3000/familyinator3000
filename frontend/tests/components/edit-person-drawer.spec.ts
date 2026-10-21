@@ -79,7 +79,7 @@ function hanna(fields: Partial<Person> = {}): Person {
     living_override: null,
     biography: null,
     events: [],
-    relatives: { parents: [], families: [], siblings: [] },
+    relatives: { step_parents: [], parents: [], families: [], siblings: [] },
     living_derived: {
       living: false,
       reason: 'death_recorded',

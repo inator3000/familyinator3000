@@ -7,6 +7,8 @@ import type {
   PersonSummary,
   Sex,
   Sibling,
+  StepChild,
+  StepParent,
   Vital,
 } from '../api/contracts'
 import { placeFull, placeKeys, placeShort } from './places'
@@ -185,7 +187,6 @@ export function conflictHint(conflicts: string[]): string {
 
 const KIND_MARK: Partial<Record<ChildRelation, string>> = {
   adopted: 'adoptive',
-  step: 'step',
   foster: 'foster',
 }
 
@@ -215,6 +216,22 @@ export function siblingLabel(sibling: Sibling): string {
     return via ? `Half-${base} · via ${via}` : `Half-${base}`
   }
   return `${capital(sibling.kind === 'adoptive' ? 'adoptive' : 'step')} ${base}`
+}
+
+/** "Stepmother · Petro's wife": a parent's partner who is not the person's parent. */
+export function stepParentLabel(step: StepParent): string {
+  const sex = step.person.sex
+  const base = sex === 'male' ? 'Stepfather' : sex === 'female' ? 'Stepmother' : 'Step-parent'
+  const partner = partnerLabel(sex, step.kind).toLowerCase()
+  return `${base} · ${givenName(step.parent)}'s ${step.ended ? `ex-${partner}` : partner}`
+}
+
+/** "Stepson · Petro's son": a partner's child who is not the person's own. */
+export function stepchildLabel(child: StepChild, partner: PersonSummary): string {
+  const sex = child.person.sex
+  const base = sex === 'male' ? 'Stepson' : sex === 'female' ? 'Stepdaughter' : 'Stepchild'
+  const of = sex === 'male' ? 'son' : sex === 'female' ? 'daughter' : 'child'
+  return `${base} · ${givenName(partner)}'s ${of}`
 }
 
 /** "m. 1947", "m. 1972 · div. 1980", "partners" for a family line. */
@@ -258,6 +275,9 @@ export function relativeLines(person: Pick<Person, 'relatives'>): RelativeLine[]
       })
     }
   }
+  for (const step of person.relatives.step_parents) {
+    lines.push({ person: step.person, role: stepParentLabel(step), detail: '' })
+  }
   for (const family of person.relatives.families) {
     if (family.partner) {
       lines.push({
@@ -272,6 +292,10 @@ export function relativeLines(person: Pick<Person, 'relatives'>): RelativeLine[]
         role: childLabel(child.person.sex, child.relation),
         detail: '',
       })
+    }
+    const partner = family.partner
+    for (const child of partner ? family.stepchildren : []) {
+      lines.push({ person: child.person, role: stepchildLabel(child, partner!), detail: '' })
     }
   }
   for (const sibling of person.relatives.siblings) {

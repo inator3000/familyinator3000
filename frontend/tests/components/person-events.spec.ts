@@ -98,7 +98,7 @@ const person = {
     ]),
     event(MARRIAGE_B, 'marriage', 1948, false, hanna),
   ],
-  relatives: { parents: [], siblings: [], families: [] },
+  relatives: { parents: [], step_parents: [], siblings: [], families: [] },
 } as unknown as Person
 
 function sent(): Request[] {

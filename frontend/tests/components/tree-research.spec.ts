@@ -87,7 +87,7 @@ function record(id: string) {
     ...(p as never),
     names: [personName({ given: p.given, surname: p.surname })],
     events,
-    relatives: { parents, families: [], siblings: [] } as never,
+    relatives: { step_parents: [], parents, families: [], siblings: [] } as never,
   })
 }
 

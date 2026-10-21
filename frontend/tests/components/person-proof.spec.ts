@@ -3,6 +3,12 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// The family editor inside says what it did in a message (the app's provider).
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}))
+
 // The real API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
@@ -210,7 +216,9 @@ describe('proof on the person page', () => {
         citations: [citation(S1)],
       },
     ] as unknown as Person['relatives']['parents']
-    await open(personRecord({ relatives: { parents, families: [], siblings: [] } }))
+    await open(
+      personRecord({ relatives: { step_parents: [], parents, families: [], siblings: [] } }),
+    )
     const evidence = card('Relatives').querySelector('.person-rel__evidence')!
     expect(text(evidence).trim()).toBe('Evidence S1')
   })

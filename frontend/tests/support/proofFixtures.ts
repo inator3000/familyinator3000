@@ -178,7 +178,7 @@ export function personRecord(fields: Partial<Person> = {}): Person {
     age_at_death: null,
     biography: null,
     events: [],
-    relatives: { parents: [], families: [], siblings: [] },
+    relatives: { step_parents: [], parents: [], families: [], siblings: [] },
     citations: [],
     sources: [],
     places: [],

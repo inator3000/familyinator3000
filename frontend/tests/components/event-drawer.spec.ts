@@ -121,6 +121,7 @@ const person = {
   relatives: {
     parents: [],
     siblings: [],
+    step_parents: [],
     families: [
       family(HANNA_FAMILY, summary(HANNA, 'Hanna', 'Shevchuk')),
       family(OTHER_FAMILY, summary(LIUDMYLA, 'Liudmyla', 'Sydorenko')),

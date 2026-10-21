@@ -7,8 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher }
+  return { fetcher, success: vi.fn() }
 })
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: mocks.success, error: vi.fn(), warning: vi.fn() }),
+}))
 
 import { setTokensFromResponse } from '../../src/api/client'
 import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
@@ -240,7 +244,7 @@ describe('Edit a family', () => {
     await open()
     button('Partners').click()
     await flushPromises()
-    wrapper!.findAllComponents(SelectChip)[3]!.vm.$emit('update:modelValue', 'step')
+    wrapper!.findAllComponents(SelectChip)[3]!.vm.$emit('update:modelValue', 'foster')
     await flushPromises()
 
     const changes = sent().filter((request) => request.method === 'PATCH')
@@ -249,7 +253,7 @@ describe('Edit a family', () => {
       `PATCH /families/${FAMILY}/children/${ANDRII}`,
     ])
     expect(await changes[0]!.json()).toEqual({ kind: 'partners' })
-    expect(await changes[1]!.json()).toEqual({ relation2: 'step' })
+    expect(await changes[1]!.json()).toEqual({ relation2: 'foster' })
   })
 
   it('moves the focus into the popup once the family is loaded', async () => {
@@ -277,16 +281,21 @@ describe('Edit a family', () => {
     const chip = button('Andrii Kovalenko to Liudmyla Sydorenko: Birth')
     chip.click()
     await flushPromises()
-    const step = [...document.body.querySelectorAll<HTMLElement>('.n-dropdown-option')].find(
-      (option) => option.textContent?.trim() === 'Step',
-    )
-    expect(step).toBeDefined()
-    step!.querySelector<HTMLElement>('.n-dropdown-option-body')!.click()
+    const options = [...document.body.querySelectorAll<HTMLElement>('.n-dropdown-option')]
+    // A step-parent is a partner of the child's parent, never a link: no Step here.
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'Birth',
+      'Adopted',
+      'Foster',
+      'Unknown',
+    ])
+    const foster = options.find((option) => option.textContent?.trim() === 'Foster')
+    foster!.querySelector<HTMLElement>('.n-dropdown-option-body')!.click()
     await flushPromises()
 
     const changes = sent().filter((request) => request.method === 'PATCH')
     expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}/children/${ANDRII}`])
-    expect(await changes[0]!.json()).toEqual({ relation2: 'step' })
+    expect(await changes[0]!.json()).toEqual({ relation2: 'foster' })
   })
 
   it('cannot be dismissed while a change is saving', async () => {
@@ -396,7 +405,7 @@ describe('Edit a family', () => {
     expect(sent('GET').map(route)).toContain(`GET /families/${OTHER}`)
   })
 
-  it('links a partner and the children’s relation to them in one request', async () => {
+  async function linkNatalia(answer?: 'Yes' | 'No — a separate couple') {
     replies['GET /people'] = () =>
       Response.json({
         items: [summary(NATALIA, 'Natalia', 'Petrenko')],
@@ -409,7 +418,7 @@ describe('Edit a family', () => {
     await open()
     button('Link a partner').click()
     await flushPromises()
-    button('Step').click()
+    if (answer) button(answer).click()
     const search = document.body.querySelector<HTMLInputElement>(
       'input[placeholder="Search by name, any script"]',
     )!
@@ -419,10 +428,63 @@ describe('Edit a family', () => {
     await flushPromises()
     button('Natalia Petrenko1926–2009').click()
     await flushPromises()
+  }
+
+  it('asks whether the children are theirs too instead of a relation to them', async () => {
+    replies[`GET /families/${FAMILY}`] = () => Response.json(familyOut({ partner2: null }))
+    await open()
+    button('Link a partner').click()
+    await flushPromises()
+    expect(text()).toContain('Are these children theirs too?')
+    expect(text()).not.toContain('Their relation to the children')
+    expect(button('Yes').getAttribute('aria-checked')).toBe('true')
+    expect(() => button('Step')).toThrow()
+  })
+
+  it('links a partner whose children they are too as their parent in one request', async () => {
+    await linkNatalia('Yes')
 
     const changes = sent('PATCH')
     expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}`])
-    expect(await changes[0]!.json()).toEqual({ partner2_id: NATALIA, children_relation: 'step' })
+    expect(await changes[0]!.json()).toEqual({ partner2_id: NATALIA, children_relation: 'birth' })
+  })
+
+  it('makes a separate couple with the partner already there and leaves this family alone', async () => {
+    replies[`POST /people/${PETRO}/relatives`] = () =>
+      Response.json({
+        person: summary(NATALIA, 'Natalia', 'Petrenko'),
+        family: otherFamily(),
+      })
+    await linkNatalia('No — a separate couple')
+
+    const changes = sent().filter((request) => request.method !== 'GET')
+    expect(changes.map(route)).toEqual([`POST /people/${PETRO}/relatives`])
+    expect(await changes[0]!.json()).toEqual({ relation: 'partner', person_id: NATALIA })
+    expect(mocks.success).toHaveBeenCalledWith(
+      'Petro Kovalenko and Natalia Petrenko are a couple in a new family; this family is unchanged.',
+    )
+    expect(wrapper!.emitted('changed')).toEqual([[{ familyId: FAMILY, deleted: false }]])
+    // This family still shows its children, and no partner in the empty slot.
+    expect(text()).toContain('Iryna Kovalenko')
+    expect(text()).not.toContain('Natalia Petrenko')
+  })
+
+  it('links a partner into a family without children with no question', async () => {
+    replies[`GET /families/${FAMILY}`] = () =>
+      Response.json(familyOut({ partner2: null, children: [] }))
+    await open()
+    button('Link a partner').click()
+    await flushPromises()
+    expect(text()).not.toContain('Are these children theirs too?')
+  })
+
+  it('offers no Step when linking a child', async () => {
+    await open()
+    button('Link a child').click()
+    await flushPromises()
+    expect(text()).toContain('Child relation')
+    for (const label of ['Birth', 'Adopted', 'Foster']) expect(button(label)).toBeTruthy()
+    expect(() => button('Step')).toThrow()
   })
 
   it('closes when removing a child took the family with it', async () => {

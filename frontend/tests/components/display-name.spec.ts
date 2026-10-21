@@ -73,9 +73,11 @@ describe('a married woman whose married name is listed first', () => {
             divorce: null,
             ended: false,
             children: [],
+            stepchildren: [],
           },
         ],
         siblings: [],
+        step_parents: [],
       },
     } as unknown as Person
     wrapper = mount(PersonPanel, {

@@ -116,6 +116,7 @@ describe('Add a relative', () => {
           relatives: {
             parents: [],
             siblings: [],
+            step_parents: [],
             families: [
               family(HANNA_FAMILY, summary('h', 'Hanna', 'Shevchuk')),
               family(OTHER_FAMILY, summary('l', 'Liudmyla', 'Sydorenko')),
@@ -170,6 +171,18 @@ describe('Add a relative', () => {
       person: { names: [{ type: 'birth', given: 'Ivan' }], birth: { date: { text: 'abt. 1958' } } },
     })
     expect(wrapper!.emitted('saved')?.[0]?.[0]).toMatchObject({ given: 'Ivan' })
+  })
+
+  it('offers no Step child relation, and says where a step-parent goes', async () => {
+    await open('parent')
+    for (const label of ['Birth', 'Adopted', 'Foster']) expect(button(label)).toBeTruthy()
+    expect(() => button('Step')).toThrow()
+    const hint = "A step-parent is a parent's partner: add them on that parent's page."
+    expect(document.body.textContent).toContain(hint)
+    wrapper!.unmount()
+    await open('child')
+    expect(() => button('Step')).toThrow()
+    expect(document.body.textContent).not.toContain(hint)
   })
 
   it('shows the server’s date message on the Born field and keeps the sheet open', async () => {

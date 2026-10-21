@@ -63,7 +63,7 @@ export const MINI_LAYOUT: TreeLayoutOptions = {
   jump: 3,
 }
 
-type Relation = 'birth' | 'adopted' | 'step' | 'foster' | 'unknown'
+type Relation = 'birth' | 'adopted' | 'foster' | 'unknown'
 
 interface TreeInputPerson {
   id: string
@@ -129,7 +129,7 @@ export interface Segment {
   y2: number
   dashed?: boolean
   /** Not a blood line of the focus: a line to someone who is not a blood relative's child by
-   * birth (an in-law's parents to the in-law and their brothers and sisters, a step link; a link
+   * birth (an in-law's parents to the in-law and their brothers and sisters; a link
    * of unknown relation counts as birth; an adopted child's line is a family line when a
    * partner who adopted them is a blood relative, a foster child's stays quiet), or a couple line between two people neither
    * of whom is the focus's blood relative. */
@@ -148,7 +148,7 @@ interface FamilyConnector {
   bar: Segment | null
   drops: { key: string; segment: Segment }[]
   /** A child drawn elsewhere: a dashed path to a child drawn under another family (adoptive,
-   * step), a plain one to someone drawn beside their partner (an in-law whose parents stand
+   * foster), a plain one to someone drawn beside their partner (an in-law whose parents stand
    * apart). */
   links: { key: string; segments: Segment[] }[]
 }
@@ -407,7 +407,7 @@ interface Frame {
   next: Job[]
   /** The person the frame was drawn for. */
   anchor: string
-  /** An adoptive, step or foster couple (or a ghost beside one): outside the primary one. */
+  /** An adoptive or foster couple (or a ghost beside one): outside the primary one. */
   secondary: boolean
 }
 
@@ -439,11 +439,11 @@ function marriedLine(family: Pick<TreeInputFamily, 'kind' | 'marriage' | 'ended'
 
 /** How a child hangs from a family: `birth` when a partner there is their parent by birth or
  * of unknown relation (one drop line), `adopted` when none is but one adopted or fosters
- * them (a double line), `step` otherwise (a non-blood line). */
+ * them (a double line), `other` for any other word (a non-blood line). */
 function childLine(
   family: Pick<TreeInputFamily, 'partner1_id' | 'partner2_id'>,
   child: Pick<TreeInputFamily['children'][number], 'relation1' | 'relation2'>,
-): 'birth' | 'adopted' | 'step' {
+): 'birth' | 'adopted' | 'other' {
   const relations = (
     [
       [family.partner1_id, child.relation1],
@@ -456,7 +456,7 @@ function childLine(
   if (!relations.length) relations.push(child.relation1, child.relation2)
   if (relations.some((r) => r === 'birth' || r === 'unknown')) return 'birth'
   if (relations.some((r) => r === 'adopted' || r === 'foster')) return 'adopted'
-  return 'step'
+  return 'other'
 }
 
 class Layout {
@@ -484,7 +484,7 @@ class Layout {
   /** The pedigree and everyone descending from it. */
   private readonly blood = new Set<string>()
   /** The focus's blood relatives: its birth ancestors and everyone descending from them by
-   * birth (a link of unknown relation counts as birth: only adoptive, step and foster links say
+   * birth (a link of unknown relation counts as birth: only adoptive and foster links say
    * otherwise). Lines between them are drawn as usual, the others quieter. */
   readonly kin = new Set<string>()
   /** Growing a family that hangs on someone drawn elsewhere: a child already drawn gets a
@@ -1004,7 +1004,7 @@ class Layout {
   // reference node.
 
   /** The people of `chain` with parents to draw: their parents' families (the primary one
-   * first, then adoptive / step ones, drawn dashed) or a ghost slot for both parents. */
+   * first, then adoptive / foster ones, drawn dashed) or a ghost slot for both parents. */
   private entries(chain: Chain, rootKey?: string): Entry[] {
     const entries: Entry[] = []
     chain.slots.forEach((key, at) => {
@@ -1354,7 +1354,7 @@ class Layout {
     return found
   }
 
-  /** The couples above `job` (its parents' frame, adoptive or step parents' frames, or a
+  /** The couples above `job` (its parents' frame, adoptive or foster parents' frames, or a
    * ghost slot), each with its members' one-row runs beside them; the members are the next
    * level's jobs. */
   private frames(job: Job, line: Set<string>, deferred: { id: string; side: Dir }[]): Frame[] {
@@ -1420,7 +1420,7 @@ class Layout {
         next.push(member)
         const { main: found, dashed } = this.runOf(member, false)
         const outward: Dir = memberSide === 'left' ? 'left' : 'right'
-        // Adoptive, step and foster siblings further out than the member's own.
+        // Adoptive and foster siblings further out than the member's own.
         const later = () => {
           for (const units of dashed) member.deep.push({ side: outward, units })
         }
@@ -1501,7 +1501,7 @@ class Layout {
       primary.map((p) => ({ lo: p.lo - p.stem, hi: p.hi - p.stem })),
     )
     const placed = new Map(primary.map((p, k) => [p, positions[k]!]))
-    // Adoptive, step and foster couples outside the primary ones, on their member's side; a
+    // Adoptive and foster couples outside the primary ones, on their member's side; a
     // ghost slot beside them waits until the runs of its row are in place.
     const later: Frame[] = []
     for (const p of planned.filter((p) => p.frame.secondary)) {
@@ -1527,7 +1527,7 @@ class Layout {
     return later
   }
 
-  /** Where an adoptive, step or foster couple (or a ghost beside one) goes: past `row` (the
+  /** Where an adoptive or foster couple (or a ghost beside one) goes: past `row` (the
    * couples already in its row) and past the children's row up to its own families' runs, so
    * its lines never pass over another family's children; as near `desired` as that allows. */
   private aside(shape: Shape, row: Shape, frame: Frame, desired: number): number {

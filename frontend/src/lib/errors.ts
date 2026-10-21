@@ -60,7 +60,7 @@ export interface FamilyRule {
 const FAMILY_RULES: Record<string, string> = {
   'family.cycle': 'That would make someone their own ancestor.',
   'family.too_many_birth_parents':
-    'That would give someone a third birth parent. Mark the link as adopted, step or foster instead.',
+    'That would give someone a third birth parent. Mark the link as adopted or foster instead.',
   'family.child_is_partner': 'A child of this family cannot also be one of its partners.',
   'family.same_partner': 'The two partners have to be two different people.',
   'family.duplicate_child': 'Already a child of this family.',

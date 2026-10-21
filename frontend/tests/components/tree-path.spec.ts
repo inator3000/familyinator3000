@@ -199,7 +199,7 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
       ...p,
       events: [],
       conflicts: [],
-      relatives: { parents: [], families, siblings: [] },
+      relatives: { step_parents: [], parents: [], families, siblings: [] },
       media: [],
       places: [],
       sources: [],

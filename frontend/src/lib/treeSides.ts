@@ -4,7 +4,7 @@
  * 妻の父系, 妻の母系). The tree marks each card with a stripe in its side's colour.
  *
  * - **Descent** follows birth, unknown and adoptive links (an adopted child belongs to the
- *   family that adopted them); step and foster links do not make anyone a descendant.
+ *   family that adopted them); foster links do not make anyone a descendant.
  * - **The parents** are the partners of the person's own family: the one where they are a
  *   child by birth (or of unknown relation) to the most partners, else adopted; ties go to
  *   the earlier marriage, then the order the API lists the families in. The father is the

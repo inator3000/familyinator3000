@@ -239,7 +239,9 @@ describe('the missing parents, as the server counts them', () => {
     parents,
   })
   const missing = (...families: ReturnType<typeof family>[]) =>
-    missingParentsOf({ relatives: { parents: families, families: [], siblings: [] } } as never)
+    missingParentsOf({
+      relatives: { step_parents: [], parents: families, families: [], siblings: [] },
+    } as never)
 
   it('takes a birth mother with a step-father as both parents known', () => {
     expect(missing(family(parent('male', 'step'), parent('female', 'birth')))).toEqual({

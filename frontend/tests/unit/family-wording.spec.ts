@@ -171,6 +171,7 @@ describe('family rules and choices', () => {
           { family_id: 'b', partner: null },
         ],
         siblings: [],
+        step_parents: [],
       },
     } as unknown as Person
     expect(familyChoices(record)).toEqual([

@@ -56,6 +56,8 @@ import {
   partnerLabel,
   shortName,
   siblingLabel,
+  stepchildLabel,
+  stepParentLabel,
   vitalText,
 } from '../../lib/people'
 import { placePath } from '../../lib/places'
@@ -486,6 +488,27 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   />
                 </div>
               </template>
+              <InteractiveRow
+                v-for="step in p.relatives.step_parents"
+                :key="`step-${step.family_id}-${step.person.id}`"
+                @activate="openPerson(step.person.id)"
+              >
+                <template #leading
+                  ><Portrait
+                    :id="step.person.id"
+                    :url="step.person.portrait_url"
+                    :size="32"
+                  /></template
+                >
+                <span class="fam-row-title fam-ellipsis">{{ shortName(step.person) }}</span>
+                <span class="fam-row-sub fam-ellipsis">
+                  {{ stepParentLabel(step) }}
+                  · <span class="fam-years">{{ step.person.lifespan }}</span>
+                </span>
+                <template v-if="step.person.living" #trailing
+                  ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                >
+              </InteractiveRow>
               <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
                 <button
                   v-if="missingParents.father"
@@ -555,6 +578,30 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
                 </InteractiveRow>
+                <template v-if="family.partner">
+                  <InteractiveRow
+                    v-for="child in family.stepchildren"
+                    :key="`${family.family_id}-step-${child.person.id}`"
+                    :indent="1"
+                    @activate="openPerson(child.person.id)"
+                  >
+                    <template #leading
+                      ><Portrait
+                        :id="child.person.id"
+                        :url="child.person.portrait_url"
+                        :size="28"
+                      /></template
+                    >
+                    <span class="fam-row-title fam-ellipsis">{{ shortName(child.person) }}</span>
+                    <span class="fam-row-sub fam-ellipsis">
+                      {{ stepchildLabel(child, family.partner) }}
+                      · <span class="fam-years">{{ child.person.lifespan }}</span>
+                    </span>
+                    <template v-if="child.person.living" #trailing
+                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                    >
+                  </InteractiveRow>
+                </template>
                 <div class="person-rel__edit">
                   <CardAction
                     label="Edit family"
