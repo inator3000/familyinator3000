@@ -743,27 +743,24 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   font-size: 13.5px;
   line-height: 1.5;
 }
+/* Runs as text: a place in full wraps inside itself, not onto a line of its own. */
 .person-head__places {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 6px;
   margin: 6px 0 0;
   font-size: 13.5px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 .person-head__places-label {
-  margin-right: 2px;
+  margin-right: 8px;
   color: var(--color-text-muted);
 }
 .person-head__arrow {
+  margin: 0 6px;
   color: var(--color-text-dim);
 }
 .person-head__place {
-  min-width: 0;
   color: var(--color-text);
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
 .person-head__place:hover,
 .person-head__place:focus-visible {
