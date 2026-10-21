@@ -22,9 +22,19 @@ import {
   type TreeLayout,
 } from '../lib/treeLayout'
 import { wirePaths } from '../lib/treeLines'
+import {
+  generationLabel,
+  generationRows,
+  minimapScale,
+  placeLabels,
+  type Rect,
+  treeOverflows,
+} from '../lib/treeOverlays'
 import { type FamilySide, familySides } from '../lib/treeSides'
 import Portrait from './Portrait.vue'
 import ProofMark from './ProofMark.vue'
+import TreeGenerationLabels from './TreeGenerationLabels.vue'
+import TreeMinimap from './TreeMinimap.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -38,6 +48,8 @@ const props = withDefaults(
     coverRight?: number
     coverBottom?: number
     coverTop?: number
+    /** The corner the legend takes at the bottom left, from the canvas's edges. */
+    coverBottomLeft?: { w: number; h: number }
     /** Descendants above, ancestors below (the user's tree setting). */
     newerOnTop?: boolean
     /** A stripe on each card in its family side's colour (the user's tree setting). */
@@ -45,6 +57,11 @@ const props = withDefaults(
     /** The tree page's cards (the user's tree settings): lines, photo size, style. Null keeps
      * the plain card; the mini diagram always does. */
     cards?: CardLook | null
+    /** Canvas only: the minimap and the generation labels (the user's tree settings). */
+    minimap?: boolean
+    generationLabels?: boolean
+    /** The member's Home person: their own row is labelled "You". */
+    homeId?: string | null
   }>(),
   {
     mode: 'canvas',
@@ -53,9 +70,13 @@ const props = withDefaults(
     coverRight: 0,
     coverBottom: 0,
     coverTop: 0,
+    coverBottomLeft: () => ({ w: 0, h: 0 }),
     newerOnTop: false,
     sides: false,
     cards: null,
+    minimap: false,
+    generationLabels: false,
+    homeId: null,
   },
 )
 
@@ -151,11 +172,13 @@ const MAX_ZOOM = 2
 
 const clampZoom = (k: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k))
 
+/** The part of the canvas that fitting and centring use: clear of the toolbar, the panel,
+ * the bottom card, the generation labels' strip and the desktop minimap. */
 function area() {
-  const left = 0
+  const left = labelStrip.value
   const top = props.coverTop
   const right = Math.max(left + 80, size.value.w - props.coverRight)
-  const bottom = Math.max(top + 80, size.value.h - props.coverBottom)
+  const bottom = Math.max(top + 80, size.value.h - Math.max(props.coverBottom, minimapStrip.value))
   return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
 
@@ -329,9 +352,11 @@ function onPointerMove(event: PointerEvent) {
     if (!gesture.moved && Math.hypot(dx, dy) < 5) return
     if (!gesture.moved) host.value?.setPointerCapture(event.pointerId)
     gesture.moved = true
+    wake()
     setView({ k: start.k, x: start.x + dx, y: start.y + dy })
   } else if (now.length >= 2 && points.length >= 2) {
     gesture.moved = true
+    wake()
     const [a0, b0] = points as [{ x: number; y: number }, { x: number; y: number }]
     const [a1, b1] = now as [{ x: number; y: number }, { x: number; y: number }]
     const d0 = Math.hypot(b0.x - a0.x, b0.y - a0.y) || 1
@@ -350,7 +375,10 @@ function onPointerUp(event: PointerEvent) {
   pointers.delete(event.pointerId)
   if (gesture?.moved) suppressClick = true
   if (pointers.size) startGesture()
-  else gesture = null
+  else {
+    if (gesture?.moved) sleepSoon()
+    gesture = null
+  }
 }
 
 function onClickCapture(event: MouseEvent) {
@@ -368,6 +396,87 @@ function onWheel(event: WheelEvent) {
   const delta = event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY
   zoomAt(Math.exp(-delta * 0.0015), point.x, point.y)
 }
+
+// -- overlays: generation labels (#42) and the minimap (#41) ---------------------
+
+const canvasMode = computed(() => props.mode === 'canvas')
+/** The labels' strip at the left edge: fitting and centring leave it free. */
+const labelStrip = computed(() =>
+  canvasMode.value && props.generationLabels ? (props.compact ? 26 : 112) : 0,
+)
+/** The labels' lowest point: over the bottom card, and over the legend in the same corner. */
+const labelsBottom = computed(
+  () => size.value.h - Math.max(props.coverBottom, props.coverBottomLeft.h + 4),
+)
+const rows = computed(() => generationRows(layout.value, (id) => people.value.get(id)?.generation))
+const labels = computed(() => {
+  if (!labelStrip.value || !size.value.w) return []
+  const focus = person(props.tree.focus_id)
+  const named = {
+    given: focus ? givenName(focus) : '',
+    isHome: !!props.homeId && props.homeId === props.tree.focus_id,
+  }
+  return placeLabels(rows.value, view.value, {
+    top: props.coverTop,
+    bottom: labelsBottom.value,
+    extent: props.compact ? 40 : 32,
+    minGap: props.compact ? 56 : 40,
+    label: (generation) => generationLabel(generation, named),
+  })
+})
+
+const minimapMap = computed(() =>
+  minimapScale(layout.value.bounds, props.compact ? 128 : 200, props.compact ? 80 : 120),
+)
+const MINIMAP_EDGE = 12
+/** The desktop minimap's bottom edge: in the corner, or above the legend where the canvas is
+ * too narrow for both side by side. */
+const minimapBottom = computed(() => {
+  const right = Math.max(MINIMAP_EDGE, props.coverRight)
+  const left = size.value.w - right - (minimapMap.value.w + 14)
+  const legend = props.coverBottomLeft
+  return legend.w && left < legend.w + MINIMAP_EDGE ? legend.h + 8 : MINIMAP_EDGE
+})
+/** The desktop minimap's band along the bottom: fitting leaves it free, so the cards under
+ * the minimap are never ones a fit put there. */
+const minimapStrip = computed(() =>
+  canvasMode.value && props.minimap && !props.compact
+    ? minimapBottom.value + Math.ceil(minimapMap.value.h) + 14 + 8
+    : 0,
+)
+/** What the minimap's frame stands for: the canvas left of the docked panel. */
+const visible = computed<Rect>(() => ({
+  left: 0,
+  top: 0,
+  right: Math.max(1, size.value.w - props.coverRight),
+  bottom: Math.max(1, size.value.h),
+}))
+/** Only when the tree does not fit the canvas at this zoom. */
+const showMinimap = computed(() => {
+  if (!canvasMode.value || !props.minimap || !size.value.w || !layout.value.nodes.length)
+    return false
+  return treeOverflows(layout.value.bounds, view.value.k, area())
+})
+const minimapStyle = computed(() =>
+  props.compact
+    ? { right: '10px', bottom: `${Math.max(8, props.coverBottom - 16)}px` }
+    : {
+        right: `${Math.max(MINIMAP_EDGE, props.coverRight)}px`,
+        bottom: `${minimapBottom.value}px`,
+      },
+)
+/** Phone: the minimap shows while a pan or pinch goes on and about a second after. */
+const awake = ref(false)
+let sleepTimer: ReturnType<typeof setTimeout> | undefined
+function wake() {
+  clearTimeout(sleepTimer)
+  awake.value = true
+}
+function sleepSoon() {
+  clearTimeout(sleepTimer)
+  sleepTimer = setTimeout(() => (awake.value = false), 1000)
+}
+onBeforeUnmount(() => clearTimeout(sleepTimer))
 
 // -- mini: scale the whole diagram to the card --------------------------------
 
@@ -694,6 +803,26 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
         {{ badge.hidden }}
       </button>
     </div>
+
+    <TreeGenerationLabels
+      v-if="labels.length"
+      :labels="labels"
+      :compact="compact"
+      :top="coverTop"
+      :bottom="labelsBottom"
+    />
+    <TreeMinimap
+      v-if="showMinimap"
+      :style="minimapStyle"
+      :layout="layout"
+      :map="minimapMap"
+      :focus-id="tree.focus_id"
+      :view="view"
+      :visible="visible"
+      :compact="compact"
+      :awake="awake"
+      @pan="setView"
+    />
   </div>
 </template>
 

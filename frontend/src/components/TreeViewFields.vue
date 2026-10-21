@@ -13,8 +13,8 @@ import type { TreeMode, TreeSettings } from '../api/contracts'
 import type { AvatarSize, CardField, CardStyle } from '../lib/treeCards'
 import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
 
-/** The tree's view settings: which relatives, how many generations, which way up and the
- * family-side colours. A change applies at once and is saved as the member's default in this
+/** The tree's view settings: which relatives, how many generations, which way up, the
+ * family-side colours, the minimap and the generation labels. A change applies at once and is saved as the member's default in this
  * archive. */
 const settings = useTreeSettingsStore()
 const message = useMessage()
@@ -39,6 +39,14 @@ const newerOnTop = computed({
 const familySides = computed({
   get: () => settings.familySides,
   set: (value: boolean) => void save({ family_sides: value }),
+})
+const minimap = computed({
+  get: () => settings.minimap,
+  set: (value: boolean) => void save({ minimap: value }),
+})
+const generationLabels = computed({
+  get: () => settings.generationLabels,
+  set: (value: boolean) => void save({ generation_labels: value }),
 })
 
 /** "All" (no limit) first, then 0 to 8 generations. */
@@ -161,6 +169,16 @@ const limits = computed(() => {
       v-model="familySides"
       label="Colour by family side"
       description="A stripe on each card: father’s side, mother’s side, and the partner’s."
+    />
+    <ToggleField
+      v-model="minimap"
+      label="Minimap"
+      description="The whole tree in a corner when it doesn’t fit the screen. Phones show it while you pan."
+    />
+    <ToggleField
+      v-model="generationLabels"
+      label="Generation labels"
+      description="Parents, Grandparents, Children… at the left edge, counted from the focus."
     />
   </FormStack>
 </template>

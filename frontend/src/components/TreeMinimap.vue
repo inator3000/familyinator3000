@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import { computed } from 'vue'
+import type { TreeLayout } from '../lib/treeLayout'
+import {
+  blocksPath,
+  type MinimapScale,
+  type Rect,
+  type View,
+  viewCentredOn,
+  viewFrame,
+} from '../lib/treeOverlays'
+
+/**
+ * The whole drawn tree as small blocks, the focus in the brand colour, and the visible part
+ * of the canvas as a frame (#41). On the desktop a click jumps there and the frame drags; on
+ * a phone it only shows while a pan or pinch is going on and takes no input.
+ */
+const props = defineProps<{
+  layout: TreeLayout
+  map: MinimapScale
+  focusId: string | null
+  view: View
+  /** The part of the canvas the frame stands for, in screen pixels. */
+  visible: Rect
+  /** Phone: no input, shown only while `awake`. */
+  compact: boolean
+  awake: boolean
+}>()
+
+const emit = defineEmits<{ pan: [view: View, animate: boolean] }>()
+
+// The blocks depend on the layout alone: during a pan only the frame below changes.
+const blocks = computed(() =>
+  blocksPath(
+    props.layout.nodes.filter((node) => node.kind === 'person' && node.personId !== props.focusId),
+    props.map,
+  ),
+)
+const focusBlock = computed(() => {
+  const node = props.focusId ? props.layout.personNode.get(props.focusId) : undefined
+  return node ? blocksPath([node], props.map) : ''
+})
+const frame = computed(() => viewFrame(props.view, props.visible, props.map))
+
+const svg = (event: PointerEvent) => {
+  const rect = (event.currentTarget as SVGElement).getBoundingClientRect()
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top }
+}
+
+/** Where the pointer holds the frame, from its top-left corner, while dragging. */
+let grip: { id: number; dx: number; dy: number } | null = null
+
+function onPointerDown(event: PointerEvent) {
+  // The canvas under the map must not start a pan of its own.
+  event.stopPropagation()
+  if (props.compact || event.button > 0) return
+  const point = svg(event)
+  const f = frame.value
+  const inside = point.x >= f.x && point.x <= f.x + f.w && point.y >= f.y && point.y <= f.y + f.h
+  if (inside) grip = { id: event.pointerId, dx: point.x - f.x, dy: point.y - f.y }
+  else {
+    // A click elsewhere jumps there; holding on drags the frame from its centre.
+    emit('pan', viewCentredOn(point.x, point.y, props.view, props.visible, props.map), true)
+    grip = { id: event.pointerId, dx: f.w / 2, dy: f.h / 2 }
+  }
+  ;(event.currentTarget as Element).setPointerCapture?.(event.pointerId)
+}
+
+function onPointerMove(event: PointerEvent) {
+  if (!grip || event.pointerId !== grip.id) return
+  const point = svg(event)
+  const f = frame.value
+  const cx = point.x - grip.dx + f.w / 2
+  const cy = point.y - grip.dy + f.h / 2
+  emit('pan', viewCentredOn(cx, cy, props.view, props.visible, props.map), false)
+}
+
+function onPointerUp(event: PointerEvent) {
+  if (grip?.id === event.pointerId) grip = null
+}
+</script>
+
+<template>
+  <div
+    class="fam-minimap inator-glass"
+    :class="{ 'fam-minimap--compact': compact, 'fam-minimap--awake': !compact || awake }"
+    :role="compact ? undefined : 'group'"
+    :aria-label="compact ? undefined : 'Minimap: click or drag the frame to move around the tree'"
+    :aria-hidden="compact ? 'true' : undefined"
+    @pointerdown.stop
+    @click.stop
+    @dblclick.stop
+    @wheel.stop.prevent
+  >
+    <svg
+      class="fam-minimap__map"
+      :width="map.w"
+      :height="map.h"
+      :viewBox="`0 0 ${map.w} ${map.h}`"
+      @pointerdown="onPointerDown"
+      @pointermove="onPointerMove"
+      @pointerup="onPointerUp"
+      @pointercancel="onPointerUp"
+    >
+      <path class="fam-minimap__blocks" :d="blocks" />
+      <path class="fam-minimap__focus" :d="focusBlock" />
+      <rect
+        class="fam-minimap__frame"
+        :x="frame.x"
+        :y="frame.y"
+        :width="Math.max(2, frame.w)"
+        :height="Math.max(2, frame.h)"
+        rx="2"
+      />
+    </svg>
+  </div>
+</template>
+
+<style scoped>
+.fam-minimap {
+  position: absolute;
+  z-index: 1;
+  padding: 6px;
+  border-radius: 10px;
+  line-height: 0;
+  cursor: default;
+}
+.fam-minimap__map {
+  display: block;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: none;
+}
+.fam-minimap__blocks {
+  fill: color-mix(in srgb, var(--color-text-strong) 34%, transparent);
+}
+.fam-minimap__focus {
+  fill: var(--color-brand);
+}
+.fam-minimap__frame {
+  fill: color-mix(in srgb, var(--color-brand) 10%, transparent);
+  stroke: var(--color-text-strong);
+  stroke-width: 1.25;
+  vector-effect: non-scaling-stroke;
+  cursor: grab;
+}
+/* Phone: orientation only, while a pan or pinch goes on; it fades out about a second after. */
+.fam-minimap--compact {
+  padding: 4px;
+  border-radius: 8px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.fam-minimap--compact.fam-minimap--awake {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fam-minimap--compact {
+    transition: none;
+  }
+}
+</style>

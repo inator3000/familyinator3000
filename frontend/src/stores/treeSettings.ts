@@ -136,6 +136,10 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
     mode: computed(() => shown.value.mode),
     newerOnTop: computed(() => shown.value.newer_on_top),
     familySides: computed(() => shown.value.family_sides),
+    /** The tree page's minimap (#41). */
+    minimap: computed(() => shown.value.minimap),
+    /** Generation labels at the tree's left edge (#42). */
+    generationLabels: computed(() => shown.value.generation_labels),
     /** Generations of ancestors the tree shows; null is all of them. */
     ancestors: computed(() => shown.value.ancestors),
     /** Generations of descendants the tree shows; null is all of them. */

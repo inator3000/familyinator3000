@@ -268,6 +268,20 @@ watch(toolbar, (element) => {
   toolbarObserver.observe(element)
 })
 onBeforeUnmount(() => toolbarObserver?.disconnect())
+// The desktop legend's corner, which the minimap keeps clear of.
+const legend = ref<HTMLElement | null>(null)
+const legendBox = ref({ w: 0, h: 0 })
+let legendObserver: ResizeObserver | null = null
+watch(legend, (element) => {
+  legendObserver?.disconnect()
+  if (!element) return
+  legendObserver = new ResizeObserver(() => {
+    const rect = element.getBoundingClientRect()
+    legendBox.value = { w: 12 + rect.width, h: 12 + rect.height }
+  })
+  legendObserver.observe(element)
+})
+onBeforeUnmount(() => legendObserver?.disconnect())
 const toolbarBottom = computed(() => (isMobile.value ? 10 : 12) + toolbarHeight.value)
 const coverTop = computed(
   () => toolbarBottom.value + (isMobile.value ? 10 : 12) + (capped.value ? 48 : 0),
@@ -326,9 +340,13 @@ const focusLabel = computed(() =>
         :cover-right="coverRight"
         :cover-bottom="coverBottom"
         :cover-top="coverTop"
+        :cover-bottom-left="isMobile ? undefined : legendBox"
         :newer-on-top="settings.newerOnTop"
         :sides="settings.familySides"
         :cards="cards"
+        :minimap="settings.minimap"
+        :generation-labels="settings.generationLabels"
+        :home-id="tree.home_id"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"
@@ -416,7 +434,7 @@ const focusLabel = computed(() =>
         @select="selectRelative"
         @edit-family="editFamily"
       />
-      <div v-if="!isMobile" class="tree-legend inator-glass">
+      <div v-if="!isMobile" ref="legend" class="tree-legend inator-glass">
         <ProofLegend compact lines :sides="sideEntries" />
       </div>
       <div

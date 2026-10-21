@@ -27,6 +27,8 @@ type Settings = {
   family_sides: boolean
   ancestors: number | null
   descendants: number | null
+  minimap?: boolean
+  generation_labels?: boolean
 }
 let stored: Settings
 let saveFails: boolean
@@ -438,5 +440,58 @@ describe('the tree view settings', () => {
     } finally {
       happy.setViewport({ width: 1024, height: 768 })
     }
+  })
+
+  describe('the minimap and the generation labels', () => {
+    // happy-dom lays nothing out: the canvas gets a desktop size.
+    beforeEach(() => {
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(1000)
+      vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(700)
+      stored = { ...stored, minimap: true, generation_labels: true }
+    })
+    const labels = () =>
+      [...document.body.querySelectorAll('[aria-label="Generations"] [role="listitem"]')].map(
+        (item) => item.textContent,
+      )
+    const minimap = () => document.body.querySelector('.fam-minimap')
+    async function zoomIn() {
+      const button = document.body.querySelector<HTMLElement>('button[aria-label="Zoom in"]')!
+      for (let i = 0; i < 10 && !minimap(); i++) {
+        button.click()
+        await flushPromises()
+      }
+    }
+
+    it('turns each overlay off from the View and keeps that as the default', async () => {
+      await open()
+      // Newer generations on top: Mykola's grandchildren head the strip.
+      expect(labels()[0]).toBe('Grandchildren')
+      expect(labels()).toContain('Mykola')
+      await zoomIn()
+      expect(minimap()).not.toBeNull()
+
+      await openView()
+      switchOf('Generation labels').click()
+      await flushPromises()
+      expect(patches()).toEqual([{ generation_labels: false }])
+      expect(labels()).toEqual([])
+      expect(minimap()).not.toBeNull()
+
+      switchOf('Minimap').click()
+      await flushPromises()
+      expect(patches()).toEqual([{ generation_labels: false }, { minimap: false }])
+      expect(stored).toMatchObject({ minimap: false, generation_labels: false })
+      expect(minimap()).toBeNull()
+      // Only the drawing changes: no new request for the tree.
+      expect(treeModes()).toEqual(['direct'])
+    })
+
+    it('opens without them when they were turned off', async () => {
+      stored = { ...stored, minimap: false, generation_labels: false }
+      await open()
+      await zoomIn()
+      expect(labels()).toEqual([])
+      expect(minimap()).toBeNull()
+    })
   })
 })
