@@ -160,17 +160,70 @@ async def test_path_runs_an_in_law_through_the_marriage(api_database):
     assert back["people"] == list(reversed(path["people"]))
 
 
+async def test_path_names_the_other_grandparent_where_full_sisters_lines_meet(api_database):
+    alice = await member(api_database, "alice")
+    people: dict[str, str] = {}
+    for key, given, surname, sex in (
+        ("zakhar", "Zakhar", "Hrytsenko", "male"),
+        ("solomiia", "Solomiia", "Hrytsenko", "female"),
+        ("oryna", "Oryna", "Hrytsenko", "female"),
+        ("myroslava", "Myroslava", "Hrytsenko", "female"),
+        ("khrystyna", "Khrystyna", "Hrytsenko", "female"),
+        ("raisa", "Raisa", "Hrytsenko", "female"),
+        ("marko", "Marko", "Savchuk", "male"),
+        ("alina", "Alina", "Levchenko", "female"),
+        ("bozhena", "Bozhena", "Kozak", "female"),
+    ):
+        people[key] = (await alice.person(name(given, surname), sex=sex))["id"]
+
+    async def union(partner1: str | None, partner2: str | None, children: tuple) -> None:
+        await alice.ok(
+            "POST",
+            "/api/families",
+            {
+                "partner1_id": people[partner1] if partner1 else None,
+                "partner2_id": people[partner2] if partner2 else None,
+                "children": [{"person_id": people[child]} for child in children],
+            },
+        )
+
+    await union("zakhar", "solomiia", ("myroslava", "khrystyna"))
+    await union("zakhar", "oryna", ("raisa",))
+    await union(None, "myroslava", ("marko",))
+    await union(None, "khrystyna", ("alina",))
+    await union(None, "raisa", ("bozhena",))
+
+    full = await alice.ok(
+        "GET", "/api/tree/path", **{"from": people["marko"], "to": people["alina"]}
+    )
+    assert full["kinship"] == {"name": "first cousin", "coefficient": "1/8", "blood": True}
+    assert len(full["turn_partners"]) == 1
+    assert {full["people"][2], *full["turn_partners"]} == {people["zakhar"], people["solomiia"]}
+
+    half = await alice.ok(
+        "GET", "/api/tree/path", **{"from": people["marko"], "to": people["bozhena"]}
+    )
+    assert half["kinship"]["coefficient"] == "1/16"
+    assert half["people"][2] == people["zakhar"]
+    assert half["turn_partners"] == []
+
+
 async def test_path_without_a_connection_and_to_oneself(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko_with_stranger(alice)
     apart = await alice.ok(
         "GET", "/api/tree/path", **{"from": family["petro_m"], "to": family["zinaida"]}
     )
-    assert apart == {"kinship": None, "people": [], "links": []}
+    assert apart == {"kinship": None, "people": [], "links": [], "turn_partners": []}
     same = await alice.ok(
         "GET", "/api/tree/path", **{"from": family["petro_m"], "to": family["petro_m"]}
     )
-    assert same == {"kinship": None, "people": [family["petro_m"]], "links": []}
+    assert same == {
+        "kinship": None,
+        "people": [family["petro_m"]],
+        "links": [],
+        "turn_partners": [],
+    }
 
 
 async def test_path_refuses_people_outside_the_archive(api_database):

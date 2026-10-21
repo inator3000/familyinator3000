@@ -86,6 +86,9 @@ class KinPath:
     kinship: Kinship | None
     people: list[UUID] = field(default_factory=list)
     links: list[PathLink] = field(default_factory=list)
+    # The other partner at each turn from a parent down to another child: the
+    # parents both children share besides the one the chain runs through.
+    turn_partners: list[UUID] = field(default_factory=list)
 
 
 # -- words -----------------------------------------------------------------------
@@ -689,7 +692,28 @@ class KinshipEngine:
             for previous, (person, family_id, kind) in pairwise(chain)
             if family_id is not None and kind is not None
         ]
-        return KinPath(Kinship(candidate.name, self.coefficient(start, end)), people, links)
+        return KinPath(
+            Kinship(candidate.name, self.coefficient(start, end)),
+            people,
+            links,
+            self._turn_partners(people, links),
+        )
+
+    def _turn_partners(self, people: list[UUID], links: list[PathLink]) -> list[UUID]:
+        """At each ``x → p → y`` turn (a parent, then another child of it), the line
+        parents ``x`` and ``y`` share besides ``p``: full siblings below a couple give
+        the other partner, half siblings nothing."""
+
+        on_chain = set(people)
+        found: list[UUID] = []
+        for up, down in pairwise(links):
+            if up.kind != "parent" or down.kind != "child":
+                continue
+            other_side = {parent for parent, _, _ in self.line_parents(down.to_id)}
+            for parent, _, _ in self.line_parents(up.from_id):
+                if parent in other_side and parent not in on_chain and parent not in found:
+                    found.append(parent)
+        return found
 
 
 def _sibling_in_law(half: bool, sex: str | None) -> str:

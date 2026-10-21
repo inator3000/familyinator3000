@@ -247,6 +247,7 @@ async def path(
                 }
                 for link in found.links
             ],
+            "turn_partners": found.turn_partners,
         }
     )
 

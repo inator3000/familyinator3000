@@ -9003,12 +9003,22 @@
             },
             "title": "People",
             "type": "array"
+          },
+          "turn_partners": {
+            "description": "Where the chain turns from a parent down to another child (a `parent` link followed by a `child` link), the other parents those two children share by their line links (birth, unknown, adopted, foster; never step): the second partner of a couple above full siblings, nobody above half siblings. In chain order, no duplicates, never a person already in `people`",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Turn Partners",
+            "type": "array"
           }
         },
         "required": [
           "kinship",
           "people",
-          "links"
+          "links",
+          "turn_partners"
         ],
         "title": "TreePathOut",
         "type": "object"

@@ -472,6 +472,116 @@ def test_a_relative_by_marriage_gets_the_shortest_chain():
     assert [link.kind for link in found.links] == ["partner", "parent", "child", "partner"]
 
 
+def couple_family() -> Family:
+    """Zakhar and Solomiia's daughters Myroslava and Khrystyna are full sisters; Raisa is
+    Zakhar's daughter by Oryna; Orest is the couple's adopted son; Ostap is Zakhar's son,
+    Solomiia's stepson."""
+
+    f = Family()
+    f.people(
+        zakhar="male", solomiia="female", oryna="female",
+        myroslava="female", khrystyna="female", raisa="female", orest="male", ostap="male",
+        nazar="male", matvii="male",
+        marko="male", solomiia_v="female", alina="female", lesia="female", bozhena="female",
+    )  # fmt: skip
+    f.union(
+        "zakhar",
+        "zakhar",
+        "solomiia",
+        (
+            "myroslava",
+            "khrystyna",
+            ("orest", "adopted", "adopted"),
+            ("ostap", "birth", "step"),
+        ),
+    )
+    f.union("zakhar2", "zakhar", "oryna", ("raisa",))
+    f.union("myroslava", "nazar", "myroslava", ("marko",))
+    f.union("khrystyna", "matvii", "khrystyna", ("solomiia_v",))
+    f.union("solomiia_v", None, "solomiia_v", ("alina",))
+    f.union("raisa", None, "raisa", ("lesia",))
+    f.union("lesia", None, "lesia", ("bozhena",))
+    return f
+
+
+COUPLE = couple_family()
+
+
+def turn_partners(f: Family, start: str, end: str) -> list[str]:
+    keys = {value: key for key, value in f.ids.items()}
+    return [keys[pid] for pid in f.engine().path(f[start], f[end]).turn_partners]
+
+
+def test_a_path_that_turns_at_a_couple_above_full_sisters_names_the_other_partner():
+    f = COUPLE
+    found = f.engine().path(f["marko"], f["alina"])
+    assert found.kinship is not None
+    assert found.kinship.name == "first cousin once removed"
+    assert found.kinship.coefficient == Fraction(1, 16)
+    people = chain(f, "marko", "alina")
+    assert people[0:2] == ["marko", "myroslava"] and people[3:] == [
+        "khrystyna", "solomiia_v", "alina",
+    ]  # fmt: skip
+    # The chain climbs through one grandparent; the other one is the turn partner.
+    assert {people[2], *turn_partners(f, "marko", "alina")} == {"zakhar", "solomiia"}
+    assert len(turn_partners(f, "marko", "alina")) == 1
+
+
+def test_a_path_that_turns_above_half_sisters_has_no_turn_partner():
+    f = COUPLE
+    found = f.engine().path(f["marko"], f["bozhena"])
+    assert found.kinship is not None
+    assert found.kinship.coefficient == Fraction(1, 32)
+    assert chain(f, "marko", "bozhena") == [
+        "marko", "myroslava", "zakhar", "raisa", "lesia", "bozhena",
+    ]  # fmt: skip
+    assert turn_partners(f, "marko", "bozhena") == []
+
+
+def test_full_siblings_name_the_other_parent_and_half_siblings_nobody():
+    f = COUPLE
+    people = chain(f, "myroslava", "khrystyna")
+    assert {people[1], *turn_partners(f, "myroslava", "khrystyna")} == {"zakhar", "solomiia"}
+    assert len(turn_partners(f, "myroslava", "khrystyna")) == 1
+    assert turn_partners(f, "myroslava", "raisa") == []
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [("marko", "zakhar"), ("zakhar", "marko"), ("zakhar", "solomiia"), ("marko", "myroslava")],
+)
+def test_a_straight_line_or_a_partner_hop_has_no_turn_partner(start, end):
+    assert turn_partners(COUPLE, start, end) == []
+
+
+def test_an_in_law_and_a_relative_by_marriage_turn_at_the_couple_too():
+    f = COUPLE
+    found = f.engine().path(f["nazar"], f["khrystyna"])
+    assert found.kinship is not None and found.kinship.name == "sister-in-law"
+    people = chain(f, "nazar", "khrystyna")
+    assert {people[2], *turn_partners(f, "nazar", "khrystyna")} == {"zakhar", "solomiia"}
+    by_marriage = f.engine().path(f["nazar"], f["matvii"])
+    assert by_marriage.kinship is not None
+    assert by_marriage.kinship.name == "relative by marriage"
+    people = chain(f, "nazar", "matvii")
+    assert {people[2], *turn_partners(f, "nazar", "matvii")} == {"zakhar", "solomiia"}
+    assert len(turn_partners(f, "nazar", "matvii")) == 1
+
+
+def test_an_adopted_child_shares_the_legal_line_but_a_stepchild_does_not():
+    f = COUPLE
+    people = chain(f, "myroslava", "orest")
+    assert {people[1], *turn_partners(f, "myroslava", "orest")} == {"zakhar", "solomiia"}
+    assert chain(f, "myroslava", "ostap") == ["myroslava", "zakhar", "ostap"]
+    assert turn_partners(f, "myroslava", "ostap") == []
+
+
+def test_a_second_cousins_turn_partner_is_the_other_great_grandparent():
+    # Olha's chain to her second cousin turns at Mykola, Hanna's husband.
+    assert turn_partners(OLHA, "olha", "pavlo") == ["hanna"]
+    assert turn_partners(OLHA, "olha", "yaroslav") == []
+
+
 def test_no_chain_without_a_connection_and_one_person_for_oneself():
     f = Family()
     f.people(anton="male", zinaida="female")

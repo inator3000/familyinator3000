@@ -226,6 +226,13 @@ class TreePathOut(StrictResponseModel):
         " connected, just `from` when they are the same person"
     )
     links: list[TreePathLinkOut] = Field(description="One per consecutive pair of `people`")
+    turn_partners: list[UUID] = Field(
+        description="Where the chain turns from a parent down to another child (a `parent`"
+        " link followed by a `child` link), the other parents those two children share by"
+        " their line links (birth, unknown, adopted, foster; never step): the second partner"
+        " of a couple above full siblings, nobody above half siblings. In chain order, no"
+        " duplicates, never a person already in `people`"
+    )
 
 
 class TreeSettingsOut(StrictResponseModel):
