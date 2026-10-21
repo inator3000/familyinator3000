@@ -1411,6 +1411,179 @@
         "title": "EventOut",
         "type": "object"
       },
+      "EventPageFamilyOut": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "partners": {
+            "description": "Its partners, partner 1 first",
+            "items": {
+              "$ref": "#/components/schemas/PersonSummaryOut"
+            },
+            "title": "Partners",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "partners"
+        ],
+        "title": "EventPageFamilyOut",
+        "type": "object"
+      },
+      "EventPageOut": {
+        "additionalProperties": false,
+        "description": "An event as its own page shows it: a family's participant names the family, so the\npage also gets the partners it links to.",
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationOut"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "custom_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Type"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "families": {
+            "description": "Each family taking part, in the participants' order",
+            "items": {
+              "$ref": "#/components/schemas/EventPageFamilyOut"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "description": "Birth, Military service, or the custom type",
+            "title": "Label",
+            "type": "string"
+          },
+          "media": {
+            "description": "Its photos and scans, in their order",
+            "items": {
+              "$ref": "#/components/schemas/MediaRefOut"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipantOut"
+            },
+            "title": "Participants",
+            "type": "array"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceAtOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as of the event's date and today"
+          },
+          "place_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as the record wrote it: Сорочинцы Миргородскаго уезда",
+            "title": "Place Text"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/ProofState",
+            "description": "conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed."
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "custom_type",
+          "label",
+          "date",
+          "place",
+          "place_text",
+          "description",
+          "note",
+          "participants",
+          "citations",
+          "proof",
+          "media",
+          "created_at",
+          "updated_at",
+          "families"
+        ],
+        "title": "EventPageOut",
+        "type": "object"
+      },
       "EventPatch": {
         "additionalProperties": false,
         "description": "Only the fields sent change; ``participants`` is the whole list.",
@@ -15029,7 +15202,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EventOut"
+                  "$ref": "#/components/schemas/EventPageOut"
                 }
               }
             },

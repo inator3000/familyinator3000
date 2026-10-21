@@ -451,3 +451,22 @@ async def family_page(db: AsyncSession, workspace_id: UUID, family_id: UUID) -> 
 async def event_page(db: AsyncSession, workspace_id: UUID, event_id: UUID) -> dict:
     view = await load_view(db, workspace_id, event_ids={event_id})
     return view.event(event_id)
+
+
+async def event_with_families(db: AsyncSession, workspace_id: UUID, event_id: UUID) -> dict:
+    """The event's own page: the event, and each family taking part with its partners."""
+    view = await load_view(db, workspace_id, event_ids={event_id})
+    family_ids = [
+        participant.family_id
+        for participant in sorted(view.participants.get(event_id, []), key=lambda p: p.position)
+        if participant.family_id is not None
+    ]
+    families = [
+        {
+            "id": family_id,
+            "partners": [view.summary(pid) for pid in view.graph.families[family_id].partners],
+        }
+        for family_id in family_ids
+        if family_id in view.graph.families
+    ]
+    return {**view.event(event_id), "families": families}

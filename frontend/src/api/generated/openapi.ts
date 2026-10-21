@@ -1699,6 +1699,77 @@ export interface components {
              */
             updated_at: string;
         };
+        /** EventPageFamilyOut */
+        EventPageFamilyOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Partners
+             * @description Its partners, partner 1 first
+             */
+            partners: components["schemas"]["PersonSummaryOut"][];
+        };
+        /**
+         * EventPageOut
+         * @description An event as its own page shows it: a family's participant names the family, so the
+         *     page also gets the partners it links to.
+         */
+        EventPageOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Custom Type */
+            custom_type: string | null;
+            date: components["schemas"]["DateOut"] | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Families
+             * @description Each family taking part, in the participants' order
+             */
+            families: components["schemas"]["EventPageFamilyOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Label
+             * @description Birth, Military service, or the custom type
+             */
+            label: string;
+            /**
+             * Media
+             * @description Its photos and scans, in their order
+             */
+            media: components["schemas"]["MediaRefOut"][];
+            /** Note */
+            note: string | null;
+            /** Participants */
+            participants: components["schemas"]["ParticipantOut"][];
+            /** @description The place as of the event's date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
+            place_text: string | null;
+            /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
+            proof: components["schemas"]["ProofState"];
+            type: components["schemas"]["EventType"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * EventPatch
          * @description Only the fields sent change; ``participants`` is the whole list.
@@ -6575,7 +6646,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EventOut"];
+                    "application/json": components["schemas"]["EventPageOut"];
                 };
             };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */

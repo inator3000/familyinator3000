@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.events import commands, queries
+from app.contracts.event_pages import EventPageOut
 from app.contracts.events import EventCreate, EventDeletedOut, EventOut, EventPatch, PreferredIn
 from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
@@ -50,7 +51,7 @@ async def create_event(
 
 
 @router.get(
-    "/events/{event_id}", response_model=EventOut, responses=_errors(errors.EVENT_NOT_FOUND)
+    "/events/{event_id}", response_model=EventPageOut, responses=_errors(errors.EVENT_NOT_FOUND)
 )
 async def get_event(
     event_id: UUID,
