@@ -41,18 +41,36 @@ export function givenName(person: Pick<PersonLike, 'given' | 'display_name'>): s
   return person.given || person.display_name || 'Unnamed'
 }
 
-/** "unknown" when no birth surname was recorded. */
-export function birthSurname(person: Pick<PersonLike, 'birth_surname'>): string {
-  return person.birth_surname || 'unknown'
+type NameParts = Pick<PersonLike, 'surname' | 'birth_surname'>
+
+function knownBirthSurname(person: Pick<PersonLike, 'birth_surname'>): string {
+  return person.birth_surname && person.birth_surname !== 'unknown' ? person.birth_surname : ''
 }
 
-/** Given name with the birth surname: the short form rows and chips use. */
+/** The surname of the display name (the first-listed one, so a married name
+ *  listed first wins), else the birth surname; '' when neither is recorded. */
+function displaySurname(person: NameParts): string {
+  return person.surname || knownBirthSurname(person)
+}
+
+/** The surname line of a tree node: "unknown" when none was recorded. */
+export function nodeSurname(person: NameParts): string {
+  return displaySurname(person) || 'unknown'
+}
+
+/** "née Bondar" ("born Bondar" for anyone not recorded as a woman) when the
+ *  birth surname differs from the one the person is shown by; else ''. */
+export function bornAs(person: NameParts & Pick<PersonLike, 'sex'>): string {
+  const birth = knownBirthSurname(person)
+  if (!birth || birth === displaySurname(person)) return ''
+  return `${person.sex === 'female' ? 'née' : 'born'} ${birth}`
+}
+
+/** Given name with the display name's surname: the short form rows and chips use. */
 export function shortName(
-  person: Pick<PersonLike, 'given' | 'birth_surname' | 'display_name'>,
+  person: Pick<PersonLike, 'given' | 'surname' | 'birth_surname' | 'display_name'>,
 ): string {
-  const surname =
-    person.birth_surname && person.birth_surname !== 'unknown' ? person.birth_surname : ''
-  return [person.given, surname].filter(Boolean).join(' ') || person.display_name
+  return [person.given, displaySurname(person)].filter(Boolean).join(' ') || person.display_name
 }
 
 /** The lifespan as nodes show it: "abt." shortened to "c." so it fits beside the glyphs. */

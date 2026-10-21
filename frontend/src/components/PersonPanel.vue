@@ -20,6 +20,7 @@ import {
 } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import {
+  bornAs,
   conflictHint,
   conflictTexts,
   familyChoices,
@@ -95,6 +96,7 @@ const otherScript = computed(() =>
       />
       <div class="fam-panel__title">
         <h2 class="fam-panel__name">{{ person.display_name }}</h2>
+        <div v-if="bornAs(person)" class="fam-panel__other">{{ bornAs(person) }}</div>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
           name.display
         }}</div>

@@ -5,6 +5,7 @@ import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonSummary } from '../api/contracts'
+import { bornAs } from '../lib/people'
 import { placeShort } from '../lib/places'
 import { PROOF_LABELS } from '../lib/sources'
 import Portrait from './Portrait.vue'
@@ -23,10 +24,16 @@ const props = withDefaults(
 )
 const router = useRouter()
 
-const otherScript = computed(
-  () =>
+// A quiet second name: "née Bondar" when the shown surname is not the birth one,
+// then the birth name in another script.
+const otherNames = computed(() =>
+  [
+    bornAs(props.person),
     props.person.other_names.find((name) => name.type === 'birth' && name.script !== 'latin')
       ?.display ?? '',
+  ]
+    .filter(Boolean)
+    .join(' · '),
 )
 const line = computed(() => {
   if (props.meta) return props.meta
@@ -49,7 +56,7 @@ const label = computed(() =>
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>
-      <span v-if="otherScript" class="fam-person-row__other">{{ otherScript }}</span>
+      <span v-if="otherNames" class="fam-person-row__other">{{ otherNames }}</span>
     </span>
     <span class="fam-row-sub fam-ellipsis fam-years">{{ line }}</span>
     <template v-if="chips" #trailing>

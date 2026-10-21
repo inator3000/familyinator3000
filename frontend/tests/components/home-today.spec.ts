@@ -134,6 +134,28 @@ describe('today on Home', () => {
     }
   })
 
+  it('names a married woman by her display name, not her birth surname', async () => {
+    const [day] = board.on_this_day
+    const saved = day!.people
+    day!.people = [
+      summary({
+        id: 'p-hanna',
+        display_name: 'Hanna Kovalenko',
+        given: 'Hanna',
+        surname: 'Kovalenko',
+        birth_surname: 'Shevchuk',
+        sex: 'female',
+      }),
+    ]
+    try {
+      await mountHome()
+      expect(document.body.textContent).toContain('Hanna Kovalenko turns 9 today')
+      expect(document.body.textContent).not.toContain('Shevchuk')
+    } finally {
+      day!.people = saved
+    }
+  })
+
   it('asks again when the page is looked at on a later day', async () => {
     await mountHome()
     expect(dashboardCalls()).toHaveLength(1)

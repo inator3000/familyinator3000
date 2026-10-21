@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
-import { birthSurname, givenName, nodeYears } from '../lib/people'
+import { givenName, nodeSurname, nodeYears } from '../lib/people'
 import {
   COMPACT_LAYOUT,
   DESKTOP_LAYOUT,
@@ -541,7 +541,7 @@ defineExpose({ fit, centreOn, reveal, zoomBy, zoomPercent })
           />
           <span class="fam-node__text">
             <span class="fam-node__given">{{ givenName(person(node.personId)!) }}</span>
-            <span class="fam-node__surname">{{ birthSurname(person(node.personId)!) }}</span>
+            <span class="fam-node__surname">{{ nodeSurname(person(node.personId)!) }}</span>
             <span
               class="fam-node__years"
               :class="glyphCount(node) ? `fam-node__years--glyphs-${glyphCount(node)}` : ''"
