@@ -9,7 +9,7 @@ import type {
   Sibling,
   Vital,
 } from '../api/contracts'
-import { placeKeys, placeShort } from './places'
+import { placeFull, placeKeys, placeShort } from './places'
 
 /** What every person-shaped answer shares (summaries, tree people, the person page). */
 export type PersonLike = Pick<
@@ -77,12 +77,13 @@ export function otherNameLabel(name: OtherName, primaryScript = 'latin'): string
   return NAME_TYPE[name.type] ?? name.type
 }
 
+/** "14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd": the place in full, as named then. */
 export function vitalText(vital: Vital | null | undefined): string {
   if (!vital) return ''
-  return [vital.date?.display, placeShort(vital.place, vital.place_text)].filter(Boolean).join(', ')
+  return [vital.date?.display, placeFull(vital.place, vital.place_text)].filter(Boolean).join(', ')
 }
 
-/** "14 May 1921, Velyki Sorochyntsi – 3 Feb 1998, Poltava", "b. 1952", "abt. 1865 – ?". */
+/** "14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd – 3 Feb 1998, Poltava", "b. 1952", "abt. 1865 – ?". */
 export function lifeLine(person: Pick<PersonLike, 'birth' | 'death' | 'living'>): string {
   const born = vitalText(person.birth)
   const died = vitalText(person.death)

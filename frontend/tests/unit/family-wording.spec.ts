@@ -95,6 +95,25 @@ describe('family wording', () => {
     )
   })
 
+  it('reads a linked place with every place it lay in, as named on the day', () => {
+    const born = {
+      event_id: 'e',
+      date: { display: '12 Dec 1997' },
+      place: {
+        id: 'p',
+        type: 'building',
+        name: 'vul. Lenina 31',
+        name_today: 'vul. Tsentralna 31',
+        name_then: 'vul. Lenina 31, Novosilky, Cherniakhiv raion',
+        name_now: 'vul. Tsentralna 31, Novosilky, Zhytomyr raion',
+      },
+      place_text: null,
+    }
+    expect(lifeLine({ birth: born, death: null, living: true } as never)).toBe(
+      'b. 12 Dec 1997, vul. Lenina 31, Novosilky, Cherniakhiv raion',
+    )
+  })
+
   it('puts a 422 date message on the field it names', () => {
     const response = new Response(null, { status: 422 })
     const error = new ApiError(

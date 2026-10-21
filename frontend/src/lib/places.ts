@@ -62,6 +62,11 @@ export function placeShort(place: PlaceAt | null | undefined, placeText?: string
   return place?.name ?? placeText?.trim() ?? ''
 }
 
+/** A record's place with every place it lay in, as named then, or the wording. */
+export function placeFull(place: PlaceAt | null | undefined, placeText?: string | null): string {
+  return place?.name_then ?? placeText?.trim() ?? ''
+}
+
 export function placePath(id: string): string {
   return `/places/${id}`
 }

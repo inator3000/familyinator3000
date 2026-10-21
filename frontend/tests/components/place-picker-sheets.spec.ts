@@ -205,7 +205,7 @@ describe('places on the person page', () => {
   }
   const placesLine = () => wrapper!.element.querySelector('.person-head__places')
 
-  it('lists the person’s places in order, each linked to its page', async () => {
+  it('lists the person’s places in order, in full by today’s names, each linked to its page', async () => {
     const places = [SOROCHYNTSI, LUBNY, POLTAVA_OBLAST].map(({ id, type, name, full_name }) => ({
       id,
       type,
@@ -216,8 +216,8 @@ describe('places on the person page', () => {
 
     const links = [...placesLine()!.querySelectorAll('a')]
     expect(links.map((link) => link.textContent)).toEqual([
-      'Velyki Sorochyntsi',
-      'Lubny',
+      'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
+      'Lubny, Lubny raion, Poltava oblast',
       'Poltava oblast',
     ])
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
@@ -229,6 +229,16 @@ describe('places on the person page', () => {
   it('hides the line when no event has a place', async () => {
     await openPage(personRecord({ places: [] }))
     expect(placesLine()).toBeNull()
+  })
+
+  it('names the birthplace in the header with every place it lay in then', async () => {
+    const birth = { event_id: 'e', date: dateOf(1921, '14 May 1921'), place: sorochyntsiAt() }
+    await openPage(personRecord({ birth: { ...birth, place_text: null } }))
+
+    const life = wrapper!.element.querySelector('.person-head__life')!
+    expect(life.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+      'b. 14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
+    )
   })
 
   it('shows "now: …" under an event’s place only when today’s name differs', async () => {

@@ -357,14 +357,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <span class="person-head__places-label">Places</span>
               <template v-for="(place, index) in p.places" :key="place.id">
                 <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
-                <RouterLink
-                  class="person-head__place"
-                  :to="placePath(place.id)"
-                  :title="place.full_name"
-                  >{{
-                    place.name
-                  }}</RouterLink
-                >
+                <RouterLink class="person-head__place" :to="placePath(place.id)">{{
+                  place.full_name
+                }}</RouterLink>
               </template>
             </p>
             <div class="fam-chip-row person-head__chips">
