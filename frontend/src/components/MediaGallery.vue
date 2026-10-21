@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import type { RouteLocationRaw } from 'vue-router'
 import type { MediaRef } from '../api/contracts'
 import { mediaCaption } from '../lib/media'
 import MediaTile from './MediaTile.vue'
 
 // Photos and scans as mockup A's tiles: the first, whole, over a blurred copy
 // of itself, the next ones as squares in rows of four under it (six on a wide
-// page when all show). With `strip` only that many squares show, the last one
-// counting the rest ("+3").
+// page when all show). With `strip` at most `size` squares show; when there are
+// more photos, the last square is a "+N" tile (N photos not shown) over a dimmed
+// photo, leading to `more`.
 const props = withDefaults(
   defineProps<{
     media: MediaRef[]
-    /** At most this many squares under the cover; all of them without it. */
-    strip?: number | null
+    /** At most `size` squares under the cover, the last one "+N" to `more` when
+     *  they do not all fit; all of them without it. */
+    strip?: { size: number; more: RouteLocationRaw } | null
   }>(),
   { strip: null },
 )
@@ -20,9 +23,11 @@ defineEmits<{ open: [index: number] }>()
 
 const cover = computed(() => props.media[0] ?? null)
 const rest = computed(() => props.media.slice(1))
+const overflows = computed(() => props.strip !== null && rest.value.length > props.strip.size)
 const squares = computed(() =>
-  props.strip === null ? rest.value : rest.value.slice(0, props.strip),
+  overflows.value ? rest.value.slice(0, props.strip!.size - 1) : rest.value,
 )
+const moreTile = computed(() => (overflows.value ? rest.value[squares.value.length]! : null))
 const hidden = computed(() => rest.value.length - squares.value.length)
 
 function label(item: MediaRef, index: number) {
@@ -47,11 +52,14 @@ function label(item: MediaRef, index: number) {
       :class="{ 'fam-gallery__strip--all': strip === null }"
     >
       <div v-for="(item, index) in squares" :key="item.id" class="fam-gallery__cell">
+        <MediaTile :item="item" :label="label(item, index + 1)" @open="$emit('open', index + 1)" />
+      </div>
+      <div v-if="moreTile && strip" class="fam-gallery__cell">
         <MediaTile
-          :item="item"
-          :label="label(item, index + 1)"
-          :more="index === squares.length - 1 ? hidden : 0"
-          @open="$emit('open', index + 1)"
+          :item="moreTile"
+          :more="hidden"
+          :label="`+${hidden} more: all ${media.length} photos`"
+          :to="strip.more"
         />
       </div>
     </div>

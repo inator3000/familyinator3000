@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import { DocumentTextOutline } from '@vicons/ionicons5'
 import { useAuthedImage } from '@inator/ui-kit'
@@ -9,7 +10,8 @@ import PhotoBackdrop from './PhotoBackdrop.vue'
 // One media item as a picture: the whole image over a blurred copy of itself
 // (never cropped, so a scan's edges and a group photo's people stay in), or a
 // document icon for a PDF or text. The frame's shape is the caller's: the
-// image is out of the flow, so it never grows the tile.
+// image is out of the flow, so it never grows the tile. With `to` the tile is a
+// link there instead (the "+3" tile that ends a strip), named by `label` alone.
 const props = withDefaults(
   defineProps<{
     item: {
@@ -22,8 +24,9 @@ const props = withDefaults(
     label?: string
     more?: number
     preview?: boolean
+    to?: RouteLocationRaw | null
   }>(),
-  { label: '', more: 0, preview: false },
+  { label: '', more: 0, preview: false, to: null },
 )
 defineEmits<{ open: [] }>()
 // A large tile (a cover) shows the 1600 px preview, the rest the 480 px thumbnail.
@@ -34,11 +37,13 @@ const pdf = computed(() => props.item.content_type === 'application/pdf')
 </script>
 
 <template>
-  <button
-    type="button"
+  <component
+    :is="to ? RouterLink : 'button'"
+    v-bind="to ? { to } : { type: 'button' }"
     class="fam-tile"
-    :aria-label="`Open ${label || item.title}`"
-    @click="$emit('open')"
+    :class="{ 'fam-tile--link': to }"
+    :aria-label="to ? label : `Open ${label || item.title}`"
+    @click="to || $emit('open')"
   >
     <template v-if="item.thumbnail_url">
       <template v-if="src">
@@ -51,7 +56,7 @@ const pdf = computed(() => props.item.content_type === 'application/pdf')
       <span class="fam-tile__doc-kind">{{ pdf ? 'PDF' : 'Text' }}</span>
     </span>
     <span v-if="more" class="fam-tile__more">+{{ more }}</span>
-  </button>
+  </component>
 </template>
 
 <style scoped>
@@ -67,6 +72,10 @@ const pdf = computed(() => props.item.content_type === 'application/pdf')
   border-radius: 10px;
   background: var(--color-surface-inset);
   cursor: zoom-in;
+}
+.fam-tile--link {
+  cursor: pointer;
+  text-decoration: none;
 }
 .fam-tile:hover {
   border-color: var(--color-brand);

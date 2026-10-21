@@ -79,15 +79,12 @@ function uploadClosed(value: boolean) {
         </n-tooltip>
       </template>
     </SectionHeader>
-    <MediaGallery v-if="media.length" :media="media" :strip="STRIP" @open="open = $event">
-      <SoftButton
-        v-if="media.length > 1"
-        class="fam-photos__all"
-        size="tiny"
-        :to="{ path: '/photos', query: { person: person.id } }"
-        >All {{ media.length }} photos</SoftButton
-      >
-    </MediaGallery>
+    <MediaGallery
+      v-if="media.length"
+      :media="media"
+      :strip="{ size: STRIP, more: { path: '/photos', query: { person: person.id } } }"
+      @open="open = $event"
+    />
     <p v-else-if="!auth.canWrite" class="fam-photos__none">No photos yet</p>
     <button v-else type="button" class="fam-photos__none" @click="uploading = true">
       <n-icon :size="18"><ImagesOutline /></n-icon>
@@ -120,9 +117,6 @@ function uploadClosed(value: boolean) {
 </template>
 
 <style scoped>
-.fam-photos__all {
-  align-self: flex-start;
-}
 .fam-photos__none {
   display: flex;
   align-items: center;
