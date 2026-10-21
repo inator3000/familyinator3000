@@ -4,7 +4,8 @@ import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
 import { localDay } from '../lib/dates'
-import { givenName, nodeSurname, nodeYears } from '../lib/people'
+import { count, givenName, nodeSurname, nodeYears } from '../lib/people'
+import { type GapKind, gapText } from '../lib/research'
 import {
   type CardField,
   type CardLine,
@@ -70,6 +71,8 @@ const props = withDefaults(
     /** Lit people (every other card dims) and the links drawn over the wires between them,
      * e.g. the path between two people. The tree page only. */
     emphasis?: TreeEmphasis | null
+    /** Research mode: each drawn person's gaps; a card with any shows how many. */
+    gaps?: ReadonlyMap<string, readonly GapKind[]> | null
   }>(),
   {
     mode: 'canvas',
@@ -87,6 +90,7 @@ const props = withDefaults(
     generationLabels: false,
     homeId: null,
     emphasis: null,
+    gaps: null,
   },
 )
 
@@ -168,6 +172,11 @@ const person = (id: string | null): TreePerson | undefined =>
 const emphasis = computed(() => (props.mode === 'canvas' ? props.emphasis : null))
 /** Dimmed under an emphasis: everyone outside its lit set. */
 const dim = (personId: string | null) => !!emphasis.value && !emphasis.value.lit.has(personId ?? '')
+const dimGhost = (personId: string | null) =>
+  !!emphasis.value && !emphasis.value.ghosts?.has(personId ?? '')
+/** Research mode's gaps of a card's person (none outside it). */
+const gaps = (personId: string | null): readonly GapKind[] =>
+  (props.mode === 'canvas' && personId && props.gaps?.get(personId)) || []
 const litWires = computed(() =>
   emphasis.value?.links ? segmentPath(emphasisSegments(layout.value, emphasis.value.links)) : '',
 )
@@ -612,6 +621,7 @@ function nodeLabel(node: PlacedNode) {
     p.living ? 'living' : '',
     p.sourced === false ? 'no source' : '',
     sidesLabel(node),
+    researchLabel(node),
   ]
   const age = shows('age') ? cardAge(p, today) : ''
   const lines = [
@@ -622,6 +632,12 @@ function nodeLabel(node: PlacedNode) {
   ]
   return [...lines, ...marks].filter(Boolean).join(', ')
 }
+/** "2 research gaps: one parent missing, no birth date". */
+function researchLabel(node: PlacedNode): string {
+  const list = gaps(node.personId)
+  if (!list.length) return ''
+  return `${count(list.length, 'research gap', 'research gaps')}: ${gapText(list).toLowerCase()}`
+}
 /** Marks at the node's corner: no source (hollow ring), conflict, living. */
 function glyphCount(node: PlacedNode): number {
   const p = person(node.personId)
@@ -631,9 +647,9 @@ function glyphCount(node: PlacedNode): number {
 /** Room at the end of the bottom lines for the marks in the corner (photo left only: on top
  * they sit in the upper corner). */
 function glyphRoom(node: PlacedNode, line: CardLine): string {
-  const count = glyphCount(node)
+  const marks = glyphCount(node)
   const beside = metrics.value ? metrics.value.besideMarks.includes(line) : line === 'years'
-  return count && beside ? `fam-node__years--glyphs-${count}` : ''
+  return marks && beside ? `fam-node__years--glyphs-${marks}` : ''
 }
 function ghostLines(node: PlacedNode): { label: string; sex: 'male' | 'female' | null }[] {
   if (node.missing === 1) {
@@ -661,6 +677,35 @@ function selectRef(node: PlacedNode) {
   if (props.mode === 'canvas') centreOn(node.personId)
 }
 // The family cards are previews: hidden ancestors are the tree's business.
+/** Research mode: a drawn person with a parent missing whom the layout has no ghost slot over
+ * (a sibling's or a descendant's partner, a cousin of a lone parent) gets a small "add" pill
+ * on the card's edge towards the parents instead. */
+const addPills = computed(() => {
+  if (props.mode !== 'canvas' || !props.gaps) return []
+  const ghosted = new Set(
+    layout.value.nodes.filter((node) => node.kind === 'ghost').map((node) => node.personId),
+  )
+  const families = new Map(props.tree.families.map((family) => [family.id, family]))
+  const pills: { node: PlacedNode; label: string; sex: 'male' | 'female' | null }[] = []
+  for (const gap of props.tree.missing_parents) {
+    const node = layout.value.personNode.get(gap.person_id)
+    if (!node || ghosted.has(gap.person_id)) continue
+    const family = gap.family_id ? families.get(gap.family_id) : undefined
+    const known = person(family?.partner1_id ?? family?.partner2_id ?? null)?.sex
+    if (gap.missing >= 2 || !known) {
+      pills.push({ node, label: props.compact ? 'Parents' : 'Add parents', sex: null })
+    } else if (known === 'male') pills.push({ node, label: 'Add mother', sex: 'female' })
+    else if (known === 'female') pills.push({ node, label: 'Add father', sex: 'male' })
+    else pills.push({ node, label: 'Add parent', sex: null })
+  }
+  return pills
+})
+function pillPlace(node: PlacedNode) {
+  return {
+    left: `${node.x + node.w / 2}px`,
+    top: `${layout.value.newerOnTop ? node.y + node.h : node.y}px`,
+  }
+}
 const badges = computed(() =>
   props.mode === 'mini'
     ? []
@@ -799,6 +844,18 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
             ><span class="fam-node__stripe" :style="stripe(node)!" /></span
           >
           <span v-if="isHome(node)" class="fam-node__you" aria-hidden="true">You</span>
+          <span
+            v-if="gaps(node.personId).length"
+            class="fam-node__gaps"
+            :class="{
+              'fam-node__gaps--top': layout.newerOnTop,
+              'fam-node__gaps--after-you': layout.newerOnTop && isHome(node),
+            }"
+            aria-hidden="true"
+            >{{
+              gaps(node.personId).length
+            }}</span
+          >
           <Portrait
             :id="node.personId!"
             :url="person(node.personId)?.portrait_url"
@@ -870,7 +927,7 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
         <div
           v-else-if="node.kind === 'ghost'"
           class="fam-node fam-node--ghost"
-          :class="{ 'fam-node--dim': emphasis }"
+          :class="{ 'fam-node--dim': dimGhost(node.personId) }"
           :style="place(node)"
         >
           <button
@@ -921,6 +978,18 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
       >
         <n-icon :component="layout.newerOnTop ? ArrowUpOutline : ArrowDownOutline" />
         {{ badge.hidden }}
+      </button>
+      <button
+        v-for="pill in addPills"
+        :key="`add-${pill.node.key}`"
+        type="button"
+        class="fam-add-pill"
+        :class="{ 'fam-node--dim': dimGhost(pill.node.personId) }"
+        :style="pillPlace(pill.node)"
+        :aria-label="`${pill.label === 'Parents' ? 'Add parents' : pill.label} of ${person(pill.node.personId)?.display_name}`"
+        @click="emit('addParents', { childId: pill.node.personId!, sex: pill.sex })"
+      >
+        <n-icon :component="AddOutline" />{{ pill.label }}
       </button>
     </div>
 
@@ -1190,6 +1259,35 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
   border-radius: 999px;
   pointer-events: none;
 }
+/* Research mode's gap count: on the children's edge at the left (the parents' edge takes the
+   "add parents" pill), clear of the marks' corner and of the wires, past the "You" chip when
+   they share the top edge; in the accent colour (the "You" chip is the brand's). */
+.fam-node__gaps {
+  position: absolute;
+  left: 10px;
+  bottom: 0;
+  transform: translateY(58%);
+  min-width: 15px;
+  box-sizing: border-box;
+  padding: 0 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-brand-fg);
+  background: var(--color-accent);
+  border-radius: 999px;
+  pointer-events: none;
+}
+.fam-node__gaps--top {
+  top: 0;
+  bottom: auto;
+  transform: translateY(-58%);
+}
+.fam-node__gaps--after-you {
+  left: 46px;
+}
 
 .fam-node--ref {
   gap: 6px;
@@ -1232,6 +1330,30 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
 .fam-node__add:focus-visible {
   color: var(--color-text-strong);
   background: var(--color-brand-soft);
+}
+/* Research mode's stand-in for a ghost slot: a dashed pill across the card's edge. */
+.fam-add-pill {
+  position: absolute;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 18px;
+  padding: 0 7px 0 5px;
+  transform: translate(-50%, -50%);
+  font: inherit;
+  font-size: 10.5px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  background: var(--color-surface-1);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fam-add-pill:hover,
+.fam-add-pill:focus-visible {
+  color: var(--color-text-strong);
+  border-color: var(--color-brand);
 }
 
 .fam-pill {

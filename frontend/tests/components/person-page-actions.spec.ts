@@ -113,8 +113,9 @@ function respond(input: unknown): Response {
   return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
 }
 
-async function open() {
+async function open(query = '', change: (person: Person) => void = () => {}) {
   record = mykola()
+  change(record)
   router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -122,7 +123,7 @@ async function open() {
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
   })
-  await router.push(`/person/${record.id}`)
+  await router.push(`/person/${record.id}${query}`)
   wrapper = mount(
     { template: '<router-view />' },
     { global: { plugins: [router] }, attachTo: document.body },
@@ -232,5 +233,23 @@ describe('the person page’s actions', () => {
       Array(3).fill(`/places/${sorochyntsiAt().id}`),
     )
     for (const place of places) expect(place.classList).toContain('fam-quiet-link')
+  })
+
+  // The tree's research panel (#43) sends the suggestions whose actions live on this page.
+  it('follows the suggestion the tree sent (?suggest=) once, and drops it from the address', async () => {
+    await open('?suggest=names-source', (person) => {
+      person.unsourced_names = 1
+    })
+    const sheet = wrapper!
+      .findAllComponents(ModalCard)
+      .find((popup) => popup.props('show') && popup.props('title') === 'Edit person')
+    expect(sheet).toBeDefined()
+    expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('ignores a suggestion the record no longer has', async () => {
+    await open('?suggest=names-source')
+    expect(wrapper!.findAllComponents(ModalCard).filter((popup) => popup.props('show'))).toEqual([])
+    expect(router.currentRoute.value.query).toEqual({})
   })
 })

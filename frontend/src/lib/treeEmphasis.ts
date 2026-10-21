@@ -1,7 +1,7 @@
 /**
  * Emphasis on the tree canvas: a set of people stays lit while every other card dims, and
  * optionally a chain of links between them is drawn over the wires. The path between two
- * people uses both; other views can light a set of cards alone.
+ * people uses both; research mode lights the cards with gaps and their "add parents" ghosts.
  */
 import type { TreePathLink } from '../api/contracts'
 import type { Segment, TreeLayout } from './treeLayout'
@@ -11,6 +11,8 @@ export interface TreeEmphasis {
   lit: ReadonlySet<string>
   /** Links between consecutive people to draw over the wires; their family's lines. */
   links?: readonly Pick<TreePathLink, 'from_id' | 'to_id' | 'kind' | 'family_id'>[]
+  /** People whose "add parents" ghost stays lit (the others dim with the cards). */
+  ghosts?: ReadonlySet<string>
 }
 
 type Connector = TreeLayout['connectors'][number]

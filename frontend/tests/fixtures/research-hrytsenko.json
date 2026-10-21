@@ -1,0 +1,1372 @@
+{
+  "tree": {
+    "focus_id": "01a15f5f-1872-71ba-8a4a-142a69395d0d",
+    "home_id": "01a15f5f-1872-71ba-8a4a-142a69395d0d",
+    "up": 6,
+    "down": 4,
+    "mode": "all",
+    "total": 19,
+    "people": [
+      {
+        "id": "01a15f5f-1872-71ba-8a4a-142a69395d0d",
+        "display_name": "Mykhailo Mykolaiovych Hrytsenko",
+        "given": "Mykhailo",
+        "patronymic": "Mykolaiovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": true,
+        "lifespan": "b. 1980",
+        "birth": {
+          "event_id": "01a15f5f-1872-71ba-8a4a-142bdf60baf2",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1980,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1980",
+            "gedcom": "1980",
+            "earliest": "1980-01-01",
+            "latest": "1980-12-31",
+            "sort_key": 7228152
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 0,
+        "unsourced_names": 0,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.560652Z",
+        "generation": 0,
+        "city": null,
+        "kinship": null
+      },
+      {
+        "id": "01a15f5f-187a-73a0-a2c5-8fa24c98e567",
+        "display_name": "Iryna Stepanivna Hrytsenko",
+        "given": "Iryna",
+        "patronymic": "Stepanivna",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": true,
+        "lifespan": "b. 1983",
+        "birth": {
+          "event_id": "01a15f5f-187a-73a0-a2c5-8fa3f47a5b65",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1983,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1983",
+            "gedcom": "1983",
+            "earliest": "1983-01-01",
+            "latest": "1983-12-31",
+            "sort_key": 7239112
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 1,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.560652Z",
+        "generation": 0,
+        "city": null,
+        "kinship": {
+          "name": "wife",
+          "coefficient": null,
+          "blood": false
+        }
+      },
+      {
+        "id": "01a15f5f-1896-759c-9839-8cf2fc37884c",
+        "display_name": "Sofiia Mykhailivna Hrytsenko",
+        "given": "Sofiia",
+        "patronymic": "Mykhailivna",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": true,
+        "lifespan": "b. 2010",
+        "birth": {
+          "event_id": "01a15f5f-1896-759c-9839-8cf390b839cd",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 2010,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "2010",
+            "gedcom": "2010",
+            "earliest": "2010-01-01",
+            "latest": "2010-12-31",
+            "sort_key": 7337732
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 0,
+        "unsourced_names": 0,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.391935Z",
+        "generation": 1,
+        "city": null,
+        "kinship": {
+          "name": "daughter",
+          "coefficient": "1/2",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-189f-774b-abb3-81e0e7e3c2cc",
+        "display_name": "Andrii Mykhailovych Hrytsenko",
+        "given": "Andrii",
+        "patronymic": "Mykhailovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": true,
+        "lifespan": "b. 2013",
+        "birth": {
+          "event_id": "01a15f5f-18a0-75cc-a97f-61d5e7033584",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 2013,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "2013",
+            "gedcom": "2013",
+            "earliest": "2013-01-01",
+            "latest": "2013-12-31",
+            "sort_key": 7348692
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 1,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.315668Z",
+        "generation": 1,
+        "city": null,
+        "kinship": {
+          "name": "son",
+          "coefficient": "1/2",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1850-75c0-94eb-307ea90774f5",
+        "display_name": "Mykola Petrovych Hrytsenko",
+        "given": "Mykola",
+        "patronymic": "Petrovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": true,
+        "lifespan": "b. 1952",
+        "birth": {
+          "event_id": "01a15f5f-1850-75c0-94eb-307f4fa1aeeb",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1952,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1952",
+            "gedcom": "1952",
+            "earliest": "1952-01-01",
+            "latest": "1952-12-31",
+            "sort_key": 7125882
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 0,
+        "unsourced_names": 0,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.554527Z",
+        "generation": -1,
+        "city": null,
+        "kinship": {
+          "name": "father",
+          "coefficient": "1/2",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1858-70da-8911-1ee6059df8d4",
+        "display_name": "Olena Vasylivna Hrytsenko",
+        "given": "Olena",
+        "patronymic": "Vasylivna",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": true,
+        "lifespan": "b. 1955",
+        "birth": {
+          "event_id": "01a15f5f-1859-775c-b5f5-63ea69a0bef5",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1955,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1955",
+            "gedcom": "1955",
+            "earliest": "1955-01-01",
+            "latest": "1955-12-31",
+            "sort_key": 7136842
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 0,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.554527Z",
+        "generation": -1,
+        "city": null,
+        "kinship": {
+          "name": "mother",
+          "coefficient": "1/2",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1883-72c8-a2fb-52dd01e89008",
+        "display_name": "Daryna Mykolaivna Lytvyn",
+        "given": "Daryna",
+        "patronymic": "Mykolaivna",
+        "surname": "Lytvyn",
+        "birth_surname": "Lytvyn",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": true,
+        "lifespan": "b. 1985",
+        "birth": {
+          "event_id": "01a15f5f-1884-771f-820b-4ebf39d263ed",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1985,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1985",
+            "gedcom": "1985",
+            "earliest": "1985-01-01",
+            "latest": "1985-12-31",
+            "sort_key": 7246422
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 0,
+        "unsourced_names": 0,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.566591Z",
+        "generation": 0,
+        "city": null,
+        "kinship": {
+          "name": "sister",
+          "coefficient": "1/2",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-182b-7128-8434-214198e56e0e",
+        "display_name": "Petro Ostapovych Hrytsenko",
+        "given": "Petro",
+        "patronymic": "Ostapovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": false,
+        "lifespan": "1925–1994",
+        "birth": {
+          "event_id": "01a15f5f-182b-7128-8434-214246e93489",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1925,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1925",
+            "gedcom": "1925",
+            "earliest": "1925-01-01",
+            "latest": "1925-12-31",
+            "sort_key": 7027272
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-182c-7533-948e-7962f8676924",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1994,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1994",
+            "gedcom": "1994",
+            "earliest": "1994-01-01",
+            "latest": "1994-12-31",
+            "sort_key": 7279292
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 0,
+        "unsourced_names": 0,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.548651Z",
+        "generation": -2,
+        "city": null,
+        "kinship": {
+          "name": "grandfather",
+          "coefficient": "1/4",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1834-70f5-a0e0-aa91dfce67bf",
+        "display_name": "Hanna Yakivna Hrytsenko",
+        "given": "Hanna",
+        "patronymic": "Yakivna",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": false,
+        "lifespan": "1928–2001",
+        "birth": {
+          "event_id": "01a15f5f-1834-70f5-a0e0-aa92caea58c0",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1928,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1928",
+            "gedcom": "1928",
+            "earliest": "1928-01-01",
+            "latest": "1928-12-31",
+            "sort_key": 7038222
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-1834-70f5-a0e0-aa949d1bd01e",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 2001,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "2001",
+            "gedcom": "2001",
+            "earliest": "2001-01-01",
+            "latest": "2001-12-31",
+            "sort_key": 7304862
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": true,
+        "conflicts": ["birth"],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 1,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.548651Z",
+        "generation": -2,
+        "city": null,
+        "kinship": {
+          "name": "grandmother",
+          "coefficient": "1/4",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1861-73f4-a8cf-9d9535a8aa84",
+        "display_name": "Liubov Petrivna Tkachuk",
+        "given": "Liubov",
+        "patronymic": "Petrivna",
+        "surname": "Tkachuk",
+        "birth_surname": "Tkachuk",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": true,
+        "lifespan": "no dates",
+        "birth": null,
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 0,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.256183Z",
+        "generation": -1,
+        "city": null,
+        "kinship": {
+          "name": "aunt",
+          "coefficient": "1/4",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1846-7334-b925-7ee9c526ba89",
+        "display_name": "Vasyl Antonovych Bondar",
+        "given": "Vasyl",
+        "patronymic": "Antonovych",
+        "surname": "Bondar",
+        "birth_surname": "Bondar",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": false,
+        "lifespan": "1930–2004",
+        "birth": {
+          "event_id": "01a15f5f-1847-72d7-a8dd-db3c700d89e0",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1930,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1930",
+            "gedcom": "1930",
+            "earliest": "1930-01-01",
+            "latest": "1930-12-31",
+            "sort_key": 7045532
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-1847-72d7-a8dd-db3e6980056e",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 2004,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "2004",
+            "gedcom": "2004",
+            "earliest": "2004-01-01",
+            "latest": "2004-12-31",
+            "sort_key": 7315812
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 2,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.275410Z",
+        "generation": -2,
+        "city": null,
+        "kinship": {
+          "name": "grandfather",
+          "coefficient": "1/4",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-188c-75cb-a0a1-79d7a066b075",
+        "display_name": "Taras Borysovych Lytvyn",
+        "given": "Taras",
+        "patronymic": "Borysovych",
+        "surname": "Lytvyn",
+        "birth_surname": "Lytvyn",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": true,
+        "lifespan": "b. 1984",
+        "birth": {
+          "event_id": "01a15f5f-188c-75cb-a0a1-79d8c479f3b8",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1984,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1984",
+            "gedcom": "1984",
+            "earliest": "1984-01-01",
+            "latest": "1984-12-31",
+            "sort_key": 7242762
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 1,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.566591Z",
+        "generation": 0,
+        "city": null,
+        "kinship": {
+          "name": "brother-in-law",
+          "coefficient": null,
+          "blood": false
+        }
+      },
+      {
+        "id": "01a15f5f-17e4-754b-adeb-e8e0d30e7b65",
+        "display_name": "Ostap Hnatovych Hrytsenko",
+        "given": "Ostap",
+        "patronymic": "Hnatovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": false,
+        "lifespan": "1898–1969",
+        "birth": {
+          "event_id": "01a15f5f-17e5-7750-9dc9-ce9e23b81ea5",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1898,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1898",
+            "gedcom": "1898",
+            "earliest": "1898-01-01",
+            "latest": "1898-12-31",
+            "sort_key": 6928662
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-17e9-7648-9a52-bf257e26bf2e",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1969,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1969",
+            "gedcom": "1969",
+            "earliest": "1969-01-01",
+            "latest": "1969-12-31",
+            "sort_key": 7187982
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 3,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.419811Z",
+        "generation": -3,
+        "city": null,
+        "kinship": {
+          "name": "great-grandfather",
+          "coefficient": "1/8",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-17ff-707b-8cdf-a19338584131",
+        "display_name": "Paraska Ivanivna Hrytsenko",
+        "given": "Paraska",
+        "patronymic": "Ivanivna",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": false,
+        "lifespan": "1901–1940",
+        "birth": {
+          "event_id": "01a15f5f-17ff-707b-8cdf-a1944230956d",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1901,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1901",
+            "gedcom": "1901",
+            "earliest": "1901-01-01",
+            "latest": "1901-12-31",
+            "sort_key": 6939612
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-1800-73cf-94f3-784a0b3b2ad2",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1940,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1940",
+            "gedcom": "1940",
+            "earliest": "1940-01-01",
+            "latest": "1940-12-31",
+            "sort_key": 7082052
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": true,
+        "unsourced_events": 2,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.405854Z",
+        "generation": -3,
+        "city": null,
+        "kinship": {
+          "name": "great-grandmother",
+          "coefficient": "1/8",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1819-7726-850b-7086aedf8f67",
+        "display_name": "Yakiv Petrovych Moroz",
+        "given": "Yakiv",
+        "patronymic": "Petrovych",
+        "surname": "Moroz",
+        "birth_surname": "Moroz",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": false,
+        "lifespan": "?–1961",
+        "birth": null,
+        "death": {
+          "event_id": "01a15f5f-1819-7726-850b-7087db36c297",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1961,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1961",
+            "gedcom": "1961",
+            "earliest": "1961-01-01",
+            "latest": "1961-12-31",
+            "sort_key": 7158762
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 2,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.246224Z",
+        "generation": -3,
+        "city": null,
+        "kinship": {
+          "name": "great-grandfather",
+          "coefficient": "1/8",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-1821-74e3-8679-cd9bc42d3658",
+        "display_name": "Khrystyna Lukivna Moroz",
+        "given": "Khrystyna",
+        "patronymic": "Lukivna",
+        "surname": "Moroz",
+        "birth_surname": "Moroz",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": false,
+        "lifespan": "?–1977",
+        "birth": {
+          "event_id": "01a15f5f-1822-722b-991d-230555366deb",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": null,
+            "end": null,
+            "phrase": "before the war",
+            "display": "before the war",
+            "gedcom": "(before the war)",
+            "earliest": null,
+            "latest": null,
+            "sort_key": null
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-1822-722b-991d-2307312b90bc",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1977,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1977",
+            "gedcom": "1977",
+            "earliest": "1977-01-01",
+            "latest": "1977-12-31",
+            "sort_key": 7217202
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": true,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 3,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.246224Z",
+        "generation": -3,
+        "city": null,
+        "kinship": {
+          "name": "great-grandmother",
+          "coefficient": "1/8",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-180c-7379-a378-d1584cc90039",
+        "display_name": "Motria Savivna Hrytsenko",
+        "given": "Motria",
+        "patronymic": "Savivna",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "female",
+        "living": false,
+        "lifespan": "1910–1980",
+        "birth": {
+          "event_id": "01a15f5f-180c-7379-a378-d159f13981ab",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1910,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1910",
+            "gedcom": "1910",
+            "earliest": "1910-01-01",
+            "latest": "1910-12-31",
+            "sort_key": 6972482
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-180d-738a-a5e1-befbca810599",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1980,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1980",
+            "gedcom": "1980",
+            "earliest": "1980-01-01",
+            "latest": "1980-12-31",
+            "sort_key": 7228152
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 3,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.226026Z",
+        "generation": -3,
+        "city": null,
+        "kinship": {
+          "name": "great-grandfather's wife",
+          "coefficient": null,
+          "blood": false
+        }
+      },
+      {
+        "id": "01a15f5f-183d-757e-a86e-ddfcba7bbe7f",
+        "display_name": "Ivan Ostapovych Hrytsenko",
+        "given": "Ivan",
+        "patronymic": "Ostapovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": false,
+        "lifespan": "1942–2015",
+        "birth": {
+          "event_id": "01a15f5f-183e-7025-847c-d813527d4682",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 1942,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "1942",
+            "gedcom": "1942",
+            "earliest": "1942-01-01",
+            "latest": "1942-12-31",
+            "sort_key": 7089362
+          },
+          "place": null,
+          "place_text": null
+        },
+        "death": {
+          "event_id": "01a15f5f-183e-7025-847c-d815014c1642",
+          "date": {
+            "qualifier": "exact",
+            "calendar": "gregorian",
+            "start": {
+              "year": 2015,
+              "month": null,
+              "day": null
+            },
+            "end": null,
+            "phrase": null,
+            "display": "2015",
+            "gedcom": "2015",
+            "earliest": "2015-01-01",
+            "latest": "2015-12-31",
+            "sort_key": 7355992
+          },
+          "place": null,
+          "place_text": null
+        },
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 2,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.284403Z",
+        "generation": -2,
+        "city": null,
+        "kinship": {
+          "name": "half great-uncle",
+          "coefficient": "1/16",
+          "blood": true
+        }
+      },
+      {
+        "id": "01a15f5f-186a-7464-9a81-56bf0bae0f84",
+        "display_name": "Roman Ivanovych Hrytsenko",
+        "given": "Roman",
+        "patronymic": "Ivanovych",
+        "surname": "Hrytsenko",
+        "birth_surname": "Hrytsenko",
+        "other_names": [],
+        "display_script": "latin",
+        "sex": "male",
+        "living": true,
+        "lifespan": "no dates",
+        "birth": null,
+        "death": null,
+        "approx": false,
+        "conflict": false,
+        "conflicts": [],
+        "occupation": null,
+        "age": null,
+        "age_at_death": null,
+        "sourced": false,
+        "unsourced_events": 0,
+        "unsourced_names": 1,
+        "portrait_url": null,
+        "updated_at": "2026-10-21T16:50:30.284403Z",
+        "generation": -1,
+        "city": null,
+        "kinship": {
+          "name": "half first cousin once removed",
+          "coefficient": "1/32",
+          "blood": true
+        }
+      }
+    ],
+    "families": [
+      {
+        "id": "01a15f5f-192a-759e-87a8-e4439c2ec77f",
+        "partner1_id": "01a15f5f-1872-71ba-8a4a-142a69395d0d",
+        "partner2_id": "01a15f5f-187a-73a0-a2c5-8fa24c98e567",
+        "kind": "married",
+        "children": [
+          {
+            "person_id": "01a15f5f-1896-759c-9839-8cf2fc37884c",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          },
+          {
+            "person_id": "01a15f5f-189f-774b-abb3-81e0e7e3c2cc",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 1
+          }
+        ],
+        "marriage": "2008",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-1916-70ba-abc3-f40c9fd08018",
+        "partner1_id": "01a15f5f-1850-75c0-94eb-307ea90774f5",
+        "partner2_id": "01a15f5f-1858-70da-8911-1ee6059df8d4",
+        "kind": "married",
+        "children": [
+          {
+            "person_id": "01a15f5f-1872-71ba-8a4a-142a69395d0d",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          },
+          {
+            "person_id": "01a15f5f-1883-72c8-a2fb-52dd01e89008",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 1
+          }
+        ],
+        "marriage": "1978",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-18ef-744d-910d-4e0e29ca0b82",
+        "partner1_id": "01a15f5f-182b-7128-8434-214198e56e0e",
+        "partner2_id": "01a15f5f-1834-70f5-a0e0-aa91dfce67bf",
+        "kind": "married",
+        "children": [
+          {
+            "person_id": "01a15f5f-1850-75c0-94eb-307ea90774f5",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          },
+          {
+            "person_id": "01a15f5f-1861-73f4-a8cf-9d9535a8aa84",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 1
+          }
+        ],
+        "marriage": "1950",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-1902-767b-a2cc-f84c54ce6d52",
+        "partner1_id": "01a15f5f-1846-7334-b925-7ee9c526ba89",
+        "partner2_id": null,
+        "kind": "unknown",
+        "children": [
+          {
+            "person_id": "01a15f5f-1858-70da-8911-1ee6059df8d4",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          }
+        ],
+        "marriage": null,
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-193e-70bb-94c8-b6beac4137df",
+        "partner1_id": "01a15f5f-188c-75cb-a0a1-79d7a066b075",
+        "partner2_id": "01a15f5f-1883-72c8-a2fb-52dd01e89008",
+        "kind": "married",
+        "children": [],
+        "marriage": "2009",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-18a9-73e0-8402-ac24d7954ced",
+        "partner1_id": "01a15f5f-17e4-754b-adeb-e8e0d30e7b65",
+        "partner2_id": "01a15f5f-17ff-707b-8cdf-a19338584131",
+        "kind": "married",
+        "children": [
+          {
+            "person_id": "01a15f5f-182b-7128-8434-214198e56e0e",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          }
+        ],
+        "marriage": "1923",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-18db-72d0-9ced-13544878d3cb",
+        "partner1_id": "01a15f5f-1819-7726-850b-7086aedf8f67",
+        "partner2_id": "01a15f5f-1821-74e3-8679-cd9bc42d3658",
+        "kind": "married",
+        "children": [
+          {
+            "person_id": "01a15f5f-1834-70f5-a0e0-aa91dfce67bf",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          }
+        ],
+        "marriage": "1926",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-18c6-716c-9b84-f84ca6e9d84d",
+        "partner1_id": "01a15f5f-17e4-754b-adeb-e8e0d30e7b65",
+        "partner2_id": "01a15f5f-180c-7379-a378-d1584cc90039",
+        "kind": "married",
+        "children": [
+          {
+            "person_id": "01a15f5f-183d-757e-a86e-ddfcba7bbe7f",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          }
+        ],
+        "marriage": "1941",
+        "divorce": null,
+        "ended": false
+      },
+      {
+        "id": "01a15f5f-190b-72ce-b3ed-94cf1847104c",
+        "partner1_id": "01a15f5f-183d-757e-a86e-ddfcba7bbe7f",
+        "partner2_id": null,
+        "kind": "unknown",
+        "children": [
+          {
+            "person_id": "01a15f5f-186a-7464-9a81-56bf0bae0f84",
+            "relation1": "birth",
+            "relation2": "birth",
+            "position": 0
+          }
+        ],
+        "marriage": null,
+        "divorce": null,
+        "ended": false
+      }
+    ],
+    "missing_parents": [
+      {
+        "person_id": "01a15f5f-187a-73a0-a2c5-8fa24c98e567",
+        "family_id": null,
+        "missing": 2,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-1858-70da-8911-1ee6059df8d4",
+        "family_id": "01a15f5f-1902-767b-a2cc-f84c54ce6d52",
+        "missing": 1,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-1846-7334-b925-7ee9c526ba89",
+        "family_id": null,
+        "missing": 2,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-188c-75cb-a0a1-79d7a066b075",
+        "family_id": null,
+        "missing": 2,
+        "direct": false
+      },
+      {
+        "person_id": "01a15f5f-17e4-754b-adeb-e8e0d30e7b65",
+        "family_id": null,
+        "missing": 2,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-17ff-707b-8cdf-a19338584131",
+        "family_id": null,
+        "missing": 2,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-1819-7726-850b-7086aedf8f67",
+        "family_id": null,
+        "missing": 2,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-1821-74e3-8679-cd9bc42d3658",
+        "family_id": null,
+        "missing": 2,
+        "direct": true
+      },
+      {
+        "person_id": "01a15f5f-180c-7379-a378-d1584cc90039",
+        "family_id": null,
+        "missing": 2,
+        "direct": false
+      },
+      {
+        "person_id": "01a15f5f-186a-7464-9a81-56bf0bae0f84",
+        "family_id": "01a15f5f-190b-72ce-b3ed-94cf1847104c",
+        "missing": 1,
+        "direct": false
+      }
+    ],
+    "more_up": [],
+    "more_down": []
+  },
+  "research": {
+    "without_parents": 8,
+    "missing_parents": 10,
+    "without_birth_date": 4,
+    "with_conflicts": 1,
+    "unsourced_facts": 32,
+    "unsourced_events": 18,
+    "unsourced_names": 14,
+    "unsourced_people": 14,
+    "without_sources": 8
+  }
+}

@@ -11,6 +11,7 @@ import {
   LocateOutline,
   OptionsOutline,
   RemoveOutline,
+  TelescopeOutline,
 } from '@vicons/ionicons5'
 import {
   ActionButton,
@@ -28,15 +29,20 @@ import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
+import EventDrawer from '../../components/EventDrawer.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import FocusPicker from '../../components/FocusPicker.vue'
 import PersonPanel from '../../components/PersonPanel.vue'
 import ProofLegend from '../../components/ProofLegend.vue'
+import ResearchSuggestions from '../../components/ResearchSuggestions.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import TreeExportDialog from '../../components/TreeExportDialog.vue'
 import TreePathChain from '../../components/TreePathChain.vue'
+import TreeResearchLegend from '../../components/TreeResearchLegend.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
+import { gapCounts, type GapKind, treeGaps } from '../../lib/research'
+import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import type { TreeEmphasis } from '../../lib/treeEmphasis'
 import {
   coupleLinks,
@@ -366,12 +372,15 @@ const pathBanner = computed(() => {
     toHome: current.to === tree.value?.home_id,
   })
 })
-const emphasis = computed<TreeEmphasis | null>(() => {
+const pathEmphasis = computed<TreeEmphasis | null>(() => {
   const answer = path.value?.answer
   if (!answer || !path.value) return null
   if (!answer.people.length) return { lit: new Set([path.value.from, path.value.to]) }
   return { lit: new Set(pathPeople(answer)), links: [...answer.links, ...coupleLinks(answer)] }
 })
+/** A drawn path takes over the cards' light while it is shown; research mode lights the rest
+ * of the time. */
+const emphasis = computed<TreeEmphasis | null>(() => pathEmphasis.value ?? researchEmphasis.value)
 
 /** The panel's line: "Your great-uncle · 1/8", from the tree data. */
 const kinshipLine = computed(() => {
@@ -427,13 +436,84 @@ function selectOnPath(id: string) {
   selected.value = id
   canvas.value?.centreOn(id)
 }
+// -- research mode (#43) ---------------------------------------------------------
+
+/** Research mode: complete cards dim, the others count their gaps. A mode, not a setting: a
+ * reload starts without it. */
+const research = ref(false)
+/** The legend's chip in force: only that gap lights; null: every gap. */
+const gapFilter = ref<GapKind | null>(null)
+function toggleResearch() {
+  research.value = !research.value
+  gapFilter.value = null
+  // Phones keep the legend behind a button: the counts are what the mode is for.
+  if (isMobile.value) legendOpen.value = research.value
+}
+const gaps = computed(() => (research.value && tree.value ? treeGaps(tree.value) : null))
+const counts = computed(() => (gaps.value ? gapCounts(gaps.value) : null))
+const PARENT_GAPS: readonly GapKind[] = ['no-parents', 'one-parent']
+const researchEmphasis = computed<TreeEmphasis | null>(() => {
+  if (!gaps.value) return null
+  const kind = gapFilter.value
+  const lit = new Set<string>()
+  const ghosts = new Set<string>()
+  for (const [id, list] of gaps.value) {
+    if (kind ? !list.includes(kind) : !list.length) continue
+    lit.add(id)
+    if (!kind || PARENT_GAPS.includes(kind)) ghosts.add(id)
+  }
+  return { lit, ghosts }
+})
+/** In research mode everyone drawn with a parent missing gets the "add parents" ghost, not
+ * only the focus's own lines. */
+const canvasTree = computed(() => {
+  const answer = tree.value
+  if (!answer || !research.value) return answer
+  return {
+    ...answer,
+    missing_parents: answer.missing_parents.map((entry) => ({ ...entry, direct: true })),
+  }
+})
+/** The panel's suggestions, from the full record: the person page's own list. */
+const suggestions = computed<Suggestion[] | null>(() => {
+  const record = detail.value
+  if (!research.value || !record || record.id !== selected.value) return null
+  return suggestionsFor(record, missingParentsOf(record))
+})
+const eventDrawer = ref<InstanceType<typeof EventDrawer> | null>(null)
+/** The suggestion's action, as on the person page. The competing records and the other
+ * events are on its timeline, so "Choose" and "Show events" open the person page there. */
+function follow(suggestion: Suggestion) {
+  const record = detail.value
+  if (!record) return
+  const action = suggestion.action
+  if (action.kind === 'event')
+    eventDrawer.value?.open(action.eventId ? { eventId: action.eventId } : { type: action.type })
+  else if (action.kind === 'source') eventDrawer.value?.open({ eventId: action.eventId })
+  else if (action.kind === 'parents')
+    openAdd({
+      anchor: { id: record.id, name: record.display_name },
+      relation: 'parent',
+      sex: action.sex,
+    })
+  else if (action.kind === 'edit') editing.value = true
+  else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
+}
+
 /** The panel's "Edit family…" menu. */
 const panelMenuOpen = ref(false)
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || !path.value) return
   // Esc closes an open window, sheet or menu first: this listener runs before theirs, so it goes
   // by their open state.
-  if (viewOpen.value || panelMenuOpen.value || adding.value || editing.value || editingFamily.value)
+  if (
+    viewOpen.value ||
+    panelMenuOpen.value ||
+    adding.value ||
+    editing.value ||
+    editingFamily.value ||
+    eventDrawer.value?.isOpen
+  )
     return
   clearPath()
 }
@@ -564,7 +644,7 @@ const focusLabel = computed(() =>
     <template v-if="tree && !empty">
       <TreeCanvas
         ref="canvas"
-        :tree="tree"
+        :tree="canvasTree!"
         :compact="isMobile"
         :selected="selected"
         :cover-right="coverRight"
@@ -579,6 +659,7 @@ const focusLabel = computed(() =>
         :generation-labels="settings.generationLabels"
         :home-id="tree.home_id"
         :emphasis="emphasis"
+        :gaps="gaps"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"
@@ -626,6 +707,20 @@ const focusLabel = computed(() =>
             <n-icon :component="AddOutline" size="14" />
           </button>
         </div>
+        <n-tooltip :disabled="isMobile">
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
+              aria-label="Research mode"
+              :aria-pressed="research"
+              @click="toggleResearch"
+            >
+              <n-icon :component="TelescopeOutline" size="16" />
+            </button>
+          </template>
+          {{ research ? 'Leave research mode' : 'Research mode: what is missing' }}
+        </n-tooltip>
         <n-tooltip :disabled="isMobile">
           <template #trigger>
             <button
@@ -712,9 +807,30 @@ const focusLabel = computed(() =>
             @show-on-tree="showPathOnTree"
           />
         </template>
+        <template v-if="research" #research>
+          <ResearchSuggestions
+            v-if="suggestions?.length"
+            :suggestions="suggestions"
+            compact
+            @follow="follow"
+          />
+          <p v-else-if="suggestions" class="tree-research-note">
+            No research suggestions: this record has what the checks look for.
+          </p>
+          <p v-else-if="detailFailed" class="tree-research-note">
+            The suggestions could not be loaded.
+          </p>
+          <p v-else class="tree-research-note">Loading suggestions…</p>
+        </template>
       </PersonPanel>
       <div v-if="!isMobile" ref="legend" class="tree-legend inator-glass">
-        <ProofLegend compact lines :sides="sideEntries" />
+        <TreeResearchLegend
+          v-if="counts"
+          :counts="counts"
+          :active="gapFilter"
+          @pick="gapFilter = $event"
+        />
+        <ProofLegend v-else compact lines :sides="sideEntries" />
       </div>
       <div
         v-else
@@ -753,7 +869,14 @@ const focusLabel = computed(() =>
           </button>
         </div>
         <div v-if="legendOpen" id="tree-legend" class="tree-legend__card inator-glass">
-          <ProofLegend compact lines :sides="sideEntries" />
+          <TreeResearchLegend
+            v-if="counts"
+            compact
+            :counts="counts"
+            :active="gapFilter"
+            @pick="gapFilter = $event"
+          />
+          <ProofLegend v-else compact lines :sides="sideEntries" />
         </div>
       </div>
       <InlineNotice v-if="failure" class="tree-notice" tone="error">{{ failure }}</InlineNotice>
@@ -812,6 +935,8 @@ const focusLabel = computed(() =>
       :newer-on-top="settings.newerOnTop"
       :sides="settings.familySides"
     />
+    <!-- Research suggestions' event and source sheets; the tree and the record refetch after. -->
+    <EventDrawer v-if="detail" ref="eventDrawer" :person="detail" @saved="load" @deleted="load" />
     <EditPersonDrawer
       v-model:show="editing"
       :person="detail?.id === selected ? detail : null"
@@ -901,6 +1026,17 @@ const focusLabel = computed(() =>
 }
 .tree-tool--button {
   cursor: pointer;
+}
+/* A mode's toggle while it is on: the brand's tint over the glass. */
+.tree-tool--toggle[aria-pressed='true'] {
+  color: var(--color-brand);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-brand) 70%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 18%, transparent);
+}
+.tree-research-note {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
 }
 .tree-capped {
   position: absolute;

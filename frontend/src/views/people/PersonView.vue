@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -9,7 +9,6 @@ import {
   GitNetworkOutline,
   HomeOutline,
   PersonAddOutline,
-  SearchOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
 import {
@@ -18,6 +17,7 @@ import {
   CardAction,
   EmptyState,
   Eyebrow,
+  firstQueryValue,
   InlineNotice,
   InteractiveRow,
   LoadingState,
@@ -41,6 +41,7 @@ import PersonPhotos from '../../components/PersonPhotos.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofChip from '../../components/ProofChip.vue'
+import ResearchSuggestions from '../../components/ResearchSuggestions.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
@@ -60,7 +61,7 @@ import {
 import { placePath } from '../../lib/places'
 import { citedSources, proofCounts } from '../../lib/proof'
 import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
-import { type Suggestion, suggestionsFor } from '../../lib/suggestions'
+import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
@@ -130,22 +131,9 @@ const birthAlso = computed(() => {
     .map((claim) => claim.date?.start?.year ?? claim.date?.display)
     .filter(Boolean)
 })
-const missingParents = computed(() => {
-  if (!p.value) return { father: false, mother: false }
-  const birth = p.value.relatives.parents.find((family) =>
-    family.parents.every((parent) => parent.relation === 'birth'),
-  )
-  const parents = birth?.parents ?? []
-  if (parents.length >= 2) return { father: false, mother: false }
-  const has = (sex: Sex) => parents.some((parent) => parent.person.sex === sex)
-  const unknownSex = parents.some(
-    (parent) => parent.person.sex !== 'male' && parent.person.sex !== 'female',
-  )
-  return {
-    father: !has('male') && !(unknownSex && has('female')),
-    mother: !has('female') && !(unknownSex && has('male')),
-  }
-})
+const missingParents = computed(() =>
+  p.value ? missingParentsOf(p.value) : { father: false, mother: false },
+)
 const suggestions = computed(() => (p.value ? suggestionsFor(p.value, missingParents.value) : []))
 const proof = computed(() =>
   p.value ? proofCounts(p.value) : { confirmed: 0, unconfirmed: 0, conflicting: 0 },
@@ -184,10 +172,13 @@ function openAdd(relation: RelativeKind, sex: Sex | null = null) {
 }
 function follow(suggestion: Suggestion) {
   const action = suggestion.action
-  if (action.kind === 'event') events.value?.openEvent({ type: action.type })
+  if (action.kind === 'event')
+    events.value?.openEvent(action.eventId ? { eventId: action.eventId } : { type: action.type })
   else if (action.kind === 'source') events.value?.openEvent({ eventId: action.eventId })
   else if (action.kind === 'parents') openAdd('parent', action.sex)
   else if (action.kind === 'edit') editing.value = true
+  else if (action.kind === 'timeline')
+    document.getElementById('person-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   else {
     // The competing records sit on the timeline with their "Make preferred".
     const card = document.getElementById('person-events')
@@ -197,6 +188,18 @@ function follow(suggestion: Suggestion) {
       ?.focus({ preventScroll: true })
   }
 }
+// The tree's research panel sends a suggestion whose action lives here (`?suggest=<key>`):
+// once the record is shown it is followed, and the address drops it.
+watch(suggestions, async (items) => {
+  const key = firstQueryValue(route.query.suggest)
+  if (!key || loading.value) return
+  const { suggest: _suggest, ...rest } = route.query
+  void router.replace({ query: rest })
+  const item = items.find((suggestion) => suggestion.key === key)
+  if (!item) return
+  await nextTick()
+  follow(item)
+})
 function addRelative() {
   openAdd(missingParents.value.father || missingParents.value.mother ? 'parent' : 'child')
 }
@@ -428,32 +431,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <div class="fam-stack">
           <PersonEvents ref="events" :person="p" :refresh="load" />
           <PageCard v-if="suggestions.length">
-            <SectionHeader
-              class="fam-head-inline"
-              title="Research suggestions"
-              hint="next steps"
-              size="sm"
-            />
-            <div class="fam-rows person-suggest">
-              <InteractiveRow
-                v-for="(item, index) in suggestions"
-                :key="item.key"
-                :last="index === suggestions.length - 1"
-              >
-                <template v-if="!isMobile" #leading
-                  ><n-icon
-                    :component="SearchOutline"
-                    size="18"
-                    class="person-suggest__icon"
-                  /></template
-                >
-                <div class="fam-row-title">{{ item.title }}</div>
-                <div class="fam-row-sub">{{ item.text }}</div>
-                <template #trailing>
-                  <SoftButton size="tiny" @click="follow(item)">{{ item.button }}</SoftButton>
-                </template>
-              </InteractiveRow>
-            </div>
+            <ResearchSuggestions :suggestions="suggestions" :compact="isMobile" @follow="follow" />
           </PageCard>
           <PageCard v-if="p.biography">
             <SectionHeader title="Biography" size="sm" />
@@ -804,12 +782,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 .person-rel__group {
   margin: 8px 6px 2px;
-}
-.person-suggest {
-  margin: 6px -6px 0;
-}
-.person-suggest__icon {
-  color: var(--color-text-muted);
 }
 /* Without children the family's pencil comes straight after the marriage line's own pencil:
    keep the two apart (the line's -1px bottom is tuned to a child row coming next). */

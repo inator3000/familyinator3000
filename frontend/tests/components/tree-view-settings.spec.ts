@@ -200,6 +200,7 @@ describe('the tree view settings', () => {
       'Export image',
       'Zoom out',
       'Zoom in',
+      'Research mode',
       'Fit the whole tree',
       'Centre on the focus',
     ])

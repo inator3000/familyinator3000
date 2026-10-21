@@ -161,6 +161,8 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
 
     <!-- The chain of a path drawn on the tree. -->
     <slot name="path" />
+    <!-- Research mode: the person's suggestions. -->
+    <div v-if="$slots.research" class="fam-panel__research"><slot name="research" /></div>
 
     <div class="fam-panel__quick">
       <button
@@ -358,6 +360,16 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   flex-direction: row;
   justify-content: center;
   padding: 7px 2px;
+}
+.fam-panel__research {
+  flex: 0 1 auto;
+  min-height: 0;
+  max-height: 45%;
+  margin-top: 12px;
+  overflow-y: auto;
+}
+.fam-panel--mobile .fam-panel__research {
+  max-height: 34vh;
 }
 .fam-panel__section {
   margin-top: 16px;

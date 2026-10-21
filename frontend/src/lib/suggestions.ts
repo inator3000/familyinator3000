@@ -1,16 +1,20 @@
-import type { Person, PersonEvent } from '../api/contracts'
+import type { Person, PersonEvent, Sex } from '../api/contracts'
 import { livingText } from './living'
-import { conflictTexts } from './people'
+import { conflictTexts, count } from './people'
 import { placeShort } from './places'
+import { hasBirthDate } from './research'
 
 /** What a suggestion opens: the event sheet (new, or an existing event's edit sheet with
  * its sources), the add-relative sheet, the edit sheet or the competing records. */
 type SuggestionAction =
-  | { kind: 'event'; type: 'birth' | 'death' }
+  /** A new event of this type, or the existing one (`eventId`) that has no date yet. */
+  | { kind: 'event'; type: 'birth' | 'death'; eventId?: string }
   | { kind: 'source'; eventId: string }
   | { kind: 'parents'; sex: 'male' | 'female' | null }
   | { kind: 'edit' }
   | { kind: 'claims' }
+  /** The events on the timeline, to open one by one. */
+  | { kind: 'timeline' }
 
 export interface Suggestion {
   key: string
@@ -23,6 +27,23 @@ export interface Suggestion {
 export interface MissingParents {
   father: boolean
   mother: boolean
+}
+
+/** Which birth parents the record lacks, from its parents' families. */
+export function missingParentsOf(person: Pick<Person, 'relatives'>): MissingParents {
+  const birth = person.relatives.parents.find((family) =>
+    family.parents.every((parent) => parent.relation === 'birth'),
+  )
+  const parents = birth?.parents ?? []
+  if (parents.length >= 2) return { father: false, mother: false }
+  const has = (sex: Sex) => parents.some((parent) => parent.person.sex === sex)
+  const unknownSex = parents.some(
+    (parent) => parent.person.sex !== 'male' && parent.person.sex !== 'female',
+  )
+  return {
+    father: !has('male') && !(unknownSex && has('female')),
+    mother: !has('female') && !(unknownSex && has('male')),
+  }
 }
 
 const VITALS = ['birth', 'marriage', 'death'] as const
@@ -67,7 +88,8 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       action: { kind: 'claims' },
     })
   }
-  for (const event of unsourcedVitals(person)) {
+  const vitals = unsourcedVitals(person)
+  for (const event of vitals) {
     items.push({
       key: `source-${event.id}`,
       title: `Find a source for the ${event.type}`,
@@ -76,13 +98,41 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       action: { kind: 'source', eventId: event.id },
     })
   }
-  if (!person.birth?.date) {
+  // The rest of what the Dashboard counts as without a source: other events and the names.
+  const others = person.unsourced_events - vitals.length
+  if (others > 0) {
+    items.push({
+      key: 'events-source',
+      title:
+        others === 1
+          ? 'Find a source for one more event'
+          : `Find sources for ${others} more events`,
+      text: `${count(others, 'other event', 'other events')} on the timeline ${others === 1 ? 'has' : 'have'} no source yet.`,
+      button: 'Show events',
+      action: { kind: 'timeline' },
+    })
+  }
+  const names = person.unsourced_names
+  if (names > 0) {
+    items.push({
+      key: 'names-source',
+      title: names === 1 ? 'Find a source for a name' : `Find sources for ${names} names`,
+      text: `${count(names, 'name', 'names')} without a source yet: cite the record or the document it is written in.`,
+      button: 'Edit names',
+      action: { kind: 'edit' },
+    })
+  }
+  if (!hasBirthDate(person)) {
+    // A birth with a phrase alone opens that event for its date.
+    const eventId = person.birth?.event_id
     items.push({
       key: 'birth',
       title: 'Add birth',
       text: 'No birth date yet. A year, "about" or "between" is enough.',
       button: 'Add birth',
-      action: { kind: 'event', type: 'birth' },
+      action: eventId
+        ? { kind: 'event', type: 'birth', eventId }
+        : { kind: 'event', type: 'birth' },
     })
   }
   if (!person.living && !person.death) {

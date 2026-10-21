@@ -1,0 +1,54 @@
+<script setup lang="ts">
+import { NIcon } from 'naive-ui'
+import { SearchOutline } from '@vicons/ionicons5'
+import { InteractiveRow, SectionHeader, SoftButton } from '@inator/ui-kit'
+import type { Suggestion } from '../lib/suggestions'
+
+/** A person's Research suggestions, each with its action button: the person page's card and
+ * the tree's panel in research mode. The page decides what each action opens. */
+withDefaults(
+  defineProps<{
+    suggestions: Suggestion[]
+    /** Phones: no leading icon. */
+    compact?: boolean
+  }>(),
+  { compact: false },
+)
+const emit = defineEmits<{ follow: [suggestion: Suggestion] }>()
+</script>
+
+<template>
+  <div class="fam-suggest">
+    <SectionHeader
+      class="fam-head-inline"
+      title="Research suggestions"
+      hint="next steps"
+      size="sm"
+    />
+    <div class="fam-rows fam-suggest__rows">
+      <InteractiveRow
+        v-for="(item, index) in suggestions"
+        :key="item.key"
+        :last="index === suggestions.length - 1"
+      >
+        <template v-if="!compact" #leading
+          ><n-icon :component="SearchOutline" size="18" class="fam-suggest__icon" /></template
+        >
+        <div class="fam-row-title">{{ item.title }}</div>
+        <div class="fam-row-sub">{{ item.text }}</div>
+        <template #trailing>
+          <SoftButton size="tiny" @click="emit('follow', item)">{{ item.button }}</SoftButton>
+        </template>
+      </InteractiveRow>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.fam-suggest__rows {
+  margin: 6px -6px 0;
+}
+.fam-suggest__icon {
+  color: var(--color-text-muted);
+}
+</style>

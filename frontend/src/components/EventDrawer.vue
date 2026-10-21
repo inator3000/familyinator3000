@@ -288,7 +288,9 @@ function open(request: EventRequest = {}) {
   }
   show.value = true
 }
-defineExpose({ open })
+/** Open, for a page's Esc handling (the tree's path waits for the sheet). */
+const isOpen = computed(() => show.value)
+defineExpose({ open, isOpen })
 
 // -- people search ---------------------------------------------------------------
 

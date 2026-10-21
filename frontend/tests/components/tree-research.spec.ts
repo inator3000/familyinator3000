@@ -1,0 +1,346 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}))
+
+import type { Tree } from '../../src/api/contracts'
+import { setTokensFromResponse } from '../../src/api/client'
+import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
+import TreeView from '../../src/views/tree/TreeView.vue'
+import archive from '../fixtures/research-hrytsenko.json'
+import { personName, personRecord } from '../support/proofFixtures'
+
+// Research mode on the tree page (#43): complete cards dim, the others count their gaps, the
+// legend counts each gap and filters by it, everyone drawn with a parent missing gets an
+// "add parents" ghost, and the panel lists the person page's suggestions with their actions.
+// The fixture is a scratch archive's whole tree (tests/unit/research.spec.ts pins its counts
+// to the Dashboard's).
+
+const ARCHIVE = archive.tree as unknown as Tree
+const idOf = (given: string) => ARCHIVE.people.find((p) => p.given === given)!.id
+const nameOf = (id: string) => ARCHIVE.people.find((p) => p.id === id)!.display_name
+const OLENA = idOf('Olena')
+const HANNA = idOf('Hanna')
+const YAKIV = idOf('Yakiv')
+/** Has a gap: everyone but these. */
+const COMPLETE = ['Daryna', 'Mykhailo', 'Mykola', 'Petro', 'Sofiia']
+
+const SETTINGS = {
+  mode: 'all',
+  newer_on_top: true,
+  family_sides: false,
+  ancestors: 6,
+  descendants: 4,
+  card_fields: ['patronymic'],
+  avatar_size: 'small',
+  card_style: 'side',
+  minimap: false,
+  generation_labels: false,
+}
+
+/** What the server answers for /api/tree now (a save may change it). */
+let served: Tree
+
+function calls(path: string, method = 'GET') {
+  return mocks.fetcher.mock.calls.filter(([input, init]) => {
+    const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+    const verb = ((input instanceof Request ? input.method : init?.method) ?? 'GET').toUpperCase()
+    return url.pathname === path && verb === method
+  })
+}
+
+/** A person's full record: their parents' families from the tree, every name uncited as the
+ * tree says, no events. */
+function record(id: string) {
+  const p = served.people.find((entry) => entry.id === id)!
+  const parents = served.families
+    .filter((family) => family.children.some((child) => child.person_id === id))
+    .map((family) => ({
+      family_id: family.id,
+      kind: family.kind,
+      citations: [],
+      parents: [family.partner1_id, family.partner2_id]
+        .filter((parent): parent is string => !!parent)
+        .map((parent) => ({
+          person: served.people.find((entry) => entry.id === parent)!,
+          relation: 'birth',
+        })),
+    }))
+  return personRecord({
+    ...(p as never),
+    names: [personName({ given: p.given, surname: p.surname })],
+    events: [],
+    relatives: { parents, families: [], siblings: [] } as never,
+  })
+}
+
+async function reply(input: unknown, init?: RequestInit): Promise<Response> {
+  const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+  const method = ((input instanceof Request ? input.method : init?.method) ?? 'GET').toUpperCase()
+  if (url.pathname === '/api/me/tree-settings') {
+    if (method === 'PATCH') return Response.json({ ...SETTINGS, ...JSON.parse(String(init?.body)) })
+    return Response.json(SETTINGS)
+  }
+  if (url.pathname === '/api/tree') return Response.json(served)
+  const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
+  if (person) return Response.json(record(person))
+  if (url.pathname === '/api/people')
+    return Response.json({ items: [], next_cursor: null, has_more: false, total: 0 })
+  return Response.json({ detail: 'not here' }, { status: 404 })
+}
+
+const cards = () => [
+  ...document.body.querySelectorAll<HTMLElement>('button.fam-node:not(.fam-node--ref)'),
+]
+const cardOf = (id: string) =>
+  cards().find((card) => card.getAttribute('aria-label')?.startsWith(`${nameOf(id)},`))!
+const given = (card: HTMLElement) =>
+  ARCHIVE.people.find((p) => card.getAttribute('aria-label')!.startsWith(`${p.display_name},`))!
+    .given
+const lit = () =>
+  cards()
+    .filter((card) => !card.classList.contains('fam-node--dim'))
+    .map(given)
+    .sort()
+const dimmed = () =>
+  cards()
+    .filter((card) => card.classList.contains('fam-node--dim'))
+    .map(given)
+    .sort()
+const badge = (id: string) =>
+  cardOf(id).querySelector('.fam-node__gaps')?.textContent?.trim() ?? null
+const toggle = () =>
+  document.body.querySelector<HTMLButtonElement>('[role="toolbar"] [aria-label="Research mode"]')!
+const chips = () =>
+  [...document.body.querySelectorAll<HTMLButtonElement>('.fam-research__chip')].map((chip) =>
+    [...chip.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' '),
+  )
+const chip = (label: string) =>
+  [...document.body.querySelectorAll<HTMLButtonElement>('.fam-research__chip')].find((c) =>
+    c.textContent!.trim().startsWith(label),
+  )!
+/** Whose "add parents" controls the canvas offers (ghost slots and research pills). */
+const ghostsFor = () =>
+  [
+    ...new Set(
+      [...document.body.querySelectorAll<HTMLElement>('.fam-tree button')]
+        .map(
+          (b) =>
+            b
+              .getAttribute('aria-label')
+              ?.match(/^Add (?:parents|father|mother|parent) of (.+)$/)?.[1],
+        )
+        .filter((name): name is string => !!name),
+    ),
+  ].sort()
+const button = (text: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('button')].find(
+    (b) => b.textContent?.trim() === text,
+  )
+const suggestionTitles = () =>
+  [...document.body.querySelectorAll('.fam-panel .fam-suggest .fam-row-title')].map((row) =>
+    row.textContent?.trim(),
+  )
+
+describe('research mode on the tree page', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let router: Router
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    served = ARCHIVE
+    mocks.fetcher.mockReset()
+    mocks.fetcher.mockImplementation(reply)
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function open() {
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/tree', component: TreeView },
+        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/', component: { template: '<p>dashboard</p>' } },
+      ],
+    })
+    await router.push(`/tree?focus=${ARCHIVE.focus_id}`)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+  async function click(element: HTMLElement) {
+    element.click()
+    await flushPromises()
+  }
+  async function select(id: string) {
+    await click(cardOf(id))
+  }
+
+  it('dims the complete cards and counts the gaps on the others', async () => {
+    await open()
+    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+    expect(dimmed()).toEqual([])
+    expect(badge(OLENA)).toBeNull()
+
+    await click(toggle())
+    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+    expect(dimmed()).toEqual(COMPLETE)
+    expect(cards()).toHaveLength(ARCHIVE.people.length)
+    // Olena: her father only, an uncited name. Khrystyna: no parents, a birth without a
+    // date, uncited facts. Hanna: two births and an uncited death.
+    expect(badge(OLENA)).toBe('2')
+    expect(badge(idOf('Khrystyna'))).toBe('3')
+    expect(badge(HANNA)).toBe('2')
+    expect(badge(idOf('Mykhailo'))).toBeNull()
+    expect(cardOf(OLENA).getAttribute('aria-label')).toContain(
+      '2 research gaps: one parent missing, unsourced',
+    )
+  })
+
+  it('counts each gap in the legend, and each count filters', async () => {
+    await open()
+    expect(chips()).toEqual([])
+    await click(toggle())
+    expect(chips()).toEqual([
+      'No parents 8',
+      'One parent missing 2',
+      'No birth date 4',
+      'Unsourced 14',
+      'Conflicts 1',
+    ])
+
+    await click(chip('No birth date'))
+    expect(chip('No birth date').getAttribute('aria-pressed')).toBe('true')
+    expect(lit()).toEqual(['Khrystyna', 'Liubov', 'Roman', 'Yakiv'])
+    await click(chip('Conflicts'))
+    expect(chip('No birth date').getAttribute('aria-pressed')).toBe('false')
+    expect(lit()).toEqual(['Hanna'])
+
+    // Again: back to every gap.
+    await click(chip('Conflicts'))
+    expect(chip('Conflicts').getAttribute('aria-pressed')).toBe('false')
+    expect(dimmed()).toEqual(COMPLETE)
+  })
+
+  it('offers "add parents" on everyone drawn with a parent missing, in research mode only', async () => {
+    await open()
+    const missing = ARCHIVE.missing_parents
+    // Outside the mode: the focus's own lines only (where the layout has room for a slot).
+    const before = ghostsFor()
+    const offLine = missing.filter((entry) => !entry.direct).map((entry) => nameOf(entry.person_id))
+    expect(offLine.length).toBeGreaterThan(0)
+    expect(before.length).toBeGreaterThan(0)
+    expect(before.filter((name) => offLine.includes(name))).toEqual([])
+
+    await click(toggle())
+    expect(ghostsFor()).toEqual(missing.map((entry) => nameOf(entry.person_id)).sort())
+    // They stay lit with their people; under a filter of another gap they dim.
+    const pill = document.body.querySelector<HTMLElement>('.fam-add-pill')!
+    expect(pill.classList.contains('fam-node--dim')).toBe(false)
+    await click(chip('Conflicts'))
+    expect(pill.classList.contains('fam-node--dim')).toBe(true)
+
+    await click(toggle())
+    expect(ghostsFor()).toEqual(before)
+  })
+
+  it('lists the person page suggestions in the panel, and their actions open the sheets', async () => {
+    await open()
+    await select(OLENA)
+    expect(suggestionTitles()).toEqual([])
+
+    await click(toggle())
+    expect(suggestionTitles()).toEqual(['Find a source for a name', 'Add mother'])
+
+    await click(button('Add mother')!)
+    expect(document.body.textContent).toContain('Relative of Olena Vasylivna Hrytsenko')
+    expect(wrapper!.findComponent(AddPersonDrawer).props('target')).toMatchObject({
+      anchor: { id: OLENA },
+      relation: 'parent',
+      sex: 'female',
+    })
+
+    await click(button('Edit names')!)
+    expect(document.body.textContent).toContain('Edit person')
+
+    await select(YAKIV)
+    expect(suggestionTitles()).toContain('Add birth')
+    await click(button('Add birth')!)
+    expect(document.body.textContent).toContain('Add event')
+  })
+
+  it('opens the person page at the competing records for "Choose"', async () => {
+    await open()
+    await click(toggle())
+    await select(HANNA)
+    expect(suggestionTitles()[0]).toBe('Choose the preferred record')
+    await click(button('Choose')!)
+    expect(router.currentRoute.value.path).toBe(`/person/${HANNA}`)
+    expect(router.currentRoute.value.query).toEqual({ suggest: 'conflict-birth' })
+  })
+
+  it('reloads the tree after an action saves, and the counts follow', async () => {
+    await open()
+    await click(toggle())
+    await select(OLENA)
+    await click(button('Add mother')!)
+    const before = calls('/api/tree').length
+    // The server now knows Olena's mother.
+    const family = ARCHIVE.missing_parents.find((entry) => entry.person_id === OLENA)!.family_id
+    served = {
+      ...ARCHIVE,
+      missing_parents: ARCHIVE.missing_parents.filter((entry) => entry.person_id !== OLENA),
+      families: ARCHIVE.families.map((f) =>
+        f.id === family ? { ...f, partner2_id: f.partner2_id ?? idOf('Motria') } : f,
+      ),
+    }
+    wrapper!.findComponent(AddPersonDrawer).vm.$emit('saved', ARCHIVE.people[0])
+    await flushPromises()
+    expect(calls('/api/tree').length).toBe(before + 1)
+    expect(chip('One parent missing').textContent).toContain('1')
+    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('restores everything when it is turned off, and is not saved', async () => {
+    await open()
+    const before = ghostsFor()
+    await click(toggle())
+    await click(chip('Unsourced'))
+    await select(OLENA)
+    await click(toggle())
+
+    expect(toggle().getAttribute('aria-pressed')).toBe('false')
+    expect(dimmed()).toEqual([])
+    expect(document.body.querySelector('.fam-node__gaps')).toBeNull()
+    expect(chips()).toEqual([])
+    expect(document.body.querySelector('[aria-label="Legend"]')).not.toBeNull()
+    expect(suggestionTitles()).toEqual([])
+    expect(ghostsFor()).toEqual(before)
+    expect(calls('/api/me/tree-settings', 'PATCH')).toEqual([])
+
+    // On again: every gap, no filter left over.
+    await click(toggle())
+    expect(dimmed()).toEqual(COMPLETE)
+    expect(chip('Unsourced').getAttribute('aria-pressed')).toBe('false')
+  })
+})

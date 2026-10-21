@@ -171,3 +171,56 @@ describe('source suggestions', () => {
     ])
   })
 })
+
+// The rest of the Dashboard's "without a source" (#43): the tree's research mode counts a
+// person with an uncited name or event as unsourced, and its panel lists these suggestions.
+describe('names and other events without a source', () => {
+  it('asks for a source for the names, in the edit sheet', () => {
+    const items = suggestionsFor(person({ unsourced_names: 2, unsourced_events: 0 }), known)
+    expect(items).toEqual([
+      expect.objectContaining({
+        key: 'names-source',
+        title: 'Find sources for 2 names',
+        button: 'Edit names',
+        action: { kind: 'edit' },
+      }),
+    ])
+  })
+
+  it('sends the events beyond the birth, marriages and death to the timeline', () => {
+    const birth = personEvent({ type: 'birth', date: dateOf(1921) })
+    const items = suggestionsFor(
+      person({ events: [birth], unsourced_events: 3, unsourced_names: 0 }),
+      known,
+    )
+    expect(items.map((item) => [item.key, item.title, item.action])).toEqual([
+      [`source-${birth.id}`, 'Find a source for the birth', { kind: 'source', eventId: birth.id }],
+      ['events-source', 'Find sources for 2 more events', { kind: 'timeline' }],
+    ])
+  })
+
+  it('has nothing to add when every fact is cited', () => {
+    expect(suggestionsFor(person({ unsourced_names: 0, unsourced_events: 0 }), known)).toEqual([])
+  })
+})
+
+describe('a birth recorded as a phrase alone', () => {
+  it('asks for the date in that birth, as the Dashboard counts it undated', () => {
+    const phrase = {
+      ...date(1921),
+      start: null,
+      phrase: 'before the war',
+      display: '(before the war)',
+    }
+    const items = suggestionsFor(
+      person({ birth: { event_id: 'b1', date: phrase, place: null, place_text: null } } as never),
+      known,
+    )
+    expect(items).toEqual([
+      expect.objectContaining({
+        key: 'birth',
+        action: { kind: 'event', type: 'birth', eventId: 'b1' },
+      }),
+    ])
+  })
+})
