@@ -96,7 +96,7 @@ describe('a married woman whose married name is listed first', () => {
       global: { plugins: [router] },
     })
     expect(wrapper.find('.fam-person-row__display').text()).toBe('Hanna Ivanivna Kovalenko')
-    expect(wrapper.find('.fam-person-row__other').text()).toBe('née Shevchuk')
+    expect(wrapper.find('.fam-person-row__born').text()).toBe('née Shevchuk')
   })
 
   it('a woman known by her birth name gets no "née"', async () => {

@@ -24,16 +24,13 @@ const props = withDefaults(
 )
 const router = useRouter()
 
-// A quiet second name: "née Bondar" when the shown surname is not the birth one,
-// then the birth name in another script.
-const otherNames = computed(() =>
-  [
-    bornAs(props.person),
+// Quiet after the name: "née Bondar" when the shown surname is not the birth one
+// (on phones too), then the birth name in another script (from tablets up).
+const born = computed(() => bornAs(props.person))
+const otherScript = computed(
+  () =>
     props.person.other_names.find((name) => name.type === 'birth' && name.script !== 'latin')
       ?.display ?? '',
-  ]
-    .filter(Boolean)
-    .join(' · '),
 )
 const line = computed(() => {
   if (props.meta) return props.meta
@@ -56,7 +53,10 @@ const label = computed(() =>
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>
-      <span v-if="otherNames" class="fam-person-row__other">{{ otherNames }}</span>
+      <span v-if="born" class="fam-person-row__other fam-person-row__born">{{ born }}</span>
+      <span v-if="otherScript" class="fam-person-row__other fam-person-row__script">{{
+        otherScript
+      }}</span>
     </span>
     <span class="fam-row-sub fam-ellipsis fam-years">{{ line }}</span>
     <template v-if="chips" #trailing>
@@ -145,7 +145,7 @@ const label = computed(() =>
   color: var(--fam-conflict);
 }
 @media (max-width: 767px) {
-  .fam-person-row__other,
+  .fam-person-row__script,
   .fam-person-row__chip {
     display: none;
   }
