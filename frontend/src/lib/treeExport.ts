@@ -15,6 +15,7 @@ import {
   type CardLook,
   type CardMetrics,
   cardAge,
+  cardKin,
   cardLayoutOptions,
   cardMetrics,
 } from './treeCards'
@@ -114,7 +115,7 @@ export function exportLayout(
 
 // -- typography: the tree page's CSS (TreeCanvas.vue), desktop and phone -----------------
 
-type Line = 'given' | 'patronymic' | 'surname' | 'years' | 'city'
+type Line = 'given' | 'patronymic' | 'surname' | 'kin' | 'years' | 'city'
 type Tone = 'text' | 'muted' | 'dim'
 interface LineType {
   size: number
@@ -129,6 +130,7 @@ const TYPE: Record<'desktop' | 'compact', Record<Line, LineType>> = {
     given: { size: 12.5, weight: 600, height: 15, top: 0, tone: 'text' },
     patronymic: { size: 11.5, weight: 500, height: 14, top: 0, tone: 'text' },
     surname: { size: 11.5, weight: 400, height: 14, top: 0, tone: 'muted' },
+    kin: { size: 10, weight: 400, height: 13, top: 0, tone: 'muted' },
     years: { size: 10, weight: 400, height: 13, top: 1, tone: 'dim' },
     city: { size: 10, weight: 400, height: 13, top: 0, tone: 'muted' },
   },
@@ -136,6 +138,7 @@ const TYPE: Record<'desktop' | 'compact', Record<Line, LineType>> = {
     given: { size: 11.5, weight: 600, height: 14, top: 0, tone: 'text' },
     patronymic: { size: 10.5, weight: 500, height: 13, top: 0, tone: 'text' },
     surname: { size: 10.5, weight: 400, height: 13, top: 0, tone: 'muted' },
+    kin: { size: 9.5, weight: 400, height: 12, top: 0, tone: 'muted' },
     years: { size: 9.5, weight: 400, height: 13, top: 1, tone: 'dim' },
     city: { size: 9.5, weight: 400, height: 12, top: 0, tone: 'muted' },
   },
@@ -415,7 +418,10 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
     const out: [Line, string][] = [['given', givenName(person)]]
     if (shows('patronymic') && person.given && person.patronymic)
       out.push(['patronymic', person.patronymic])
-    out.push(['surname', nodeSurname(person)], ['years', age ? `${years} (${age})` : years])
+    out.push(['surname', nodeSurname(person)])
+    // The relation line keeps its row when it is empty (the Home person, no connection).
+    if (shows('relation') || shows('distance')) out.push(['kin', cardKin(person, look.fields)])
+    out.push(['years', age ? `${years} (${age})` : years])
     const city = shows('city') ? (person.city?.name ?? '') : ''
     if (city) out.push(['city', city])
     return out
@@ -432,7 +438,7 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       let y = top + size + box.topGap
       const width = node.w - 2 - box.topSide * 2
       for (const [line, content] of lines(person)) {
-        parts.push(text(content, node.x + node.w / 2, y, type[line], width, 'middle'))
+        if (content) parts.push(text(content, node.x + node.w / 2, y, type[line], width, 'middle'))
         y += type[line].height
       }
     } else {
@@ -442,7 +448,7 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       const width = node.x + node.w - 1 - box.right - x
       let y = node.y + (node.h - m.text) / 2
       for (const [line, content] of lines(person)) {
-        parts.push(text(content, x, y, type[line], width))
+        if (content) parts.push(text(content, x, y, type[line], width))
         y += type[line].height
       }
     }

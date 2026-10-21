@@ -152,6 +152,25 @@ describe('tree export: the SVG', () => {
     expect(texts(top.querySelector(`g.card[data-person="${focus.id}"]`)!)).toEqual(texts(card))
   })
 
+  it('writes the relation line under the surname, kept empty where there is no relation', () => {
+    const kovalenko = structuredClone(mykola) as unknown as Tree
+    const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!
+    const wife = kovalenko.people.find((person) => person.given === 'Hanna')!
+    focus.kinship = { name: 'grandfather', coefficient: '1/4', blood: true }
+    wife.kinship = null
+    const look: CardLook = { fields: ['relation', 'distance'], avatar: 'small', style: 'side' }
+    const { doc } = build({ tree: kovalenko, look })
+    const card = (personId: string) => doc.querySelector(`g.card[data-person="${personId}"]`)!
+    expect(texts(card(focus.id))).toEqual(['Mykola', 'Kovalenko', 'grandfather · 1/4', '1921–1998'])
+    expect(texts(card(wife.id))).not.toContain('')
+    // The years sit at the same height on both cards of the row.
+    const yearsY = (personId: string) => {
+      const all = Array.from(card(personId).querySelectorAll('text'))
+      return all[all.length - 1]!.getAttribute('y')
+    }
+    expect(yearsY(wife.id)).toBe(yearsY(focus.id))
+  })
+
   it('keeps a name with markup characters as text, in a file that parses', () => {
     const marked = structuredClone(tree)
     const taras = marked.people.find((person) => person.id === marked.focus_id)!
