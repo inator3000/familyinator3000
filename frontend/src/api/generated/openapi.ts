@@ -1194,6 +1194,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tree/path": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Tree Path
+         * @description How `to` is related to `from` and the chain that name describes: through the nearest
+         *     common ancestor for a blood relative, through the marriage for an in-law. Empty when they
+         *     are not connected; 404 when either is not a person of this archive.
+         */
+        get: operations["get_tree_path_api_tree_path_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/version": {
         parameters: {
             query?: never;
@@ -2226,6 +2248,27 @@ export interface components {
              * @enum {string}
              */
             status: "unused" | "redeemed" | "expired" | "revoked";
+        };
+        /**
+         * KinshipOut
+         * @description How one person is related to another, named from the closest relationship.
+         */
+        KinshipOut: {
+            /**
+             * Blood
+             * @description Whether the coefficient is above 0
+             */
+            blood: boolean;
+            /**
+             * Coefficient
+             * @description The coefficient of relationship as an exact reduced fraction ('1/2', '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step and adoptive-only relatives)
+             */
+            coefficient: string | null;
+            /**
+             * Name
+             * @description English, lower case, read as '<person> is <other>'s {name}': father, great-grandmother, 3rd great-grandfather, half-brother, first cousin once removed, sister-in-law, stepfather, wife's first cousin, relative by marriage
+             */
+            name: string;
         };
         /** LifeEndOut */
         LifeEndOut: {
@@ -4466,6 +4509,51 @@ export interface components {
              */
             up: number | null;
         };
+        /**
+         * TreePathLinkKind
+         * @enum {string}
+         */
+        TreePathLinkKind: "parent" | "child" | "partner";
+        /** TreePathLinkOut */
+        TreePathLinkOut: {
+            /**
+             * Family Id
+             * Format: uuid
+             * @description The family that joins the two
+             */
+            family_id: string;
+            /**
+             * From Id
+             * Format: uuid
+             */
+            from_id: string;
+            /** @description What `to_id` is of `from_id` */
+            kind: components["schemas"]["TreePathLinkKind"];
+            /**
+             * To Id
+             * Format: uuid
+             */
+            to_id: string;
+        };
+        /**
+         * TreePathOut
+         * @description The chain the relationship name describes: through the nearest common ancestor
+         *     for a blood relative, through the marriage for an in-law.
+         */
+        TreePathOut: {
+            /** @description How `to` is related to `from`; null when they are the same person or not connected */
+            kinship: components["schemas"]["KinshipOut"] | null;
+            /**
+             * Links
+             * @description One per consecutive pair of `people`
+             */
+            links: components["schemas"]["TreePathLinkOut"][];
+            /**
+             * People
+             * @description The chain from `from` to `to`, both included; empty when they are not connected, just `from` when they are the same person
+             */
+            people: string[];
+        };
         /** TreePersonOut */
         TreePersonOut: {
             /** Age */
@@ -4512,6 +4600,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** @description How this person is related to `home_id` (never to the focus); null for the Home person themself, without a Home person, and when the two are not connected */
+            kinship: components["schemas"]["KinshipOut"] | null;
             /**
              * Lifespan
              * @description 1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates
@@ -17708,6 +17798,134 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TreeOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_tree_path_api_tree_path_get: {
+        parameters: {
+            query: {
+                /** @description The person the relationship is named from */
+                from: string;
+                /** @description The person whose relationship is named */
+                to: string;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreePathOut"];
                 };
             };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */

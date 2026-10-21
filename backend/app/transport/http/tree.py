@@ -15,6 +15,7 @@ from app.contracts.tree import (
     HomePersonIn,
     HomePersonOut,
     TreeOut,
+    TreePathOut,
     TreeScope,
     TreeSettingsOut,
     TreeSettingsPatch,
@@ -65,6 +66,20 @@ async def get_tree(
     """A bounded subgraph around the focus, not a layout."""
 
     return await queries.tree(focus=focus, up=up, down=down, mode=mode, workspace=workspace, db=db)
+
+
+@router.get("/tree/path", response_model=TreePathOut, responses=_errors(errors.PERSON_NOT_FOUND))
+async def get_tree_path(
+    start: UUID = Query(alias="from", description="The person the relationship is named from"),
+    end: UUID = Query(alias="to", description="The person whose relationship is named"),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """How `to` is related to `from` and the chain that name describes: through the nearest
+    common ancestor for a blood relative, through the marriage for an in-law. Empty when they
+    are not connected; 404 when either is not a person of this archive."""
+
+    return await queries.path(start=start, end=end, workspace=workspace, db=db)
 
 
 @router.get("/me/tree-settings", response_model=TreeSettingsOut)

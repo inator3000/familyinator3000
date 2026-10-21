@@ -22,15 +22,19 @@ from app.contracts.tree import (
     DashboardOut,
     HomePersonIn,
     HomePersonOut,
+    KinshipOut,
     TreeMode,
     TreeOut,
+    TreePathOut,
     TreeScope,
     TreeSettingsOut,
     TreeSettingsPatch,
 )
 from app.domain.graph import WINDOW_CAP, FamilyGraph
+from app.domain.kinship import Kinship, KinshipEngine
+from app.domain.people import ENDING_TYPES
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, HomePerson, Person, Source, TreeSettings
+from db.models import Event, EventParticipant, HomePerson, Person, Source, TreeSettings
 
 ON_THIS_DAY = 5
 RECENT = 5
@@ -106,6 +110,10 @@ async def tree(
     rows = await store.load_graph(db, workspace_id)
     graph = rows.graph
     window = graph.window(focus, window_up, window_down, mode.value, cap=WINDOW_CAP)
+    kinship: dict[UUID, Kinship | None] = {}
+    if home is not None:
+        engine = await _kinship_engine(db, workspace_id, rows)
+        kinship = engine.relations(home, window.generation)
     snap = await snapshot(db, workspace_id, window.generation, rows=rows)
     dates = FamilyDates(
         await store.load_participations(
@@ -134,7 +142,12 @@ async def tree(
             "down": window.down,
             "total": window.total,
             "people": [
-                {**snap.summary(person_id), "generation": level, "city": city(snap, person_id)}
+                {
+                    **snap.summary(person_id),
+                    "generation": level,
+                    "city": city(snap, person_id),
+                    "kinship": _kinship_out(kinship.get(person_id)),
+                }
                 for person_id, level in in_window.items()
             ],
             "families": [
@@ -165,6 +178,75 @@ async def tree(
             ],
             "more_down": [
                 {"person_id": pid, "hidden": count} for pid, count in window.more_down.items()
+            ],
+        }
+    )
+
+
+# -- kinship ---------------------------------------------------------------------
+
+
+async def _kinship_engine(
+    db: AsyncSession, workspace_id: UUID, rows: store.GraphRows
+) -> KinshipEngine:
+    sex = dict(
+        (await db.execute(select(Person.id, Person.sex).where(Person.workspace_id == workspace_id)))
+        .tuples()
+        .all()
+    )
+    ended = (
+        await db.execute(
+            select(EventParticipant.family_id)
+            .join(
+                Event,
+                (Event.id == EventParticipant.event_id)
+                & (Event.workspace_id == EventParticipant.workspace_id),
+            )
+            .where(
+                EventParticipant.workspace_id == workspace_id,
+                EventParticipant.family_id.is_not(None),
+                EventParticipant.role == "principal",
+                Event.type.in_(ENDING_TYPES),
+            )
+        )
+    ).scalars()
+    kinds = {family_id: family.kind for family_id, family in rows.families.items()}
+    return KinshipEngine(rows.graph, sex, kinds, ended)
+
+
+def _kinship_out(kinship: Kinship | None) -> KinshipOut | None:
+    if kinship is None:
+        return None
+    coefficient = kinship.coefficient
+    return KinshipOut(
+        name=kinship.name,
+        coefficient=f"{coefficient.numerator}/{coefficient.denominator}" if coefficient else None,
+        blood=kinship.blood,
+    )
+
+
+async def path(
+    *, start: UUID, end: UUID, workspace: OperationContext, db: AsyncSession
+) -> TreePathOut:
+    """How ``end`` is related to ``start`` and the chain that name describes."""
+
+    workspace_id = workspace.workspace_id
+    await store.check_people(db, workspace_id, [(start, "from"), (end, "to")])
+    rows = await store.load_graph(db, workspace_id)
+    engine = await _kinship_engine(db, workspace_id, rows)
+    found = engine.path(start, end)
+    return TreePathOut.model_validate(
+        {
+            "kinship": _kinship_out(found.kinship),
+            "people": found.people,
+            "links": [
+                {
+                    "from_id": link.from_id,
+                    "to_id": link.to_id,
+                    "kind": link.kind,
+                    "family_id": link.family_id,
+                }
+                for link in found.links
             ],
         }
     )

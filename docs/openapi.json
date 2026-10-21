@@ -2961,6 +2961,41 @@
         "title": "InviteOut",
         "type": "object"
       },
+      "KinshipOut": {
+        "additionalProperties": false,
+        "description": "How one person is related to another, named from the closest relationship.",
+        "properties": {
+          "blood": {
+            "description": "Whether the coefficient is above 0",
+            "title": "Blood",
+            "type": "boolean"
+          },
+          "coefficient": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The coefficient of relationship as an exact reduced fraction ('1/2', '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step and adoptive-only relatives)",
+            "title": "Coefficient"
+          },
+          "name": {
+            "description": "English, lower case, read as '<person> is <other>'s {name}': father, great-grandmother, 3rd great-grandfather, half-brother, first cousin once removed, sister-in-law, stepfather, wife's first cousin, relative by marriage",
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "coefficient",
+          "blood"
+        ],
+        "title": "KinshipOut",
+        "type": "object"
+      },
       "LifeEndOut": {
         "additionalProperties": false,
         "properties": {
@@ -8895,6 +8930,89 @@
         "title": "TreeOut",
         "type": "object"
       },
+      "TreePathLinkKind": {
+        "enum": [
+          "parent",
+          "child",
+          "partner"
+        ],
+        "title": "TreePathLinkKind",
+        "type": "string"
+      },
+      "TreePathLinkOut": {
+        "additionalProperties": false,
+        "properties": {
+          "family_id": {
+            "description": "The family that joins the two",
+            "format": "uuid",
+            "title": "Family Id",
+            "type": "string"
+          },
+          "from_id": {
+            "format": "uuid",
+            "title": "From Id",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TreePathLinkKind",
+            "description": "What `to_id` is of `from_id`"
+          },
+          "to_id": {
+            "format": "uuid",
+            "title": "To Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "from_id",
+          "to_id",
+          "kind",
+          "family_id"
+        ],
+        "title": "TreePathLinkOut",
+        "type": "object"
+      },
+      "TreePathOut": {
+        "additionalProperties": false,
+        "description": "The chain the relationship name describes: through the nearest common ancestor\nfor a blood relative, through the marriage for an in-law.",
+        "properties": {
+          "kinship": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KinshipOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How `to` is related to `from`; null when they are the same person or not connected"
+          },
+          "links": {
+            "description": "One per consecutive pair of `people`",
+            "items": {
+              "$ref": "#/components/schemas/TreePathLinkOut"
+            },
+            "title": "Links",
+            "type": "array"
+          },
+          "people": {
+            "description": "The chain from `from` to `to`, both included; empty when they are not connected, just `from` when they are the same person",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "People",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kinship",
+          "people",
+          "links"
+        ],
+        "title": "TreePathOut",
+        "type": "object"
+      },
       "TreePersonOut": {
         "additionalProperties": false,
         "properties": {
@@ -9010,6 +9128,17 @@
             "title": "Id",
             "type": "string"
           },
+          "kinship": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KinshipOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this person is related to `home_id` (never to the focus); null for the Home person themself, without a Home person, and when the two are not connected"
+          },
           "lifespan": {
             "description": "1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates",
             "title": "Lifespan",
@@ -9122,7 +9251,8 @@
           "portrait_url",
           "updated_at",
           "generation",
-          "city"
+          "city",
+          "kinship"
         ],
         "title": "TreePersonOut",
         "type": "object"
@@ -47846,6 +47976,384 @@
           }
         ],
         "summary": "Get Tree",
+        "tags": [
+          "tree"
+        ]
+      }
+    },
+    "/api/tree/path": {
+      "get": {
+        "description": "How `to` is related to `from` and the chain that name describes: through the nearest\ncommon ancestor for a blood relative, through the marriage for an in-law. Empty when they\nare not connected; 404 when either is not a person of this archive.",
+        "operationId": "get_tree_path_api_tree_path_get",
+        "parameters": [
+          {
+            "description": "The person the relationship is named from",
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "description": "The person the relationship is named from",
+              "format": "uuid",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The person whose relationship is named",
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "description": "The person whose relationship is named",
+              "format": "uuid",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Workspace-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreePathOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_id_invalid",
+                            "workspace_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "api_token_workspace_missing"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_mismatch",
+                            "workspace_role_invalid",
+                            "workspace_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "person.not_found",
+                            "workspace_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Tree Path",
         "tags": [
           "tree"
         ]

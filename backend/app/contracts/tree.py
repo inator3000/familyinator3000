@@ -74,9 +74,30 @@ class CityOut(StrictResponseModel):
     )
 
 
+class KinshipOut(StrictResponseModel):
+    """How one person is related to another, named from the closest relationship."""
+
+    name: str = Field(
+        description="English, lower case, read as '<person> is <other>'s {name}': father,"
+        " great-grandmother, 3rd great-grandfather, half-brother, first cousin once removed,"
+        " sister-in-law, stepfather, wife's first cousin, relative by marriage"
+    )
+    coefficient: str | None = Field(
+        description="The coefficient of relationship as an exact reduced fraction ('1/2',"
+        " '1/8', '5/32'), summed over every line of descent; null when it is 0 (in-laws, step"
+        " and adoptive-only relatives)"
+    )
+    blood: bool = Field(description="Whether the coefficient is above 0")
+
+
 class TreePersonOut(PersonSummaryOut):
     generation: int = Field(description="Relative to the focus; negative for ancestors")
     city: CityOut | None = Field(description=CITY_RULE + "; null when neither has a place")
+
+    kinship: KinshipOut | None = Field(
+        description="How this person is related to `home_id` (never to the focus); null for"
+        " the Home person themself, without a Home person, and when the two are not connected"
+    )
 
 
 class TreeChildOut(StrictResponseModel):
@@ -175,6 +196,34 @@ def _unique_card_fields(fields: list[CardField] | None) -> list[CardField] | Non
 
 
 CardFields = Annotated[list[CardField], AfterValidator(_unique_card_fields)]
+
+
+class TreePathLinkKind(StrEnum):
+    PARENT = "parent"
+    CHILD = "child"
+    PARTNER = "partner"
+
+
+class TreePathLinkOut(StrictResponseModel):
+    from_id: UUID
+    to_id: UUID
+    kind: TreePathLinkKind = Field(description="What `to_id` is of `from_id`")
+    family_id: UUID = Field(description="The family that joins the two")
+
+
+class TreePathOut(StrictResponseModel):
+    """The chain the relationship name describes: through the nearest common ancestor
+    for a blood relative, through the marriage for an in-law."""
+
+    kinship: KinshipOut | None = Field(
+        description="How `to` is related to `from`; null when they are the same person or"
+        " not connected"
+    )
+    people: list[UUID] = Field(
+        description="The chain from `from` to `to`, both included; empty when they are not"
+        " connected, just `from` when they are the same person"
+    )
+    links: list[TreePathLinkOut] = Field(description="One per consecutive pair of `people`")
 
 
 class TreeSettingsOut(StrictResponseModel):
