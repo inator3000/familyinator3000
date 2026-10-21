@@ -158,6 +158,54 @@ class Archive:
             role="principal",
         )
 
+    def cite_family(self, family_id) -> None:
+        self._insert(
+            "citations",
+            id=uuid4(),
+            workspace_id=self.workspace,
+            source_id=self.source,
+            family_id=family_id,
+        )
+
+    def photo(self, family_id) -> None:
+        media_id = uuid4()
+        self._insert(
+            "media",
+            id=media_id,
+            workspace_id=self.workspace,
+            kind="photo",
+            title="Wedding",
+            file_name="wedding.jpg",
+            content_type="image/jpeg",
+            size_bytes=10,
+            sha256="0" * 64,
+        )
+        self._insert(
+            "media_links",
+            id=uuid4(),
+            workspace_id=self.workspace,
+            media_id=media_id,
+            family_id=family_id,
+            position=0,
+        )
+
+    def note(self, family_id) -> None:
+        families = _table("families", "id", "note")
+        self.connection.execute(
+            families.update().where(families.c.id == family_id).values(note="Жили у Лубнах")
+        )
+
+    def stepmother_alone(self) -> tuple[UUID, UUID]:
+        """A father with his child, his wife, and a family of the wife alone with
+        that child as Step (derivable: the row goes, the family is left alone)."""
+
+        father, stepmother, child = self.person(), self.person(), self.person()
+        self.child(self.family(father, None, kind="unknown"), child)
+        self.family(father, stepmother)
+        alone = self.family(None, stepmother, kind="unknown")
+        self.child(alone, child, "step", "step")
+        return alone, stepmother
+
 
 def _links(connection) -> dict[UUID, set[tuple[UUID, str, str]]]:
     found: dict = {}
@@ -248,6 +296,17 @@ def test_stored_step_links_take_the_derived_shape(database, capsys):
         kira_alone = a.family(None, kira, kind="unknown")
         a.child(kira_alone, maksym, "step", "step")
         a.marriage(kira_alone)
+        # Families the migration leaves alone with one partner but something of their
+        # own: a child of hers, a citation, a photo, a note. All four stay.
+        with_child, mother = a.stepmother_alone()
+        own_son = a.person()
+        a.child(with_child, own_son, position=1)
+        with_citation, _ = a.stepmother_alone()
+        a.cite_family(with_citation)
+        with_photo, _ = a.stepmother_alone()
+        a.photo(with_photo)
+        with_note, _ = a.stepmother_alone()
+        a.note(with_note)
         # Step to an empty slot.
         hryhorii, zakhar = a.person(), a.person()
         hryhorii_alone = a.family(hryhorii, None, kind="unknown")
@@ -257,8 +316,8 @@ def test_stored_step_links_take_the_derived_shape(database, capsys):
         _alembic(connection, command.upgrade, "head")
     printed = capsys.readouterr().out
     assert (
-        "0011 step links: moved 1, already there 1, derivable dropped 3, kept as foster 2, "
-        "empty-slot fixed 4, families created 1, families deleted 1"
+        "0011 step links: moved 1, already there 1, derivable dropped 7, kept as foster 2, "
+        "empty-slot fixed 8, families created 1, families deleted 1"
     ) in printed
 
     with engine.connect() as connection:
@@ -288,6 +347,10 @@ def test_stored_step_links_take_the_derived_shape(database, capsys):
         assert links[maksym] == {(nazar_alone, "birth", "birth")}
         assert families[kira_alone] == (None, kira)
         assert links[zakhar] == {(hryhorii_alone, "birth", "birth")}
+        assert links[own_son] == {(with_child, "birth", "birth")}
+        for kept in (with_child, with_citation, with_photo, with_note):
+            assert kept in families
+        assert families[with_child] == (None, mother)
         assert not any(
             "step" in (relation1, relation2)
             for found in links.values()
@@ -314,8 +377,8 @@ FTM = lines(
     "0 @I2@ INDI", "1 NAME Hanna /Hnatiuk/", "1 SEX F", "1 FAMS @F1@",
     "0 @I3@ INDI", "1 NAME Oksana /Hnatiuk/", "1 SEX F", "1 FAMS @F2@",
     "0 @I4@ INDI", "1 NAME Petro /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
-    "0 @I5@ INDI", "1 NAME Marta /Hnatiuk/", "1 SEX F", "1 FAMC @F2@", "2 SOUR @S1@",
-    "3 PAGE p. 7",
+    "0 @I5@ INDI", "1 NAME Marta /Hnatiuk/", "1 SEX F", "1 FAMC @F2@", "2 _FREL Natural",
+    "2 _MREL Step", "2 SOUR @S1@", "3 PAGE p. 7",
     "0 @I6@ INDI", "1 NAME Lev /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
     "2 PEDI STEP",
     "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I4@", "1 CHIL @I6@",
@@ -352,16 +415,24 @@ async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     with engine.connect() as connection:
         families = _families(connection)
         links = _links(connection)
-        recorded = set(
-            connection.execute(
-                sa.select(sa.column("record_id", sa.Uuid()))
-                .select_from(sa.table("gedcom_records"))
-                .where(sa.column("kind") == "family")
-            ).scalars()
-        )
-    # Marta now hangs from a family of Ivan alone, recorded under the import.
+        records = connection.execute(
+            sa.select(
+                sa.column("kind"),
+                sa.column("record_id", sa.Uuid()),
+                sa.column("part_id", sa.Uuid()),
+            ).select_from(sa.table("gedcom_records"))
+        ).all()
+    # Marta now hangs from a family of Ivan alone, recorded under the import; the
+    # record of her link (its kept _FREL/_MREL lines) follows it there.
     single = [fid for fid, partners in families.items() if None in partners]
-    assert len(single) == 1 and single[0] in recorded
+    assert len(single) == 1
+    assert ("family", single[0]) in {(kind, record) for kind, record, _part in records}
+    ((marta, _family, *_relations),) = [
+        (child, *link) for child, found in links.items() for link in found if link[0] == single[0]
+    ]
+    assert [part for kind, record, part in records if kind == "child" and record == marta] == [
+        single[0]
+    ]
     assert sum(len(found) for found in links.values()) == 3  # Petro, Lev in F1; Marta
 
     async with database_bundle_on(url) as bundle:

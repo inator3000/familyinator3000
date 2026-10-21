@@ -214,7 +214,8 @@ def derive_step_links(plans: list[FamilyPlan], report: mapping.Report) -> list[F
 
     Evidence on a link left out moves to the child's link to the same parent,
     else to the child. Returns the plans with the new families after their
-    source."""
+    source, without a FAM record this leaves empty (one partner, no children,
+    nothing of its own)."""
 
     rows: dict[str, list[tuple[FamilyPlan, ChildPlan]]] = defaultdict(list)
     partners_of: dict[str, set[str]] = defaultdict(set)
@@ -244,8 +245,11 @@ def derive_step_links(plans: list[FamilyPlan], report: mapping.Report) -> list[F
             if plan.partner(slot) is not None and link.relation_to(slot) != "step"
         }
 
+    touched: set[int] = set()
+
     def leave_out(plan: FamilyPlan, link: ChildPlan, parents: list[str]) -> None:
         plan.children.remove(link)
+        touched.add(id(plan))
         rows[link.xref] = [(p, c) for p, c in rows[link.xref] if c is not link]
         if not link.citations:
             return
@@ -300,6 +304,7 @@ def derive_step_links(plans: list[FamilyPlan], report: mapping.Report) -> list[F
                     link.extra_citations,
                 )
                 plan.children.remove(link)
+                touched.add(id(plan))
                 single.children.append(moved)
                 rows[link.xref] = [
                     (single, moved) if found is link else (other, found)
@@ -319,7 +324,25 @@ def derive_step_links(plans: list[FamilyPlan], report: mapping.Report) -> list[F
                 for slot in steps:
                     setattr(link, f"relation{slot}", "foster")
                 report.warn("step_link_foster", where)
-    return [item for plan in plans for item in (plan, *after[id(plan)])]
+    found = [item for plan in plans for item in (plan, *after[id(plan)])]
+    # A FAM record left with one partner, no children and nothing of its own (the lone
+    # step-parent of Add parent → Step) is not written, as 0011 deletes such families.
+    empty = [
+        plan
+        for plan in found
+        if id(plan) in touched
+        and not plan.children
+        and not plan.merged
+        and (plan.partner1 is None or plan.partner2 is None)
+        and not (plan.family.events or plan.family.note or plan.family.citations)
+        and not (plan.family.media or plan.family.ext)
+    ]
+    gone = {id(plan) for plan in empty}
+    kept = [plan for plan in found if id(plan) not in gone]
+    for plan in empty:
+        if kept:
+            kept[0].person_citations += plan.person_citations
+    return kept
 
 
 def _child_plan(child: str, family_xref: str, links: dict) -> ChildPlan:

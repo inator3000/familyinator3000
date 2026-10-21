@@ -15,13 +15,18 @@ pytestmark = pytest.mark.asyncio
 
 # The usual Family Tree Maker / Ancestry shapes: Petro in Ivan and Hanna's family and
 # again, Natural/Step, in Ivan and Oksana's; Marta only in Ivan and Oksana's,
-# Natural/Step, with a citation; Lev PEDI STEP in the second family; Yarema Step/Step
+# Natural/Step, with a citation (and Petro's left-out link cited too); Ruslan, Ivan's son,
+# PEDI STEP and cited in a family of Oksana alone; Lev PEDI STEP in the second family; Yarema Step/Step
 # under FAM.CHIL (the lines the archive keeps) to a couple nobody else links him to.
 FTM = lines(
     "0 @I1@ INDI", "1 NAME Ivan /Hnatiuk/", "1 SEX M", "1 FAMS @F1@", "1 FAMS @F2@",
+    "1 FAMS @F5@",
     "0 @I2@ INDI", "1 NAME Hanna /Hnatiuk/", "1 SEX F", "1 FAMS @F1@",
-    "0 @I3@ INDI", "1 NAME Oksana /Hnatiuk/", "1 SEX F", "1 FAMS @F2@",
+    "0 @I3@ INDI", "1 NAME Oksana /Hnatiuk/", "1 SEX F", "1 FAMS @F2@", "1 FAMS @F4@",
     "0 @I4@ INDI", "1 NAME Petro /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
+    "2 SOUR @S1@", "3 PAGE p. 3",
+    "0 @I10@ INDI", "1 NAME Ruslan /Hnatiuk/", "1 SEX M", "1 FAMC @F5@", "1 FAMC @F4@",
+    "2 PEDI STEP", "2 SOUR @S1@", "3 PAGE p. 9",
     "0 @I5@ INDI", "1 NAME Marta /Hnatiuk/", "1 SEX F", "1 FAMC @F2@", "2 SOUR @S1@",
     "3 PAGE p. 7",
     "0 @I6@ INDI", "1 NAME Lev /Hnatiuk/", "1 SEX M", "1 FAMC @F1@", "1 FAMC @F2@",
@@ -34,6 +39,8 @@ FTM = lines(
     "1 CHIL @I4@", "2 _FREL Natural", "2 _MREL Step",
     "1 CHIL @I5@", "2 _FREL Natural", "2 _MREL Step",
     "1 CHIL @I6@",
+    "0 @F4@ FAM", "1 WIFE @I3@", "1 CHIL @I10@",
+    "0 @F5@ FAM", "1 HUSB @I1@", "1 CHIL @I10@",
     "0 @F3@ FAM", "1 HUSB @I7@", "1 WIFE @I8@",
     "1 CHIL @I9@", "2 _FREL Step", "2 _MREL Step",
     "0 @S1@ SOUR", "1 TITL Parish book",
@@ -51,7 +58,7 @@ async def test_an_ftm_file_imports_into_the_derived_shape_and_undoes_whole(
     status, job = await upload(owner, FTM.encode())
     assert status == 201, job
     warnings = {item["code"]: item["count"] for item in job["preview"]["warnings"]}
-    assert (warnings["step_link_merged"], warnings["step_link_split"]) == (2, 1)
+    assert (warnings["step_link_merged"], warnings["step_link_split"]) == (3, 1)
     assert warnings["step_link_foster"] == 1
 
     await owner.ok("POST", f"/api/imports/{job['id']}/start")
@@ -67,6 +74,12 @@ async def test_an_ftm_file_imports_into_the_derived_shape_and_undoes_whole(
 
     petro = await owner.ok("GET", f"/api/people/{people['Petro']}")
     assert parents(petro) == [{("Ivan", "birth"), ("Hanna", "birth")}]
+    # The evidence of his left-out link to Ivan and Oksana is on his link to Ivan.
+    assert [c["page"] for c in petro["relatives"]["parents"][0]["citations"]] == ["p. 3"]
+    # Ruslan's link to Oksana alone goes with its family; its evidence is on Ruslan.
+    ruslan = await owner.ok("GET", f"/api/people/{people['Ruslan']}")
+    assert parents(ruslan) == [{("Ivan", "birth")}]
+    assert [c["page"] for c in ruslan["citations"]] == ["p. 9"]
     lev = await owner.ok("GET", f"/api/people/{people['Lev']}")
     assert parents(lev) == [{("Ivan", "birth"), ("Hanna", "birth")}]
     marta = await owner.ok("GET", f"/api/people/{people['Marta']}")
@@ -86,7 +99,12 @@ async def test_an_ftm_file_imports_into_the_derived_shape_and_undoes_whole(
     assert with_ivan["partner"]["given"] == "Ivan"
     assert with_ivan["marriage"]["date"]["display"] == "1950"
     assert with_ivan["children"] == []
-    assert {c["person"]["given"] for c in with_ivan["stepchildren"]} == {"Petro", "Lev", "Marta"}
+    assert {c["person"]["given"] for c in with_ivan["stepchildren"]} == {
+        "Petro",
+        "Lev",
+        "Marta",
+        "Ruslan",
+    }
 
     for version in ("5.5.1", "7.0"):
         text = (await export(owner, version)).decode("utf-8-sig")
