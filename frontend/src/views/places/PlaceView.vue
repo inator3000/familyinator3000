@@ -92,15 +92,18 @@ const p = computed(() => place.value)
 
 type Section = 'note' | 'events' | 'inside' | 'photos' | 'names' | 'lies' | 'lived' | 'sources'
 // Like the person page: the long reading on the left, the photos and the short facts on the
-// right. A phone has one column: the note, then the photos and short facts, then the lists.
-const WIDE: Section[][] = [
+// right.
+const COLUMNS: Section[][] = [
   ['note', 'events', 'inside'],
   ['photos', 'names', 'lies', 'lived', 'sources'],
 ]
-const PHONE: Section[][] = [
-  ['note', 'photos', 'names', 'lies', 'events', 'inside', 'lived', 'sources'],
-]
-const columns = computed(() => (isMobile.value ? PHONE : WIDE))
+// A phone has one column: the note, then the photos and short facts, then the lists. The
+// columns give way to it (`display: contents`) rather than being drawn again, so the same
+// cards stay mounted and an open photo viewer or upload survives a rotation.
+const PHONE: Section[] = ['note', 'photos', 'names', 'lies', 'events', 'inside', 'lived', 'sources']
+const columnStyle = computed(() => (isMobile.value ? { display: 'contents' } : undefined))
+const sectionStyle = (section: Section) =>
+  isMobile.value ? { order: PHONE.indexOf(section) } : undefined
 const summary = computed(() => {
   const record = p.value
   if (!record) return ''
@@ -348,11 +351,11 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         </div>
       </PageCard>
 
-      <!-- Two columns like the person page: its history and lists, its photos and facts. -->
+      <!-- Two columns like the person page; one on a phone (see COLUMNS and PHONE). -->
       <div class="fam-grid fam-grid--wide">
-        <div v-for="(column, index) in columns" :key="index" class="fam-stack">
+        <div v-for="(column, index) in COLUMNS" :key="index" class="fam-stack" :style="columnStyle">
           <template v-for="section in column" :key="section">
-            <PageCard v-if="section === 'note' && p.note?.trim()">
+            <PageCard v-if="section === 'note' && p.note?.trim()" :style="sectionStyle(section)">
               <SectionHeader title="Note" size="sm" />
               <p
                 id="place-note"
@@ -378,7 +381,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 }}</SoftButton
               >
             </PageCard>
-            <PageCard v-else-if="section === 'events'">
+            <PageCard v-else-if="section === 'events'" :style="sectionStyle(section)">
               <SectionHeader title="Events here" :hint="summary" size="sm" />
               <p v-if="!p.people_here.length" class="place-muted">
                 No events here yet. Pick this place on an event or a source.
@@ -413,7 +416,10 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </ul>
               </section>
             </PageCard>
-            <PageCard v-else-if="section === 'inside' && p.child_places.length">
+            <PageCard
+              v-else-if="section === 'inside' && p.child_places.length"
+              :style="sectionStyle(section)"
+            >
               <SectionHeader
                 title="Places inside"
                 :hint="String(p.child_places.length)"
@@ -433,8 +439,12 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </li>
               </ul>
             </PageCard>
-            <PlacePhotos v-else-if="section === 'photos'" :place="p" />
-            <PageCard v-else-if="section === 'names'">
+            <PlacePhotos
+              v-else-if="section === 'photos'"
+              :place="p"
+              :style="sectionStyle(section)"
+            />
+            <PageCard v-else-if="section === 'names'" :style="sectionStyle(section)">
               <SectionHeader title="Names over time" :hint="String(p.names.length)" size="sm" />
               <ul class="place-dated">
                 <li v-for="item in p.names" :key="item.position" class="place-dated__row">
@@ -451,7 +461,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </li>
               </ul>
             </PageCard>
-            <PageCard v-else-if="section === 'lies'">
+            <PageCard v-else-if="section === 'lies'" :style="sectionStyle(section)">
               <SectionHeader title="Lies in" size="sm" />
               <p v-if="!p.parents.length" class="place-muted">
                 Not inside another place yet. Edit to say which district, region or parish it lay
@@ -476,7 +486,10 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </ul>
               </template>
             </PageCard>
-            <PageCard v-else-if="section === 'lived' && lived.length">
+            <PageCard
+              v-else-if="section === 'lived' && lived.length"
+              :style="sectionStyle(section)"
+            >
               <SectionHeader title="Born, married, died here" size="sm" />
               <section v-for="group in lived" :key="group.title" class="place-lived">
                 <h3 class="place-lived__title">{{ group.title }}</h3>
@@ -495,7 +508,10 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </ul>
               </section>
             </PageCard>
-            <PageCard v-else-if="section === 'sources' && p.sources.length">
+            <PageCard
+              v-else-if="section === 'sources' && p.sources.length"
+              :style="sectionStyle(section)"
+            >
               <SectionHeader title="Sources made here" :hint="String(p.sources.length)" size="sm" />
               <ul class="place-sources">
                 <li v-for="source in p.sources" :key="source.id" class="place-source">
