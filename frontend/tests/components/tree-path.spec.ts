@@ -36,6 +36,9 @@ const OLHA = id('Olha', 1)
 const LIUDMYLA = id('Liudmyla', 1)
 const LIDIIA = id('Lidiia', 0)
 const STEPAN = id('Stepan', -1)
+const HANNA = id('Hanna', 0)
+const NATALIA = id('Natalia', 1)
+const OKSANA = id('Oksana', 2)
 /** The child's birth family. */
 const familyOf = (child: string) =>
   mykola.families.find((f) => f.children.some((c) => c.person_id === child))!.id
@@ -48,6 +51,8 @@ const KINSHIP: Record<string, { name: string; coefficient: string | null; blood:
   [HRYHORII]: { name: 'great-great-grandfather', coefficient: '1/16', blood: true },
   [LIUDMYLA]: { name: 'relative by marriage', coefficient: null, blood: false },
   [LIDIIA]: { name: 'half great-aunt', coefficient: '1/16', blood: true },
+  [OKSANA]: { name: 'sister', coefficient: '1/2', blood: true },
+  [IRYNA]: { name: 'half-sister', coefficient: '1/4', blood: true },
 }
 
 interface Scene {
@@ -96,6 +101,7 @@ const PATHS: Record<string, TreePath> = {
     kinship: KINSHIP[HRYHORII]!,
     people: [ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII],
     links: parentLinks([ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII]),
+    turn_partners: [],
   },
   [`${ANDRII}>${OLHA}`]: {
     kinship: KINSHIP[OLHA]!,
@@ -104,6 +110,8 @@ const PATHS: Record<string, TreePath> = {
       ...parentLinks([ANDRII, PETRO, MYKOLA]),
       { from_id: MYKOLA, to_id: OLHA, kind: 'child', family_id: familyOf(OLHA) },
     ],
+    // Petro and Olha are Mykola and Hanna's children.
+    turn_partners: [HANNA],
   },
   [`${IRYNA}>${OLHA}`]: {
     kinship: { name: 'aunt', coefficient: '1/4', blood: true },
@@ -112,8 +120,10 @@ const PATHS: Record<string, TreePath> = {
       ...parentLinks([IRYNA, PETRO, MYKOLA]),
       { from_id: MYKOLA, to_id: OLHA, kind: 'child', family_id: familyOf(OLHA) },
     ],
+    // Petro and Olha are Mykola and Hanna's children.
+    turn_partners: [HANNA],
   },
-  [`${IRYNA}>${STEPAN}`]: { kinship: null, people: [], links: [] },
+  [`${IRYNA}>${STEPAN}`]: { kinship: null, people: [], links: [], turn_partners: [] },
   [`${OLHA}>${IRYNA}`]: {
     kinship: { name: 'niece', coefficient: '1/4', blood: true },
     people: [OLHA, MYKOLA, PETRO, IRYNA],
@@ -122,6 +132,26 @@ const PATHS: Record<string, TreePath> = {
       { from_id: MYKOLA, to_id: PETRO, kind: 'child', family_id: familyOf(PETRO) },
       { from_id: PETRO, to_id: IRYNA, kind: 'child', family_id: familyOf(IRYNA) },
     ],
+    turn_partners: [HANNA],
+  },
+  // Oksana is Andrii's full sister (Petro and Natalia); Iryna his half-sister (Petro and Liudmyla).
+  [`${ANDRII}>${OKSANA}`]: {
+    kinship: { name: 'sister', coefficient: '1/2', blood: true },
+    people: [ANDRII, PETRO, OKSANA],
+    links: [
+      { from_id: ANDRII, to_id: PETRO, kind: 'parent', family_id: familyOf(ANDRII) },
+      { from_id: PETRO, to_id: OKSANA, kind: 'child', family_id: familyOf(OKSANA) },
+    ],
+    turn_partners: [NATALIA],
+  },
+  [`${ANDRII}>${IRYNA}`]: {
+    kinship: { name: 'half-sister', coefficient: '1/4', blood: true },
+    people: [ANDRII, PETRO, IRYNA],
+    links: [
+      { from_id: ANDRII, to_id: PETRO, kind: 'parent', family_id: familyOf(ANDRII) },
+      { from_id: PETRO, to_id: IRYNA, kind: 'child', family_id: familyOf(IRYNA) },
+    ],
+    turn_partners: [],
   },
 }
 
@@ -448,8 +478,11 @@ describe('the path on the tree page', () => {
     await select(OLHA, { shiftKey: true })
     expect(calls('/api/tree/path').map((url) => url.search)).toEqual([`?from=${IRYNA}&to=${OLHA}`])
     expect(banner()?.textContent?.trim()).toBe('Olha is Iryna’s aunt · 1/4')
-    expect(chain()).toBe('Iryna → Petro (father) → Mykola (grandfather) → Olha (his daughter)')
-    expect(lit()).toEqual(names(IRYNA, PETRO, MYKOLA, OLHA))
+    // The chain turns at Mykola and Hanna, Petro's and Olha's parents: one step, both lit.
+    expect(chain()).toBe(
+      'Iryna → Petro (father) → Mykola & Hanna (grandparents) → Olha (their daughter)',
+    )
+    expect(lit()).toEqual(names(IRYNA, PETRO, MYKOLA, HANNA, OLHA))
     // The shift-clicked card is the selection now.
     expect(cardOf(OLHA).getAttribute('aria-pressed')).toBe('true')
     // Shift+click on the selected card itself only selects it.
@@ -463,8 +496,45 @@ describe('the path on the tree page', () => {
     await open()
     await select(OLHA)
     await select(IRYNA, { shiftKey: true })
-    expect(chain()).toBe('Olha → Mykola (father) → You (his son) → Iryna (your daughter)')
+    expect(chain()).toBe(
+      'Olha → Mykola & Hanna (parents) → You (their son) → Iryna (your daughter)',
+    )
     expect(banner()?.textContent?.trim()).toBe('Iryna is Olha’s niece · 1/4')
+  })
+
+  it('lights both parents of full siblings and only the shared one of half siblings', async () => {
+    await open()
+    await select(OKSANA)
+    await showPath()
+    expect(chain()).toBe('You → Petro & Natalia (parents) → Oksana (their daughter)')
+    expect(lit()).toEqual(names(ANDRII, PETRO, NATALIA, OKSANA))
+    // The partner's name selects her like any step.
+    ;[...document.body.querySelectorAll<HTMLElement>('.fam-path__name')]
+      .find((name) => name.textContent === 'Natalia')!
+      .click()
+    await flushPromises()
+    expect(cardOf(NATALIA).getAttribute('aria-pressed')).toBe('true')
+
+    await select(IRYNA)
+    await showPath()
+    expect(chain()).toBe('You → Petro (father) → Iryna (his daughter)')
+    expect(lit()).toEqual(names(ANDRII, PETRO, IRYNA))
+  })
+
+  it('links a turn partner the tree does not draw to their page', async () => {
+    scene.drawn = () => mykola.people.map((p) => p.id).filter((x) => x !== HANNA)
+    await open()
+    await select(IRYNA)
+    await select(OLHA, { shiftKey: true })
+    expect(chain()).toBe(
+      'Iryna → Petro (father) → Mykola & Hanna (grandparents) → Olha (their daughter)',
+    )
+    const away = document.body.querySelector<HTMLAnchorElement>('a.fam-path__name--away')!
+    expect(away.textContent?.trim()).toBe('Hanna')
+    expect(away.getAttribute('href')).toBe(`/person/${HANNA}`)
+    // Mykola, the chain's top, is the focus already.
+    expect(document.body.textContent).toContain('Part of the path is outside this view.')
+    expect(lit()).toEqual(names(IRYNA, PETRO, MYKOLA, OLHA))
   })
 
   it('says when two people are not related through recorded links', async () => {

@@ -38,7 +38,15 @@ import TreePathChain from '../../components/TreePathChain.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, shortName } from '../../lib/people'
 import type { TreeEmphasis } from '../../lib/treeEmphasis'
-import { kinText, type PathPerson, pathSentence, pathSteps, pathTop } from '../../lib/treePath'
+import {
+  coupleLinks,
+  kinText,
+  type PathPerson,
+  pathSentence,
+  pathSteps,
+  pathTop,
+  turnCouples,
+} from '../../lib/treePath'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile } from '../../lib/viewport'
 import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
@@ -280,8 +288,12 @@ function clearPath() {
   pathGeneration++
   path.value = null
 }
+/** Everyone the path lights: its chain and the partners it turns at. */
+function pathPeople(answer: TreePath | null | undefined): string[] {
+  return answer ? [...answer.people, ...answer.turn_partners] : []
+}
 async function loadAway(mine: number) {
-  const ids = (path.value?.answer?.people ?? []).filter(
+  const ids = pathPeople(path.value?.answer).filter(
     (id) => !people.value.has(id) && !away.value.has(id),
   )
   const found = await Promise.all(ids.map((id) => api.person(id).catch(() => null)))
@@ -315,12 +327,22 @@ const pathChain = computed(() => {
   const partners = new Set(
     (tree.value?.families ?? []).filter((f) => f.kind === 'partners').map((f) => f.id),
   )
-  return pathSteps(answer, pathPerson, partners).map((step) => ({
+  const couples = turnCouples(answer, tree.value?.families)
+  return pathSteps(answer, pathPerson, partners, couples).map((step) => ({
     ...step,
     drawn: people.value.has(step.id),
+    partners: step.partners?.map((partner) => ({
+      ...partner,
+      drawn: people.value.has(partner.id),
+    })),
   }))
 })
-const pathMissing = computed(() => pathChain.value?.filter((step) => !step.drawn).length ?? 0)
+const pathMissing = computed(
+  () =>
+    pathChain.value
+      ?.flatMap((step) => [step, ...(step.partners ?? [])])
+      .filter((step) => !step.drawn).length ?? 0,
+)
 const pathTopId = computed(() => (path.value?.answer ? pathTop(path.value.answer) : null))
 const pathTitle = computed(() =>
   !path.value || path.value.from === tree.value?.home_id
@@ -348,7 +370,7 @@ const emphasis = computed<TreeEmphasis | null>(() => {
   const answer = path.value?.answer
   if (!answer || !path.value) return null
   if (!answer.people.length) return { lit: new Set([path.value.from, path.value.to]) }
-  return { lit: new Set(answer.people), links: answer.links }
+  return { lit: new Set(pathPeople(answer)), links: [...answer.links, ...coupleLinks(answer)] }
 })
 
 /** The panel's line: "Your great-uncle · 1/8", from the tree data. */
@@ -385,7 +407,7 @@ async function framePath() {
   await nextTick()
   await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   await nextTick()
-  const ids = path.value?.answer?.people ?? []
+  const ids = pathPeople(path.value?.answer)
   if (ids.length) canvas.value?.frame(ids)
 }
 /** Refocus on the chain's top person (their common ancestor), so that the window may hold it. */

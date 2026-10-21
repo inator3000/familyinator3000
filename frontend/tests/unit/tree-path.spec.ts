@@ -3,7 +3,15 @@ import type { Tree, TreePathLink } from '../../src/api/contracts'
 import { cardKin } from '../../src/lib/treeCards'
 import { emphasisSegments } from '../../src/lib/treeEmphasis'
 import { layoutTree } from '../../src/lib/treeLayout'
-import { type PathPerson, pathSentence, pathSteps, pathTop } from '../../src/lib/treePath'
+import {
+  coupleLinks,
+  type PathPerson,
+  type PathStep,
+  pathSentence,
+  pathSteps,
+  pathTop,
+  turnCouples,
+} from '../../src/lib/treePath'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
 // The path between two people in words (the chain's steps, the sentence, the top person), the
@@ -38,8 +46,14 @@ function chain(ids: string[], kinds: TreePathLink['kind'][], family = (i: number
     })),
   }
 }
-const read = (steps: { name: string; role: string }[]) =>
-  steps.map((step) => (step.role ? `${step.name} (${step.role})` : step.name)).join(' → ')
+/** The chain as the panel reads it: a couple's step names both. */
+const read = (steps: PathStep[]) =>
+  steps
+    .map((step) => {
+      const who = [step, ...(step.partners ?? [])].map((p) => p.name).join(' & ')
+      return step.role ? `${who} (${step.role})` : who
+    })
+    .join(' → ')
 
 describe('the steps of a path', () => {
   it('names the climb from the first person, then each step from the one before', () => {
@@ -95,6 +109,69 @@ describe('the steps of a path', () => {
     expect(read(pathSteps(through, you))).toBe(
       'Kateryna → Mykola (father) → You (his son) → Petro (your son)',
     )
+  })
+
+  it('names a couple the chain turns at as one step, in the plural, and the next as theirs', () => {
+    const cousins = chain(
+      ['ivan', 'mykola', 'stepan', 'ostap', 'roman'],
+      ['parent', 'parent', 'child', 'child'],
+    )
+    const couples = new Map([['stepan', ['kateryna']]])
+    const steps = pathSteps(cousins, person, new Set(), couples)
+    expect(read(steps)).toBe(
+      'Ivan → Mykola (father) → Stepan & Kateryna (grandparents) → Ostap (their son) → Roman (his son)',
+    )
+    expect(steps[2]!.partners).toEqual([{ id: 'kateryna', name: 'Kateryna', full: 'Kateryna K.' }])
+    // The greats rule holds for the couple too.
+    const far = chain(
+      ['ivan', 'mykola', 'stepan', 'hryhorii', 'vasyl', 'ostap', 'roman'],
+      ['parent', 'parent', 'parent', 'parent', 'parent', 'child'],
+    )
+    const top = (at: string) => pathSteps(far, person, new Set(), new Map([[at, ['olena']]]))
+    expect(top('hryhorii')[3]!.role).toBe('great-grandparents')
+    expect(top('ostap')[5]!.role).toBe('3rd great-grandparents')
+    expect(top('ostap')[6]!.role).toBe('their son')
+    // Siblings below their parents, and an in-law whose side turns at a couple.
+    const siblings = chain(['ivan', 'petro', 'taras'], ['parent', 'child'])
+    expect(read(pathSteps(siblings, person, new Set(), new Map([['petro', ['olena']]])))).toBe(
+      'Ivan → Petro & Olena (parents) → Taras (their son)',
+    )
+    const inLaw = chain(['ivan', 'kateryna', 'andrii', 'bohdan'], ['partner', 'parent', 'child'])
+    expect(read(pathSteps(inLaw, person, new Set(), new Map([['andrii', ['olena']]])))).toBe(
+      'Ivan → Kateryna (wife) → Andrii & Olena (her parents) → Bohdan (their son)',
+    )
+  })
+
+  it('gives each turn partner the turn of the couple they make, when that can be told', () => {
+    const cousins = chain(
+      ['ivan', 'mykola', 'stepan', 'ostap', 'roman'],
+      ['parent', 'parent', 'child', 'child'],
+    )
+    // One turn: its partner, whatever the drawn families.
+    expect(turnCouples({ ...cousins, turn_partners: ['kateryna'] })).toEqual(
+      new Map([['stepan', ['kateryna']]]),
+    )
+    expect(turnCouples({ ...cousins, turn_partners: [] })).toEqual(new Map())
+    // Two turns (a relative by marriage): the drawn families tell whose partner is whose.
+    const twice = {
+      ...chain(
+        ['ivan', 'petro', 'taras', 'olena', 'andrii', 'bohdan'],
+        ['parent', 'child', 'partner', 'parent', 'child'],
+      ),
+      turn_partners: ['kateryna', 'sasha'],
+    }
+    const families = [
+      { partner1_id: 'andrii', partner2_id: 'sasha' },
+      { partner1_id: 'petro', partner2_id: 'kateryna' },
+    ]
+    expect(turnCouples(twice, families)).toEqual(
+      new Map([
+        ['petro', ['kateryna']],
+        ['andrii', ['sasha']],
+      ]),
+    )
+    // Not drawn: the chain leaves them out rather than guess.
+    expect(turnCouples(twice, [])).toEqual(new Map())
   })
 
   it('puts a refocus on the common ancestor, or on the first person of a descent', () => {
@@ -253,6 +330,42 @@ describe('the lit wires of a path', () => {
         { from_id: mykolaId, to_id: hanna, kind: 'partner', family_id: 'not-drawn' },
       ]),
     ).toEqual([])
+  })
+
+  it('lights the couple a path turns at as one stop: both halves of their line', () => {
+    const [petro, mykolaId, hanna, olha] = [
+      id('Petro', 1),
+      id('Mykola', 0),
+      id('Hanna', 0),
+      id('Olha', 1),
+    ]
+    const path = {
+      people: [petro, mykolaId, olha],
+      links: [
+        { from_id: petro, to_id: mykolaId, kind: 'parent' as const, family_id: family(petro) },
+        { from_id: mykolaId, to_id: olha, kind: 'child' as const, family_id: family(olha) },
+      ],
+      turn_partners: [hanna],
+    }
+    const reaches = (segments: ReturnType<typeof emphasisSegments>, personId: string) => {
+      const n = node(personId)
+      return segments.some((s) =>
+        [
+          [s.x1, s.y1],
+          [s.x2, s.y2],
+        ].some(
+          ([x, y]) =>
+            x! >= n.x - 0.5 && x! <= n.x + n.w + 0.5 && y! >= n.y - 0.5 && y! <= n.y + n.h + 0.5,
+        ),
+      )
+    }
+    expect(reaches(emphasisSegments(layout, path.links), hanna)).toBe(false)
+    const segments = emphasisSegments(layout, [...path.links, ...coupleLinks(path)])
+    expect(reaches(segments, hanna)).toBe(true)
+    expect(joins(segments, petro, olha)).toBe(true)
+    expect(joins(segments, hanna, mykolaId)).toBe(true)
+    // A half relative's chain has no partner and no extra wire.
+    expect(coupleLinks({ ...path, turn_partners: [] })).toEqual([])
   })
 
   it('chains the links of a longer path into one line, newer generations on top too', () => {

@@ -5,13 +5,16 @@ import { SoftButton } from '@inator/ui-kit'
 import { RouterLink } from 'vue-router'
 import type { PathStep } from '../lib/treePath'
 
+type Named = { id: string; name: string; full: string; drawn: boolean }
+
 /** The chain of people between two, in the person panel: each name selects that person on the
- * tree, or opens the person page of someone the tree does not draw. */
+ * tree, or opens the person page of someone the tree does not draw. A couple the chain turns at
+ * is one step with both names. */
 defineProps<{
   /** "Path from you", "Path from Ivan". */
   title: string
   /** Null while the path loads. */
-  steps: (PathStep & { drawn: boolean })[] | null
+  steps: (Omit<PathStep, 'partners'> & { drawn: boolean; partners?: Named[] })[] | null
   failed?: boolean
   /** The person panel's person, marked in the chain. */
   current?: string | null
@@ -36,25 +39,28 @@ const emit = defineEmits<{
     <ol v-else-if="steps.length" class="fam-path__chain">
       <li v-for="(step, index) in steps" :key="step.id" class="fam-path__step">
         <span v-if="index" class="fam-path__arrow" aria-hidden="true">→</span>
-        <button
-          v-if="step.drawn"
-          type="button"
-          class="fam-path__name"
-          :class="{ 'fam-path__name--current': step.id === current }"
-          :aria-current="step.id === current ? 'true' : undefined"
-          :title="step.full"
-          @click="emit('select', step.id)"
-          >{{
-            step.name
-          }}</button
-        >
-        <RouterLink
-          v-else
-          class="fam-path__name fam-path__name--away"
-          :to="`/person/${step.id}`"
-          :title="`${step.full}: not on this tree view; opens their page`"
-          >{{ step.name }}<n-icon :component="OpenOutline" size="11" /></RouterLink
-        >
+        <template v-for="(who, at) in [step, ...(step.partners ?? [])]" :key="who.id">
+          <span v-if="at" class="fam-path__and"> &amp; </span>
+          <button
+            v-if="who.drawn"
+            type="button"
+            class="fam-path__name"
+            :class="{ 'fam-path__name--current': who.id === current }"
+            :aria-current="who.id === current ? 'true' : undefined"
+            :title="who.full"
+            @click="emit('select', who.id)"
+            >{{
+              who.name
+            }}</button
+          >
+          <RouterLink
+            v-else
+            class="fam-path__name fam-path__name--away"
+            :to="`/person/${who.id}`"
+            :title="`${who.full}: not on this tree view; opens their page`"
+            >{{ who.name }}<n-icon :component="OpenOutline" size="11" /></RouterLink
+          >
+        </template>
         <span v-if="step.role" class="fam-path__role"> ({{ step.role }})</span>
       </li>
     </ol>
@@ -129,6 +135,10 @@ const emit = defineEmits<{
   color: var(--color-text-muted);
   text-decoration: underline dotted;
   text-underline-offset: 3px;
+}
+.fam-path__and {
+  white-space: pre;
+  color: var(--color-text-muted);
 }
 .fam-path__role {
   white-space: pre;
