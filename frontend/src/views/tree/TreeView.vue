@@ -307,7 +307,7 @@ function pathPerson(id: string): PathPerson {
   const known = drawn
     ? { id, name: givenName(drawn), full: shortName(drawn), sex: drawn.sex }
     : (away.value.get(id) ?? { id, name: '…', full: '…', sex: 'unknown' as const })
-  return id === tree.value?.home_id ? { ...known, name: 'You' } : known
+  return id === tree.value?.home_id ? { ...known, name: 'You', you: true } : known
 }
 const pathChain = computed(() => {
   const answer = path.value?.answer
@@ -411,8 +411,9 @@ function onKeydown(event: KeyboardEvent) {
   if (viewOpen.value || adding.value || editing.value || editingFamily.value) return
   clearPath()
 }
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+// In the capture phase, so the open state is read before the popover's own Esc closes it.
+onMounted(() => window.addEventListener('keydown', onKeydown, true))
+onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown, true))
 
 // The canvas leaves room for the docked panel (desktop) or the card's peek (phone).
 let observer: ResizeObserver | null = null

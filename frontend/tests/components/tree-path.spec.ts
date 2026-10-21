@@ -374,6 +374,23 @@ describe('the path on the tree page', () => {
     }
   })
 
+  it('lets Esc close the View popover first and clear the path on the next press', async () => {
+    await open()
+    await select(HRYHORII)
+    await showPath()
+    const view = button('View')!
+    view.click()
+    await flushPromises()
+    expect(view.getAttribute('aria-expanded')).toBe('true')
+    view.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(view.getAttribute('aria-expanded')).toBe('false')
+    expect(banner()).toBeTruthy()
+    view.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    await flushPromises()
+    expect(banner()).toBeNull()
+  })
+
   it('draws the path between the selected card and a shift-clicked one', async () => {
     await open()
     await select(IRYNA)

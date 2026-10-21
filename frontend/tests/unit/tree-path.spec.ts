@@ -88,6 +88,13 @@ describe('the steps of a path', () => {
     expect(read(pathSteps(theirs, person))).toBe('Ivan → Sasha (child) → Petro (grandson)')
     const turn = chain(['ivan', 'sasha', 'petro'], ['parent', 'child'])
     expect(read(pathSteps(turn, person))).toBe('Ivan → Sasha (parent) → Petro (their son)')
+    // Through you, the next step is yours.
+    const you = (id: string) =>
+      id === 'ivan' ? { ...person(id), name: 'You', you: true } : person(id)
+    const through = chain(['kateryna', 'mykola', 'ivan', 'petro'], ['parent', 'child', 'child'])
+    expect(read(pathSteps(through, you))).toBe(
+      'Kateryna → Mykola (father) → You (his son) → Petro (your son)',
+    )
   })
 
   it('puts a refocus on the common ancestor, or on the first person of a descent', () => {
@@ -218,6 +225,14 @@ describe('the lit wires of a path', () => {
     ])
     expect(segments.length).toBeGreaterThanOrEqual(3)
     expect(joins(segments, son, father)).toBe(true)
+    // Only the father's half of the couple's line: nothing reaches his wife's card.
+    const mother = node(id('Hanna', 0))
+    const inside = (x: number, y: number) =>
+      x >= mother.x - 0.5 &&
+      x <= mother.x + mother.w + 0.5 &&
+      y >= mother.y - 0.5 &&
+      y <= mother.y + mother.h + 0.5
+    expect(segments.some((s) => inside(s.x1, s.y1) || inside(s.x2, s.y2))).toBe(false)
     // The same link read the other way lights the same wires.
     const back = emphasisSegments(layout, [
       { from_id: father, to_id: son, kind: 'child', family_id: family(son) },

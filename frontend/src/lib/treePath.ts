@@ -15,6 +15,8 @@ export interface PathPerson {
   /** The given name with the surname. */
   full: string
   sex: Sex
+  /** The member's Home person, who reads as "You". */
+  you?: boolean
 }
 
 export interface PathStep {
@@ -38,7 +40,8 @@ const word = (role: string, sex: Sex) => {
   const [male, female, other] = WORDS[role]!
   return sex === 'male' ? male : sex === 'female' ? female : other
 }
-const pronoun = (sex: Sex) => (sex === 'male' ? 'his' : sex === 'female' ? 'her' : 'their')
+const pronoun = ({ sex, you }: PathPerson) =>
+  you ? 'your' : sex === 'male' ? 'his' : sex === 'female' ? 'her' : 'their'
 
 const SUFFIX: Record<number, string> = { 1: 'st', 2: 'nd', 3: 'rd' }
 function ordinal(n: number): string {
@@ -85,7 +88,7 @@ export function pathSteps(
         link.kind === 'partner'
           ? word(partners.has(link.family_id) ? 'partner' : 'spouse', who.sex)
           : word(link.kind, who.sex)
-      role = index === 1 ? what : `${pronoun(person(path.people[index - 1]!).sex)} ${what}`
+      role = index === 1 ? what : `${pronoun(person(path.people[index - 1]!))} ${what}`
     }
     steps.push({ id, name: who.name, full: who.full, role })
   })
