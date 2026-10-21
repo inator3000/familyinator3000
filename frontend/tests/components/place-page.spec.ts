@@ -220,16 +220,51 @@ describe('Place page', () => {
     expect(card('Names over time')).toBeDefined()
   })
 
-  it('folds a long note to its first lines and unfolds it with More', async () => {
-    const history = Array.from({ length: 5 }, (_, i) => `Paragraph ${i + 1} of the house.\n`)
-    record = sorochyntsi({ note: history.join('\n') })
+  // jsdom lays nothing out: the note's own box says how tall it renders and how tall it is cut.
+  const sized: string[] = []
+  function noteRenders(content: number, box: number) {
+    for (const [key, value] of [
+      ['scrollHeight', content],
+      ['clientHeight', box],
+    ] as const) {
+      sized.push(key)
+      Object.defineProperty(HTMLElement.prototype, key, {
+        configurable: true,
+        get(this: HTMLElement) {
+          return this.id === 'place-note' ? value : 0
+        },
+      })
+    }
+  }
+  afterEach(() => {
+    for (const key of sized.splice(0)) Reflect.deleteProperty(HTMLElement.prototype, key)
+  })
+  const history = Array.from({ length: 5 }, (_, i) => `Paragraph ${i + 1} of the house.\n`).join(
+    '\n',
+  )
+
+  it('folds a note cut at six lines, fading it, and unfolds it with More', async () => {
+    noteRenders(310, 126)
+    record = sorochyntsi({ note: history })
     await visit()
+    const note = card('Note')!.querySelector('p')!
+    expect(note.classList).toContain('place-note--clipped')
     const more = buttons('More')[0]!
     expect(more.getAttribute('aria-expanded')).toBe('false')
     more.click()
     await flushPromises()
     expect(buttons('Less')[0]?.getAttribute('aria-expanded')).toBe('true')
+    expect(note.classList).not.toContain('place-note--clipped')
     expect(card('Note')!.textContent).toContain('Paragraph 5 of the house.')
+  })
+
+  it('shows a long note that fits its column whole, with no fade and no More', async () => {
+    // Five short paragraphs in a wide column: all of it within the six lines.
+    noteRenders(126, 126)
+    record = sorochyntsi({ note: history })
+    await visit()
+    expect(card('Note')!.querySelector('p')!.classList).not.toContain('place-note--clipped')
+    expect(buttons('More')).toEqual([])
   })
 
   it('shows a short note whole, with no More', async () => {

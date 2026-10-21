@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { NIcon, NTooltip } from 'naive-ui'
 import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
@@ -95,12 +95,34 @@ const summary = computed(() => {
   if (record.children) parts.push(count(record.children, 'place inside', 'places inside'))
   return parts.join(' · ')
 })
-/** A note past a few lines (a house's history) starts folded, so the page below stays in reach. */
-const NOTE_LINES = 6
-const noteLong = computed(() => {
-  const note = p.value?.note ?? ''
-  return note.split('\n').length > NOTE_LINES || note.length > 360
-})
+// A note longer than six lines (a house's history) starts folded, so the page below stays in
+// reach. Whether it is depends on the column's width, so the folded note is measured, on
+// first show and whenever its width changes: a note that fits shows whole, with no More.
+const noteEl = ref<HTMLElement | null>(null)
+const noteClipped = ref(false)
+function measureNote() {
+  const el = noteEl.value
+  if (!el || noteOpen.value) return
+  noteClipped.value = el.scrollHeight > el.clientHeight + 1
+}
+let noteObserver: ResizeObserver | null = null
+watch(
+  noteEl,
+  (el) => {
+    noteObserver?.disconnect()
+    noteObserver = null
+    noteClipped.value = false
+    if (!el) return
+    measureNote()
+    if (typeof ResizeObserver !== 'undefined') {
+      noteObserver = new ResizeObserver(measureNote)
+      noteObserver.observe(el)
+    }
+  },
+  { flush: 'post' },
+)
+watch([() => p.value?.note, noteOpen], measureNote, { flush: 'post' })
+onBeforeUnmount(() => noteObserver?.disconnect())
 const lived = computed(() => {
   const record = p.value
   if (!record) return []
@@ -329,14 +351,18 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             <SectionHeader title="Note" size="sm" />
             <p
               id="place-note"
+              ref="noteEl"
               class="place-note"
-              :class="{ 'place-note--folded': noteLong && !noteOpen }"
+              :class="{
+                'place-note--folded': !noteOpen,
+                'place-note--clipped': !noteOpen && noteClipped,
+              }"
               >{{
                 p.note
               }}</p
             >
             <SoftButton
-              v-if="noteLong"
+              v-if="noteClipped || noteOpen"
               class="place-note__more"
               size="tiny"
               aria-controls="place-note"
@@ -756,11 +782,13 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   color: var(--color-text);
   overflow-wrap: anywhere;
 }
-/* The first six lines of a long note, fading out; "More" unfolds the rest. A height,
-   not line-clamp: its ellipsis lands alone on the blank line between two paragraphs. */
+/* At most six lines; a note cut there fades out and "More" unfolds the rest. A height, not
+   line-clamp: its ellipsis lands alone on the blank line between two paragraphs. */
 .place-note--folded {
   max-height: calc(1.55em * 6);
   overflow: hidden;
+}
+.place-note--clipped {
   mask-image: linear-gradient(to bottom, #000 55%, transparent);
 }
 .place-note__more {
