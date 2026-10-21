@@ -81,7 +81,7 @@ const today = localDay()
 function patronymic(p: TreePerson): string {
   return shows('patronymic') && p.given ? (p.patronymic ?? '') : ''
 }
-/** "1911–1985 (74)", "b. 1972 (~52)": the years, with the age when it is on and known. */
+/** "1911–1985 (74)", "b. 1972 (54)", "c.1890–1933 (~43)": the years, with the age when it is on and known. */
 function years(p: TreePerson): string {
   const age = shows('age') ? cardAge(p, today) : ''
   return age ? `${nodeYears(p.lifespan)} (${age})` : nodeYears(p.lifespan)

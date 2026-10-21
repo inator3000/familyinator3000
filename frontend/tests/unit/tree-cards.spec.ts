@@ -127,6 +127,21 @@ describe('card sizes', () => {
     }
   })
 
+  it('keeps all three marks clear of a photo on top, at every photo size', () => {
+    // No source, conflict and living in a row (11 + 3 + 12 + 3 + 7 px; the phone's "!" is 11),
+    // 6 px from the edge (5 on a phone), and a 2 px gap to the photo.
+    const room = { false: 6 + 36 + 2, true: 5 + 35 + 2 }
+    for (const compact of [false, true]) {
+      for (const avatar of SIZES) {
+        const { nodeW, portrait } = cardMetrics({ style: 'top', avatar, fields: [] }, compact)
+        expect(
+          (nodeW - portrait) / 2,
+          `${avatar} ${compact ? 'phone' : 'desktop'}`,
+        ).toBeGreaterThanOrEqual(room[`${compact}`])
+      }
+    }
+  })
+
   it('makes every card of a tree the size its look asks for, a line per field switched on', () => {
     for (const [device, base, compact] of DEVICES) {
       for (const look of LOOKS) {

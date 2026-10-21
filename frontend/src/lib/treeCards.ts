@@ -42,12 +42,16 @@ const TOP = {
   compact: { w: 108, pad: 7, gap: 4 },
 } as const
 
-/** The marks' row (no source, conflict, living) in the bottom right corner of a card with the
- * photo left: its distance from the bottom and its height. */
+/** The marks' row (no source, conflict, living): in the bottom right corner with the photo left
+ * (its distance from the bottom and its height), in the top right one with the photo on top.
+ * `w` is all three marks with their gaps (11 + 3 + 12 + 3 + 7 px; 11 + 3 + 11 + 3 + 7 on a
+ * phone), `right` its distance from the edge. */
 const MARKS = {
-  desktop: { bottom: 6, h: 12 },
-  compact: { bottom: 5, h: 11 },
+  desktop: { bottom: 6, h: 12, w: 36, right: 6 },
+  compact: { bottom: 5, h: 11, w: 35, right: 5 },
 } as const
+/** Between the marks and a photo on top. */
+const MARKS_CLEAR = 2
 
 export type CardLine = keyof typeof LINE.desktop
 
@@ -77,10 +81,13 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
   const portrait = AVATAR_PX[look.avatar][device]
   const lines = cardLines(look).reduce((sum, line) => sum + LINE[device][line], 0)
   if (look.style === 'top') {
-    // The marks sit in the top corner, by the photo.
+    // The marks sit in the top corner, by the photo: a big photo widens the card so that all
+    // three stay clear of it.
     const top = TOP[device]
+    const marks = MARKS[device]
+    const nodeW = Math.max(top.w, portrait + 2 * (marks.right + marks.w + MARKS_CLEAR))
     const nodeH = top.pad * 2 + portrait + top.gap + lines
-    return { nodeW: top.w, nodeH, portrait, text: lines, besideMarks: [] }
+    return { nodeW, nodeH, portrait, text: lines, besideMarks: [] }
   }
   const side = SIDE[device]
   const base = cardLines({ ...look, fields: [] }).reduce((s, line) => s + LINE[device][line], 0)
