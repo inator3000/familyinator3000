@@ -129,7 +129,7 @@ describe('card sizes', () => {
 
   it('keeps all three marks clear of a photo on top, at every photo size', () => {
     // No source, conflict and living in a row (11 + 3 + 12 + 3 + 7 px; the phone's "!" is 11),
-    // 6 px from the edge (5 on a phone), and a 2 px gap to the photo.
+    // 6 px inside the card's 1 px border (5 on a phone), and 1 px more to the photo.
     const room = { false: 6 + 36 + 2, true: 5 + 35 + 2 }
     for (const compact of [false, true]) {
       for (const avatar of SIZES) {

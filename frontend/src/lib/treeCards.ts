@@ -50,7 +50,8 @@ const MARKS = {
   desktop: { bottom: 6, h: 12, w: 36, right: 6 },
   compact: { bottom: 5, h: 11, w: 35, right: 5 },
 } as const
-/** Between the marks and a photo on top. */
+/** The card's 1 px border (`right` is measured inside it) and 1 px between the marks and a
+ * photo on top. */
 const MARKS_CLEAR = 2
 
 export type CardLine = keyof typeof LINE.desktop
