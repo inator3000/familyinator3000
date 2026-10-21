@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NSelect, NTooltip } from 'naive-ui'
+import { NIcon, NSelect } from 'naive-ui'
 import { AddOutline, CloudUploadOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
   ActionMenu,
   AutoLoadMore,
+  CardAction,
   EmptyState,
   FilterField,
   FilterToolbar,
@@ -18,7 +19,6 @@ import {
   PageShell,
   ResponsivePageAction,
   SelectChip,
-  SoftButton,
   useCursorPager,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
@@ -231,14 +231,12 @@ watch(
         />
       </template>
       <template #actions>
-        <n-tooltip trigger="hover">
-          <template #trigger>
-            <SoftButton icon-only aria-label="Import GEDCOM" @click="importing = true">
-              <template #icon><n-icon :component="CloudUploadOutline" /></template>
-            </SoftButton>
-          </template>
-          Import GEDCOM
-        </n-tooltip>
+        <CardAction
+          page
+          label="Import GEDCOM"
+          :icon="CloudUploadOutline"
+          @click="importing = true"
+        />
         <ResponsivePageAction label="Add person" :floating-hidden="adding" @click="adding = true">
           <template #icon
             ><n-icon><AddOutline /></n-icon></template
