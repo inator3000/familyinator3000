@@ -127,6 +127,15 @@
         "title": "AuthMeOut",
         "type": "object"
       },
+      "AvatarSize": {
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "AvatarSize",
+        "type": "string"
+      },
       "BoxIn": {
         "additionalProperties": false,
         "description": "A rectangle in fractions of the upright image: 0, 0 is its top left.",
@@ -193,6 +202,26 @@
         ],
         "title": "BoxOut",
         "type": "object"
+      },
+      "CardField": {
+        "description": "An extra line a tree card can show under the name.",
+        "enum": [
+          "patronymic",
+          "age",
+          "city",
+          "relation",
+          "distance"
+        ],
+        "title": "CardField",
+        "type": "string"
+      },
+      "CardStyle": {
+        "enum": [
+          "side",
+          "top"
+        ],
+        "title": "CardStyle",
+        "type": "string"
       },
       "ChildAdd": {
         "additionalProperties": false,
@@ -820,6 +849,46 @@
           "person_id"
         ],
         "title": "CitationTargetOut",
+        "type": "object"
+      },
+      "CityOut": {
+        "additionalProperties": false,
+        "description": "The settlement a tree card names, as of the event it comes from.",
+        "properties": {
+          "name": {
+            "description": "The settlement's own name on the event's date; for a free-text place the text before its first comma. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day",
+            "title": "Name",
+            "type": "string"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The settlement; null for a free-text place",
+            "title": "Place Id"
+          },
+          "source": {
+            "description": "Whether a residence or the birth gave it",
+            "enum": [
+              "residence",
+              "birth"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "place_id",
+          "source"
+        ],
+        "title": "CityOut",
         "type": "object"
       },
       "CoverageOut": {
@@ -8747,6 +8816,19 @@
             "description": "Null when the archive has nobody yet",
             "title": "Focus Id"
           },
+          "home_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your Home person in this archive, whether the window holds them or not; null when you have none",
+            "title": "Home Id"
+          },
           "missing_parents": {
             "items": {
               "$ref": "#/components/schemas/MissingParentsOut"
@@ -8799,6 +8881,7 @@
         },
         "required": [
           "focus_id",
+          "home_id",
           "up",
           "down",
           "mode",
@@ -8856,6 +8939,17 @@
             "description": "Surname of the first birth name in the primary's script; 'unknown' if none",
             "title": "Birth Surname",
             "type": "string"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CityOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose date can reach latest (an open end such as 'from 1990' reaches furthest), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place"
           },
           "conflict": {
             "title": "Conflict",
@@ -9027,7 +9121,8 @@
           "unsourced_names",
           "portrait_url",
           "updated_at",
-          "generation"
+          "generation",
+          "city"
         ],
         "title": "TreePersonOut",
         "type": "object"
@@ -9062,6 +9157,22 @@
             "description": "Generations of ancestors `GET /api/tree` shows without `up`; null (the default) for all of them",
             "title": "Ancestors"
           },
+          "avatar_size": {
+            "$ref": "#/components/schemas/AvatarSize",
+            "description": "The portrait on tree cards: small (the default), medium or large"
+          },
+          "card_fields": {
+            "description": "The extra lines tree cards show: patronymic, age, city, relation (to your Home person), distance (the coefficient of relationship); each at most once, in any order (cards draw them in a fixed one); empty for none. The default is the patronymic",
+            "items": {
+              "$ref": "#/components/schemas/CardField"
+            },
+            "title": "Card Fields",
+            "type": "array"
+          },
+          "card_style": {
+            "$ref": "#/components/schemas/CardStyle",
+            "description": "side: the portrait left of the name (the default); top: above it"
+          },
           "descendants": {
             "anyOf": [
               {
@@ -9081,6 +9192,16 @@
             "title": "Family Sides",
             "type": "boolean"
           },
+          "generation_labels": {
+            "description": "Label each row with its generation (Parents, Grandparents, …) at the side; on by default",
+            "title": "Generation Labels",
+            "type": "boolean"
+          },
+          "minimap": {
+            "description": "Show a minimap of the whole tree when it does not fit; on by default",
+            "title": "Minimap",
+            "type": "boolean"
+          },
           "mode": {
             "$ref": "#/components/schemas/TreeMode",
             "description": "The relatives `GET /api/tree` shows without `mode`"
@@ -9096,14 +9217,19 @@
           "newer_on_top",
           "family_sides",
           "ancestors",
-          "descendants"
+          "descendants",
+          "card_fields",
+          "avatar_size",
+          "card_style",
+          "minimap",
+          "generation_labels"
         ],
         "title": "TreeSettingsOut",
         "type": "object"
       },
       "TreeSettingsPatch": {
         "additionalProperties": false,
-        "description": "Only the fields sent change; `ancestors` / `descendants` null is all generations.",
+        "description": "Only the fields sent change; `ancestors` / `descendants` null is all generations;\n`card_fields` replaces the whole list.",
         "properties": {
           "ancestors": {
             "anyOf": [
@@ -9117,6 +9243,41 @@
               }
             ],
             "title": "Ancestors"
+          },
+          "avatar_size": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AvatarSize"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "card_fields": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CardField"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The whole new list; a repeated field is refused",
+            "title": "Card Fields"
+          },
+          "card_style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CardStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "descendants": {
             "anyOf": [
@@ -9141,6 +9302,28 @@
               }
             ],
             "title": "Family Sides"
+          },
+          "generation_labels": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generation Labels"
+          },
+          "minimap": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimap"
           },
           "mode": {
             "anyOf": [
@@ -26227,7 +26410,7 @@
         ]
       },
       "patch": {
-        "description": "Change your tree view; it follows you to every device. Viewers can set theirs.",
+        "description": "Change your tree view; it follows you to every device. Viewers can set theirs.\n\nThe fields: `mode`, `newer_on_top`, `family_sides`, `ancestors`, `descendants`, the\ncards' `card_fields` (the whole list), `avatar_size` and `card_style`, `minimap` and\n`generation_labels`. Only the fields sent change.",
         "operationId": "update_tree_settings_api_me_tree_settings_patch",
         "parameters": [
           {

@@ -83,7 +83,11 @@ async def update_tree_settings(
     workspace: OperationContext = Depends(get_member_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Change your tree view; it follows you to every device. Viewers can set theirs."""
+    """Change your tree view; it follows you to every device. Viewers can set theirs.
+
+    The fields: `mode`, `newer_on_top`, `family_sides`, `ancestors`, `descendants`, the
+    cards' `card_fields` (the whole list), `avatar_size` and `card_style`, `minimap` and
+    `generation_labels`. Only the fields sent change."""
 
     return await queries.update_tree_settings(
         payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)

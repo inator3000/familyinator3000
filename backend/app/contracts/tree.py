@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
-from pydantic import Field
+from pydantic import AfterValidator, Field
 
 from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut
-from app.contracts.place_refs import PlaceAtOut
+from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceAtOut
 from app.domain.graph import MAX_WINDOW, WINDOW_CAP
 
 # A saved generation limit: 0 to MAX_WINDOW generations; null is all of them.
@@ -50,8 +50,33 @@ TREE_MODE_DESCRIPTION = (
 )
 
 
+CITY_RULE = (
+    "Where the person lived, else where they were born: of their residence events (their own"
+    " and their families') a dated one beats an undated one, of dated ones the one whose date"
+    " can reach latest (an open end such as 'from 1990' reaches furthest), of undated ones the"
+    " last in the person's event order; without a residence with a place, the preferred"
+    " birth's place. The settlement is the nearest one up the place's jurisdiction chain on the"
+    " event's date (a house or a parish gives its village), the place itself when the chain"
+    " holds none"
+)
+
+
+class CityOut(StrictResponseModel):
+    """The settlement a tree card names, as of the event it comes from."""
+
+    name: str = Field(
+        description="The settlement's own name on the event's date; for a free-text place the"
+        " text before its first comma. " + PLACE_NAMES_RULE
+    )
+    place_id: UUID | None = Field(description="The settlement; null for a free-text place")
+    source: Literal["residence", "birth"] = Field(
+        description="Whether a residence or the birth gave it"
+    )
+
+
 class TreePersonOut(PersonSummaryOut):
     generation: int = Field(description="Relative to the focus; negative for ancestors")
+    city: CityOut | None = Field(description=CITY_RULE + "; null when neither has a place")
 
 
 class TreeChildOut(StrictResponseModel):
@@ -90,6 +115,10 @@ class TreeOut(StrictResponseModel):
     """A bounded subgraph around the focus; laying it out is the client's job."""
 
     focus_id: UUID | None = Field(description="Null when the archive has nobody yet")
+    home_id: UUID | None = Field(
+        description="Your Home person in this archive, whether the window holds them or not;"
+        " null when you have none"
+    )
     up: int | None = Field(
         description="Generations of ancestors the window reaches; nearer than asked when the"
         " cap dropped outer generations, null for all of them"
@@ -108,6 +137,44 @@ class TreeOut(StrictResponseModel):
     missing_parents: list[MissingParentsOut]
     more_up: list[HiddenRelativesOut]
     more_down: list[HiddenRelativesOut]
+
+
+class CardField(StrEnum):
+    """An extra line a tree card can show under the name."""
+
+    PATRONYMIC = "patronymic"
+    AGE = "age"
+    CITY = "city"
+    RELATION = "relation"
+    DISTANCE = "distance"
+
+
+class AvatarSize(StrEnum):
+    SMALL = "small"
+    MEDIUM = "medium"
+    LARGE = "large"
+
+
+class CardStyle(StrEnum):
+    SIDE = "side"
+    TOP = "top"
+
+
+DEFAULT_CARD_FIELDS = (CardField.PATRONYMIC,)
+CARD_FIELDS_DESCRIPTION = (
+    "The extra lines tree cards show: patronymic, age, city, relation (to your Home person),"
+    " distance (the coefficient of relationship); each at most once, in any order (cards draw"
+    " them in a fixed one); empty for none. The default is the patronymic"
+)
+
+
+def _unique_card_fields(fields: list[CardField] | None) -> list[CardField] | None:
+    if fields is not None and len(set(fields)) != len(fields):
+        raise ValueError("each card field may be listed once")
+    return fields
+
+
+CardFields = Annotated[list[CardField], AfterValidator(_unique_card_fields)]
 
 
 class TreeSettingsOut(StrictResponseModel):
@@ -129,16 +196,38 @@ class TreeSettingsOut(StrictResponseModel):
         description="Generations of descendants `GET /api/tree` shows without `down`; null"
         " (the default) for all of them"
     )
+    card_fields: list[CardField] = Field(description=CARD_FIELDS_DESCRIPTION)
+    avatar_size: AvatarSize = Field(
+        description="The portrait on tree cards: small (the default), medium or large"
+    )
+    card_style: CardStyle = Field(
+        description="side: the portrait left of the name (the default); top: above it"
+    )
+    minimap: bool = Field(
+        description="Show a minimap of the whole tree when it does not fit; on by default"
+    )
+    generation_labels: bool = Field(
+        description="Label each row with its generation (Parents, Grandparents, …) at the"
+        " side; on by default"
+    )
 
 
 class TreeSettingsPatch(StrictRequestModel):
-    """Only the fields sent change; `ancestors` / `descendants` null is all generations."""
+    """Only the fields sent change; `ancestors` / `descendants` null is all generations;
+    `card_fields` replaces the whole list."""
 
     mode: TreeMode | None = None
     newer_on_top: bool | None = None
     family_sides: bool | None = None
     ancestors: Generations | None = None
     descendants: Generations | None = None
+    card_fields: CardFields | None = Field(
+        default=None, description="The whole new list; a repeated field is refused"
+    )
+    avatar_size: AvatarSize | None = None
+    card_style: CardStyle | None = None
+    minimap: bool | None = None
+    generation_labels: bool | None = None
 
 
 class HomePersonIn(StrictRequestModel):

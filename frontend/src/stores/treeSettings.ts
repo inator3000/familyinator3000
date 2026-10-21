@@ -11,6 +11,11 @@ const TREE_SETTINGS_DEFAULT: TreeSettings = {
   family_sides: true,
   ancestors: null,
   descendants: null,
+  card_fields: ['patronymic'],
+  avatar_size: 'small',
+  card_style: 'side',
+  minimap: true,
+  generation_labels: true,
 }
 
 /** The most generations a limit can be; past it the limit is "All" (null). */

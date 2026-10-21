@@ -13,7 +13,12 @@ from app.application.archive import store
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
 from app.application.people.queries import has_unsourced, missing_parents
+from app.application.tree.cities import city
 from app.contracts.tree import (
+    DEFAULT_CARD_FIELDS,
+    AvatarSize,
+    CardField,
+    CardStyle,
     DashboardOut,
     HomePersonIn,
     HomePersonOut,
@@ -36,8 +41,13 @@ async def _home_person_id(db: AsyncSession, workspace: OperationContext) -> UUID
     return await store.home_person_id(db, workspace.workspace_id, workspace.actor_id)
 
 
-async def default_focus(db: AsyncSession, workspace: OperationContext) -> UUID | None:
-    home = await _home_person_id(db, workspace)
+async def default_focus(
+    db: AsyncSession, workspace: OperationContext, *, home: UUID | None = None
+) -> UUID | None:
+    """The Home person (``home`` when the caller has it already), else the person edited last."""
+
+    if home is None:
+        home = await _home_person_id(db, workspace)
     if home is not None:
         return home
     return (
@@ -73,12 +83,14 @@ async def tree(
         # The family card reaches one generation each way at most; the answer says so.
         window_up = 1 if up is None else min(up, 1)
         window_down = 1 if down is None else min(down, 1)
+    home = await _home_person_id(db, workspace)
     if focus is None:
-        focus = await default_focus(db, workspace)
+        focus = await default_focus(db, workspace, home=home)
     else:
         await store.get_person(db, workspace_id, focus)
     empty = {
         "focus_id": focus,
+        "home_id": home,
         "up": window_up,
         "down": window_down,
         "mode": mode,
@@ -122,7 +134,7 @@ async def tree(
             "down": window.down,
             "total": window.total,
             "people": [
-                {**snap.summary(person_id), "generation": level}
+                {**snap.summary(person_id), "generation": level, "city": city(snap, person_id)}
                 for person_id, level in in_window.items()
             ],
             "families": [
@@ -170,6 +182,11 @@ async def _tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeS
             family_sides=True,
             ancestors=None,
             descendants=None,
+            card_fields=list(DEFAULT_CARD_FIELDS),
+            avatar_size=AvatarSize.SMALL,
+            card_style=CardStyle.SIDE,
+            minimap=True,
+            generation_labels=True,
         )
     return _settings_out(row)
 
@@ -181,6 +198,11 @@ def _settings_out(row: TreeSettings) -> TreeSettingsOut:
         family_sides=row.family_sides,
         ancestors=row.ancestors,
         descendants=row.descendants,
+        card_fields=[CardField(value) for value in row.card_fields],
+        avatar_size=AvatarSize(row.avatar_size),
+        card_style=CardStyle(row.card_style),
+        minimap=row.minimap,
+        generation_labels=row.generation_labels,
     )
 
 
@@ -204,6 +226,11 @@ async def update_tree_settings(
                 mode=TreeMode.DIRECT.value,
                 newer_on_top=True,
                 family_sides=True,
+                card_fields=[field.value for field in DEFAULT_CARD_FIELDS],
+                avatar_size=AvatarSize.SMALL.value,
+                card_style=CardStyle.SIDE.value,
+                minimap=True,
+                generation_labels=True,
             )
             db.add(row)
         if payload.mode is not None:
@@ -217,6 +244,16 @@ async def update_tree_settings(
             row.ancestors = payload.ancestors
         if "descendants" in payload.model_fields_set:
             row.descendants = payload.descendants
+        if payload.card_fields is not None:
+            row.card_fields = [field.value for field in payload.card_fields]
+        if payload.avatar_size is not None:
+            row.avatar_size = payload.avatar_size.value
+        if payload.card_style is not None:
+            row.card_style = payload.card_style.value
+        if payload.minimap is not None:
+            row.minimap = payload.minimap
+        if payload.generation_labels is not None:
+            row.generation_labels = payload.generation_labels
         await db.flush()
         result = _settings_out(row)
         await uow.commit()

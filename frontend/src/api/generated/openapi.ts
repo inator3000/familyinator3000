@@ -607,6 +607,10 @@ export interface paths {
         /**
          * Update Tree Settings
          * @description Change your tree view; it follows you to every device. Viewers can set theirs.
+         *
+         *     The fields: `mode`, `newer_on_top`, `family_sides`, `ancestors`, `descendants`, the
+         *     cards' `card_fields` (the whole list), `avatar_size` and `card_style`, `minimap` and
+         *     `generation_labels`. Only the fields sent change.
          */
         patch: operations["update_tree_settings_api_me_tree_settings_patch"];
         trace?: never;
@@ -1267,6 +1271,11 @@ export interface components {
             [key: string]: unknown;
         };
         /**
+         * AvatarSize
+         * @enum {string}
+         */
+        AvatarSize: "small" | "medium" | "large";
+        /**
          * BoxIn
          * @description A rectangle in fractions of the upright image: 0, 0 is its top left.
          */
@@ -1291,6 +1300,17 @@ export interface components {
             /** Y */
             y: number;
         };
+        /**
+         * CardField
+         * @description An extra line a tree card can show under the name.
+         * @enum {string}
+         */
+        CardField: "patronymic" | "age" | "city" | "relation" | "distance";
+        /**
+         * CardStyle
+         * @enum {string}
+         */
+        CardStyle: "side" | "top";
         /** ChildAdd */
         ChildAdd: {
             /**
@@ -1495,6 +1515,28 @@ export interface components {
             person_id: string | null;
             /** Person Name Id */
             person_name_id: string | null;
+        };
+        /**
+         * CityOut
+         * @description The settlement a tree card names, as of the event it comes from.
+         */
+        CityOut: {
+            /**
+             * Name
+             * @description The settlement's own name on the event's date; for a free-text place the text before its first comma. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             */
+            name: string;
+            /**
+             * Place Id
+             * @description The settlement; null for a free-text place
+             */
+            place_id: string | null;
+            /**
+             * Source
+             * @description Whether a residence or the birth gave it
+             * @enum {string}
+             */
+            source: "residence" | "birth";
         };
         /** CoverageOut */
         CoverageOut: {
@@ -4398,6 +4440,11 @@ export interface components {
              * @description Null when the archive has nobody yet
              */
             focus_id: string | null;
+            /**
+             * Home Id
+             * @description Your Home person in this archive, whether the window holds them or not; null when you have none
+             */
+            home_id: string | null;
             /** Missing Parents */
             missing_parents: components["schemas"]["MissingParentsOut"][];
             /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
@@ -4436,6 +4483,8 @@ export interface components {
              * @description Surname of the first birth name in the primary's script; 'unknown' if none
              */
             birth_surname: string;
+            /** @description Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose date can reach latest (an open end such as 'from 1990' reaches furthest), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place */
+            city: components["schemas"]["CityOut"] | null;
             /** Conflict */
             conflict: boolean;
             /**
@@ -4524,6 +4573,15 @@ export interface components {
              * @description Generations of ancestors `GET /api/tree` shows without `up`; null (the default) for all of them
              */
             ancestors: number | null;
+            /** @description The portrait on tree cards: small (the default), medium or large */
+            avatar_size: components["schemas"]["AvatarSize"];
+            /**
+             * Card Fields
+             * @description The extra lines tree cards show: patronymic, age, city, relation (to your Home person), distance (the coefficient of relationship); each at most once, in any order (cards draw them in a fixed one); empty for none. The default is the patronymic
+             */
+            card_fields: components["schemas"]["CardField"][];
+            /** @description side: the portrait left of the name (the default); top: above it */
+            card_style: components["schemas"]["CardStyle"];
             /**
              * Descendants
              * @description Generations of descendants `GET /api/tree` shows without `down`; null (the default) for all of them
@@ -4534,6 +4592,16 @@ export interface components {
              * @description Mark each relative's family side (the focus's father's and mother's, the partner's father's and mother's) with a coloured stripe; on by default
              */
             family_sides: boolean;
+            /**
+             * Generation Labels
+             * @description Label each row with its generation (Parents, Grandparents, …) at the side; on by default
+             */
+            generation_labels: boolean;
+            /**
+             * Minimap
+             * @description Show a minimap of the whole tree when it does not fit; on by default
+             */
+            minimap: boolean;
             /** @description The relatives `GET /api/tree` shows without `mode` */
             mode: components["schemas"]["TreeMode"];
             /**
@@ -4544,15 +4612,27 @@ export interface components {
         };
         /**
          * TreeSettingsPatch
-         * @description Only the fields sent change; `ancestors` / `descendants` null is all generations.
+         * @description Only the fields sent change; `ancestors` / `descendants` null is all generations;
+         *     `card_fields` replaces the whole list.
          */
         TreeSettingsPatch: {
             /** Ancestors */
             ancestors?: number | null;
+            avatar_size?: components["schemas"]["AvatarSize"] | null;
+            /**
+             * Card Fields
+             * @description The whole new list; a repeated field is refused
+             */
+            card_fields?: components["schemas"]["CardField"][] | null;
+            card_style?: components["schemas"]["CardStyle"] | null;
             /** Descendants */
             descendants?: number | null;
             /** Family Sides */
             family_sides?: boolean | null;
+            /** Generation Labels */
+            generation_labels?: boolean | null;
+            /** Minimap */
+            minimap?: boolean | null;
             mode?: components["schemas"]["TreeMode"] | null;
             /** Newer On Top */
             newer_on_top?: boolean | null;

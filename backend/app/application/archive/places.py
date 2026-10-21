@@ -91,11 +91,11 @@ class PlaceIndex:
     def of(self, record: Event | Source) -> dict | None:
         return self.at(record.place_id, record_day(record))
 
-    def settlement_of(self, place_id: UUID) -> UUID:
-        """The settlement a church, a cemetery or a building lies in today
-        (the place itself when it is one, or lies in none)."""
+    def settlement_of(self, place_id: UUID, day: date | None = None) -> UUID:
+        """The settlement a church, a cemetery or a building lies in on ``day``,
+        today without one (the place itself when it is one, or lies in none)."""
 
-        for candidate in self.places.chain(place_id, self.today):
+        for candidate in self.places.chain(place_id, day or self.today):
             if self.rows[candidate].type == "settlement":
                 return candidate
         return place_id

@@ -21,6 +21,8 @@ from db.base import Base
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0008_tree_family_sides"
 LIMITS = ("ancestors", "descendants")
+# Columns later migrations add: the 0008 schema has none of them either.
+LATER = ("card_fields", "avatar_size", "card_style", "minimap", "generation_labels")
 
 
 def _alembic(connection, action, revision: str) -> None:
@@ -39,7 +41,9 @@ def _sqlite_at_0008(engine) -> None:
 
     tree_settings = Base.metadata.tables["tree_settings"]
     ddl = str(CreateTable(tree_settings).compile(dialect=engine.dialect))
-    kept = [line for line in ddl.splitlines() if not any(limit in line for limit in LIMITS)]
+    kept = [
+        line for line in ddl.splitlines() if not any(column in line for column in LIMITS + LATER)
+    ]
     ddl = re.sub(r",(\s*\))\s*$", r"\1", "\n".join(kept).rstrip())
     with engine.begin() as connection:
         Base.metadata.create_all(

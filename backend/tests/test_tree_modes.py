@@ -15,6 +15,14 @@ from tests.family_support import Kovalenko, Member, member, wider_kovalenko
 pytestmark = pytest.mark.asyncio
 
 MODES = ("direct", "direct_siblings", "blood", "all")
+# The card, minimap and generation-label settings nobody here changes.
+CARD_DEFAULTS = {
+    "card_fields": ["patronymic"],
+    "avatar_size": "small",
+    "card_style": "side",
+    "minimap": True,
+    "generation_labels": True,
+}
 
 
 def keys(family: Kovalenko, tree: dict) -> set[str]:
@@ -189,6 +197,7 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"])
     assert tree["mode"] == "direct" and keys(family, tree) == DIRECT
@@ -199,6 +208,7 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     assert await alice.ok("PATCH", "/api/me/tree-settings", {"newer_on_top": False}) == {
         "mode": "blood",
@@ -206,6 +216,7 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     assert await alice.ok("GET", "/api/me/tree-settings") == {
         "mode": "blood",
@@ -213,6 +224,7 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"])
     assert tree["mode"] == "blood" and keys(family, tree) == DIRECT | SIBLINGS | BLOOD
@@ -228,6 +240,7 @@ async def test_tree_settings_default_and_follow_the_member(api_database):
         "family_sides": False,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     assert (await alice.ok("GET", "/api/me/tree-settings"))["family_sides"] is False
     assert (await alice.ok("PATCH", "/api/me/tree-settings", {"mode": "all"}))[
@@ -260,6 +273,7 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
 
     # Bob as a viewer of Alice's archive keeps his own view there, and hers stays.
@@ -290,6 +304,7 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     assert await bob_in(alice_space, "PATCH", {"mode": "blood"}) == {
         "mode": "blood",
@@ -297,6 +312,7 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     assert await alice.ok("GET", "/api/me/tree-settings") == {
         "mode": "all",
@@ -304,6 +320,7 @@ async def test_tree_settings_are_per_member_and_per_archive(api_database):
         "family_sides": True,
         "ancestors": None,
         "descendants": None,
+        **CARD_DEFAULTS,
     }
     # ... and his own archive is untouched by it.
     assert (await bob_in(bob_space, "GET"))["mode"] == "direct"

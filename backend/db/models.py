@@ -675,6 +675,14 @@ class HomePerson(Base):
     person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
 
 
+def json_type():
+    return JSON().with_variant(JSONB(), "postgresql")
+
+
+TREE_CARD_FIELDS_DEFAULT = ("patronymic",)
+TREE_CARD_FIELDS_SERVER_DEFAULT = '["patronymic"]'
+
+
 class TreeSettings(Base):
     """A member's tree view in an archive: which relatives, which way up."""
 
@@ -696,6 +704,10 @@ class TreeSettings(Base):
             "descendants IS NULL OR descendants BETWEEN 0 AND 8",
             name="ck_tree_settings_descendants",
         ),
+        CheckConstraint(
+            "avatar_size IN ('small', 'medium', 'large')", name="ck_tree_settings_avatar_size"
+        ),
+        CheckConstraint("card_style IN ('side', 'top')", name="ck_tree_settings_card_style"),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(
@@ -708,6 +720,16 @@ class TreeSettings(Base):
     # Generations each way the tree shows; null is all of them (the default).
     ancestors: Mapped[int | None] = mapped_column(Integer, nullable=True)
     descendants: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # The cards: their extra lines (unique CardField values), portrait size and layout.
+    card_fields: Mapped[list[str]] = mapped_column(
+        json_type(),
+        default=lambda: list(TREE_CARD_FIELDS_DEFAULT),
+        server_default=TREE_CARD_FIELDS_SERVER_DEFAULT,
+    )
+    avatar_size: Mapped[str] = mapped_column(String(8), default="small", server_default="small")
+    card_style: Mapped[str] = mapped_column(String(8), default="side", server_default="side")
+    minimap: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    generation_labels: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
 
 
 MEDIA_KINDS = ("photo", "scan", "document")
@@ -871,10 +893,6 @@ class Portrait(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     crop_w: Mapped[float] = mapped_column(Double)
     crop_h: Mapped[float] = mapped_column(Double)
     created_at: Mapped[datetime] = _created_at()
-
-
-def json_type():
-    return JSON().with_variant(JSONB(), "postgresql")
 
 
 IMPORT_STATUSES = (
