@@ -252,4 +252,24 @@ describe('the person page’s actions', () => {
     expect(wrapper!.findAllComponents(ModalCard).filter((popup) => popup.props('show'))).toEqual([])
     expect(router.currentRoute.value.query).toEqual({})
   })
+
+  it('opens a birth recorded as a phrase alone for its date from "Add birth"', async () => {
+    await open('', (person) => {
+      const phrase = {
+        ...dateOf(1921),
+        start: null,
+        phrase: 'before the war',
+        display: '(before the war)',
+      }
+      const birth = person.events.find((event) => event.type === 'birth')!
+      birth.date = phrase as never
+      person.birth = { event_id: birth.id, date: phrase, place: null, place_text: null } as never
+    })
+    const add = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+      (b) => b.textContent?.trim() === 'Add birth',
+    )!
+    add.click()
+    await flushPromises()
+    expect(eventSheet()).toBe('Edit birth')
+  })
 })

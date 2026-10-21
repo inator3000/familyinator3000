@@ -29,10 +29,11 @@ export interface MissingParents {
   mother: boolean
 }
 
-/** Which birth parents the record lacks, from its parents' families. */
+/** Which parents the record lacks, as the server counts them (`missing_parents`): the first
+ * family the person is a birth child of, by either parent, short of two partners. */
 export function missingParentsOf(person: Pick<Person, 'relatives'>): MissingParents {
   const birth = person.relatives.parents.find((family) =>
-    family.parents.every((parent) => parent.relation === 'birth'),
+    family.parents.some((parent) => parent.relation === 'birth'),
   )
   const parents = birth?.parents ?? []
   if (parents.length >= 2) return { father: false, mother: false }

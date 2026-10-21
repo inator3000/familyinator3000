@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Person } from '../../src/api/contracts'
-import { suggestionsFor } from '../../src/lib/suggestions'
+import { missingParentsOf, suggestionsFor } from '../../src/lib/suggestions'
 import { citation, dateOf, personEvent, sourceRef } from '../support/proofFixtures'
 
 const date = (year: number) => ({
@@ -222,5 +222,37 @@ describe('a birth recorded as a phrase alone', () => {
         action: { kind: 'event', type: 'birth', eventId: 'b1' },
       }),
     ])
+  })
+})
+
+// The tree's research mode counts a parent gap from the server's `missing_parents`; the panel's
+// "Add parents" must agree with it.
+describe('the missing parents, as the server counts them', () => {
+  const parent = (sex: 'male' | 'female', relation: string) => ({
+    person: { id: `${sex}-${relation}`, sex },
+    relation,
+  })
+  const family = (...parents: ReturnType<typeof parent>[]) => ({
+    family_id: 'f',
+    kind: 'married',
+    citations: [],
+    parents,
+  })
+  const missing = (...families: ReturnType<typeof family>[]) =>
+    missingParentsOf({ relatives: { parents: families, families: [], siblings: [] } } as never)
+
+  it('takes a birth mother with a step-father as both parents known', () => {
+    expect(missing(family(parent('male', 'step'), parent('female', 'birth')))).toEqual({
+      father: false,
+      mother: false,
+    })
+  })
+
+  it('asks for the other parent of a lone birth parent, and for both without a birth family', () => {
+    expect(missing(family(parent('male', 'birth')))).toEqual({ father: false, mother: true })
+    expect(missing(family(parent('male', 'adopted'), parent('female', 'adopted')))).toEqual({
+      father: true,
+      mother: true,
+    })
   })
 })

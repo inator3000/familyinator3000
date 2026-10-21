@@ -20,7 +20,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import archive from '../fixtures/research-hrytsenko.json'
-import { personName, personRecord } from '../support/proofFixtures'
+import { personEvent, personName, personRecord } from '../support/proofFixtures'
 
 // Research mode on the tree page (#43): complete cards dim, the others count their gaps, the
 // legend counts each gap and filters by it, everyone drawn with a parent missing gets an
@@ -78,10 +78,15 @@ function record(id: string) {
           relation: 'birth',
         })),
     }))
+  // A birth recorded as a phrase alone is on record, for its sheet.
+  const events =
+    p.birth && !p.birth.date?.start
+      ? [personEvent({ id: p.birth.event_id, type: 'birth', date: p.birth.date })]
+      : []
   return personRecord({
     ...(p as never),
     names: [personName({ given: p.given, surname: p.surname })],
-    events: [],
+    events,
     relatives: { parents, families: [], siblings: [] } as never,
   })
 }
@@ -94,6 +99,14 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
     return Response.json(SETTINGS)
   }
   if (url.pathname === '/api/tree') return Response.json(served)
+  if (url.pathname === '/api/tree/path') {
+    const to = url.searchParams.get('to')!
+    return Response.json({
+      kinship: served.people.find((p) => p.id === to)!.kinship,
+      people: [],
+      links: [],
+    })
+  }
   const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
   if (person) return Response.json(record(person))
   if (url.pathname === '/api/people')
@@ -145,6 +158,23 @@ const ghostsFor = () =>
         .filter((name): name is string => !!name),
     ),
   ].sort()
+/** Whose ghost slots the layout draws, and whose stand-in pills. */
+const slotsFor = () =>
+  [...document.body.querySelectorAll('.fam-node--ghost button')]
+    .map((b) => b.getAttribute('aria-label')!.replace(/^Add \w+ of /, ''))
+    .filter((name, i, all) => all.indexOf(name) === i)
+    .sort()
+const pillsFor = () =>
+  [...document.body.querySelectorAll('.fam-add-pill')]
+    .map((b) => b.getAttribute('aria-label')!.replace(/^Add \w+ of /, ''))
+    .sort()
+const ghostOf = (id: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('.fam-node--ghost')].find((ghost) =>
+    ghost
+      .querySelector('button')!
+      .getAttribute('aria-label')!
+      .endsWith(` of ${nameOf(id)}`),
+  )!
 const button = (text: string) =>
   [...document.body.querySelectorAll<HTMLElement>('button')].find(
     (b) => b.textContent?.trim() === text,
@@ -342,5 +372,86 @@ describe('research mode on the tree page', () => {
     await click(toggle())
     expect(dimmed()).toEqual(COMPLETE)
     expect(chip('Unsourced').getAttribute('aria-pressed')).toBe('false')
+  })
+
+  it('adds ghost slots where the layout has room and pills where it has none', async () => {
+    await open()
+    const motria = nameOf(idOf('Motria'))
+    const taras = nameOf(idOf('Taras'))
+    expect(slotsFor()).not.toContain(motria)
+    expect(pillsFor()).toEqual([])
+
+    await click(toggle())
+    // A great-grandfather's second wife stands in a parents' row: her slot is drawn above her.
+    expect(slotsFor()).toContain(motria)
+    expect(pillsFor()).not.toContain(motria)
+    // A sister's husband has no row of parents to stand in: a pill.
+    expect(pillsFor()).toContain(taras)
+    expect(slotsFor()).not.toContain(taras)
+  })
+
+  it('dims the ghost of someone lit for another gap', async () => {
+    // Yakiv: no parents, and (here) a conflict.
+    served = {
+      ...ARCHIVE,
+      people: ARCHIVE.people.map((p) => (p.id === YAKIV ? { ...p, conflict: true } : p)),
+    }
+    await open()
+    await click(toggle())
+    expect(ghostOf(YAKIV).classList.contains('fam-node--dim')).toBe(false)
+    await click(chip('Conflicts'))
+    expect(lit()).toContain('Yakiv')
+    expect(ghostOf(YAKIV).classList.contains('fam-node--dim')).toBe(true)
+    await click(chip('No parents'))
+    expect(ghostOf(YAKIV).classList.contains('fam-node--dim')).toBe(false)
+  })
+
+  it('opens a birth recorded as a phrase alone for its date, not a second birth', async () => {
+    const khrystyna = idOf('Khrystyna')
+    await open()
+    await click(toggle())
+    await select(khrystyna)
+    expect(suggestionTitles()).toContain('Add birth')
+    await click(button('Add birth')!)
+    expect(document.body.textContent).toContain('Edit birth')
+    expect(document.body.textContent).not.toContain('Add event')
+  })
+
+  it('keeps a drawn path while Esc closes the event sheet', async () => {
+    const khrystyna = idOf('Khrystyna')
+    await open()
+    await select(khrystyna)
+    await click(button('Show path')!)
+    expect(document.body.querySelector('.tree-path-banner')).not.toBeNull()
+    await click(toggle())
+    await click(button('Add birth')!)
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))
+    await flushPromises()
+    expect(document.body.querySelector('.tree-path-banner')).not.toBeNull()
+  })
+
+  it('asks for one parent when the known one is not drawn', async () => {
+    // Iryna's mother on record, outside the window: one parent missing, of either sex.
+    const iryna = idOf('Iryna')
+    served = {
+      ...ARCHIVE,
+      missing_parents: ARCHIVE.missing_parents.map((entry) =>
+        entry.person_id === iryna
+          ? { ...entry, missing: 1, family_id: crypto.randomUUID() }
+          : entry,
+      ),
+    }
+    await open()
+    await click(toggle())
+    const pill = document.body.querySelector<HTMLElement>(
+      `.fam-add-pill[aria-label$=" of ${nameOf(iryna)}"]`,
+    )!
+    expect(pill.getAttribute('aria-label')).toBe(`Add parent of ${nameOf(iryna)}`)
+    await click(pill)
+    expect(wrapper!.findComponent(AddPersonDrawer).props('target')).toMatchObject({
+      anchor: { id: iryna },
+      relation: 'parent',
+      sex: null,
+    })
   })
 })

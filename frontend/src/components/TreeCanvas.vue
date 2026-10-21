@@ -692,10 +692,11 @@ const addPills = computed(() => {
     if (!node || ghosted.has(gap.person_id)) continue
     const family = gap.family_id ? families.get(gap.family_id) : undefined
     const known = person(family?.partner1_id ?? family?.partner2_id ?? null)?.sex
-    if (gap.missing >= 2 || !known) {
+    if (gap.missing >= 2) {
       pills.push({ node, label: props.compact ? 'Parents' : 'Add parents', sex: null })
     } else if (known === 'male') pills.push({ node, label: 'Add mother', sex: 'female' })
     else if (known === 'female') pills.push({ node, label: 'Add father', sex: 'male' })
+    // The known parent is not drawn (or of unknown sex): one parent, either.
     else pills.push({ node, label: 'Add parent', sex: null })
   }
   return pills
