@@ -576,6 +576,17 @@ def test_an_adopted_child_shares_the_legal_line_but_a_stepchild_does_not():
     assert turn_partners(f, "myroslava", "ostap") == []
 
 
+def test_a_turn_partner_is_named_once_when_two_families_give_the_same_parent():
+    # Myroslava is Zakhar and Solomiia's daughter and was also adopted by Stepan and Solomiia:
+    # her line reaches Solomiia through both families.
+    f = couple_family()
+    f.people(stepan="male")
+    f.union("stepan", "stepan", "solomiia", (("myroslava", "adopted", "adopted"),))
+    people = chain(f, "myroslava", "khrystyna")
+    assert people[1] == "zakhar"
+    assert turn_partners(f, "myroslava", "khrystyna") == ["solomiia"]
+
+
 def test_a_second_cousins_turn_partner_is_the_other_great_grandparent():
     # Olha's chain to her second cousin turns at Mykola, Hanna's husband.
     assert turn_partners(OLHA, "olha", "pavlo") == ["hanna"]

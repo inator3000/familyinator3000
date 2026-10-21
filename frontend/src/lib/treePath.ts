@@ -65,12 +65,6 @@ function lineWord(kind: 'parent' | 'child', generations: number, sex: Sex): stri
 
 type Partners = Pick<Tree['families'][number], 'partner1_id' | 'partner2_id'>
 
-/**
- * Which step each of the path's turn partners joins: the person the chain turns at (a parent
- * link, then a child link) with whom they make the couple, by the drawn families. With a single
- * turn, every turn partner is that turn's. A partner whose turn cannot be told stays out of the
- * chain (the canvas still lights them).
- */
 /** The turns of a chain: a parent link, then a child link, `x → p → y`. */
 function turns(path: Pick<TreePath, 'people' | 'links'>) {
   return path.links.flatMap((up, index) => {
@@ -96,6 +90,12 @@ export function coupleLinks(
   )
 }
 
+/**
+ * Which step each of the path's turn partners joins: the person the chain turns at (a parent
+ * link, then a child link) with whom they make the couple, by the drawn families. With a single
+ * turn, every turn partner is that turn's. A partner whose turn cannot be told stays out of the
+ * chain (the canvas still lights them).
+ */
 export function turnCouples(
   path: Pick<TreePath, 'people' | 'links' | 'turn_partners'>,
   families: readonly Partners[] = [],

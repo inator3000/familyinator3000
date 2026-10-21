@@ -227,6 +227,17 @@ const lit = () =>
     .sort()
 const names = (...ids: string[]) =>
   ids.map((personId) => mykola.people.find((p) => p.id === personId)!.display_name).sort()
+/** Whether the lit path's wire ends on a person's card (by the card's placed box). */
+const wireReaches = (personId: string) => {
+  const d = document.body.querySelector('.fam-tree__wires--lit path')?.getAttribute('d') ?? ''
+  const style = cardOf(personId).style
+  const [x, y, w, h] = [style.left, style.top, style.width, style.height].map(parseFloat)
+  const points = [...d.matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => [+m[1]!, +m[2]!])
+  return points.some(
+    ([px, py]) =>
+      px! >= x! - 0.5 && px! <= x! + w! + 0.5 && py! >= y! - 0.5 && py! <= y! + h! + 0.5,
+  )
+}
 const banner = () => document.body.querySelector('[role="status"].tree-path-banner')
 /** The chain as it reads: "You → Petro (father) → …". */
 const chain = () => {
@@ -508,6 +519,8 @@ describe('the path on the tree page', () => {
     await showPath()
     expect(chain()).toBe('You → Petro & Natalia (parents) → Oksana (their daughter)')
     expect(lit()).toEqual(names(ANDRII, PETRO, NATALIA, OKSANA))
+    // The couple's line is in the path's wire: it reaches her card too.
+    expect(wireReaches(NATALIA)).toBe(true)
     // The partner's name selects her like any step.
     ;[...document.body.querySelectorAll<HTMLElement>('.fam-path__name')]
       .find((name) => name.textContent === 'Natalia')!
@@ -519,6 +532,9 @@ describe('the path on the tree page', () => {
     await showPath()
     expect(chain()).toBe('You → Petro (father) → Iryna (his daughter)')
     expect(lit()).toEqual(names(ANDRII, PETRO, IRYNA))
+    expect(wireReaches(NATALIA)).toBe(false)
+    expect(wireReaches(LIUDMYLA)).toBe(false)
+    expect(wireReaches(IRYNA)).toBe(true)
   })
 
   it('links a turn partner the tree does not draw to their page', async () => {
