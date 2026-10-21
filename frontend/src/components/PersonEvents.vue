@@ -121,10 +121,11 @@ function changed() {
 }
 
 // The row's thumbnail opens the viewer on the event's own photos and scans.
-const viewing = ref<string[]>([])
+const viewing = ref<PersonEvent['media']>([])
+const viewingIds = computed(() => viewing.value.map((item) => item.id))
 const viewerAt = ref<number | null>(null)
 function viewMedia(event: PersonEvent) {
-  viewing.value = event.media.map((item) => item.id)
+  viewing.value = event.media
   viewerAt.value = 0
 }
 function thumbLabel(event: PersonEvent): string {
@@ -246,7 +247,13 @@ function thumbLabel(event: PersonEvent): string {
         </div>
       </li>
     </ol>
-    <MediaViewer v-model:index="viewerAt" :ids="viewing" @changed="changed" @deleted="changed" />
+    <MediaViewer
+      v-model:index="viewerAt"
+      :ids="viewingIds"
+      :media="viewing"
+      @changed="changed"
+      @deleted="changed"
+    />
     <EventDrawer ref="drawer" :person="person" @saved="changed" @deleted="changed" />
   </PageCard>
 </template>

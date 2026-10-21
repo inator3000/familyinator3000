@@ -334,7 +334,7 @@ function deleted() {
       </PageCard>
     </div>
 
-    <MediaViewer v-model:index="open" :ids="ids" @changed="load" @deleted="load" />
+    <MediaViewer v-model:index="open" :ids="ids" :media="media" @changed="load" @deleted="load" />
     <UploadDrawer
       v-if="e"
       :show="uploading"

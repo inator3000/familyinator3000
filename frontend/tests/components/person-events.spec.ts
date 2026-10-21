@@ -270,11 +270,14 @@ describe('Person timeline', () => {
     row('Marriage').querySelector<HTMLButtonElement>('.timeline__thumb button')!.click()
     await flushPromises()
 
-    expect(opened).toEqual([WEDDING])
+    expect(opened[0]).toBe(WEDDING)
     expect(document.body.textContent).toContain('Wedding, Lubny, 1947')
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
+    document.body
+      .querySelector('[role="dialog"]')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     await flushPromises()
-    expect(opened).toEqual([WEDDING, RING])
+    // The next one was loaded ahead, once.
+    expect(opened.filter((id) => id === RING)).toEqual([RING])
     expect(document.body.textContent).toContain('The rings')
   })
 })

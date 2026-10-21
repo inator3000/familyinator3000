@@ -392,7 +392,13 @@ onMounted(() => {
       <AutoLoadMore :pager="pager" />
     </div>
 
-    <MediaViewer v-model:index="open" :ids="ids" @changed="changed" @deleted="deleted" />
+    <MediaViewer
+      v-model:index="open"
+      :ids="ids"
+      :media="items"
+      @changed="changed"
+      @deleted="deleted"
+    />
     <UploadDrawer
       :show="uploading"
       :target="person ? { person_id: person } : null"

@@ -286,8 +286,10 @@ describe('Event page', () => {
     tiles[1]!.click()
     await flushPromises()
 
-    // The viewer loads the tapped one and shows its title (the gallery names only the first).
-    expect(opened).toEqual([PHOTOS[1]])
+    // The viewer loads the tapped one first and shows its title (the gallery
+    // names only the first), then its neighbours ahead of a step.
+    expect(opened[0]).toBe(PHOTOS[1])
+    expect([...opened].sort()).toEqual([...PHOTOS].sort())
     expect(document.body.textContent).toContain('Marriage record, p. 12')
   })
 

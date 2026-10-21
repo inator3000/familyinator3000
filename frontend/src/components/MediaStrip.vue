@@ -60,6 +60,7 @@ function closed(value: boolean) {
     <MediaViewer
       v-model:index="open"
       :ids="ids"
+      :media="media"
       @changed="emit('changed')"
       @deleted="emit('changed')"
     />

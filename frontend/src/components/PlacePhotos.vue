@@ -95,7 +95,7 @@ function uploadClosed(value: boolean) {
       <span>No photos yet · <span class="place-photos__add">Add</span></span>
     </button>
 
-    <MediaViewer v-model:index="open" :ids="ids" @changed="load" @deleted="load" />
+    <MediaViewer v-model:index="open" :ids="ids" :media="media" @changed="load" @deleted="load" />
     <UploadDrawer
       :show="uploading"
       :place-id="place.id"

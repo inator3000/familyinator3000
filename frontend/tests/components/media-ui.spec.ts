@@ -79,8 +79,16 @@ const sent = (route: string, method = 'GET') =>
   requests(mocks.fetcher.mock.calls).filter(
     (request) => path(request.url) === route && request.method === method,
   )
+// A button by its text, or an icon button by its name.
 const buttons = (label: string) =>
-  [...document.body.querySelectorAll('button')].filter((b) => b.textContent?.trim() === label)
+  [...document.body.querySelectorAll('button')].filter(
+    (b) => b.textContent?.trim() === label || b.getAttribute('aria-label') === label,
+  )
+// The viewer's own actions, in its top row.
+const viewerActions = () =>
+  [...document.body.querySelectorAll('[role="dialog"] [data-action]')].map((b) =>
+    b.getAttribute('aria-label'),
+  )
 
 let answers: Record<string, (request: Request) => unknown>
 
@@ -429,9 +437,7 @@ describe('after the review', () => {
     wrapper = null
   })
 
-  it('shows a viewer of the workspace no empty action bar under a document', async () => {
-    // ui-kit 1.3.0 pins #footer under the body as a bar with a divider; a
-    // viewer has no action on a PDF (no Download without a preview).
+  it('offers a viewer of the workspace only Download on a document', async () => {
     signInAs('viewer')
     answers[`GET /media/${WEDDING}`] = () =>
       mediaRecord({
@@ -450,7 +456,7 @@ describe('after the review', () => {
     })
     await flushPromises()
     expect(document.body.textContent).toContain('PDF')
-    expect(document.body.querySelector('.inator-modal-card .n-card__footer')).toBeNull()
+    expect(viewerActions()).toEqual(['Download'])
   })
 
   it('keeps Download in the action bar for a viewer of the workspace on a photo', async () => {
@@ -461,10 +467,7 @@ describe('after the review', () => {
       global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
     await flushPromises()
-    const bar = document.body.querySelector('.inator-modal-card .n-card__footer')
-    expect([...(bar?.querySelectorAll('button') ?? [])].map((b) => b.textContent?.trim())).toEqual([
-      'Download',
-    ])
+    expect(viewerActions()).toEqual(['Download'])
   })
 
   it('steps with the arrow keys while the picture has focus at its fitted size', async () => {
@@ -474,7 +477,7 @@ describe('after the review', () => {
       global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
     await flushPromises()
-    const frame = document.body.querySelector<HTMLElement>('.fam-zoom__frame')!
+    const frame = document.body.querySelector<HTMLElement>('[role="dialog"] [tabindex="0"]')!
     frame.focus()
     frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(wrapper.emitted('update:index')).toEqual([[1]])

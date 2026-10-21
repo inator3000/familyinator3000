@@ -115,6 +115,7 @@ describe('Place page', () => {
         return Response.json({
           ...photos.find((item) => route === `/media/${item.id}`),
           description: null,
+          portraits: [],
         })
       if (route === '/places')
         return Response.json({ items: placeRows, total: 3, has_more: false, next_cursor: null })
