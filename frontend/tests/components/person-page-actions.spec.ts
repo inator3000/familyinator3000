@@ -86,6 +86,14 @@ function mykola(): Person {
       siblings: [],
     },
     media: [photo('m1', 'Wedding'), photo('m2', 'House')],
+    places: [
+      {
+        id: sorochyntsiAt().id,
+        name: 'Velyki Sorochyntsi',
+        full_name: 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
+        type: 'settlement',
+      },
+    ],
   } as unknown as Person
 }
 
@@ -228,12 +236,13 @@ describe('the person page’s actions', () => {
     expect(router.currentRoute.value.fullPath).toBe(`/photos?person=${record.id}`)
   })
 
-  it('keeps an event’s place a quiet link to the place, underlined only when pointed at', async () => {
+  it('keeps every record place a quiet link to the place, underlined only when pointed at', async () => {
     await open()
-    const place = document.body.querySelector<HTMLAnchorElement>(
-      '#person-events a[href^="/places/"]',
-    )!
-    expect(place.getAttribute('href')).toBe(`/places/${sorochyntsiAt().id}`)
-    expect(place.classList).toContain('fam-quiet-link')
+    const places = [...document.body.querySelectorAll<HTMLAnchorElement>('a[href^="/places/"]')]
+    // The header's Places and the birth and marriage in Events.
+    expect(places.map((link) => link.getAttribute('href'))).toEqual(
+      Array(3).fill(`/places/${sorochyntsiAt().id}`),
+    )
+    for (const place of places) expect(place.classList).toContain('fam-quiet-link')
   })
 })

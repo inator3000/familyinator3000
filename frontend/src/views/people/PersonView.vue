@@ -360,7 +360,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <span class="person-head__places-label">Places</span>
               <template v-for="(place, index) in p.places" :key="place.id">
                 <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
-                <RouterLink class="person-head__place" :to="placePath(place.id)">{{
+                <RouterLink class="fam-quiet-link" :to="placePath(place.id)">{{
                   place.full_name
                 }}</RouterLink>
               </template>
@@ -789,15 +789,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-head__arrow {
   margin: 0 6px;
   color: var(--color-text-dim);
-}
-.person-head__place {
-  color: var(--color-text);
-  text-decoration: none;
-}
-.person-head__place:hover,
-.person-head__place:focus-visible {
-  color: var(--color-brand);
-  text-decoration: underline;
 }
 .person-head__or {
   margin-left: 6px;

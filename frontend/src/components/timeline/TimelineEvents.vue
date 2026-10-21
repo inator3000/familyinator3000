@@ -199,7 +199,13 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
   color: var(--color-text);
   text-decoration: none;
 }
-.tl-event__link:hover,
+/* A tapped link keeps :hover on a phone; the hover look waits for a device that really hovers. */
+@media (hover: hover) {
+  .tl-event__link:hover {
+    color: var(--color-brand);
+    text-decoration: underline;
+  }
+}
 .tl-event__link:focus-visible {
   color: var(--color-brand);
   text-decoration: underline;
