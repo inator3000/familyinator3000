@@ -240,7 +240,7 @@ export function blocksPath(
 
 /** The drawn frame's least width and height in map pixels, like a scrollbar's thumb: a view
  * that is a small share of a wide tree still reads as a window, not as a line. */
-export const FRAME_MIN = 14
+const FRAME_MIN = 14
 
 /**
  * The frame as drawn: clipped to the map and inset by half the stroke, so all four sides
