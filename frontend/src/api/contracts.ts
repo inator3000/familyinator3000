@@ -166,4 +166,6 @@ export type ImportEncodingInput = JsonRequest<'/api/imports/{import_id}/encoding
 export type UndoCounts = SuccessJson<'/api/imports/{import_id}/undo', 'get'>
 export type ImportDeleted = SuccessJson<'/api/imports/{import_id}', 'delete'>
 export type MissingMediaList = SuccessJson<'/api/missing-media', 'get'>
+export type MissingMediaItem = MissingMediaList['items'][number]
+export type MissingMediaDeleted = SuccessJson<'/api/missing-media', 'delete'>
 export type AttachResult = Component<'AttachOut'>

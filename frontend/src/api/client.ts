@@ -31,6 +31,7 @@ import type {
   MediaListQuery,
   MediaPage,
   MediaRecord,
+  MissingMediaDeleted,
   MissingMediaList,
   Person,
   PersonDeleted,
@@ -264,4 +265,9 @@ export const api = {
   undoImport: (id: string) => request<ImportRecord>(`/imports/${id}/undo`, { method: 'POST' }),
   discardImport: (id: string) => request<ImportDeleted>(`/imports/${id}`, { method: 'DELETE' }),
   missingMedia: (init: ApiRequestOptions = {}) => request<MissingMediaList>('/missing-media', init),
+  /** Forget one missing file: the entry and where it was shown. */
+  deleteMissingMedia: (id: string) =>
+    request<MissingMediaDeleted>(`/missing-media/${id}`, { method: 'DELETE' }),
+  /** Forget every missing file of the archive. */
+  deleteAllMissingMedia: () => request<MissingMediaDeleted>('/missing-media', { method: 'DELETE' }),
 }

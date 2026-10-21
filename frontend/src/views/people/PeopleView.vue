@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NSelect } from 'naive-ui'
-import { AddOutline } from '@vicons/ionicons5'
+import { NIcon, NSelect, NTooltip } from 'naive-ui'
+import { AddOutline, CloudUploadOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
+  ActionMenu,
   AutoLoadMore,
   EmptyState,
   FilterField,
@@ -17,12 +18,14 @@ import {
   PageShell,
   ResponsivePageAction,
   SelectChip,
+  SoftButton,
   useCursorPager,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { PersonSummary, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
+import ImportDialog from '../../components/imports/ImportDialog.vue'
 import PersonRow from '../../components/PersonRow.vue'
 import { count } from '../../lib/people'
 
@@ -194,6 +197,26 @@ onMounted(async () => {
   started = true
   void pager.reset()
 })
+
+// The import opens here, in a popup; /import and Home's links come as ?import=1.
+const importing = ref(false)
+const headerMenu = [
+  {
+    key: 'import',
+    label: 'Import GEDCOM',
+    icon: () => h(NIcon, null, () => h(CloudUploadOutline)),
+  },
+]
+watch(
+  () => route.query.import,
+  (value) => {
+    if (value === undefined) return
+    importing.value = true
+    const { import: _opened, ...rest } = route.query
+    void router.replace({ query: rest })
+  },
+  { immediate: true },
+)
 </script>
 
 <template>
@@ -201,8 +224,21 @@ onMounted(async () => {
     <PageHeader title="People" :subtitle="subtitle">
       <template #mobile-actions>
         <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
+        <ActionMenu
+          :options="headerMenu"
+          aria-label="More people actions"
+          @select="(key) => key === 'import' && (importing = true)"
+        />
       </template>
       <template #actions>
+        <n-tooltip trigger="hover">
+          <template #trigger>
+            <SoftButton icon-only aria-label="Import GEDCOM" @click="importing = true">
+              <template #icon><n-icon :component="CloudUploadOutline" /></template>
+            </SoftButton>
+          </template>
+          Import GEDCOM
+        </n-tooltip>
         <ResponsivePageAction label="Add person" :floating-hidden="adding" @click="adding = true">
           <template #icon
             ><n-icon><AddOutline /></n-icon></template
@@ -274,5 +310,6 @@ onMounted(async () => {
     </div>
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="added" />
+    <ImportDialog v-model:show="importing" @changed="pager.reset()" />
   </PageShell>
 </template>

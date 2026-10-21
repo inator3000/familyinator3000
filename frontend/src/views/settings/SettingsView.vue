@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { NIcon } from 'naive-ui'
-import { CloudDownloadOutline, CloudUploadOutline } from '@vicons/ionicons5'
+import { CloudDownloadOutline } from '@vicons/ionicons5'
 import { useMessage } from 'naive-ui'
 import {
   AccountSettingsCard,
@@ -28,12 +28,9 @@ import {
 } from '@inator/ui-kit'
 import { kit, transport } from '../../api/client'
 import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
-import TreeViewFields from '../../components/TreeViewFields.vue'
 import { useAuthStore } from '../../stores/auth'
-import { useTreeSettingsStore } from '../../stores/treeSettings'
 
 const auth = useAuthStore()
-const treeSettings = useTreeSettingsStore()
 const message = useMessage()
 const exportOpen = ref(false)
 const baseUrl = window.location.origin
@@ -138,7 +135,6 @@ async function revokeInvite() {
 }
 
 onMounted(() => {
-  void treeSettings.ensure()
   void tokenManager.load()
   void inviteManager.load()
 })
@@ -168,31 +164,6 @@ onMounted(() => {
         />
       </template>
     </AccountSettingsCard>
-
-    <PageCard>
-      <SectionHeader title="Tree" />
-      <p class="settings-data__text">
-        How the tree opens on every device you sign in on; the View button on the tree changes the
-        same settings.
-      </p>
-      <div class="settings-tree"><TreeViewFields /></div>
-    </PageCard>
-
-    <PageCard>
-      <SectionHeader title="Data" />
-      <p class="settings-data__text">
-        Move the archive to and from other family tree programs as GEDCOM.
-      </p>
-      <div class="settings-data">
-        <SoftButton v-if="auth.canWrite" to="/import">
-          <template #icon><n-icon :component="CloudUploadOutline" /></template>Import GEDCOM
-        </SoftButton>
-        <SoftButton @click="exportOpen = true">
-          <template #icon><n-icon :component="CloudDownloadOutline" /></template>Export GEDCOM
-        </SoftButton>
-      </div>
-    </PageCard>
-    <ExportGedcomDialog v-model:show="exportOpen" />
 
     <TokenList
       :tokens="tokens"
@@ -228,6 +199,20 @@ onMounted(() => {
         </SoftButton>
       </template>
     </InlineNotice>
+
+    <!-- The import lives on People; the tree's view settings on the tree page. -->
+    <PageCard>
+      <SectionHeader title="Export" />
+      <p class="settings-data__text">
+        Take the archive to another family tree program as a GEDCOM file.
+      </p>
+      <div class="settings-data">
+        <SoftButton @click="exportOpen = true">
+          <template #icon><n-icon :component="CloudDownloadOutline" /></template>Export GEDCOM
+        </SoftButton>
+      </div>
+    </PageCard>
+    <ExportGedcomDialog v-model:show="exportOpen" />
 
     <CreateTokenModal
       v-if="tokenCreateOpen"
@@ -284,10 +269,6 @@ onMounted(() => {
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
-}
-.settings-tree {
-  max-width: 520px;
-  margin-top: 14px;
 }
 .settings-data {
   display: flex;

@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import type { ImportRecord, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
-import ImportView from '../../src/views/import/ImportView.vue'
+import ImportFlow from '../../src/components/imports/ImportFlow.vue'
+import PeopleView from '../../src/views/people/PeopleView.vue'
 import { path, requests } from '../support/sources'
 
 const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
@@ -125,7 +126,7 @@ function signInAs(role: 'owner' | 'editor' | 'viewer') {
   } as unknown as User)
 }
 
-describe('the import page', () => {
+describe('the import popup', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
   beforeEach(() => {
@@ -147,7 +148,8 @@ describe('the import page', () => {
       const route = path(input)
       const method = init?.method ?? 'GET'
       if (route === '/imports') return Response.json({ items: list })
-      if (route === '/missing-media') return Response.json({ items: [], total: 0 })
+      if (route === '/missing-media') return Response.json({ items: [], total: 0, link_total: 0 })
+      if (route === '/people') return Response.json({ items: [], total: 0, next_cursor: null })
       if (route === `/imports/${DONE}/undo` && method === 'GET') return undoCounts()
       if (route === `/imports/${DONE}/undo`)
         return Response.json({ ...finished(), status: 'undoing' })
@@ -170,11 +172,13 @@ describe('the import page', () => {
     vi.useRealTimers()
   })
 
+  // The import is a popup on People; the old address opens it there.
   async function visit() {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/import', component: ImportView },
+        { path: '/import', redirect: { path: '/people', query: { import: '1' } } },
+        { path: '/people', component: PeopleView },
         { path: '/tree', component: { template: '<p>tree</p>' } },
       ],
     })
@@ -210,7 +214,7 @@ describe('the import page', () => {
 
   it('reads the file again in the character set picked', async () => {
     await visit()
-    const view = wrapper!.findComponent(ImportView)
+    const view = wrapper!.findComponent(ImportFlow)
     const review = view.findComponent({ name: 'ImportReview' })
     review.vm.$emit('encoding', 'windows-1252')
     await flushPromises()
@@ -228,7 +232,7 @@ describe('the import page', () => {
     expect(document.body.textContent).toContain('Stopping and removing what was written')
   })
 
-  it('follows a running import each second and stops once the page is left', async () => {
+  it('follows a running import each second and stops once People is left', async () => {
     vi.useFakeTimers()
     list = [job({ status: 'running', done: 125 }), finished()]
     await visit()

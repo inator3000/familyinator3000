@@ -3,7 +3,6 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArchiveOutline,
-  CloudUploadOutline,
   GitNetworkOutline,
   ImagesOutline,
   LocationOutline,
@@ -27,7 +26,6 @@ const menuOptions = [
   menuItem('Places', '/places', LocationOutline),
   menuItem('Photos', '/photos', ImagesOutline),
   menuItem('Sources', '/sources', ArchiveOutline),
-  menuItem('Import', '/import', CloudUploadOutline),
 ]
 // A person's page belongs to People; the tree owns the whole canvas.
 const menuValue = computed(() => {

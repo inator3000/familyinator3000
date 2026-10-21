@@ -33,6 +33,7 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, Tree } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
+import ImportDialog from '../../components/imports/ImportDialog.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
@@ -56,6 +57,7 @@ const loading = ref(true)
 const failure = ref('')
 const query = ref('')
 const adding = ref(false)
+const importing = ref(false)
 const target: AddTarget = { anchor: null, relation: null }
 const choosing = ref<string | null>(null)
 // The browser's date when the board was asked for; the server answers for it.
@@ -204,9 +206,9 @@ function saved(person: PersonSummary) {
       <template #actions>
         <SoftButton
           v-if="!empty && auth.canWrite"
-          to="/import"
           :icon-only="isMobile"
           aria-label="Import GEDCOM"
+          @click="importing = true"
         >
           <template #icon><n-icon :component="CloudUploadOutline" /></template>
           <template v-if="!isMobile">Import GEDCOM</template>
@@ -229,7 +231,7 @@ function saved(person: PersonSummary) {
       >
         <template #actions>
           <ActionButton @click="adding = true">Add person</ActionButton>
-          <SoftButton to="/import">Import GEDCOM</SoftButton>
+          <SoftButton @click="importing = true">Import GEDCOM</SoftButton>
         </template>
       </EmptyState>
     </PageCard>
@@ -465,6 +467,7 @@ function saved(person: PersonSummary) {
     </template>
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="saved" />
+    <ImportDialog v-model:show="importing" @changed="load" />
   </PageShell>
 </template>
 

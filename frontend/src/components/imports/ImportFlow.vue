@@ -1,12 +1,11 @@
 <script setup lang="ts">
+// The import popup's content: pick a file, review it, run it, see the result;
+// the history and the missing media files below. It mounts when the popup
+// opens. The job runs on the server, so closing the popup only stops
+// following it, and opening it again finds the running job.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon, NProgress } from 'naive-ui'
-import {
-  CloudDownloadOutline,
-  CloudUploadOutline,
-  GitNetworkOutline,
-  ImagesOutline,
-} from '@vicons/ionicons5'
+import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
   FileDropzone,
@@ -15,8 +14,6 @@ import {
   MetricCard,
   MetricGrid,
   PageCard,
-  PageHeader,
-  PageShell,
   SectionHeader,
   SoftButton,
   useAsyncAction,
@@ -25,11 +22,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord } from '../../api/contracts'
-import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
-import ImportHistory from '../../components/imports/ImportHistory.vue'
-import ImportReview from '../../components/imports/ImportReview.vue'
 import {
-  attachMissing,
   firstPersonId,
   GEDCOM_ACCEPT,
   importFailureMessage,
@@ -40,17 +33,28 @@ import {
 import type { UploadFailure } from '../../lib/media'
 import { count } from '../../lib/people'
 import { useAuthStore } from '../../stores/auth'
+import ImportHistory from './ImportHistory.vue'
+import ImportReview from './ImportReview.vue'
+import MissingMedia from './MissingMedia.vue'
 
 const POLL_MS = 1000
 
+const emit = defineEmits<{
+  // An upload or an attach is under way in this tab: the popup stays open.
+  busy: [value: boolean]
+  // An import or an undo ended: the archive changed under the page.
+  changed: []
+}>()
+
 const auth = useAuthStore()
-const exportOpen = ref(false)
 const jobs = ref<ImportRecord[]>([])
 const loading = ref(true)
 const loadFailure = ref('')
 // The import this screen follows: the one being reviewed, run or just finished.
 const currentId = ref<string | null>(null)
-const missingTotal = ref(0)
+// Bumped when a job ends, so the missing files are read again.
+const missingVersion = ref(0)
+const attaching = ref(false)
 
 const current = computed(() => jobs.value.find((job) => job.id === currentId.value) ?? null)
 const anyActive = computed(() => jobs.value.some(isActive))
@@ -64,9 +68,8 @@ function adopt(job: ImportRecord) {
 async function load() {
   loadFailure.value = ''
   try {
-    const [list, missing] = await Promise.all([api.imports(), api.missingMedia()])
+    const list = await api.imports()
     jobs.value = list.items
-    missingTotal.value = missing.total
     if (currentId.value === null) {
       const open = list.items.find((job) => job.status === 'ready' || isActive(job))
       currentId.value = open?.id ?? null
@@ -84,10 +87,13 @@ async function poll() {
   const running = jobs.value.filter(isActive)
   if (!running.length) return
   for (const job of running) adopt(await api.importJob(job.id))
-  if (!jobs.value.some(isActive)) missingTotal.value = (await api.missingMedia()).total
+  if (!jobs.value.some(isActive)) {
+    missingVersion.value++
+    emit('changed')
+  }
 }
 // Each second while a job runs (an idle tick sends nothing); a missed poll
-// is retried on the next tick, a hidden tab does not poll.
+// is retried on the next tick, a hidden tab and a closed popup do not poll.
 usePolling(poll, { intervalMs: POLL_MS, immediate: false })
 onMounted(load)
 
@@ -198,63 +204,21 @@ function startOver() {
   actionFailure.value = ''
 }
 
-// -- missing media ----------------------------------------------------------------------
-
-const missingPicked = ref<File[]>([])
-const missingNote = ref('')
-const missingFailure = ref('')
-const missingProgress = ref<number | null>(null)
-
-const { pending: attaching, run: attach } = useAsyncAction(async (files: File[]) => {
-  missingNote.value = ''
-  missingFailure.value = ''
-  let attached = 0
-  const unmatched: string[] = []
-  const refused: string[] = []
-  try {
-    for (const [index, file] of files.entries()) {
-      missingProgress.value = index / files.length
-      const answer = await attachMissing(file, (fraction) => {
-        missingProgress.value = (index + fraction) / files.length
-      })
-      attached += answer.attached
-      unmatched.push(...answer.unmatched)
-      refused.push(...answer.refused)
-    }
-  } catch (error) {
-    missingFailure.value = importFailureMessage(error as UploadFailure)
-  } finally {
-    missingProgress.value = null
-    missingPicked.value = []
-  }
-  const parts = [`${count(attached, 'file', 'files')} attached`]
-  if (unmatched.length) parts.push(`no missing file is called ${unmatched.slice(0, 3).join(', ')}`)
-  if (refused.length) parts.push(`${count(refused.length, 'file', 'files')} could not be read`)
-  missingNote.value = `${parts.join('; ')}.`
-  missingTotal.value = (await api.missingMedia()).total
-})
-watch(missingPicked, (files) => {
-  if (files.length && !attaching.value) void attach([...files])
-})
+watch(
+  () => uploading.value || attaching.value,
+  (value) => emit('busy', value),
+)
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
-    <PageHeader
-      title="Import GEDCOM"
-      :subtitle="
+  <div class="fam-stack import-flow">
+    <p class="import-flow__intro">
+      {{
         current?.status === 'ready'
           ? 'Parsed and ready to review. Nothing is written until you import.'
           : 'Bring in a family tree from another program: a .ged file, or a ZIP with its photos.'
-      "
-    >
-      <template #actions>
-        <SoftButton size="small" @click="exportOpen = true">
-          <template #icon><n-icon :component="CloudDownloadOutline" /></template>Export GEDCOM
-        </SoftButton>
-      </template>
-    </PageHeader>
-    <ExportGedcomDialog v-model:show="exportOpen" />
+      }}
+    </p>
 
     <LoadingState v-if="loading" label="Loading…" />
     <InlineNotice v-else-if="loadFailure" tone="error">
@@ -316,7 +280,7 @@ watch(missingPicked, (files) => {
           </SoftButton>
         </div>
         <p class="import-progress__hint">
-          It runs on the server: you can leave this page and come back.
+          It runs on the server: you can close this and come back.
         </p>
       </PageCard>
 
@@ -386,39 +350,11 @@ watch(missingPicked, (files) => {
       </PageCard>
 
       <!-- Missing media -->
-      <PageCard
-        v-if="missingTotal && auth.canWrite && !(current && (isActive(current) || current.status === 'ready'))"
-      >
-        <SectionHeader
-          size="sm"
-          :title="count(missingTotal, 'media file is missing', 'media files are missing')"
-          hint="Imported records point to them by path"
-        />
-        <p class="import-missing__text">
-          Upload the files, or a ZIP of the program's photo folder: each is matched by its name (a
-          ZIP by the path the GEDCOM file wrote) and appears where the file showed it.
-        </p>
-        <FileDropzone
-          v-model="missingPicked"
-          multiple
-          accept="image/*,.pdf,.txt,.zip,.gdz"
-          title="Drop the missing photos or a ZIP"
-          active-title="Drop to attach"
-        > </FileDropzone>
-        <div v-if="missingProgress !== null" class="import-upload">
-          <n-progress
-            type="line"
-            :percentage="Math.round(missingProgress * 100)"
-            :show-indicator="false"
-            :height="6"
-            :aria-label="`Attached ${Math.round(missingProgress * 100)}%`"
-          />
-        </div>
-        <InlineNotice v-if="missingNote" tone="info">
-          <template #icon><n-icon :component="ImagesOutline" /></template>{{ missingNote }}
-        </InlineNotice>
-        <InlineNotice v-if="missingFailure" tone="error">{{ missingFailure }}</InlineNotice>
-      </PageCard>
+      <MissingMedia
+        v-if="auth.canWrite && !(current && (isActive(current) || current.status === 'ready'))"
+        :version="missingVersion"
+        @attaching="(value: boolean) => (attaching = value)"
+      />
 
       <ImportHistory :items="jobs" :can-write="auth.canWrite" @changed="adopt" />
       <p v-if="!auth.canWrite" class="fam-row-sub">
@@ -426,10 +362,16 @@ watch(missingPicked, (files) => {
         Only owners and editors import.
       </p>
     </template>
-  </PageShell>
+  </div>
 </template>
 
 <style scoped>
+.import-flow__intro {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--color-text-muted);
+}
 .import-progress {
   margin-top: 12px;
 }
@@ -470,11 +412,5 @@ watch(missingPicked, (files) => {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-}
-.import-missing__text {
-  margin: 4px 0 12px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--color-text-muted);
 }
 </style>

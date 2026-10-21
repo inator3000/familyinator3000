@@ -1,0 +1,333 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import type { ImportRecord, MissingMediaList, User } from '../../src/api/contracts'
+import { useAuthStore } from '../../src/stores/auth'
+import PeopleView from '../../src/views/people/PeopleView.vue'
+import { path, requests } from '../support/sources'
+
+const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
+const RUNNING = '019f0000-0000-7000-8000-0000000000i1'
+const TARAS = '019f0000-0000-7000-8000-0000000000p1'
+const SOURCE = '019f0000-0000-7000-8000-0000000000s1'
+const M1 = '019f0000-0000-7000-8000-0000000000m1'
+const M2 = '019f0000-0000-7000-8000-0000000000m2'
+
+function running(): ImportRecord {
+  return {
+    id: RUNNING,
+    status: 'running',
+    file_name: 'bilyk.ged',
+    size_bytes: 2048,
+    encoding: null,
+    preview: null,
+    result: {},
+    done: 125,
+    total: 500,
+    cancel_requested: false,
+    error: null,
+    created_at: '2026-10-20T02:00:00Z',
+    created_by: 'misaka',
+    finished_at: null,
+    undone_at: null,
+    undone_by: null,
+  } as unknown as ImportRecord
+}
+
+function missingFiles(): MissingMediaList {
+  return {
+    items: [
+      {
+        id: M1,
+        import_id: RUNNING,
+        path: 'C:\\Albums\\Bilyk\\taras.jpg',
+        title: null,
+        reason: 'not_in_upload',
+        links: 2,
+        targets: [
+          { kind: 'person', id: TARAS, label: 'Taras Bilyk', detail: null, person_id: TARAS },
+          {
+            kind: 'event',
+            id: '019f0000-0000-7000-8000-0000000000e1',
+            label: 'Birth · 1901',
+            detail: 'Taras Bilyk',
+            person_id: TARAS,
+          },
+        ],
+      },
+      {
+        id: M2,
+        import_id: RUNNING,
+        path: 'photos/parish-page.jpg',
+        title: null,
+        reason: 'not_in_upload',
+        links: 1,
+        targets: [
+          {
+            kind: 'source',
+            id: SOURCE,
+            label: 'S1 · Parish book of Zelenyi Hai',
+            detail: null,
+            person_id: null,
+          },
+        ],
+      },
+    ],
+    total: 2,
+    link_total: 3,
+  }
+}
+
+let jobs: ImportRecord[]
+let missing: MissingMediaList
+
+const sent = (method: string, route: string) =>
+  requests(mocks.fetcher.mock.calls).filter(
+    (request) => request.method === method && path(request.url) === route,
+  )
+
+function buttons(label: RegExp, scope: ParentNode = document.body): HTMLButtonElement[] {
+  return [...scope.querySelectorAll('button')].filter((b) =>
+    label.test(b.getAttribute('aria-label') ?? b.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
+  )
+}
+
+// The import popup, by its accessible name (the phone's "..." sheet is a dialog too).
+function importDialog(): HTMLElement | null {
+  return (
+    [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].find((dialog) => {
+      const labelledBy = dialog.getAttribute('aria-labelledby')
+      const name = labelledBy
+        ? document.getElementById(labelledBy)?.textContent
+        : dialog.getAttribute('aria-label')
+      return name?.trim() === 'Import GEDCOM'
+    }) ?? null
+  )
+}
+
+function signInAs(role: 'owner' | 'editor' | 'viewer') {
+  useAuthStore().applyUser({
+    id: '019f0000-0000-7000-8000-00000000000a',
+    username: 'misaka',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role }],
+    default_workspace_id: WORKSPACE,
+  } as unknown as User)
+}
+
+function answerTheNetwork() {
+  document.body.innerHTML = ''
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+    const route = path(input)
+    const method = init?.method ?? 'GET'
+    if (route === '/people') return Response.json({ items: [], total: 0, next_cursor: null })
+    if (route === '/imports') return Response.json({ items: jobs })
+    if (route === `/imports/${RUNNING}`) return Response.json(running())
+    if (route === `/imports/${RUNNING}/cancel`) return Response.json(running())
+    if (route === '/missing-media' && method === 'DELETE') {
+      const deleted = missing.total
+      missing = { items: [], total: 0, link_total: 0 }
+      return Response.json({ deleted })
+    }
+    if (route === '/missing-media') return Response.json(missing)
+    const one = /^\/missing-media\/(.+)$/.exec(route)
+    if (one && method === 'DELETE') {
+      const gone = missing.items.find((item) => item.id === one[1])
+      missing = {
+        items: missing.items.filter((item) => item.id !== one[1]),
+        total: missing.total - 1,
+        link_total: missing.link_total - (gone?.links ?? 0),
+      }
+      return Response.json({ deleted: 1 })
+    }
+    return Response.json({}, { status: 404 })
+  })
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  signInAs('owner')
+}
+
+describe('the import on People', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let router: Router
+
+  beforeEach(() => {
+    jobs = []
+    missing = { items: [], total: 0, link_total: 0 }
+    answerTheNetwork()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.useRealTimers()
+    window.happyDOM?.setViewport({ width: 1024, height: 768 })
+  })
+
+  async function visit(address = '/people') {
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/people', component: PeopleView },
+        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/sources/:id', component: { template: '<p>source</p>' } },
+      ],
+    })
+    await router.push(address)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+
+  it('opens from an icon button in the header, named for screen readers', async () => {
+    await visit()
+    expect(importDialog()).toBeNull()
+    const [open] = buttons(/^Import GEDCOM$/)
+    expect(open).toBeDefined()
+    open!.click()
+    await flushPromises()
+    expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')
+  })
+
+  it('opens from the "..." menu on a phone', async () => {
+    window.happyDOM?.setViewport({ width: 390, height: 844 })
+    await visit()
+    const [menu] = buttons(/^More people actions$/)
+    expect(menu).toBeDefined()
+    menu!.click()
+    await flushPromises()
+    const [row] = buttons(/Import GEDCOM/).filter((button) => button !== menu)
+    row!.click()
+    await flushPromises()
+    expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')
+  })
+
+  it('opens from the old address, which then drops the flag', async () => {
+    await visit('/people?import=1')
+    expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')
+    expect(router.currentRoute.value.query.import).toBeUndefined()
+  })
+
+  it('is where the old /import address leads', async () => {
+    const { router: app } = await import('../../src/router')
+    await app.push('/import')
+    expect(app.currentRoute.value.path).toBe('/people')
+    expect(app.currentRoute.value.query.import).toBe('1')
+  })
+
+  it('keeps an import running when the popup closes and shows it again on reopening', async () => {
+    jobs = [running()]
+    await visit('/people?import=1')
+    expect(importDialog()?.textContent).toContain('25% · 125 of 500 records')
+    const close = importDialog()!.querySelector<HTMLElement>('.n-base-close')
+    close!.click()
+    await flushPromises()
+    expect(wrapper!.findComponent({ name: 'ImportDialog' }).props('show')).toBe(false)
+    expect(sent('POST', `/imports/${RUNNING}/cancel`)).toHaveLength(0)
+
+    buttons(/^Import GEDCOM$/)[0]!.click()
+    await flushPromises()
+    expect(importDialog()?.textContent).toContain('25% · 125 of 500 records')
+    expect(sent('POST', `/imports/${RUNNING}/cancel`)).toHaveLength(0)
+  })
+})
+
+describe('the missing media files', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    jobs = []
+    missing = missingFiles()
+    answerTheNetwork()
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function open() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/people', component: PeopleView },
+        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/sources/:id', component: { template: '<p>source</p>' } },
+      ],
+    })
+    await router.push('/people?import=1')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+
+  function confirmDialog(): HTMLElement {
+    const found = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].find(
+      (dialog) => dialog.textContent?.includes('This forgets'),
+    )
+    if (!found) throw new Error('no delete confirmation')
+    return found
+  }
+
+  it('lists each file as the GEDCOM wrote it, with links to what it is shown with', async () => {
+    await open()
+    const list = document.body.querySelector('[aria-label="Missing media files"]')
+    expect(list?.textContent).toContain('C:\\Albums\\Bilyk\\taras.jpg')
+    expect(list?.textContent).toContain('photos/parish-page.jpg')
+    const links = [...list!.querySelectorAll('a')].map((a) => [
+      a.textContent?.trim(),
+      a.getAttribute('href'),
+    ])
+    expect(links).toEqual([
+      ['Taras Bilyk', `/person/${TARAS}`],
+      ['Birth · 1901 (Taras Bilyk)', `/person/${TARAS}`],
+      ['S1 · Parish book of Zelenyi Hai', `/sources/${SOURCE}`],
+    ])
+  })
+
+  it('deletes one file after a confirmation that names it', async () => {
+    await open()
+    buttons(/^Delete parish-page\.jpg$/)[0]!.click()
+    await flushPromises()
+    expect(confirmDialog().textContent).toContain('Delete the missing file parish-page.jpg?')
+    expect(sent('DELETE', `/missing-media/${M2}`)).toHaveLength(0)
+    buttons(/^Delete file$/, confirmDialog())[0]!.click()
+    await flushPromises()
+    expect(sent('DELETE', `/missing-media/${M2}`)).toHaveLength(1)
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('1 media file is missing')
+    expect(text).not.toContain('photos/parish-page.jpg')
+  })
+
+  it('deletes every file after a confirmation that counts what goes', async () => {
+    await open()
+    buttons(/^Delete all$/)[0]!.click()
+    await flushPromises()
+    expect(confirmDialog().textContent).toContain(
+      'This forgets 2 missing files and their 3 links to people, events and sources.',
+    )
+    buttons(/^Delete all$/, confirmDialog())[0]!.click()
+    await flushPromises()
+    expect(sent('DELETE', '/missing-media')).toHaveLength(1)
+    expect(document.body.querySelector('[aria-label="Missing media files"]')).toBeNull()
+    expect(document.body.textContent).not.toContain('media files are missing')
+  })
+})

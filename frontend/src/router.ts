@@ -66,9 +66,9 @@ export const router = createRouter({
       meta: { title: 'Tree', requiresAuth: true },
     },
     {
+      // The import is a popup on People now; old links open it there.
       path: '/import',
-      component: () => import('./views/import/ImportView.vue'),
-      meta: { title: 'Import', requiresAuth: true },
+      redirect: { path: '/people', query: { import: '1' } },
     },
     {
       path: '/settings',
