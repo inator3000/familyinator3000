@@ -113,7 +113,7 @@ const WARNING_LABELS: Record<string, string> = {
   step_link_merged:
     'step links a marriage already shows (left out: a step-parent is a parent’s partner)',
   step_link_split:
-    'step children moved to a family of their own parent (the step-parent stays that parent’s partner)',
+    'step links moved to a family of the child’s own parent (the step-parent stays that parent’s partner)',
   step_link_foster: 'step links no marriage shows (kept as foster)',
   extra_partner: 'third partners of a family (left out)',
   same_partner_twice: 'families with the same person twice',

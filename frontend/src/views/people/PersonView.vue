@@ -488,6 +488,24 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   />
                 </div>
               </template>
+              <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
+                <button
+                  v-if="missingParents.father"
+                  type="button"
+                  class="person-ghost"
+                  @click="openAdd('parent', 'male')"
+                >
+                  <n-icon :component="AddOutline" size="14" />Add father
+                </button>
+                <button
+                  v-if="missingParents.mother"
+                  type="button"
+                  class="person-ghost"
+                  @click="openAdd('parent', 'female')"
+                >
+                  <n-icon :component="AddOutline" size="14" />Add mother
+                </button>
+              </div>
               <InteractiveRow
                 v-for="step in p.relatives.step_parents"
                 :key="`step-${step.family_id}-${step.person.id}`"
@@ -509,24 +527,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                 >
               </InteractiveRow>
-              <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
-                <button
-                  v-if="missingParents.father"
-                  type="button"
-                  class="person-ghost"
-                  @click="openAdd('parent', 'male')"
-                >
-                  <n-icon :component="AddOutline" size="14" />Add father
-                </button>
-                <button
-                  v-if="missingParents.mother"
-                  type="button"
-                  class="person-ghost"
-                  @click="openAdd('parent', 'female')"
-                >
-                  <n-icon :component="AddOutline" size="14" />Add mother
-                </button>
-              </div>
 
               <template v-for="family in p.relatives.families" :key="family.family_id">
                 <InteractiveRow v-if="family.partner" @activate="openPerson(family.partner.id)">
