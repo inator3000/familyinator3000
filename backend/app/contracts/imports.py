@@ -9,6 +9,7 @@ from uuid import UUID
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
 from pydantic import Field
 
+from app.contracts.media import LinkTargetKind
 from app.domain.gedcom.encoding import ENCODINGS
 
 Encoding = StrEnum("Encoding", {name.replace("-", "_").upper(): name for name in ENCODINGS})
@@ -160,19 +161,38 @@ class ImportDeletedOut(StrictResponseModel):
     ok: bool
 
 
+class MissingTargetOut(StrictResponseModel):
+    kind: LinkTargetKind
+    id: UUID
+    label: str = Field(description="Mykola Kovalenko; Marriage · 1947; S1 · Metric book")
+    detail: str | None = Field(description="An event's principals")
+    person_id: UUID | None = Field(
+        description="The person whose page shows it: an event's first principal, "
+        "a family's first partner; none for a source"
+    )
+
+
 class MissingMediaOut(StrictResponseModel):
     id: UUID
     import_id: UUID
-    path: str
+    path: str = Field(description="The path as the GEDCOM file wrote it")
     title: str | None
     reason: str
     # How many people, events, sources and families it is shown with.
     links: int
+    targets: list[MissingTargetOut] = Field(
+        description="The people, events, sources and families it is shown with that still exist"
+    )
 
 
 class MissingMediaListOut(StrictResponseModel):
     items: list[MissingMediaOut]
     total: int
+    link_total: int = Field(description="The links of every missing file, past the list too")
+
+
+class MissingMediaDeletedOut(StrictResponseModel):
+    deleted: int
 
 
 class AttachOut(StrictResponseModel):
@@ -192,7 +212,9 @@ __all__ = [
     "ImportOut",
     "ImportPreviewOut",
     "ImportStatus",
+    "MissingMediaDeletedOut",
     "MissingMediaListOut",
     "MissingMediaOut",
+    "MissingTargetOut",
     "UndoCountsOut",
 ]

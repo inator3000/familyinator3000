@@ -17,6 +17,7 @@ from app.contracts.imports import (
     ImportEncodingIn,
     ImportListOut,
     ImportOut,
+    MissingMediaDeletedOut,
     MissingMediaListOut,
     UndoCountsOut,
 )
@@ -47,6 +48,36 @@ async def list_missing_media(
     """Media files imports pointed to that were not uploaded (the first 200)."""
 
     return await missing.list_missing(workspace, db)
+
+
+@router.delete(
+    "/missing-media",
+    response_model=MissingMediaDeletedOut,
+    responses=_errors(errors.IMPORT_IN_PROGRESS),
+)
+async def delete_all_missing_media(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Forget every missing media file: the entries and where they were shown.
+    The people, events and sources stay."""
+
+    return await missing.delete_all_missing(workspace, db, mutation_uow_factory(db))
+
+
+@router.delete(
+    "/missing-media/{entry_id}",
+    response_model=MissingMediaDeletedOut,
+    responses=_errors(errors.MISSING_MEDIA_NOT_FOUND, errors.IMPORT_IN_PROGRESS),
+)
+async def delete_missing_media(
+    entry_id: UUID,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Forget one missing media file: the entry and where it was shown."""
+
+    return await missing.delete_missing(entry_id, workspace, db, mutation_uow_factory(db))
 
 
 @router.get("/imports", response_model=ImportListOut)

@@ -15,6 +15,7 @@ import posixpath
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
 
 import anyio
@@ -39,6 +40,7 @@ from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import (
     Event,
+    EventParticipant,
     Family,
     GedcomImport,
     GedcomRecord,
@@ -77,6 +79,16 @@ async def list_missing(workspace: OperationContext, db: AsyncSession) -> dict:
             .where(MissingMedia.workspace_id == workspace_id)
         )
     ).scalar_one()
+    # Every entry's links, the ones past the list too: "Delete all" counts them.
+    link_total = sum(
+        len(links or [])
+        for links in (
+            await db.execute(
+                select(MissingMedia.links).where(MissingMedia.workspace_id == workspace_id)
+            )
+        ).scalars()
+    )
+    targets = await _targets(db, workspace_id, rows)
     return {
         "items": [
             {
@@ -86,11 +98,187 @@ async def list_missing(workspace: OperationContext, db: AsyncSession) -> dict:
                 "title": row.title,
                 "reason": row.reason,
                 "links": len(row.links or []),
+                "targets": targets.get(row.id, []),
             }
             for row in rows
         ],
         "total": total,
+        "link_total": link_total,
     }
+
+
+def _target_ids(row: MissingMedia) -> list[tuple[str, UUID]]:
+    found: list[tuple[str, UUID]] = []
+    for link in row.links or []:
+        target, target_id = link.get("target"), link.get("id")
+        if target not in _TARGETS or not target_id:
+            continue
+        try:
+            pair = (target, UUID(str(target_id)))
+        except ValueError:
+            continue
+        if pair not in found:
+            found.append(pair)
+    return found
+
+
+async def _targets(
+    db: AsyncSession, workspace_id: UUID, rows: list[MissingMedia]
+) -> dict[UUID, list[dict]]:
+    """What each listed entry is shown with that still exists: its label as a
+    media link reads, and the person whose page shows it (an event's first
+    principal, a family's first partner; none for a source)."""
+
+    per_row = {row.id: _target_ids(row) for row in rows}
+    wanted: dict[str, set[UUID]] = {kind: set() for kind in _TARGETS}
+    for pairs in per_row.values():
+        for kind, target_id in pairs:
+            wanted[kind].add(target_id)
+    existing = {
+        (kind, target_id)
+        for kind, model in _TARGETS.items()
+        if wanted[kind]
+        for target_id in (
+            await db.execute(
+                select(model.id).where(
+                    model.workspace_id == workspace_id, model.id.in_(wanted[kind])
+                )
+            )
+        ).scalars()
+    }
+    if not existing:
+        return {}
+    links = [
+        SimpleNamespace(
+            **{f"{column}_id": target_id if column == kind else None for column in _TARGETS}
+        )
+        for kind, target_id in existing
+    ]
+    labels = await reads.target_labels(db, workspace_id, links)
+    families = (
+        {
+            family.id: family
+            for family in (
+                await db.execute(
+                    select(Family).where(
+                        Family.workspace_id == workspace_id, Family.id.in_(wanted["family"])
+                    )
+                )
+            ).scalars()
+        }
+        if wanted["family"]
+        else {}
+    )
+    event_people: dict[UUID, UUID] = {}
+    if wanted["event"]:
+        principals = list(
+            await db.execute(
+                select(
+                    EventParticipant.event_id,
+                    EventParticipant.person_id,
+                    EventParticipant.family_id,
+                )
+                .where(
+                    EventParticipant.workspace_id == workspace_id,
+                    EventParticipant.event_id.in_(wanted["event"]),
+                    EventParticipant.role == "principal",
+                )
+                .order_by(EventParticipant.event_id, EventParticipant.position)
+            )
+        )
+        couples = {family_id for _e, person_id, family_id in principals if family_id}
+        couples -= set(families)
+        if couples:
+            families.update(
+                {
+                    family.id: family
+                    for family in (
+                        await db.execute(
+                            select(Family).where(
+                                Family.workspace_id == workspace_id, Family.id.in_(couples)
+                            )
+                        )
+                    ).scalars()
+                }
+            )
+        for event_id, person_id, family_id in principals:
+            if event_id in event_people:
+                continue
+            page = person_id or _partner(families.get(family_id))
+            if page is not None:
+                event_people[event_id] = page
+
+    def page_of(kind: str, target_id: UUID) -> UUID | None:
+        if kind == "person":
+            return target_id
+        if kind == "event":
+            return event_people.get(target_id)
+        if kind == "family":
+            return _partner(families.get(target_id))
+        return None
+
+    out: dict[UUID, list[dict]] = {}
+    for row_id, pairs in per_row.items():
+        out[row_id] = [
+            {
+                "kind": kind,
+                "id": target_id,
+                "label": labels.get((kind, target_id), ("Unknown", None))[0],
+                "detail": labels.get((kind, target_id), ("Unknown", None))[1],
+                "person_id": page_of(kind, target_id),
+            }
+            for kind, target_id in pairs
+            if (kind, target_id) in existing
+        ]
+    return out
+
+
+def _partner(family: Family | None) -> UUID | None:
+    if family is None:
+        return None
+    return family.partner1_id or family.partner2_id
+
+
+async def delete_missing(
+    entry_id: UUID,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> dict:
+    """Forget one missing file: the entry and where it was shown go; nothing
+    else does (the people, events and sources it was shown with stay)."""
+
+    return await _delete(workspace, db, uow_factory, entry_id)
+
+
+async def delete_all_missing(
+    workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
+) -> dict:
+    """Forget every missing file of the archive."""
+
+    return await _delete(workspace, db, uow_factory, None)
+
+
+async def _delete(
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    entry_id: UUID | None,
+) -> dict:
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        # A running import still writes and updates its entries: not now.
+        await _refuse_while_importing(db, workspace_id)
+        statement = delete(MissingMedia).where(MissingMedia.workspace_id == workspace_id)
+        if entry_id is not None:
+            statement = statement.where(MissingMedia.id == entry_id)
+        result = await db.execute(statement, execution_options={"synchronize_session": False})
+        deleted = result.rowcount or 0
+        if entry_id is not None and not deleted:
+            raise errors.missing_media_not_found()
+        await uow.commit()
+    return {"deleted": deleted}
 
 
 async def _refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
@@ -422,4 +610,11 @@ async def attach_zip(
         package.close()
 
 
-__all__ = ["attach_file", "attach_zip", "file_key", "list_missing"]
+__all__ = [
+    "attach_file",
+    "attach_zip",
+    "delete_all_missing",
+    "delete_missing",
+    "file_key",
+    "list_missing",
+]
