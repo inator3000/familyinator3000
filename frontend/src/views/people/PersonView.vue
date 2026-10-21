@@ -831,7 +831,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   color: var(--color-text-muted);
 }
 .person-bio {
-  margin: 10px 0 0;
+  margin: 12px 0 0;
   font-size: 13.5px;
   line-height: 1.55;
   white-space: pre-line;
@@ -885,6 +885,10 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 .person-sources__kind {
   color: var(--color-text-dim);
+}
+/* Its note's 10 px collapse into this: 12 px under the header, as on every card. */
+.person-sources__empty {
+  margin-top: 12px;
 }
 .person-sources__hint {
   margin: 4px 0 2px;
