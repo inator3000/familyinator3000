@@ -50,6 +50,11 @@ export const COMPACT_LAYOUT: TreeLayoutOptions = {
   jump: 4,
 }
 
+/** The family card's diagram on a desktop (the person page, the dashboard): the tree's card,
+ * 2 px wider so that a 13-letter surname reads whole in ui-kit's Inter next to the photo
+ * («Гайворонський» 86.8 px at 11.5 px; the column is 87 px). */
+export const MINI_DESKTOP_LAYOUT: TreeLayoutOptions = { ...DESKTOP_LAYOUT, nodeW: 142 }
+
 /** The family card's diagram on a phone: small enough that three generations fit 390 px. */
 export const MINI_LAYOUT: TreeLayoutOptions = {
   nodeW: 94,

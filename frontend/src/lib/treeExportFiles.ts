@@ -8,14 +8,19 @@ import { type ExportPalette, type Measure, pngScale } from './treeExport'
 import { FAMILY_SIDES } from './treeSides'
 import { images } from './media'
 
+/** Latin and Cyrillic: `document.fonts.load` loads only the faces whose `unicode-range` covers
+ * its sample text, and ui-kit's Inter is one face per script. */
+const FACE_SAMPLE = 'Aa Ґїєі'
+
 /** Text widths from a canvas in the page's loaded fonts, so a cut name ends where it would. */
 export async function canvasMeasure(fontFamily: string): Promise<Measure> {
   const context = document.createElement('canvas').getContext('2d')
   await document.fonts?.ready
-  // Load the faces the cards use before measuring with them.
+  // Load the faces the cards use before measuring with them, Cyrillic too: an export made
+  // before any Cyrillic was painted would otherwise measure names in the fallback font.
   await Promise.all(
     ['400', '500', '600'].map((weight) =>
-      document.fonts?.load(`${weight} 12px ${fontFamily}`).catch(() => undefined),
+      document.fonts?.load(`${weight} 12px ${fontFamily}`, FACE_SAMPLE).catch(() => undefined),
     ),
   )
   const cache = new Map<string, number>()
@@ -131,9 +136,12 @@ const toBase64 = (buffer: ArrayBuffer) => {
   return btoa(binary)
 }
 
-/** The page's Inter as an `@font-face` with the font inline: an SVG drawn as an image cannot
- * load the page's fonts, and the cards were measured in them. '' when it cannot be read. */
-async function inlineFontFace(family: string): Promise<string> {
+/** Every `@font-face` of the page's `family` (ui-kit's Inter is a Latin and a Cyrillic face,
+ * each with its `unicode-range`) with the font inline: an SVG drawn as an image cannot load the
+ * page's fonts, and the cards were measured in them. A face that cannot be read is left out,
+ * and its text falls back. */
+export async function inlineFontFaces(family: string): Promise<string> {
+  const faces: string[] = []
   for (const sheet of Array.from(document.styleSheets)) {
     let rules: CSSRuleList
     try {
@@ -150,21 +158,24 @@ async function inlineFontFace(family: string): Promise<string> {
       try {
         const url = new URL(src, sheet.href ?? document.baseURI)
         const response = await fetch(url)
-        if (!response.ok) return ''
+        if (!response.ok) continue
         const data = toBase64(await response.arrayBuffer())
         const weight = rule.style.getPropertyValue('font-weight') || '100 900'
-        return `@font-face{font-family:${family};font-weight:${weight};src:url(data:font/woff2;base64,${data}) format("woff2")}`
+        const range = rule.style.getPropertyValue('unicode-range')
+        faces.push(
+          `@font-face{font-family:${family};font-weight:${weight};${range ? `unicode-range:${range};` : ''}src:url(data:font/woff2;base64,${data}) format("woff2")}`,
+        )
       } catch {
-        return ''
+        // Left out, as above.
       }
     }
   }
-  return ''
+  return faces.join('')
 }
 
-/** The SVG rasterised at up to 2× (`pngScale`), with the page's font inline. */
+/** The SVG rasterised at up to 2× (`pngScale`), with the page's fonts inline. */
 export async function svgToPng(svg: string, width: number, height: number): Promise<Blob> {
-  const face = await inlineFontFace('Inter')
+  const face = await inlineFontFaces('Inter')
   const source = face ? svg.replace(/(<svg[^>]*>)/, `$1<style>${face}</style>`) : svg
   const url = URL.createObjectURL(new Blob([source], { type: 'image/svg+xml' }))
   try {

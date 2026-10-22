@@ -18,7 +18,7 @@ vi.mock('naive-ui', async (original) => ({
 import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
-import { DESKTOP_LAYOUT, MINI_LAYOUT } from '../../src/lib/treeLayout'
+import { MINI_DESKTOP_LAYOUT, MINI_LAYOUT } from '../../src/lib/treeLayout'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
@@ -276,7 +276,7 @@ describe('the mini family diagram', () => {
       attachTo: document.body,
     })
     const card = cardOf('Mykola')
-    const size = compact ? MINI_LAYOUT : DESKTOP_LAYOUT
+    const size = compact ? MINI_LAYOUT : MINI_DESKTOP_LAYOUT
     expect([card.style.width, card.style.height]).toEqual([`${size.nodeW}px`, `${size.nodeH}px`])
     expect(card.classList).not.toContain('fam-node--top')
     expect(line('Mykola', 'patronymic')).toBeNull()

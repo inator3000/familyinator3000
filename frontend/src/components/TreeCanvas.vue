@@ -18,6 +18,7 @@ import {
 import {
   COMPACT_LAYOUT,
   DESKTOP_LAYOUT,
+  MINI_DESKTOP_LAYOUT,
   layoutTree,
   MINI_LAYOUT,
   type PlacedNode,
@@ -108,7 +109,7 @@ const emit = defineEmits<{
 const look = computed(() => (props.mode === 'canvas' ? props.cards : null))
 const metrics = computed(() => (look.value ? cardMetrics(look.value, props.compact) : null))
 const options = computed(() => {
-  if (props.mode === 'mini') return props.compact ? MINI_LAYOUT : DESKTOP_LAYOUT
+  if (props.mode === 'mini') return props.compact ? MINI_LAYOUT : MINI_DESKTOP_LAYOUT
   const base = props.compact ? COMPACT_LAYOUT : DESKTOP_LAYOUT
   return look.value ? cardLayoutOptions(base, look.value, props.compact) : base
 })

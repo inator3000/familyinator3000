@@ -34,10 +34,13 @@ const LINE = {
  * years, city), so that the two read as two blocks; the card grows by it. */
 const NAME_GAP = { desktop: 4, compact: 3 } as const
 
-/** The side card's size before the setting: 140 × 60 (116 × 52 on the phone). */
+/** The side card's size before the setting: 140 × 60 (116 × 52 on the phone). The extra width
+ * for a patronymic is measured in ui-kit's Inter (Cyrillic since 1.8.0) at 11.5 px / 500: the
+ * longest common ones, «Олександрович» 90.2 px and «Володимирівна» 88.2 px, fit the desktop's
+ * 97 px column, and «Олександрович» 82.4 px the phone's 83 px. */
 const SIDE = {
   desktop: { w: 140, h: 60, minPad: 8, patronymic: 12, age: 18, relation: 24 },
-  compact: { w: 116, h: 52, minPad: 7, patronymic: 10, age: 20, relation: 20 },
+  compact: { w: 116, h: 52, minPad: 7, patronymic: 12, age: 20, relation: 20 },
 } as const
 
 /** The photo-on-top card: its width, the padding above and below, the photo's gap. */
