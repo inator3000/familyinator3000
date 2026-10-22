@@ -14,12 +14,12 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
-import { unbrokenDate } from '../lib/dates'
 import { competingClaims, eventPath } from '../lib/events'
 import { count } from '../lib/people'
 import { placeShort } from '../lib/places'
 import { citedSources, claimComparison, isOwnFact } from '../lib/proof'
 import { PROOF_LABELS } from '../lib/sources'
+import DateText from './DateText.vue'
 import EventDrawer, { type EventRequest } from './EventDrawer.vue'
 import MediaTile from './MediaTile.vue'
 import MediaViewer from './MediaViewer.vue'
@@ -154,9 +154,10 @@ function thumbLabel(event: PersonEvent): string {
         class="timeline__item"
         :class="`timeline__item--${item.event.proof}`"
       >
-        <div class="timeline__date">{{
-          item.event.date ? unbrokenDate(item.event.date.display) : 'no date'
-        }}</div>
+        <div class="timeline__date">
+          <DateText v-if="item.event.date" :text="item.event.date.display" />
+          <template v-else>no date</template>
+        </div>
         <div class="timeline__dot">
           <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
         </div>

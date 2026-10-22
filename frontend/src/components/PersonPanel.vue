@@ -24,7 +24,6 @@ import {
   ToneChip,
 } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
-import { unbrokenDate } from '../lib/dates'
 import {
   bornAs,
   conflictHint,
@@ -35,6 +34,7 @@ import {
   shortName,
   vitalLines,
 } from '../lib/people'
+import DateText from './DateText.vue'
 import Portrait from './Portrait.vue'
 import ProofChip from './ProofChip.vue'
 
@@ -261,9 +261,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           <!-- Wraps, never cut: a partner's line carries the marriage and divorce dates. -->
           <span class="fam-row-sub fam-panel__relation">
             {{ line.role
-            }}<template v-if="line.detail"> · {{ unbrokenDate(line.detail) }}</template>
+            }}<template v-if="line.detail"> · <DateText :text="line.detail" /></template>
             ·
-            <span class="fam-years">{{ unbrokenDate(line.person.lifespan) }}</span>
+            <DateText class="fam-years" :text="line.person.lifespan" />
           </span>
           <template v-if="line.person.living" #trailing>
             <span class="fam-living-dot" role="img" aria-label="Living" />

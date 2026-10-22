@@ -24,6 +24,7 @@ import {
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { PersonSummary, PlaceRecord, PlaceSummary } from '../../api/contracts'
+import DateText from '../../components/DateText.vue'
 import PlaceDrawer from '../../components/PlaceDrawer.vue'
 import PlacePhotos from '../../components/PlacePhotos.vue'
 import PlaceSearchPick from '../../components/PlaceSearchPick.vue'
@@ -43,7 +44,6 @@ import {
   placeTypeLabel,
   validText,
 } from '../../lib/places'
-import { unbrokenDate } from '../../lib/dates'
 import { eventPath } from '../../lib/events'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile, useOneColumn } from '../../lib/viewport'
@@ -407,9 +407,10 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </h2>
                 <ul class="place-events">
                   <li v-for="event in group.events" :key="event.id" class="place-event">
-                    <span class="place-event__date">{{
-                      event.date ? unbrokenDate(event.date.display) : 'no date'
-                    }}</span>
+                    <span class="place-event__date">
+                      <DateText v-if="event.date" :text="event.date.display" />
+                      <template v-else>no date</template>
+                    </span>
                     <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
                     <span class="place-event__body">
                       <router-link

@@ -115,10 +115,18 @@ const ONE_DATE =
   /(?:(?:b|d|m|div)\. )?(?:(?:abt|calc|est|bef|aft|bet)\. |(?:from|to|and) )?(?:\d{1,2} )?(?:[A-Z][a-z]{2} )?\d{1,4}\b/g
 
 /**
- * The server's date text with each date held together by no-break spaces, so a narrow column
- * wraps it only between dates: "bet. 3 May 1950" / "and 4 Jun 1952", "3 May 1910–" /
- * "4 Jun 1912", "abt. 21 Feb 1894" / "O.S.". It reads the same; phrases pass through.
+ * The server's date text in runs, each date one run (`date: true`) to keep on one line, so a
+ * narrow column wraps it only between dates: "bet. 3 May 1950" / "and 4 Jun 1952", "3 May 1910–" /
+ * "4 Jun 1912", "abt. 21 Feb 1894" / "O.S.". The runs join back to the text; phrases pass through.
  */
-export function unbrokenDate(display: string): string {
-  return display.replace(ONE_DATE, (date) => date.replaceAll(' ', '\u00a0'))
+export function dateRuns(display: string): { text: string; date: boolean }[] {
+  const runs: { text: string; date: boolean }[] = []
+  let at = 0
+  for (const match of display.matchAll(ONE_DATE)) {
+    if (match.index > at) runs.push({ text: display.slice(at, match.index), date: false })
+    runs.push({ text: match[0], date: true })
+    at = match.index + match[0].length
+  }
+  if (at < display.length) runs.push({ text: display.slice(at), date: false })
+  return runs
 }

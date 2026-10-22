@@ -4,8 +4,8 @@ import { NIcon } from 'naive-ui'
 import { AddOutline, CreateOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
 import { CardAction } from '@inator/ui-kit'
 import type { PartnerFamily } from '../api/contracts'
-import { unbrokenDate } from '../lib/dates'
 import { placeFull } from '../lib/places'
+import DateText from './DateText.vue'
 import type { EventRequest } from './EventDrawer.vue'
 
 /**
@@ -40,9 +40,10 @@ function edit(eventId: string) {
     <div v-for="line in lines" :key="line.type" class="fam-family-events__line">
       <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
       <span class="fam-family-events__text" :title="line.place || undefined">
-        <span class="fam-family-events__when">{{ line.verb }} {{ unbrokenDate(line.date) }}</span>
+        <span class="fam-family-events__when">{{ line.verb }} <DateText :text="line.date" /></span>
+        <!-- The leading space keeps "1947 · Velyki" one text for screen readers and copying. -->
         <span v-if="line.place" class="fam-family-events__place fam-ellipsis"
-          >· {{ line.place }}</span
+          >&#32;· {{ line.place }}</span
         >
       </span>
       <CardAction

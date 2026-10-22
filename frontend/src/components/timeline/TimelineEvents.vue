@@ -5,11 +5,11 @@ import { NIcon } from 'naive-ui'
 import { LocationOutline } from '@vicons/ionicons5'
 import { Eyebrow } from '@inator/ui-kit'
 import { eventPath, roleLabel } from '../../lib/events'
-import { unbrokenDate } from '../../lib/dates'
 import { placeLines, placePath } from '../../lib/places'
 import { citedSources } from '../../lib/proof'
 import { PROOF_LABELS } from '../../lib/sources'
 import { decadeGroups, eventPeople, type TimelineEvent } from '../../lib/timeline'
+import DateText from '../DateText.vue'
 import ProofMark from '../ProofMark.vue'
 import SourceBadge from '../SourceBadge.vue'
 
@@ -43,9 +43,10 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
           class="tl-event"
           :class="`tl-event--${event.proof}`"
         >
-          <div class="tl-event__date">{{
-            event.date ? unbrokenDate(event.date.display) : 'no date'
-          }}</div>
+          <div class="tl-event__date">
+            <DateText v-if="event.date" :text="event.date.display" />
+            <template v-else>no date</template>
+          </div>
           <div class="tl-event__dot">
             <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
           </div>
