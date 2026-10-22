@@ -480,7 +480,12 @@ describe('research mode on the tree page', () => {
     // Outside the mode: no pencil, no "Edit family", no quick-add, no ghosts.
     expect(editActions()).toEqual([])
     expect(ghostsFor()).toEqual([])
-    expect(button('Open profile')).toBeDefined()
+    // Open profile is a link to the profile.
+    expect(
+      [...document.body.querySelectorAll('.fam-panel a')].some(
+        (a) => a.textContent?.trim() === 'Open profile',
+      ),
+    ).toBe(true)
     expect(button('Centre here')).toBeDefined()
     expect(button('Show path')).toBeDefined()
 

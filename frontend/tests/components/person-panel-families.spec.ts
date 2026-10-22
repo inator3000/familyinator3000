@@ -152,8 +152,10 @@ describe('The tree panel outside research mode', () => {
           isFocus: true,
           editable,
         },
+        global: { plugins: [router()] },
       })
-      const labels = wrapper.findAll('button').map((b) => b.attributes('aria-label') ?? b.text())
+      // Open profile is a link; the rest are buttons.
+      const labels = wrapper.findAll('button, a').map((b) => b.attributes('aria-label') ?? b.text())
       expect(labels).toContain('Open profile')
       expect(labels.some((label) => label.startsWith('Edit '))).toBe(editable)
       expect(labels.filter((label) => label.startsWith('Add '))).toHaveLength(editable ? 4 : 0)
