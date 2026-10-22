@@ -129,40 +129,43 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           </div>
         </div>
       </div>
-      <SoftButton
-        size="small"
-        variant="quiet"
-        icon-only
-        :aria-label="`Edit ${person.display_name}`"
-        :disabled="loading"
-        @click="emit('edit')"
-      >
-        <template #icon><n-icon :component="CreateOutline" /></template>
-      </SoftButton>
-      <SoftButton
-        v-if="mobile"
-        size="small"
-        variant="quiet"
-        icon-only
-        aria-label="Open profile"
-        @click="emit('open')"
-      >
-        <template #icon><n-icon :component="OpenOutline" /></template>
-      </SoftButton>
-      <n-tooltip v-else>
-        <template #trigger>
-          <SoftButton
-            size="small"
-            variant="quiet"
-            icon-only
-            aria-label="Close"
-            @click="emit('close')"
-          >
-            <template #icon><n-icon :component="CloseOutline" /></template>
-          </SoftButton>
-        </template>
-        Close
-      </n-tooltip>
+      <!-- The desktop's × over the pencil, so the name keeps its width; a phone's pair in a row. -->
+      <div class="fam-panel__actions">
+        <n-tooltip v-if="!mobile">
+          <template #trigger>
+            <SoftButton
+              size="small"
+              variant="quiet"
+              icon-only
+              aria-label="Close"
+              @click="emit('close')"
+            >
+              <template #icon><n-icon :component="CloseOutline" /></template>
+            </SoftButton>
+          </template>
+          Close
+        </n-tooltip>
+        <SoftButton
+          size="small"
+          variant="quiet"
+          icon-only
+          :aria-label="`Edit ${person.display_name}`"
+          :disabled="loading"
+          @click="emit('edit')"
+        >
+          <template #icon><n-icon :component="CreateOutline" /></template>
+        </SoftButton>
+        <SoftButton
+          v-if="mobile"
+          size="small"
+          variant="quiet"
+          icon-only
+          aria-label="Open profile"
+          @click="emit('open')"
+        >
+          <template #icon><n-icon :component="OpenOutline" /></template>
+        </SoftButton>
+      </div>
     </header>
 
     <div
@@ -302,6 +305,17 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
 .fam-panel__title {
   flex: 1 1 auto;
   min-width: 0;
+}
+.fam-panel__actions {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  margin: -4px -4px 0 0;
+}
+.fam-panel--mobile .fam-panel__actions {
+  flex-direction: row;
+  gap: 12px;
+  margin: 0;
 }
 .fam-panel__name {
   display: -webkit-box;
