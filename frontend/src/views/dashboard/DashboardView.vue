@@ -175,7 +175,7 @@ const research = computed(() => {
       key: 'photo',
       count: r.photo,
       lead: count(r.photo, 'living person', 'living people'),
-      text: 'need a recent photo',
+      text: 'without a recent photo',
       to: null,
     },
   ]

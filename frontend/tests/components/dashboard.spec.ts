@@ -152,9 +152,15 @@ describe('the Dashboard', () => {
     expect(router.currentRoute.value.fullPath).toBe('/people?import=1')
   })
 
+  it('counts one living person without a recent photo in the research to-do', async () => {
+    photos = 1
+    await mountDashboard()
+    expect(text()).toContain('1 living person without a recent photo')
+  })
+
   it('counts the living who need a recent photo in the research to-do', async () => {
     photos = 2
     await mountDashboard()
-    expect(text()).toContain('2 living people need a recent photo')
+    expect(text()).toContain('2 living people without a recent photo')
   })
 })

@@ -42,8 +42,9 @@ def test_a_minor_asks_after_five_years() -> None:
     assert gap("2012", "2022") is None
     # The same photo is recent enough for an adult.
     assert gap("1990", "2020") is None
-    # Turned 18 yesterday: the ten-year limit holds.
+    # Turned 18 yesterday or today: the ten-year limit holds.
     assert gap("21 OCT 2008", "2020") is None
+    assert gap("22 OCT 2008", "2020") is None
     assert gap("23 OCT 2008", "2020") == "old"
 
 
