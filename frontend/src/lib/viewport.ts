@@ -5,6 +5,11 @@ export function useIsMobile() {
   return useMediaQuery(`(max-width: ${INATOR_MOBILE_BREAKPOINT}px)`)
 }
 
+/** Phones under 375 px: the tree toolbar's corner keeps View and Legend, Export moves into the View sheet. */
+export function useNarrowPhone() {
+  return useMediaQuery('(max-width: 374px)')
+}
+
 /** The page grids (`.fam-grid--main` / `--wide` in family.css) are one column below 900 px. */
 export function useOneColumn() {
   return useMediaQuery('(max-width: 899px)')

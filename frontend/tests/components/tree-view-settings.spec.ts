@@ -435,13 +435,58 @@ describe('the tree view settings', () => {
     happy.setViewport({ width: 390, height: 844 })
     try {
       await open()
-      const toggle = document.body.querySelector<HTMLElement>('.tree-legend__toggle')!
+      const toggle = document.body.querySelector<HTMLElement>('[aria-label="Legend"]')!
       toggle.click()
       await flushPromises()
       expect(document.body.querySelector('#tree-legend')!.textContent).toContain('Non-blood')
     } finally {
       happy.setViewport({ width: 1024, height: 768 })
     }
+  })
+
+  describe("a phone's toolbar (Misaka 19138)", () => {
+    const happy = () =>
+      (window as unknown as { happyDOM: { setViewport: (size: object) => void } }).happyDOM
+    afterEach(() => happy().setViewport({ width: 1024, height: 768 }))
+
+    it('keeps View, Export and the legend in its one row, after the tree tools', async () => {
+      happy().setViewport({ width: 390, height: 844 })
+      await open()
+      expect(toolbarButtons()).toEqual([
+        expect.stringContaining('Mykola'),
+        'Research & edit',
+        'Fit the whole tree',
+        'Centre on the focus',
+        'Tree view',
+        'Export image',
+        'Legend',
+      ])
+      document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!.click()
+      await flushPromises()
+      expect(document.body.querySelector('#tree-legend')!.textContent).toContain('Non-blood')
+    })
+
+    it('moves Export into the View sheet under 375 px, where it still opens the export', async () => {
+      happy().setViewport({ width: 360, height: 780 })
+      await open()
+      expect(toolbarButtons()).not.toContain('Export image')
+      expect(toolbarButtons()).toContain('Tree view')
+      expect(toolbarButtons()).toContain('Legend')
+      document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Tree view"]')!.click()
+      await flushPromises()
+      const row = [...document.body.querySelectorAll<HTMLElement>('.fam-row-title')].find(
+        (title) => title.textContent === 'Export image',
+      )!
+      row.click()
+      await flushPromises()
+      // The export's own window opens, and the View sheet closes under it.
+      expect(document.body.querySelector('[role="radiogroup"][aria-label="Format"]')).toBeTruthy()
+      expect(
+        document.body
+          .querySelector('[role="toolbar"] [aria-label="Tree view"]')!
+          .getAttribute('aria-expanded'),
+      ).toBe('false')
+    })
   })
 
   describe('the minimap and the generation labels', () => {

@@ -20,6 +20,7 @@ import {
   firstQueryValue,
   formatCount,
   InlineNotice,
+  InteractiveRow,
   LoadingState,
   ModalFooter,
   PageCard,
@@ -55,13 +56,14 @@ import {
   turnCouples,
 } from '../../lib/treePath'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
-import { useIsMobile } from '../../lib/viewport'
+import { useIsMobile, useNarrowPhone } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
 
 const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
+const narrowPhone = useNarrowPhone()
 const auth = useAuthStore()
 const settings = useTreeSettingsStore()
 const message = useMessage()
@@ -836,6 +838,39 @@ const focusLabel = computed(() =>
           </template>
           Centre on the focus
         </n-tooltip>
+        <!-- Phones: View, Export and the legend in the top-right corner (Misaka 19138); under
+         375 px Export moves into the View sheet. -->
+        <template v-if="isMobile">
+          <button
+            type="button"
+            class="tree-tool tree-tool--icon tree-tool--corner inator-glass"
+            aria-label="Tree view"
+            aria-haspopup="dialog"
+            :aria-expanded="viewOpen"
+            @click="viewOpen = true"
+          >
+            <n-icon :component="OptionsOutline" size="16" />
+          </button>
+          <button
+            v-if="!narrowPhone"
+            type="button"
+            class="tree-tool tree-tool--icon inator-glass"
+            aria-label="Export image"
+            @click="openExport"
+          >
+            <n-icon :component="DownloadOutline" size="16" />
+          </button>
+          <button
+            type="button"
+            class="tree-tool tree-tool--icon inator-glass"
+            aria-label="Legend"
+            :aria-expanded="legendOpen"
+            aria-controls="tree-legend"
+            @click="legendOpen = !legendOpen"
+          >
+            <n-icon :component="InformationCircleOutline" size="16" />
+          </button>
+        </template>
       </div>
       <InlineNotice
         v-if="capped"
@@ -925,42 +960,11 @@ const focusLabel = computed(() =>
         <ProofLegend v-else compact lines :sides="sideEntries" />
       </div>
       <div
-        v-else
+        v-else-if="legendOpen"
         class="tree-legend tree-legend--mobile"
         :style="{ top: `${toolbarBottom + 8}px` }"
       >
-        <!-- Phones: the View sheet, the export and the legend share the corner under the toolbar. -->
-        <div class="tree-legend__buttons">
-          <button
-            type="button"
-            class="tree-tool tree-tool--icon inator-glass"
-            aria-label="Tree view"
-            aria-haspopup="dialog"
-            :aria-expanded="viewOpen"
-            @click="viewOpen = true"
-          >
-            <n-icon :component="OptionsOutline" size="16" />
-          </button>
-          <button
-            type="button"
-            class="tree-tool tree-tool--icon inator-glass"
-            aria-label="Export image"
-            @click="openExport"
-          >
-            <n-icon :component="DownloadOutline" size="16" />
-          </button>
-          <button
-            type="button"
-            class="tree-tool tree-tool--icon tree-legend__toggle inator-glass"
-            aria-label="Legend"
-            :aria-expanded="legendOpen"
-            aria-controls="tree-legend"
-            @click="legendOpen = !legendOpen"
-          >
-            <n-icon :component="InformationCircleOutline" size="16" />
-          </button>
-        </div>
-        <div v-if="legendOpen" id="tree-legend" class="tree-legend__card inator-glass">
+        <div id="tree-legend" class="tree-legend__card inator-glass">
           <TreeResearchLegend
             v-if="counts"
             compact
@@ -1013,6 +1017,15 @@ const focusLabel = computed(() =>
       :surface="page"
       :width="680"
     >
+      <div v-if="isMobile && narrowPhone" class="tree-view-export">
+        <InteractiveRow last @activate="openExport">
+          <template #leading><n-icon :component="DownloadOutline" size="18" /></template>
+          <span class="tree-view-export__text">
+            <span class="fam-row-title">Export image</span>
+            <span class="fam-row-sub">The drawn tree as an SVG or a PNG</span>
+          </span>
+        </InteractiveRow>
+      </div>
       <TreeViewFields :has-home="!!tree?.home_id" />
       <template v-if="isMobile" #footer>
         <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
@@ -1167,7 +1180,7 @@ const focusLabel = computed(() =>
 }
 .tree-page--mobile .tree-path-banner {
   left: 10px;
-  max-width: calc(100% - 20px - 84px);
+  max-width: calc(100% - 20px);
   padding-left: 12px;
   font-size: 12.5px;
 }
@@ -1213,12 +1226,17 @@ const focusLabel = computed(() =>
 }
 .tree-page--mobile .tree-toolbar {
   left: 10px;
+  right: 10px;
   top: 10px;
   gap: 6px;
-  max-width: calc(100% - 20px);
+  max-width: none;
 }
+/* The picker gives up its width first, so the corner buttons stay whole. */
 .tree-page--mobile .tree-toolbar :deep(.fam-picker) {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
+}
+.tree-tool--corner {
+  margin-left: auto;
 }
 .tree-notice {
   position: absolute;
@@ -1237,24 +1255,25 @@ const focusLabel = computed(() =>
   padding: 7px 12px;
   border-radius: var(--inator-page-card-radius);
 }
-.tree-legend__buttons {
-  display: flex;
-  gap: 6px;
-}
 .tree-legend--mobile {
   left: auto;
   right: 10px;
   bottom: auto;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 6px;
+  max-width: calc(100% - 20px);
   padding: 0;
 }
-.tree-legend__toggle {
-  width: 32px;
-  height: 32px;
-  color: var(--color-text-muted);
+/* On narrow phones the export is a row of the View sheet, framed like the groups under it. */
+.tree-view-export {
+  margin-bottom: 14px;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--color-surface-2) 55%, transparent);
+}
+.tree-view-export__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
 }
 .tree-legend__card {
   padding: 8px 10px;
