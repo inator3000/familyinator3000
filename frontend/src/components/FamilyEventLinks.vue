@@ -41,7 +41,7 @@ function edit(eventId: string) {
       <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
       <span class="fam-family-events__text" :title="line.place || undefined">
         <span class="fam-family-events__when">{{ line.verb }} <DateText :text="line.date" /></span>
-        <!-- The leading space keeps "1947 · Velyki" one text for screen readers and copying. -->
+        <!-- The leading space keeps the DOM text "1947 · Velyki"; a copy gives two lines (flex items). -->
         <span v-if="line.place" class="fam-family-events__place fam-ellipsis"
           >&#32;· {{ line.place }}</span
         >
