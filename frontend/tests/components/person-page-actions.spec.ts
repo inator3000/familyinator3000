@@ -20,6 +20,7 @@ import { ActionMenu, ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { MediaRef, Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
+import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
@@ -245,6 +246,74 @@ describe('the person page’s actions', () => {
     named('Edit birth')!.click()
     await flushPromises()
     expect(eventSheet()).toBe('Edit birth')
+  })
+
+  it('edits a family from the pencil in its partner’s row, which opens that family and not the partner', async () => {
+    await open('', (person) => {
+      person.relatives.families[1]!.partner!.living = true
+      person.relatives.families[1]!.children = [
+        {
+          person: summary({ id: 'ivan', display_name: 'Ivan Kovalenko', given: 'Ivan' }),
+          relation: 'birth',
+        },
+      ] as never
+    })
+    let target = ''
+    router.beforeEach((to) => {
+      target = to.fullPath
+      return false
+    })
+    const rows = [
+      ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
+    ]
+    const olha = rows.find((row) => row.textContent?.includes('Olha'))!
+    const pencil = olha.querySelector<HTMLButtonElement>('button[aria-label="Edit family"]')
+    expect(pencil).not.toBeNull()
+    // The living dot keeps its place in the row.
+    expect(olha.querySelector('[aria-label="Living"]')).not.toBeNull()
+    pencil!.click()
+    await flushPromises()
+    const editor = wrapper!.findComponent(FamilyEditorDrawer)
+    expect(editor.props('show')).toBe(true)
+    expect(editor.props('familyId')).toBe(OLHA_FAMILY)
+    expect(target).toBe('')
+    // A child's row carries no family pencil.
+    const ivan = rows.find((row) => row.textContent?.includes('Ivan'))!
+    expect(ivan.querySelector('button[aria-label="Edit family"]')).toBeNull()
+  })
+
+  it('edits a family with no partner from the pencil on its "Children" line', async () => {
+    await open('', (person) => {
+      person.relatives.families = [
+        {
+          family_id: 'single',
+          kind: 'unknown',
+          partner: null,
+          marriage: null,
+          divorce: null,
+          ended: false,
+          children: [
+            {
+              person: summary({ id: 'ivan', display_name: 'Ivan Kovalenko', given: 'Ivan' }),
+              relation: 'birth',
+            },
+          ],
+          stepchildren: [],
+          citations: [],
+        },
+      ] as never
+    })
+    const eyebrow = [...document.body.querySelectorAll<HTMLElement>('.person-rel *')].find(
+      (node) => node.children.length === 0 && node.textContent?.trim() === 'Children',
+    )!
+    // The eyebrow's own line holds the word and the pencil, nothing else.
+    const line = eyebrow.parentElement!
+    expect(line.textContent?.trim()).toBe('Children')
+    line.querySelector<HTMLButtonElement>('button[aria-label="Edit family"]')!.click()
+    await flushPromises()
+    const editor = wrapper!.findComponent(FamilyEditorDrawer)
+    expect(editor.props('show')).toBe(true)
+    expect(editor.props('familyId')).toBe('single')
   })
 
   it('writes a family’s marriage as a line with its place, whose pencil opens the marriage', async () => {

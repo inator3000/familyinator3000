@@ -529,7 +529,14 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               </InteractiveRow>
 
               <template v-for="family in p.relatives.families" :key="family.family_id">
-                <InteractiveRow v-if="family.partner" @activate="openPerson(family.partner.id)">
+                <!-- The family's pencil sits in the partner's row, outside the row's own button
+                     (the kit's actions slot), and stays in view as it did on its own line. -->
+                <InteractiveRow
+                  v-if="family.partner"
+                  class="person-rel__family"
+                  actions-on-mobile
+                  @activate="openPerson(family.partner.id)"
+                >
                   <template #leading
                     ><Portrait
                       :id="family.partner.id"
@@ -546,15 +553,34 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <template v-if="family.partner.living" #trailing
                     ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
+                  <template #actions>
+                    <CardAction
+                      label="Edit family"
+                      :icon="CreateOutline"
+                      @click="editFamily(family.family_id)"
+                    />
+                  </template>
                 </InteractiveRow>
                 <FamilyEventLinks
                   v-if="family.partner"
                   :family="family"
                   @open="(request) => events?.openEvent(request)"
                 />
-                <Eyebrow v-else-if="family.children.length" class="person-rel__group"
-                  >Children</Eyebrow
-                >
+                <div v-else-if="family.children.length" class="person-rel__group">
+                  <Eyebrow>Children</Eyebrow>
+                  <CardAction
+                    label="Edit family"
+                    :icon="CreateOutline"
+                    @click="editFamily(family.family_id)"
+                  />
+                </div>
+                <div v-else class="person-rel__edit">
+                  <CardAction
+                    label="Edit family"
+                    :icon="CreateOutline"
+                    @click="editFamily(family.family_id)"
+                  />
+                </div>
                 <InteractiveRow
                   v-for="child in family.children"
                   :key="`${family.family_id}-${child.person.id}`"
@@ -602,13 +628,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     >
                   </InteractiveRow>
                 </template>
-                <div class="person-rel__edit">
-                  <CardAction
-                    label="Edit family"
-                    :icon="CreateOutline"
-                    @click="editFamily(family.family_id)"
-                  />
-                </div>
               </template>
 
               <InteractiveRow
@@ -827,13 +846,19 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-rel {
   margin: 6px -6px 0;
 }
+/* A partner-less family's "Children" eyebrow, with the family's pencil at its right end. */
 .person-rel__group {
-  margin: 8px 6px 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 6px 0;
 }
-/* Without children the family's pencil comes straight after the marriage line's own pencil:
-   keep the two apart (the line's -1px bottom is tuned to a child row coming next). */
-.fam-family-events + .person-rel__edit {
-  margin-top: 5px;
+/* The kit reveals a row's actions on hover on a desktop; the family's pencil stays in view,
+   as every other pencil on the card does. */
+.person-rel__family :deep(.inator-interactive-row__actions) {
+  opacity: 1;
+  pointer-events: auto;
 }
 .person-rel__edit {
   display: flex;
