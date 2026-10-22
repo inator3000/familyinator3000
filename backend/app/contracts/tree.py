@@ -185,6 +185,11 @@ class CardStyle(StrEnum):
     TOP = "top"
 
 
+class RelationLanguage(StrEnum):
+    EN = "en"
+    UK = "uk"
+
+
 DEFAULT_CARD_FIELDS = (CardField.PATRONYMIC,)
 CARD_FIELDS_DESCRIPTION = (
     "The extra lines tree cards show: patronymic, age, city, relation (to your Home person),"
@@ -270,6 +275,11 @@ class TreeSettingsOut(StrictResponseModel):
         description="Label each row with its generation (Parents, Grandparents, …) at the"
         " side; on by default"
     )
+    relation_language: RelationLanguage = Field(
+        description="The language of the relation names from the Home person and on the path"
+        " (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or"
+        " uk. Nothing else changes language"
+    )
 
 
 class TreeSettingsPatch(StrictRequestModel):
@@ -288,6 +298,7 @@ class TreeSettingsPatch(StrictRequestModel):
     card_style: CardStyle | None = None
     minimap: bool | None = None
     generation_labels: bool | None = None
+    relation_language: RelationLanguage | None = None
 
 
 class HomePersonIn(StrictRequestModel):

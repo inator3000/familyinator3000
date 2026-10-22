@@ -7280,6 +7280,14 @@
         "title": "RelatedPersonOut",
         "type": "object"
       },
+      "RelationLanguage": {
+        "enum": [
+          "en",
+          "uk"
+        ],
+        "title": "RelationLanguage",
+        "type": "string"
+      },
       "RelativeIn": {
         "additionalProperties": false,
         "description": "Add a relative in one call: a new ``person`` or an existing\n``person_id`` (exactly one). parent → the person's birth family (made\nwith the person as its child if there is none; 409 when it has two); an\nadoptive or foster parent (``child_relation``) → a family of that\nkind with a free slot, else a new one; partner → a new family\nwith both (a step-parent is a partner of the parent: add them there); child → ``family_id`` (the person must be its partner), else\nthe person's only family, else a new single-parent family; sibling → the\nperson's birth family (a parentless one is made if there is none).",
@@ -9473,6 +9481,10 @@
             "description": "Draw descendants above and ancestors below (the default); false: ancestors on top",
             "title": "Newer On Top",
             "type": "boolean"
+          },
+          "relation_language": {
+            "$ref": "#/components/schemas/RelationLanguage",
+            "description": "The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language"
           }
         },
         "required": [
@@ -9485,7 +9497,8 @@
           "avatar_size",
           "card_style",
           "minimap",
-          "generation_labels"
+          "generation_labels",
+          "relation_language"
         ],
         "title": "TreeSettingsOut",
         "type": "object"
@@ -9608,6 +9621,16 @@
               }
             ],
             "title": "Newer On Top"
+          },
+          "relation_language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RelationLanguage"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "title": "TreeSettingsPatch",

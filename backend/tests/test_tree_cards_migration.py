@@ -25,6 +25,7 @@ BEFORE = "0009_tree_generations"
 CARDS = ("card_fields", "avatar_size", "card_style", "minimap", "generation_labels")
 DEFAULTS = (["patronymic"], "small", "side", True, True)
 KEPT = ("mode", "newer_on_top", "family_sides", "ancestors", "descendants")
+LATER = ("relation_language",)  # 0012
 
 
 def _alembic(connection, action, revision: str) -> None:
@@ -43,7 +44,9 @@ def _sqlite_at_0009(engine) -> None:
 
     tree_settings = Base.metadata.tables["tree_settings"]
     ddl = str(CreateTable(tree_settings).compile(dialect=engine.dialect))
-    kept = [line for line in ddl.splitlines() if not any(column in line for column in CARDS)]
+    kept = [
+        line for line in ddl.splitlines() if not any(column in line for column in CARDS + LATER)
+    ]
     ddl = re.sub(r",(\s*\))\s*$", r"\1", "\n".join(kept).rstrip())
     with engine.begin() as connection:
         Base.metadata.create_all(

@@ -12,6 +12,7 @@ import {
 } from '@inator/ui-kit'
 import type { TreeMode, TreeSettings } from '../api/contracts'
 import type { AvatarSize, CardField, CardStyle } from '../lib/treeCards'
+import type { RelationLanguage } from '../lib/treePath'
 import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
 
 /** The tree's view settings: which relatives, how many generations, which way up, the
@@ -108,6 +109,15 @@ const cardStyle = computed({
   get: () => settings.cardStyle,
   set: (value: CardStyle) => void save({ card_style: value }),
 })
+/** The relation names only; each option is labelled in its own language. */
+const LANGUAGE_OPTIONS: { value: RelationLanguage; label: string }[] = [
+  { value: 'en', label: 'English' },
+  { value: 'uk', label: 'Українська' },
+]
+const relationLanguage = computed({
+  get: () => settings.relationLanguage,
+  set: (value: RelationLanguage) => void save({ relation_language: value }),
+})
 
 /** In the order the generations are drawn. */
 const limits = computed(() => {
@@ -172,6 +182,18 @@ const limits = computed(() => {
               <p v-if="!props.hasHome" class="fam-tree-view__why">
                 Relation and distance are counted from your home person.
                 <RouterLink class="fam-tree-view__link" to="/">Choose your home person</RouterLink>
+              </p>
+            </FormField>
+            <FormField group label="Relation names">
+              <SegmentedPicker
+                v-model="relationLanguage"
+                :options="LANGUAGE_OPTIONS"
+                aria-label="Relation names"
+                size="small"
+                fit="content"
+              />
+              <p class="fam-tree-view__why">
+                On cards, in the panel and on the path. The rest of the app stays in English.
               </p>
             </FormField>
             <FormField group label="Photo size">

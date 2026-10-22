@@ -2,8 +2,10 @@
 the chain the name describes. Pure: works on ``FamilyGraph`` plus each person's
 sex and each family's kind and ending.
 
-Names read "X is H's {name}", in English and lower case, from the closest
-relationship:
+Names read "X is H's {name}", in lower case, from the closest relationship. The
+search finds a ``Term`` (which relationship, with the sexes and the line it needs);
+a namer turns it into words: ``name_en`` here, ``kinship_uk.name_uk`` in Ukrainian.
+The relationships:
 
 1. blood and legal relatives through the nearest common ancestor in the parent
    graph (``birth`` / ``unknown`` links are blood, ``adopted`` / ``foster`` legal);
@@ -60,6 +62,61 @@ REMOVED = {1: "once", 2: "twice"}
 
 # Tie order between relationships of the same length (rule 6).
 BLOOD, PARTNER, STEP, IN_LAW, MARRIAGE = range(5)
+
+
+# -- terms ------------------------------------------------------------------------
+# What a relationship is, before any words: the namers read only these.
+
+
+@dataclass(frozen=True)
+class LineTerm:
+    """A blood or legal relative: ``b`` generations below the common ancestor, H
+    ``a``. ``apex_sex`` is the common ancestor's sex on a ``half`` line."""
+
+    a: int
+    b: int
+    half: bool
+    kinds: int
+    sex: str | None
+    apex_sex: str | None = None
+
+
+@dataclass(frozen=True)
+class PartnerTerm:
+    married: bool
+    ended: bool
+    sex: str | None
+
+
+@dataclass(frozen=True)
+class StepTerm:
+    role: str  # step_parent, step_child or step_sibling
+    sex: str | None
+
+
+@dataclass(frozen=True)
+class PartnerKinTerm:
+    """A blood or legal relative of H's partner: ``line`` from the partner."""
+
+    partner: PartnerTerm
+    line: LineTerm
+
+
+@dataclass(frozen=True)
+class KinPartnerTerm:
+    """The partner of one of H's blood or legal relatives (``relative``)."""
+
+    relative: LineTerm
+    partner: PartnerTerm
+
+
+@dataclass(frozen=True)
+class ByMarriageTerm:
+    sex: str | None
+
+
+Term = LineTerm | PartnerTerm | StepTerm | PartnerKinTerm | KinPartnerTerm | ByMarriageTerm
+Namer = Callable[[Term], str]
 
 
 @dataclass(frozen=True)
@@ -178,6 +235,52 @@ def describe_line(a: int, b: int, half: bool, kinds: int, sex: str | None) -> _L
     return _LineName(core, f" ({_legal_word(kinds)})" if kinds else "")
 
 
+def _partner_word(term: PartnerTerm) -> str:
+    name = word("spouse" if term.married else "partner", term.sex)
+    return f"ex-{name}" if term.ended else name
+
+
+def _describe(term: LineTerm) -> _LineName:
+    return describe_line(term.a, term.b, term.half, term.kinds, term.sex)
+
+
+def name_en(term: Term) -> str:
+    """The English name: "great-uncle", "wife's first cousin"."""
+
+    if isinstance(term, LineTerm):
+        return _describe(term).text
+    if isinstance(term, PartnerTerm):
+        return _partner_word(term)
+    if isinstance(term, StepTerm):
+        return word(term.role, term.sex)
+    if isinstance(term, PartnerKinTerm):
+        line = term.line
+        if not term.partner.ended and not line.kinds and (line.a, line.b) == (1, 0):
+            return word("parent_in_law", line.sex)
+        if not term.partner.ended and not line.kinds and (line.a, line.b) == (1, 1):
+            return _sibling_in_law(line.half, line.sex)
+        return f"{_partner_word(term.partner)}'s {_describe(line).text}"
+    if isinstance(term, KinPartnerTerm):
+        line = term.relative
+        sex = term.partner.sex
+        plain = not term.partner.ended and not line.kinds
+        if plain and (line.a, line.b) == (0, 1):
+            return word("child_in_law", sex)
+        if plain and (line.a, line.b) == (1, 1):
+            return _sibling_in_law(line.half, sex)
+        if plain and line.b == 1 and line.a >= 2:
+            core = greats(line.a - 2) + word("pibling", sex)
+            return f"{with_half(core) if line.half else core} by marriage"
+        relative = _describe(line)
+        return f"{relative.core}'s {_partner_word(term.partner)}{relative.suffix}"
+    return BY_MARRIAGE
+
+
+def _sibling_in_law(half: bool, sex: str | None) -> str:
+    name = word("sibling_in_law", sex)
+    return f"half-{name}" if half else name
+
+
 # -- the search ------------------------------------------------------------------
 
 UP, DOWN = 0, 1
@@ -217,7 +320,7 @@ class _Candidate:
     length: int
     rank: int
     half: bool
-    name: str
+    term: Term
     # Builds the chain on demand: (person, family joining it to the previous one,
     # what it is of the previous one), the start first.
     chain: Callable[[], Chain]
@@ -302,6 +405,19 @@ class _Search:
             if known is None or reach[known.state].key > found.key:
                 self.lines[person_id] = line
 
+    def term(self, person_id: UUID, sex: str | None) -> LineTerm:
+        line = self.lines[person_id]
+        apex_sex = None
+        if line.half:
+            # Back down the line to its top: the common ancestor, where it turned.
+            state = line.state
+            while state[1] == DOWN:
+                pred = self.reach[state].pred
+                assert pred is not None
+                state = pred
+            apex_sex = self.engine.sex.get(state[0])
+        return LineTerm(line.a, line.b, line.half, line.kinds, sex, apex_sex)
+
     def chain(self, person_id: UUID) -> Chain:
         line = self.lines[person_id]
         steps = []
@@ -377,10 +493,9 @@ class KinshipEngine:
                     return False
         return True
 
-    def _partner_word(self, family_id: UUID, person_id: UUID) -> str:
+    def _partner_term(self, family_id: UUID, person_id: UUID) -> PartnerTerm:
         kind = self.family_kinds.get(family_id, "unknown")
-        name = word("spouse" if kind == "married" else "partner", self.sex.get(person_id))
-        return f"ex-{name}" if family_id in self.ended else name
+        return PartnerTerm(kind == "married", family_id in self.ended, self.sex.get(person_id))
 
     def _partners(self, person_id: UUID) -> list[tuple[UUID, UUID]]:
         """(partner, family): an ongoing family before an ended one, later first."""
@@ -418,14 +533,13 @@ class KinshipEngine:
         # 1. Blood and legal relatives.
         search = _Search(self, start)
         for person_id, line in search.lines.items():
-            name = describe_line(line.a, line.b, line.half, line.kinds, self.sex.get(person_id))
             offer(
                 person_id,
                 _Candidate(
                     line.length,
                     BLOOD,
                     line.half,
-                    name.text,
+                    search.term(person_id, self.sex.get(person_id)),
                     lambda person_id=person_id: search.chain(person_id),
                 ),
             )
@@ -439,7 +553,7 @@ class KinshipEngine:
                     1,
                     PARTNER,
                     False,
-                    self._partner_word(family_id, partner_id),
+                    self._partner_term(family_id, partner_id),
                     lambda partner_id=partner_id, family_id=family_id: (
                         (start, None, None),
                         (partner_id, family_id, "partner"),
@@ -453,28 +567,19 @@ class KinshipEngine:
 
         # 4. In-laws: the partner's blood relatives ...
         for partner_id, family_id in partners:
-            ended = family_id in self.ended
-            partner_word = self._partner_word(family_id, partner_id)
+            partner = self._partner_term(family_id, partner_id)
             their = _Search(self, partner_id)
             through = ((start, None, None), (partner_id, family_id, "partner"))
             for person_id, line in their.lines.items():
                 if person_id == start:
                     continue
-                sex = self.sex.get(person_id)
-                described = describe_line(line.a, line.b, line.half, line.kinds, sex)
-                if not ended and not line.kinds and (line.a, line.b) == (1, 0):
-                    name = word("parent_in_law", sex)
-                elif not ended and not line.kinds and (line.a, line.b) == (1, 1):
-                    name = _sibling_in_law(line.half, sex)
-                else:
-                    name = f"{partner_word}'s {described.text}"
                 offer(
                     person_id,
                     _Candidate(
                         line.length + 1,
                         IN_LAW,
                         line.half,
-                        name,
+                        PartnerKinTerm(partner, their.term(person_id, self.sex.get(person_id))),
                         lambda person_id=person_id, their=their, through=through: (
                             through + their.chain(person_id)[1:]
                         ),
@@ -485,34 +590,17 @@ class KinshipEngine:
             relative_partners = self._partners(relative_id)
             if not relative_partners:
                 continue
-            relative = describe_line(
-                line.a, line.b, line.half, line.kinds, self.sex.get(relative_id)
-            )
+            relative = search.term(relative_id, self.sex.get(relative_id))
             for person_id, family_id in relative_partners:
                 if person_id == start:
                     continue
-                sex = self.sex.get(person_id)
-                ended = family_id in self.ended
-                plain = not ended and not line.kinds
-                if plain and (line.a, line.b) == (0, 1):
-                    name = word("child_in_law", sex)
-                elif plain and (line.a, line.b) == (1, 1):
-                    name = _sibling_in_law(line.half, sex)
-                elif plain and line.b == 1 and line.a >= 2:
-                    core = greats(line.a - 2) + word("pibling", sex)
-                    name = f"{with_half(core) if line.half else core} by marriage"
-                else:
-                    name = (
-                        f"{relative.core}'s {self._partner_word(family_id, person_id)}"
-                        f"{relative.suffix}"
-                    )
                 offer(
                     person_id,
                     _Candidate(
                         line.length + 1,
                         IN_LAW,
                         line.half,
-                        name,
+                        KinPartnerTerm(relative, self._partner_term(family_id, person_id)),
                         lambda relative_id=relative_id, person_id=person_id, family_id=family_id: (
                             search.chain(relative_id) + ((person_id, family_id, "partner"),)
                         ),
@@ -539,7 +627,7 @@ class KinshipEngine:
                         length,
                         MARRIAGE,
                         False,
-                        BY_MARRIAGE,
+                        ByMarriageTerm(self.sex.get(person_id)),
                         lambda person_id=person_id: chain_to(person_id),
                     ),
                 )
@@ -554,7 +642,7 @@ class KinshipEngine:
                 return
             steps = tuple(chain)
             candidate = _Candidate(
-                len(steps) - 1, STEP, False, word(role, self.sex.get(person_id)), lambda: steps
+                len(steps) - 1, STEP, False, StepTerm(role, self.sex.get(person_id)), lambda: steps
             )
             known = found.get(person_id)
             if known is None or candidate.order < known.order:
@@ -633,7 +721,9 @@ class KinshipEngine:
                     queue.append(other)
         return steps
 
-    def relations(self, home: UUID, others: Iterable[UUID]) -> dict[UUID, Kinship | None]:
+    def relations(
+        self, home: UUID, others: Iterable[UUID], namer: Namer = name_en
+    ) -> dict[UUID, Kinship | None]:
         candidates = self._candidates(home)
         found: dict[UUID, Kinship | None] = {}
         for other in others:
@@ -641,14 +731,14 @@ class KinshipEngine:
             found[other] = (
                 None
                 if candidate is None
-                else Kinship(candidate.name, self.coefficient(home, other))
+                else Kinship(namer(candidate.term), self.coefficient(home, other))
             )
         return found
 
-    def relation(self, home: UUID, other: UUID) -> Kinship | None:
-        return self.relations(home, [other])[other]
+    def relation(self, home: UUID, other: UUID, namer: Namer = name_en) -> Kinship | None:
+        return self.relations(home, [other], namer)[other]
 
-    def path(self, start: UUID, end: UUID) -> KinPath:
+    def path(self, start: UUID, end: UUID, namer: Namer = name_en) -> KinPath:
         if start == end:
             return KinPath(None, [start], [])
         candidate = self._candidates(start).get(end)
@@ -662,7 +752,7 @@ class KinshipEngine:
             if family_id is not None and kind is not None
         ]
         return KinPath(
-            Kinship(candidate.name, self.coefficient(start, end)),
+            Kinship(namer(candidate.term), self.coefficient(start, end)),
             people,
             links,
             self._turn_partners(people, links),
@@ -683,11 +773,6 @@ class KinshipEngine:
                 if parent in other_side and parent not in on_chain and parent not in found:
                     found.append(parent)
         return found
-
-
-def _sibling_in_law(half: bool, sex: str | None) -> str:
-    name = word("sibling_in_law", sex)
-    return f"half-{name}" if half else name
 
 
 class _BirthGraph:
@@ -846,4 +931,20 @@ class _BirthGraph:
         return pairs[(min(first, second)) * size + max(first, second)]
 
 
-__all__ = ["BY_MARRIAGE", "KinPath", "Kinship", "KinshipEngine", "PathLink", "ordinal"]
+__all__ = [
+    "BY_MARRIAGE",
+    "ByMarriageTerm",
+    "KinPartnerTerm",
+    "KinPath",
+    "Kinship",
+    "KinshipEngine",
+    "LineTerm",
+    "Namer",
+    "PartnerKinTerm",
+    "PartnerTerm",
+    "PathLink",
+    "StepTerm",
+    "Term",
+    "name_en",
+    "ordinal",
+]

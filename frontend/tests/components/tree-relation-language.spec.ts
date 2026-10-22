@@ -1,0 +1,244 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher, error: vi.fn() }
+})
+
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
+}))
+
+import type { Tree, TreePath } from '../../src/api/contracts'
+import { setTokensFromResponse } from '../../src/api/client'
+import TreeView from '../../src/views/tree/TreeView.vue'
+import mykola from '../fixtures/kovalenko-mykola-3-2.json'
+
+// The View's "Relation names" switch (Misaka 18969 item 6): the server names relatives in the
+// saved language, and the cards, the panel, the path and the export show its words.
+
+const id = (given: string, generation: number) =>
+  mykola.people.find((p) => p.given === given && p.generation === generation)!.id
+const ANDRII = id('Andrii', 2)
+const PETRO = id('Petro', 1)
+const MYKOLA = id('Mykola', 0)
+const OLD_PETRO = id('Petro', -1)
+const HRYHORII = id('Hryhorii', -2)
+const familyOf = (child: string) =>
+  mykola.families.find((f) => f.children.some((c) => c.person_id === child))!.id
+
+/** What the server answers from the Home person Andrii, by language. */
+const NAMES: Record<string, Record<string, string>> = {
+  en: { [PETRO]: 'father', [MYKOLA]: 'grandfather', [HRYHORII]: 'great-great-grandfather' },
+  uk: { [PETRO]: 'батько', [MYKOLA]: 'дід', [HRYHORII]: 'прапрадід' },
+}
+const COEFFICIENT: Record<string, string> = { [PETRO]: '1/2', [MYKOLA]: '1/4', [HRYHORII]: '1/16' }
+const kinship = (personId: string) => {
+  const name = NAMES[stored.relation_language as string]![personId]
+  return name ? { name, coefficient: COEFFICIENT[personId]!, blood: true } : null
+}
+function tree(): Tree {
+  return {
+    ...mykola,
+    mode: 'blood',
+    up: null,
+    down: null,
+    total: mykola.people.length,
+    home_id: ANDRII,
+    people: mykola.people.map((person) => ({ ...person, city: null, kinship: kinship(person.id) })),
+  } as unknown as Tree
+}
+const climb = [ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII]
+const path = (): TreePath => ({
+  kinship: kinship(HRYHORII),
+  people: climb,
+  links: climb.slice(1).map((to, i) => ({
+    from_id: climb[i]!,
+    to_id: to,
+    kind: 'parent' as const,
+    family_id: familyOf(climb[i]!),
+  })),
+  turn_partners: [],
+})
+
+const SETTINGS = {
+  mode: 'blood',
+  newer_on_top: true,
+  family_sides: false,
+  ancestors: null,
+  descendants: null,
+  card_fields: ['patronymic', 'relation', 'distance'],
+  avatar_size: 'small',
+  card_style: 'side',
+  minimap: false,
+  generation_labels: false,
+  relation_language: 'en',
+}
+let stored: Record<string, unknown>
+
+async function reply(input: unknown, init?: RequestInit): Promise<Response> {
+  const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+  const method = ((input instanceof Request ? input.method : init?.method) ?? 'GET').toUpperCase()
+  if (url.pathname === '/api/me/tree-settings') {
+    if (method === 'PATCH') stored = { ...stored, ...JSON.parse(String(init?.body)) }
+    return Response.json(stored)
+  }
+  if (url.pathname === '/api/tree') return Response.json(tree())
+  if (url.pathname === '/api/tree/path') return Response.json(path())
+  const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
+  if (person) {
+    const p = mykola.people.find((entry) => entry.id === person)!
+    return Response.json({
+      ...p,
+      events: [],
+      conflicts: [],
+      relatives: { step_parents: [], parents: [], families: [], siblings: [] },
+      media: [],
+      places: [],
+      sources: [],
+    })
+  }
+  return Response.json({ detail: 'not here' }, { status: 404 })
+}
+
+const cardOf = (personId: string) => {
+  const p = mykola.people.find((entry) => entry.id === personId)!
+  return [
+    ...document.body.querySelectorAll<HTMLElement>('button.fam-node:not(.fam-node--ref)'),
+  ].find((card) => card.getAttribute('aria-label')?.startsWith(`${p.display_name}, ${p.lifespan}`))!
+}
+const kinLine = (personId: string) =>
+  cardOf(personId).querySelector('.fam-node__kin')?.textContent?.trim() ?? null
+const panelLine = () =>
+  document.body.querySelector('.fam-panel__kin span')?.textContent?.trim() ?? null
+const banner = () =>
+  document.body.querySelector('[role="status"].tree-path-banner')?.textContent?.trim()
+const chain = () =>
+  [...document.body.querySelectorAll('.fam-path__chain .fam-path__step')]
+    .map((step) => step.textContent!.replace('→', '').replace(/\s+/g, ' ').trim())
+    .join(' → ')
+const button = (text: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('button')].find(
+    (b) => b.textContent?.trim() === text,
+  )
+const radio = (label: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].find(
+    (item) => item.textContent?.trim() === label,
+  )
+
+describe('the relation names switch', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let saved: Blob[]
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    stored = { ...SETTINGS }
+    mocks.fetcher.mockReset()
+    mocks.error.mockReset()
+    mocks.fetcher.mockImplementation(reply)
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+    saved = []
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      saved.push(blob as Blob)
+      return `blob:export-${saved.length}`
+    })
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined)
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+  })
+
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function open() {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/tree', component: TreeView },
+        { path: '/', component: { template: '<p>dashboard</p>' } },
+      ],
+    })
+    await router.push(`/tree?focus=${mykola.focus_id}`)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router], stubs: { transition: false } }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+  async function showHryhoriisPath() {
+    cardOf(HRYHORII).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    button('Show path')!.click()
+    await flushPromises()
+  }
+  async function exported(): Promise<string> {
+    document.body.querySelector<HTMLElement>('button[aria-label="Export image"]')!.click()
+    await vi.waitFor(() => expect(button('Export')).toBeTruthy())
+    button('Export')!.click()
+    await vi.waitFor(() => expect(saved).toHaveLength(1))
+    return saved[0]!.text()
+  }
+
+  it('saves Українська from View, and the cards, the panel and the path follow', async () => {
+    await open()
+    await showHryhoriisPath()
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
+    expect(panelLine()).toBe('Your great-great-grandfather · 1/16')
+    expect(banner()).toBe('Hryhorii is your great-great-grandfather · 1/16')
+
+    button('View')!.click()
+    await flushPromises()
+    expect(radio('English')!.getAttribute('aria-checked')).toBe('true')
+    radio('Українська')!.click()
+    await flushPromises()
+    expect(stored.relation_language).toBe('uk')
+
+    expect(kinLine(HRYHORII)).toBe('прапрадід · 1/16')
+    expect(kinLine(MYKOLA)).toBe('дід · 1/4')
+    expect(panelLine()).toBe('прапрадід · 1/16')
+    expect(banner()).toBe('Hryhorii: прапрадід · 1/16')
+    expect(chain()).toBe(
+      'You → Petro (батько) → Mykola (дід) → Petro (прадід) → Hryhorii (прапрадід)',
+    )
+    // And back.
+    radio('English')!.click()
+    await flushPromises()
+    expect(stored.relation_language).toBe('en')
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
+    expect(chain()).toBe(
+      'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
+        'Hryhorii (great-great-grandfather)',
+    )
+  })
+
+  it('offers the switch with the Relation line off: the panel and the path still use it', async () => {
+    stored = { ...stored, card_fields: ['patronymic'], relation_language: 'uk' }
+    await open()
+    expect(cardOf(HRYHORII).querySelector('.fam-node__kin')).toBeNull()
+    await showHryhoriisPath()
+    expect(panelLine()).toBe('прапрадід · 1/16')
+    expect(chain()).toBe(
+      'You → Petro (батько) → Mykola (дід) → Petro (прадід) → Hryhorii (прапрадід)',
+    )
+    button('View')!.click()
+    await flushPromises()
+    expect(radio('Українська')!.getAttribute('aria-checked')).toBe('true')
+  })
+
+  it('exports the cards with the same words', async () => {
+    stored = { ...stored, relation_language: 'uk' }
+    await open()
+    const svg = await exported()
+    // The card's line, cut to the card's width as on screen.
+    expect(svg).toMatch(/>прапрадід · 1\/(16|…)<\/text>/)
+    expect(svg).not.toContain('great-great-grandfather')
+  })
+})

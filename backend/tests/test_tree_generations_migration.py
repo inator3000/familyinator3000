@@ -22,7 +22,14 @@ ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0008_tree_family_sides"
 LIMITS = ("ancestors", "descendants")
 # Columns later migrations add: the 0008 schema has none of them either.
-LATER = ("card_fields", "avatar_size", "card_style", "minimap", "generation_labels")
+LATER = (
+    "card_fields",
+    "avatar_size",
+    "card_style",
+    "minimap",
+    "generation_labels",
+    "relation_language",
+)
 
 
 def _alembic(connection, action, revision: str) -> None:

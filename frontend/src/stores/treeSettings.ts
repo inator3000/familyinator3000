@@ -16,6 +16,7 @@ const TREE_SETTINGS_DEFAULT: TreeSettings = {
   card_style: 'side',
   minimap: true,
   generation_labels: true,
+  relation_language: 'en',
 }
 
 /** A setting an older server leaves out reads as its default. */
@@ -148,6 +149,8 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
     cardFields: computed(() => shown.value.card_fields),
     avatarSize: computed(() => shown.value.avatar_size),
     cardStyle: computed(() => shown.value.card_style),
+    /** The language of the relation names on the tree page: cards, panel, path, export. */
+    relationLanguage: computed(() => shown.value.relation_language),
     ensure,
     refresh,
     update,

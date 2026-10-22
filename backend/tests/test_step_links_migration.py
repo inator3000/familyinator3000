@@ -36,16 +36,27 @@ def _alembic(connection, action, revision: str) -> None:
 
 
 def _sqlite_at_0010(engine) -> None:
-    """Today's tables with the 0010 ``family_children`` CHECKs (``step`` allowed), stamped."""
+    """Today's tables with the 0010 ``family_children`` CHECKs (``step`` allowed) and
+    ``tree_settings`` without 0012's ``relation_language``, stamped."""
 
     children = Base.metadata.tables["family_children"]
     ddl = str(CreateTable(children).compile(dialect=engine.dialect))
     ddl, replaced = re.subn(r"'adopted', 'foster'", OLD_CHECK, ddl)
     assert replaced == 2
+    tree_settings = Base.metadata.tables["tree_settings"]
+    settings_ddl = str(CreateTable(tree_settings).compile(dialect=engine.dialect))
+    kept = [line for line in settings_ddl.splitlines() if "relation_language" not in line]
+    settings_ddl = re.sub(r",(\s*\))\s*$", r"\1", "\n".join(kept).rstrip())
     with engine.begin() as connection:
         Base.metadata.create_all(
-            connection, tables=[t for t in Base.metadata.sorted_tables if t is not children]
+            connection,
+            tables=[
+                t
+                for t in Base.metadata.sorted_tables
+                if t is not children and t is not tree_settings
+            ],
         )
+        connection.exec_driver_sql(settings_ddl)
         connection.exec_driver_sql(ddl)
         for index in children.indexes:
             index.create(connection)

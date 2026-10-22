@@ -51,6 +51,7 @@ import {
   pathSentence,
   pathSteps,
   pathTop,
+  type RelationLanguage,
   turnCouples,
 } from '../../lib/treePath'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
@@ -80,6 +81,8 @@ const focusParam = computed(() => {
 })
 
 const tree = shallowRef<Tree | null>(null)
+/** The language the shown tree's relation names came in. */
+const treeLanguage = ref<RelationLanguage | null>(null)
 const loading = ref(true)
 const failure = ref('')
 const missingFocus = ref(false)
@@ -125,6 +128,7 @@ async function load() {
     // saved settings: the saves made so far land first.
     if (ancestors === null || descendants === null) await settings.settled()
     if (mine !== generation) return
+    const language = settings.relationLanguage
     const answer = await api.tree({
       focus: focusParam.value,
       up: ancestors ?? undefined,
@@ -134,6 +138,7 @@ async function load() {
     if (mine !== generation) return
     const moved = answer.focus_id !== tree.value?.focus_id
     tree.value = answer
+    treeLanguage.value = language
     const ids = new Set(answer.people.map((p) => p.id))
     if (pendingReveal && ids.has(pendingReveal)) selected.value = pendingReveal
     // A closed panel stays closed while the same tree reloads (a setting, a save); a new focus
@@ -157,6 +162,18 @@ async function load() {
 }
 
 watch([focusParam, () => settings.mode, () => settings.ancestors, () => settings.descendants], load)
+// The server names relatives in the saved language: a switch reloads the names (the tree and a
+// shown path) once its save has landed.
+watch(
+  () => settings.relationLanguage,
+  async () => {
+    await settings.settled()
+    const language = settings.relationLanguage
+    if (treeLanguage.value && treeLanguage.value !== language) void load()
+    const shown = path.value
+    if (shown?.answer && shown.language !== language) void showPath(shown.from, shown.to, true)
+  },
+)
 onMounted(() => {
   // The generations moved into the view settings: an old link's up / down are dropped.
   if ('up' in route.query || 'down' in route.query) go({})
@@ -276,22 +293,26 @@ const path = shallowRef<{
   to: string
   answer: TreePath | null
   failed: boolean
+  /** The language of the answer's relation words. */
+  language: RelationLanguage
 } | null>(null)
 /** People of the chain whom the tree does not draw: their names come from their records. */
 const away = shallowRef(new Map<string, PathPerson>())
 let pathGeneration = 0
 
-async function showPath(from: string, to: string) {
+/** `rename`: the same path again in another relation language, shown as it is until then. */
+async function showPath(from: string, to: string, rename = false) {
   const mine = ++pathGeneration
-  path.value = { from, to, answer: null, failed: false }
+  const language = settings.relationLanguage
+  if (!rename) path.value = { from, to, answer: null, failed: false, language }
   try {
     const answer = await api.treePath({ from, to })
     if (mine !== pathGeneration) return
-    path.value = { from, to, answer, failed: false }
+    path.value = { from, to, answer, failed: false, language }
     void loadAway(mine)
-    void framePath()
+    if (!rename) void framePath()
   } catch {
-    if (mine === pathGeneration) path.value = { from, to, answer: null, failed: true }
+    if (mine === pathGeneration) path.value = { from, to, answer: null, failed: true, language }
   }
 }
 function clearPath() {
@@ -338,7 +359,7 @@ const pathChain = computed(() => {
     (tree.value?.families ?? []).filter((f) => f.kind === 'partners').map((f) => f.id),
   )
   const couples = turnCouples(answer, tree.value?.families)
-  return pathSteps(answer, pathPerson, partners, couples).map((step) => ({
+  return pathSteps(answer, pathPerson, partners, couples, path.value?.language).map((step) => ({
     ...step,
     drawn: people.value.has(step.id),
     partners: step.partners?.map((partner) => ({
@@ -369,12 +390,16 @@ const pathBanner = computed(() => {
   // Two people of one given name go by their full names.
   const same = toPerson.name === fromPerson.name
   const [to, from] = same ? [toPerson.full, fromPerson.full] : [toPerson.name, fromPerson.name]
-  return pathSentence(current.answer, {
-    to,
-    from,
-    fromHome: current.from === tree.value?.home_id,
-    toHome: current.to === tree.value?.home_id,
-  })
+  return pathSentence(
+    current.answer,
+    {
+      to,
+      from,
+      fromHome: current.from === tree.value?.home_id,
+      toHome: current.to === tree.value?.home_id,
+    },
+    current.language,
+  )
 })
 const pathEmphasis = computed<TreeEmphasis | null>(() => {
   const answer = path.value?.answer
@@ -386,10 +411,12 @@ const pathEmphasis = computed<TreeEmphasis | null>(() => {
  * of the time. */
 const emphasis = computed<TreeEmphasis | null>(() => pathEmphasis.value ?? researchEmphasis.value)
 
-/** The panel's line: "Your great-uncle · 1/8", from the tree data. */
+/** The panel's line: "Your great-uncle · 1/8", from the tree data; a Ukrainian name stands
+ * alone, "двоюрідний дід · 1/8" (an English "Your" before it would read half in each). */
 const kinshipLine = computed(() => {
   const kinship = selectedPerson.value?.kinship
-  return kinship ? `Your ${kinText(kinship)}` : ''
+  if (!kinship) return ''
+  return treeLanguage.value === 'uk' ? kinText(kinship) : `Your ${kinText(kinship)}`
 })
 const homePathShown = computed(
   () =>

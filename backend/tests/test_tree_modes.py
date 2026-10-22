@@ -15,13 +15,14 @@ from tests.family_support import Kovalenko, Member, member, wider_kovalenko
 pytestmark = pytest.mark.asyncio
 
 MODES = ("direct", "direct_siblings", "blood", "all")
-# The card, minimap and generation-label settings nobody here changes.
+# The card, minimap, generation-label and relation-language settings nobody here changes.
 CARD_DEFAULTS = {
     "card_fields": ["patronymic"],
     "avatar_size": "small",
     "card_style": "side",
     "minimap": True,
     "generation_labels": True,
+    "relation_language": "en",
 }
 
 

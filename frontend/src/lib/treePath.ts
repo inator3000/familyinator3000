@@ -4,8 +4,12 @@
  * a refocus puts on top of it. The server names the relationship; the steps are named here from
  * the links alone, so people outside the drawn tree get theirs too. Where the chain turns at a
  * couple above full siblings, both partners make one step ("Zakhar & Solomiia (grandparents)").
+ * The relation words follow the member's relation language (English or Ukrainian); the rest of
+ * the sentence is the app's English.
  */
-import type { Kinship, Tree, TreePath, TreePathLink } from '../api/contracts'
+import type { Kinship, Tree, TreePath, TreePathLink, TreeSettings } from '../api/contracts'
+
+export type RelationLanguage = TreeSettings['relation_language']
 
 type Sex = 'male' | 'female' | 'other' | 'unknown'
 
@@ -44,7 +48,7 @@ const word = (role: string, sex: Sex) => {
   const [male, female, other] = WORDS[role]!
   return sex === 'male' ? male : sex === 'female' ? female : other
 }
-const pronoun = ({ sex, you }: PathPerson) =>
+const pronoun = ({ sex, you }: PathPerson): Owner =>
   you ? 'your' : sex === 'male' ? 'his' : sex === 'female' ? 'her' : 'their'
 
 const SUFFIX: Record<number, string> = { 1: 'st', 2: 'nd', 3: 'rd' }
@@ -61,6 +65,70 @@ function greats(count: number): string {
 function lineWord(kind: 'parent' | 'child', generations: number, sex: Sex): string {
   if (generations === 1) return word(kind, sex)
   return greats(generations - 2) + word(kind === 'parent' ? 'grandparent' : 'grandchild', sex)
+}
+
+// -- Ukrainian: the same steps, with the possessive agreeing with the noun --------------------
+
+/** [masculine, feminine, unknown sex, a couple], the unknown one's gender: feminine or not. */
+type UkWords = { forms: [string, string, string, string]; unknownFeminine?: boolean }
+
+const UK_STEP: Record<string, UkWords> = {
+  parent: { forms: ['батько', 'мати', 'батько чи мати', 'батьки'] },
+  child: { forms: ['син', 'донька', 'дитина', 'діти'], unknownFeminine: true },
+  spouse: { forms: ['чоловік', 'дружина', 'чоловік чи дружина', 'подружжя'] },
+  partner: { forms: ['партнер', 'партнерка', 'партнер', 'партнери'] },
+}
+/** "пра" up to three times (the server's rule: прапрапрадід, прапраправнук), then the
+ * generation. */
+const MAX_PRA = 3
+function ukLine(kind: 'parent' | 'child', generations: number): UkWords {
+  if (generations === 1) return UK_STEP[kind]!
+  const tail = ` у ${generations}-му поколінні`
+  if (kind === 'parent') {
+    const pra = 'пра'.repeat(generations - 2)
+    if (generations - 2 > MAX_PRA)
+      return {
+        forms: [`предок${tail}`, `предкиня${tail}`, `предок чи предкиня${tail}`, `предки${tail}`],
+      }
+    return {
+      forms: [`${pra}дід`, `${pra}баба`, `${pra}дід чи ${pra}баба`, `${pra}дід і ${pra}баба`],
+    }
+  }
+  if (generations === 2) return { forms: ['онук', 'онука', 'онук чи онука', 'онуки'] }
+  // правнук has one "пра" already.
+  if (generations - 2 > MAX_PRA)
+    return {
+      forms: [
+        `нащадок${tail}`,
+        `нащадкиня${tail}`,
+        `нащадок чи нащадкиня${tail}`,
+        `нащадки${tail}`,
+      ],
+    }
+  const pra = 'пра'.repeat(generations - 3)
+  return {
+    forms: [
+      `${pra}правнук`,
+      `${pra}правнучка`,
+      `${pra}правнук чи ${pra}правнучка`,
+      `${pra}правнуки`,
+    ],
+  }
+}
+type Owner = 'your' | 'his' | 'her' | 'their'
+/** The possessive by the noun: [masculine, feminine, plural]. */
+const UK_OWNER: Record<Owner, [string, string, string]> = {
+  your: ['твій', 'твоя', 'твої'],
+  his: ['його', 'його', 'його'],
+  her: ['її', 'її', 'її'],
+  their: ['їхній', 'їхня', 'їхні'],
+}
+function ukRole(words: UkWords, sex: Sex | 'couple', owner?: Owner): string {
+  const at = sex === 'male' ? 0 : sex === 'female' ? 1 : sex === 'couple' ? 3 : 2
+  const what = words.forms[at]!
+  if (!owner) return what
+  const gender = at === 3 ? 2 : at === 1 || (at === 2 && words.unknownFeminine) ? 1 : 0
+  return `${UK_OWNER[owner][gender]} ${what}`
 }
 
 type Partners = Pick<Tree['families'][number], 'partner1_id' | 'partner2_id'>
@@ -121,13 +189,15 @@ export function turnCouples(
  * the first turn on, each step is named from the person before: "→ Zakhar (his son)". A partner
  * step is a husband or wife; `partners` are the families recorded as unmarried partners.
  * `couples` (from `turnCouples`) puts a turn partner into the step of the person they make the
- * couple with: "Zakhar & Solomiia (grandparents) → Khrystyna (their daughter)".
+ * couple with: "Zakhar & Solomiia (grandparents) → Khrystyna (their daughter)". In Ukrainian:
+ * "Захар (батько) → Микола (дід)", "→ Захар (його син)", "(дід і баба) → … (їхня донька)".
  */
 export function pathSteps(
   path: Pick<TreePath, 'people' | 'links'>,
   person: (id: string) => PathPerson,
   partners: ReadonlySet<string> = new Set(),
   couples: ReadonlyMap<string, readonly string[]> = new Map(),
+  language: RelationLanguage = 'en',
 ): PathStep[] {
   const steps: PathStep[] = []
   const first = path.links[0]?.kind
@@ -143,15 +213,22 @@ export function pathSteps(
     let role = ''
     if (link) {
       straight = straight && link.kind === first
-      if (straight) role = lineWord(link.kind as 'parent' | 'child', index, sex) + plural
+      const kind =
+        link.kind === 'partner' ? (partners.has(link.family_id) ? 'partner' : 'spouse') : link.kind
+      const before = path.people[index - 1]!
+      const whose: Owner | undefined =
+        straight || index === 1
+          ? undefined
+          : couples.get(before)?.length
+            ? 'their'
+            : pronoun(person(before))
+      if (language === 'uk') {
+        const words = straight ? ukLine(link.kind as 'parent' | 'child', index) : UK_STEP[kind]!
+        role = ukRole(words, couple ? 'couple' : who.sex, whose)
+      } else if (straight) role = lineWord(link.kind as 'parent' | 'child', index, sex) + plural
       else {
-        const what =
-          link.kind === 'partner'
-            ? word(partners.has(link.family_id) ? 'partner' : 'spouse', sex)
-            : word(link.kind, sex)
-        const before = path.people[index - 1]!
-        const whose = couples.get(before)?.length ? 'their' : pronoun(person(before))
-        role = index === 1 ? what + plural : `${whose} ${what}${plural}`
+        const what = word(kind, sex)
+        role = whose ? `${whose} ${what}${plural}` : what + plural
       }
     }
     const step: PathStep = { id, name: who.name, full: who.full, role }
@@ -183,14 +260,18 @@ export function kinText(kinship: Kinship): string {
 }
 
 /** "Zakhar is your second cousin once removed · 1/32" (from the member's Home person) or
- * "Zakhar is Matvii's …"; "Not related through recorded links" without a chain. */
+ * "Zakhar is Matvii's …"; "Not related through recorded links" without a chain. With Ukrainian
+ * relation names the sentence is the name alone, "Zakhar: троюрідний брат · 1/32": an English
+ * possessive cannot frame a Ukrainian word, and the path's title says whom it is from. */
 export function pathSentence(
   path: Pick<TreePath, 'people' | 'kinship'>,
   names: { to: string; from: string; fromHome: boolean; toHome?: boolean },
+  language: RelationLanguage = 'en',
 ): string {
   if (!path.people.length) return 'Not related through recorded links'
   const [who, is] = names.toHome ? ['You', 'are'] : [names.to, 'is']
   if (!path.kinship) return `${who} and ${names.from} are related through recorded links`
+  if (language === 'uk') return `${who}: ${kinText(path.kinship)}`
   const whose = names.fromHome ? 'your' : `${names.from}’s`
   return `${who} ${is} ${whose} ${kinText(path.kinship)}`
 }

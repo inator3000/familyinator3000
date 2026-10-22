@@ -708,6 +708,9 @@ class TreeSettings(Base):
             "avatar_size IN ('small', 'medium', 'large')", name="ck_tree_settings_avatar_size"
         ),
         CheckConstraint("card_style IN ('side', 'top')", name="ck_tree_settings_card_style"),
+        CheckConstraint(
+            "relation_language IN ('en', 'uk')", name="ck_tree_settings_relation_language"
+        ),
     )
 
     workspace_id: Mapped[UUID] = mapped_column(
@@ -730,6 +733,8 @@ class TreeSettings(Base):
     card_style: Mapped[str] = mapped_column(String(8), default="side", server_default="side")
     minimap: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
     generation_labels: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # The language of the relation names on the tree (cards, panel, path, export) only.
+    relation_language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
 
 
 MEDIA_KINDS = ("photo", "scan", "document")

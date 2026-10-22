@@ -3931,6 +3931,11 @@ export interface components {
             relation: components["schemas"]["ChildRelation"];
         };
         /**
+         * RelationLanguage
+         * @enum {string}
+         */
+        RelationLanguage: "en" | "uk";
+        /**
          * RelativeIn
          * @description Add a relative in one call: a new ``person`` or an existing
          *     ``person_id`` (exactly one). parent → the person's birth family (made
@@ -4778,6 +4783,8 @@ export interface components {
              * @description Draw descendants above and ancestors below (the default); false: ancestors on top
              */
             newer_on_top: boolean;
+            /** @description The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language */
+            relation_language: components["schemas"]["RelationLanguage"];
         };
         /**
          * TreeSettingsPatch
@@ -4805,6 +4812,7 @@ export interface components {
             mode?: components["schemas"]["TreeMode"] | null;
             /** Newer On Top */
             newer_on_top?: boolean | null;
+            relation_language?: components["schemas"]["RelationLanguage"] | null;
         };
         /**
          * UndoCountsOut

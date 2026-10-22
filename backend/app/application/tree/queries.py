@@ -23,6 +23,7 @@ from app.contracts.tree import (
     HomePersonIn,
     HomePersonOut,
     KinshipOut,
+    RelationLanguage,
     TreeMode,
     TreeOut,
     TreePathOut,
@@ -31,7 +32,8 @@ from app.contracts.tree import (
     TreeSettingsPatch,
 )
 from app.domain.graph import WINDOW_CAP, FamilyGraph
-from app.domain.kinship import Kinship, KinshipEngine
+from app.domain.kinship import Kinship, KinshipEngine, Namer, name_en
+from app.domain.kinship_uk import name_uk
 from app.domain.people import ENDING_TYPES
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import Event, EventParticipant, HomePerson, Person, Source, TreeSettings
@@ -78,8 +80,8 @@ async def tree(
     workspace_id = workspace.workspace_id
     window_up: int | None = up
     window_down: int | None = down
+    settings = await _tree_settings(db, workspace)
     if mode is None or up is None or down is None:
-        settings = await _tree_settings(db, workspace)
         mode = mode or TreeScope(settings.mode.value)
         window_up = settings.ancestors if up is None else up
         window_down = settings.descendants if down is None else down
@@ -113,7 +115,7 @@ async def tree(
     kinship: dict[UUID, Kinship | None] = {}
     if home is not None:
         engine = await _kinship_engine(db, workspace_id, rows)
-        kinship = engine.relations(home, window.generation)
+        kinship = engine.relations(home, window.generation, NAMERS[settings.relation_language])
     snap = await snapshot(db, workspace_id, window.generation, rows=rows)
     dates = FamilyDates(
         await store.load_participations(
@@ -184,6 +186,9 @@ async def tree(
 
 # -- kinship ---------------------------------------------------------------------
 
+# The member's `relation_language` → the words the relation names are built in.
+NAMERS: dict[RelationLanguage, Namer] = {RelationLanguage.EN: name_en, RelationLanguage.UK: name_uk}
+
 
 async def _kinship_engine(
     db: AsyncSession, workspace_id: UUID, rows: store.GraphRows
@@ -232,7 +237,8 @@ async def path(
     await store.check_people(db, workspace_id, [(start, "from"), (end, "to")])
     rows = await store.load_graph(db, workspace_id)
     engine = await _kinship_engine(db, workspace_id, rows)
-    found = engine.path(start, end)
+    settings = await _tree_settings(db, workspace)
+    found = engine.path(start, end, NAMERS[settings.relation_language])
     return TreePathOut.model_validate(
         {
             "kinship": _kinship_out(found.kinship),
@@ -268,6 +274,7 @@ async def _tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeS
             card_style=CardStyle.SIDE,
             minimap=True,
             generation_labels=True,
+            relation_language=RelationLanguage.EN,
         )
     return _settings_out(row)
 
@@ -284,6 +291,7 @@ def _settings_out(row: TreeSettings) -> TreeSettingsOut:
         card_style=CardStyle(row.card_style),
         minimap=row.minimap,
         generation_labels=row.generation_labels,
+        relation_language=RelationLanguage(row.relation_language),
     )
 
 
@@ -312,6 +320,7 @@ async def update_tree_settings(
                 card_style=CardStyle.SIDE.value,
                 minimap=True,
                 generation_labels=True,
+                relation_language=RelationLanguage.EN.value,
             )
             db.add(row)
         if payload.mode is not None:
@@ -335,6 +344,8 @@ async def update_tree_settings(
             row.minimap = payload.minimap
         if payload.generation_labels is not None:
             row.generation_labels = payload.generation_labels
+        if payload.relation_language is not None:
+            row.relation_language = payload.relation_language.value
         await db.flush()
         result = _settings_out(row)
         await uow.commit()
