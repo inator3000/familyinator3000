@@ -10,7 +10,13 @@ from uuid import UUID
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
 from pydantic import AfterValidator, Field
 
-from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut, PhotoGap
+from app.contracts.people import (
+    SHOWN_KIND,
+    ChildRelation,
+    FamilyKind,
+    PersonSummaryOut,
+    PhotoGap,
+)
 from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceAtOut
 from app.domain.graph import MAX_WINDOW, WINDOW_CAP
 from app.domain.people import PHOTO_RULE
@@ -117,7 +123,7 @@ class TreeFamilyOut(StrictResponseModel):
     id: UUID
     partner1_id: UUID | None
     partner2_id: UUID | None
-    kind: FamilyKind
+    kind: FamilyKind = Field(description=SHOWN_KIND)
     children: list[TreeChildOut] = Field(description="The children inside the window")
     marriage: str | None = Field(description="Display form of the marriage date")
     divorce: str | None

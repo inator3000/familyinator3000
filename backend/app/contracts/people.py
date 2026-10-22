@@ -75,6 +75,14 @@ class FamilyKind(StrEnum):
     UNKNOWN = "unknown"
 
 
+# A family's kind on the tree, the relation names and a person's relatives
+# (`app.domain.graph.shown_kind`).
+SHOWN_KIND = (
+    "The kind it is shown as: `unknown` with a Marriage event, dated or not, reads "
+    "`married`; the family's own record keeps the stored kind"
+)
+
+
 class SiblingKind(StrEnum):
     FULL = "full"
     HALF = "half"
@@ -296,7 +304,7 @@ class RelatedPersonOut(StrictResponseModel):
 
 class ParentFamilyOut(StrictResponseModel):
     family_id: UUID
-    kind: FamilyKind
+    kind: FamilyKind = Field(description=SHOWN_KIND)
     parents: list[RelatedPersonOut]
     citations: list[CitationOut] = Field(
         description="Evidence for this person's link as a child of the family"
@@ -322,7 +330,7 @@ class FamilyDateOut(StrictResponseModel):
 
 class PartnerFamilyOut(StrictResponseModel):
     family_id: UUID
-    kind: FamilyKind
+    kind: FamilyKind = Field(description=SHOWN_KIND)
     partner: PersonSummaryOut | None
     marriage: FamilyDateOut | None
     divorce: FamilyDateOut | None
@@ -346,7 +354,7 @@ class StepParentOut(StrictResponseModel):
     person: PersonSummaryOut = Field(description="The step-parent")
     parent: PersonSummaryOut = Field(description="The person's parent they are a partner of")
     family_id: UUID = Field(description="The family of the parent and the step-parent")
-    kind: FamilyKind = Field(description="That family's kind: a wife or husband when married")
+    kind: FamilyKind = Field(description=f"{SHOWN_KIND}: a wife or husband when married")
     ended: bool = Field(description="A divorce, annulment or separation is recorded for it")
 
 

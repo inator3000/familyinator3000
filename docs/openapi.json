@@ -4884,7 +4884,8 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/FamilyKind"
+            "$ref": "#/components/schemas/FamilyKind",
+            "description": "The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind"
           },
           "parents": {
             "items": {
@@ -5139,7 +5140,8 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/FamilyKind"
+            "$ref": "#/components/schemas/FamilyKind",
+            "description": "The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind"
           },
           "marriage": {
             "anyOf": [
@@ -9053,7 +9055,7 @@
           },
           "kind": {
             "$ref": "#/components/schemas/FamilyKind",
-            "description": "That family's kind: a wife or husband when married"
+            "description": "The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind: a wife or husband when married"
           },
           "parent": {
             "$ref": "#/components/schemas/PersonSummaryOut",
@@ -9435,7 +9437,8 @@
             "type": "string"
           },
           "kind": {
-            "$ref": "#/components/schemas/FamilyKind"
+            "$ref": "#/components/schemas/FamilyKind",
+            "description": "The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind"
           },
           "marriage": {
             "anyOf": [

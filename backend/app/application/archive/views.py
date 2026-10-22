@@ -28,6 +28,7 @@ from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
 from app.application.name_forms import rules as name_rules
+from app.domain.graph import shown_kind
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
 
@@ -68,6 +69,14 @@ class FamilyDates:
 
     def ended(self, family_id: UUID) -> bool:
         return any(item.event.type in ENDING_TYPES for item in self.by_family.get(family_id, []))
+
+    def kind(self, family_id: UUID, stored: str) -> str:
+        """The kind the family is shown as (``graph.shown_kind``)."""
+
+        return shown_kind(
+            stored,
+            any(item.event.type == "marriage" for item in self.by_family.get(family_id, [])),
+        )
 
 
 class View:
@@ -338,7 +347,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "parents": [
             {
                 "family_id": family.id,
-                "kind": rows.families[family.id].kind,
+                "kind": view.family_dates.kind(family.id, rows.families[family.id].kind),
                 "parents": [
                     {
                         "person": snap.summary(partner_id),
@@ -356,7 +365,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                 "person": snap.summary(step_parent),
                 "parent": snap.summary(parent_id),
                 "family_id": family_id,
-                "kind": rows.families[family_id].kind,
+                "kind": view.family_dates.kind(family_id, rows.families[family_id].kind),
                 "ended": view.family_dates.ended(family_id),
             }
             for step_parent, parent_id, family_id in step_parents
@@ -364,7 +373,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "families": [
             {
                 "family_id": family.id,
-                "kind": rows.families[family.id].kind,
+                "kind": view.family_dates.kind(family.id, rows.families[family.id].kind),
                 "partner": view.summary(family.other_partner(person_id)),
                 "marriage": view.family_dates.date(family.id, "marriage"),
                 "divorce": view.family_dates.date(family.id, "divorce"),

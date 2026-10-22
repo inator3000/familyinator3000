@@ -3109,6 +3109,7 @@ export interface components {
              * Format: uuid
              */
             family_id: string;
+            /** @description The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind */
             kind: components["schemas"]["FamilyKind"];
             /** Parents */
             parents: components["schemas"]["RelatedPersonOut"][];
@@ -3193,6 +3194,7 @@ export interface components {
              * Format: uuid
              */
             family_id: string;
+            /** @description The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind */
             kind: components["schemas"]["FamilyKind"];
             marriage: components["schemas"]["FamilyDateOut"] | null;
             partner: components["schemas"]["PersonSummaryOut"] | null;
@@ -4742,7 +4744,7 @@ export interface components {
              * @description The family of the parent and the step-parent
              */
             family_id: string;
-            /** @description That family's kind: a wife or husband when married */
+            /** @description The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind: a wife or husband when married */
             kind: components["schemas"]["FamilyKind"];
             /** @description The person's parent they are a partner of */
             parent: components["schemas"]["PersonSummaryOut"];
@@ -4893,6 +4895,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** @description The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind */
             kind: components["schemas"]["FamilyKind"];
             /**
              * Marriage

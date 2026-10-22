@@ -32,7 +32,7 @@ from app.contracts.tree import (
     TreeSettingsOut,
     TreeSettingsPatch,
 )
-from app.domain.graph import WINDOW_CAP, FamilyGraph
+from app.domain.graph import WINDOW_CAP, FamilyGraph, shown_kind
 from app.domain.kinship import Kinship, KinshipEngine, Namer, name_en
 from app.domain.kinship_uk import name_uk
 from app.domain.people import ENDING_TYPES
@@ -162,7 +162,7 @@ async def tree(
                     "id": family_id,
                     "partner1_id": graph.families[family_id].partner1_id,
                     "partner2_id": graph.families[family_id].partner2_id,
-                    "kind": rows.families[family_id].kind,
+                    "kind": dates.kind(family_id, rows.families[family_id].kind),
                     "children": [
                         {
                             "person_id": link.child_id,
@@ -203,9 +203,9 @@ async def _kinship_engine(
         select(Person.id, Person.sex).where(Person.workspace_id == workspace_id)
     )
     sex = {person_id: value for person_id, value in rows_sex}
-    ended = (
+    family_events = (
         await db.execute(
-            select(EventParticipant.family_id)
+            select(EventParticipant.family_id, Event.type)
             .join(
                 Event,
                 (Event.id == EventParticipant.event_id)
@@ -215,11 +215,16 @@ async def _kinship_engine(
                 EventParticipant.workspace_id == workspace_id,
                 EventParticipant.family_id.is_not(None),
                 EventParticipant.role == "principal",
-                Event.type.in_(ENDING_TYPES),
+                Event.type.in_((*ENDING_TYPES, "marriage")),
             )
         )
-    ).scalars()
-    kinds = {family_id: family.kind for family_id, family in rows.families.items()}
+    ).all()
+    ended = {family_id for family_id, kind in family_events if kind in ENDING_TYPES}
+    married = {family_id for family_id, kind in family_events if kind == "marriage"}
+    kinds = {
+        family_id: shown_kind(family.kind, family_id in married)
+        for family_id, family in rows.families.items()
+    }
     return KinshipEngine(rows.graph, sex, kinds, ended)
 
 

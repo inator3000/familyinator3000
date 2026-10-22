@@ -26,6 +26,14 @@ FAMILY_SCOPE = "family"
 WINDOW_CAP = 600
 
 
+def shown_kind(stored: str, has_marriage: bool) -> str:
+    """The kind a family is shown and named as: an ``unknown`` family with a marriage
+    event, dated or not, counts as married (as a GEDCOM import stores it); ``married``
+    and ``partners`` stay as stored. The stored kind itself never changes."""
+
+    return "married" if stored == "unknown" and has_marriage else stored
+
+
 @dataclass(frozen=True)
 class ChildLink:
     child_id: UUID
