@@ -386,7 +386,7 @@ describe('the path on the tree page', () => {
     await select(HRYHORII)
     await showPath()
     expect(calls('/api/tree/path').map((url) => url.search)).toEqual([
-      `?from=${ANDRII}&to=${HRYHORII}`,
+      `?from=${ANDRII}&to=${HRYHORII}&relation_language=en`,
     ])
     expect(lit()).toEqual(names(ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII))
     expect(cards().filter((card) => card.classList.contains('fam-node--dim'))).toHaveLength(
@@ -487,7 +487,9 @@ describe('the path on the tree page', () => {
     await open()
     await select(IRYNA)
     await select(OLHA, { shiftKey: true })
-    expect(calls('/api/tree/path').map((url) => url.search)).toEqual([`?from=${IRYNA}&to=${OLHA}`])
+    expect(calls('/api/tree/path').map((url) => url.search)).toEqual([
+      `?from=${IRYNA}&to=${OLHA}&relation_language=en`,
+    ])
     expect(banner()?.textContent?.trim()).toBe('Olha is Iryna’s aunt · 1/4')
     // The chain turns at Mykola and Hanna, Petro's and Olha's parents: one step, both lit.
     expect(chain()).toBe(

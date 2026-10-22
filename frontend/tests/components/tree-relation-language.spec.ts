@@ -39,11 +39,12 @@ const NAMES: Record<string, Record<string, string>> = {
   uk: { [PETRO]: 'батько', [MYKOLA]: 'дід', [HRYHORII]: 'прапрадід' },
 }
 const COEFFICIENT: Record<string, string> = { [PETRO]: '1/2', [MYKOLA]: '1/4', [HRYHORII]: '1/16' }
-const kinship = (personId: string) => {
-  const name = NAMES[stored.relation_language as string]![personId]
+/** The server names in the request's language, else the saved one. */
+const kinship = (personId: string, language: string) => {
+  const name = NAMES[language]![personId]
   return name ? { name, coefficient: COEFFICIENT[personId]!, blood: true } : null
 }
-function tree(): Tree {
+function tree(language: string): Tree {
   return {
     ...mykola,
     mode: 'blood',
@@ -51,12 +52,16 @@ function tree(): Tree {
     down: null,
     total: mykola.people.length,
     home_id: ANDRII,
-    people: mykola.people.map((person) => ({ ...person, city: null, kinship: kinship(person.id) })),
+    people: mykola.people.map((person) => ({
+      ...person,
+      city: null,
+      kinship: kinship(person.id, language),
+    })),
   } as unknown as Tree
 }
 const climb = [ANDRII, PETRO, MYKOLA, OLD_PETRO, HRYHORII]
-const path = (): TreePath => ({
-  kinship: kinship(HRYHORII),
+const path = (language: string): TreePath => ({
+  kinship: kinship(HRYHORII, language),
   people: climb,
   links: climb.slice(1).map((to, i) => ({
     from_id: climb[i]!,
@@ -81,16 +86,22 @@ const SETTINGS = {
   relation_language: 'en',
 }
 let stored: Record<string, unknown>
+/** A PATCH waits for this while it is set: a save still in flight. */
+let held: Promise<void> | null = null
 
 async function reply(input: unknown, init?: RequestInit): Promise<Response> {
   const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
   const method = ((input instanceof Request ? input.method : init?.method) ?? 'GET').toUpperCase()
   if (url.pathname === '/api/me/tree-settings') {
-    if (method === 'PATCH') stored = { ...stored, ...JSON.parse(String(init?.body)) }
+    if (method === 'PATCH') {
+      if (held) await held
+      stored = { ...stored, ...JSON.parse(String(init?.body)) }
+    }
     return Response.json(stored)
   }
-  if (url.pathname === '/api/tree') return Response.json(tree())
-  if (url.pathname === '/api/tree/path') return Response.json(path())
+  const language = url.searchParams.get('relation_language') ?? (stored.relation_language as string)
+  if (url.pathname === '/api/tree') return Response.json(tree(language))
+  if (url.pathname === '/api/tree/path') return Response.json(path(language))
   const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
   if (person) {
     const p = mykola.people.find((entry) => entry.id === person)!
@@ -139,6 +150,7 @@ describe('the relation names switch', () => {
   beforeEach(() => {
     document.body.innerHTML = ''
     stored = { ...SETTINGS }
+    held = null
     mocks.fetcher.mockReset()
     mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
@@ -217,6 +229,40 @@ describe('the relation names switch', () => {
       'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
         'Hryhorii (great-great-grandfather)',
     )
+  })
+
+  it('asks for the shown language, so a path opened while the save is in flight matches', async () => {
+    await open()
+    cardOf(HRYHORII).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    let release = () => {}
+    held = new Promise((resolve) => {
+      release = resolve
+    })
+    button('View')!.click()
+    await flushPromises()
+    radio('Українська')!.click()
+    await flushPromises()
+    // The save has not landed when the path is asked for.
+    expect(stored.relation_language).toBe('en')
+    button('Show path')!.click()
+    await flushPromises()
+    release()
+    await flushPromises()
+    expect(stored.relation_language).toBe('uk')
+    expect(kinLine(HRYHORII)).toBe('прапрадід · 1/16')
+    expect(panelLine()).toBe('прапрадід · 1/16')
+    expect(banner()).toBe('Hryhorii: прапрадід · 1/16')
+    expect(chain()).toBe(
+      'You → Petro (батько) → Mykola (дід) → Petro (прадід) → Hryhorii (прапрадід)',
+    )
+    const asked = mocks.fetcher.mock.calls
+      .map(
+        ([input]) =>
+          new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
+      )
+      .filter((url) => url.pathname === '/api/tree/path')
+    expect(asked.map((url) => url.searchParams.get('relation_language'))).toEqual(['uk'])
   })
 
   it('offers the switch with the Relation line off: the panel and the path still use it', async () => {

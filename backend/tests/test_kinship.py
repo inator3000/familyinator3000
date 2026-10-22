@@ -276,6 +276,51 @@ def test_an_ended_partnership_gives_no_in_law_word_on_either_side():
     assert f.name("son_in_law", "h") == "father-in-law"
 
 
+def half_aunt_and_adopted_cousin() -> Family:
+    """Matvii's half-aunt Olha (his grandfather Zakhar's daughter by Hanna) and her
+    partner Taras; his first cousin Iryna, adopted by his uncle Stepan, and her partner
+    Bohdan."""
+
+    f = Family()
+    f.people(
+        zakhar="male", ola="female", hanna="female", mykola="male", stepan="male",
+        matvii="male", olha="female", taras="male", iryna="female", bohdan="male",
+    )  # fmt: skip
+    f.union("zakhar", "zakhar", "ola", ("mykola", "stepan"))
+    f.union("zakhar2", "zakhar", "hanna", ("olha",))
+    f.union("mykola", "mykola", None, ("matvii",))
+    f.union("olha", "taras", "olha", ())
+    f.union("stepan", "stepan", None, (("iryna", "adopted", "adopted"),))
+    f.union("iryna", "bohdan", "iryna", ())
+    return f
+
+
+@pytest.mark.parametrize(
+    ("other", "male", "female", "unknown"),
+    [
+        (
+            "taras",
+            "half-uncle by marriage",
+            "half-aunt by marriage",
+            "half-aunt or uncle by marriage",
+        ),
+        (
+            "bohdan",
+            "first cousin's husband (adoptive)",
+            "first cousin's wife (adoptive)",
+            "first cousin's spouse (adoptive)",
+        ),
+    ],
+)
+def test_a_half_or_legal_relatives_partner_keeps_the_half_and_the_suffix(
+    other, male, female, unknown
+):
+    f = half_aunt_and_adopted_cousin()
+    assert f.name("matvii", other, **{other: "male"}) == male
+    assert f.name("matvii", other, **{other: "female"}) == female
+    assert f.name("matvii", other, **{other: "unknown"}) == unknown
+
+
 def test_unconnected_people_have_no_kinship():
     f = Family()
     f.people(anton="male", bella="female", zinaida="female")

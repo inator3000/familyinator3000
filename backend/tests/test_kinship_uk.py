@@ -10,7 +10,7 @@ from itertools import pairwise
 import pytest
 
 from app.domain.kinship_uk import name_uk
-from tests.test_kinship import OLHA, Family
+from tests.test_kinship import OLHA, Family, half_aunt_and_adopted_cousin
 
 
 def uk(family: Family, home: str, other: str, **sexes: str) -> str | None:
@@ -259,3 +259,14 @@ def test_beyond_three_pra_and_the_fourth_degree_the_name_is_described():
     assert uk(f, "a4", "b4") == "5-юрідний брат"
     assert uk(f, "a12", "b12", b12="female") == "13-юрідна сестра"
     assert uk(f, "a4", "b7") == "6-юрідний правнук"
+
+
+def test_a_half_or_legal_relatives_partner_is_described_with_the_half_and_the_suffix():
+    f = half_aunt_and_adopted_cousin()
+    assert uk(f, "matvii", "taras") == "чоловік неповнорідної тітки"
+    assert uk(f, "matvii", "taras", taras="female") == "дружина неповнорідної тітки"
+    assert uk(f, "matvii", "taras", olha="male") == "чоловік неповнорідного дядька"
+    assert uk(f, "matvii", "bohdan") == "чоловік двоюрідної сестри (за усиновленням)"
+    assert uk(f, "matvii", "bohdan", bohdan="unknown") == (
+        "чоловік чи дружина двоюрідної сестри (за усиновленням)"
+    )

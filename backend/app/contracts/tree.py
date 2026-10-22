@@ -278,7 +278,7 @@ class TreeSettingsOut(StrictResponseModel):
     relation_language: RelationLanguage = Field(
         description="The language of the relation names from the Home person and on the path"
         " (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or"
-        " uk. Nothing else changes language"
+        " uk. Nothing else changes language. A request's own `relation_language` wins"
     )
 
 

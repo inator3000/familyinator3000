@@ -134,6 +134,7 @@ async function load() {
       up: ancestors ?? undefined,
       down: descendants ?? undefined,
       mode: settings.mode,
+      relation_language: language,
     })
     if (mine !== generation) return
     const moved = answer.focus_id !== tree.value?.focus_id
@@ -162,16 +163,15 @@ async function load() {
 }
 
 watch([focusParam, () => settings.mode, () => settings.ancestors, () => settings.descendants], load)
-// The server names relatives in the saved language: a switch reloads the names (the tree and a
-// shown path) once its save has landed.
+// Each request names the language it wants, so an answer is always in the one it was asked in;
+// a switch asks again for the tree and a shown path, without waiting for the save.
 watch(
   () => settings.relationLanguage,
-  async () => {
-    await settings.settled()
-    const language = settings.relationLanguage
+  (language) => {
     if (treeLanguage.value && treeLanguage.value !== language) void load()
     const shown = path.value
-    if (shown?.answer && shown.language !== language) void showPath(shown.from, shown.to, true)
+    if (shown && !shown.failed && shown.language !== language)
+      void showPath(shown.from, shown.to, !!shown.answer)
   },
 )
 onMounted(() => {
@@ -306,7 +306,7 @@ async function showPath(from: string, to: string, rename = false) {
   const language = settings.relationLanguage
   if (!rename) path.value = { from, to, answer: null, failed: false, language }
   try {
-    const answer = await api.treePath({ from, to })
+    const answer = await api.treePath({ from, to, relation_language: language })
     if (mine !== pathGeneration) return
     path.value = { from, to, answer, failed: false, language }
     void loadAway(mine)

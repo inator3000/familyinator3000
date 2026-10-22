@@ -72,10 +72,12 @@ async def tree(
     up: int | None = None,
     down: int | None = None,
     mode: TreeScope | None = None,
+    relation_language: RelationLanguage | None = None,
     workspace: OperationContext,
     db: AsyncSession,
 ) -> TreeOut:
-    """``up`` / ``down`` / ``mode`` left out follow the member's tree settings."""
+    """``up`` / ``down`` / ``mode`` / ``relation_language`` left out follow the member's tree
+    settings."""
 
     workspace_id = workspace.workspace_id
     window_up: int | None = up
@@ -115,7 +117,8 @@ async def tree(
     kinship: dict[UUID, Kinship | None] = {}
     if home is not None:
         engine = await _kinship_engine(db, workspace_id, rows)
-        kinship = engine.relations(home, window.generation, NAMERS[settings.relation_language])
+        language = relation_language or settings.relation_language
+        kinship = engine.relations(home, window.generation, NAMERS[language])
     snap = await snapshot(db, workspace_id, window.generation, rows=rows)
     dates = FamilyDates(
         await store.load_participations(
@@ -229,16 +232,22 @@ def _kinship_out(kinship: Kinship | None) -> KinshipOut | None:
 
 
 async def path(
-    *, start: UUID, end: UUID, workspace: OperationContext, db: AsyncSession
+    *,
+    start: UUID,
+    end: UUID,
+    relation_language: RelationLanguage | None = None,
+    workspace: OperationContext,
+    db: AsyncSession,
 ) -> TreePathOut:
-    """How ``end`` is related to ``start`` and the chain that name describes."""
+    """How ``end`` is related to ``start`` and the chain that name describes, named in
+    ``relation_language`` (the member's tree setting when left out)."""
 
     workspace_id = workspace.workspace_id
     await store.check_people(db, workspace_id, [(start, "from"), (end, "to")])
     rows = await store.load_graph(db, workspace_id)
     engine = await _kinship_engine(db, workspace_id, rows)
-    settings = await _tree_settings(db, workspace)
-    found = engine.path(start, end, NAMERS[settings.relation_language])
+    language = relation_language or (await _tree_settings(db, workspace)).relation_language
+    found = engine.path(start, end, NAMERS[language])
     return TreePathOut.model_validate(
         {
             "kinship": _kinship_out(found.kinship),

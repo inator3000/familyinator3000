@@ -184,7 +184,7 @@ describe('the desktop person panel’s ×', () => {
     await click(closeButton()!)
     await click(cardOf(PETRO), { shiftKey: true })
     expect(calls('/api/tree/path').map((url) => url.search)).toEqual([
-      `?from=${ANDRII}&to=${PETRO}`,
+      `?from=${ANDRII}&to=${PETRO}&relation_language=en`,
     ])
     expect(banner()?.textContent?.trim()).toMatch(/^Petro is your father/)
     expect(panelFor()).toBe(`Selected: ${nameOf(PETRO)}`)

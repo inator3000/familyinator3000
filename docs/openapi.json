@@ -9484,7 +9484,7 @@
           },
           "relation_language": {
             "$ref": "#/components/schemas/RelationLanguage",
-            "description": "The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language"
+            "description": "The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language. A request's own `relation_language` wins"
           }
         },
         "required": [
@@ -47789,6 +47789,24 @@
             }
           },
           {
+            "description": "The language of the relation names (`kinship.name`); your tree setting when omitted",
+            "in": "query",
+            "name": "relation_language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RelationLanguage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The language of the relation names (`kinship.name`); your tree setting when omitted",
+              "title": "Relation Language"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Workspace-ID",
             "required": false,
@@ -48164,6 +48182,24 @@
               "format": "uuid",
               "title": "To",
               "type": "string"
+            }
+          },
+          {
+            "description": "The language of the relation names (`kinship.name`); your tree setting when omitted",
+            "in": "query",
+            "name": "relation_language",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RelationLanguage"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The language of the relation names (`kinship.name`); your tree setting when omitted",
+              "title": "Relation Language"
             }
           },
           {

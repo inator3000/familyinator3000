@@ -105,3 +105,42 @@ async def test_the_path_is_named_in_the_members_language(api_database):
         "GET", "/api/tree/path", **{"from": family["andrii"], "to": family["vira"]}
     )
     assert in_law["kinship"]["name"] == "партнерка діда"
+
+
+async def test_a_request_can_name_its_language_over_the_setting(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
+    query = {"focus": family["mykola"], "mode": "all"}
+
+    found = kinship_by_person(await alice.ok("GET", "/api/tree", **query, relation_language="uk"))
+    assert found[family["pavlo"]]["name"] == "двоюрідний дід"
+    path = await alice.ok(
+        "GET",
+        "/api/tree/path",
+        relation_language="uk",
+        **{"from": family["andrii"], "to": family["pavlo"]},
+    )
+    assert path["kinship"]["name"] == "двоюрідний дід"
+
+    await alice.ok("PATCH", "/api/me/tree-settings", {"relation_language": "uk"})
+    found = kinship_by_person(await alice.ok("GET", "/api/tree", **query, relation_language="en"))
+    assert found[family["pavlo"]]["name"] == "great-uncle"
+    path = await alice.ok(
+        "GET",
+        "/api/tree/path",
+        relation_language="en",
+        **{"from": family["andrii"], "to": family["pavlo"]},
+    )
+    assert path["kinship"]["name"] == "great-uncle"
+    # Asking does not change the setting.
+    assert (await alice.ok("GET", "/api/me/tree-settings"))["relation_language"] == "uk"
+
+    for endpoint, params in (
+        ("/api/tree", query),
+        ("/api/tree/path", {"from": family["andrii"], "to": family["pavlo"]}),
+    ):
+        status, _code, _params = await alice.refused(
+            "GET", endpoint, **params, relation_language="ru"
+        )
+        assert status == 422, endpoint

@@ -14,6 +14,7 @@ from app.contracts.tree import (
     DashboardOut,
     HomePersonIn,
     HomePersonOut,
+    RelationLanguage,
     TreeOut,
     TreePathOut,
     TreeScope,
@@ -60,18 +61,36 @@ async def get_tree(
         default=None,
         description=f"Which relatives; your tree setting when omitted. {TREE_MODE_DESCRIPTION}",
     ),
+    relation_language: RelationLanguage | None = Query(
+        default=None,
+        description="The language of the relation names (`kinship.name`); your tree setting"
+        " when omitted",
+    ),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
     """A bounded subgraph around the focus, not a layout."""
 
-    return await queries.tree(focus=focus, up=up, down=down, mode=mode, workspace=workspace, db=db)
+    return await queries.tree(
+        focus=focus,
+        up=up,
+        down=down,
+        mode=mode,
+        relation_language=relation_language,
+        workspace=workspace,
+        db=db,
+    )
 
 
 @router.get("/tree/path", response_model=TreePathOut, responses=_errors(errors.PERSON_NOT_FOUND))
 async def get_tree_path(
     start: UUID = Query(alias="from", description="The person the relationship is named from"),
     end: UUID = Query(alias="to", description="The person whose relationship is named"),
+    relation_language: RelationLanguage | None = Query(
+        default=None,
+        description="The language of the relation names (`kinship.name`); your tree setting"
+        " when omitted",
+    ),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
@@ -79,7 +98,9 @@ async def get_tree_path(
     common ancestor for a blood relative, through the marriage for an in-law. Empty when they
     are not connected; 404 when either is not a person of this archive."""
 
-    return await queries.path(start=start, end=end, workspace=workspace, db=db)
+    return await queries.path(
+        start=start, end=end, relation_language=relation_language, workspace=workspace, db=db
+    )
 
 
 @router.get("/me/tree-settings", response_model=TreeSettingsOut)

@@ -4783,7 +4783,7 @@ export interface components {
              * @description Draw descendants above and ancestors below (the default); false: ancestors on top
              */
             newer_on_top: boolean;
-            /** @description The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language */
+            /** @description The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language. A request's own `relation_language` wins */
             relation_language: components["schemas"]["RelationLanguage"];
         };
         /**
@@ -17869,6 +17869,8 @@ export interface operations {
                 down?: number | null;
                 /** @description Which relatives; your tree setting when omitted. direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
                 mode?: components["schemas"]["TreeScope"] | null;
+                /** @description The language of the relation names (`kinship.name`); your tree setting when omitted */
+                relation_language?: components["schemas"]["RelationLanguage"] | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;
@@ -17997,6 +17999,8 @@ export interface operations {
                 from: string;
                 /** @description The person whose relationship is named */
                 to: string;
+                /** @description The language of the relation names (`kinship.name`); your tree setting when omitted */
+                relation_language?: components["schemas"]["RelationLanguage"] | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;
