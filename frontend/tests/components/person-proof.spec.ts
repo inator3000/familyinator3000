@@ -195,9 +195,11 @@ describe('proof on the person page', () => {
     const rows = [...card('Sources').querySelectorAll('.inator-interactive-row')]
     expect(rows.map((row) => badges(row)[0])).toEqual(['S3', 'S1'])
     expect(text(rows[1]!)).toContain('Birth · 14 May 1921, Baptism, Name')
-    // The row opens the source; its badge is no second link inside it.
-    expect(rows[0]!.querySelector('a')).toBeNull()
-    rows[0]!.querySelector<HTMLButtonElement>('.inator-interactive-row__main')!.click()
+    // The row is the link to the source; its badge is no second link inside it.
+    expect([...rows[0]!.querySelectorAll('a')].map((link) => link.className)).toEqual([
+      'inator-interactive-row__main',
+    ])
+    rows[0]!.querySelector<HTMLAnchorElement>('.inator-interactive-row__main')!.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe(`/sources/${S3.id}`)
   })
