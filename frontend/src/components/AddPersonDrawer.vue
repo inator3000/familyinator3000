@@ -435,6 +435,50 @@ async function submit() {
           />
         </FormField>
 
+        <FormField
+          v-if="asksOtherParent"
+          group
+          label="Other parent"
+          :error="
+            errorAt(errors, 'family_id') ||
+            errorAt(errors, 'other_parent_id') ||
+            (familyRuleText ?? '')
+          "
+        >
+          <FormSelect
+            :value="otherParent || null"
+            :options="otherParentOptions"
+            placeholder="Loading the families…"
+            aria-label="Other parent"
+            @update:value="(value) => (otherParent = String(value ?? ''))"
+          />
+          <template v-if="otherParent === SOMEONE">
+            <SearchInput
+              v-model="otherQuery"
+              class="fam-add__other-search"
+              placeholder="Search the other parent by name"
+              aria-label="Search the other parent"
+            />
+            <div v-if="otherResults.length" class="fam-add__results">
+              <InteractiveRow
+                v-for="(item, index) in otherResults"
+                :key="item.id"
+                :last="index === otherResults.length - 1"
+                :class="{ 'fam-add__picked': otherPicked?.id === item.id }"
+                @activate="otherPicked = item"
+              >
+                <template #leading
+                  ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
+                >
+                <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
+                <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
+              </InteractiveRow>
+            </div>
+            <p v-else-if="otherQuery.trim()" class="fam-add__empty">Nobody by that name yet.</p>
+          </template>
+          <p v-if="otherParentSummary" class="fam-add__empty">{{ otherParentSummary }}</p>
+        </FormField>
+
         <template v-if="who === 'new'">
           <div class="fam-add__grid">
             <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
@@ -543,49 +587,6 @@ async function submit() {
           <p v-if="relation === 'parent'" class="fam-add__empty">
             A step-parent is a parent's partner: add them on that parent's page.
           </p>
-        </FormField>
-        <FormField
-          v-if="asksOtherParent"
-          group
-          label="Other parent"
-          :error="
-            errorAt(errors, 'family_id') ||
-            errorAt(errors, 'other_parent_id') ||
-            (familyRuleText ?? '')
-          "
-        >
-          <FormSelect
-            :value="otherParent || null"
-            :options="otherParentOptions"
-            placeholder="Loading the families…"
-            aria-label="Other parent"
-            @update:value="(value) => (otherParent = String(value ?? ''))"
-          />
-          <template v-if="otherParent === SOMEONE">
-            <SearchInput
-              v-model="otherQuery"
-              class="fam-add__other-search"
-              placeholder="Search the other parent by name"
-              aria-label="Search the other parent"
-            />
-            <div v-if="otherResults.length" class="fam-add__results">
-              <InteractiveRow
-                v-for="(item, index) in otherResults"
-                :key="item.id"
-                :last="index === otherResults.length - 1"
-                :class="{ 'fam-add__picked': otherPicked?.id === item.id }"
-                @activate="otherPicked = item"
-              >
-                <template #leading
-                  ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
-                >
-                <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-                <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-              </InteractiveRow>
-            </div>
-            <p v-else-if="otherQuery.trim()" class="fam-add__empty">Nobody by that name yet.</p>
-          </template>
-          <p v-if="otherParentSummary" class="fam-add__empty">{{ otherParentSummary }}</p>
         </FormField>
 
         <ToggleField
