@@ -323,7 +323,7 @@ const busy = computed(() => saving.value || deleting.value)
           </template>
         </SectionHeader>
         <p v-if="!patronymics.length" class="fam-names__empty">No rule matches.</p>
-        <div v-else class="fam-names__rows">
+        <div v-else class="fam-rows fam-names__rows">
           <InteractiveRow
             v-for="(rule, index) in patronymics"
             :key="rule.id"
@@ -346,7 +346,7 @@ const busy = computed(() => saving.value || deleting.value)
           </template>
         </SectionHeader>
         <p v-if="!surnames.length" class="fam-names__empty">No rule matches.</p>
-        <div v-else class="fam-names__rows">
+        <div v-else class="fam-rows fam-names__rows">
           <InteractiveRow
             v-for="(rule, index) in surnames"
             :key="rule.id"
@@ -474,9 +474,6 @@ const busy = computed(() => saving.value || deleting.value)
   display: grid;
   gap: 6px;
   margin: 10px 0 0;
-  padding: 10px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
 }
 .fam-names__line {
   display: grid;
@@ -510,9 +507,6 @@ const busy = computed(() => saving.value || deleting.value)
 }
 .fam-names__rows {
   margin-top: 6px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  overflow: hidden;
 }
 .fam-names__empty {
   margin: 6px 0 0;
