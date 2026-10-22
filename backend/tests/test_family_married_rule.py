@@ -13,8 +13,9 @@ pytestmark = pytest.mark.asyncio
 
 
 async def _couples(alice) -> dict[str, str]:
-    """Тарас and four partners: an undated Marriage event on an ``unknown`` family, the
-    same with a divorce, an ``unknown`` family without one and ``partners`` with one."""
+    """Тарас and four partners: an undated Marriage event on an ``unknown`` family (their
+    daughter Леся), the same with a divorce, an ``unknown`` family without one (their son
+    Марко, Оксана's, Галина's and Зоя's stepson) and ``partners`` with one."""
 
     ids: dict[str, str] = {}
     for key, given, sex in (
@@ -23,18 +24,25 @@ async def _couples(alice) -> dict[str, str]:
         ("halyna", "Галина", "female"),
         ("iryna", "Ірина", "female"),
         ("zoia", "Зоя", "female"),
+        ("lesia", "Леся", "female"),
+        ("marko", "Марко", "male"),
     ):
         ids[key] = (await alice.person(name(given, "Мельник"), sex=sex))["id"]
-    for key, kind, events in (
-        ("oksana", "unknown", ("marriage",)),
-        ("halyna", "unknown", ("marriage", "divorce")),
-        ("iryna", "unknown", ()),
-        ("zoia", "partners", ("marriage",)),
+    for key, kind, events, children in (
+        ("oksana", "unknown", ("marriage",), ["lesia"]),
+        ("halyna", "unknown", ("marriage", "divorce"), []),
+        ("iryna", "unknown", (), ["marko"]),
+        ("zoia", "partners", ("marriage",), []),
     ):
         family = await alice.ok(
             "POST",
             "/api/families",
-            {"partner1_id": ids["taras"], "partner2_id": ids[key], "kind": kind, "children": []},
+            {
+                "partner1_id": ids["taras"],
+                "partner2_id": ids[key],
+                "kind": kind,
+                "children": [{"person_id": ids[child]} for child in children],
+            },
         )
         ids[f"{key}.family"] = family["id"]
         for event_type in events:
@@ -90,6 +98,21 @@ async def test_the_person_page_reads_the_same_kind_and_the_stored_kind_stays(api
         ids["halyna"]: "married",
         ids["iryna"]: "unknown",
         ids["zoia"]: "partners",
+    }
+
+    # A child's parents and step-parents read it too ("Тарас's wife", not "partner").
+    lesia = await alice.ok("GET", f"/api/people/{ids['lesia']}")
+    assert [family["kind"] for family in lesia["relatives"]["parents"]] == ["married"]
+    marko = await alice.ok("GET", f"/api/people/{ids['marko']}")
+    assert [family["kind"] for family in marko["relatives"]["parents"]] == ["unknown"]
+    steps = {
+        step["person"]["id"]: (step["kind"], step["ended"])
+        for step in marko["relatives"]["step_parents"]
+    }
+    assert steps == {
+        ids["oksana"]: ("married", False),
+        ids["halyna"]: ("married", True),
+        ids["zoia"]: ("partners", False),
     }
 
     # The family itself (the Edit family form) keeps the stored kind.
