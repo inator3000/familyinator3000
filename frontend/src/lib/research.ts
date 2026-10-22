@@ -3,17 +3,19 @@
  * `application/tree/queries.py`): the tree's research mode counts and filters by these, and
  * the person page's suggestions read the birth rule from here too.
  */
-import type { PersonSummary, Tree } from '../api/contracts'
+import type { PersonSummary, Tree, TreePerson } from '../api/contracts'
 
-export type GapKind = 'no-parents' | 'one-parent' | 'no-birth' | 'unsourced' | 'conflict'
+export type GapKind = 'no-parents' | 'one-parent' | 'no-birth' | 'unsourced' | 'conflict' | 'photo'
 
-/** The legend's order and words. */
-export const GAP_KINDS: readonly { kind: GapKind; label: string }[] = [
+/** The legend's order and words; `phrase` reads in a card's list where the label alone would
+ * not. */
+export const GAP_KINDS: readonly { kind: GapKind; label: string; phrase?: string }[] = [
   { kind: 'no-parents', label: 'No parents' },
   { kind: 'one-parent', label: 'One parent missing' },
   { kind: 'no-birth', label: 'No birth date' },
   { kind: 'unsourced', label: 'Unsourced' },
   { kind: 'conflict', label: 'Conflicts' },
+  { kind: 'photo', label: 'Photo', phrase: 'Needs a photo' },
 ]
 
 /** A dated preferred birth: a phrase alone ("in the war") is no date. */
@@ -26,9 +28,10 @@ function isUnsourced(person: Pick<PersonSummary, 'unsourced_events' | 'unsourced
   return person.unsourced_events > 0 || person.unsourced_names > 0
 }
 
-/** One person's gaps. `missing`: how many parents their birth family lacks (0–2). */
+/** One person's gaps. `missing`: how many parents their birth family lacks (0–2). `photo`: the
+ * server's Photo gap of a living person (no photo, only old or only undated ones). */
 export function gapsOf(
-  person: Pick<PersonSummary, 'birth' | 'unsourced_events' | 'unsourced_names' | 'conflict'>,
+  person: Pick<TreePerson, 'birth' | 'unsourced_events' | 'unsourced_names' | 'conflict' | 'photo'>,
   missing: number,
 ): GapKind[] {
   const gaps: GapKind[] = []
@@ -37,6 +40,7 @@ export function gapsOf(
   if (!hasBirthDate(person)) gaps.push('no-birth')
   if (isUnsourced(person)) gaps.push('unsourced')
   if (person.conflict) gaps.push('conflict')
+  if (person.photo) gaps.push('photo')
   return gaps
 }
 
@@ -56,6 +60,7 @@ export function gapCounts(gaps: ReadonlyMap<string, readonly GapKind[]>): Record
     'no-birth': 0,
     unsourced: 0,
     conflict: 0,
+    photo: 0,
   }
   for (const list of gaps.values()) for (const kind of list) counts[kind]++
   return counts
@@ -64,7 +69,7 @@ export function gapCounts(gaps: ReadonlyMap<string, readonly GapKind[]>): Record
 /** "One parent missing, no birth date" for a card's label. */
 export function gapText(gaps: readonly GapKind[]): string {
   const text = GAP_KINDS.filter((entry) => gaps.includes(entry.kind))
-    .map((entry) => entry.label.toLowerCase())
+    .map((entry) => (entry.phrase ?? entry.label).toLowerCase())
     .join(', ')
   return text.charAt(0).toUpperCase() + text.slice(1)
 }

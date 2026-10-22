@@ -34,6 +34,9 @@ const cropMedia = ref<MediaRecord | null>(null)
 const who = computed(() => ({ id: props.person.id, name: props.person.display_name }))
 let uploaded = false
 
+/** The research suggestion's "Add photo" (a viewer only sees the photos). */
+defineExpose({ upload: () => (uploading.value = auth.canWrite) })
+
 function portrait(record: MediaRecord) {
   cropMedia.value = record
   open.value = null
@@ -61,7 +64,7 @@ function uploadClosed(value: boolean) {
 </script>
 
 <template>
-  <PageCard>
+  <PageCard id="person-photos">
     <SectionHeader
       class="fam-head-inline"
       title="Photos & scans"

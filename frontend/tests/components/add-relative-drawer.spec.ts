@@ -371,7 +371,7 @@ describe('Add a relative', () => {
       )
     vi.useFakeTimers()
     await open()
-    button('Partner').click()
+    button('Spouse').click()
     button('Existing person').click()
     await flushPromises()
     await type('Search by name, any script', 'Nat')

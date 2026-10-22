@@ -61,7 +61,7 @@ describe('The tree panel opens the family editor', () => {
   function mountPanel(record: Person | null) {
     wrapper = mount(PersonPanel, {
       attachTo: document.body,
-      props: { person: mykola, detail: record, mobile: false, isFocus: true },
+      props: { person: mykola, detail: record, mobile: false, isFocus: true, editable: true },
     })
   }
 
@@ -118,5 +118,36 @@ describe('The tree panel’s birth and death', () => {
       'b. 14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
       'd. 3 Feb 1998, Poltava, Poltava raion, Poltava oblast',
     ])
+  })
+})
+
+describe('The tree panel outside research mode', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  it('is for looking on a phone too: open and the relatives, no pencil and no quick-add', () => {
+    for (const editable of [false, true]) {
+      wrapper = mount(PersonPanel, {
+        attachTo: document.body,
+        props: {
+          person: mykola,
+          detail: detail([]),
+          mobile: true,
+          expanded: true,
+          isFocus: true,
+          editable,
+        },
+      })
+      const labels = wrapper.findAll('button').map((b) => b.attributes('aria-label') ?? b.text())
+      expect(labels).toContain('Open profile')
+      expect(labels.some((label) => label.startsWith('Edit '))).toBe(editable)
+      expect(labels.filter((label) => label.startsWith('Add '))).toHaveLength(editable ? 4 : 0)
+      expect(labels.includes('Edit family')).toBe(editable)
+      wrapper.unmount()
+      wrapper = null
+    }
   })
 })

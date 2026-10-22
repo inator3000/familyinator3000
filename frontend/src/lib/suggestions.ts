@@ -15,6 +15,8 @@ type SuggestionAction =
   | { kind: 'claims' }
   /** The events on the timeline, to open one by one. */
   | { kind: 'timeline' }
+  /** The person's photos; `upload`: straight to adding one. */
+  | { kind: 'photos'; upload: boolean }
 
 export interface Suggestion {
   key: string
@@ -146,6 +148,26 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       text: both ? 'Parents unknown.' : `Only one birth parent is known.`,
       button: both ? 'Add parent' : missing.father ? 'Add father' : 'Add mother',
       action: { kind: 'parents', sex: both ? null : missing.father ? 'male' : 'female' },
+    })
+  }
+  if (person.photo === 'none' || person.photo === 'old') {
+    const none = person.photo === 'none'
+    items.push({
+      key: 'photo',
+      title: none ? 'Add a photo' : 'Add a recent photo',
+      text: none
+        ? 'No photo of them yet.'
+        : 'The newest dated photo is more than 10 years old (5 for under-18s).',
+      button: 'Add photo',
+      action: { kind: 'photos', upload: true },
+    })
+  } else if (person.photo === 'undated') {
+    items.push({
+      key: 'photo',
+      title: 'Date a photo or add a recent one',
+      text: 'None of their photos has a date, so how recent they are is unknown.',
+      button: 'Show photos',
+      action: { kind: 'photos', upload: false },
     })
   }
   if (!person.surname) {

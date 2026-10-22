@@ -110,7 +110,7 @@ function pick(id: string) {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text-strong);
-  border-radius: 10px;
+  border-radius: var(--inator-page-card-radius);
   cursor: pointer;
 }
 .fam-picker__name {

@@ -88,6 +88,7 @@ const confirming = ref(false)
 const deleteFailure = ref('')
 const homeBusy = ref(false)
 const events = ref<InstanceType<typeof PersonEvents> | null>(null)
+const photos = ref<InstanceType<typeof PersonPhotos> | null>(null)
 const editingFamily = ref(false)
 const editedFamily = ref<string | null>(null)
 let generation = 0
@@ -181,6 +182,10 @@ function follow(suggestion: Suggestion) {
   else if (action.kind === 'edit') editing.value = true
   else if (action.kind === 'timeline')
     document.getElementById('person-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  else if (action.kind === 'photos') {
+    document.getElementById('person-photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (action.upload) photos.value?.upload()
+  }
   else {
     // The competing records sit on the timeline with their "Make preferred".
     const card = document.getElementById('person-events')
@@ -656,7 +661,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             </div>
           </PageCard>
 
-          <PersonPhotos :person="p" @changed="load" />
+          <PersonPhotos ref="photos" :person="p" @changed="load" />
 
           <PageCard>
             <SectionHeader

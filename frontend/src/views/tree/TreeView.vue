@@ -56,11 +56,13 @@ import {
 } from '../../lib/treePath'
 import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile } from '../../lib/viewport'
+import { useAuthStore } from '../../stores/auth'
 import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
 
 const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
+const auth = useAuthStore()
 const settings = useTreeSettingsStore()
 const message = useMessage()
 /** The View window over the tree (desktop) or its sheet (phone). */
@@ -496,11 +498,16 @@ const researchEmphasis = computed<TreeEmphasis | null>(() => {
   }
   return { lit, ghosts }
 })
+/** Research mode is the tree's working mode: the panel's edit and add actions and the canvas's
+ * "add parents" ghosts show in it only, and never to a viewer. Outside it the tree is for
+ * looking. */
+const editable = computed(() => research.value && auth.canWrite)
 /** In research mode everyone drawn with a parent missing gets the "add parents" ghost, not
- * only the focus's own lines. */
+ * only the focus's own lines; outside it (or for a viewer) nobody does. */
 const canvasTree = computed(() => {
   const answer = tree.value
-  if (!answer || !research.value) return answer
+  if (!answer) return answer
+  if (!editable.value) return { ...answer, missing_parents: [] }
   return {
     ...answer,
     missing_parents: answer.missing_parents.map((entry) => ({ ...entry, direct: true })),
@@ -763,14 +770,14 @@ const focusLabel = computed(() =>
             <button
               type="button"
               class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
-              aria-label="Research mode"
+              aria-label="Research & edit"
               :aria-pressed="research"
               @click="toggleResearch"
             >
               <n-icon :component="TelescopeOutline" size="16" />
             </button>
           </template>
-          {{ research ? 'Leave research mode' : 'Research mode: what is missing' }}
+          {{ research ? 'Leave research & edit' : 'Research & edit' }}
         </n-tooltip>
         <n-tooltip :disabled="isMobile">
           <template #trigger>
@@ -837,6 +844,7 @@ const focusLabel = computed(() =>
         :is-focus="selectedPerson.id === tree.focus_id"
         :kinship="kinshipLine"
         :path-shown="homePathShown"
+        :editable="editable"
         @path="toggleHomePath"
         @open="openProfile"
         @centre="refocus(selectedPerson.id)"
@@ -1070,7 +1078,7 @@ const focusLabel = computed(() =>
   font: inherit;
   font-size: 13px;
   color: var(--color-text-strong);
-  border-radius: 10px;
+  border-radius: var(--inator-page-card-radius);
   white-space: nowrap;
 }
 .tree-tool--icon {
@@ -1119,7 +1127,7 @@ const focusLabel = computed(() =>
   line-height: 1.35;
   color: var(--color-text-strong);
   border: 1px solid color-mix(in srgb, var(--color-brand) 55%, transparent);
-  border-radius: 10px;
+  border-radius: var(--inator-page-card-radius);
 }
 .tree-page--panel .tree-path-banner {
   max-width: min(560px, calc(100% - 328px - 48px));
@@ -1194,7 +1202,7 @@ const focusLabel = computed(() =>
   bottom: 12px;
   z-index: 2;
   padding: 7px 12px;
-  border-radius: 10px;
+  border-radius: var(--inator-page-card-radius);
 }
 .tree-legend__buttons {
   display: flex;
@@ -1217,7 +1225,7 @@ const focusLabel = computed(() =>
 }
 .tree-legend__card {
   padding: 8px 10px;
-  border-radius: 10px;
+  border-radius: var(--inator-page-card-radius);
 }
 /* Two columns, the same in every group of the legend. */
 .tree-legend__card :deep(.fam-legend) {

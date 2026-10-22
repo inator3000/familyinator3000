@@ -21,6 +21,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import type { MediaRef, Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
 import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
+import UploadDrawer from '../../src/components/UploadDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
@@ -176,6 +177,7 @@ beforeEach(() => {
 afterEach(() => {
   wrapper?.unmount()
   wrapper = null
+  vi.restoreAllMocks()
 })
 
 describe('the person page’s actions', () => {
@@ -370,6 +372,28 @@ describe('the person page’s actions', () => {
     await open('?suggest=names-source')
     expect(wrapper!.findAllComponents(ModalCard).filter((popup) => popup.props('show'))).toEqual([])
     expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  it('opens the upload for "Add photo", and only the photos for "Date a photo"', async () => {
+    const scrolled: string[] = []
+    vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+      scrolled.push(this.id)
+    })
+    await open('?suggest=photo', (person) => {
+      person.photo = 'old'
+    })
+    const upload = wrapper!.findComponent(UploadDrawer)
+    expect(upload.props('show')).toBe(true)
+    expect(scrolled).toEqual(['person-photos'])
+    wrapper!.unmount()
+    wrapper = null
+
+    scrolled.length = 0
+    await open('?suggest=photo', (person) => {
+      person.photo = 'undated'
+    })
+    expect(wrapper!.findComponent(UploadDrawer).props('show')).toBe(false)
+    expect(scrolled).toEqual(['person-photos'])
   })
 
   // PR #55 r3: a birth father unlinked from a family that keeps an adoptive mother leaves the

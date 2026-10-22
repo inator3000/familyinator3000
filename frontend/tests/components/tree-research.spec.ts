@@ -21,6 +21,7 @@ import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import archive from '../fixtures/research-hrytsenko.json'
 import { personEvent, personName, personRecord } from '../support/proofFixtures'
+import { signInAs } from '../support/signIn'
 
 // Research mode on the tree page (#43): complete cards dim, the others count their gaps, the
 // legend counts each gap and filters by it, everyone drawn with a parent missing gets an
@@ -146,7 +147,7 @@ const dimmed = () =>
 const badge = (id: string) =>
   cardOf(id).querySelector('.fam-node__gaps')?.textContent?.trim() ?? null
 const toggle = () =>
-  document.body.querySelector<HTMLButtonElement>('[role="toolbar"] [aria-label="Research mode"]')!
+  document.body.querySelector<HTMLButtonElement>('[role="toolbar"] [aria-label="Research & edit"]')!
 const chips = () =>
   [...document.body.querySelectorAll<HTMLButtonElement>('.fam-research__chip')].map((chip) =>
     [...chip.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' '),
@@ -205,6 +206,7 @@ describe('research mode on the tree page', () => {
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
+    signInAs('editor')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
   })
 
@@ -268,6 +270,7 @@ describe('research mode on the tree page', () => {
       'No birth date 4',
       'Unsourced 14',
       'Conflicts 1',
+      'Photo 0',
     ])
 
     await click(chip('No birth date'))
@@ -286,12 +289,9 @@ describe('research mode on the tree page', () => {
   it('offers "add parents" on everyone drawn with a parent missing, in research mode only', async () => {
     await open()
     const missing = ARCHIVE.missing_parents
-    // Outside the mode: the focus's own lines only (where the layout has room for a slot).
-    const before = ghostsFor()
-    const offLine = missing.filter((entry) => !entry.direct).map((entry) => nameOf(entry.person_id))
-    expect(offLine.length).toBeGreaterThan(0)
-    expect(before.length).toBeGreaterThan(0)
-    expect(before.filter((name) => offLine.includes(name))).toEqual([])
+    // Outside the mode the tree is for looking: no ghost, no pill.
+    expect(missing.length).toBeGreaterThan(0)
+    expect(ghostsFor()).toEqual([])
 
     await click(toggle())
     expect(ghostsFor()).toEqual(missing.map((entry) => nameOf(entry.person_id)).sort())
@@ -302,7 +302,7 @@ describe('research mode on the tree page', () => {
     expect(pill.classList.contains('fam-node--dim')).toBe(true)
 
     await click(toggle())
-    expect(ghostsFor()).toEqual(before)
+    expect(ghostsFor()).toEqual([])
   })
 
   it('lists the person page suggestions in the panel, and their actions open the sheets', async () => {
@@ -464,5 +464,97 @@ describe('research mode on the tree page', () => {
       relation: 'parent',
       sex: null,
     })
+  })
+
+  /** The panel's edit and add actions, by their names (the research suggestions aside). */
+  const editActions = () =>
+    [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')]
+      .filter((b) => !b.closest('.fam-suggest'))
+      .map((b) => b.getAttribute('aria-label') ?? b.textContent?.trim() ?? '')
+      .filter((label) => /^(Edit |Add \w+ of )|^Edit family/.test(label))
+      .map((label) => label.replace(` ${nameOf(OLENA)}`, '').replace(/ of$/, ''))
+
+  it('edits only in research mode: the panel is for looking outside it', async () => {
+    await open()
+    await select(OLENA)
+    // Outside the mode: no pencil, no "Edit family", no quick-add, no ghosts.
+    expect(editActions()).toEqual([])
+    expect(ghostsFor()).toEqual([])
+    expect(button('Open profile')).toBeDefined()
+    expect(button('Centre here')).toBeDefined()
+    expect(button('Show path')).toBeDefined()
+
+    await click(toggle())
+    expect(editActions()).toEqual([
+      'Edit',
+      'Add parent',
+      'Add spouse',
+      'Add child',
+      'Add sibling',
+      'Edit family',
+    ])
+    expect(ghostsFor().length).toBeGreaterThan(0)
+    // The quick-add says "Spouse", and the sheet it opens says it too; the record keeps partner.
+    expect(
+      [...document.body.querySelectorAll('.fam-panel__add')].map((b) => b.textContent?.trim()),
+    ).toEqual(['Parent', 'Spouse', 'Child', 'Sibling'])
+    await click(
+      document.body.querySelector<HTMLElement>(`[aria-label="Add spouse of ${nameOf(OLENA)}"]`)!,
+    )
+    expect(wrapper!.findComponent(AddPersonDrawer).props('target')).toMatchObject({
+      relation: 'partner',
+    })
+    expect(document.body.textContent).toContain('Add spouse')
+
+    await click(toggle())
+    expect(editActions()).toEqual([])
+    expect(ghostsFor()).toEqual([])
+  })
+
+  it('shows a viewer no edit action in either mode', async () => {
+    signInAs('viewer')
+    await open()
+    await select(OLENA)
+    expect(editActions()).toEqual([])
+    await click(toggle())
+    expect(chip('No parents')).toBeDefined()
+    expect(editActions()).toEqual([])
+    expect(ghostsFor()).toEqual([])
+  })
+
+  it('counts the living who need a photo, and the chip filters them', async () => {
+    // The server's Photo gap: Olena has none, Yakiv only an old one, Petro only undated ones.
+    const photo: Record<string, 'none' | 'old' | 'undated'> = {
+      [OLENA]: 'none',
+      [YAKIV]: 'old',
+      [idOf('Petro')]: 'undated',
+    }
+    served = {
+      ...ARCHIVE,
+      people: ARCHIVE.people.map((p) => ({ ...p, photo: photo[p.id] ?? null })),
+    }
+    await open()
+    await click(toggle())
+    expect(chips()).toContain('Photo 3')
+    // Petro was complete: the photo is his one gap now.
+    expect(badge(idOf('Petro'))).toBe('1')
+    expect(cardOf(idOf('Petro')).getAttribute('aria-label')).toContain(
+      '1 research gap: needs a photo',
+    )
+    expect(badge(OLENA)).toBe('3')
+
+    await click(chip('Photo'))
+    expect(lit()).toEqual(['Olena', 'Petro', 'Yakiv'])
+
+    await select(YAKIV)
+    expect(suggestionTitles()).toContain('Add a recent photo')
+    await select(idOf('Petro'))
+    expect(suggestionTitles()).toEqual(['Date a photo or add a recent one'])
+    await select(OLENA)
+    expect(suggestionTitles()).toContain('Add a photo')
+    // The photos are on the person page: the suggestion opens it there.
+    await click(button('Add photo')!)
+    expect(router.currentRoute.value.path).toBe(`/person/${OLENA}`)
+    expect(router.currentRoute.value.query).toEqual({ suggest: 'photo' })
   })
 })

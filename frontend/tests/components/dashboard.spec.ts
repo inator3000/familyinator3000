@@ -44,6 +44,7 @@ const board = (people: number) => ({
     unsourced_names: 0,
     unsourced_facts: 0,
     unsourced_people: 0,
+    photo: photos,
   },
   home: null,
   coverage: [],
@@ -51,6 +52,8 @@ const board = (people: number) => ({
   recent: people ? [{ person: zoriana, updated_at: '2026-10-20T10:00:00Z' }] : [],
 })
 let people = 1
+/** Living people with a Photo gap. */
+let photos = 0
 
 const member = {
   id: '019f0000-0000-7000-8000-00000000000a',
@@ -66,6 +69,7 @@ const member = {
 let wrapper: ReturnType<typeof mount> | null = null
 beforeEach(() => {
   people = 1
+  photos = 0
   document.body.innerHTML = ''
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => {
@@ -146,5 +150,11 @@ describe('the Dashboard', () => {
     link.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/people?import=1')
+  })
+
+  it('counts the living who need a recent photo in the research to-do', async () => {
+    photos = 2
+    await mountDashboard()
+    expect(text()).toContain('2 living people need a recent photo')
   })
 })

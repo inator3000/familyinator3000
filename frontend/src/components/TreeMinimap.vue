@@ -131,7 +131,8 @@ function onPointerUp(event: PointerEvent) {
   position: absolute;
   z-index: 1;
   padding: 6px;
-  border-radius: 10px;
+  /* The tree's glass panels share the person panel's radius. */
+  border-radius: var(--inator-page-card-radius);
   line-height: 0;
   cursor: default;
 }
@@ -157,7 +158,6 @@ function onPointerUp(event: PointerEvent) {
 /* Phone: orientation only, while a pan or pinch goes on; it fades out about a second after. */
 .fam-minimap--compact {
   padding: 4px;
-  border-radius: 8px;
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.2s ease-out;

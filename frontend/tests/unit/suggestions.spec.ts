@@ -253,4 +253,19 @@ describe('the missing parents, as the server counts them', () => {
       mother: false,
     })
   })
+
+  it('asks the living for a photo by the server’s Photo gap, each with its action', () => {
+    const photo = (gap: Person['photo']) =>
+      suggestionsFor(person({ photo: gap }), known)
+        .filter((item) => item.key === 'photo')
+        .map((item) => [item.title, item.button, item.action])
+    expect(photo(null)).toEqual([])
+    expect(photo('none')).toEqual([['Add a photo', 'Add photo', { kind: 'photos', upload: true }]])
+    expect(photo('old')).toEqual([
+      ['Add a recent photo', 'Add photo', { kind: 'photos', upload: true }],
+    ])
+    expect(photo('undated')).toEqual([
+      ['Date a photo or add a recent one', 'Show photos', { kind: 'photos', upload: false }],
+    ])
+  })
 })

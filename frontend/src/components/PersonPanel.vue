@@ -1,16 +1,19 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, watch } from 'vue'
+import { type Component, computed, onBeforeUnmount, watch } from 'vue'
 import { NIcon, NTooltip } from 'naive-ui'
 import {
   AlertCircle,
+  ArrowDownOutline,
+  ArrowUpOutline,
   ChevronDownOutline,
   ChevronUpOutline,
   CloseOutline,
   CreateOutline,
   GitNetworkOutline,
+  HeartOutline,
   LocateOutline,
   OpenOutline,
-  PersonAddOutline,
+  PeopleOutline,
 } from '@vicons/ionicons5'
 import {
   ActionButton,
@@ -46,14 +49,17 @@ const props = defineProps<{
   kinship?: string
   /** The path from the Home person to this person is drawn ("Show path" reads "Hide path"). */
   pathShown?: boolean
+  /** The tree is in research mode and the member may write: edit, "Edit family" and the
+   * quick-add show. Otherwise the panel is for looking. */
+  editable?: boolean
 }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
 /** The "Edit family…" menu is open (the tree page lets Esc close it before the path). */
 const menuOpen = defineModel<boolean>('menuOpen', { default: false })
-// The menu goes with its person (another one may have a single family, or none) and with the
-// panel, however it was left: it never stays marked open behind them.
+// The menu goes with its person (another one may have a single family, or none), with research
+// mode and with the panel, however it was left: it never stays marked open behind them.
 watch(
-  () => props.person.id,
+  () => [props.person.id, props.editable],
   () => (menuOpen.value = false),
 )
 onBeforeUnmount(() => (menuOpen.value = false))
@@ -70,11 +76,13 @@ const emit = defineEmits<{
   close: []
 }>()
 
-const quickAdd: { relation: RelativeKind; label: string }[] = [
-  { relation: 'parent', label: 'Parent' },
-  { relation: 'partner', label: 'Partner' },
-  { relation: 'child', label: 'Child' },
-  { relation: 'sibling', label: 'Sibling' },
+// "Spouse", not "Partner": next to "Parent" the two read alike at a glance (the record and the
+// API keep `partner`). Each has its own icon: up, a heart, down, side by side.
+const quickAdd: { relation: RelativeKind; label: string; icon: Component }[] = [
+  { relation: 'parent', label: 'Parent', icon: ArrowUpOutline },
+  { relation: 'partner', label: 'Spouse', icon: HeartOutline },
+  { relation: 'child', label: 'Child', icon: ArrowDownOutline },
+  { relation: 'sibling', label: 'Sibling', icon: PeopleOutline },
 ]
 const conflicts = computed(() =>
   props.detail?.id === props.person.id
@@ -146,6 +154,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           Close
         </n-tooltip>
         <SoftButton
+          v-if="editable"
           size="small"
           variant="quiet"
           icon-only
@@ -184,16 +193,16 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
     <!-- Research mode: the person's suggestions. -->
     <div v-if="$slots.research" class="fam-panel__research"><slot name="research" /></div>
 
-    <div class="fam-panel__quick">
+    <div v-if="editable" class="fam-panel__quick">
       <button
         v-for="item in quickAdd"
         :key="item.relation"
         type="button"
         class="fam-panel__add"
-        :aria-label="`Add ${item.relation} of ${person.display_name}`"
+        :aria-label="`Add ${item.label.toLowerCase()} of ${person.display_name}`"
         @click="emit('add', item.relation)"
       >
-        <n-icon :component="PersonAddOutline" size="16" />
+        <n-icon :component="item.icon" size="16" />
         <span>{{ item.label }}</span>
       </button>
     </div>
@@ -205,7 +214,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         size="sm"
         class="fam-panel__section"
       >
-        <template v-if="families.length" #actions>
+        <template v-if="editable && families.length" #actions>
           <SoftButton
             v-if="families.length === 1"
             size="tiny"

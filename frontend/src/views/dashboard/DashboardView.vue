@@ -6,6 +6,7 @@ import {
   AddOutline,
   AlertCircleOutline,
   CalendarOutline,
+  ImageOutline,
   ChevronForwardOutline,
   HeartOutline,
   PeopleOutline,
@@ -129,7 +130,7 @@ function dayText(item: Dashboard['on_this_day'][number]): string {
 }
 
 interface ResearchItem {
-  key: 'parents' | 'conflicts' | 'unsourced' | 'birth'
+  key: 'parents' | 'conflicts' | 'unsourced' | 'birth' | 'photo'
   count: number
   /** The bold part: "3 people", "12 facts". */
   lead: string
@@ -167,6 +168,14 @@ const research = computed(() => {
       count: r.without_birth_date,
       lead: people(r.without_birth_date),
       text: 'without a birth date',
+      to: null,
+    },
+    {
+      // The tree's research mode lists them (its Photo filter).
+      key: 'photo',
+      count: r.photo,
+      lead: count(r.photo, 'living person', 'living people'),
+      text: 'need a recent photo',
       to: null,
     },
   ]
@@ -400,7 +409,7 @@ function saved(person: PersonSummary) {
                     >
                     <n-icon
                       v-else
-                      :component="item.key === 'conflicts' ? AlertCircleOutline : item.key === 'birth' ? CalendarOutline : PeopleOutline"
+                      :component="item.key === 'conflicts' ? AlertCircleOutline : item.key === 'birth' ? CalendarOutline : item.key === 'photo' ? ImageOutline : PeopleOutline"
                       size="18"
                       class="home-dim"
                     />

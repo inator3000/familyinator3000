@@ -20,6 +20,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
+import { signInAs } from '../support/signIn'
 
 // The desktop person panel closes with its × (Misaka 18969, item 3): the panel and the
 // selection ring go, the tree takes the freed width, a card click opens it again, Esc closes it
@@ -106,6 +107,8 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
       media: [],
       places: [],
       sources: [],
+      // Research mode's suggestions read these.
+      missing_parents: { family_id: null, missing: 0, father: false, mother: false },
     })
   }
   return Response.json({ detail: 'not here' }, { status: 404 })
@@ -138,6 +141,7 @@ describe('the desktop person panel’s ×', () => {
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
+    signInAs('editor')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
   })
   afterEach(() => {
@@ -196,6 +200,8 @@ describe('the desktop person panel’s ×', () => {
     await click(cardOf(ANDRII))
     await click(cardOf(PETRO), { shiftKey: true })
     expect(banner()).toBeTruthy()
+    // The panel edits in research mode.
+    await click(document.body.querySelector<HTMLElement>('[aria-label="Research & edit"]')!)
     const trigger = [...document.body.querySelectorAll<HTMLElement>('button')].find(
       (b) => b.textContent?.trim() === 'Edit family…',
     )!

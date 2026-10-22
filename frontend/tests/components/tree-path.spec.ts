@@ -20,6 +20,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
+import { signInAs } from '../support/signIn'
 
 // Relation and distance on the tree page's cards, the person panel's line with "Show path",
 // and the path between two people drawn on the tree (#39, #40).
@@ -203,6 +204,8 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
       media: [],
       places: [],
       sources: [],
+      // Research mode's suggestions read these.
+      missing_parents: { family_id: null, missing: 0, father: false, mother: false },
     })
   }
   return Response.json({ detail: 'not here' }, { status: 404 })
@@ -266,6 +269,7 @@ describe('the path on the tree page', () => {
     mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
+    signInAs('editor')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
   })
 
@@ -451,6 +455,9 @@ describe('the path on the tree page', () => {
     await open()
     await select(HRYHORII)
     await showPath()
+    // The panel edits in research mode.
+    document.body.querySelector<HTMLElement>('[aria-label="Research & edit"]')!.click()
+    await flushPromises()
     const trigger = button('Edit family…')!
     trigger.click()
     await flushPromises()
@@ -468,6 +475,9 @@ describe('the path on the tree page', () => {
     await open()
     await select(HRYHORII)
     await showPath()
+    // The panel edits in research mode.
+    document.body.querySelector<HTMLElement>('[aria-label="Research & edit"]')!.click()
+    await flushPromises()
     button('Edit family…')!.click()
     await flushPromises()
     expect(document.body.querySelector('.n-dropdown-menu')).toBeTruthy()

@@ -85,7 +85,8 @@ const touched = ref(false)
 const anchor = computed(() => props.target.anchor)
 const relationOptions: { label: string; value: RelativeKind }[] = [
   { label: 'Parent', value: 'parent' },
-  { label: 'Partner', value: 'partner' },
+  // The panel's quick-add says "Spouse" too ("Partner" reads like "Parent"); the record keeps `partner`.
+  { label: 'Spouse', value: 'partner' },
   { label: 'Child', value: 'child' },
   { label: 'Sibling', value: 'sibling' },
 ]
@@ -100,7 +101,7 @@ const childRelationOptions: { label: string; value: ChildRelation }[] = [
 ]
 const title = computed(() => {
   if (!anchor.value) return 'New person'
-  return `Add ${relation.value}`
+  return `Add ${relationOptions.find((option) => option.value === relation.value)!.label.toLowerCase()}`
 })
 const subtitle = computed(() => (anchor.value ? `Relative of ${anchor.value.name}` : ''))
 const showsChildRelation = computed(() => !!anchor.value && relation.value !== 'partner')
