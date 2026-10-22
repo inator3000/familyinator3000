@@ -137,6 +137,18 @@ describe('the Dashboard', () => {
     expect(document.body.querySelector('[role="search"], input')).toBeNull()
   })
 
+  // Misaka 18973: a profile opens in a new tab from any list (Cmd/Ctrl+click, a middle click).
+  it('makes a recently edited person a link to their profile', async () => {
+    const router = await mountDashboard()
+    const links = [
+      ...document.body.querySelectorAll<HTMLAnchorElement>('a.inator-interactive-row__main'),
+    ].filter((link) => link.textContent?.includes(zoriana.display_name))
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`/person/${zoriana.id}`])
+    links[0]!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.fullPath).toBe(`/person/${zoriana.id}`)
+  })
+
   it('an empty archive offers Add person and points to the import on People', async () => {
     people = 0
     const router = await mountDashboard()

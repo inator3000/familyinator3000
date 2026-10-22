@@ -39,6 +39,7 @@ const PETRO = id('Petro', 1)
 const HRYHORII = id('Hryhorii', -2)
 const IRYNA = id('Iryna', 2)
 const ANDRII = id('Andrii', 2)
+const FATHER = id('Petro', -1)
 const record = (personId: string) => mykola.people.find((p) => p.id === personId)!
 
 const SETTINGS = {
@@ -79,12 +80,25 @@ function tree(focus: string | null): Tree {
   } as unknown as Tree
 }
 
-/** The person's record, as the API and the edit drawer give it. */
+/** The person's record, as the API and the edit drawer give it. Mykola has his father. */
 const full = (personId: string) => ({
   ...record(personId),
   events: [],
   conflicts: [],
-  relatives: { step_parents: [], parents: [], families: [], siblings: [] },
+  relatives: {
+    step_parents: [],
+    parents:
+      personId === MYKOLA
+        ? [
+            {
+              family_id: 'f-parents',
+              parents: [{ person: { ...record(FATHER), portrait_url: null }, relation: 'birth' }],
+            },
+          ]
+        : [],
+    families: [],
+    siblings: [],
+  },
   media: [],
   places: [],
   sources: [],
@@ -352,6 +366,24 @@ describe('the tree page’s search, camera and new tabs', () => {
       await click(cardOf(OLHA)!)
       expect(opened).not.toHaveBeenCalled()
       expect(panelFor()).toBe(`Selected: ${record(OLHA).display_name}`)
+    })
+
+    it('makes the panel’s relatives links that select on a plain click', async () => {
+      await open()
+      const link = document.body.querySelector<HTMLAnchorElement>(
+        `aside.fam-panel .inator-interactive-row a[href="/person/${FATHER}"]`,
+      )!
+      expect(link).toBeTruthy()
+      // A Ctrl+click is the browser's (a new tab): the page and the selection stay.
+      const modified = new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true })
+      link.dispatchEvent(modified)
+      await flushPromises()
+      expect(modified.defaultPrevented).toBe(false)
+      expect(panelFor()).toBe(`Selected: ${record(MYKOLA).display_name}`)
+      // A plain click selects him on the tree and stays on it.
+      await click(link)
+      expect(router.currentRoute.value.fullPath).toBe(`/tree?focus=${MYKOLA}`)
+      expect(panelFor()).toBe(`Selected: ${record(FATHER).display_name}`)
     })
 
     it('makes the panel’s Open profile a link to the profile', async () => {

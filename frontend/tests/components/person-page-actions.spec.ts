@@ -207,9 +207,25 @@ describe('the person page’s actions', () => {
       target = to.fullPath
       return false
     })
-    row('Lev Kovalenko').querySelector('button')!.click()
+    row('Lev Kovalenko').querySelector('a')!.click()
     await flushPromises()
     expect(target).toBe('/person/lev')
+  })
+
+  // Misaka 18973: a profile opens in a new tab. Each relative's row is a real link, so
+  // Cmd/Ctrl+click, a middle click and a long press work as on any link.
+  it('makes every relative’s row a link to their profile, its pencil outside it', async () => {
+    await open()
+    const rows = [
+      ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
+    ]
+    expect(rows.length).toBeGreaterThan(0)
+    for (const row of rows) {
+      const links = row.querySelectorAll('a.inator-interactive-row__main')
+      expect(links.length, row.textContent ?? '').toBe(1)
+      expect(links[0]!.getAttribute('href')).toMatch(/^\/person\/[\w-]+$/)
+      expect(links[0]!.querySelector('button, a')).toBeNull()
+    }
   })
 
   it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {

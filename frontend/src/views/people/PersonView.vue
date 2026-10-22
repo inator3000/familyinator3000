@@ -457,7 +457,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 <InteractiveRow
                   v-for="parent in family.parents"
                   :key="`${family.family_id}-${parent.person.id}`"
-                  @activate="openPerson(parent.person.id)"
+                  :to="`/person/${parent.person.id}`"
                 >
                   <template #leading
                     ><Portrait
@@ -513,7 +513,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <InteractiveRow
                 v-for="step in p.relatives.step_parents"
                 :key="`step-${step.family_id}-${step.person.id}`"
-                @activate="openPerson(step.person.id)"
+                :to="`/person/${step.person.id}`"
               >
                 <template #leading
                   ><Portrait
@@ -537,7 +537,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                      view. The kit's #actions slot shows a row's actions on a desktop only on hover,
                      which a tablet never has. The line draws the row's divider across both. -->
                 <div v-if="family.partner" class="person-rel__line">
-                  <InteractiveRow last @activate="openPerson(family.partner.id)">
+                  <InteractiveRow last :to="`/person/${family.partner.id}`">
                     <template #leading
                       ><Portrait
                         :id="family.partner.id"
@@ -585,7 +585,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   v-for="child in family.children"
                   :key="`${family.family_id}-${child.person.id}`"
                   :indent="family.partner ? 1 : 0"
-                  @activate="openPerson(child.person.id)"
+                  :to="`/person/${child.person.id}`"
                 >
                   <template #leading
                     ><Portrait
@@ -609,7 +609,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     v-for="child in family.stepchildren"
                     :key="`${family.family_id}-step-${child.person.id}`"
                     :indent="1"
-                    @activate="openPerson(child.person.id)"
+                    :to="`/person/${child.person.id}`"
                   >
                     <template #leading
                       ><Portrait
@@ -633,7 +633,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <InteractiveRow
                 v-for="sibling in p.relatives.siblings"
                 :key="`s-${sibling.family_id}-${sibling.person.id}`"
-                @activate="openPerson(sibling.person.id)"
+                :to="`/person/${sibling.person.id}`"
               >
                 <template #leading
                   ><Portrait

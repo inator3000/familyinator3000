@@ -352,7 +352,7 @@ function saved(person: PersonSummary) {
                 v-for="(item, index) in board.on_this_day"
                 :key="item.event_id"
                 :last="index === board.on_this_day.length - 1"
-                @activate="router.push(`/person/${item.people[0]!.id}`)"
+                :to="`/person/${item.people[0]!.id}`"
               >
                 <template #leading>
                   <span class="home-day-icon">
@@ -380,7 +380,7 @@ function saved(person: PersonSummary) {
                 <InteractiveRow
                   v-if="item.to && item.count"
                   :last="index === research.length - 1"
-                  @activate="router.push(item.to)"
+                  :to="item.to"
                 >
                   <template #leading>
                     <span v-if="item.key === 'unsourced'" class="home-mark"
@@ -426,7 +426,7 @@ function saved(person: PersonSummary) {
                 v-for="(item, index) in board.recent"
                 :key="item.person.id"
                 :last="index === board.recent.length - 1"
-                @activate="router.push(`/person/${item.person.id}`)"
+                :to="`/person/${item.person.id}`"
               >
                 <template #leading
                   ><Portrait

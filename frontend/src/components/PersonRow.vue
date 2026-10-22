@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
@@ -22,7 +21,6 @@ const props = withDefaults(
   }>(),
   { last: false, meta: '', chips: true },
 )
-const router = useRouter()
 
 // Quiet after the name: "née Bondar" when the shown surname is not the birth one
 // (on phones too), then the birth name in another script (from tablets up).
@@ -45,7 +43,7 @@ const label = computed(() =>
 </script>
 
 <template>
-  <InteractiveRow :last="last" :aria-label="label" @activate="router.push(`/person/${person.id}`)">
+  <InteractiveRow :last="last" :aria-label="label" :to="`/person/${person.id}`">
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>

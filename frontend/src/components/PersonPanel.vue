@@ -94,6 +94,12 @@ const relatives = computed(() =>
   props.detail?.id === props.person.id ? relativeLines(props.detail) : [],
 )
 const loading = computed(() => props.detail?.id !== props.person.id)
+/** A relative's row is a link to their profile (a new tab on Cmd/Ctrl+click, a middle click or
+ * a long press); a plain click or tap selects them on the tree instead. */
+function select(event: MouseEvent, personId: string) {
+  event.preventDefault()
+  emit('select', personId)
+}
 const families = computed(() =>
   props.detail?.id === props.person.id ? familyChoices(props.detail) : [],
 )
@@ -244,7 +250,8 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           v-for="(line, index) in relatives"
           :key="`${line.person.id}-${line.role}`"
           :last="index === relatives.length - 1"
-          @activate="emit('select', line.person.id)"
+          :to="`/person/${line.person.id}`"
+          @activate="select($event, line.person.id)"
         >
           <template #leading
             ><Portrait :id="line.person.id" :url="line.person.portrait_url" :size="28" /></template
