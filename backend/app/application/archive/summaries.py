@@ -73,6 +73,10 @@ class Snapshot:
         birth = people_rules.preferred(self.facts.get(person_id, []), "birth")
         return birth.date if birth else None
 
+    def death_date(self, person_id: UUID):
+        death = people_rules.preferred(self.facts.get(person_id, []), "death")
+        return death.date if death else None
+
     def relative_births(self, person_id: UUID) -> RelativeBirths:
         """One walk down the loaded graph per person (cached)."""
 
@@ -206,6 +210,7 @@ class Snapshot:
         return people_rules.photo_gap(
             living=self.summary(person_id)["living"],
             birth=self.birth_date(person_id),
+            death=self.death_date(person_id),
             photos=photos.get(person_id, []),
             today=self.today,
         )

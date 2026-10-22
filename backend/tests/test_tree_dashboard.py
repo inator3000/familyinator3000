@@ -178,8 +178,9 @@ async def test_dashboard_from_the_fixture(api_database):
         "unsourced_names": 29,
         "unsourced_people": 22,
         "without_sources": 22,
-        # No photos at all: each of the 8 living asks for one.
-        "photo": 8,
+        # No photos at all: everyone asks for one, the dead too (all of them lived after
+        # photography came: the earliest, Hryhorii, died bef. 1920).
+        "photo": 22,
     }
     recent = [item["person"]["id"] for item in board["recent"]]
     assert len(recent) == 5

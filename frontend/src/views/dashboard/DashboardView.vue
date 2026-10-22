@@ -174,8 +174,8 @@ const research = computed(() => {
       // The tree's research mode lists them (its Photo filter).
       key: 'photo',
       count: r.photo,
-      lead: count(r.photo, 'living person', 'living people'),
-      text: 'without a recent photo',
+      lead: people(r.photo),
+      text: 'without a photo or a recent one',
       to: null,
     },
   ]

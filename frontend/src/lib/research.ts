@@ -29,7 +29,8 @@ function isUnsourced(person: Pick<PersonSummary, 'unsourced_events' | 'unsourced
 }
 
 /** One person's gaps. `missing`: how many parents their birth family lacks (0–2). `photo`: the
- * server's Photo gap of a living person (no photo, only old or only undated ones). */
+ * server's Photo gap (no photo, unless they lived before photography; for the living also only
+ * old or only undated ones). */
 export function gapsOf(
   person: Pick<TreePerson, 'birth' | 'unsourced_events' | 'unsourced_names' | 'conflict' | 'photo'>,
   missing: number,

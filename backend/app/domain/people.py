@@ -426,31 +426,50 @@ PHOTO_YEARS = 10
 PHOTO_YEARS_MINOR = 5
 ADULT_AGE = 18
 
+# Photography spread from 1839; a person who died before PHOTO_ERA, or was born a lifetime
+# (PHOTO_LIFETIME years) before it with no death date, can have no photo to look for.
+PHOTO_ERA = 1850
+PHOTO_LIFETIME = 100
+
 PHOTO_RULE = (
-    "Research's Photo gap, for the living only (null for the dead and for a living person"
-    " with a recent photo): 'none' when no photo or scan is linked to them (documents do not"
-    f" count), 'old' when the newest dated one ended more than {PHOTO_YEARS} years ago"
-    f" ({PHOTO_YEARS_MINOR} under {ADULT_AGE}), 'undated' when none of them is dated. A photo"
-    " counts by the last day its date states ('abt. 2010' by 2010, 'bet. 2008 and 2012' by"
-    " 2012; an open end such as 'aft. 2010' reaches today); a person is under"
+    "Research's Photo gap (null: nothing to ask for): 'none' when no photo or scan is linked"
+    " to them (documents do not count), living or not, unless they lived before photography:"
+    f" their death is dated and its stated end lies before {PHOTO_ERA}, or without a death date"
+    f" their birth's stated end lies before {PHOTO_ERA - PHOTO_LIFETIME}. For the living only:"
+    f" 'old' when the newest dated one ended more than {PHOTO_YEARS} years ago"
+    f" ({PHOTO_YEARS_MINOR} under {ADULT_AGE}), 'undated' when none of them is dated (a dead"
+    " person with any photo is null). A date counts by the last day it states ('abt. 2010' by"
+    " 2010, 'bet. 2008 and 2012' by 2012; an open end such as 'aft. 2010' reaches today, and a"
+    f" birth or death with an open end is never before {PHOTO_ERA}); a person is under"
     f" {ADULT_AGE} when the last day their preferred birth states is less than {ADULT_AGE}"
     f" years ago, and without a birth date the {PHOTO_YEARS}-year limit holds"
 )
+
+
+def _before_photography(birth: GenealogicalDate | None, death: GenealogicalDate | None) -> bool:
+    """Died before PHOTO_ERA by a dated death, or without one born a lifetime before it."""
+
+    if death is not None and death.start is not None:
+        end = dates.stated_end(death)
+        return end is not None and end.year < PHOTO_ERA
+    end = dates.stated_end(birth) if birth is not None else None
+    return end is not None and end.year < PHOTO_ERA - PHOTO_LIFETIME
 
 
 def photo_gap(
     *,
     living: bool,
     birth: GenealogicalDate | None,
+    death: GenealogicalDate | None,
     photos: Sequence[GenealogicalDate | None],
     today: date,
 ) -> str | None:
     """'none', 'old' or 'undated' (PHOTO_RULE); None: nothing to ask for."""
 
+    if not photos:
+        return None if _before_photography(birth, death) else "none"
     if not living:
         return None
-    if not photos:
-        return "none"
     ends = [
         dates.stated_end(photo) or today
         for photo in photos
