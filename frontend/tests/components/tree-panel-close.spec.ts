@@ -231,7 +231,7 @@ describe('the desktop person panel’s ×', () => {
     document.body.querySelector<HTMLElement>('button.fam-picker')!.click()
     await flushPromises()
     const search = document.body.querySelector<HTMLElement>(
-      'input[aria-label="Search people to focus on"], [aria-label="Search people to focus on"] input',
+      'input[aria-label="Find on tree"], [aria-label="Find on tree"] input',
     )!
     escape(search)
     await flushPromises()

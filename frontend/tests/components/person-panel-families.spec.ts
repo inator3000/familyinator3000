@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { ActionMenu } from '@inator/ui-kit'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 // The family editor inside says what it did in a message (the app's provider).
 vi.mock('naive-ui', async (original) => ({
@@ -11,6 +12,13 @@ vi.mock('naive-ui', async (original) => ({
 import type { Person, TreePerson } from '../../src/api/contracts'
 import PersonPanel from '../../src/components/PersonPanel.vue'
 import tree from '../fixtures/kovalenko-mykola-3-2.json'
+
+// "Open profile" is a link: the panel needs a router.
+const router = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:rest(.*)*', component: { render: () => null } }],
+  })
 
 const mykola = tree.people[0] as unknown as TreePerson
 const relative = (given: string) => ({
@@ -62,6 +70,7 @@ describe('The tree panel opens the family editor', () => {
     wrapper = mount(PersonPanel, {
       attachTo: document.body,
       props: { person: mykola, detail: record, mobile: false, isFocus: true, editable: true },
+      global: { plugins: [router()] },
     })
   }
 
@@ -113,7 +122,10 @@ describe('The tree panel’s birth and death', () => {
       birth: { ...mykola.birth, place: at('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia') },
       death: { ...mykola.death, place: at('Poltava, Poltava raion, Poltava oblast') },
     } as TreePerson
-    wrapper = mount(PersonPanel, { props: { person, detail: null, mobile: true, isFocus: true } })
+    wrapper = mount(PersonPanel, {
+      props: { person, detail: null, mobile: true, isFocus: true },
+      global: { plugins: [router()] },
+    })
     expect(wrapper.findAll('.fam-panel__vital').map((line) => line.text())).toEqual([
       'b. 14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
       'd. 3 Feb 1998, Poltava, Poltava raion, Poltava oblast',

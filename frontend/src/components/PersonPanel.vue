@@ -64,7 +64,6 @@ watch(
 )
 onBeforeUnmount(() => (menuOpen.value = false))
 const emit = defineEmits<{
-  open: []
   centre: []
   edit: []
   add: [relation: RelativeKind]
@@ -170,7 +169,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           variant="quiet"
           icon-only
           aria-label="Open profile"
-          @click="emit('open')"
+          :to="`/person/${person.id}`"
         >
           <template #icon><n-icon :component="OpenOutline" /></template>
         </SoftButton>
@@ -262,7 +261,8 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         </InteractiveRow>
       </div>
       <div class="fam-panel__foot">
-        <ActionButton size="small" @click="emit('open')">Open profile</ActionButton>
+        <!-- Links: Cmd/Ctrl+click, a middle click or a long press open the profile in a new tab. -->
+        <ActionButton size="small" :to="`/person/${person.id}`">Open profile</ActionButton>
         <SoftButton size="small" @click="emit('centre')">
           <template #icon><n-icon :component="LocateOutline" /></template>
           {{ isFocus ? 'Centre' : 'Centre here' }}

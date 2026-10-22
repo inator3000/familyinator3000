@@ -140,6 +140,8 @@ async function load() {
     })
     if (mine !== generation) return
     const moved = answer.focus_id !== tree.value?.focus_id
+    // A save far from the focus leaves the view where the member works.
+    canvas.value?.keepInPlace(selected.value)
     tree.value = answer
     treeLanguage.value = language
     const ids = new Set(answer.people.map((p) => p.id))
@@ -223,6 +225,25 @@ function refocus(id: string) {
   go({ focus: id })
 }
 
+/** The search's pick, when the window draws that person: they are selected and their card is
+ * found where it is (a pan only when it is off-screen, and a pulse). The focus and the address
+ * stay. A person the window does not draw is a refocus. */
+async function find(id: string) {
+  selected.value = id
+  // The panel (desktop) or the sheet (phone) opens first: the card is brought clear of it.
+  await nextTick()
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  await nextTick()
+  if (selected.value !== id) return
+  canvas.value?.reveal(id)
+  canvas.value?.pulse(id)
+}
+
+/** Cmd/Ctrl+click or a middle click on a card: the profile in a new tab. */
+function openTab(id: string) {
+  window.open(router.resolve(`/person/${id}`).href, '_blank', 'noopener')
+}
+
 /** "+N" at the edge of a limited window raises that limit by one generation and saves it;
  * anywhere else (and past the most generations, or where the window was cut to fit) it
  * refocuses on that person. */
@@ -280,10 +301,6 @@ function selectRelative(id: string) {
   if (!people.value.has(id)) return refocus(id)
   selected.value = id
   canvas.value?.centreOn(id)
-}
-
-function openProfile() {
-  if (selected.value) void router.push(`/person/${selected.value}`)
 }
 
 // -- the path between two people ------------------------------------------------
@@ -724,10 +741,17 @@ const focusLabel = computed(() =>
         @expand="onExpand"
         @path-to="pathTo"
         @blank="path && clearPath()"
+        @open-tab="openTab"
       />
 
       <div ref="toolbar" class="tree-toolbar" role="toolbar" aria-label="Tree view">
-        <FocusPicker :focus="focusLabel" :compact="isMobile" @pick="refocus" />
+        <FocusPicker
+          :focus="focusLabel"
+          :compact="isMobile"
+          :drawn="(id) => people.has(id)"
+          @find="find"
+          @pick="refocus"
+        />
         <button
           v-if="!isMobile"
           type="button"
@@ -846,7 +870,6 @@ const focusLabel = computed(() =>
         :path-shown="homePathShown"
         :editable="editable"
         @path="toggleHomePath"
-        @open="openProfile"
         @centre="refocus(selectedPerson.id)"
         @add="addRelative"
         @edit="editing = true"

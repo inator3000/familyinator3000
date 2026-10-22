@@ -104,6 +104,8 @@ const emit = defineEmits<{
   pathTo: [personId: string]
   /** A click on the empty canvas, not after a drag. */
   blank: []
+  /** Cmd+click (Mac) / Ctrl+click or a middle click on a card: their profile in a new tab. */
+  openTab: [personId: string]
 }>()
 
 const look = computed(() => (props.mode === 'canvas' ? props.cards : null))
@@ -334,22 +336,41 @@ function initialView() {
   else centreOn(props.tree.focus_id, false, props.compact ? 1 : 0.85)
 }
 
-// A new window keeps the focus where it was on screen (zoom and pan stay sensible).
+/** The card selected while the next window loads (a save): it stays put on screen. */
+let anchorHint: string | null = null
+function keepInPlace(personId: string | null) {
+  anchorHint = personId
+}
+
+// A new window keeps a card where it was on screen (zoom and pan stay sensible). A new focus
+// keeps the focus there, and comes into view if it would be off-screen. The same focus reloaded
+// (a save, a setting) keeps the card being worked on: the selected one, else the focus, and
+// the view never jumps to the focus because it is off-screen.
 let previous: TreeLayout | null = null
+let previousFocus: string | null = null
 watch(
   layout,
   (next) => {
     if (props.mode !== 'canvas' || !size.value.w) return
     const focus = props.tree.focus_id
-    const before = focus ? previous?.personNode.get(focus) : undefined
-    const after = focus ? next.personNode.get(focus) : undefined
+    const refocused = focus !== previousFocus
+    const prior = previous
+    const hint = anchorHint
+    anchorHint = null
     previous = next
+    previousFocus = focus
+    const anchor = (refocused ? [focus] : [hint, props.selected, focus]).find(
+      (id) => !!id && !!prior?.personNode.has(id) && next.personNode.has(id),
+    )
+    const before = anchor ? prior?.personNode.get(anchor) : undefined
+    const after = anchor ? next.personNode.get(anchor) : undefined
     if (!before || !after) {
       initialView()
       return
     }
     const { x, y, k } = view.value
     setView({ k, x: x + (before.x - after.x) * k, y: y + (before.y - after.y) * k })
+    if (!refocused) return
     const a = area()
     const sx = view.value.x + (after.x + after.w / 2) * k
     const sy = view.value.y + (after.y + after.h / 2) * k
@@ -367,12 +388,14 @@ onMounted(() => {
     size.value = { w: entry.contentRect.width, h: entry.contentRect.height }
     if (first && props.mode === 'canvas') {
       previous = layout.value
+      previousFocus = props.tree.focus_id
       initialView()
     }
   })
   observer.observe(host.value)
   if (props.mode === 'canvas' && size.value.w) {
     previous = layout.value
+    previousFocus = props.tree.focus_id
     initialView()
   }
 })
@@ -462,12 +485,25 @@ function onClickCapture(event: MouseEvent) {
 /** A card's click: a shift+click asks for the path to this person instead (from the selected
  * one, or, with nothing selected, from where the page says). */
 function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
+  // On a Mac, Ctrl+click is the context menu: it is left alone.
+  const newTab = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? event.metaKey : event.ctrlKey
+  if (props.mode === 'canvas' && event instanceof MouseEvent && newTab) {
+    event.preventDefault()
+    emit('openTab', personId)
+    return
+  }
   if (props.mode === 'canvas' && event.shiftKey && props.selected !== personId) {
     event.preventDefault()
     emit('pathTo', personId)
     return
   }
   if (event instanceof MouseEvent) emit('select', personId)
+}
+/** A middle click on a card opens their profile in a new tab, as on a link. */
+function onCardAux(event: MouseEvent, personId: string) {
+  if (props.mode !== 'canvas' || event.button !== 1) return
+  event.preventDefault()
+  emit('openTab', personId)
 }
 /** A click that lands on the canvas itself, not on a card or a control. */
 function onBlank(event: MouseEvent) {
@@ -765,7 +801,21 @@ function focusCard(personId: string) {
   ;[...cards].find((card) => card.dataset.person === personId)?.focus({ preventScroll: true })
 }
 
-defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard })
+/** The search's find: the card pulses for a moment, so the eye finds it. */
+const pulsing = ref<string | null>(null)
+let pulseTimer: ReturnType<typeof setTimeout> | undefined
+function pulse(personId: string) {
+  clearTimeout(pulseTimer)
+  pulsing.value = null
+  // A frame without the class restarts the animation on the same card.
+  requestAnimationFrame(() => {
+    pulsing.value = personId
+    pulseTimer = setTimeout(() => (pulsing.value = null), 1600)
+  })
+}
+onBeforeUnmount(() => clearTimeout(pulseTimer))
+
+defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, keepInPlace, pulse })
 </script>
 
 <template>
@@ -847,6 +897,7 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard })
           :class="{
             'fam-node--focus': node.personId === tree.focus_id,
             'fam-node--selected': node.personId === selected,
+            'fam-node--pulse': node.personId === pulsing,
             'fam-node--living': person(node.personId)?.living,
             'fam-node--top': onTop,
             'fam-node--dim': dim(node.personId),
@@ -856,6 +907,8 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard })
           :aria-pressed="node.personId === selected"
           :data-person="node.personId"
           @click="onCard($event, node.personId!)"
+          @mousedown.middle.prevent
+          @auxclick="onCardAux($event, node.personId!)"
           @keydown.enter.shift="onCard($event, node.personId!)"
           @dblclick="emit('refocus', node.personId!)"
         >
@@ -1157,6 +1210,28 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard })
   box-shadow:
     0 0 0 3px color-mix(in srgb, var(--color-brand) 32%, transparent),
     0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.fam-node--pulse {
+  animation: fam-node-pulse 0.75s ease-out 2;
+}
+@keyframes fam-node-pulse {
+  from {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--color-brand) 32%, transparent),
+      0 0 0 3px color-mix(in srgb, var(--color-brand) 70%, transparent),
+      0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+  to {
+    box-shadow:
+      0 0 0 3px color-mix(in srgb, var(--color-brand) 32%, transparent),
+      0 0 0 16px color-mix(in srgb, var(--color-brand) 0%, transparent),
+      0 6px 18px rgba(0, 0, 0, 0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fam-node--pulse {
+    animation: none;
+  }
 }
 .fam-node__text {
   display: flex;

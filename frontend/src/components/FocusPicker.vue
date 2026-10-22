@@ -11,8 +11,21 @@ const props = defineProps<{
   /** The person in the middle of the tree. */
   focus: { id: string; name: string; short: string; portrait_url?: string | null } | null
   compact?: boolean
+  /** Whether the tree draws this person now: then a pick finds them on it. */
+  drawn?: (personId: string) => boolean
 }>()
-const emit = defineEmits<{ pick: [personId: string] }>()
+const emit = defineEmits<{
+  /** A person the tree draws: select and show them where they are. */
+  find: [personId: string]
+  /** A person the tree does not draw: the tree refocuses on them. */
+  pick: [personId: string]
+}>()
+const onView = (id: string) => props.drawn?.(id) ?? false
+/** "1950–2019", and "not on this view" for someone a pick refocuses on. */
+const subline = (item: PersonSummary) =>
+  [item.lifespan, !props.drawn || onView(item.id) ? '' : 'not on this view']
+    .filter(Boolean)
+    .join(' · ')
 
 const open = ref(false)
 const query = ref('')
@@ -52,7 +65,8 @@ watch(open, async (value) => {
 
 function pick(id: string) {
   open.value = false
-  if (id !== props.focus?.id) emit('pick', id)
+  if (onView(id)) emit('find', id)
+  else if (id !== props.focus?.id) emit('pick', id)
 }
 </script>
 
@@ -62,7 +76,7 @@ function pick(id: string) {
       <button
         type="button"
         class="fam-picker inator-glass"
-        :aria-label="focus ? `Focus: ${focus.name}. Change who is in the middle` : 'Choose who is in the middle'"
+        :aria-label="focus ? `Focus: ${focus.name}. Find on tree` : 'Find on tree'"
       >
         <Portrait v-if="focus" :id="focus.id" :url="focus.portrait_url" :size="20" />
         <span class="fam-picker__name">{{
@@ -76,7 +90,7 @@ function pick(id: string) {
         v-model="query"
         class="fam-picker__search"
         placeholder="Search any script"
-        aria-label="Search people to focus on"
+        aria-label="Find on tree"
       />
       <Eyebrow class="fam-picker__heading">{{ heading }}</Eyebrow>
       <div class="fam-picker__list">
@@ -90,7 +104,7 @@ function pick(id: string) {
             ><Portrait :id="item.id" :url="item.portrait_url" :size="26" /></template
           >
           <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-          <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
+          <span class="fam-row-sub fam-ellipsis">{{ subline(item) }}</span>
         </InteractiveRow>
       </div>
     </div>

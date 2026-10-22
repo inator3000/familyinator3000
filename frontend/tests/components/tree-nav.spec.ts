@@ -1,0 +1,365 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter, type Router } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}))
+
+import type { Tree } from '../../src/api/contracts'
+import { setTokensFromResponse } from '../../src/api/client'
+import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
+import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
+import TreeCanvas from '../../src/components/TreeCanvas.vue'
+import TreeView from '../../src/views/tree/TreeView.vue'
+import mykola from '../fixtures/kovalenko-mykola-3-2.json'
+
+// Misaka 18973 → 18982, on the tree page:
+// - the search (top left) finds a drawn person where they are: selected, the card pulses, a pan
+//   only when it is off-screen; the focus and the address stay. Someone the window does not draw
+//   says "not on this view", and picking them refocuses, as before;
+// - after an add or an edit the view stays where the member works, instead of jumping back to the
+//   focus ("You");
+// - Cmd+click (Mac) / Ctrl+click and a middle click on a card open the profile in a new tab.
+
+const id = (given: string, generation: number) =>
+  mykola.people.find((p) => p.given === given && p.generation === generation)!.id
+const MYKOLA = id('Mykola', 0)
+const OLHA = id('Olha', 1)
+const PETRO = id('Petro', 1)
+const HRYHORII = id('Hryhorii', -2)
+const IRYNA = id('Iryna', 2)
+const ANDRII = id('Andrii', 2)
+const record = (personId: string) => mykola.people.find((p) => p.id === personId)!
+
+const SETTINGS = {
+  mode: 'blood',
+  newer_on_top: false,
+  family_sides: false,
+  ancestors: null,
+  descendants: null,
+  card_fields: ['patronymic'],
+  avatar_size: 'small',
+  card_style: 'side',
+  minimap: false,
+  generation_labels: false,
+}
+
+/** Iryna is drawn only once she is "added", or when she is the focus. */
+let irynaDrawn = false
+/** What the picker lists. */
+let listed: string[] = []
+
+function tree(focus: string | null): Tree {
+  const withIryna = irynaDrawn || focus === IRYNA
+  return {
+    ...mykola,
+    focus_id: focus ?? mykola.focus_id,
+    mode: 'blood',
+    up: null,
+    down: null,
+    total: mykola.people.length,
+    home_id: ANDRII,
+    people: mykola.people
+      .filter((person) => withIryna || person.id !== IRYNA)
+      .map((person) => ({ ...person, city: null, kinship: null })),
+    families: mykola.families.map((family) => ({
+      ...family,
+      children: family.children.filter((child) => withIryna || child.person_id !== IRYNA),
+    })),
+  } as unknown as Tree
+}
+
+/** The person's record, as the API and the edit drawer give it. */
+const full = (personId: string) => ({
+  ...record(personId),
+  events: [],
+  conflicts: [],
+  relatives: { step_parents: [], parents: [], families: [], siblings: [] },
+  media: [],
+  places: [],
+  sources: [],
+})
+
+function calls(path: string) {
+  return mocks.fetcher.mock.calls
+    .map(
+      ([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
+    )
+    .filter((url) => url.pathname === path)
+}
+
+async function reply(input: unknown): Promise<Response> {
+  const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+  if (url.pathname === '/api/me/tree-settings') return Response.json(SETTINGS)
+  if (url.pathname === '/api/tree') return Response.json(tree(url.searchParams.get('focus')))
+  if (url.pathname === '/api/people')
+    return Response.json({
+      items: listed.map((personId) => ({ ...record(personId), portrait_url: null })),
+      total: listed.length,
+      has_more: false,
+      next_cursor: null,
+    })
+  const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
+  if (person) return Response.json(full(person))
+  return Response.json({ detail: 'not here' }, { status: 404 })
+}
+
+// happy-dom lays nothing out: a desktop canvas, small enough that a card two generations away
+// from the one in the middle is off-screen.
+const WIDTH = 900
+const HEIGHT = 420
+
+const cards = () => [...document.body.querySelectorAll<HTMLElement>('button.fam-node')]
+const cardOf = (personId: string) => {
+  const p = record(personId)
+  return cards().find((card) =>
+    card.getAttribute('aria-label')?.startsWith(`${p.display_name}, ${p.lifespan}`),
+  )
+}
+const panelFor = () =>
+  document.body.querySelector<HTMLElement>('aside.fam-panel')?.getAttribute('aria-label') ?? null
+const transform = () => {
+  const layer = document.body.querySelector<HTMLElement>('.fam-tree__layer')!
+  const [x, y, k] = layer.style.transform.match(/-?[\d.]+/g)!.map(Number)
+  return { x: x!, y: y!, k: k! }
+}
+/** A card's box on screen, through the layer's transform. */
+const onScreen = (personId: string) => {
+  const card = cardOf(personId)!
+  const { x, y, k } = transform()
+  const left = x + parseFloat(card.style.left) * k
+  const top = y + parseFloat(card.style.top) * k
+  return {
+    left,
+    top,
+    right: left + parseFloat(card.style.width) * k,
+    bottom: top + parseFloat(card.style.height) * k,
+  }
+}
+/** Inside the canvas, clear of the toolbar, the docked panel and the bottom strip. */
+const inFreeArea = (personId: string) => {
+  const box = onScreen(personId)
+  const panelOpen = !!panelFor()
+  return (
+    box.left >= 0 &&
+    box.top >= 0 &&
+    box.right <= WIDTH - (panelOpen ? 352 : 0) &&
+    box.bottom <= HEIGHT
+  )
+}
+/** The panel and the sheet take their place over a couple of frames. */
+const frames = async () => {
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  await flushPromises()
+}
+
+describe('the tree page’s search, camera and new tabs', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let router: Router
+  let opened: ReturnType<typeof vi.fn>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    irynaDrawn = false
+    listed = []
+    mocks.fetcher.mockReset()
+    mocks.fetcher.mockImplementation(reply)
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(WIDTH)
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(HEIGHT)
+    opened = vi.fn()
+    vi.stubGlobal('open', opened)
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
+
+  async function open(focus = MYKOLA) {
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/tree', component: TreeView },
+        { path: '/person/:id', component: { template: '<p>person</p>' } },
+      ],
+    })
+    await router.push(`/tree?focus=${focus}`)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+  async function click(element: HTMLElement, init: MouseEventInit = {}) {
+    element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }))
+    await flushPromises()
+  }
+  const canvas = () =>
+    wrapper!.findComponent(TreeCanvas).vm as unknown as {
+      centreOn: (personId: string, animate?: boolean) => void
+    }
+  /** Search for `people` and pick `personId` from the list. */
+  async function search(people: string[]) {
+    listed = people
+    document.body.querySelector<HTMLElement>('button.fam-picker')!.click()
+    await flushPromises()
+    return [
+      ...document.body.querySelectorAll<HTMLElement>('.fam-picker__list .inator-interactive-row'),
+    ]
+  }
+  const rowOf = (rows: HTMLElement[], personId: string) =>
+    rows.find((row) => row.textContent?.includes(record(personId).display_name))!
+  async function pick(rows: HTMLElement[], personId: string) {
+    rowOf(rows, personId).querySelector<HTMLElement>('button')!.click()
+    await flushPromises()
+    await frames()
+  }
+
+  describe('the search', () => {
+    it('names the control by what it does', async () => {
+      await open()
+      const trigger = document.body.querySelector<HTMLElement>('button.fam-picker')!
+      expect(trigger.getAttribute('aria-label')).toMatch(/^Focus: Mykola .*\. Find on tree$/)
+    })
+
+    it('selects a drawn person and keeps the focus and the address', async () => {
+      await open()
+      const loads = calls('/api/tree').length
+      const rows = await search([OLHA, IRYNA])
+      expect(rowOf(rows, OLHA).textContent).not.toContain('not on this view')
+      expect(rowOf(rows, IRYNA).textContent).toContain('not on this view')
+      await pick(rows, OLHA)
+      expect(router.currentRoute.value.fullPath).toBe(`/tree?focus=${MYKOLA}`)
+      expect(calls('/api/tree').length).toBe(loads)
+      expect(panelFor()).toBe(`Selected: ${record(OLHA).display_name}`)
+      expect(cardOf(OLHA)!.getAttribute('aria-pressed')).toBe('true')
+      expect(cardOf(OLHA)!.classList).toContain('fam-node--pulse')
+      expect(cardOf(MYKOLA)!.classList).toContain('fam-node--focus')
+    })
+
+    it('leaves the view alone when the card is already on screen', async () => {
+      await open()
+      // The panel is open on Petro, and Olha is in the middle of what it leaves free.
+      await click(cardOf(PETRO)!)
+      canvas().centreOn(OLHA, false)
+      await frames()
+      expect(inFreeArea(OLHA)).toBe(true)
+      const before = transform()
+      await pick(await search([OLHA]), OLHA)
+      expect(transform()).toEqual(before)
+    })
+
+    it('pans just enough, without a zoom, when the card is off-screen', async () => {
+      await open()
+      canvas().centreOn(HRYHORII, false)
+      await frames()
+      expect(inFreeArea(ANDRII)).toBe(false)
+      const before = transform()
+      await pick(await search([ANDRII]), ANDRII)
+      expect(router.currentRoute.value.fullPath).toBe(`/tree?focus=${MYKOLA}`)
+      expect(transform().k).toBe(before.k)
+      expect(inFreeArea(ANDRII)).toBe(true)
+    })
+
+    it('refocuses on someone the window does not draw', async () => {
+      await open()
+      await pick(await search([IRYNA]), IRYNA)
+      expect(router.currentRoute.value.fullPath).toBe(`/tree?focus=${IRYNA}`)
+      await flushPromises()
+      expect(cardOf(IRYNA)!.classList).toContain('fam-node--focus')
+      // A refocus still frames the new focus.
+      expect(inFreeArea(IRYNA)).toBe(true)
+    })
+  })
+
+  describe('the camera after a save', () => {
+    it('keeps the edited card where it is, far from the focus', async () => {
+      await open()
+      await click(cardOf(HRYHORII)!)
+      canvas().centreOn(HRYHORII, false)
+      await frames()
+      // The focus is off-screen: before the fix the reload jumped back to it.
+      expect(inFreeArea(MYKOLA)).toBe(false)
+      const before = onScreen(HRYHORII)
+      const loads = calls('/api/tree').length
+      wrapper!.findComponent(EditPersonDrawer).vm.$emit('saved', full(HRYHORII))
+      await flushPromises()
+      await frames()
+      expect(calls('/api/tree').length).toBe(loads + 1)
+      const after = onScreen(HRYHORII)
+      expect(after.left).toBeCloseTo(before.left, 3)
+      expect(after.top).toBeCloseTo(before.top, 3)
+      expect(panelFor()).toBe(`Selected: ${record(HRYHORII).display_name}`)
+    })
+
+    it('selects and reveals a person just added, at the same zoom', async () => {
+      await open()
+      await click(cardOf(PETRO)!)
+      canvas().centreOn(HRYHORII, false)
+      await frames()
+      const before = transform()
+      irynaDrawn = true
+      wrapper!.findComponent(AddPersonDrawer).vm.$emit('saved', record(IRYNA))
+      await flushPromises()
+      await frames()
+      expect(panelFor()).toBe(`Selected: ${record(IRYNA).display_name}`)
+      expect(transform().k).toBe(before.k)
+      expect(inFreeArea(IRYNA)).toBe(true)
+    })
+  })
+
+  describe('a card in a new tab', () => {
+    it('opens the profile on a Ctrl+click and keeps the selection', async () => {
+      await open()
+      await click(cardOf(OLHA)!, { ctrlKey: true })
+      expect(opened).toHaveBeenCalledWith(`/person/${OLHA}`, '_blank', 'noopener')
+      expect(panelFor()).toBe(`Selected: ${record(MYKOLA).display_name}`)
+    })
+
+    it('opens the profile on a middle click', async () => {
+      await open()
+      cardOf(OLHA)!.dispatchEvent(
+        new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }),
+      )
+      await flushPromises()
+      expect(opened).toHaveBeenCalledWith(`/person/${OLHA}`, '_blank', 'noopener')
+    })
+
+    it('on a Mac opens it on a Cmd+click and leaves Ctrl+click alone', async () => {
+      vi.spyOn(navigator, 'platform', 'get').mockReturnValue('MacIntel')
+      await open()
+      await click(cardOf(OLHA)!, { ctrlKey: true })
+      expect(opened).not.toHaveBeenCalled()
+      await click(cardOf(PETRO)!, { metaKey: true })
+      expect(opened).toHaveBeenCalledWith(`/person/${PETRO}`, '_blank', 'noopener')
+    })
+
+    it('still selects on a plain click', async () => {
+      await open()
+      await click(cardOf(OLHA)!)
+      expect(opened).not.toHaveBeenCalled()
+      expect(panelFor()).toBe(`Selected: ${record(OLHA).display_name}`)
+    })
+
+    it('makes the panel’s Open profile a link to the profile', async () => {
+      await open()
+      const link = [...document.body.querySelectorAll<HTMLAnchorElement>('aside.fam-panel a')].find(
+        (a) => a.textContent?.trim() === 'Open profile',
+      )
+      expect(link?.getAttribute('href')).toBe(`/person/${MYKOLA}`)
+    })
+  })
+})
