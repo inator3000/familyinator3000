@@ -41,6 +41,7 @@ class PlaceIndex:
         self.name_rows = names
         self.link_rows = links
         self.today = today
+        self._by_name: dict[str, set[UUID]] | None = None
         self.places = place_rules.Places(
             PlaceNode(
                 id=place.id,
@@ -86,6 +87,7 @@ class PlaceIndex:
             "name_today": self.name(place_id),
             "name_then": self.full_name(place_id, day),
             "name_now": self.full_name(place_id),
+            "settlement": self.settlement_name(place_id, day),
         }
 
     def of(self, record: Event | Source) -> dict | None:
@@ -99,6 +101,40 @@ class PlaceIndex:
             if self.rows[candidate].type == "settlement":
                 return candidate
         return place_id
+
+    def settlement_name(self, place_id: UUID, day: date | None = None) -> str:
+        """How a one-line list names a place: the settlement it lies in on ``day``
+        (``settlement_of``), named then. When another settlement of the archive is
+        or was called the same, with the nearest place above it that no such one
+        lies in ("Oleksandrivka, Kirovohrad oblast"); none tells them apart: bare."""
+
+        day = day or self.today
+        settlement = self.settlement_of(place_id, day)
+        name = self.name(settlement, day)
+        if self.rows[settlement].type != "settlement":
+            return name
+        rivals = self._settlements_called(name) - {settlement}
+        if not rivals:
+            return name
+        taken = {
+            self.name(unit, day).casefold()
+            for rival in rivals
+            for unit in self.places.chain(rival, day)[1:]
+        }
+        for unit in self.places.chain(settlement, day)[1:]:
+            unit_name = self.name(unit, day)
+            if unit_name.casefold() not in taken:
+                return f"{name}, {unit_name}"
+        return name
+
+    def _settlements_called(self, name: str) -> set[UUID]:
+        if self._by_name is None:
+            self._by_name = defaultdict(set)
+            for place_id, place in self.rows.items():
+                if place.type == "settlement":
+                    for row in self.name_rows.get(place_id, []):
+                        self._by_name[row.name.strip().casefold()].add(place_id)
+        return self._by_name.get(name.strip().casefold(), set())
 
     def within(self, place_id: UUID) -> set[UUID]:
         """The place and every place that lies or lay in it."""

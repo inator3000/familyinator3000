@@ -106,29 +106,39 @@ describe('The tree panel’s birth and death', () => {
     wrapper = null
   })
 
-  // Linked places, named in full as on each day.
-  const at = (full: string) => ({
+  // Linked places as the server names them on each day: in full, and by their settlement.
+  const at = (full: string, settlement: string) => ({
     id: full,
-    type: 'settlement',
+    type: 'building',
     name: full.split(', ')[0],
     name_today: full.split(', ')[0],
     name_then: full,
     name_now: full,
+    settlement,
   })
 
-  it('gives the death a line of its own on a phone, each place in full', () => {
+  it('gives the death a line of its own on a phone, each place by its settlement', () => {
     const person = {
       ...mykola,
-      birth: { ...mykola.birth, place: at('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia') },
-      death: { ...mykola.death, place: at('Poltava, Poltava raion, Poltava oblast') },
+      birth: {
+        ...mykola.birth,
+        place: at(
+          'vul. Shevchenka 4, Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
+          'Velyki Sorochyntsi',
+        ),
+      },
+      death: {
+        ...mykola.death,
+        place: at('Hospital 2, Poltava, Poltava raion, Poltava oblast', 'Poltava'),
+      },
     } as TreePerson
     wrapper = mount(PersonPanel, {
       props: { person, detail: null, mobile: true, isFocus: true },
       global: { plugins: [router()] },
     })
     expect(wrapper.findAll('.fam-panel__vital').map((line) => line.text())).toEqual([
-      'b. 14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
-      'd. 3 Feb 1998, Poltava, Poltava raion, Poltava oblast',
+      'b. 14 May 1921, Velyki Sorochyntsi',
+      'd. 3 Feb 1998, Poltava',
     ])
   })
 })

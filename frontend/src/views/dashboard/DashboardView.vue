@@ -37,7 +37,7 @@ import ProofMark from '../../components/ProofMark.vue'
 import TreeCanvas from '../../components/TreeCanvas.vue'
 import { dayAndMonth, localDay } from '../../lib/dates'
 import { count, givenName, lifeLine, shortName } from '../../lib/people'
-import { placeShort } from '../../lib/places'
+import { placeSettlement } from '../../lib/places'
 import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
@@ -364,8 +364,8 @@ function saved(person: PersonSummary) {
                 <span class="fam-row-title">{{ dayText(item) }}</span>
                 <span class="fam-row-sub fam-ellipsis">
                   {{ item.date
-                  }}<template v-if="placeShort(item.place, item.place_text)">
-                    · {{ placeShort(item.place, item.place_text) }}</template
+                  }}<template v-if="placeSettlement(item.place, item.place_text)">
+                    · {{ placeSettlement(item.place, item.place_text) }}</template
                   >
                 </span>
               </InteractiveRow>

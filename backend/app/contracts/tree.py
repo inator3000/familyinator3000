@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated
 from uuid import UUID
 
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
@@ -17,7 +17,7 @@ from app.contracts.people import (
     PersonSummaryOut,
     PhotoGap,
 )
-from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceAtOut
+from app.contracts.place_refs import CITY_RULE, CityOut, PlaceAtOut
 from app.domain.graph import MAX_WINDOW, WINDOW_CAP
 from app.domain.people import PHOTO_RULE
 
@@ -55,30 +55,6 @@ TREE_MODE_DESCRIPTION = (
     " family of each parent, siblings' own families left out; at most one generation each"
     " way, the answer's `up` / `down` say how far it went"
 )
-
-
-CITY_RULE = (
-    "Where the person lived, else where they were born: of their residence events (their own"
-    " and their families') a dated one beats an undated one, of dated ones the one whose stated"
-    " date ends latest (an open end such as 'from 1990' reaches furthest; 'abt. 1990' ends with"
-    " 1990), of undated ones the last in the person's event order; without a residence with a"
-    " place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the"
-    " event's date (a house or a parish gives its village), the place itself when the chain"
-    " holds none"
-)
-
-
-class CityOut(StrictResponseModel):
-    """The settlement a tree card names, as of the event it comes from."""
-
-    name: str = Field(
-        description="The settlement's own name on the event's date; for a free-text place the"
-        " text before its first comma. " + PLACE_NAMES_RULE
-    )
-    place_id: UUID | None = Field(description="The settlement; null for a free-text place")
-    source: Literal["residence", "birth"] = Field(
-        description="Whether a residence or the birth gave it"
-    )
 
 
 class KinshipOut(StrictResponseModel):

@@ -3,18 +3,17 @@ import { computed } from 'vue'
 import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
 import { InteractiveRow, ToneChip } from '@inator/ui-kit'
-import type { PersonSummary } from '../api/contracts'
+import type { PersonListItem } from '../api/contracts'
 import { bornAs, otherScriptNames } from '../lib/people'
-import { placeShort } from '../lib/places'
 import { PROOF_LABELS } from '../lib/sources'
 import Portrait from './Portrait.vue'
 import ProofMark from './ProofMark.vue'
 
 const props = withDefaults(
   defineProps<{
-    person: PersonSummary
+    person: PersonListItem
     last?: boolean
-    /** A second line instead of the lifespan with the birth place. */
+    /** A second line instead of the lifespan with the city. */
     meta?: string
     /** Show the trailing chevron and chips. */
     chips?: boolean
@@ -28,8 +27,8 @@ const born = computed(() => bornAs(props.person))
 const otherScript = computed(() => otherScriptNames(props.person)[0]?.display ?? '')
 const line = computed(() => {
   if (props.meta) return props.meta
-  const birth = props.person.birth
-  const place = birth ? placeShort(birth.place, birth.place_text) : ''
+  // The tree card's city: where they lived, else where they were born.
+  const place = props.person.city?.name
   return place ? `${props.person.lifespan} · ${place}` : props.person.lifespan
 })
 const label = computed(() =>

@@ -75,6 +75,9 @@ def city(snap: Snapshot, person_id: UUID) -> dict | None:
     places = snap.places
     if event.place_id is not None and event.place_id in places:
         day = record_day(event)
-        settlement = places.settlement_of(event.place_id, day)
-        return {"name": places.name(settlement, day), "place_id": settlement, "source": source}
+        return {
+            "name": places.settlement_name(event.place_id, day),
+            "place_id": places.settlement_of(event.place_id, day),
+            "source": source,
+        }
     return {"name": _first_segment(event.place_text), "place_id": None, "source": source}

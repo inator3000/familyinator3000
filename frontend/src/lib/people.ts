@@ -12,7 +12,7 @@ import type {
   TreeSettings,
   Vital,
 } from '../api/contracts'
-import { placeFull, placeKeys, placeShort } from './places'
+import { placeContrast, placeFull, placeKeys, placeSettlement } from './places'
 
 /** What every person-shaped answer shares (summaries, tree people, the person page). */
 export type PersonLike = Pick<
@@ -124,10 +124,18 @@ export function vitalText(vital: Vital | null | undefined): string {
   return [vital.date?.display, placeFull(vital.place, vital.place_text)].filter(Boolean).join(', ')
 }
 
-/** "14 May 1921, Velyki Sorochyntsi, Myrhorod uyezd – 3 Feb 1998, Poltava", "b. 1952", "abt. 1865 – ?". */
+/** "14 May 1921, Velyki Sorochyntsi": the date and the settlement, for a one-line list. */
+export function vitalShort(vital: Vital | null | undefined): string {
+  if (!vital) return ''
+  return [vital.date?.display, placeSettlement(vital.place, vital.place_text)]
+    .filter(Boolean)
+    .join(', ')
+}
+
+/** "14 May 1921, Velyki Sorochyntsi – 3 Feb 1998, Poltava", "b. 1952", "abt. 1865 – ?". */
 export function lifeLine(person: Pick<PersonLike, 'birth' | 'death' | 'living'>): string {
-  const born = vitalText(person.birth)
-  const died = vitalText(person.death)
+  const born = vitalShort(person.birth)
+  const died = vitalShort(person.death)
   if (born && died) return `${born} – ${died}`
   if (died) return `d. ${died}`
   if (born) return person.living ? `b. ${born}` : `${born} – ?`
@@ -137,8 +145,8 @@ export function lifeLine(person: Pick<PersonLike, 'birth' | 'death' | 'living'>)
 /** Birth and death on lines of their own ("b. 14 May 1921, …", "d. 3 Feb 1998, …"), so that
  * cutting a long place short on one never hides the other. */
 export function vitalLines(person: Pick<PersonLike, 'birth' | 'death' | 'living'>): string[] {
-  const born = vitalText(person.birth)
-  const died = vitalText(person.death)
+  const born = vitalShort(person.birth)
+  const died = vitalShort(person.death)
   const lines = [born && `b. ${born}`, died && `d. ${died}`].filter(Boolean)
   if (lines.length) return lines
   return [person.living ? 'Living, no dates' : 'No dates recorded']
@@ -164,9 +172,9 @@ export function conflictTexts(person: Pick<Person, 'conflicts' | 'events'>): str
     }
     if (dates.length > 1) return `${noun} ${[...new Set(dates)].join(' or ')}`
     const byKey = new Map<string, string>()
+    const shown = placeContrast(claims)
     for (const [index, key] of placeKeys(claims).entries()) {
-      const claim = claims[index]!
-      if (key && !byKey.has(key)) byKey.set(key, placeShort(claim.place, claim.place_text))
+      if (key && !byKey.has(key)) byKey.set(key, shown[index]!)
     }
     const places = [...byKey.values()]
     return places.length > 1 ? `${noun} place ${places.join(' or ')}` : `${noun}: competing records`

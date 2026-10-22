@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
 from app.application.archive.summaries import Snapshot, snapshot
+from app.application.tree.cities import city
 from app.contracts.people import PersonOut, PersonPageOut, PersonSort, Sex
 from app.domain import names as name_rules
 
@@ -143,7 +144,10 @@ async def list_people(
     next_cursor = codec.encode(*page[-1][0], query=query) if has_more and page else None
     return PersonPageOut.model_validate(
         {
-            "items": [snap.summary(person_id) for _key, person_id in page],
+            "items": [
+                {**snap.summary(person_id), "city": city(snap, person_id)}
+                for _key, person_id in page
+            ],
             "next_cursor": next_cursor,
             "has_more": has_more,
             "total": total,

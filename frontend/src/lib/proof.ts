@@ -1,6 +1,6 @@
 import type { Person, PersonEvent } from '../api/contracts'
 import type { components } from '../api/generated/openapi'
-import { placeKeys, placeShort } from './places'
+import { placeContrast, placeKeys } from './places'
 import { PROOF_LABELS, type ProofState } from './sources'
 
 type Citation = components['schemas']['CitationOut']
@@ -57,9 +57,10 @@ export function claimComparison(
   const distinct = (values: string[]) =>
     values.every(Boolean) && new Set(values).size === values.length
   const byPlace = !distinct(dates) && distinct(places)
+  const shown = byPlace ? placeContrast(claims) : dates
   return claims.map((claim, index) => ({
     id: claim.id,
-    text: (byPlace ? placeShort(claim.place, claim.place_text) : dates[index]) || 'no date',
+    text: shown[index] || 'no date',
     sources: citedSources(claim.citations),
   }))
 }

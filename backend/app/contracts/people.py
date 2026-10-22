@@ -20,7 +20,7 @@ from pydantic import BeforeValidator, Field, field_validator
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import PersonEventOut
 from app.contracts.media import MediaRefOut, PortraitOut
-from app.contracts.place_refs import PlaceAtOut, PlaceRefOut
+from app.contracts.place_refs import CITY_RULE, CityOut, PlaceAtOut, PlaceRefOut
 from app.contracts.sources import (
     CitationList,
     CitationOut,
@@ -290,8 +290,14 @@ class PersonSummaryOut(StrictResponseModel):
     updated_at: datetime
 
 
+class PersonListItemOut(PersonSummaryOut):
+    city: CityOut | None = Field(
+        description="The tree card's city: " + CITY_RULE + "; null when neither has a place"
+    )
+
+
 class PersonPageOut(StrictResponseModel):
-    items: list[PersonSummaryOut]
+    items: list[PersonListItemOut]
     next_cursor: str | None
     has_more: bool
     total: int

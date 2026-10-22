@@ -1673,12 +1673,12 @@ export interface components {
         };
         /**
          * CityOut
-         * @description The settlement a tree card names, as of the event it comes from.
+         * @description The settlement a tree card and a People row name, as of the event it comes from.
          */
         CityOut: {
             /**
              * Name
-             * @description The settlement's own name on the event's date; for a free-text place the text before its first comma. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
+             * @description The settlement's name on the event's date (``settlement`` of a place ref: with the place above it when another settlement has the same name); for a free-text place the text before its first comma. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day
              */
             name: string;
             /**
@@ -3359,6 +3359,92 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PersonListItemOut */
+        PersonListItemOut: {
+            /** Age */
+            age: number | null;
+            /** Age At Death */
+            age_at_death: number | null;
+            /**
+             * Approx
+             * @description The preferred birth or death date is not exact
+             */
+            approx: boolean;
+            birth: components["schemas"]["VitalOut"] | null;
+            /**
+             * Birth Surname
+             * @description Surname of the first birth name in the primary's script; 'unknown' if none
+             */
+            birth_surname: string;
+            /** @description The tree card's city: Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose stated date ends latest (an open end such as 'from 1990' reaches furthest; 'abt. 1990' ends with 1990), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place */
+            city: components["schemas"]["CityOut"] | null;
+            /** Conflict */
+            conflict: boolean;
+            /**
+             * Conflicts
+             * @description Event types with claims that cannot all be true
+             */
+            conflicts: string[];
+            death: components["schemas"]["VitalOut"] | null;
+            /**
+             * Display Name
+             * @description Primary name: given, patronymic, surname
+             */
+            display_name: string;
+            /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
+            display_script: components["schemas"]["NameScript"] | null;
+            /** Given */
+            given: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Lifespan
+             * @description 1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates
+             */
+            lifespan: string;
+            /**
+             * Living
+             * @description living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.
+             */
+            living: boolean;
+            /** Occupation */
+            occupation: string | null;
+            /** Other Names */
+            other_names: components["schemas"]["OtherNameOut"][];
+            /** Patronymic */
+            patronymic: string | null;
+            /**
+             * Portrait Url
+             * @description The person's 256 px square portrait; null: show the placeholder
+             */
+            portrait_url: string | null;
+            sex: components["schemas"]["Sex"];
+            /**
+             * Sourced
+             * @description Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)
+             */
+            sourced: boolean;
+            /** Surname */
+            surname: string | null;
+            /**
+             * Unsourced Events
+             * @description Own events (as a principal) and their families' events without a citation
+             */
+            unsourced_events: number;
+            /**
+             * Unsourced Names
+             * @description Names without a citation
+             */
+            unsourced_names: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * PersonMissingParentsOut
          * @description The parents the person's birth family lacks, counted as the tree's
@@ -3539,7 +3625,7 @@ export interface components {
             /** Has More */
             has_more: boolean;
             /** Items */
-            items: components["schemas"]["PersonSummaryOut"][];
+            items: components["schemas"]["PersonListItemOut"][];
             /** Next Cursor */
             next_cursor: string | null;
             /** Total */
@@ -3714,6 +3800,11 @@ export interface components {
              * @description Its own name today: Velyki Sorochyntsi
              */
             name_today: string;
+            /**
+             * Settlement
+             * @description What a one-line list shows: the settlement it lay in on the record's date, named then (a street or a church gives its village; a settlement itself; above settlement level or in none, its own name). When another settlement of the archive is or was called the same, the nearest place above it that none of them lies in follows: 'Oleksandrivka, Kirovohrad oblast'
+             */
+            settlement: string;
             type: components["schemas"]["PlaceType"];
         };
         /** PlaceChildOut */

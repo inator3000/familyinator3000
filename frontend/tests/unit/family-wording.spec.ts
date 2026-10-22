@@ -95,7 +95,7 @@ describe('family wording', () => {
     )
   })
 
-  it('reads a linked place with every place it lay in, as named on the day', () => {
+  it('reads a linked place by the settlement it lay in, as named on the day', () => {
     const born = {
       event_id: 'e',
       date: { display: '12 Dec 1997' },
@@ -106,11 +106,12 @@ describe('family wording', () => {
         name_today: 'vul. Tsentralna 31',
         name_then: 'vul. Lenina 31, Novosilky, Cherniakhiv raion',
         name_now: 'vul. Tsentralna 31, Novosilky, Zhytomyr raion',
+        settlement: 'Novosilky',
       },
       place_text: null,
     }
     expect(lifeLine({ birth: born, death: null, living: true } as never)).toBe(
-      'b. 12 Dec 1997, vul. Lenina 31, Novosilky, Cherniakhiv raion',
+      'b. 12 Dec 1997, Novosilky',
     )
   })
 

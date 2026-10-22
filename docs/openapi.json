@@ -853,10 +853,10 @@
       },
       "CityOut": {
         "additionalProperties": false,
-        "description": "The settlement a tree card names, as of the event it comes from.",
+        "description": "The settlement a tree card and a People row name, as of the event it comes from.",
         "properties": {
           "name": {
-            "description": "The settlement's own name on the event's date; for a free-text place the text before its first comma. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day",
+            "description": "The settlement's name on the event's date (``settlement`` of a place ref: with the place above it when another settlement has the same name); for a free-text place the text before its first comma. Names and jurisdictions valid on the day: a dated name beats an undated one, of dated ones the one whose range started last; in a gap between names the last one before it; a jurisdiction chain stops where none is recorded for the day",
             "title": "Name",
             "type": "string"
           },
@@ -5601,6 +5601,232 @@
         "title": "PersonEventOut",
         "type": "object"
       },
+      "PersonListItemOut": {
+        "additionalProperties": false,
+        "properties": {
+          "age": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age"
+          },
+          "age_at_death": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Age At Death"
+          },
+          "approx": {
+            "description": "The preferred birth or death date is not exact",
+            "title": "Approx",
+            "type": "boolean"
+          },
+          "birth": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VitalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "birth_surname": {
+            "description": "Surname of the first birth name in the primary's script; 'unknown' if none",
+            "title": "Birth Surname",
+            "type": "string"
+          },
+          "city": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CityOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tree card's city: Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose stated date ends latest (an open end such as 'from 1990' reaches furthest; 'abt. 1990' ends with 1990), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place"
+          },
+          "conflict": {
+            "title": "Conflict",
+            "type": "boolean"
+          },
+          "conflicts": {
+            "description": "Event types with claims that cannot all be true",
+            "items": {
+              "type": "string"
+            },
+            "title": "Conflicts",
+            "type": "array"
+          },
+          "death": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VitalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "display_name": {
+            "description": "Primary name: given, patronymic, surname",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "display_script": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NameScript"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Script of the primary name; another name in a different script is the same name written otherwise. Null without a name"
+          },
+          "given": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "lifespan": {
+            "description": "1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates",
+            "title": "Lifespan",
+            "type": "string"
+          },
+          "living": {
+            "description": "living_override when set, else derived. Derived from the records unless living_override is set: deceased with any death, burial or cremation; with a birth date, deceased when born more than 110 years ago; without one, deceased when a descendant g generations down (1 ≤ g ≤ 7) was born more than 110 − 15·g years ago (child 95, grandchild 80, great-grandchild 65, …) or a partner or sibling more than 110 years ago; anyone else counts as living. Approximate dates count at the latest day they can mean.",
+            "title": "Living",
+            "type": "boolean"
+          },
+          "occupation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Occupation"
+          },
+          "other_names": {
+            "items": {
+              "$ref": "#/components/schemas/OtherNameOut"
+            },
+            "title": "Other Names",
+            "type": "array"
+          },
+          "patronymic": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Patronymic"
+          },
+          "portrait_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The person's 256 px square portrait; null: show the placeholder",
+            "title": "Portrait Url"
+          },
+          "sex": {
+            "$ref": "#/components/schemas/Sex"
+          },
+          "sourced": {
+            "description": "Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)",
+            "title": "Sourced",
+            "type": "boolean"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          },
+          "unsourced_events": {
+            "description": "Own events (as a principal) and their families' events without a citation",
+            "title": "Unsourced Events",
+            "type": "integer"
+          },
+          "unsourced_names": {
+            "description": "Names without a citation",
+            "title": "Unsourced Names",
+            "type": "integer"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "given",
+          "patronymic",
+          "surname",
+          "birth_surname",
+          "other_names",
+          "display_script",
+          "sex",
+          "living",
+          "lifespan",
+          "birth",
+          "death",
+          "approx",
+          "conflict",
+          "conflicts",
+          "occupation",
+          "age",
+          "age_at_death",
+          "sourced",
+          "unsourced_events",
+          "unsourced_names",
+          "portrait_url",
+          "updated_at",
+          "city"
+        ],
+        "title": "PersonListItemOut",
+        "type": "object"
+      },
       "PersonMissingParentsOut": {
         "additionalProperties": false,
         "description": "The parents the person's birth family lacks, counted as the tree's\n``missing_parents`` and the research counters count them.",
@@ -6037,7 +6263,7 @@
           },
           "items": {
             "items": {
-              "$ref": "#/components/schemas/PersonSummaryOut"
+              "$ref": "#/components/schemas/PersonListItemOut"
             },
             "title": "Items",
             "type": "array"
@@ -6437,6 +6663,11 @@
             "title": "Name Today",
             "type": "string"
           },
+          "settlement": {
+            "description": "What a one-line list shows: the settlement it lay in on the record's date, named then (a street or a church gives its village; a settlement itself; above settlement level or in none, its own name). When another settlement of the archive is or was called the same, the nearest place above it that none of them lies in follows: 'Oleksandrivka, Kirovohrad oblast'",
+            "title": "Settlement",
+            "type": "string"
+          },
           "type": {
             "$ref": "#/components/schemas/PlaceType"
           }
@@ -6447,7 +6678,8 @@
           "name",
           "name_today",
           "name_then",
-          "name_now"
+          "name_now",
+          "settlement"
         ],
         "title": "PlaceAtOut",
         "type": "object"

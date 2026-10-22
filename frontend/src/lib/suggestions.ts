@@ -1,7 +1,7 @@
 import type { Person, PersonEvent } from '../api/contracts'
 import { livingText } from './living'
 import { conflictTexts, count } from './people'
-import { placeShort } from './places'
+import { placeSettlement } from './places'
 import { hasBirthDate } from './research'
 
 /** What a suggestion opens: the event sheet (new, or an existing event's edit sheet with
@@ -60,7 +60,7 @@ function unsourcedVitals(person: Pick<Person, 'events'>): (PersonEvent & { type:
 }
 
 function recorded(event: PersonEvent & { type: Vital }): string {
-  const what = [event.date?.display, placeShort(event.place, event.place_text)]
+  const what = [event.date?.display, placeSettlement(event.place, event.place_text)]
     .filter(Boolean)
     .join(', ')
   if (event.type === 'marriage') {

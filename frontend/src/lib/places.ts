@@ -62,6 +62,34 @@ export function placeShort(place: PlaceAt | null | undefined, placeText?: string
   return place?.name ?? placeText?.trim() ?? ''
 }
 
+/** What a one-line list shows of a record's place: the settlement it lay in, named then
+ * ("Oleksandrivka", "Oleksandrivka, Kirovohrad oblast" beside another one), or the wording. */
+export function placeSettlement(
+  place: PlaceAt | null | undefined,
+  placeText?: string | null,
+): string {
+  return place?.settlement ?? placeText?.trim() ?? ''
+}
+
+/**
+ * The places that tell competing records apart, one per record: their settlements, unless two
+ * different places lie in the same one (two churches of a village), then their own names.
+ */
+export function placeContrast(
+  records: readonly { place?: PlaceAt | null; place_text?: string | null }[],
+): string[] {
+  const keys = placeKeys(records)
+  const settlements = records.map((record) => placeSettlement(record.place, record.place_text))
+  const label = new Map<string, string>()
+  for (const [index, key] of keys.entries()) {
+    const seen = label.get(settlements[index]!)
+    if (seen !== undefined && seen !== key)
+      return records.map((record) => placeShort(record.place, record.place_text))
+    label.set(settlements[index]!, key)
+  }
+  return settlements
+}
+
 /** A record's place with every place it lay in, as named then, or the wording. */
 export function placeFull(place: PlaceAt | null | undefined, placeText?: string | null): string {
   return place?.name_then ?? placeText?.trim() ?? ''

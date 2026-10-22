@@ -68,6 +68,7 @@ export type Sex = Component<'Sex'>
 export type ChildRelation = Component<'ChildRelation'>
 export type RelativeKind = Component<'RelativeKind'>
 export type PersonSummary = Component<'PersonSummaryOut'>
+export type PersonListItem = Component<'PersonListItemOut'>
 
 export type LivingDerived = Component<'LivingDerivedOut'>
 export type OldestLine = Component<'OldestLineOut'>

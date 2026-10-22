@@ -23,7 +23,7 @@ import {
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { PersonSummary, Sex } from '../../api/contracts'
+import type { PersonListItem, PersonSummary, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import ImportDialog from '../../components/imports/ImportDialog.vue'
 import PersonRow from '../../components/PersonRow.vue'
@@ -111,7 +111,7 @@ function resetFilters() {
   unsourced.value = ''
 }
 
-const pager = useCursorPager<PersonSummary>({
+const pager = useCursorPager<PersonListItem>({
   fetchPage: (cursor, { signal }) =>
     api.people(
       {
