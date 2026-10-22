@@ -176,6 +176,14 @@ class FamilyGraph:
                 return family
         return None
 
+    def missing_parents(self, person_id: UUID) -> tuple[FamilyNode | None, int]:
+        """The birth family and how many parents it lacks (0, 1 or 2): every
+        partner fills a slot, whatever their relation to the person; no birth
+        family lacks both. The one rule behind every missing-parents count."""
+
+        family = self.birth_family(person_id)
+        return family, 2 - len(family.partners) if family is not None else 2
+
     def family_for_parent(self, person_id: UUID, relation: str) -> FamilyNode | None:
         """Where a new parent of ``person_id`` goes: a birth parent into the
         birth family; an adoptive, foster or unknown one into a family

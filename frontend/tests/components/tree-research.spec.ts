@@ -83,11 +83,21 @@ function record(id: string) {
     p.birth && !p.birth.date?.start
       ? [personEvent({ id: p.birth.event_id, type: 'birth', date: p.birth.date })]
       : []
+  // What the server says is missing: the birth family's empty slots, by its parents' sexes.
+  const birth = parents[0]
+  const sexes = (birth?.parents ?? []).map((parent) => parent.person.sex)
+  const missing = 2 - sexes.length
   return personRecord({
     ...(p as never),
     names: [personName({ given: p.given, surname: p.surname })],
     events,
     relatives: { step_parents: [], parents, families: [], siblings: [] } as never,
+    missing_parents: {
+      family_id: birth?.family_id ?? null,
+      missing,
+      father: missing > 0 && !sexes.includes('male'),
+      mother: missing > 0 && !sexes.includes('female'),
+    },
   })
 }
 

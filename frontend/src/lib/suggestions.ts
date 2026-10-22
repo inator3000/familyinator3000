@@ -1,4 +1,4 @@
-import type { Person, PersonEvent, Sex } from '../api/contracts'
+import type { Person, PersonEvent } from '../api/contracts'
 import { livingText } from './living'
 import { conflictTexts, count } from './people'
 import { placeShort } from './places'
@@ -29,22 +29,13 @@ export interface MissingParents {
   mother: boolean
 }
 
-/** Which parents the record lacks, as the server counts them (`missing_parents`): the first
- * family the person is a birth child of, by either parent, short of two partners. */
-export function missingParentsOf(person: Pick<Person, 'relatives'>): MissingParents {
-  const birth = person.relatives.parents.find((family) =>
-    family.parents.some((parent) => parent.relation === 'birth'),
-  )
-  const parents = birth?.parents ?? []
-  if (parents.length >= 2) return { father: false, mother: false }
-  const has = (sex: Sex) => parents.some((parent) => parent.person.sex === sex)
-  const unknownSex = parents.some(
-    (parent) => parent.person.sex !== 'male' && parent.person.sex !== 'female',
-  )
-  return {
-    father: !has('male') && !(unknownSex && has('female')),
-    mother: !has('female') && !(unknownSex && has('male')),
-  }
+/** Which parents the record lacks: the server's own count (`missing_parents`, the rule behind
+ * the tree's `missing_parents` and the research counters), so the page, the tree panel and the
+ * counters agree even when an unlinked birth parent left an empty slot beside an adoptive,
+ * foster or unknown one. "Add father/mother" then fills that family's slot. */
+export function missingParentsOf(person: Pick<Person, 'missing_parents'>): MissingParents {
+  const { father, mother } = person.missing_parents
+  return { father, mother }
 }
 
 const VITALS = ['birth', 'marriage', 'death'] as const

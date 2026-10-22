@@ -124,8 +124,7 @@ async def tree(
     in_window = window.generation
     missing = []
     for person_id in in_window:
-        family = graph.birth_family(person_id)
-        lacking = 2 - len(family.partners) if family is not None else 2
+        family, lacking = graph.missing_parents(person_id)
         if lacking:
             missing.append(
                 {

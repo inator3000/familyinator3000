@@ -407,6 +407,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "biography": person.biography,
         "events": events,
         "relatives": relatives,
+        "missing_parents": snap.missing_parents(person_id),
         "places": [snap.places.ref(place_id) for place_id in places],
         "citations": view.citations.person(person_id),
         "sources": person_sources(view, person_id, events, names, own_facts),

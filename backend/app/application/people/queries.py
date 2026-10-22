@@ -46,8 +46,7 @@ def matches(snap: Snapshot, person_id: UUID, words: list[list[str]]) -> bool:
 
 
 def missing_parents(snap: Snapshot, person_id: UUID) -> bool:
-    family = snap.graph.birth_family(person_id)
-    return family is None or len(family.partners) < 2
+    return snap.graph.missing_parents(person_id)[1] > 0
 
 
 def has_unsourced(summary: dict) -> bool:

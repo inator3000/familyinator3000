@@ -179,6 +179,7 @@ export function personRecord(fields: Partial<Person> = {}): Person {
     biography: null,
     events: [],
     relatives: { step_parents: [], parents: [], families: [], siblings: [] },
+    missing_parents: { family_id: null, missing: 2, father: true, mother: true },
     citations: [],
     sources: [],
     places: [],

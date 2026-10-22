@@ -93,6 +93,7 @@ function mykola(): Person {
       siblings: [],
       step_parents: [],
     },
+    missing_parents: { family_id: PARENTS_FAMILY, missing: 1, father: false, mother: true },
     media: [photo('m1', 'Wedding'), photo('m2', 'House')],
     places: [
       {
@@ -116,6 +117,11 @@ function respond(input: unknown): Response {
     return Response.json({ mode: 'all', newer_on_top: true, family_sides: true })
   if (url.pathname === '/api/me/home-person') return Response.json({ person: null })
   if (url.pathname === `/api/people/${record.id}`) return Response.json(record)
+  if (url.pathname === `/api/people/${record.id}/relatives`)
+    return Response.json(
+      { person: summary({ id: 'taras', display_name: 'Taras Kovalenko' }), family: {} },
+      { status: 201 },
+    )
   if (url.pathname.startsWith('/api/families/'))
     return Response.json({ detail: 'not here' }, { status: 404 })
   return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
@@ -290,6 +296,59 @@ describe('the person page’s actions', () => {
     await open('?suggest=names-source')
     expect(wrapper!.findAllComponents(ModalCard).filter((popup) => popup.props('show'))).toEqual([])
     expect(router.currentRoute.value.query).toEqual({})
+  })
+
+  // PR #55 r3: a birth father unlinked from a family that keeps an adoptive mother leaves the
+  // family's birth slot empty. The server counts one parent missing there; so does the page.
+  it('offers only the parent the server counts missing, and adds them as a birth parent', async () => {
+    await open('', (person) => {
+      person.relatives.parents = [
+        {
+          family_id: PARENTS_FAMILY,
+          kind: 'married',
+          parents: [
+            {
+              person: summary({ id: 'iryna', display_name: 'Iryna Kovalenko', sex: 'female' }),
+              relation: 'adopted',
+            },
+          ],
+          citations: [],
+        },
+      ] as never
+      person.missing_parents = {
+        family_id: PARENTS_FAMILY,
+        missing: 1,
+        father: true,
+        mother: false,
+      }
+    })
+    const ghosts = [...document.body.querySelectorAll<HTMLButtonElement>('.person-ghost')]
+    expect(ghosts.map((ghost) => ghost.textContent?.trim())).toEqual(['Add father'])
+    ghosts[0]!.click()
+    await flushPromises()
+    const given = document.body.querySelector<HTMLInputElement>('input[placeholder="e.g. Mykola"]')!
+    given.value = 'Taras'
+    given.dispatchEvent(new Event('input'))
+    await flushPromises()
+    const save = [...document.body.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Save',
+    )!
+    save.click()
+    await flushPromises()
+    const [input, init] = mocks.fetcher.mock.calls.find(
+      ([request, options]) =>
+        String(request instanceof Request ? request.url : request).endsWith(
+          `/api/people/${record.id}/relatives`,
+        ) && (options?.method ?? (request as Request).method) === 'POST',
+    )!
+    const body = JSON.parse(String(init?.body ?? (await (input as Request).text())))
+    // A parent by birth: the server puts them into the birth family's empty slot.
+    expect(body).toMatchObject({
+      relation: 'parent',
+      child_relation: 'birth',
+      person: { sex: 'male', names: [{ given: 'Taras' }] },
+    })
+    expect(body.family_id ?? null).toBeNull()
   })
 
   it('opens a birth recorded as a phrase alone for its date from "Add birth"', async () => {

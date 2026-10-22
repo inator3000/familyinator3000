@@ -5236,6 +5236,48 @@
         "title": "PersonEventOut",
         "type": "object"
       },
+      "PersonMissingParentsOut": {
+        "additionalProperties": false,
+        "description": "The parents the person's birth family lacks, counted as the tree's\n``missing_parents`` and the research counters count them.",
+        "properties": {
+          "family_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The birth family (the first family the person is a birth child of; an emptied birth slot keeps it one); a new parent by birth goes into it. Null: none, a new parent makes one",
+            "title": "Family Id"
+          },
+          "father": {
+            "description": "Offer to add a father: a parent is missing and no male partner fills it (nor a female one beside one of another or unknown sex)",
+            "title": "Father",
+            "type": "boolean"
+          },
+          "missing": {
+            "description": "How many parents it lacks: 0, 1 or 2 (every partner fills a slot, whatever their relation to the person)",
+            "title": "Missing",
+            "type": "integer"
+          },
+          "mother": {
+            "description": "Offer to add a mother, by the same rule",
+            "title": "Mother",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "family_id",
+          "missing",
+          "father",
+          "mother"
+        ],
+        "title": "PersonMissingParentsOut",
+        "type": "object"
+      },
       "PersonOut": {
         "additionalProperties": false,
         "description": "A person's page: names, events, relatives.",
@@ -5401,6 +5443,9 @@
             "title": "Media",
             "type": "array"
           },
+          "missing_parents": {
+            "$ref": "#/components/schemas/PersonMissingParentsOut"
+          },
           "names": {
             "items": {
               "$ref": "#/components/schemas/NameOut"
@@ -5557,6 +5602,7 @@
           "biography",
           "events",
           "relatives",
+          "missing_parents",
           "places",
           "citations",
           "sources",

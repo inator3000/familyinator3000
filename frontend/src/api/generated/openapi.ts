@@ -3077,6 +3077,33 @@ export interface components {
             updated_at: string;
         };
         /**
+         * PersonMissingParentsOut
+         * @description The parents the person's birth family lacks, counted as the tree's
+         *     ``missing_parents`` and the research counters count them.
+         */
+        PersonMissingParentsOut: {
+            /**
+             * Family Id
+             * @description The birth family (the first family the person is a birth child of; an emptied birth slot keeps it one); a new parent by birth goes into it. Null: none, a new parent makes one
+             */
+            family_id: string | null;
+            /**
+             * Father
+             * @description Offer to add a father: a parent is missing and no male partner fills it (nor a female one beside one of another or unknown sex)
+             */
+            father: boolean;
+            /**
+             * Missing
+             * @description How many parents it lacks: 0, 1 or 2 (every partner fills a slot, whatever their relation to the person)
+             */
+            missing: number;
+            /**
+             * Mother
+             * @description Offer to add a mother, by the same rule
+             */
+            mother: boolean;
+        };
+        /**
          * PersonOut
          * @description A person's page: names, events, relatives.
          */
@@ -3156,6 +3183,7 @@ export interface components {
              * @description Its photos and scans, in their order
              */
             media: components["schemas"]["MediaRefOut"][];
+            missing_parents: components["schemas"]["PersonMissingParentsOut"];
             /** Names */
             names: components["schemas"]["NameOut"][];
             /** Occupation */

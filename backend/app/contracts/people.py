@@ -414,6 +414,26 @@ class OldestLineOut(StrictResponseModel):
     latest: date_type = Field(description="The last day that birth date can mean (Gregorian)")
 
 
+class PersonMissingParentsOut(StrictResponseModel):
+    """The parents the person's birth family lacks, counted as the tree's
+    ``missing_parents`` and the research counters count them."""
+
+    family_id: UUID | None = Field(
+        description="The birth family (the first family the person is a birth child of; an "
+        "emptied birth slot keeps it one); a new parent by birth goes into it. Null: none, a "
+        "new parent makes one"
+    )
+    missing: int = Field(
+        description="How many parents it lacks: 0, 1 or 2 (every partner "
+        "fills a slot, whatever their relation to the person)"
+    )
+    father: bool = Field(
+        description="Offer to add a father: a parent is missing and no male "
+        "partner fills it (nor a female one beside one of another or unknown sex)"
+    )
+    mother: bool = Field(description="Offer to add a mother, by the same rule")
+
+
 class PersonOut(PersonSummaryOut):
     """A person's page: names, events, relatives."""
 
@@ -431,6 +451,7 @@ class PersonOut(PersonSummaryOut):
         description="Own events and those of the person's families, by date"
     )
     relatives: RelativesOut
+    missing_parents: PersonMissingParentsOut
     places: list[PlaceRefOut] = Field(
         description="The places of the person's own events, each once, in order of the first; "
         "a church, cemetery or building counts as the settlement it lies in "
