@@ -198,18 +198,17 @@ class Snapshot:
 
     def missing_parents(self, person_id: UUID) -> dict:
         """The person's birth family, how many parents it lacks, and which of
-        father and mother to offer: a slot is offered unless a partner of that
-        sex fills it; a partner of another or unknown sex beside one of a known
-        sex fills the other slot. Its partners must be in the snapshot."""
+        father and mother to offer: with a parent missing the family holds at
+        most one partner, and each slot is offered unless that partner is of
+        its sex. Its partners must be in the snapshot."""
 
         family, missing = self.graph.missing_parents(person_id)
         sexes = {self.people[pid].sex for pid in family.partners} if family else set()
-        unknown = bool(sexes - {"male", "female"})
         return {
             "family_id": family.id if family else None,
             "missing": missing,
-            "father": bool(missing) and "male" not in sexes and not (unknown and "female" in sexes),
-            "mother": bool(missing) and "female" not in sexes and not (unknown and "male" in sexes),
+            "father": bool(missing) and "male" not in sexes,
+            "mother": bool(missing) and "female" not in sexes,
         }
 
     def summary(self, person_id: UUID) -> dict:

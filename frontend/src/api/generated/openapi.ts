@@ -3089,7 +3089,7 @@ export interface components {
             family_id: string | null;
             /**
              * Father
-             * @description Offer to add a father: a parent is missing and no male partner fills it (nor a female one beside one of another or unknown sex)
+             * @description Offer to add a father: a parent is missing, and the one partner there (if any) is not male
              */
             father: boolean;
             /**
@@ -3099,7 +3099,7 @@ export interface components {
             missing: number;
             /**
              * Mother
-             * @description Offer to add a mother, by the same rule
+             * @description Offer to add a mother: a parent is missing, and the one partner there (if any) is not female
              */
             mother: boolean;
         };

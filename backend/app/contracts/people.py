@@ -428,10 +428,13 @@ class PersonMissingParentsOut(StrictResponseModel):
         "fills a slot, whatever their relation to the person)"
     )
     father: bool = Field(
-        description="Offer to add a father: a parent is missing and no male "
-        "partner fills it (nor a female one beside one of another or unknown sex)"
+        description="Offer to add a father: a parent is missing, and the one partner there "
+        "(if any) is not male"
     )
-    mother: bool = Field(description="Offer to add a mother, by the same rule")
+    mother: bool = Field(
+        description="Offer to add a mother: a parent is missing, and the one partner there "
+        "(if any) is not female"
+    )
 
 
 class PersonOut(PersonSummaryOut):
