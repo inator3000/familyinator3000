@@ -190,6 +190,12 @@ def _shift_years(day: date, years: int) -> date:
     return day.replace(year=year)
 
 
+def years_before(day: date, years: int) -> date:
+    """The same day ``years`` earlier (29 February falls on the 28th)."""
+
+    return _shift_years(day, -years)
+
+
 # -- validation --------------------------------------------------------------
 
 

@@ -27,6 +27,15 @@ from app.contracts.sources import (
     PersonSourceOut,
     ProofState,
 )
+from app.domain.people import PHOTO_RULE
+
+
+class PhotoGap(StrEnum):
+    """Research's Photo gap of a living person: no photo, only old ones, only undated ones."""
+
+    NONE = "none"
+    OLD = "old"
+    UNDATED = "undated"
 
 
 class Sex(StrEnum):
@@ -455,6 +464,7 @@ class PersonOut(PersonSummaryOut):
     )
     relatives: RelativesOut
     missing_parents: PersonMissingParentsOut
+    photo: PhotoGap | None = Field(description=PHOTO_RULE)
     places: list[PlaceRefOut] = Field(
         description="The places of the person's own events, each once, in order of the first; "
         "a church, cemetery or building counts as the settlement it lies in "

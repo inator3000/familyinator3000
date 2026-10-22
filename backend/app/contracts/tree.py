@@ -10,9 +10,10 @@ from uuid import UUID
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
 from pydantic import AfterValidator, Field
 
-from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut
+from app.contracts.people import ChildRelation, FamilyKind, PersonSummaryOut, PhotoGap
 from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceAtOut
 from app.domain.graph import MAX_WINDOW, WINDOW_CAP
+from app.domain.people import PHOTO_RULE
 
 # A saved generation limit: 0 to MAX_WINDOW generations; null is all of them.
 Generations = Annotated[int, Field(strict=True, ge=0, le=MAX_WINDOW)]
@@ -102,6 +103,7 @@ class TreePersonOut(PersonSummaryOut):
         " to the focus); null for the Home person themself, without a Home person, and when the"
         " two are not connected"
     )
+    photo: PhotoGap | None = Field(description=PHOTO_RULE)
 
 
 class TreeChildOut(StrictResponseModel):
@@ -369,6 +371,7 @@ class ResearchOut(StrictResponseModel):
         "`GET /api/people?unsourced=true`"
     )
     without_sources: int = Field(description="People with no citation at all (sourced false)")
+    photo: int = Field(description="People with a Photo gap (the person's `photo` is not null)")
 
 
 class CoverageOut(StrictResponseModel):

@@ -416,3 +416,49 @@ __all__ = [
     "preferred",
     "vitals",
 ]
+
+
+# -- photo gap -------------------------------------------------------------------
+
+# How old the newest photo of a living person may be before research asks for a recent one:
+# children change faster, so under ADULT_AGE the limit is shorter.
+PHOTO_YEARS = 10
+PHOTO_YEARS_MINOR = 5
+ADULT_AGE = 18
+
+PHOTO_RULE = (
+    "Research's Photo gap, for the living only (null for the dead and for a living person"
+    " with a recent photo): 'none' when no photo or scan is linked to them (documents do not"
+    f" count), 'old' when the newest dated one ended more than {PHOTO_YEARS} years ago"
+    f" ({PHOTO_YEARS_MINOR} under {ADULT_AGE}), 'undated' when none of them is dated. A photo"
+    " counts by the last day its date states ('abt. 2010' by 2010, 'bet. 2008 and 2012' by"
+    " 2012; an open end such as 'aft. 2010' reaches today); a person is under"
+    f" {ADULT_AGE} when the last day their preferred birth states is less than {ADULT_AGE}"
+    f" years ago, and without a birth date the {PHOTO_YEARS}-year limit holds"
+)
+
+
+def photo_gap(
+    *,
+    living: bool,
+    birth: GenealogicalDate | None,
+    photos: Sequence[GenealogicalDate | None],
+    today: date,
+) -> str | None:
+    """'none', 'old' or 'undated' (PHOTO_RULE); None: nothing to ask for."""
+
+    if not living:
+        return None
+    if not photos:
+        return "none"
+    ends = [
+        dates.stated_end(photo) or today
+        for photo in photos
+        if photo is not None and photo.start is not None
+    ]
+    if not ends:
+        return "undated"
+    born = dates.stated_end(birth) if birth is not None else None
+    minor = born is not None and born > dates.years_before(today, ADULT_AGE)
+    limit = PHOTO_YEARS_MINOR if minor else PHOTO_YEARS
+    return "old" if max(ends) < dates.years_before(today, limit) else None

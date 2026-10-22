@@ -19,6 +19,7 @@ from app.application.archive.places import PlaceIndex
 from app.application.archive.presenters import event_label
 from app.application.media.presenters import media_ref, target_of
 from app.domain import names as name_rules
+from app.domain.dates import GenealogicalDate
 from db.models import Event, EventParticipant, Family, Media, MediaLink, Portrait, Source
 
 
@@ -106,6 +107,35 @@ async def portrait_ids(
             ).scalars()
         )
     return list(dict.fromkeys(found))
+
+
+async def photo_dates(
+    db: AsyncSession, workspace_id: UUID, person_ids: Iterable[UUID] | None = None
+) -> dict[UUID, list[GenealogicalDate | None]]:
+    """The dates of the photos and scans linked to each person (None: undated), for the
+    research's Photo gap; documents show nobody. ``person_ids`` None: everyone."""
+
+    statement = (
+        select(MediaLink.person_id, Media)
+        .join(
+            Media,
+            (Media.id == MediaLink.media_id) & (Media.workspace_id == MediaLink.workspace_id),
+        )
+        .where(
+            MediaLink.workspace_id == workspace_id,
+            MediaLink.person_id.is_not(None),
+            Media.kind != "document",
+        )
+    )
+    if person_ids is not None:
+        ids = set(person_ids)
+        if not ids:
+            return {}
+        statement = statement.where(MediaLink.person_id.in_(ids))
+    found: dict[UUID, list[GenealogicalDate | None]] = defaultdict(list)
+    for person_id, media in await db.execute(statement):
+        found[person_id].append(store.event_date(media))  # type: ignore[arg-type]
+    return found
 
 
 async def portraits_by_person(db: AsyncSession, workspace_id: UUID) -> dict[UUID, Portrait]:

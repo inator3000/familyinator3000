@@ -26,6 +26,7 @@ from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_url
 from app.domain import names as name_rules
 from app.domain import people as people_rules
+from app.domain.dates import GenealogicalDate
 from app.domain.people import EventFact, RelativeBirth, RelativeBirths
 from db.models import Event, Person, PersonName, Portrait
 
@@ -195,6 +196,19 @@ class Snapshot:
         """The person's portrait url; None: the placeholder."""
         found = self.portraits.get(person_id)
         return portrait_url(found) if found is not None else None
+
+    def photo_gap(
+        self, person_id: UUID, photos: dict[UUID, list[GenealogicalDate | None]]
+    ) -> str | None:
+        """Research's Photo gap (``people_rules.PHOTO_RULE``); ``photos`` from
+        ``media_reads.photo_dates``."""
+
+        return people_rules.photo_gap(
+            living=self.summary(person_id)["living"],
+            birth=self.birth_date(person_id),
+            photos=photos.get(person_id, []),
+            today=self.today,
+        )
 
     def missing_parents(self, person_id: UUID) -> dict:
         """The person's birth family, how many parents it lacks, and which of

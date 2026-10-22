@@ -3194,6 +3194,8 @@ export interface components {
             other_names: components["schemas"]["OtherNameOut"][];
             /** Patronymic */
             patronymic: string | null;
+            /** @description Research's Photo gap, for the living only (null for the dead and for a living person with a recent photo): 'none' when no photo or scan is linked to them (documents do not count), 'old' when the newest dated one ended more than 10 years ago (5 under 18), 'undated' when none of them is dated. A photo counts by the last day its date states ('abt. 2010' by 2010, 'bet. 2008 and 2012' by 2012; an open end such as 'aft. 2010' reaches today); a person is under 18 when the last day their preferred birth states is less than 18 years ago, and without a birth date the 10-year limit holds */
+            photo: components["schemas"]["PhotoGap"] | null;
             /**
              * Places
              * @description The places of the person's own events, each once, in order of the first; a church, cemetery or building counts as the settlement it lies in (Velyki Sorochyntsi → Lubny → Poltava)
@@ -3380,6 +3382,12 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * PhotoGap
+         * @description Research's Photo gap of a living person: no photo, only old ones, only undated ones.
+         * @enum {string}
+         */
+        PhotoGap: "none" | "old" | "undated";
         /**
          * PlaceAtOut
          * @description A place as of a record's date, and as it is called today.
@@ -4092,6 +4100,11 @@ export interface components {
              */
             missing_parents: number;
             /**
+             * Photo
+             * @description People with a Photo gap (the person's `photo` is not null)
+             */
+            photo: number;
+            /**
              * Unsourced Events
              * @description Events without a citation
              */
@@ -4702,6 +4715,8 @@ export interface components {
             other_names: components["schemas"]["OtherNameOut"][];
             /** Patronymic */
             patronymic: string | null;
+            /** @description Research's Photo gap, for the living only (null for the dead and for a living person with a recent photo): 'none' when no photo or scan is linked to them (documents do not count), 'old' when the newest dated one ended more than 10 years ago (5 under 18), 'undated' when none of them is dated. A photo counts by the last day its date states ('abt. 2010' by 2010, 'bet. 2008 and 2012' by 2012; an open end such as 'aft. 2010' reaches today); a person is under 18 when the last day their preferred birth states is less than 18 years ago, and without a birth date the 10-year limit holds */
+            photo: components["schemas"]["PhotoGap"] | null;
             /**
              * Portrait Url
              * @description The person's 256 px square portrait; null: show the placeholder

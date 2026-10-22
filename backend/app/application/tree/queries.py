@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.archive import store
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
+from app.application.media import reads as media_reads
 from app.application.people.queries import has_unsourced, missing_parents
 from app.application.tree.cities import city
 from app.contracts.tree import (
@@ -127,6 +128,7 @@ async def tree(
         snap.places,
     )
     in_window = window.generation
+    photos = await media_reads.photo_dates(db, workspace_id, in_window)
     missing = []
     for person_id in in_window:
         family, lacking = graph.missing_parents(person_id)
@@ -151,6 +153,7 @@ async def tree(
                     "generation": level,
                     "city": city(snap, person_id),
                     "kinship": _kinship_out(kinship.get(person_id)),
+                    "photo": snap.photo_gap(person_id, photos),
                 }
                 for person_id, level in in_window.items()
             ],
@@ -449,6 +452,7 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
     unsourced_names = sum(
         1 for names in snap.names.values() for name in names if name.id not in snap.cited.names
     )
+    photos = await media_reads.photo_dates(db, workspace_id)
     birth_years = [
         birth.start.year
         for birth in (snap.birth_date(person_id) for person_id in snap.people)
@@ -544,6 +548,7 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                 "without_sources": sum(
                     1 for summary in summaries.values() if not summary["sourced"]
                 ),
+                "photo": sum(1 for pid in snap.people if snap.photo_gap(pid, photos) is not None),
             },
             "coverage": coverage(graph, home_id) if home is not None else [],
         }
