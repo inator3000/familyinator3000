@@ -31,7 +31,7 @@ import type {
 } from '../api/contracts'
 import { errorAt, type FamilyRule, familyRule } from '../lib/errors'
 import { predictLiving } from '../lib/living'
-import { familyDates, SEX_OPTIONS, shortName } from '../lib/people'
+import { familyDates, givenName, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
 import LivingControl from './LivingControl.vue'
 import PlacePicker from './PlacePicker.vue'
@@ -47,7 +47,7 @@ export interface AddTarget {
 }
 
 /** The child's other parent: one of the anchor's families, or a new family. */
-const ALONE = 'without-partner'
+const ALONE = 'new-without-partner'
 const SOMEONE = 'someone-else'
 
 const props = defineProps<{ target: AddTarget }>()
@@ -77,8 +77,10 @@ const override = ref<boolean | null>(null)
 /** The anchor's full record: their families and what a new relative's Auto reads. */
 const anchorRecord = shallowRef<Person | null>(null)
 const childRelation = ref<ChildRelation>('birth')
-/** A family id, ALONE or SOMEONE; empty until the anchor's families are in. */
+/** A family id, ALONE (a new family alone) or SOMEONE; empty until the families are in. */
 const otherParent = ref<string>('')
+/** The anchor's families are in (or could not be loaded): the field can be used. */
+const familiesLoaded = ref(false)
 const otherQuery = ref('')
 const otherResults = ref<PersonSummary[]>([])
 const otherPicked = ref<PersonSummary | null>(null)
@@ -122,6 +124,17 @@ const subtitle = computed(() => {
 })
 const showsChildRelation = computed(() => !!anchor.value && relation.value !== 'partner')
 const partnerFamilies = computed(() => families.value.filter((family) => family.partner))
+const aloneFamilies = computed(() => families.value.filter((family) => !family.partner))
+/** A partner-less family by its children, so that two of them (a birth child's, an adopted
+ * child's) can be told apart. */
+function aloneLabel(family: PartnerFamily): string {
+  const children = family.children.map((child) =>
+    child.relation === 'birth'
+      ? givenName(child.person)
+      : `${givenName(child.person)} (${child.relation})`,
+  )
+  return `Without a partner · ${children.length ? children.join(', ') : 'no children yet'}`
+}
 const otherParentOptions = computed(() => [
   ...partnerFamilies.value.map((family) => {
     const dates = familyDates(family)
@@ -130,7 +143,11 @@ const otherParentOptions = computed(() => [
       label: `With ${shortName(family.partner!)}${dates ? ` · ${dates}` : ''}`,
     }
   }),
-  { value: ALONE, label: 'Without a partner' },
+  ...aloneFamilies.value.map((family) => ({ value: family.family_id, label: aloneLabel(family) })),
+  {
+    value: ALONE,
+    label: aloneFamilies.value.length ? 'Without a partner, a new family' : 'Without a partner',
+  },
   { value: SOMEONE, label: 'Someone else…' },
 ])
 /** A child of an anchor says who the other parent is, unless Edit family already did. */
@@ -138,11 +155,7 @@ const asksOtherParent = computed(
   () => !!anchor.value && !presetFamily.value && relation.value === 'child',
 )
 const otherParentSummary = computed(() => {
-  if (otherParent.value === ALONE) {
-    return families.value.some((family) => !family.partner)
-      ? `Joins ${anchor.value?.name}’s family without a partner.`
-      : `A new family of ${anchor.value?.name} alone.`
-  }
+  if (otherParent.value === ALONE) return `A new family of ${anchor.value?.name} alone.`
   if (otherParent.value === SOMEONE)
     return otherPicked.value
       ? `A new couple: ${anchor.value?.name} and ${shortName(otherPicked.value)}, with the child.`
@@ -154,6 +167,18 @@ const nameError = computed(() =>
     ? 'A given name or a surname'
     : '',
 )
+
+/** Where a new child goes by default: the latest ongoing couple, else the partner-less
+ * family of the anchor's birth children (an adoptive one is never the default), else a new
+ * family alone. */
+function defaultOtherParent(): string {
+  const couple = latestFamily(partnerFamilies.value)
+  if (couple) return couple.family_id
+  const births = aloneFamilies.value.filter((family) =>
+    family.children.some((child) => child.relation === 'birth'),
+  )
+  return births.length === 1 ? births[0]!.family_id : ALONE
+}
 
 /** The latest ongoing couple: by marriage date when every one has it, else the last added. */
 function latestFamily(list: PartnerFamily[]): PartnerFamily | null {
@@ -183,6 +208,7 @@ function reset() {
   anchorRecord.value = null
   childRelation.value = 'birth'
   otherParent.value = ''
+  familiesLoaded.value = false
   otherQuery.value = ''
   otherResults.value = []
   otherPicked.value = null
@@ -205,6 +231,10 @@ const otherSearchGate = useRequestGate({ abortable: true, invalidateOn: show })
 
 async function loadContext() {
   const request = contextGate.start()
+  await Promise.all([loadMe(request), loadAnchor(request)])
+}
+
+async function loadMe(request: ReturnType<typeof contextGate.start>) {
   try {
     const [home, any] = await Promise.all([
       api.homePerson({ signal: request.signal }),
@@ -216,16 +246,21 @@ async function loadContext() {
   } catch {
     // Without the answer the toggle stays hidden; adding still works.
   }
-  if (anchor.value && request.isCurrent()) {
-    try {
-      const person = await api.person(anchor.value.id, { signal: request.signal })
-      if (!request.isCurrent()) return
-      anchorRecord.value = person
-      families.value = person.relatives.families
-      otherParent.value = latestFamily(partnerFamilies.value)?.family_id ?? ALONE
-    } catch {
-      // Without them the server picks the only family, or asks for one.
-    }
+}
+
+async function loadAnchor(request: ReturnType<typeof contextGate.start>) {
+  if (!anchor.value) return
+  try {
+    const person = await api.person(anchor.value.id, { signal: request.signal })
+    if (!request.isCurrent()) return
+    anchorRecord.value = person
+    families.value = person.relatives.families
+    // A choice made meanwhile stays.
+    if (!otherParent.value) otherParent.value = defaultOtherParent()
+  } catch {
+    // Without them the server picks the only family, or asks for one.
+  } finally {
+    if (request.isCurrent()) familiesLoaded.value = true
   }
 }
 
@@ -448,7 +483,9 @@ async function submit() {
           <FormSelect
             :value="otherParent || null"
             :options="otherParentOptions"
-            placeholder="Loading the families…"
+            :loading="!familiesLoaded"
+            :disabled="!familiesLoaded"
+            :placeholder="familiesLoaded ? 'The families could not be loaded' : 'Loading the families…'"
             aria-label="Other parent"
             @update:value="(value) => (otherParent = String(value ?? ''))"
           />

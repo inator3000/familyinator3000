@@ -429,12 +429,8 @@ async def add_relative(
                 )
                 existing = None
             elif payload.without_partner:
-                alone = [
-                    family
-                    for family in graph.partner_families(person_id)
-                    if family.partner1_id is None or family.partner2_id is None
-                ]
-                existing = alone[0] if alone else None
+                # A family of their own, beside any partner-less one (an adopted child's).
+                existing = None
             else:
                 own = graph.partner_families(person_id)
                 if len(own) > 1:

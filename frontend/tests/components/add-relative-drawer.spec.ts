@@ -245,21 +245,75 @@ describe('Add a relative', () => {
     expect(body).not.toHaveProperty('family_id')
   })
 
-  it('sends Without a partner beside a partner, joining the partner-less family', async () => {
-    partnerFamilies = [family(HANNA_FAMILY, HANNA), family(OTHER_FAMILY, null)]
+  it('lists each partner-less family by its children, and a new family alone', async () => {
+    const child = (given: string, relation: string) => ({
+      person: summary(`${given}-id`, given, 'Kovalenko'),
+      relation,
+      other_relation: null,
+      position: 0,
+      citations: [],
+    })
+    const BIRTH_ALONE = '01a1556d-0000-7000-8000-00000000000d'
+    const ADOPTED_ALONE = '01a1556d-0000-7000-8000-00000000000e'
+    partnerFamilies = [
+      family(HANNA_FAMILY, HANNA),
+      family(BIRTH_ALONE, null, { children: [child('Marko', 'birth')] }),
+      family(ADOPTED_ALONE, null, { children: [child('Yarema', 'adopted')] }),
+    ]
     await open()
     expect(otherParentLabels()).toEqual([
       'With Hanna Shevchuk · married',
-      'Without a partner',
+      'Without a partner · Marko',
+      'Without a partner · Yarema (adopted)',
+      'Without a partner, a new family',
       'Someone else…',
     ])
-    await chooseOtherParent('Without a partner')
-    expect(document.body.textContent).toContain(
-      'Joins Mykola Kovalenko’s family without a partner.',
-    )
+    await chooseOtherParent('Without a partner · Yarema (adopted)')
+    expect((await saveIvan()).family_id).toBe(ADOPTED_ALONE)
+    wrapper!.unmount()
+
+    mocks.fetcher.mockClear()
+    await open()
+    await chooseOtherParent('Without a partner, a new family')
+    expect(document.body.textContent).toContain('A new family of Mykola Kovalenko alone.')
     const body = await saveIvan()
     expect(body.without_partner).toBe(true)
     expect(body).not.toHaveProperty('family_id')
+    wrapper!.unmount()
+
+    // With no couple, a birth child's partner-less family is the default, never an adopted one's.
+    partnerFamilies = [
+      family(ADOPTED_ALONE, null, { children: [child('Yarema', 'adopted')] }),
+      family(BIRTH_ALONE, null, { children: [child('Marko', 'birth')] }),
+    ]
+    await open()
+    expect(otherParent().props('value')).toBe(BIRTH_ALONE)
+    wrapper!.unmount()
+    partnerFamilies = [family(ADOPTED_ALONE, null, { children: [child('Yarema', 'adopted')] })]
+    await open()
+    expect(otherParentLabels()).toEqual([
+      'Without a partner · Yarema (adopted)',
+      'Without a partner, a new family',
+      'Someone else…',
+    ])
+    expect(otherParent().props('value')).toBe('new-without-partner')
+  })
+
+  it('keeps the field shut until the person’s families are in', async () => {
+    let release: () => void = () => {}
+    const fetcher = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (path(input) === `/people/${MYKOLA}` && (init?.method ?? 'GET') === 'GET')
+        await new Promise<void>((resolve) => (release = resolve))
+      return fetcher(input, init)
+    })
+    await open()
+    expect(otherParent().props('disabled')).toBe(true)
+    expect(otherParent().props('value')).toBe(null)
+    release()
+    await flushPromises()
+    expect(otherParent().props('disabled')).toBe(false)
+    expect(otherParent().props('value')).toBe(OTHER_FAMILY)
   })
 
   it('makes a new couple with someone else picked by a search, leaving out the partners', async () => {

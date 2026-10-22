@@ -3953,8 +3953,9 @@ export interface components {
          *     with both (a step-parent is a partner of the parent: add them there);
          *     child → ``family_id`` (the person must be its partner), or
          *     ``other_parent_id`` (a new couple family of the person and them), or
-         *     ``without_partner`` (the person's partner-less family, made if there is
-         *     none), else the person's only family, else a new single-parent family;
+         *     ``without_partner`` (a new family of the person alone; an existing
+         *     partner-less one is a ``family_id``), else the person's only family, else
+         *     a new single-parent family;
          *     sibling → the person's birth family (a parentless one is made if there is
          *     none).
          */
@@ -3980,7 +3981,7 @@ export interface components {
             relation: components["schemas"]["RelativeKind"];
             /**
              * Without Partner
-             * @description For a child: the person's family without a partner, made if there is none
+             * @description For a child: a new family of the person alone (join an existing partner-less family with its family_id)
              * @default false
              */
             without_partner?: boolean;

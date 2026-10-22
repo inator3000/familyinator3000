@@ -259,7 +259,8 @@ async def test_a_new_child_with_its_other_parent_chosen(api_database):
     )
     path = f"/api/people/{taras['id']}/relatives"
 
-    # Without a partner: a new single-parent family beside the couple, then that same one.
+    # Without a partner: a new single-parent family beside the couple, and a new one again:
+    # an existing partner-less family is joined by its family_id.
     alone = await alice.ok(
         "POST",
         path,
@@ -273,10 +274,20 @@ async def test_a_new_child_with_its_other_parent_chosen(api_database):
         path,
         {"relation": "child", "without_partner": True, "person": {"names": [name("Лука")]}},
     )
-    assert again["family"]["id"] == alone["family"]["id"]
-    assert [c["person"]["id"] for c in again["family"]["children"]] == [
+    assert again["family"]["id"] not in {alone["family"]["id"], couple["family"]["id"]}
+    assert [c["person"]["id"] for c in again["family"]["children"]] == [again["person"]["id"]]
+    joined = await alice.ok(
+        "POST",
+        path,
+        {
+            "relation": "child",
+            "family_id": alone["family"]["id"],
+            "person": {"names": [name("Яким")]},
+        },
+    )
+    assert [c["person"]["id"] for c in joined["family"]["children"]] == [
         alone["person"]["id"],
-        again["person"]["id"],
+        joined["person"]["id"],
     ]
 
     # Someone else: a new couple of the two with the child in it, in one call.
@@ -301,7 +312,7 @@ async def test_a_new_child_with_its_other_parent_chosen(api_database):
         "adopted",
     )
     page = await alice.ok("GET", f"/api/people/{taras['id']}")
-    assert len(page["relatives"]["families"]) == 3
+    assert len(page["relatives"]["families"]) == 4
     child = await alice.ok("GET", f"/api/people/{other['person']['id']}")
     assert {p["person"]["id"] for f in child["relatives"]["parents"] for p in f["parents"]} == {
         taras["id"],
