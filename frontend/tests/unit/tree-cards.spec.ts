@@ -160,12 +160,13 @@ describe('card sizes', () => {
     // 6 px inside the card's 1 px border (5 on a phone), and 1 px more to the photo.
     const room = { false: 6 + 36 + 2, true: 5 + 35 + 2 }
     for (const compact of [false, true]) {
+      const small = cardMetrics({ style: 'top', avatar: 'small', fields: [] }, compact).nodeW
       for (const avatar of SIZES) {
         const { nodeW, portrait } = cardMetrics({ style: 'top', avatar, fields: [] }, compact)
-        expect(
-          (nodeW - portrait) / 2,
-          `${avatar} ${compact ? 'phone' : 'desktop'}`,
-        ).toBeGreaterThanOrEqual(room[`${compact}`])
+        const label = `${avatar} ${compact ? 'phone' : 'desktop'}`
+        expect((nodeW - portrait) / 2, label).toBeGreaterThanOrEqual(room[`${compact}`])
+        // A photo that leaves the marks clear on the small photo's card keeps that card's width.
+        if (portrait + room[`${compact}`] * 2 <= small) expect(nodeW, label).toBe(small)
       }
     }
   })
