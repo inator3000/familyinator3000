@@ -424,11 +424,17 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   justify-content: center;
   padding: 7px 2px;
 }
+/* The suggestion rows bleed 6px to each side (their hover fill, as in Relatives). A box that
+ * scrolls one way clips and scrolls the other too, so the bleed sits in its own padding:
+ * without it the rows overflowed sideways, a horizontal scrollbar took the height and a
+ * vertical one followed though everything fitted. Up to its cap the block keeps its height:
+ * the Relatives list gives way first (`.fam-panel__rows`). */
 .fam-panel__research {
   flex: 0 1 auto;
   min-height: 0;
   max-height: 45%;
-  margin-top: 12px;
+  margin: 12px -6px 0;
+  padding: 0 6px;
   overflow-y: auto;
 }
 .fam-panel--mobile .fam-panel__research {
@@ -437,8 +443,12 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
 .fam-panel__section {
   margin-top: 16px;
 }
+/* A short panel takes its shortage from this list (it scrolls anyway): beside its huge shrink
+ * weight the research block's share is far below a pixel, until this list is down to nothing
+ * and the block alone shrinks. (A weight under 1 on the block instead would leave it unable to
+ * shrink then: a lone factor below 1 only gets that fraction of the shortage.) */
 .fam-panel__rows {
-  flex: 1 1 auto;
+  flex: 1 1000000 auto;
   min-height: 0;
   margin: 4px -6px 0;
   overflow-y: auto;
