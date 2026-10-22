@@ -292,8 +292,8 @@ describe('the person page’s actions', () => {
     const pencil = line.querySelector<HTMLButtonElement>('button[aria-label="Edit family"]')
     expect(pencil).not.toBeNull()
     expect(olha.querySelector('[aria-label="Living"]')).not.toBeNull()
-    // Not inside the row's own button, which opens the partner.
-    expect(olha.querySelector('button')!.contains(pencil)).toBe(false)
+    // Not inside the row's own link, which opens the partner.
+    expect(olha.querySelector('.inator-interactive-row__main')!.contains(pencil)).toBe(false)
     pencil!.click()
     await flushPromises()
     const editor = wrapper!.findComponent(FamilyEditorDrawer)
