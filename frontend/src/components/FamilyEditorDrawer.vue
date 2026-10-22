@@ -52,6 +52,7 @@ import {
 } from '../lib/citations'
 import { familyRule } from '../lib/errors'
 import { count, familyDates, givenName, shortName } from '../lib/people'
+import AddPersonDrawer, { type AddTarget } from './AddPersonDrawer.vue'
 import CitationFields from './CitationFields.vue'
 import CitationRow from './CitationRow.vue'
 import CiteSourcePicker from './CiteSourcePicker.vue'
@@ -92,6 +93,8 @@ const evidenceDraft = ref<CitationDraft | null>(null)
 const evidenceProblems = ref<CitationProblems>({})
 const evidenceTouched = ref(false)
 const unciting = ref<{ child: FamilyMember; citation: Citation } | null>(null)
+/** The add form for a new child of this family, over the editor. */
+const addingChild = ref(false)
 
 const kindOptions: { label: string; value: FamilyKind }[] = [
   { label: 'Married', value: 'married' },
@@ -150,6 +153,20 @@ const otherPartner = computed(() => {
   if (!record || !linking.value || linking.value === 'child') return null
   return linking.value === 'partner1' ? record.partner2 : record.partner1
 })
+/** A new child is added through a partner of the family: both partners are its parents. */
+const newChildTarget = computed<AddTarget | null>(() => {
+  const record = family.value
+  const first = filledSlots.value[0]?.person
+  if (!record || !first) return null
+  return {
+    anchor: { id: first.id, name: shortName(first) },
+    relation: 'child',
+    family: {
+      id: record.id,
+      parents: filledSlots.value.map((entry) => shortName(entry.person!)).join(' and '),
+    },
+  }
+})
 /** Only a family with children and a partner already in it asks whose children they are. */
 const asksTheirsToo = computed(() => !!otherPartner.value && children.value.length > 0)
 
@@ -164,6 +181,7 @@ function reset() {
   problem.value = null
   busyKey.value = ''
   confirming.value = false
+  addingChild.value = false
   evidenceOpen.value = new Set()
   closeEvidence()
   unciting.value = null
@@ -332,6 +350,13 @@ function pick(person: PersonSummary) {
         : { partner2_id: person.id, children_relation: 'birth' },
     ),
   )
+}
+
+function childAdded() {
+  const id = familyId.value
+  if (!id) return
+  emit('changed', { familyId: id, deleted: false })
+  void load()
 }
 
 function setRelation(child: FamilyMember, field: Relation, relation: ChildRelation) {
@@ -746,6 +771,14 @@ const deleteText = computed(() => {
           <SoftButton size="small" :disabled="pending" @click="openLink('child')">
             <template #icon><n-icon :component="PersonAddOutline" /></template>Link a child
           </SoftButton>
+          <SoftButton
+            v-if="newChildTarget"
+            size="small"
+            :disabled="pending"
+            @click="addingChild = true"
+          >
+            <template #icon><n-icon :component="AddOutline" /></template>Add a new child
+          </SoftButton>
         </div>
       </FormField>
     </FormStack>
@@ -759,6 +792,13 @@ const deleteText = computed(() => {
       </ModalFooter>
     </template>
   </ModalCard>
+
+  <AddPersonDrawer
+    v-if="newChildTarget"
+    v-model:show="addingChild"
+    :target="newChildTarget"
+    @saved="childAdded"
+  />
 
   <ModalCard
     :show="Boolean(unciting)"
@@ -871,6 +911,9 @@ const deleteText = computed(() => {
   overflow: hidden;
 }
 .fam-family__add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-top: 10px;
 }
 .fam-family__note {

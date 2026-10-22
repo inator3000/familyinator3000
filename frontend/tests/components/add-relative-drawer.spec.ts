@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
+import { FormSelect } from '@inator/ui-kit'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import { pressOutside } from '../support/modal'
 
@@ -38,7 +39,11 @@ const summary = (id: string, given: string, surname: string) => ({
   age_at_death: null,
   updated_at: '2026-10-19T00:00:00Z',
 })
-const family = (id: string, partner: ReturnType<typeof summary>) => ({
+const family = (
+  id: string,
+  partner: ReturnType<typeof summary> | null,
+  extra: Record<string, unknown> = {},
+) => ({
   family_id: id,
   kind: 'married',
   partner,
@@ -46,11 +51,21 @@ const family = (id: string, partner: ReturnType<typeof summary>) => ({
   divorce: null,
   ended: false,
   children: [],
+  ...extra,
 })
+const married = (year: number) => ({
+  event_id: `m-${year}`,
+  date: { display: String(year), sort_key: year * 10000 },
+  place: null,
+  place_text: null,
+})
+const HANNA = summary('01a1556d-0000-7000-8000-0000000000a1', 'Hanna', 'Shevchuk')
+const LIUDMYLA = summary('01a1556d-0000-7000-8000-0000000000a2', 'Liudmyla', 'Sydorenko')
 
 let relativeReply: () => Response | Promise<Response>
 let anchorExtra: Record<string, unknown> = {}
 let found: ReturnType<typeof summary>[] = []
+let partnerFamilies: ReturnType<typeof family>[] = []
 
 function path(input: unknown): string {
   const url = input instanceof Request ? input.url : String(input)
@@ -96,6 +111,7 @@ describe('Add a relative', () => {
     mocks.fetcher.mockReset()
     anchorExtra = {}
     found = []
+    partnerFamilies = [family(HANNA_FAMILY, HANNA), family(OTHER_FAMILY, LIUDMYLA)]
     relativeReply = () =>
       Response.json(
         {
@@ -117,10 +133,7 @@ describe('Add a relative', () => {
             parents: [],
             siblings: [],
             step_parents: [],
-            families: [
-              family(HANNA_FAMILY, summary('h', 'Hanna', 'Shevchuk')),
-              family(OTHER_FAMILY, summary('l', 'Liudmyla', 'Sydorenko')),
-            ],
+            families: partnerFamilies,
           },
           ...anchorExtra,
         })
@@ -138,7 +151,7 @@ describe('Add a relative', () => {
     vi.useRealTimers()
   })
 
-  async function open(relation: 'child' | 'parent' = 'child') {
+  async function open(relation: 'child' | 'parent' | 'partner' | 'sibling' = 'child') {
     wrapper = mount(AddPersonDrawer, {
       attachTo: document.body,
       props: {
@@ -150,27 +163,173 @@ describe('Add a relative', () => {
     await flushPromises()
   }
 
-  it('asks which family a child of someone with two partners joins, and sends it', async () => {
-    await open()
-    expect(button('With Hanna Shevchuk')).toBeTruthy()
-    button('With Liudmyla Sydorenko').click()
+  const otherParent = () => wrapper!.findComponent(FormSelect)
+  const otherParentLabels = () =>
+    (otherParent().props('options') as { label: string }[]).map((option) => option.label)
+  async function chooseOtherParent(label: string) {
+    const options = otherParent().props('options') as { label: string; value: string }[]
+    const option = options.find((item) => item.label === label)
+    if (!option) throw new Error(`no ${label} option`)
+    otherParent().vm.$emit('update:value', option.value)
     await flushPromises()
+  }
+  async function saveIvan() {
     await type('e.g. Mykola', 'Ivan')
-    await type('14 May 1921, abt. 1890', 'abt. 1958')
     button('Save').click()
     await flushPromises()
-
     const [request, ...more] = sent()
     expect(more).toEqual([])
-    expect(new URL(request!.url).pathname).toBe(`/api/people/${MYKOLA}/relatives`)
-    const body = await request!.json()
+    return request!.json()
+  }
+
+  it('asks for the other parent of a child: each partner, without a partner, someone else', async () => {
+    await open()
+    expect(otherParentLabels()).toEqual([
+      'With Hanna Shevchuk · married',
+      'With Liudmyla Sydorenko · married',
+      'Without a partner',
+      'Someone else…',
+    ])
+    await chooseOtherParent('With Hanna Shevchuk · married')
+    await type('14 May 1921, abt. 1890', 'abt. 1958')
+    const body = await saveIvan()
     expect(body).toMatchObject({
       relation: 'child',
       child_relation: 'birth',
-      family_id: OTHER_FAMILY,
+      family_id: HANNA_FAMILY,
       person: { names: [{ type: 'birth', given: 'Ivan' }], birth: { date: { text: 'abt. 1958' } } },
     })
     expect(wrapper!.emitted('saved')?.[0]?.[0]).toMatchObject({ given: 'Ivan' })
+  })
+
+  it('asks for the other parent with one partner too, and starts on that partner', async () => {
+    partnerFamilies = [family(HANNA_FAMILY, HANNA)]
+    await open()
+    expect(otherParentLabels()).toEqual([
+      'With Hanna Shevchuk · married',
+      'Without a partner',
+      'Someone else…',
+    ])
+    expect(otherParent().props('value')).toBe(HANNA_FAMILY)
+    expect((await saveIvan()).family_id).toBe(HANNA_FAMILY)
+  })
+
+  it('starts on the latest ongoing partner', async () => {
+    // Undated: the one added last.
+    await open()
+    expect(otherParent().props('value')).toBe(OTHER_FAMILY)
+    wrapper!.unmount()
+
+    // An ended family is not the default while another is ongoing.
+    partnerFamilies = [family(HANNA_FAMILY, HANNA), family(OTHER_FAMILY, LIUDMYLA, { ended: true })]
+    await open()
+    expect(otherParent().props('value')).toBe(HANNA_FAMILY)
+    wrapper!.unmount()
+
+    // Dated: the latest marriage, whatever order they were added in.
+    partnerFamilies = [
+      family(HANNA_FAMILY, HANNA, { marriage: married(1971) }),
+      family(OTHER_FAMILY, LIUDMYLA, { marriage: married(1950) }),
+    ]
+    await open()
+    expect(otherParent().props('value')).toBe(HANNA_FAMILY)
+  })
+
+  it('starts on Without a partner when there is no partner, and sends it', async () => {
+    partnerFamilies = []
+    await open()
+    expect(otherParentLabels()).toEqual(['Without a partner', 'Someone else…'])
+    expect(document.body.textContent).toContain('A new family of Mykola Kovalenko alone.')
+    const body = await saveIvan()
+    expect(body.without_partner).toBe(true)
+    expect(body).not.toHaveProperty('family_id')
+  })
+
+  it('sends Without a partner beside a partner, joining the partner-less family', async () => {
+    partnerFamilies = [family(HANNA_FAMILY, HANNA), family(OTHER_FAMILY, null)]
+    await open()
+    expect(otherParentLabels()).toEqual([
+      'With Hanna Shevchuk · married',
+      'Without a partner',
+      'Someone else…',
+    ])
+    await chooseOtherParent('Without a partner')
+    expect(document.body.textContent).toContain(
+      'Joins Mykola Kovalenko’s family without a partner.',
+    )
+    const body = await saveIvan()
+    expect(body.without_partner).toBe(true)
+    expect(body).not.toHaveProperty('family_id')
+  })
+
+  it('makes a new couple with someone else picked by a search, leaving out the partners', async () => {
+    vi.useFakeTimers()
+    const iryna = summary('01a1556d-0000-7000-8000-0000000000a3', 'Iryna', 'Hnatiuk')
+    found = [HANNA, iryna, summary(MYKOLA, 'Mykola', 'Kovalenko')]
+    await open()
+    await chooseOtherParent('Someone else…')
+
+    // Nobody picked yet: the field says so and nothing is sent.
+    await type('e.g. Mykola', 'Ivan')
+    button('Save').click()
+    await flushPromises()
+    expect(sent()).toEqual([])
+    expect(document.body.textContent).toContain('Choose the other parent')
+
+    await type('Search the other parent by name', 'a')
+    await vi.advanceTimersByTimeAsync(250)
+    await flushPromises()
+    const rows = [...document.body.querySelectorAll('.fam-add__results .fam-row-title')].map(
+      (row) => row.textContent,
+    )
+    expect(rows).toEqual(['Iryna Hnatiuk'])
+    ;(
+      document.body.querySelector(
+        '.fam-add__results [role="button"], .fam-add__results button',
+      ) as HTMLElement
+    ).click()
+    await flushPromises()
+    expect(document.body.textContent).toContain(
+      'A new couple: Mykola Kovalenko and Iryna Hnatiuk, with the child.',
+    )
+    button('Save').click()
+    await flushPromises()
+    const [request] = sent()
+    const body = await request!.json()
+    expect(body).toMatchObject({ relation: 'child', other_parent_id: iryna.id })
+    expect(body).not.toHaveProperty('family_id')
+  })
+
+  it('puts a pair that already has a family on the Other parent field', async () => {
+    const existing = '01a1556d-0000-7000-8000-00000000000c'
+    relativeReply = () =>
+      Response.json(
+        {
+          detail: {
+            code: 'family.duplicate_pair',
+            message: 'server words',
+            params: { family_id: existing, path: 'other_parent_id' },
+          },
+        },
+        { status: 409 },
+      )
+    await open()
+    await saveIvan()
+    const field = [...document.body.querySelectorAll('fieldset')].find((item) =>
+      item.textContent?.includes('Other parent'),
+    )
+    expect(field?.textContent).toContain('These two are already partners in another family.')
+    button('Open the existing family').click()
+    expect(wrapper!.emitted('openFamily')).toEqual([[existing]])
+  })
+
+  it('asks no other parent for a parent, a partner or a sibling', async () => {
+    for (const relation of ['parent', 'partner', 'sibling'] as const) {
+      await open(relation)
+      expect(otherParent().exists()).toBe(false)
+      wrapper!.unmount()
+    }
+    wrapper = null
   })
 
   it('offers no Step child relation, and says where a step-parent goes', async () => {

@@ -4,6 +4,7 @@ import { NInput } from 'naive-ui'
 import {
   ActionButton,
   FormField,
+  FormSelect,
   FormStack,
   InlineNotice,
   InteractiveRow,
@@ -41,7 +42,13 @@ export interface AddTarget {
   anchor: { id: string; name: string } | null
   relation: RelativeKind | null
   sex?: Sex | null
+  /** A new child of this family (Edit family): the anchor is one of its partners. */
+  family?: { id: string; parents: string } | null
 }
+
+/** The child's other parent: one of the anchor's families, or a new family. */
+const ALONE = 'without-partner'
+const SOMEONE = 'someone-else'
 
 const props = defineProps<{ target: AddTarget }>()
 const show = defineModel<boolean>('show', { required: true })
@@ -70,7 +77,11 @@ const override = ref<boolean | null>(null)
 /** The anchor's full record: their families and what a new relative's Auto reads. */
 const anchorRecord = shallowRef<Person | null>(null)
 const childRelation = ref<ChildRelation>('birth')
-const familyId = ref<string>('')
+/** A family id, ALONE or SOMEONE; empty until the anchor's families are in. */
+const otherParent = ref<string>('')
+const otherQuery = ref('')
+const otherResults = ref<PersonSummary[]>([])
+const otherPicked = ref<PersonSummary | null>(null)
 const thisIsMe = ref(false)
 const offerMe = ref(false)
 const families = ref<PartnerFamily[]>([])
@@ -99,32 +110,62 @@ const childRelationOptions: { label: string; value: ChildRelation }[] = [
   { label: 'Adopted', value: 'adopted' },
   { label: 'Foster', value: 'foster' },
 ]
+const presetFamily = computed(() => (anchor.value ? (props.target.family ?? null) : null))
 const title = computed(() => {
+  if (presetFamily.value) return 'Add a new child'
   if (!anchor.value) return 'New person'
   return `Add ${relationOptions.find((option) => option.value === relation.value)!.label.toLowerCase()}`
 })
-const subtitle = computed(() => (anchor.value ? `Relative of ${anchor.value.name}` : ''))
+const subtitle = computed(() => {
+  if (presetFamily.value) return `Child of ${presetFamily.value.parents}`
+  return anchor.value ? `Relative of ${anchor.value.name}` : ''
+})
 const showsChildRelation = computed(() => !!anchor.value && relation.value !== 'partner')
-const familyOptions = computed(() =>
-  families.value.map((family) => ({
-    value: family.family_id,
-    label: family.partner ? `With ${shortName(family.partner)}` : 'Without a partner',
-    hint: familyDates(family),
-  })),
+const partnerFamilies = computed(() => families.value.filter((family) => family.partner))
+const otherParentOptions = computed(() => [
+  ...partnerFamilies.value.map((family) => {
+    const dates = familyDates(family)
+    return {
+      value: family.family_id,
+      label: `With ${shortName(family.partner!)}${dates ? ` · ${dates}` : ''}`,
+    }
+  }),
+  { value: ALONE, label: 'Without a partner' },
+  { value: SOMEONE, label: 'Someone else…' },
+])
+/** A child of an anchor says who the other parent is, unless Edit family already did. */
+const asksOtherParent = computed(
+  () => !!anchor.value && !presetFamily.value && relation.value === 'child',
 )
-const asksFamily = computed(() => relation.value === 'child' && families.value.length > 1)
+const otherParentSummary = computed(() => {
+  if (otherParent.value === ALONE) {
+    return families.value.some((family) => !family.partner)
+      ? `Joins ${anchor.value?.name}’s family without a partner.`
+      : `A new family of ${anchor.value?.name} alone.`
+  }
+  if (otherParent.value === SOMEONE)
+    return otherPicked.value
+      ? `A new couple: ${anchor.value?.name} and ${shortName(otherPicked.value)}, with the child.`
+      : ''
+  return ''
+})
 const nameError = computed(() =>
   touched.value && who.value === 'new' && !given.value.trim() && !surname.value.trim()
     ? 'A given name or a surname'
     : '',
 )
-const relationText = computed(() => {
-  if (relation.value === 'child' && families.value.length === 1) {
-    const partner = families.value[0]!.partner
-    return partner ? `Child of ${anchor.value?.name} and ${shortName(partner)}` : ''
-  }
-  return ''
-})
+
+/** The latest ongoing couple: by marriage date when every one has it, else the last added. */
+function latestFamily(list: PartnerFamily[]): PartnerFamily | null {
+  const ongoing = list.filter((family) => !family.ended)
+  const pool = ongoing.length ? ongoing : list
+  if (!pool.length) return null
+  const dated = pool.every((family) => family.marriage?.date?.sort_key != null)
+  if (!dated) return pool[pool.length - 1]!
+  return pool.reduce((best, family) =>
+    family.marriage!.date!.sort_key! >= best.marriage!.date!.sort_key! ? family : best,
+  )
+}
 
 function reset() {
   relation.value = props.target.relation ?? 'child'
@@ -141,7 +182,10 @@ function reset() {
   override.value = null
   anchorRecord.value = null
   childRelation.value = 'birth'
-  familyId.value = ''
+  otherParent.value = ''
+  otherQuery.value = ''
+  otherResults.value = []
+  otherPicked.value = null
   thisIsMe.value = false
   offerMe.value = false
   families.value = []
@@ -157,6 +201,7 @@ function reset() {
 // A reopened form or a newer search wins over answers still on their way.
 const contextGate = useRequestGate({ abortable: true, invalidateOn: show })
 const searchGate = useRequestGate({ abortable: true, invalidateOn: show })
+const otherSearchGate = useRequestGate({ abortable: true, invalidateOn: show })
 
 async function loadContext() {
   const request = contextGate.start()
@@ -177,9 +222,9 @@ async function loadContext() {
       if (!request.isCurrent()) return
       anchorRecord.value = person
       families.value = person.relatives.families
-      if (families.value.length) familyId.value = families.value[0]!.family_id
+      otherParent.value = latestFamily(partnerFamilies.value)?.family_id ?? ALONE
     } catch {
-      // A child of a person with several families then gets the server's question.
+      // Without them the server picks the only family, or asks for one.
     }
   }
 }
@@ -212,6 +257,31 @@ watch(query, (text) => {
   }, 200)
 })
 
+let otherTimer: ReturnType<typeof setTimeout> | undefined
+watch(otherQuery, (text) => {
+  clearTimeout(otherTimer)
+  if (!text.trim()) {
+    otherResults.value = []
+    return
+  }
+  otherTimer = setTimeout(async () => {
+    const request = otherSearchGate.start()
+    try {
+      const page = await api.people({ q: text.trim(), limit: 8 }, { signal: request.signal })
+      if (!request.isCurrent()) return
+      // The anchor's partners are options of their own; the child is not their own parent.
+      const taken = new Set([
+        anchor.value?.id,
+        picked.value?.id,
+        ...partnerFamilies.value.map((family) => family.partner!.id),
+      ])
+      otherResults.value = page.items.filter((item) => !taken.has(item.id))
+    } catch {
+      if (request.isCurrent()) otherResults.value = []
+    }
+  }, 200)
+})
+
 // What Auto will say: a typed death or birth first, else what the anchor passes on.
 const predicted = computed(() =>
   predictLiving({
@@ -235,7 +305,11 @@ const personRule = computed(() =>
     : null,
 )
 const familyRuleText = computed(() =>
-  rule.value && asksFamily.value && rule.value.path === 'family_id' ? rule.value.message : null,
+  rule.value &&
+  asksOtherParent.value &&
+  (rule.value.path === 'family_id' || rule.value.path === 'other_parent_id')
+    ? rule.value.message
+    : null,
 )
 const otherRule = computed(() =>
   rule.value && !personRule.value && !familyRuleText.value ? rule.value : null,
@@ -268,6 +342,15 @@ function personInput(): PersonInput {
   }
 }
 
+/** Where a new child goes: the preset family, a chosen one, alone, or a new couple. */
+function childFamily() {
+  if (relation.value !== 'child') return {}
+  if (presetFamily.value) return { family_id: presetFamily.value.id }
+  if (otherParent.value === ALONE) return { without_partner: true }
+  if (otherParent.value === SOMEONE) return { other_parent_id: otherPicked.value!.id }
+  return otherParent.value ? { family_id: otherParent.value } : {}
+}
+
 // One save at a time: Enter and the button share the request in flight.
 const { pending: saving, run: save } = useAsyncAction(submit)
 const busy = computed(() => saving.value || placePending.value)
@@ -284,13 +367,17 @@ async function submit() {
     failure.value = 'Choose who to link.'
     return
   }
+  if (asksOtherParent.value && otherParent.value === SOMEONE && !otherPicked.value) {
+    errors.value = { other_parent_id: 'Choose the other parent' }
+    return
+  }
   try {
     let saved: PersonSummary
     if (anchor.value) {
       const answer = await api.addRelative(anchor.value.id, {
         relation: relation.value,
         child_relation: showsChildRelation.value ? childRelation.value : 'birth',
-        family_id: relation.value === 'child' && familyId.value ? familyId.value : null,
+        ...childFamily(),
         ...(who.value === 'existing' ? { person_id: picked.value!.id } : { person: personInput() }),
       })
       saved = answer.person
@@ -321,7 +408,7 @@ async function submit() {
       errorAt(found, 'death') ||
       errorAt(found, 'names') ||
       errorAt(found, 'living_override') ||
-      errorAt(found, 'family_id')
+      (asksOtherParent.value && (errorAt(found, 'family_id') || errorAt(found, 'other_parent_id')))
     if (!placed) failure.value = requestFailureMessage(error, 'The person could not be saved')
   }
 }
@@ -331,7 +418,7 @@ async function submit() {
   <ModalCard v-model:show="show" :title="title" :subtitle="subtitle" size="compact" :busy="busy">
     <form class="fam-add" @submit.prevent="save">
       <FormStack>
-        <FormField v-if="anchor" group label="Relation">
+        <FormField v-if="anchor && !presetFamily" group label="Relation">
           <SegmentedPicker
             v-model="relation"
             :options="relationOptions"
@@ -339,7 +426,7 @@ async function submit() {
             size="small"
           />
         </FormField>
-        <FormField v-if="anchor" group label="Who">
+        <FormField v-if="anchor && !presetFamily" group label="Who">
           <SegmentedPicker
             v-model="who"
             :options="whoOptions"
@@ -458,20 +545,48 @@ async function submit() {
           </p>
         </FormField>
         <FormField
-          v-if="asksFamily"
+          v-if="asksOtherParent"
           group
-          label="Family"
-          :error="errorAt(errors, 'family_id') || (familyRuleText ?? '')"
+          label="Other parent"
+          :error="
+            errorAt(errors, 'family_id') ||
+            errorAt(errors, 'other_parent_id') ||
+            (familyRuleText ?? '')
+          "
         >
-          <SegmentedPicker
-            v-model="familyId"
-            :options="familyOptions"
-            aria-label="Which family"
-            size="small"
-            fit="content"
+          <FormSelect
+            :value="otherParent || null"
+            :options="otherParentOptions"
+            placeholder="Loading the families…"
+            aria-label="Other parent"
+            @update:value="(value) => (otherParent = String(value ?? ''))"
           />
+          <template v-if="otherParent === SOMEONE">
+            <SearchInput
+              v-model="otherQuery"
+              class="fam-add__other-search"
+              placeholder="Search the other parent by name"
+              aria-label="Search the other parent"
+            />
+            <div v-if="otherResults.length" class="fam-add__results">
+              <InteractiveRow
+                v-for="(item, index) in otherResults"
+                :key="item.id"
+                :last="index === otherResults.length - 1"
+                :class="{ 'fam-add__picked': otherPicked?.id === item.id }"
+                @activate="otherPicked = item"
+              >
+                <template #leading
+                  ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
+                >
+                <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
+                <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
+              </InteractiveRow>
+            </div>
+            <p v-else-if="otherQuery.trim()" class="fam-add__empty">Nobody by that name yet.</p>
+          </template>
+          <p v-if="otherParentSummary" class="fam-add__empty">{{ otherParentSummary }}</p>
         </FormField>
-        <p v-else-if="relationText" class="fam-add__empty">{{ relationText }}</p>
 
         <ToggleField
           v-if="offerMe && who === 'new'"
@@ -510,6 +625,9 @@ async function submit() {
   border: 1px solid var(--color-border);
   border-radius: 10px;
   overflow: hidden;
+}
+.fam-add__other-search {
+  margin-top: 8px;
 }
 .fam-add__picked {
   background: var(--color-brand-soft);

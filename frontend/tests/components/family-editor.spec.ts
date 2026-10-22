@@ -487,6 +487,73 @@ describe('Edit a family', () => {
     expect(() => button('Step')).toThrow()
   })
 
+  it('adds a new child to this family through the add form, then lists it', async () => {
+    const OSTAP = '01a1556d-0000-7000-8000-0000000000c3'
+    const ostap = summary(OSTAP, 'Ostap', 'Kovalenko', 'male')
+    replies['GET /me/home-person'] = () => Response.json({ person: null })
+    replies['GET /people'] = () =>
+      Response.json({ items: [], total: 3, has_more: false, next_cursor: null })
+    replies[`GET /people/${PETRO}`] = () =>
+      Response.json({
+        ...summary(PETRO, 'Petro', 'Kovalenko', 'male'),
+        relatives: { parents: [], siblings: [], step_parents: [], families: [] },
+      })
+    replies[`POST /people/${PETRO}/relatives`] = () => {
+      const withOstap = familyOut({
+        children: [...familyOut().children, member(ostap, 2, 'adopted')],
+      })
+      replies[`GET /families/${FAMILY}`] = () => Response.json(withOstap)
+      return Response.json({ person: ostap, family: withOstap }, { status: 201 })
+    }
+    await open()
+    expect(button('Link a child')).toBeTruthy()
+    button('Add a new child').click()
+    await flushPromises()
+
+    const dialogs = [...document.body.querySelectorAll('[role="dialog"]')]
+    expect(dialogs).toHaveLength(2)
+    // The add form opens over the editor.
+    const form = dialogs[1]!
+    expect(form.textContent).toContain('Add a new child')
+    expect(form.textContent).toContain('Child of Petro Kovalenko and Liudmyla Sydorenko')
+    // The family is chosen already: no relation, no who, no other parent to pick.
+    expect(form.textContent).not.toContain('Other parent')
+    expect(form.textContent).not.toContain('Existing person')
+    for (const label of ['Birth', 'Adopted', 'Foster'])
+      expect(buttonNamed(label, form)).toBeTruthy()
+    buttonNamed('Adopted', form).click()
+    const given = form.querySelector<HTMLInputElement>('input[placeholder="e.g. Mykola"]')!
+    given.value = 'Ostap'
+    given.dispatchEvent(new Event('input'))
+    await flushPromises()
+    buttonNamed('Save', form).click()
+    await flushPromises()
+
+    const posted = sent('POST')
+    expect(posted.map(route)).toEqual([`POST /people/${PETRO}/relatives`])
+    expect(await posted[0]!.json()).toMatchObject({
+      relation: 'child',
+      family_id: FAMILY,
+      child_relation: 'adopted',
+      person: { names: [{ given: 'Ostap' }] },
+    })
+    expect(wrapper!.emitted('changed')).toEqual([[{ familyId: FAMILY, deleted: false }]])
+    const children = [...document.body.querySelectorAll('.fam-family__child .fam-row-title')]
+    expect(children.map((row) => row.textContent)).toEqual([
+      'Iryna Kovalenko',
+      'Andrii Kovalenko',
+      'Ostap Kovalenko',
+    ])
+  })
+
+  it('offers no new child in a family without partners: there is nobody to add it through', async () => {
+    replies[`GET /families/${FAMILY}`] = () =>
+      Response.json(familyOut({ partner1: null, partner2: null }))
+    await open()
+    expect(button('Link a child')).toBeTruthy()
+    expect(() => button('Add a new child')).toThrow()
+  })
+
   it('closes when removing a child took the family with it', async () => {
     replies[`DELETE /families/${FAMILY}/children/${IRYNA}`] = () =>
       Response.json({ ok: true, family_deleted: true })
