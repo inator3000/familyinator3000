@@ -43,10 +43,14 @@ const SIDE = {
   compact: { w: 116, h: 52, minPad: 7, patronymic: 12, age: 20, relation: 20 },
 } as const
 
-/** The photo-on-top card: its width, the padding above and below, the photo's gap. */
+/** The photo-on-top card: its width, the padding above and below, the photo's gap, and the
+ * least width of a card its photo widens (`wide`). On the desktop that is the large photo's
+ * card, 144 px for the marks; 146 keeps its 128 px text column wide enough for the surname at
+ * 11.5 px / 500 in ui-kit's Inter: «Кравченко-Заболотна» is 127.3 px (125.6 px at 400, whole
+ * in the 126 px column before). On the phone it is cut at either weight, so it stays. */
 const TOP = {
-  desktop: { w: 128, pad: 9, gap: 5 },
-  compact: { w: 108, pad: 7, gap: 4 },
+  desktop: { w: 128, pad: 9, gap: 5, wide: 146 },
+  compact: { w: 108, pad: 7, gap: 4, wide: 0 },
 } as const
 
 /** The marks' row (no source, conflict, living): in the bottom right corner with the photo left
@@ -121,7 +125,8 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
     // three stay clear of it.
     const top = TOP[device]
     const marks = MARKS[device]
-    const nodeW = Math.max(top.w, portrait + 2 * (marks.right + marks.w + MARKS_CLEAR))
+    const byMarks = portrait + 2 * (marks.right + marks.w + MARKS_CLEAR)
+    const nodeW = byMarks > top.w ? Math.max(byMarks, top.wide) : top.w
     const nodeH = top.pad * 2 + portrait + top.gap + lines
     return { nodeW, nodeH, portrait, text: lines, nameGap, besideMarks: [] }
   }
