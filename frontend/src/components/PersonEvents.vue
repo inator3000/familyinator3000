@@ -298,7 +298,9 @@ function thumbLabel(event: PersonEvent): string {
   top: 14px;
   bottom: -2px;
   width: 2px;
-  background: var(--color-divider);
+  /* The kit's line that still shows on the card it sits on: --color-divider is about
+     1.02:1 on the card and cannot be seen; this is about 1.66:1 (Misaka 19088). */
+  background: var(--color-border-strong);
 }
 .timeline__item:last-child::before {
   display: none;
