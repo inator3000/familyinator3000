@@ -144,6 +144,27 @@ describe('today on the dashboard', () => {
     }
   })
 
+  it('names the settlement of a birth in a street, not the street (Misaka 19138)', async () => {
+    const [day] = board.on_this_day
+    day!.place = {
+      id: 'pl-street',
+      type: 'building',
+      name: 'вул. Садова, 12',
+      name_today: 'вул. Садова, 12',
+      name_then: 'вул. Садова, 12, Зелена Долина, Лубенський р-н',
+      name_now: 'вул. Садова, 12, Зелена Долина, Лубенський р-н',
+      settlement: 'Зелена Долина',
+    } as never
+    try {
+      await mountHome()
+      const row = onThisDay().parentElement!.textContent!
+      expect(row).toContain('21 Oct 2017 · Зелена Долина')
+      expect(row).not.toContain('Садова')
+    } finally {
+      day!.place = null
+    }
+  })
+
   it('names a married woman by her display name, not her birth surname', async () => {
     const [day] = board.on_this_day
     const saved = day!.people
