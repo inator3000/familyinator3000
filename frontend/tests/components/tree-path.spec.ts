@@ -617,14 +617,16 @@ describe('the canvas’s shift+click', () => {
   const look = { fields: ['patronymic'] as const, avatar: 'small' as const, style: 'side' as const }
   const base = () => ({ ...mykola, home_id: ANDRII }) as unknown as Tree
 
-  it('asks for a path only with another card selected; a plain click selects', async () => {
-    wrapper = mount(TreeCanvas, { props: { tree: base(), cards: look }, attachTo: document.body })
+  it('asks for a path on a shift+click on any card but the selected one; a plain click selects', async () => {
+    wrapper = mount(TreeCanvas, {
+      props: { tree: base(), cards: look, selected: IRYNA },
+      attachTo: document.body,
+    })
     const shift = (personId: string) =>
       cardOf(personId).dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true }))
-    shift(OLHA)
+    shift(IRYNA)
     expect(wrapper.emitted('pathTo')).toBeUndefined()
-    expect(wrapper.emitted('select')).toEqual([[OLHA]])
-    await wrapper.setProps({ selected: IRYNA })
+    expect(wrapper.emitted('select')).toEqual([[IRYNA]])
     shift(OLHA)
     expect(wrapper.emitted('pathTo')).toEqual([[OLHA]])
     expect(wrapper.emitted('select')).toHaveLength(1)
@@ -633,6 +635,10 @@ describe('the canvas’s shift+click', () => {
       new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }),
     )
     expect(wrapper.emitted('pathTo')).toEqual([[OLHA], [PETRO]])
+    // With nothing selected (the panel closed) the page draws it from its own start.
+    await wrapper.setProps({ selected: null })
+    shift(IRYNA)
+    expect(wrapper.emitted('pathTo')).toEqual([[OLHA], [PETRO], [IRYNA]])
   })
 
   it('lights only the emphasised people, and the mini diagram ignores an emphasis', async () => {

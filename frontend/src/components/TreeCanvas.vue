@@ -458,9 +458,10 @@ function onClickCapture(event: MouseEvent) {
   suppressClick = false
 }
 
-/** A card's click: a shift+click asks for the path from the selected person instead. */
+/** A card's click: a shift+click asks for the path to this person instead (from the selected
+ * one, or, with nothing selected, from where the page says). */
 function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
-  if (props.mode === 'canvas' && event.shiftKey && props.selected && props.selected !== personId) {
+  if (props.mode === 'canvas' && event.shiftKey && props.selected !== personId) {
     event.preventDefault()
     emit('pathTo', personId)
     return
@@ -512,6 +513,15 @@ const labels = computed(() => {
     label: (generation) => generationLabel(generation, named),
   })
 })
+
+/** What the labels yield to: every card with text (people, their repeats, the "add" ghosts). */
+const cardBoxes = computed(() =>
+  labelStrip.value
+    ? layout.value.nodes
+        .filter((node) => node.kind === 'person' || node.kind === 'ref' || node.kind === 'ghost')
+        .map(({ x, y, w, h }) => ({ x, y, w, h }))
+    : [],
+)
 
 const minimapMap = computed(() =>
   minimapScale(layout.value.bounds, props.compact ? 128 : 200, props.compact ? 80 : 120),
@@ -748,7 +758,13 @@ function expandUp(node: PlacedNode) {
   })
 }
 
-defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
+/** Move the keyboard to a person's card (after the panel that had it closes). */
+function focusCard(personId: string) {
+  const cards = host.value?.querySelectorAll<HTMLElement>('button.fam-node[data-person]') ?? []
+  ;[...cards].find((card) => card.dataset.person === personId)?.focus({ preventScroll: true })
+}
+
+defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard })
 </script>
 
 <template>
@@ -837,6 +853,7 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
           :style="place(node)"
           :aria-label="nodeLabel(node)"
           :aria-pressed="node.personId === selected"
+          :data-person="node.personId"
           @click="onCard($event, node.personId!)"
           @keydown.enter.shift="onCard($event, node.personId!)"
           @dblclick="emit('refocus', node.personId!)"
@@ -1006,6 +1023,8 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent })
       :compact="compact"
       :top="coverTop"
       :bottom="labelsBottom"
+      :cards="cardBoxes"
+      :view="view"
     />
     <TreeMinimap
       v-if="showMinimap"

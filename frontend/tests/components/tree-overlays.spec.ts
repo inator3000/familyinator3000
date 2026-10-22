@@ -186,6 +186,76 @@ describe('generation labels', () => {
     await nextTick()
     expect(labels()).toEqual([])
   })
+  // Misaka 18740: after a manual zoom the row's leftmost card slid under its label.
+  for (const compact of [false, true]) {
+    it(`yields every label that lies over a card, at any zoom and pan (${compact ? 'phone' : 'desktop'})`, async () => {
+      if (compact) [width, height] = [390, 700]
+      await open({ generationLabels: true, compact })
+      canvas().fit(false)
+      await nextTick()
+      const yielding = () =>
+        wrapper!.findAll('[aria-label="Generations"] [role="listitem"]').map((item) => ({
+          y: Number.parseFloat((item.element as HTMLElement).style.top),
+          yields: item.classes('fam-gens__label--yield'),
+        }))
+      // A fitted tree leaves the strip free: every label reads.
+      expect(yielding().length).toBeGreaterThan(0)
+      expect(yielding().every((label) => !label.yields)).toBe(true)
+      /** The cards' boxes on screen, through the layer's transform. */
+      const boxes = () => {
+        const [x, y, k] = transform()
+          .match(/-?[\d.]+/g)!
+          .map(Number)
+        // Every card with text: people, their repeats and the dashed "add" ghosts.
+        return wrapper!.findAll<HTMLElement>('.fam-node').map(({ element: card }) => {
+          const [left, top, w, h] = ['left', 'top', 'width', 'height'].map((side) =>
+            Number.parseFloat(card.style.getPropertyValue(side)),
+          )
+          return {
+            left: x! + left! * k!,
+            top: y! + top! * k!,
+            right: x! + (left! + w!) * k!,
+            bottom: y! + (top! + h!) * k!,
+          }
+        })
+      }
+      const hits = (a: { left: number; right: number; top: number; bottom: number }, b: typeof a) =>
+        a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+      // The label's own text sits at the edge: a card there is under it. Past the widest
+      // label (92 px on the desktop, 30 on a phone) and its longest run along the edge (two
+      // lines on the desktop, up to 150 px of vertical text on a phone), nothing is.
+      const edge = compact ? 4 : 12
+      const [core, reach, run] = compact ? [10, 30, 76] : [24, 92, 18]
+      let [over, clear] = [0, 0]
+      for (const k of [0.6, 1, 1.5, 2]) {
+        for (const person of tree.people) {
+          ;(
+            wrapper!.vm as unknown as { centreOn: (id: string, a: boolean, k: number) => void }
+          ).centreOn(person.id, false, k)
+          await nextTick()
+          const cards = boxes()
+          for (const label of yielding()) {
+            const under = { left: edge, right: edge + core, top: label.y - 4, bottom: label.y + 4 }
+            const near = {
+              left: edge,
+              right: edge + reach + 2,
+              top: label.y - run,
+              bottom: label.y + run,
+            }
+            if (cards.some((card) => hits(card, under))) {
+              over++
+              expect(label.yields).toBe(true)
+            } else if (!cards.some((card) => hits(card, near))) {
+              clear++
+              expect(label.yields).toBe(false)
+            }
+          }
+        }
+      }
+      expect(over).toBeGreaterThan(0)
+      expect(clear).toBeGreaterThan(0)
+    })
+  }
 })
 
 describe('the minimap', () => {

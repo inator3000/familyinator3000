@@ -4,6 +4,7 @@ import {
   drawnFrame,
   generationLabel,
   type GenerationRow,
+  labelOverCard,
   minimapScale,
   placeLabels,
   thinRows,
@@ -112,6 +113,26 @@ describe('placing labels on screen', () => {
       },
     )
     expect(placed.find((p) => p.generation === 0)!.y).toBe(200 + (30 + 3 * 116) * 0.5)
+  })
+})
+
+describe('a label over a card', () => {
+  // A desktop label at the left edge, 60 × 21 px, on a row centred 200 px down.
+  const label = { left: 12, right: 72, top: 189.5, bottom: 210.5 }
+  const card = { x: 0, y: 0, w: 180, h: 56 }
+
+  it('yields where a card lies under it, at the zoom and pan drawn', () => {
+    // At k = 1 the card spans 40…220 across and 172…228 down: under the label.
+    expect(labelOverCard(label, [card], { x: 40, y: 172, k: 1 })).toBe(true)
+    // Zoomed in, the card's left part reaches the label from far to its right.
+    expect(labelOverCard(label, [{ ...card, x: 100 }], { x: -100, y: 172, k: 1.2 })).toBe(true)
+  })
+
+  it('stays where every card is clear of it: past its right edge, above or below it', () => {
+    expect(labelOverCard(label, [card], { x: 72, y: 172, k: 1 })).toBe(false)
+    expect(labelOverCard(label, [card], { x: 0, y: 211, k: 1 })).toBe(false)
+    expect(labelOverCard(label, [card], { x: 0, y: 100, k: 1.5 })).toBe(false)
+    expect(labelOverCard(label, [], { x: 0, y: 0, k: 1 })).toBe(false)
   })
 })
 

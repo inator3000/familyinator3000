@@ -135,6 +135,30 @@ export function placeLabels(
   return placed
 }
 
+/** A card on the canvas, in layout units. */
+export interface Box {
+  x: number
+  y: number
+  w: number
+  h: number
+}
+
+/**
+ * Whether a generation label (its box on screen) lies over any card drawn at `view`. Such a
+ * label yields: it fades and takes no click, so the card's name under it reads (Misaka 18740:
+ * after a manual zoom the row's leftmost card slid under its label). The label goes into
+ * layout units once, so a frame costs one comparison per card.
+ */
+export function labelOverCard(label: Rect, cards: readonly Box[], view: View): boolean {
+  const left = (label.left - view.x) / view.k
+  const right = (label.right - view.x) / view.k
+  const top = (label.top - view.y) / view.k
+  const bottom = (label.bottom - view.y) / view.k
+  return cards.some(
+    (card) => card.x < right && card.x + card.w > left && card.y < bottom && card.y + card.h > top,
+  )
+}
+
 // -- minimap --------------------------------------------------------------------
 
 export interface MinimapScale {

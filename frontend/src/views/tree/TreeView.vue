@@ -83,6 +83,7 @@ const tree = shallowRef<Tree | null>(null)
 const loading = ref(true)
 const failure = ref('')
 const missingFocus = ref(false)
+/** The selected card, whose panel is open; null once the desktop panel is closed (its ×, Esc). */
 const selected = ref<string | null>(null)
 const detail = shallowRef<Person | null>(null)
 const expanded = ref(false)
@@ -131,10 +132,13 @@ async function load() {
       mode: settings.mode,
     })
     if (mine !== generation) return
+    const moved = answer.focus_id !== tree.value?.focus_id
     tree.value = answer
     const ids = new Set(answer.people.map((p) => p.id))
     if (pendingReveal && ids.has(pendingReveal)) selected.value = pendingReveal
-    else if (!selected.value || !ids.has(selected.value)) selected.value = answer.focus_id
+    // A closed panel stays closed while the same tree reloads (a setting, a save); a new focus
+    // opens it on that person. A selection the window no longer draws falls back to the focus.
+    else if (selected.value ? !ids.has(selected.value) : moved) selected.value = answer.focus_id
     // The same person stays selected after a refetch (a save): their relatives changed.
     if (selected.value === before) void loadDetail(selected.value)
     if (pendingReveal) {
@@ -400,9 +404,10 @@ function toggleHomePath() {
   if (homePathShown.value) clearPath()
   else void showPath(home, person.id)
 }
-/** Shift+click: the path from the selected card to this one, which becomes the selection. */
+/** Shift+click: the path from the selected card to this one, which becomes the selection. With
+ * the panel closed nothing is selected: the path is from the Home person (else the focus). */
 function pathTo(id: string) {
-  const from = selected.value
+  const from = selected.value ?? tree.value?.home_id ?? tree.value?.focus_id
   if (isMobile.value || !from || from === id) {
     selected.value = id
     return
@@ -500,14 +505,24 @@ function follow(suggestion: Suggestion) {
   else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
 }
 
+/** The desktop panel's ×: the panel goes, and so does the selection ring. The tree takes the
+ * freed width; a click on any card opens the panel again. */
+function closePanel() {
+  const id = selected.value
+  selected.value = null
+  // The keyboard stays on the tree: on the card that was selected.
+  if (id) void nextTick(() => canvas.value?.focusCard(id))
+}
+
 /** The panel's "Edit family…" menu. */
 const panelMenuOpen = ref(false)
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || !path.value) return
+  if (event.key !== 'Escape') return
   // Esc closes an open window, sheet or menu first: this listener runs before theirs, so it goes
-  // by their open state.
+  // by their open state. Then it clears a drawn path, then it closes the desktop panel.
   if (
     viewOpen.value ||
+    exporting.value ||
     panelMenuOpen.value ||
     adding.value ||
     editing.value ||
@@ -515,7 +530,12 @@ function onKeydown(event: KeyboardEvent) {
     eventDrawer.value?.isOpen
   )
     return
-  clearPath()
+  if (path.value) return clearPath()
+  // Not from a field or a popover (the focus picker's search): Esc there is theirs.
+  const target = event.target instanceof Element ? event.target : null
+  if (target?.closest('input, textarea, select, [contenteditable], .v-binder-follower-content'))
+    return
+  if (!isMobile.value && selectedPerson.value) closePanel()
 }
 // In the capture phase, so the open state is read before the window's own Esc closes it.
 onMounted(() => window.addEventListener('keydown', onKeydown, true))
@@ -640,7 +660,11 @@ const focusLabel = computed(() =>
 </script>
 
 <template>
-  <div ref="page" class="tree-page" :class="{ 'tree-page--mobile': isMobile }">
+  <div
+    ref="page"
+    class="tree-page"
+    :class="{ 'tree-page--mobile': isMobile, 'tree-page--panel': !isMobile && selectedPerson }"
+  >
     <template v-if="tree && !empty">
       <TreeCanvas
         ref="canvas"
@@ -793,6 +817,7 @@ const focusLabel = computed(() =>
         @edit="editing = true"
         @select="selectRelative"
         @edit-family="editFamily"
+        @close="closePanel"
       >
         <template v-if="path" #path>
           <TreePathChain
@@ -1003,6 +1028,9 @@ const focusLabel = computed(() =>
 .tree-page:not(.tree-page--mobile) .tree-toolbar {
   flex-wrap: wrap;
   row-gap: 8px;
+}
+/* The docked panel's room, while it is open. */
+.tree-page--panel .tree-toolbar {
   max-width: calc(100% - 328px - 48px);
 }
 .tree-tool {
@@ -1056,7 +1084,7 @@ const focusLabel = computed(() =>
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(560px, calc(100% - 328px - 48px));
+  max-width: min(560px, calc(100% - 24px));
   min-height: 36px;
   padding: 6px 6px 6px 14px;
   font-size: 13px;
@@ -1065,6 +1093,9 @@ const focusLabel = computed(() =>
   color: var(--color-text-strong);
   border: 1px solid color-mix(in srgb, var(--color-brand) 55%, transparent);
   border-radius: 10px;
+}
+.tree-page--panel .tree-path-banner {
+  max-width: min(560px, calc(100% - 328px - 48px));
 }
 .tree-page--mobile .tree-path-banner {
   left: 10px;

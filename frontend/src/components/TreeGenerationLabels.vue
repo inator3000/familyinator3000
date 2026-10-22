@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import type { PlacedLabel } from '../lib/treeOverlays'
+import { type ComponentPublicInstance, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { type Box, labelOverCard, type PlacedLabel, type View } from '../lib/treeOverlays'
 
 /**
  * Generation labels at the canvas's left edge (#42): small glass labels on the desktop, a
  * narrow strip of vertical text on a phone. Each sits on its row's centre; they stay at the
- * left edge while the tree pans sideways. They take no input, so a drag over them pans.
+ * left edge while the tree pans sideways. They take no input, so a drag over them pans. A
+ * label over a card yields to it (fades), so a zoom or a pan never hides a card's name.
  */
 const props = defineProps<{
   labels: PlacedLabel[]
@@ -13,7 +14,59 @@ const props = defineProps<{
   /** The free band on screen (under the toolbar, over the bottom card). */
   top: number
   bottom: number
+  /** The cards (layout units) and the view that draws them, for the labels to yield to. */
+  cards?: readonly Box[]
+  view?: View
 }>()
+
+/** A label's left edge on screen. */
+const edge = () => (props.compact ? 4 : 12)
+// Each label's box, measured by the browser after it lays the label out (its text, its lines
+// and a phone label's cap change it, a pan does not): a frame reads no layout.
+const sizes = shallowRef(new Map<number, { w: number; h: number }>())
+const observed = new Map<Element, number>()
+let sizer: ResizeObserver | null = null
+function measure(entries: ResizeObserverEntry[]) {
+  const next = new Map(sizes.value)
+  for (const { target } of entries) {
+    const generation = observed.get(target)
+    if (generation === undefined) continue
+    if (!target.isConnected) {
+      observed.delete(target)
+      sizer?.unobserve(target)
+      continue
+    }
+    const box = target as HTMLElement
+    next.set(generation, { w: box.offsetWidth, h: box.offsetHeight })
+  }
+  sizes.value = next
+}
+function track(generation: number, element: Element | ComponentPublicInstance | null) {
+  if (!(element instanceof HTMLElement) || observed.get(element) === generation) return
+  if (typeof ResizeObserver === 'undefined') return
+  sizer ??= new ResizeObserver(measure)
+  observed.set(element, generation)
+  sizer.observe(element)
+}
+onBeforeUnmount(() => sizer?.disconnect())
+/** Whether the label lies over a card. Until it is measured it counts at its largest. */
+function yields(label: PlacedLabel): boolean {
+  if (!props.cards?.length || !props.view) return false
+  const measured = sizes.value.get(label.generation)
+  const size = measured?.w
+    ? measured
+    : props.compact
+      ? { w: 18, h: length(label) }
+      : { w: 92, h: 32 }
+  const left = edge()
+  const rect = {
+    left,
+    right: left + size.w,
+    top: label.y - size.h / 2,
+    bottom: label.y + size.h / 2,
+  }
+  return labelOverCard(rect, props.cards, props.view)
+}
 
 /** A phone label's longest run along the edge: inside its row's room and the free band. */
 function length(label: PlacedLabel): number {
@@ -74,13 +127,16 @@ function twoLines(label: PlacedLabel): boolean {
     <span
       v-for="label in labels"
       :key="label.generation"
+      :ref="(element) => track(label.generation, element)"
       role="listitem"
       class="fam-gens__label inator-glass"
       :class="{
         'fam-gens__label--focus': label.generation === 0,
         'fam-gens__label--two-lines': compact && twoLines(label),
+        'fam-gens__label--yield': yields(label),
       }"
       :style="{
+        left: `${edge()}px`,
         top: `${label.y}px`,
         ...(compact ? { maxHeight: `${length(label)}px` } : {}),
       }"
@@ -101,7 +157,6 @@ function twoLines(label: PlacedLabel): boolean {
 }
 .fam-gens__label {
   position: absolute;
-  left: 12px;
   box-sizing: border-box;
   max-width: 92px;
   padding: 3px 8px;
@@ -113,6 +168,11 @@ function twoLines(label: PlacedLabel): boolean {
   border-radius: 8px;
   /* Long names wrap after a hyphen ("Great-great-" / "grandchildren"), never inside a word. */
   overflow-wrap: normal;
+  transition: opacity 0.15s ease-out;
+}
+/* Over a card: the label all but goes, so the card's name reads through it. */
+.fam-gens__label--yield {
+  opacity: 0.12;
 }
 /* The focus row reads the person's given name: a word too wide for the label ends in "…". */
 .fam-gens__label--focus {
@@ -122,7 +182,6 @@ function twoLines(label: PlacedLabel): boolean {
 }
 /* Phone: a narrow strip of vertical text read bottom to top, so cards keep their width. */
 .fam-gens--compact .fam-gens__label {
-  left: 4px;
   padding: 7px 3px;
   transform: translateY(-50%) rotate(180deg);
   writing-mode: vertical-rl;

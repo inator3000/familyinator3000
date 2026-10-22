@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, watch } from 'vue'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import {
   AlertCircle,
   ChevronDownOutline,
   ChevronUpOutline,
+  CloseOutline,
   CreateOutline,
   GitNetworkOutline,
   LocateOutline,
@@ -65,6 +66,8 @@ const emit = defineEmits<{
   editFamily: [familyId: string]
   /** Draw (or clear) the path from the Home person. */
   path: []
+  /** The desktop panel's ×: hide the panel and clear the selection. */
+  close: []
 }>()
 
 const quickAdd: { relation: RelativeKind; label: string }[] = [
@@ -146,6 +149,20 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       >
         <template #icon><n-icon :component="OpenOutline" /></template>
       </SoftButton>
+      <n-tooltip v-else>
+        <template #trigger>
+          <SoftButton
+            size="small"
+            variant="quiet"
+            icon-only
+            aria-label="Close"
+            @click="emit('close')"
+          >
+            <template #icon><n-icon :component="CloseOutline" /></template>
+          </SoftButton>
+        </template>
+        Close
+      </n-tooltip>
     </header>
 
     <div
