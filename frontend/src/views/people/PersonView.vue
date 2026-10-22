@@ -852,7 +852,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: 2px 6px 0;
+  margin: 6px 6px 0;
 }
 /* The kit reveals a row's actions on hover on a desktop; the family's pencil stays in view,
    as every other pencil on the card does. */
