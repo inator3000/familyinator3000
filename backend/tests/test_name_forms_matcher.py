@@ -79,9 +79,10 @@ def test_an_ending_rule_keeps_to_its_script():
     # The Cyrillic default ending never turns a Latin name into "Mykolaович".
     assert name_forms.patronymic(PATRONYMICS, "Mykola") is None
     assert name_forms.feminine(SURNAMES, "Kovalskyi").forms.female == "Kovalskyi"
-    latin = [PatronymicRule("ending", "", "ovych", "ivna")]
-    assert name_forms.patronymic(latin + PATRONYMICS, "Ivan").forms.male == "Ivanovych"
-    assert name_forms.patronymic(latin + PATRONYMICS, "Іван").forms.male == "Іванович"
+    # A Latin rule an archive can save beside the defaults works on Latin names only.
+    latin = [PatronymicRule("ending", "o", "ovych", "ivna")]
+    assert name_forms.patronymic(latin + PATRONYMICS, "Petro").forms.male == "Petrovych"
+    assert name_forms.patronymic(latin + PATRONYMICS, "Петро").forms.male == "Петрович"
 
 
 def test_a_name_is_never_all_ending():

@@ -9,6 +9,7 @@ from uuid import UUID
 
 import pytest
 
+from app.application.name_forms import commands as name_form_commands
 from db.models import WorkspaceMembership
 from tests.app_http import app_request
 from tests.family_support import Member, member, name
@@ -154,6 +155,26 @@ async def test_editors_add_change_and_remove_rules(api_database):
     }
 
 
+async def test_a_save_racing_another_for_the_same_name_is_the_same_refusal(
+    api_database, monkeypatch
+):
+    alice = await member(api_database, "alice")
+    first = {"kind": "exact", "name": "Остап", "son": "Остапович", "daughter": "Остапівна"}
+    await alice.ok("POST", "/api/name-forms/patronymics", first)
+
+    # The other save passed its check before this one was written: the index decides.
+    async def passed(*_args) -> None:
+        return None
+
+    monkeypatch.setattr(name_form_commands, "_check_patronymic", passed)
+    status, code, params = await alice.refused(
+        "POST", "/api/name-forms/patronymics", {**first, "name": "остап"}
+    )
+    assert (status, code, params) == (409, "name_form.duplicate", {"path": "name"})
+    rules = (await alice.ok("GET", "/api/name-forms"))["patronymics"]
+    assert [row["name"] for row in rules if row["name"].lower() == "остап"] == ["Остап"]
+
+
 async def test_rules_belong_to_one_archive_and_viewers_only_read_them(api_database):
     alice = await member(api_database, "alice")
     bob = await member(api_database, "bob")
@@ -217,9 +238,9 @@ async def _relatives(alice: Member) -> dict:
     await person("oleksandr", "Олександр", "Мельник", "male")
     await person("sofiia", "Софія", "Ковальська", "female", "Петрівна")
     # Known only by her married name: her husband's surname is not her birth family's.
-    ids["halyna"] = (
-        await alice.person(name("Галина", "Мельник", "Петрівна", type="married"), sex="female")
-    )["id"]
+    ids["halyna"] = (await alice.person(name("Галина", "Мельник", type="married"), sex="female"))[
+        "id"
+    ]
     couple = await alice.ok(
         "POST", "/api/families", {"partner1_id": ids["taras"], "partner2_id": ids["olena"]}
     )
@@ -352,6 +373,15 @@ async def test_the_person_page_offers_a_missing_patronymic_and_surname_from_the_
     )
     page = await alice.ok("GET", f"/api/people/{son['person']['id']}")
     assert page["name_suggestions"] == {"patronymic": "Тарасович", "surname": "Мельник"}
+    # A woman known only by her married name has a surname: her birth one is not guessed.
+    petro = await alice.person(name("Петро", "Ковальський"), sex="male")
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": petro["id"], "children": [{"person_id": ids["halyna"]}]},
+    )
+    halyna = await alice.ok("GET", f"/api/people/{ids['halyna']}")
+    assert halyna["name_suggestions"] == {"patronymic": "Петрівна", "surname": None}
     # Nothing was written.
     assert page["patronymic"] is None and page["surname"] is None
     # Someone who has both gets nothing; so does someone with no father.
