@@ -219,8 +219,6 @@ describe('the person page’s actions', () => {
     expect(target).toBe('/person/lev')
   })
 
-  // Misaka 18973: a profile opens in a new tab. Each relative's row is a real link, so
-  // Cmd/Ctrl+click, a middle click and a long press work as on any link.
   it('makes each source’s row a link to the source', async () => {
     const book = sourceRef(1, 'Metric book of Velyki Sorochyntsi')
     await open('', (person) => {
@@ -232,6 +230,8 @@ describe('the person page’s actions', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([`/sources/${book.id}`])
   })
 
+  // Misaka 18973: a profile opens in a new tab. Each relative's row is a real link, so
+  // Cmd/Ctrl+click, a middle click and a long press work as on any link.
   it('makes every relative’s row a link to their profile, its pencil outside it', async () => {
     await open()
     const rows = [

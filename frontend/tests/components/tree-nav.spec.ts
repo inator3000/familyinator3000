@@ -21,6 +21,7 @@ import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
+import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
 // Misaka 18973 → 18982, on the tree page:
@@ -55,6 +56,8 @@ const SETTINGS = {
   generation_labels: false,
 }
 
+/** The member's tree settings, as the server keeps them. */
+let stored: typeof SETTINGS & Record<string, unknown> = { ...SETTINGS }
 /** Iryna is drawn only once she is "added", or when she is the focus. */
 let irynaDrawn = false
 /** What the picker lists. */
@@ -112,9 +115,13 @@ function calls(path: string) {
     .filter((url) => url.pathname === path)
 }
 
-async function reply(input: unknown): Promise<Response> {
+async function reply(input: unknown, init?: RequestInit): Promise<Response> {
   const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
-  if (url.pathname === '/api/me/tree-settings') return Response.json(SETTINGS)
+  const method = ((input instanceof Request ? input.method : init?.method) ?? 'GET').toUpperCase()
+  if (url.pathname === '/api/me/tree-settings') {
+    if (method === 'PATCH') stored = { ...stored, ...JSON.parse(String(init?.body)) }
+    return Response.json(stored)
+  }
   if (url.pathname === '/api/tree') return Response.json(tree(url.searchParams.get('focus')))
   if (url.pathname === '/api/people')
     return Response.json({
@@ -186,6 +193,7 @@ describe('the tree page’s search, camera and new tabs', () => {
     document.body.innerHTML = ''
     irynaDrawn = false
     listed = []
+    stored = { ...SETTINGS }
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
@@ -317,6 +325,42 @@ describe('the tree page’s search, camera and new tabs', () => {
       expect(after.left).toBeCloseTo(before.left, 3)
       expect(after.top).toBeCloseTo(before.top, 3)
       expect(panelFor()).toBe(`Selected: ${record(HRYHORII).display_name}`)
+    })
+
+    // With the panel on the focus (as the page opens), a save while the member looks elsewhere does
+    // not centre on the focus because it is off-screen: the view stays.
+    it('does not jump to the focus because it is off-screen', async () => {
+      await open()
+      expect(panelFor()).toBe(`Selected: ${record(MYKOLA).display_name}`)
+      canvas().centreOn(HRYHORII, false)
+      await frames()
+      expect(inFreeArea(MYKOLA)).toBe(false)
+      const before = onScreen(HRYHORII)
+      wrapper!.findComponent(EditPersonDrawer).vm.$emit('saved', full(HRYHORII))
+      await flushPromises()
+      await frames()
+      const after = onScreen(HRYHORII)
+      expect(after.left).toBeCloseTo(before.left, 3)
+      expect(after.top).toBeCloseTo(before.top, 3)
+    })
+
+    // A setting that lays the same tree out again (newer generations on top) keeps the selected
+    // card in place, not the focus.
+    it('keeps the selected card in place when a setting turns the tree over', async () => {
+      await open()
+      await click(cardOf(ANDRII)!)
+      canvas().centreOn(ANDRII, false)
+      await frames()
+      const before = onScreen(ANDRII)
+      const focusBefore = onScreen(MYKOLA)
+      await useTreeSettingsStore().update({ newer_on_top: true })
+      await flushPromises()
+      await frames()
+      // The tree did turn over around the focus: Mykola moved on screen, Andrii did not.
+      expect(onScreen(MYKOLA).top).not.toBeCloseTo(focusBefore.top, 0)
+      const after = onScreen(ANDRII)
+      expect(after.left).toBeCloseTo(before.left, 3)
+      expect(after.top).toBeCloseTo(before.top, 3)
     })
 
     // The card selected when the save lands is the one kept in place, not the focus: adding Iryna
