@@ -217,6 +217,35 @@ describe('the desktop person panel’s ×', () => {
     expect(pressed()).toEqual([])
   })
 
+  it('leaves Esc typed in the focus picker’s search to it: the path and the panel stay', async () => {
+    await open()
+    await click(cardOf(ANDRII))
+    await click(cardOf(PETRO), { shiftKey: true })
+    expect(banner()).toBeTruthy()
+    document.body.querySelector<HTMLElement>('button.fam-picker')!.click()
+    await flushPromises()
+    const search = document.body.querySelector<HTMLElement>(
+      'input[aria-label="Search people to focus on"], [aria-label="Search people to focus on"] input',
+    )!
+    escape(search)
+    await flushPromises()
+    expect(banner()).toBeTruthy()
+    expect(panelFor()).toBe(`Selected: ${nameOf(PETRO)}`)
+  })
+
+  it('lets Esc close the export dialog without touching the path or the panel', async () => {
+    await open()
+    await click(cardOf(ANDRII))
+    await click(cardOf(PETRO), { shiftKey: true })
+    document.body.querySelector<HTMLElement>('.tree-toolbar [aria-label="Export image"]')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeTruthy()
+    escape()
+    await flushPromises()
+    expect(banner()).toBeTruthy()
+    expect(panelFor()).toBe(`Selected: ${nameOf(PETRO)}`)
+  })
+
   it('stays closed when the same tree reloads, and opens on a new focus', async () => {
     await open()
     await click(closeButton()!)

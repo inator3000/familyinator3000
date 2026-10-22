@@ -530,11 +530,11 @@ function onKeydown(event: KeyboardEvent) {
     eventDrawer.value?.isOpen
   )
     return
-  if (path.value) return clearPath()
   // Not from a field or a popover (the focus picker's search): Esc there is theirs.
   const target = event.target instanceof Element ? event.target : null
   if (target?.closest('input, textarea, select, [contenteditable], .v-binder-follower-content'))
     return
+  if (path.value) return clearPath()
   if (!isMobile.value && selectedPerson.value) closePanel()
 }
 // In the capture phase, so the open state is read before the window's own Esc closes it.
