@@ -163,15 +163,15 @@ async function load() {
 }
 
 watch([focusParam, () => settings.mode, () => settings.ancestors, () => settings.descendants], load)
-// Each request names the language it wants, so an answer is always in the one it was asked in;
-// a switch asks again for the tree and a shown path, without waiting for the save.
+// Each request names the language it wants, so an answer is always in the one it was asked in.
+// Every switch asks again for the tree and a shown path, without waiting for the save; an answer
+// still loading in the language before is dropped by the generation counters.
 watch(
   () => settings.relationLanguage,
-  (language) => {
-    if (treeLanguage.value && treeLanguage.value !== language) void load()
+  () => {
+    void load()
     const shown = path.value
-    if (shown && !shown.failed && shown.language !== language)
-      void showPath(shown.from, shown.to, !!shown.answer)
+    if (shown && !shown.failed) void showPath(shown.from, shown.to, !!shown.answer)
   },
 )
 onMounted(() => {

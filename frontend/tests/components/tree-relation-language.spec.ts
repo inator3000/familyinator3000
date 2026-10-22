@@ -88,6 +88,8 @@ const SETTINGS = {
 let stored: Record<string, unknown>
 /** A PATCH waits for this while it is set: a save still in flight. */
 let held: Promise<void> | null = null
+/** Reads in Ukrainian wait for this while it is set: answers still loading. */
+let ukReads: Promise<void> | null = null
 
 async function reply(input: unknown, init?: RequestInit): Promise<Response> {
   const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
@@ -100,6 +102,7 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
     return Response.json(stored)
   }
   const language = url.searchParams.get('relation_language') ?? (stored.relation_language as string)
+  if (language === 'uk' && ukReads && url.pathname.startsWith('/api/tree')) await ukReads
   if (url.pathname === '/api/tree') return Response.json(tree(language))
   if (url.pathname === '/api/tree/path') return Response.json(path(language))
   const person = url.pathname.match(/^\/api\/people\/([0-9a-f-]{36})$/)?.[1]
@@ -151,6 +154,7 @@ describe('the relation names switch', () => {
     document.body.innerHTML = ''
     stored = { ...SETTINGS }
     held = null
+    ukReads = null
     mocks.fetcher.mockReset()
     mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
@@ -263,6 +267,31 @@ describe('the relation names switch', () => {
       )
       .filter((url) => url.pathname === '/api/tree/path')
     expect(asked.map((url) => url.searchParams.get('relation_language'))).toEqual(['uk'])
+  })
+
+  it('ends in English when switched back while the Ukrainian answers are still loading', async () => {
+    await open()
+    await showHryhoriisPath()
+    let release = () => {}
+    ukReads = new Promise((resolve) => {
+      release = resolve
+    })
+    button('View')!.click()
+    await flushPromises()
+    radio('Українська')!.click()
+    await flushPromises()
+    radio('English')!.click()
+    await flushPromises()
+    release()
+    await flushPromises()
+    expect(stored.relation_language).toBe('en')
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
+    expect(panelLine()).toBe('Your great-great-grandfather · 1/16')
+    expect(banner()).toBe('Hryhorii is your great-great-grandfather · 1/16')
+    expect(chain()).toBe(
+      'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
+        'Hryhorii (great-great-grandfather)',
+    )
   })
 
   it('offers the switch with the Relation line off: the panel and the path still use it', async () => {
