@@ -289,6 +289,15 @@ describe('Add a relative', () => {
     await open()
     expect(otherParent().props('value')).toBe(BIRTH_ALONE)
     wrapper!.unmount()
+    // Two of them: which one is not for the form to guess.
+    const SECOND_ALONE = '01a1556d-0000-7000-8000-00000000000f'
+    partnerFamilies = [
+      family(BIRTH_ALONE, null, { children: [child('Marko', 'birth')] }),
+      family(SECOND_ALONE, null, { children: [child('Luka', 'birth')] }),
+    ]
+    await open()
+    expect(otherParent().props('value')).toBe('new-without-partner')
+    wrapper!.unmount()
     partnerFamilies = [family(ADOPTED_ALONE, null, { children: [child('Yarema', 'adopted')] })]
     await open()
     expect(otherParentLabels()).toEqual([
