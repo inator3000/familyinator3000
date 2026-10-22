@@ -72,6 +72,64 @@ const path = (language: string): TreePath => ({
   turn_partners: [],
 })
 
+const summary = (given: string, generation: number) =>
+  mykola.people.find((p) => p.given === given && p.generation === generation)!
+/** Mykola's record as the server sends it: each relative with the English row's data and the
+ * Ukrainian name (the backend namer's words, `role_uk`; a step row's link, `link_uk`). */
+const MYKOLAS_RELATIVES = {
+  parents: [
+    {
+      family_id: familyOf(MYKOLA),
+      kind: 'married',
+      parents: [{ person: summary('Petro', -1), relation: 'birth', role_uk: 'батько' }],
+      citations: [],
+    },
+  ],
+  step_parents: [
+    {
+      person: summary('Lidiia', 0),
+      parent: summary('Petro', -1),
+      family_id: 'lidiia',
+      kind: 'married',
+      ended: false,
+      role_uk: 'мачуха',
+      link_uk: 'дружина батька',
+    },
+  ],
+  families: [
+    {
+      family_id: familyOf(PETRO),
+      kind: 'married',
+      partner: summary('Hanna', 0),
+      partner_role_uk: 'дружина',
+      marriage: { event_id: 'm', date: { display: '1947' }, place: null, place_text: null },
+      divorce: null,
+      ended: false,
+      children: [
+        {
+          person: summary('Petro', 1),
+          relation: 'birth',
+          other_relation: 'birth',
+          position: 0,
+          citations: [],
+          role_uk: 'син',
+        },
+      ],
+      stepchildren: [],
+      citations: [],
+    },
+  ],
+  siblings: [
+    {
+      person: summary('Stepan', -1),
+      kind: 'half',
+      family_id: 'lidiia',
+      through: [summary('Petro', -1)],
+      role_uk: 'єдинокровний брат',
+    },
+  ],
+}
+
 const SETTINGS = {
   mode: 'blood',
   newer_on_top: true,
@@ -112,7 +170,10 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
       ...p,
       events: [],
       conflicts: [],
-      relatives: { step_parents: [], parents: [], families: [], siblings: [] },
+      relatives:
+        person === MYKOLA
+          ? MYKOLAS_RELATIVES
+          : { step_parents: [], parents: [], families: [], siblings: [] },
       media: [],
       places: [],
       sources: [],
@@ -233,6 +294,48 @@ describe('the relation names switch', () => {
       'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
         'Hryhorii (great-great-grandfather)',
     )
+  })
+
+  it('names the panel’s Relatives in the chosen language, the rest of the panel in English', async () => {
+    // Misaka 19073: "Relation names в Relatives (person card on tree) залишились на англійській".
+    const rows = () =>
+      [...document.body.querySelectorAll('.fam-panel__rows .fam-row-sub')].map((row) =>
+        row
+          .textContent!.replace(/\s+/g, ' ')
+          .trim()
+          .replace(/ · [^·]*$/, ''),
+      )
+    await open()
+    cardOf(MYKOLA).dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    const english = [
+      'Father',
+      'Stepmother · Petro’s wife',
+      'Wife · m. 1947',
+      'Son',
+      'Half-brother · via Petro',
+    ]
+    expect(rows().map((row) => row.replace("'", '’'))).toEqual(english)
+
+    button('View')!.click()
+    await flushPromises()
+    radio('Українська')!.click()
+    await flushPromises()
+    expect(rows()).toEqual([
+      'батько',
+      'мачуха · дружина батька',
+      'дружина · m. 1947',
+      'син',
+      'єдинокровний брат · via Petro',
+    ])
+    // Only the relation words: the section and its buttons stay English.
+    const panel = document.body.querySelector('.fam-panel')!.textContent
+    expect(panel).toContain('Relatives')
+    expect(panel).toContain('Open profile')
+
+    radio('English')!.click()
+    await flushPromises()
+    expect(rows().map((row) => row.replace("'", '’'))).toEqual(english)
   })
 
   it('asks for the shown language, so a path opened while the save is in flight matches', async () => {

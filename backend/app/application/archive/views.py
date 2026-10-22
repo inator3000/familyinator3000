@@ -28,6 +28,7 @@ from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
 from app.application.name_forms import rules as name_rules
+from app.domain import relatives_uk
 from app.domain.graph import shown_kind
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
@@ -343,15 +344,27 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
             places.append(settlement)
 
     names = snap.names.get(person_id, [])
+
+    def sex(pid: UUID | None) -> str | None:
+        return snap.people[pid].sex if pid is not None and pid in snap.people else None
+
+    def kind_of(family_id: UUID) -> str:
+        """The kind the family is shown as: the English row's and the Ukrainian words' one."""
+        return view.family_dates.kind(family_id, rows.families[family_id].kind)
+
     relatives = {
         "parents": [
             {
                 "family_id": family.id,
-                "kind": view.family_dates.kind(family.id, rows.families[family.id].kind),
+                "kind": kind_of(family.id),
                 "parents": [
                     {
                         "person": snap.summary(partner_id),
                         "relation": family.link(person_id).relation_to(slot),  # type: ignore[union-attr]
+                        "role_uk": relatives_uk.parent(
+                            sex(partner_id),
+                            family.link(person_id).relation_to(slot),  # type: ignore[union-attr]
+                        ),
                     }
                     for slot, partner_id in ((1, family.partner1_id), (2, family.partner2_id))
                     if partner_id is not None
@@ -365,16 +378,28 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                 "person": snap.summary(step_parent),
                 "parent": snap.summary(parent_id),
                 "family_id": family_id,
-                "kind": view.family_dates.kind(family_id, rows.families[family_id].kind),
+                "kind": kind_of(family_id),
                 "ended": view.family_dates.ended(family_id),
+                "role_uk": relatives_uk.step_parent(sex(step_parent)),
+                "link_uk": relatives_uk.step_parent_link(
+                    sex(step_parent),
+                    sex(parent_id),
+                    kind_of(family_id),
+                    view.family_dates.ended(family_id),
+                ),
             }
             for step_parent, parent_id, family_id in step_parents
         ],
         "families": [
             {
                 "family_id": family.id,
-                "kind": view.family_dates.kind(family.id, rows.families[family.id].kind),
+                "kind": kind_of(family.id),
                 "partner": view.summary(family.other_partner(person_id)),
+                "partner_role_uk": relatives_uk.partner(
+                    sex(family.other_partner(person_id)), kind_of(family.id)
+                )
+                if family.other_partner(person_id) is not None
+                else None,
                 "marriage": view.family_dates.date(family.id, "marriage"),
                 "divorce": view.family_dates.date(family.id, "divorce"),
                 "ended": view.family_dates.ended(family.id),
@@ -382,6 +407,9 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                     {
                         "person": snap.summary(link.child_id),
                         "relation": link.relation_to(family.slot_of(person_id) or 1),
+                        "role_uk": relatives_uk.child(
+                            sex(link.child_id), link.relation_to(family.slot_of(person_id) or 1)
+                        ),
                         "other_relation": link.relation_to(3 - (family.slot_of(person_id) or 1))
                         if family.other_partner(person_id) is not None
                         else None,
@@ -391,7 +419,16 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                     for link in family.children
                 ],
                 "stepchildren": [
-                    {"person": snap.summary(child_id), "family_id": child_family}
+                    {
+                        "person": snap.summary(child_id),
+                        "family_id": child_family,
+                        "role_uk": relatives_uk.stepchild(sex(child_id)),
+                        "link_uk": relatives_uk.stepchild_link(
+                            sex(child_id),
+                            sex(family.other_partner(person_id)),
+                            kind_of(family.id),
+                        ),
+                    }
                     for child_id, child_family in stepchildren[family.id]
                 ],
                 "citations": view.citations.family(family.id),
@@ -404,6 +441,9 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                 "kind": sibling.kind,
                 "family_id": sibling.family_id,
                 "through": [snap.summary(pid) for pid in sibling.through],
+                "role_uk": relatives_uk.sibling(
+                    sex(sibling.person_id), sibling.kind, [sex(pid) for pid in sibling.through]
+                ),
             }
             for sibling in siblings
         ],

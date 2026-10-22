@@ -300,6 +300,9 @@ class PersonPageOut(StrictResponseModel):
 class RelatedPersonOut(StrictResponseModel):
     person: PersonSummaryOut
     relation: ChildRelation = Field(description="The child's relation to the parent")
+    role_uk: str = Field(
+        description="The parent named in Ukrainian (the tree's Relation names = Українська): батько, усиновлювач"
+    )
 
 
 class ParentFamilyOut(StrictResponseModel):
@@ -317,6 +320,9 @@ class FamilyChildOut(StrictResponseModel):
     other_relation: ChildRelation | None = Field(
         description="The child's relation to the other partner, if there is one"
     )
+    role_uk: str = Field(
+        description="The child named in Ukrainian (the tree's Relation names = Українська): донька, усиновлений син"
+    )
     position: int
     citations: list[CitationOut] = Field(description="Evidence for the child's link")
 
@@ -332,6 +338,9 @@ class PartnerFamilyOut(StrictResponseModel):
     family_id: UUID
     kind: FamilyKind = Field(description=SHOWN_KIND)
     partner: PersonSummaryOut | None
+    partner_role_uk: str | None = Field(
+        description="The partner named in Ukrainian (the tree's Relation names = Українська): дружина, партнер"
+    )
     marriage: FamilyDateOut | None
     divorce: FamilyDateOut | None
     ended: bool = Field(description="A divorce, annulment or separation is recorded")
@@ -348,6 +357,10 @@ class StepChildOut(StrictResponseModel):
     family_id: UUID = Field(
         description="The partner's family the child belongs to (a family without this person)"
     )
+    role_uk: str = Field(
+        description="In Ukrainian (the tree's Relation names = Українська): пасинок, падчерка"
+    )
+    link_uk: str = Field(description="How they are linked, in Ukrainian: син дружини")
 
 
 class StepParentOut(StrictResponseModel):
@@ -356,6 +369,12 @@ class StepParentOut(StrictResponseModel):
     family_id: UUID = Field(description="The family of the parent and the step-parent")
     kind: FamilyKind = Field(description=f"{SHOWN_KIND}: a wife or husband when married")
     ended: bool = Field(description="A divorce, annulment or separation is recorded for it")
+    role_uk: str = Field(
+        description="In Ukrainian (the tree's Relation names = Українська): вітчим, мачуха"
+    )
+    link_uk: str = Field(
+        description="How they are linked, in Ukrainian: дружина батька, колишній чоловік матері"
+    )
 
 
 class SiblingOut(StrictResponseModel):
@@ -364,6 +383,9 @@ class SiblingOut(StrictResponseModel):
     family_id: UUID
     through: list[PersonSummaryOut] = Field(
         description="The shared parent of a half-sibling; the parent's partner of a step-sibling"
+    )
+    role_uk: str = Field(
+        description="The sibling named in Ukrainian (the tree's Relation names = Українська): брат, єдинокровна сестра"
     )
 
 

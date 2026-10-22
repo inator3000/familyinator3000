@@ -9,6 +9,7 @@ import type {
   Sibling,
   StepChild,
   StepParent,
+  TreeSettings,
   Vital,
 } from '../api/contracts'
 import { placeFull, placeKeys, placeShort } from './places'
@@ -212,8 +213,8 @@ export function siblingLabel(sibling: Sibling): string {
   const base = sex === 'male' ? 'brother' : sex === 'female' ? 'sister' : 'sibling'
   if (sibling.kind === 'full') return capital(base)
   if (sibling.kind === 'half') {
-    const via = sibling.through.map((parent) => givenName(parent)).join(' & ')
-    return via ? `Half-${base} · via ${via}` : `Half-${base}`
+    const via = viaParents(sibling)
+    return via ? `Half-${base} · ${via}` : `Half-${base}`
   }
   return `${capital(sibling.kind === 'adoptive' ? 'adoptive' : 'step')} ${base}`
 }
@@ -263,43 +264,75 @@ export interface RelativeLine {
   detail: string
 }
 
-/** Everyone the person page and the tree panel list, in reading order. */
-export function relativeLines(person: Pick<Person, 'relatives'>): RelativeLine[] {
+/** A half-sibling's shared parent(s) by given name: "via Petro & Oksana". */
+function viaParents(sibling: Sibling): string {
+  if (sibling.kind !== 'half') return ''
+  const via = sibling.through.map((parent) => givenName(parent)).join(' & ')
+  return via ? `via ${via}` : ''
+}
+
+/**
+ * Everyone the person page and the tree panel list, in reading order. With `language` 'uk'
+ * (the tree's Relation names) each relation is the server's Ukrainian name, the words the
+ * tree's cards use ("мачуха · дружина батька", "єдинокровна сестра · via Petro"); names and
+ * the family's dates stay as they are.
+ */
+export function relativeLines(
+  person: Pick<Person, 'relatives'>,
+  language: TreeSettings['relation_language'] = 'en',
+): RelativeLine[] {
+  const uk = language === 'uk'
   const lines: RelativeLine[] = []
   for (const family of person.relatives.parents) {
     for (const parent of family.parents) {
       lines.push({
         person: parent.person,
-        role: parentLabel(parent.person.sex, parent.relation),
+        role: uk ? parent.role_uk : parentLabel(parent.person.sex, parent.relation),
         detail: '',
       })
     }
   }
   for (const step of person.relatives.step_parents) {
-    lines.push({ person: step.person, role: stepParentLabel(step), detail: '' })
+    lines.push({
+      person: step.person,
+      role: uk ? `${step.role_uk} · ${step.link_uk}` : stepParentLabel(step),
+      detail: '',
+    })
   }
   for (const family of person.relatives.families) {
     if (family.partner) {
       lines.push({
         person: family.partner,
-        role: partnerLabel(family.partner.sex, family.kind),
+        role:
+          uk && family.partner_role_uk
+            ? family.partner_role_uk
+            : partnerLabel(family.partner.sex, family.kind),
         detail: familyDates(family),
       })
     }
     for (const child of family.children) {
       lines.push({
         person: child.person,
-        role: childLabel(child.person.sex, child.relation),
+        role: uk ? child.role_uk : childLabel(child.person.sex, child.relation),
         detail: '',
       })
     }
     const partner = family.partner
     for (const child of partner ? family.stepchildren : []) {
-      lines.push({ person: child.person, role: stepchildLabel(child, partner!), detail: '' })
+      lines.push({
+        person: child.person,
+        role: uk ? `${child.role_uk} · ${child.link_uk}` : stepchildLabel(child, partner!),
+        detail: '',
+      })
     }
   }
   for (const sibling of person.relatives.siblings) {
-    lines.push({ person: sibling.person, role: siblingLabel(sibling), detail: '' })
+    const via = viaParents(sibling)
+    lines.push({
+      person: sibling.person,
+      role: uk ? [sibling.role_uk, via].filter(Boolean).join(' · ') : siblingLabel(sibling),
+      detail: '',
+    })
   }
   return lines
 }

@@ -1855,12 +1855,18 @@
           "relation": {
             "$ref": "#/components/schemas/ChildRelation",
             "description": "The child's relation to this person"
+          },
+          "role_uk": {
+            "description": "The child named in Ukrainian (the tree's Relation names = Українська): донька, усиновлений син",
+            "title": "Role Uk",
+            "type": "string"
           }
         },
         "required": [
           "person",
           "relation",
           "other_relation",
+          "role_uk",
           "position",
           "citations"
         ],
@@ -5163,6 +5169,18 @@
               }
             ]
           },
+          "partner_role_uk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The partner named in Ukrainian (the tree's Relation names = Українська): дружина, партнер",
+            "title": "Partner Role Uk"
+          },
           "stepchildren": {
             "description": "The partner's children from their other families who are not this person's children (worked out, not stored)",
             "items": {
@@ -5176,6 +5194,7 @@
           "family_id",
           "kind",
           "partner",
+          "partner_role_uk",
           "marriage",
           "divorce",
           "ended",
@@ -7677,11 +7696,17 @@
           "relation": {
             "$ref": "#/components/schemas/ChildRelation",
             "description": "The child's relation to the parent"
+          },
+          "role_uk": {
+            "description": "The parent named in Ukrainian (the tree's Relation names = Українська): батько, усиновлювач",
+            "title": "Role Uk",
+            "type": "string"
           }
         },
         "required": [
           "person",
-          "relation"
+          "relation",
+          "role_uk"
         ],
         "title": "RelatedPersonOut",
         "type": "object"
@@ -8281,6 +8306,11 @@
           "person": {
             "$ref": "#/components/schemas/PersonSummaryOut"
           },
+          "role_uk": {
+            "description": "The sibling named in Ukrainian (the tree's Relation names = Українська): брат, єдинокровна сестра",
+            "title": "Role Uk",
+            "type": "string"
+          },
           "through": {
             "description": "The shared parent of a half-sibling; the parent's partner of a step-sibling",
             "items": {
@@ -8294,7 +8324,8 @@
           "person",
           "kind",
           "family_id",
-          "through"
+          "through",
+          "role_uk"
         ],
         "title": "SiblingOut",
         "type": "object"
@@ -9028,13 +9059,25 @@
             "title": "Family Id",
             "type": "string"
           },
+          "link_uk": {
+            "description": "How they are linked, in Ukrainian: син дружини",
+            "title": "Link Uk",
+            "type": "string"
+          },
           "person": {
             "$ref": "#/components/schemas/PersonSummaryOut"
+          },
+          "role_uk": {
+            "description": "In Ukrainian (the tree's Relation names = Українська): пасинок, падчерка",
+            "title": "Role Uk",
+            "type": "string"
           }
         },
         "required": [
           "person",
-          "family_id"
+          "family_id",
+          "role_uk",
+          "link_uk"
         ],
         "title": "StepChildOut",
         "type": "object"
@@ -9057,6 +9100,11 @@
             "$ref": "#/components/schemas/FamilyKind",
             "description": "The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind: a wife or husband when married"
           },
+          "link_uk": {
+            "description": "How they are linked, in Ukrainian: дружина батька, колишній чоловік матері",
+            "title": "Link Uk",
+            "type": "string"
+          },
           "parent": {
             "$ref": "#/components/schemas/PersonSummaryOut",
             "description": "The person's parent they are a partner of"
@@ -9064,6 +9112,11 @@
           "person": {
             "$ref": "#/components/schemas/PersonSummaryOut",
             "description": "The step-parent"
+          },
+          "role_uk": {
+            "description": "In Ukrainian (the tree's Relation names = Українська): вітчим, мачуха",
+            "title": "Role Uk",
+            "type": "string"
           }
         },
         "required": [
@@ -9071,7 +9124,9 @@
           "parent",
           "family_id",
           "kind",
-          "ended"
+          "ended",
+          "role_uk",
+          "link_uk"
         ],
         "title": "StepParentOut",
         "type": "object"

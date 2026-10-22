@@ -876,6 +876,8 @@ const focusLabel = computed(() =>
         :kinship="kinshipLine"
         :path-shown="homePathShown"
         :editable="editable"
+        :newer-on-top="settings.newerOnTop"
+        :relation-language="treeLanguage ?? settings.relationLanguage"
         @path="toggleHomePath"
         @centre="refocus(selectedPerson.id)"
         @add="addRelative"

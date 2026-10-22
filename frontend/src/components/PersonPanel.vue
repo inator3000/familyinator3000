@@ -24,6 +24,7 @@ import {
   ToneChip,
 } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
+import type { RelationLanguage } from '../lib/treePath'
 import {
   bornAs,
   conflictHint,
@@ -53,6 +54,10 @@ const props = defineProps<{
   /** The tree is in research mode and the member may write: edit, "Edit family" and the
    * quick-add show. Otherwise the panel is for looking. */
   editable?: boolean
+  /** The tree draws children above and ancestors below: Parent points down, Child up. */
+  newerOnTop?: boolean
+  /** Relation names for the Relatives rows: the tree's View → Cards setting. */
+  relationLanguage?: RelationLanguage
 }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
 /** The "Edit family…" menu is open (the tree page lets Esc close it before the path). */
@@ -77,13 +82,18 @@ const emit = defineEmits<{
 }>()
 
 // "Spouse", not "Partner": next to "Parent" the two read alike at a glance (the record and the
-// API keep `partner`). Each has its own icon: up, a heart, down, side by side.
-const quickAdd: { relation: RelativeKind; label: string; icon: Component }[] = [
-  { relation: 'parent', label: 'Parent', icon: ArrowUpOutline },
-  { relation: 'partner', label: 'Spouse', icon: HeartOutline },
-  { relation: 'child', label: 'Child', icon: ArrowDownOutline },
-  { relation: 'sibling', label: 'Sibling', icon: PeopleOutline },
-]
+// API keep `partner`). Each has its own icon: up, a heart, down, side by side. Parent and Child
+// point where the tree draws them, so they swap with "Children above, ancestors below".
+const quickAdd = computed<{ relation: RelativeKind; label: string; icon: Component }[]>(() => {
+  const up = props.newerOnTop ? ArrowDownOutline : ArrowUpOutline
+  const down = props.newerOnTop ? ArrowUpOutline : ArrowDownOutline
+  return [
+    { relation: 'parent', label: 'Parent', icon: up },
+    { relation: 'partner', label: 'Spouse', icon: HeartOutline },
+    { relation: 'child', label: 'Child', icon: down },
+    { relation: 'sibling', label: 'Sibling', icon: PeopleOutline },
+  ]
+})
 const conflicts = computed(() =>
   props.detail?.id === props.person.id
     ? conflictTexts(props.detail)
@@ -92,7 +102,7 @@ const conflicts = computed(() =>
       : [],
 )
 const relatives = computed(() =>
-  props.detail?.id === props.person.id ? relativeLines(props.detail) : [],
+  props.detail?.id === props.person.id ? relativeLines(props.detail, props.relationLanguage) : [],
 )
 const loading = computed(() => props.detail?.id !== props.person.id)
 /** A relative's row is a link to their profile (a new tab on Cmd/Ctrl+click, a middle click or

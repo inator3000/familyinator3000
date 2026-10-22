@@ -2024,6 +2024,11 @@ export interface components {
             position: number;
             /** @description The child's relation to this person */
             relation: components["schemas"]["ChildRelation"];
+            /**
+             * Role Uk
+             * @description The child named in Ukrainian (the tree's Relation names = Українська): донька, усиновлений син
+             */
+            role_uk: string;
         };
         /**
          * FamilyCreate
@@ -3199,6 +3204,11 @@ export interface components {
             marriage: components["schemas"]["FamilyDateOut"] | null;
             partner: components["schemas"]["PersonSummaryOut"] | null;
             /**
+             * Partner Role Uk
+             * @description The partner named in Ukrainian (the tree's Relation names = Українська): дружина, партнер
+             */
+            partner_role_uk: string | null;
+            /**
              * Stepchildren
              * @description The partner's children from their other families who are not this person's children (worked out, not stored)
              */
@@ -4223,6 +4233,11 @@ export interface components {
             person: components["schemas"]["PersonSummaryOut"];
             /** @description The child's relation to the parent */
             relation: components["schemas"]["ChildRelation"];
+            /**
+             * Role Uk
+             * @description The parent named in Ukrainian (the tree's Relation names = Українська): батько, усиновлювач
+             */
+            role_uk: string;
         };
         /**
          * RelationLanguage
@@ -4487,6 +4502,11 @@ export interface components {
             kind: components["schemas"]["SiblingKind"];
             person: components["schemas"]["PersonSummaryOut"];
             /**
+             * Role Uk
+             * @description The sibling named in Ukrainian (the tree's Relation names = Українська): брат, єдинокровна сестра
+             */
+            role_uk: string;
+            /**
              * Through
              * @description The shared parent of a half-sibling; the parent's partner of a step-sibling
              */
@@ -4729,7 +4749,17 @@ export interface components {
              * @description The partner's family the child belongs to (a family without this person)
              */
             family_id: string;
+            /**
+             * Link Uk
+             * @description How they are linked, in Ukrainian: син дружини
+             */
+            link_uk: string;
             person: components["schemas"]["PersonSummaryOut"];
+            /**
+             * Role Uk
+             * @description In Ukrainian (the tree's Relation names = Українська): пасинок, падчерка
+             */
+            role_uk: string;
         };
         /** StepParentOut */
         StepParentOut: {
@@ -4746,10 +4776,20 @@ export interface components {
             family_id: string;
             /** @description The kind it is shown as: `unknown` with a Marriage event, dated or not, reads `married`; the family's own record keeps the stored kind: a wife or husband when married */
             kind: components["schemas"]["FamilyKind"];
+            /**
+             * Link Uk
+             * @description How they are linked, in Ukrainian: дружина батька, колишній чоловік матері
+             */
+            link_uk: string;
             /** @description The person's parent they are a partner of */
             parent: components["schemas"]["PersonSummaryOut"];
             /** @description The step-parent */
             person: components["schemas"]["PersonSummaryOut"];
+            /**
+             * Role Uk
+             * @description In Ukrainian (the tree's Relation names = Українська): вітчим, мачуха
+             */
+            role_uk: string;
         };
         /**
          * SuggestionRelation
