@@ -1298,14 +1298,17 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
 .fam-tree--canvas .fam-node__years {
   line-height: 12px;
 }
-/* The surname in the name's colour, then the name's gap before the facts (NAME_GAP); the
-   "unknown" placeholder stays muted, so it does not read as a real surname. */
+/* The surname in the name's colour and weight 500, like the patronymic, then the name's gap
+   before the facts (NAME_GAP); the "unknown" placeholder stays muted and regular, so it does not
+   read as a real surname. lib/treeExport draws both the same way. */
 .fam-tree--canvas .fam-node__surname {
   margin-bottom: 4px;
   color: inherit;
+  font-weight: 500;
 }
 .fam-tree--canvas .fam-node__surname--unknown {
   color: var(--color-text-muted);
+  font-weight: 400;
 }
 .fam-tree--canvas.fam-tree--compact .fam-node__surname {
   margin-bottom: 3px;

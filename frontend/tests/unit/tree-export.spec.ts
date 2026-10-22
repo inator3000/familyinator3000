@@ -225,6 +225,43 @@ describe('tree export: the SVG', () => {
     }
   })
 
+  it('draws the surname as heavy as the patronymic and the "unknown" placeholder lighter, as the page does', () => {
+    // Misaka's «C» (19067): the surname like the patronymic; the placeholder stays as it was.
+    const kovalenko = structuredClone(mykola) as unknown as Tree
+    const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!
+    const nameless = structuredClone(kovalenko)
+    const plain = nameless.people.find((person) => person.id === focus.id)!
+    plain.surname = null
+    plain.birth_surname = null
+    const weight = (line: Element) => line.getAttribute('font-weight') ?? '400'
+    for (const compact of [false, true]) {
+      for (const style of ['side', 'top'] as const) {
+        const label = `${style} ${compact ? 'phone' : 'desktop'}`
+        const look: CardLook = { fields: ['patronymic'], avatar: 'small', style }
+        const lines = (people: Tree) =>
+          Array.from(
+            build({
+              tree: people,
+              look,
+              compact,
+              layout: exportLayout(people, look, { compact, newerOnTop: false }),
+            }).doc.querySelectorAll(`g.card[data-person="${focus.id}"] text`),
+          )
+        const [given, patronymic, surname] = lines(kovalenko)
+        expect([given!.textContent, patronymic!.textContent, surname!.textContent]).toEqual([
+          'Mykola',
+          'Petrovych',
+          'Kovalenko',
+        ])
+        expect(weight(surname!), label).toBe(weight(patronymic!))
+        expect(weight(surname!), label).not.toBe(weight(given!))
+        const unknown = lines(nameless)[2]!
+        expect(unknown.textContent, label).toBe('unknown')
+        expect(Number(weight(unknown)), label).toBeLessThan(Number(weight(surname!)))
+      }
+    }
+  })
+
   it('writes the relation line under the surname, kept empty where there is no relation', () => {
     const kovalenko = structuredClone(mykola) as unknown as Tree
     const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!

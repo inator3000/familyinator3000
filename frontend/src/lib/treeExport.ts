@@ -129,7 +129,7 @@ const TYPE: Record<'desktop' | 'compact', Record<Line, LineType>> = {
   desktop: {
     given: { size: 12.5, weight: 600, height: 15, top: 0, tone: 'text' },
     patronymic: { size: 11.5, weight: 500, height: 14, top: 0, tone: 'text' },
-    surname: { size: 11.5, weight: 400, height: 14, top: 0, tone: 'text' },
+    surname: { size: 11.5, weight: 500, height: 14, top: 0, tone: 'text' },
     kin: { size: 10, weight: 400, height: 13, top: 0, tone: 'muted' },
     years: { size: 10, weight: 400, height: 13, top: 1, tone: 'dim' },
     city: { size: 10, weight: 400, height: 13, top: 0, tone: 'muted' },
@@ -137,12 +137,14 @@ const TYPE: Record<'desktop' | 'compact', Record<Line, LineType>> = {
   compact: {
     given: { size: 11.5, weight: 600, height: 14, top: 0, tone: 'text' },
     patronymic: { size: 10.5, weight: 500, height: 13, top: 0, tone: 'text' },
-    surname: { size: 10.5, weight: 400, height: 13, top: 0, tone: 'text' },
+    surname: { size: 10.5, weight: 500, height: 13, top: 0, tone: 'text' },
     kin: { size: 9.5, weight: 400, height: 12, top: 0, tone: 'muted' },
     years: { size: 9.5, weight: 400, height: 13, top: 1, tone: 'dim' },
     city: { size: 9.5, weight: 400, height: 12, top: 0, tone: 'muted' },
   },
 }
+/** The "unknown" surname placeholder: muted and regular, so it does not read as a surname. */
+const PLACEHOLDER: Partial<LineType> = { weight: 400, tone: 'muted' }
 /** The card's padding (left, right; top on a photo-on-top card), the photo's gap, the corner. */
 const BOX = {
   desktop: { left: 9, right: 8, topPad: 9, topSide: 8, gap: 8, topGap: 5, radius: 9, stripe: 4 },
@@ -411,15 +413,15 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
     return `<g clip-path="url(#${id})">${bands.join('')}</g>`
   }
 
-  /** A card's lines; the third item overrides the line's tone (the "unknown" surname). */
-  function lines(person: TreePerson): [Line, string, Tone?][] {
+  /** A card's lines; the third item overrides the line's type (the "unknown" surname). */
+  function lines(person: TreePerson): [Line, string, Partial<LineType>?][] {
     const shows = (field: CardLook['fields'][number]) => look.fields.includes(field)
     const age = shows('age') ? cardAge(person, today) : ''
     const years = nodeYears(person.lifespan)
-    const out: [Line, string, Tone?][] = [['given', givenName(person)]]
+    const out: [Line, string, Partial<LineType>?][] = [['given', givenName(person)]]
     if (shows('patronymic') && person.given && person.patronymic)
       out.push(['patronymic', person.patronymic])
-    out.push(['surname', nodeSurname(person), surnameUnknown(person) ? 'muted' : undefined])
+    out.push(['surname', nodeSurname(person), surnameUnknown(person) ? PLACEHOLDER : undefined])
     // The relation line keeps its row when it is empty (the Home person, no connection).
     if (shows('relation') || shows('distance')) out.push(['kin', cardKin(person, look.fields)])
     out.push(['years', age ? `${years} (${age})` : years])
@@ -438,10 +440,11 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       parts.push(portrait(person, node.x + node.w / 2 - size / 2, top, size))
       let y = top + size + box.topGap
       const width = node.w - 2 - box.topSide * 2
-      for (const [line, content, tone] of lines(person)) {
-        const fill = colour(tone ?? type[line].tone)
+      for (const [line, content, own] of lines(person)) {
         if (content)
-          parts.push(text(content, node.x + node.w / 2, y, type[line], width, 'middle', fill))
+          parts.push(
+            text(content, node.x + node.w / 2, y, { ...type[line], ...own }, width, 'middle'),
+          )
         y += type[line].height + (line === 'surname' ? m.nameGap : 0)
       }
     } else {
@@ -450,9 +453,8 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
       const x = left + size + box.gap
       const width = node.x + node.w - 1 - box.right - x
       let y = node.y + (node.h - m.text) / 2
-      for (const [line, content, tone] of lines(person)) {
-        const fill = colour(tone ?? type[line].tone)
-        if (content) parts.push(text(content, x, y, type[line], width, 'start', fill))
+      for (const [line, content, own] of lines(person)) {
+        if (content) parts.push(text(content, x, y, { ...type[line], ...own }, width, 'start'))
         y += type[line].height + (line === 'surname' ? m.nameGap : 0)
       }
     }
