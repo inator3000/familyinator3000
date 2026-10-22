@@ -14,6 +14,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
+import { unbrokenDate } from '../lib/dates'
 import { competingClaims, eventPath } from '../lib/events'
 import { count } from '../lib/people'
 import { placeShort } from '../lib/places'
@@ -153,7 +154,9 @@ function thumbLabel(event: PersonEvent): string {
         class="timeline__item"
         :class="`timeline__item--${item.event.proof}`"
       >
-        <div class="timeline__date">{{ item.event.date?.display ?? 'no date' }}</div>
+        <div class="timeline__date">{{
+          item.event.date ? unbrokenDate(item.event.date.display) : 'no date'
+        }}</div>
         <div class="timeline__dot">
           <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
         </div>
@@ -272,10 +275,15 @@ function thumbLabel(event: PersonEvent): string {
   padding: 0;
   list-style: none;
 }
+/* The date column holds the widest single date whole: «calc. 28 May 2010» and «from 28 May 2010»
+   measure 103.3 px in Inter 12 px with tabular figures (Chromium), «abt. 24 May 2010» 98.3 px,
+   so 108 px leaves room for rendering differences. Longer texts (a range, «abt. 21 Feb 1894 O.S.»,
+   a phrase) wrap at a space onto more lines, balanced, and the row grows; nothing is cut. */
 .timeline__item {
+  --timeline-date: 108px;
   position: relative;
   display: grid;
-  grid-template-columns: 92px 16px minmax(0, 1fr);
+  grid-template-columns: var(--timeline-date) 16px minmax(0, 1fr);
   gap: 0 8px;
   padding-bottom: 16px;
 }
@@ -285,7 +293,7 @@ function thumbLabel(event: PersonEvent): string {
 .timeline__item::before {
   content: '';
   position: absolute;
-  left: calc(92px + 8px + 7px);
+  left: calc(var(--timeline-date) + 8px + 7px);
   top: 14px;
   bottom: -2px;
   width: 2px;
@@ -296,12 +304,11 @@ function thumbLabel(event: PersonEvent): string {
 }
 .timeline__date {
   padding-top: 2px;
-  overflow: hidden;
   font-size: 12px;
   color: var(--color-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .timeline__dot {
   position: relative;

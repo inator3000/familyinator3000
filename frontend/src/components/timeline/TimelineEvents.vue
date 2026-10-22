@@ -5,6 +5,7 @@ import { NIcon } from 'naive-ui'
 import { LocationOutline } from '@vicons/ionicons5'
 import { Eyebrow } from '@inator/ui-kit'
 import { eventPath, roleLabel } from '../../lib/events'
+import { unbrokenDate } from '../../lib/dates'
 import { placeLines, placePath } from '../../lib/places'
 import { citedSources } from '../../lib/proof'
 import { PROOF_LABELS } from '../../lib/sources'
@@ -42,7 +43,9 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
           class="tl-event"
           :class="`tl-event--${event.proof}`"
         >
-          <div class="tl-event__date">{{ event.date?.display ?? 'no date' }}</div>
+          <div class="tl-event__date">{{
+            event.date ? unbrokenDate(event.date.display) : 'no date'
+          }}</div>
           <div class="tl-event__dot">
             <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
           </div>
@@ -112,10 +115,13 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
   padding: 0;
   list-style: none;
 }
+/* The date column of the person's Events card (PersonEvents.vue): 108 px holds the widest single
+   date whole; a longer text wraps at a space, balanced, and the row grows. */
 .tl-event {
+  --tl-date: 108px;
   position: relative;
   display: grid;
-  grid-template-columns: 92px 16px minmax(0, 1fr);
+  grid-template-columns: var(--tl-date) 16px minmax(0, 1fr);
   gap: 0 8px;
   padding-bottom: 14px;
 }
@@ -125,7 +131,7 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
 .tl-event::before {
   content: '';
   position: absolute;
-  left: calc(92px + 8px + 7px);
+  left: calc(var(--tl-date) + 8px + 7px);
   top: 14px;
   bottom: -2px;
   width: 2px;
@@ -136,12 +142,11 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
 }
 .tl-event__date {
   padding-top: 2px;
-  overflow: hidden;
   font-size: 12px;
   color: var(--color-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .tl-event__dot {
   position: relative;

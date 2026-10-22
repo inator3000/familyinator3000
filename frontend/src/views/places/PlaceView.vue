@@ -43,6 +43,7 @@ import {
   placeTypeLabel,
   validText,
 } from '../../lib/places'
+import { unbrokenDate } from '../../lib/dates'
 import { eventPath } from '../../lib/events'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile, useOneColumn } from '../../lib/viewport'
@@ -406,7 +407,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </h2>
                 <ul class="place-events">
                   <li v-for="event in group.events" :key="event.id" class="place-event">
-                    <span class="place-event__date">{{ event.date?.display ?? 'no date' }}</span>
+                    <span class="place-event__date">{{
+                      event.date ? unbrokenDate(event.date.display) : 'no date'
+                    }}</span>
                     <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
                     <span class="place-event__body">
                       <router-link
@@ -751,19 +754,20 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   padding: 0;
   list-style: none;
 }
+/* The date column of the person's Events card (PersonEvents.vue): 108 px holds the widest single
+   date whole; a longer text wraps at a space, balanced, and the row grows. */
 .place-event {
   display: grid;
-  grid-template-columns: 92px 12px minmax(0, 1fr);
+  grid-template-columns: 108px 12px minmax(0, 1fr);
   gap: 0 8px;
   align-items: baseline;
 }
 .place-event__date {
-  overflow: hidden;
   font-size: 12px;
   color: var(--color-text-muted);
-  white-space: nowrap;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 .place-event__body {
   display: flex;

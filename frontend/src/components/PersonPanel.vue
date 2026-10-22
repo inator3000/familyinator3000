@@ -24,6 +24,7 @@ import {
   ToneChip,
 } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
+import { unbrokenDate } from '../lib/dates'
 import {
   bornAs,
   conflictHint,
@@ -257,10 +258,12 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
             ><Portrait :id="line.person.id" :url="line.person.portrait_url" :size="28" /></template
           >
           <span class="fam-row-title fam-ellipsis">{{ shortName(line.person) }}</span>
-          <span class="fam-row-sub fam-ellipsis">
-            {{ line.role }}<template v-if="line.detail"> · {{ line.detail }}</template>
+          <!-- Wraps, never cut: a partner's line carries the marriage and divorce dates. -->
+          <span class="fam-row-sub fam-panel__relation">
+            {{ line.role
+            }}<template v-if="line.detail"> · {{ unbrokenDate(line.detail) }}</template>
             ·
-            <span class="fam-years">{{ line.person.lifespan }}</span>
+            <span class="fam-years">{{ unbrokenDate(line.person.lifespan) }}</span>
           </span>
           <template v-if="line.person.living" #trailing>
             <span class="fam-living-dot" role="img" aria-label="Living" />
@@ -373,6 +376,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   overflow: hidden;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
+}
+.fam-panel__relation {
+  display: block;
 }
 .fam-panel__chips {
   margin-top: 10px;

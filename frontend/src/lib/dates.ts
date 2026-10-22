@@ -108,3 +108,17 @@ export function dayAndMonth(day: string): string {
     timeZone: 'UTC',
   })
 }
+
+// One date of a display text: its qualifier (or the "and" of a range), day, month and year,
+// after the "b." / "d." / "m." / "div." a lifespan or a family line puts before it.
+const ONE_DATE =
+  /(?:(?:b|d|m|div)\. )?(?:(?:abt|calc|est|bef|aft|bet)\. |(?:from|to|and) )?(?:\d{1,2} )?(?:[A-Z][a-z]{2} )?\d{1,4}\b/g
+
+/**
+ * The server's date text with each date held together by no-break spaces, so a narrow column
+ * wraps it only between dates: "bet. 3 May 1950" / "and 4 Jun 1952", "3 May 1910–" /
+ * "4 Jun 1912", "abt. 21 Feb 1894" / "O.S.". It reads the same; phrases pass through.
+ */
+export function unbrokenDate(display: string): string {
+  return display.replace(ONE_DATE, (date) => date.replaceAll(' ', '\u00a0'))
+}

@@ -4,6 +4,7 @@ import { NIcon } from 'naive-ui'
 import { AddOutline, CreateOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
 import { CardAction } from '@inator/ui-kit'
 import type { PartnerFamily } from '../api/contracts'
+import { unbrokenDate } from '../lib/dates'
 import { placeFull } from '../lib/places'
 import type { EventRequest } from './EventDrawer.vue'
 
@@ -38,8 +39,11 @@ function edit(eventId: string) {
   <div class="fam-family-events">
     <div v-for="line in lines" :key="line.type" class="fam-family-events__line">
       <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
-      <span class="fam-family-events__text fam-ellipsis" :title="line.place || undefined">
-        {{ line.verb }} {{ line.date }}<template v-if="line.place"> · {{ line.place }}</template>
+      <span class="fam-family-events__text" :title="line.place || undefined">
+        <span class="fam-family-events__when">{{ line.verb }} {{ unbrokenDate(line.date) }}</span>
+        <span v-if="line.place" class="fam-family-events__place fam-ellipsis"
+          >· {{ line.place }}</span
+        >
       </span>
       <CardAction
         :label="`Edit the ${line.type}, ${line.date}`"
@@ -69,9 +73,11 @@ function edit(eventId: string) {
   flex-direction: column;
   margin: -1px 6px -1px calc(6px + 32px + 12px);
 }
+/* Top-aligned, so a line that wraps keeps its icon and pencil by its first line: the text and
+   the icon sit where centring on the 29 px pencil puts them on one line. */
 .fam-family-events__line {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 5px;
   min-width: 0;
   font-size: 12px;
@@ -79,11 +85,24 @@ function edit(eventId: string) {
 }
 .fam-family-events__icon {
   flex: 0 0 auto;
+  margin-top: 8px;
 }
+/* The date is never cut: it wraps at a space if it must. The place takes what is left on its
+   line and ends in "…"; with less than 8em left it starts a line of its own. */
 .fam-family-events__text {
+  display: flex;
   flex: 0 1 auto;
+  flex-wrap: wrap;
+  column-gap: 0.3em;
   min-width: 0;
+  padding-top: 5px;
   font-variant-numeric: tabular-nums;
+}
+.fam-family-events__when {
+  text-wrap: balance;
+}
+.fam-family-events__place {
+  flex: 1 1 8em;
 }
 /* The pencil and the "+" line up at the row's end, as the Events card's pencils do. */
 .fam-family-events__line > :last-child {
