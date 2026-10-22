@@ -319,6 +319,40 @@ describe('the tree page’s search, camera and new tabs', () => {
       expect(panelFor()).toBe(`Selected: ${record(HRYHORII).display_name}`)
     })
 
+    // The card selected when the save lands is the one kept in place, not the focus: adding Iryna
+    // moves the cards around her, and Andrii (selected, far from the focus) stays where he was.
+    it('keeps the selected card in place when an add moves the cards around it', async () => {
+      await open()
+      await click(cardOf(ANDRII)!)
+      canvas().centreOn(ANDRII, false)
+      await frames()
+      const before = onScreen(ANDRII)
+      irynaDrawn = true
+      wrapper!.findComponent(AddPersonDrawer).vm.$emit('saved', record(IRYNA))
+      await flushPromises()
+      await frames()
+      expect(panelFor()).toBe(`Selected: ${record(IRYNA).display_name}`)
+      const after = onScreen(ANDRII)
+      expect(after.left).toBeCloseTo(before.left, 3)
+      expect(after.top).toBeCloseTo(before.top, 3)
+    })
+
+    it('keeps the selected card in place when an edit reloads a different window', async () => {
+      await open()
+      await click(cardOf(ANDRII)!)
+      canvas().centreOn(ANDRII, false)
+      await frames()
+      const before = onScreen(ANDRII)
+      irynaDrawn = true
+      wrapper!.findComponent(EditPersonDrawer).vm.$emit('saved', full(ANDRII))
+      await flushPromises()
+      await frames()
+      expect(panelFor()).toBe(`Selected: ${record(ANDRII).display_name}`)
+      const after = onScreen(ANDRII)
+      expect(after.left).toBeCloseTo(before.left, 3)
+      expect(after.top).toBeCloseTo(before.top, 3)
+    })
+
     it('selects and reveals a person just added, at the same zoom', async () => {
       await open()
       await click(cardOf(PETRO)!)

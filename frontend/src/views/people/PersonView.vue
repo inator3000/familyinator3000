@@ -675,7 +675,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 :key="item.source.id"
                 :last="index === p.sources.length - 1"
                 :aria-label="`${item.source.label}: ${item.source.title}`"
-                @activate="router.push(`/sources/${item.source.id}`)"
+                :to="`/sources/${item.source.id}`"
               >
                 <template #leading><SourceBadge :source="item.source" :link="false" /></template>
                 <span class="fam-row-title person-sources__title">{{ item.source.title }}</span>

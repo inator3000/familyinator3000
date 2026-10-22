@@ -351,9 +351,11 @@ describe('Timeline', () => {
     expect(document.body.textContent).toContain('No ancestors recorded')
     expect(document.body.querySelector('.tl-chart')).toBeNull()
 
-    const open = [...document.body.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Open'),
+    // A link to the profile: Cmd/Ctrl+click or a middle click opens it in a new tab.
+    const open = [...document.body.querySelectorAll('a')].find((link) =>
+      link.textContent?.includes('Open'),
     )!
+    expect(open.getAttribute('href')).toBe(`/person/${mykola.person.id}`)
     open.click()
     await flushPromises()
     expect(router.currentRoute.value.path).toBe(`/person/${mykola.person.id}`)

@@ -202,7 +202,7 @@ onMounted(() => void pager.reset())
           :key="source.id"
           :last="index === items.length - 1"
           :aria-label="rowLabel(source)"
-          @activate="router.push(`/sources/${source.id}`)"
+          :to="`/sources/${source.id}`"
         >
           <template #leading>
             <span class="fam-sources__icon" :title="sourceKindLabel(source.kind)">

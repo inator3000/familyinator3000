@@ -116,6 +116,8 @@ describe('Places and the address', () => {
     expect(row?.textContent).toContain('Myrhorod raion, Poltava oblast')
     expect(row?.textContent).toContain('also Sorochintsy')
     expect(row?.textContent).toContain('3 people')
+    // A link: Cmd/Ctrl+click or a middle click opens it in a new tab.
+    expect(row?.getAttribute('href')).toBe(`/places/${SOROCHYNTSI}`)
     row!.click()
     await flushPromises()
 

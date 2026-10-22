@@ -113,6 +113,8 @@ describe('Sources and the address', () => {
     const row = document.body.querySelector<HTMLElement>('[aria-label^="S1, Metric book"]')
     expect(row?.textContent).toContain('f. 1011, op. 1, spr. 2133 · DAPO')
     expect(row?.textContent).toContain('4 citations')
+    // A link: Cmd/Ctrl+click or a middle click opens it in a new tab.
+    expect(row?.getAttribute('href')).toBe(`/sources/${sourceS1().id}`)
     row!.click()
     await flushPromises()
 

@@ -25,7 +25,14 @@ import UploadDrawer from '../../src/components/UploadDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
-import { dateOf, personEvent, personRecord, summary } from '../support/proofFixtures'
+import {
+  dateOf,
+  personEvent,
+  personRecord,
+  personSource,
+  sourceRef,
+  summary,
+} from '../support/proofFixtures'
 
 const HANNA_FAMILY = '01a1556d-f000-7000-8000-000000000001'
 const OLHA_FAMILY = '01a1556d-f000-7000-8000-000000000002'
@@ -214,6 +221,17 @@ describe('the person page’s actions', () => {
 
   // Misaka 18973: a profile opens in a new tab. Each relative's row is a real link, so
   // Cmd/Ctrl+click, a middle click and a long press work as on any link.
+  it('makes each source’s row a link to the source', async () => {
+    const book = sourceRef(1, 'Metric book of Velyki Sorochyntsi')
+    await open('', (person) => {
+      person.sources = [personSource(book, [])]
+    })
+    const links = [
+      ...document.body.querySelectorAll('.person-sources a.inator-interactive-row__main'),
+    ]
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`/sources/${book.id}`])
+  })
+
   it('makes every relative’s row a link to their profile, its pencil outside it', async () => {
     await open()
     const rows = [

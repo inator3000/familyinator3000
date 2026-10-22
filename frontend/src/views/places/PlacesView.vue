@@ -208,7 +208,7 @@ onMounted(() => void pager.reset())
           :key="place.id"
           :last="index === items.length - 1"
           :aria-label="rowLabel(place)"
-          @activate="router.push(placePath(place.id))"
+          :to="placePath(place.id)"
         >
           <template #leading>
             <span class="fam-places__icon" :title="placeTypeLabel(place.type)">

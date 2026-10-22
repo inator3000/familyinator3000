@@ -322,7 +322,7 @@ function resetFilters() {
               size="compact"
             >
               <template #actions
-                ><ActionButton @click="router.push(`/person/${focus.id}`)"
+                ><ActionButton :to="`/person/${focus.id}`"
                   >Open {{ focusName }}</ActionButton
                 ></template
               >
