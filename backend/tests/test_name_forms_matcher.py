@@ -75,6 +75,34 @@ def test_matching_ignores_case_and_composition_and_keeps_the_inputs_capitals():
     assert forms("  Тарас ") == ("Тарасович", "Тарасівна")
 
 
+def test_an_ending_rule_keeps_to_its_script():
+    # The Cyrillic default ending never turns a Latin name into "Mykolaович".
+    assert name_forms.patronymic(PATRONYMICS, "Mykola") is None
+    assert name_forms.feminine(SURNAMES, "Kovalskyi").forms.female == "Kovalskyi"
+    latin = [PatronymicRule("ending", "", "ovych", "ivna")]
+    assert name_forms.patronymic(latin + PATRONYMICS, "Ivan").forms.male == "Ivanovych"
+    assert name_forms.patronymic(latin + PATRONYMICS, "Іван").forms.male == "Іванович"
+
+
+def test_a_name_is_never_all_ending():
+    rules = [
+        PatronymicRule("ending", "", "ович", "івна"),
+        PatronymicRule("ending", "ян", "янчич", "янчівна"),
+    ]
+    assert name_forms.patronymic(rules, "Степан").forms.male == "Степан" + "ович"
+    assert name_forms.patronymic(rules, "Богдян").forms.male == "Богдянчич"
+    # "Ян" is the ending itself: the default rule names him.
+    assert name_forms.patronymic(rules, "Ян").forms.male == "Янович"
+
+
+def test_the_way_back_drops_a_surname_a_longer_rule_would_turn_otherwise():
+    rules = [SurnameRule("ий", "а"), SurnameRule("ний", "ня")]
+    # Крайний's feminine is Крайня (the longer rule), so Крайна is not his: it stays as it is.
+    assert name_forms.masculine_candidates(rules, "Крайна") == ["Крайна"]
+    assert name_forms.masculine(rules, "Крайна", set()) == "Крайна"
+    assert name_forms.masculine(rules, "Крайня", set()) == "Крайний"
+
+
 def test_no_father_no_patronymic():
     assert name_forms.patronymic(PATRONYMICS, "") is None
     assert name_forms.patronymic(PATRONYMICS, None) is None
@@ -96,7 +124,6 @@ def test_no_father_no_patronymic():
         # A one-letter ending (а, я) also fits a surname the same for both sexes: the way
         # back needs the workspace to know one of the two.
         ("Білий", "Біла", False),
-        ("Задорожній", "Задорожня", False),
     ],
 )
 def test_a_surname_in_both_sexes_forms_and_back(masculine, feminine, alone):

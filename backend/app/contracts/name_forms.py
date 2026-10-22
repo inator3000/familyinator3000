@@ -17,7 +17,8 @@ NAME_FORM_MAX = 60
 
 def _form_text(value: str) -> str:
     text = unicodedata.normalize("NFC", value.strip())
-    if len(text) > NAME_FORM_MAX:
+    # The stored match key (casefolded, which can lengthen ß and the like) must fit too.
+    if len(text) > NAME_FORM_MAX or len(text.casefold()) > NAME_FORM_MAX:
         raise ValueError(f"at most {NAME_FORM_MAX} characters")
     if any(char.isspace() or unicodedata.category(char).startswith("C") for char in text):
         raise ValueError("one word: no spaces or control characters")

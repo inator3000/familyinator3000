@@ -168,11 +168,13 @@ def name_form_not_found() -> NotFoundError:
     return NotFoundError(NAME_FORM_NOT_FOUND, "Name form rule not found")
 
 
-def name_form_duplicate(rule_id: UUID, path: str) -> ConflictError:
+def name_form_duplicate(rule_id: UUID | None, path: str) -> ConflictError:
+    """``rule_id``: the rule that has the name (unknown when two saves raced)."""
+
     return ConflictError(
         NAME_FORM_DUPLICATE,
         "A rule for this name or ending already exists",
-        params={"rule_id": str(rule_id), "path": path},
+        params={"path": path, **({"rule_id": str(rule_id)} if rule_id else {})},
     )
 
 

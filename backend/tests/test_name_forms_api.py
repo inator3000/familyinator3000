@@ -65,6 +65,24 @@ async def test_editors_add_change_and_remove_rules(api_database):
         {"kind": "ending", "name": "остап", "son": "остапович", "daughter": "остапівна"},
     )
 
+    # Renaming another rule into this one is the same refusal, and nothing changes.
+    orest = await alice.ok(
+        "POST",
+        "/api/name-forms/patronymics",
+        {"kind": "exact", "name": "Орест", "son": "Орестович", "daughter": "Орестівна"},
+    )
+    status, code, params = await alice.refused(
+        "PATCH", f"/api/name-forms/patronymics/{orest['id']}", {"name": "остап"}
+    )
+    assert (status, code, params["path"], params["rule_id"]) == (
+        409,
+        "name_form.duplicate",
+        "name",
+        added["id"],
+    )
+    names = {row["name"] for row in (await alice.ok("GET", "/api/name-forms"))["patronymics"]}
+    assert {"Орест", "Остап"} <= names
+
     changed = await alice.ok(
         "PATCH", f"/api/name-forms/patronymics/{added['id']}", {"daughter": "Остапівна-2"}
     )
@@ -106,6 +124,19 @@ async def test_editors_add_change_and_remove_rules(api_database):
         "POST", "/api/name-forms/surnames", {"masculine": "ОЙ", "feminine": "а"}
     )
     assert (status, code, params["path"]) == (409, "name_form.duplicate", "masculine")
+    other = await alice.ok(
+        "POST", "/api/name-forms/surnames", {"masculine": "щук", "feminine": "щучка"}
+    )
+    status, code, params = await alice.refused(
+        "PATCH", f"/api/name-forms/surnames/{other['id']}", {"masculine": "ОЙ"}
+    )
+    assert (status, code, params["rule_id"]) == (409, "name_form.duplicate", surname["id"])
+    await alice.ok("DELETE", f"/api/name-forms/surnames/{other['id']}")
+    # A key that casefolds past the limit is refused, not cut.
+    status, _code, _params = await alice.refused(
+        "POST", "/api/name-forms/surnames", {"masculine": "ß" * 31, "feminine": "a"}
+    )
+    assert status == 422
     assert (await alice.ok("GET", "/api/name-forms/try", name="Толстой"))["surname"] == {
         "masculine": "Толстой",
         "feminine": "Толстая",
@@ -185,6 +216,10 @@ async def _relatives(alice: Member) -> dict:
     await person("iryna", "Ірина", "Ковальська", "female", "Миколаївна")
     await person("oleksandr", "Олександр", "Мельник", "male")
     await person("sofiia", "Софія", "Ковальська", "female", "Петрівна")
+    # Known only by her married name: her husband's surname is not her birth family's.
+    ids["halyna"] = (
+        await alice.person(name("Галина", "Мельник", "Петрівна", type="married"), sex="female")
+    )["id"]
     couple = await alice.ok(
         "POST", "/api/families", {"partner1_id": ids["taras"], "partner2_id": ids["olena"]}
     )
@@ -268,6 +303,16 @@ async def test_the_add_forms_chips_come_from_the_right_relative(api_database):
         ("Ковальська", "female", "sibling"),
     ]
 
+    # A woman known only by her married name passes no surname on as her birth family's…
+    assert (await chips("halyna", "parent"))["surname"] == []
+    assert (await chips("halyna", "sibling"))["surname"] == []
+    # …but a child of hers with no father takes the surname she goes by.
+    lone = await alice.ok("POST", "/api/families", {"partner1_id": ids["halyna"], "children": []})
+    assert _hints(await chips("halyna", "child", family_id=lone["id"]), "surname") == [
+        ("Мельник", "male", "mother"),
+        ("Мельник", "female", "mother"),
+    ]
+
     # A partner's or a mother's birth surname is never guessed.
     assert await chips("taras", "partner") == {"given": [], "patronymic": [], "surname": []}
 
@@ -317,3 +362,26 @@ async def test_the_person_page_offers_a_missing_patronymic_and_surname_from_the_
         "patronymic": None,
         "surname": None,
     }
+    # An adopted son takes no hint from his adoptive father; nor does someone of unknown sex.
+    adopted = await alice.ok(
+        "POST",
+        f"/api/people/{ids['taras']}/relatives",
+        {
+            "relation": "child",
+            "family_id": ids["couple"],
+            "child_relation": "adopted",
+            "person": {"names": [name("Яким")], "sex": "male"},
+        },
+    )
+    unknown = await alice.ok(
+        "POST",
+        f"/api/people/{ids['taras']}/relatives",
+        {
+            "relation": "child",
+            "family_id": ids["couple"],
+            "person": {"names": [name("Саша")], "sex": "unknown"},
+        },
+    )
+    for child in (adopted, unknown):
+        page = await alice.ok("GET", f"/api/people/{child['person']['id']}")
+        assert page["name_suggestions"] == {"patronymic": None, "surname": None}

@@ -130,7 +130,8 @@ async def _surname_both_ways(
 ) -> None:
     """Someone's surname in each sex's form (an ambiguous masculine form is left out)."""
 
-    surname = _surname_of(person)
+    # A mother's is the one she goes by: a child of an unknown father takes it.
+    surname = stored.shown_surname(person) if source is HintSource.MOTHER else _surname_of(person)
     if not surname or person.get("sex") not in ("male", "female"):
         return
     _given, known_surnames = await rules.men()

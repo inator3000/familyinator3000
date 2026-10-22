@@ -110,13 +110,22 @@ async def known_men(db: AsyncSession, workspace_id: UUID) -> tuple[set[str], set
 
 
 def known_surname(summary: dict) -> str | None:
-    """A person summary's family surname: the birth surname, else the shown one (the
-    summary says "unknown" for a birth surname nobody recorded)."""
+    """A person summary's birth surname, or None. The summary says "unknown" when nobody
+    recorded it, which includes a woman known only by a married name: her husband's
+    surname is never passed on as her birth family's."""
 
     birth = summary.get("birth_surname")
-    if birth and birth != "unknown":
-        return birth
-    return summary.get("surname") or None
+    return birth if birth and birth != "unknown" else None
+
+
+def shown_surname(summary: dict) -> str | None:
+    """The surname a person goes by now (a married one, if that is the shown name)."""
+
+    return summary.get("surname") or known_surname(summary)
+
+
+def lacks_surname(summary: dict) -> bool:
+    return not summary.get("surname") and known_surname(summary) is None
 
 
 def person_hints(
@@ -136,7 +145,7 @@ def person_hints(
         found = name_forms.patronymic(patronymics, father.get("given"))
         if found:
             hints["patronymic"] = found.forms.male if sex == "male" else found.forms.female
-    if not known_surname(person):
+    if lacks_surname(person):
         surname = known_surname(father)
         if surname:
             forms = name_forms.feminine(surnames, surname).forms

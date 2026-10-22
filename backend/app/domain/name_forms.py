@@ -13,6 +13,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Literal
 
+from app.domain.names import script
+
 Kind = Literal["exact", "ending"]
 
 
@@ -75,6 +77,13 @@ def _styled(source: str, built: str) -> str:
     return built
 
 
+def _same_script(text: str, form: str) -> bool:
+    """An ending rule applies to a name in its own script: a Cyrillic default ending
+    never turns Mykola into "Mykolaович"."""
+
+    return script([text]) == script([form])
+
+
 def _replace_ending(source: str, ending: str, replacement: str) -> str:
     stem = source[: len(source) - len(ending)] if ending else source
     return _styled(source, stem + replacement.lower())
@@ -108,6 +117,7 @@ def patronymic(rules: Iterable[PatronymicRule], father: str | None) -> Patronymi
         for rule in rules
         if rule.kind == "ending"
         and _ends_with(given, _clean(rule.name))
+        and _same_script(given, _clean(rule.son))
         # A name is never all ending: "о" alone is not a name.
         and len(_clean(rule.name)) < len(given)
     ]
@@ -139,6 +149,7 @@ def feminine(rules: Iterable[SurnameRule], surname: str) -> SurnameResult:
         for rule in rules
         if _clean(rule.masculine)
         and _ends_with(text, _clean(rule.masculine))
+        and _same_script(text, _clean(rule.feminine))
         and len(_clean(rule.masculine)) < len(text)
     ]
     if not found:

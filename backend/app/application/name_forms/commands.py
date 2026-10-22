@@ -7,6 +7,7 @@ from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
@@ -47,29 +48,46 @@ async def _surname(db: AsyncSession, workspace_id: UUID, rule_id: UUID) -> Surna
     return row
 
 
-async def _check_patronymic(db: AsyncSession, row: PatronymicRule) -> None:
-    clash = await db.scalar(
-        select(PatronymicRule.id).where(
-            PatronymicRule.workspace_id == row.workspace_id,
-            PatronymicRule.kind == row.kind,
-            PatronymicRule.name_key == row.name_key,
-            PatronymicRule.id != row.id,
-        )
+async def _check_patronymic(
+    db: AsyncSession, workspace_id: UUID, kind: str, key: str, rule_id: UUID | None
+) -> None:
+    """Refuse a name another rule of the kind has, before anything is written (a pending
+    change must not reach the unique index first)."""
+
+    statement = select(PatronymicRule.id).where(
+        PatronymicRule.workspace_id == workspace_id,
+        PatronymicRule.kind == kind,
+        PatronymicRule.name_key == key,
     )
+    if rule_id is not None:
+        statement = statement.where(PatronymicRule.id != rule_id)
+    with db.no_autoflush:
+        clash = await db.scalar(statement)
     if clash is not None:
         raise errors.name_form_duplicate(clash, "name")
 
 
-async def _check_surname(db: AsyncSession, row: SurnameRule) -> None:
-    clash = await db.scalar(
-        select(SurnameRule.id).where(
-            SurnameRule.workspace_id == row.workspace_id,
-            SurnameRule.masculine_key == row.masculine_key,
-            SurnameRule.id != row.id,
-        )
+async def _check_surname(
+    db: AsyncSession, workspace_id: UUID, key: str, rule_id: UUID | None
+) -> None:
+    statement = select(SurnameRule.id).where(
+        SurnameRule.workspace_id == workspace_id, SurnameRule.masculine_key == key
     )
+    if rule_id is not None:
+        statement = statement.where(SurnameRule.id != rule_id)
+    with db.no_autoflush:
+        clash = await db.scalar(statement)
     if clash is not None:
         raise errors.name_form_duplicate(clash, "masculine")
+
+
+async def _flush(db: AsyncSession, path: str) -> None:
+    """A rule saved at the same moment by someone else is the same refusal."""
+
+    try:
+        await db.flush()
+    except IntegrityError:
+        raise errors.name_form_duplicate(None, path) from None
 
 
 async def create_patronymic(
@@ -79,17 +97,18 @@ async def create_patronymic(
     uow_factory: UnitOfWorkFactory,
 ) -> PatronymicRuleOut:
     async with uow_factory() as uow:
+        key = name_key(payload.name)
+        await _check_patronymic(db, workspace.workspace_id, payload.kind.value, key, None)
         row = PatronymicRule(
             workspace_id=workspace.workspace_id,
             kind=payload.kind.value,
             name=payload.name,
-            name_key=name_key(payload.name),
+            name_key=key,
             son=payload.son,
             daughter=payload.daughter,
         )
-        await _check_patronymic(db, row)
         db.add(row)
-        await db.flush()
+        await _flush(db, "name")
         result = PatronymicRuleOut.model_validate(row, from_attributes=True)
         await uow.commit()
         return result
@@ -105,20 +124,18 @@ async def update_patronymic(
     async with uow_factory() as uow:
         row = await _patronymic(db, workspace.workspace_id, rule_id)
         fields = payload.model_dump(exclude_unset=True, exclude_none=True)
-        if "kind" in fields:
-            row.kind = PatronymicKind(fields["kind"]).value
-        if "name" in fields:
-            row.name = fields["name"]
-            row.name_key = name_key(fields["name"])
-        if "son" in fields:
-            row.son = fields["son"]
-        if "daughter" in fields:
-            row.daughter = fields["daughter"]
-        if row.kind == PatronymicKind.EXACT.value and not row.name:
+        kind = PatronymicKind(fields.get("kind", row.kind)).value
+        name = fields.get("name", row.name)
+        if kind == PatronymicKind.EXACT.value and not name:
             raise errors.name_form_exact_needs_name()
-        await _check_patronymic(db, row)
+        await _check_patronymic(db, workspace.workspace_id, kind, name_key(name), row.id)
+        row.kind = kind
+        row.name = name
+        row.name_key = name_key(name)
+        row.son = fields.get("son", row.son)
+        row.daughter = fields.get("daughter", row.daughter)
         row.updated_at = utc_now()
-        await db.flush()
+        await _flush(db, "name")
         result = PatronymicRuleOut.model_validate(row, from_attributes=True)
         await uow.commit()
         return result
@@ -142,15 +159,16 @@ async def create_surname(
     uow_factory: UnitOfWorkFactory,
 ) -> SurnameRuleOut:
     async with uow_factory() as uow:
+        key = name_key(payload.masculine)
+        await _check_surname(db, workspace.workspace_id, key, None)
         row = SurnameRule(
             workspace_id=workspace.workspace_id,
             masculine=payload.masculine,
-            masculine_key=name_key(payload.masculine),
+            masculine_key=key,
             feminine=payload.feminine,
         )
-        await _check_surname(db, row)
         db.add(row)
-        await db.flush()
+        await _flush(db, "masculine")
         result = SurnameRuleOut.model_validate(row, from_attributes=True)
         await uow.commit()
         return result
@@ -166,14 +184,13 @@ async def update_surname(
     async with uow_factory() as uow:
         row = await _surname(db, workspace.workspace_id, rule_id)
         fields = payload.model_dump(exclude_unset=True, exclude_none=True)
-        if "masculine" in fields:
-            row.masculine = fields["masculine"]
-            row.masculine_key = name_key(fields["masculine"])
-        if "feminine" in fields:
-            row.feminine = fields["feminine"]
-        await _check_surname(db, row)
+        masculine = fields.get("masculine", row.masculine)
+        await _check_surname(db, workspace.workspace_id, name_key(masculine), row.id)
+        row.masculine = masculine
+        row.masculine_key = name_key(masculine)
+        row.feminine = fields.get("feminine", row.feminine)
         row.updated_at = utc_now()
-        await db.flush()
+        await _flush(db, "masculine")
         result = SurnameRuleOut.model_validate(row, from_attributes=True)
         await uow.commit()
         return result

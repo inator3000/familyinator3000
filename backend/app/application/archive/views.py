@@ -246,7 +246,7 @@ async def _name_suggestions(db, workspace_id: UUID, graph, snap, person_id: UUID
         for parent in graph.parents(person_id)
         if parent.relation == "birth" and snap.summary(parent.person_id).get("sex") == "male"
     ]
-    lacks = not summary.get("patronymic") or not name_rules.known_surname(summary)
+    lacks = not summary.get("patronymic") or name_rules.lacks_surname(summary)
     if not fathers or not lacks:
         return {"patronymic": None, "surname": None}
     return name_rules.person_hints(
