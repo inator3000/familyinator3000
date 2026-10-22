@@ -427,6 +427,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                             sex(child_id),
                             sex(family.other_partner(person_id)),
                             kind_of(family.id),
+                            view.family_dates.ended(family.id),
                         ),
                     }
                     for child_id, child_family in stepchildren[family.id]

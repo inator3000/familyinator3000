@@ -3,8 +3,9 @@
 Each row is one link of the person's record (a parent, a partner, a child, a sibling, a
 step-parent or a stepchild), so its term is built from that link and named by
 ``kinship_uk.name_uk``: the same words the tree's cards and path use in Ukrainian.
-A partner reads as in the English row, without "ex-" (the family's dates say it); a
-step-parent's link does carry it, as the English one does.
+A partner reads as in the English row, without "ex-" (the family's dates beside it say
+it); a step-parent's and a stepchild's link carry it, as the kin engine's words do
+(колишня дружина батька, син колишньої дружини): those rows have no dates of their own.
 """
 
 from __future__ import annotations
@@ -72,12 +73,12 @@ def stepchild(sex: str | None) -> str:
     return name_uk(StepTerm("step_child", sex))
 
 
-def stepchild_link(sex: str | None, partner_sex: str | None, kind: str) -> str:
-    """How a stepchild is linked: син дружини, донька партнера."""
+def stepchild_link(sex: str | None, partner_sex: str | None, kind: str, ended: bool) -> str:
+    """How a stepchild is linked: син дружини, донька колишнього партнера."""
 
     return name_uk(
         PartnerKinTerm(
-            partner=PartnerTerm(married=kind == "married", ended=False, sex=partner_sex),
+            partner=PartnerTerm(married=kind == "married", ended=ended, sex=partner_sex),
             line=LineTerm(0, 1, False, 0, sex),
         )
     )
