@@ -45,6 +45,7 @@ describe('the living marker', () => {
   it('is a dot and the word in the tree panel', async () => {
     wrapper = mount(PersonPanel, {
       props: { person: olha, detail: null, mobile: false, isFocus: false },
+      global: { plugins: [router] },
     })
     const living = chip(wrapper.element, 'Living')
     expect(living.querySelector('.inator-tone-chip__dot')).not.toBeNull()

@@ -7,6 +7,13 @@ import PersonRow from '../../src/components/PersonRow.vue'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 
+// The panel's "Open profile" is a link: it needs a router.
+const panelRouter = () =>
+  createRouter({
+    history: createMemoryHistory(),
+    routes: [{ path: '/:rest(.*)*', component: { render: () => null } }],
+  })
+
 // Hanna (fictional) was born Shevchuk and took Kovalenko when she married; the married
 // name is listed first, so it is her display name. Every place that prints her name
 // shows Kovalenko; the birth surname is only a quiet "née" where there is room.
@@ -52,6 +59,7 @@ describe('a married woman whose married name is listed first', () => {
   it('the tree’s person panel names her, with the birth surname as "née"', () => {
     wrapper = mount(PersonPanel, {
       props: { person: hanna, detail: null, mobile: false, isFocus: false },
+      global: { plugins: [panelRouter()] },
     })
     expect(wrapper.find('.fam-panel__name').text()).toBe('Hanna Ivanivna Kovalenko')
     expect(wrapper.text()).toContain('née Shevchuk')
@@ -82,6 +90,7 @@ describe('a married woman whose married name is listed first', () => {
     } as unknown as Person
     wrapper = mount(PersonPanel, {
       props: { person: mykola, detail, mobile: false, isFocus: true },
+      global: { plugins: [panelRouter()] },
     })
     const titles = wrapper.findAll('.fam-row-title').map((title) => title.text())
     expect(titles).toContain('Hanna Kovalenko')
@@ -105,6 +114,7 @@ describe('a married woman whose married name is listed first', () => {
     const olha = people.find((person) => person.given === 'Olha') as unknown as TreePerson
     wrapper = mount(PersonPanel, {
       props: { person: olha, detail: null, mobile: false, isFocus: false },
+      global: { plugins: [panelRouter()] },
     })
     expect(wrapper.text()).not.toContain('née')
   })
@@ -134,6 +144,7 @@ describe('another script is another script than the display name’s', () => {
   it('the panel shows no other-script line for a birth name in the same script', () => {
     wrapper = mount(PersonPanel, {
       props: { person: nina, detail: null, mobile: false, isFocus: false },
+      global: { plugins: [panelRouter()] },
     })
     // Only the quiet "née" line: the birth name itself is not repeated as another script.
     expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toEqual([
@@ -144,6 +155,7 @@ describe('another script is another script than the display name’s', () => {
   it('the panel still shows a birth name written in another script', () => {
     wrapper = mount(PersonPanel, {
       props: { person: mykolaLatin, detail: null, mobile: false, isFocus: false },
+      global: { plugins: [panelRouter()] },
     })
     // Only his Cyrillic birth name: "Николай Петровичъ Коваленко" is an "other" name, not his
     // birth name in another script.
