@@ -267,10 +267,15 @@ describe('the person page’s actions', () => {
       ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
     ]
     const olha = rows.find((row) => row.textContent?.includes('Olha'))!
-    const pencil = olha.querySelector<HTMLButtonElement>('button[aria-label="Edit family"]')
+    // The partner's line holds their row (with its living dot) and the family's pencil only.
+    const line = olha.parentElement!
+    const text = (node: HTMLElement) => node.textContent?.replace(/\s+/g, ' ').trim()
+    expect(text(line)).toBe(text(olha))
+    const pencil = line.querySelector<HTMLButtonElement>('button[aria-label="Edit family"]')
     expect(pencil).not.toBeNull()
-    // The living dot keeps its place in the row.
     expect(olha.querySelector('[aria-label="Living"]')).not.toBeNull()
+    // Not inside the row's own button, which opens the partner.
+    expect(olha.querySelector('button')!.contains(pencil)).toBe(false)
     pencil!.click()
     await flushPromises()
     const editor = wrapper!.findComponent(FamilyEditorDrawer)

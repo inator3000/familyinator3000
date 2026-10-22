@@ -529,38 +529,33 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               </InteractiveRow>
 
               <template v-for="family in p.relatives.families" :key="family.family_id">
-                <!-- The family's pencil sits in the partner's row, outside the row's own button
-                     (the kit's actions slot), and stays in view as it did on its own line. -->
-                <InteractiveRow
-                  v-if="family.partner"
-                  class="person-rel__family"
-                  actions-on-mobile
-                  @activate="openPerson(family.partner.id)"
-                >
-                  <template #leading
-                    ><Portrait
-                      :id="family.partner.id"
-                      :url="family.partner.portrait_url"
-                      :size="32"
-                    /></template
-                  >
-                  <span class="fam-row-title fam-ellipsis">{{ shortName(family.partner) }}</span>
-                  <span class="fam-row-sub fam-ellipsis">
-                    {{ partnerLabel(family.partner.sex, family.kind) }}
-                    ·
-                    <span class="fam-years">{{ family.partner.lifespan }}</span>
-                  </span>
-                  <template v-if="family.partner.living" #trailing
-                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                  >
-                  <template #actions>
-                    <CardAction
-                      label="Edit family"
-                      :icon="CreateOutline"
-                      @click="editFamily(family.family_id)"
-                    />
-                  </template>
-                </InteractiveRow>
+                <!-- The family's pencil sits on the partner's line, beside the row: the kit keeps a
+                     row's contextual buttons as siblings of the row's own button. -->
+                <div v-if="family.partner" class="person-rel__line">
+                  <InteractiveRow @activate="openPerson(family.partner.id)">
+                    <template #leading
+                      ><Portrait
+                        :id="family.partner.id"
+                        :url="family.partner.portrait_url"
+                        :size="32"
+                      /></template
+                    >
+                    <span class="fam-row-title fam-ellipsis">{{ shortName(family.partner) }}</span>
+                    <span class="fam-row-sub fam-ellipsis">
+                      {{ partnerLabel(family.partner.sex, family.kind) }}
+                      ·
+                      <span class="fam-years">{{ family.partner.lifespan }}</span>
+                    </span>
+                    <template v-if="family.partner.living" #trailing
+                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                    >
+                  </InteractiveRow>
+                  <CardAction
+                    label="Edit family"
+                    :icon="CreateOutline"
+                    @click="editFamily(family.family_id)"
+                  />
+                </div>
                 <FamilyEventLinks
                   v-if="family.partner"
                   :family="family"
@@ -854,11 +849,22 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   gap: 8px;
   margin: 6px 6px 0;
 }
-/* The kit reveals a row's actions on hover on a desktop; the family's pencil stays in view,
-   as every other pencil on the card does. */
-.person-rel__family :deep(.inator-interactive-row__actions) {
-  opacity: 1;
-  pointer-events: auto;
+/* A partner's row and the family's pencil, side by side; the pencil in the card's pencil
+   column (6 px in, as on the pencil lines). */
+.person-rel__line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  padding-right: 6px;
+}
+/* One column of living dots beside the column of pencils: a row with no pencil keeps its dot
+   where a partner's row has it, clear of the pencil (the kit's 28 px tiny icon button, 6 px
+   in) and the row's own 12 px inset beside it. */
+.person-rel .fam-living-dot {
+  margin-right: calc(28px + 6px);
+}
+.person-rel__line .fam-living-dot {
+  margin-right: 0;
 }
 .person-rel__edit {
   display: flex;
