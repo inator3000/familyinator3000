@@ -145,14 +145,27 @@ class RelativeIn(StrictRequestModel):
     with the person as its child if there is none; 409 when it has two); an
     adoptive or foster parent (``child_relation``) → a family of that
     kind with a free slot, else a new one; partner → a new family
-    with both (a step-parent is a partner of the parent: add them there); child → ``family_id`` (the person must be its partner), else
-    the person's only family, else a new single-parent family; sibling → the
-    person's birth family (a parentless one is made if there is none)."""
+    with both (a step-parent is a partner of the parent: add them there);
+    child → ``family_id`` (the person must be its partner), or
+    ``other_parent_id`` (a new couple family of the person and them), or
+    ``without_partner`` (the person's partner-less family, made if there is
+    none), else the person's only family, else a new single-parent family;
+    sibling → the person's birth family (a parentless one is made if there is
+    none)."""
 
     relation: RelativeKind
     person: PersonCreate | None = None
     person_id: UUID | None = None
     family_id: UUID | None = Field(default=None, description="For a child: the family it joins")
+    other_parent_id: UUID | None = Field(
+        default=None,
+        description="For a child: its other parent, who has no family with the person yet; "
+        "a new couple family of the two is made with the child in it",
+    )
+    without_partner: bool = Field(
+        default=False,
+        description="For a child: the person's family without a partner, made if there is none",
+    )
     child_relation: ChildRelation = Field(
         default=ChildRelation.BIRTH,
         description="The child's relation to the parent(s) the link creates; never step "
@@ -163,8 +176,21 @@ class RelativeIn(StrictRequestModel):
     def _one_person(self) -> Self:
         if (self.person is None) == (self.person_id is None):
             raise ValueError("send exactly one of person and person_id")
-        if self.family_id is not None and self.relation is not RelativeKind.CHILD:
-            raise ValueError("family_id is for adding a child")
+        chosen = [
+            name
+            for name, value in (
+                ("family_id", self.family_id is not None),
+                ("other_parent_id", self.other_parent_id is not None),
+                ("without_partner", self.without_partner),
+            )
+            if value
+        ]
+        if chosen and self.relation is not RelativeKind.CHILD:
+            raise ValueError(f"{chosen[0]} is for adding a child")
+        if len(chosen) > 1:
+            raise ValueError("send at most one of family_id, other_parent_id and without_partner")
+        if self.other_parent_id is not None and self.other_parent_id == self.person_id:
+            raise ValueError("the other parent cannot be the child")
         return self
 
 

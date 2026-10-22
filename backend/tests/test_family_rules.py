@@ -247,6 +247,115 @@ async def test_quick_add_relatives(api_database):
     assert (status, code, params["path"]) == (422, "family.cycle", "person_id")
 
 
+async def test_a_new_child_with_its_other_parent_chosen(api_database):
+    alice = await member(api_database, "alice")
+    taras = await alice.person(name("Тарас", "Мельник"), sex="male")
+    olena = await alice.person(name("Олена", "Мельник"), sex="female")
+    iryna = await alice.person(name("Ірина", "Гнатюк"), sex="female")
+    couple = await alice.ok(
+        "POST",
+        f"/api/people/{taras['id']}/relatives",
+        {"relation": "partner", "person_id": olena["id"]},
+    )
+    path = f"/api/people/{taras['id']}/relatives"
+
+    # Without a partner: a new single-parent family beside the couple, then that same one.
+    alone = await alice.ok(
+        "POST",
+        path,
+        {"relation": "child", "without_partner": True, "person": {"names": [name("Марко")]}},
+    )
+    assert alone["family"]["id"] != couple["family"]["id"]
+    assert alone["family"]["partner1"]["id"] == taras["id"]
+    assert alone["family"]["partner2"] is None
+    again = await alice.ok(
+        "POST",
+        path,
+        {"relation": "child", "without_partner": True, "person": {"names": [name("Лука")]}},
+    )
+    assert again["family"]["id"] == alone["family"]["id"]
+    assert [c["person"]["id"] for c in again["family"]["children"]] == [
+        alone["person"]["id"],
+        again["person"]["id"],
+    ]
+
+    # Someone else: a new couple of the two with the child in it, in one call.
+    other = await alice.ok(
+        "POST",
+        path,
+        {
+            "relation": "child",
+            "other_parent_id": iryna["id"],
+            "child_relation": "adopted",
+            "person": {"names": [name("Дарина")]},
+        },
+    )
+    assert {other["family"]["partner1"]["id"], other["family"]["partner2"]["id"]} == {
+        taras["id"],
+        iryna["id"],
+    }
+    [darina] = other["family"]["children"]
+    assert (darina["person"]["id"], darina["relation1"], darina["relation2"]) == (
+        other["person"]["id"],
+        "adopted",
+        "adopted",
+    )
+    page = await alice.ok("GET", f"/api/people/{taras['id']}")
+    assert len(page["relatives"]["families"]) == 3
+    child = await alice.ok("GET", f"/api/people/{other['person']['id']}")
+    assert {p["person"]["id"] for f in child["relatives"]["parents"] for p in f["parents"]} == {
+        taras["id"],
+        iryna["id"],
+    }
+
+    # A pair that already has a family is refused whole: the family is named, nobody is made.
+    status, code, params = await alice.refused(
+        "POST",
+        path,
+        {"relation": "child", "other_parent_id": olena["id"], "person": {"names": [name("Ніхто")]}},
+    )
+    assert (status, code, params["path"], params["family_id"]) == (
+        409,
+        "family.duplicate_pair",
+        "other_parent_id",
+        couple["family"]["id"],
+    )
+    assert (await alice.ok("GET", "/api/people", q="Ніхто"))["total"] == 0
+
+    # The other parent may not be the child's own descendant.
+    status, code, params = await alice.refused(
+        "POST",
+        f"/api/people/{olena['id']}/relatives",
+        {"relation": "child", "other_parent_id": darina["person"]["id"], "person_id": taras["id"]},
+    )
+    assert (status, code, params["path"]) == (422, "family.cycle", "other_parent_id")
+
+    unknown = "01900000-0000-7000-8000-000000000000"
+    for body in (
+        {"relation": "partner", "without_partner": True},
+        {"relation": "sibling", "other_parent_id": iryna["id"]},
+        {"relation": "child", "without_partner": True, "family_id": couple["family"]["id"]},
+        {"relation": "child", "without_partner": True, "other_parent_id": iryna["id"]},
+    ):
+        status, _code, _params = await alice.refused(
+            "POST", path, {**body, "person": {"names": [name("Ніхто")]}}
+        )
+        assert status == 422, body
+    status, _code, _params = await alice.refused(
+        "POST",
+        f"/api/people/{taras['id']}/relatives",
+        {"relation": "child", "other_parent_id": iryna["id"], "person_id": iryna["id"]},
+    )
+    assert status == 422
+    status, _code, _params = await alice.refused(
+        "POST",
+        path,
+        {"relation": "child", "other_parent_id": unknown, "person": {"names": [name("Ніхто")]}},
+    )
+    assert status in (404, 422)
+    assert (await alice.ok("GET", "/api/people", q="Ніхто"))["total"] == 0
+
+
 async def test_deletes_leave_no_orphan_families_or_events(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko(alice)

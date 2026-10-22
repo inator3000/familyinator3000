@@ -7312,7 +7312,7 @@
       },
       "RelativeIn": {
         "additionalProperties": false,
-        "description": "Add a relative in one call: a new ``person`` or an existing\n``person_id`` (exactly one). parent → the person's birth family (made\nwith the person as its child if there is none; 409 when it has two); an\nadoptive or foster parent (``child_relation``) → a family of that\nkind with a free slot, else a new one; partner → a new family\nwith both (a step-parent is a partner of the parent: add them there); child → ``family_id`` (the person must be its partner), else\nthe person's only family, else a new single-parent family; sibling → the\nperson's birth family (a parentless one is made if there is none).",
+        "description": "Add a relative in one call: a new ``person`` or an existing\n``person_id`` (exactly one). parent → the person's birth family (made\nwith the person as its child if there is none; 409 when it has two); an\nadoptive or foster parent (``child_relation``) → a family of that\nkind with a free slot, else a new one; partner → a new family\nwith both (a step-parent is a partner of the parent: add them there);\nchild → ``family_id`` (the person must be its partner), or\n``other_parent_id`` (a new couple family of the person and them), or\n``without_partner`` (the person's partner-less family, made if there is\nnone), else the person's only family, else a new single-parent family;\nsibling → the person's birth family (a parentless one is made if there is\nnone).",
         "properties": {
           "child_relation": {
             "$ref": "#/components/schemas/ChildRelation",
@@ -7331,6 +7331,19 @@
             ],
             "description": "For a child: the family it joins",
             "title": "Family Id"
+          },
+          "other_parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a child: its other parent, who has no family with the person yet; a new couple family of the two is made with the child in it",
+            "title": "Other Parent Id"
           },
           "person": {
             "anyOf": [
@@ -7356,6 +7369,12 @@
           },
           "relation": {
             "$ref": "#/components/schemas/RelativeKind"
+          },
+          "without_partner": {
+            "default": false,
+            "description": "For a child: the person's family without a partner, made if there is none",
+            "title": "Without Partner",
+            "type": "boolean"
           }
         },
         "required": [

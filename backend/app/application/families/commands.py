@@ -367,6 +367,10 @@ async def add_relative(
             relative_id = (await insert_person(db, workspace_id, payload.person)).id
         if payload.family_id is not None:
             await store.check_families(db, workspace_id, [(payload.family_id, "family_id")])
+        if payload.other_parent_id is not None:
+            await store.check_people(
+                db, workspace_id, [(payload.other_parent_id, "other_parent_id")]
+            )
         rows = await store.load_graph(db, workspace_id)
         graph = rows.graph
         relation = payload.child_relation.value
@@ -413,23 +417,39 @@ async def add_relative(
             node = FamilyNode(uuid7(), person_id, relative_id, (), len(rows.families))
             changed = [person_id, relative_id]
         elif payload.relation is RelativeKind.CHILD:
+            other_id = payload.other_parent_id
             if payload.family_id is not None:
                 existing = graph.families[payload.family_id]
                 if existing.slot_of(person_id) is None:
                     raise errors.not_a_partner("family_id")
+            elif other_id is not None:
+                # A new couple: refused like a new partner when the two already have one.
+                await check_pair(
+                    db, workspace_id, person_id, other_id, family_id=None, path="other_parent_id"
+                )
+                existing = None
+            elif payload.without_partner:
+                alone = [
+                    family
+                    for family in graph.partner_families(person_id)
+                    if family.partner1_id is None or family.partner2_id is None
+                ]
+                existing = alone[0] if alone else None
             else:
                 own = graph.partner_families(person_id)
                 if len(own) > 1:
                     raise errors.family_required([family.id for family in own])
                 existing = own[0] if own else None
             if existing is None:
-                node = FamilyNode(uuid7(), person_id, None, (), len(rows.families))
+                node = FamilyNode(uuid7(), person_id, other_id, (), len(rows.families))
             else:
                 node = existing
             if node.link(relative_id) is not None:
                 raise errors.duplicate_child(path)
             node = _with_child(node, ChildLink(relative_id, len(node.children), relation, relation))
             changed = [relative_id]
+            if other_id is not None:
+                check_rules(graph.with_family(node), node.id, other_id, "other_parent_id")
         else:
             existing = graph.birth_family(person_id)
             node = existing or FamilyNode(

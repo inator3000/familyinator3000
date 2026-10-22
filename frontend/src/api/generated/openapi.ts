@@ -3950,9 +3950,13 @@ export interface components {
          *     with the person as its child if there is none; 409 when it has two); an
          *     adoptive or foster parent (``child_relation``) → a family of that
          *     kind with a free slot, else a new one; partner → a new family
-         *     with both (a step-parent is a partner of the parent: add them there); child → ``family_id`` (the person must be its partner), else
-         *     the person's only family, else a new single-parent family; sibling → the
-         *     person's birth family (a parentless one is made if there is none).
+         *     with both (a step-parent is a partner of the parent: add them there);
+         *     child → ``family_id`` (the person must be its partner), or
+         *     ``other_parent_id`` (a new couple family of the person and them), or
+         *     ``without_partner`` (the person's partner-less family, made if there is
+         *     none), else the person's only family, else a new single-parent family;
+         *     sibling → the person's birth family (a parentless one is made if there is
+         *     none).
          */
         RelativeIn: {
             /**
@@ -3965,10 +3969,21 @@ export interface components {
              * @description For a child: the family it joins
              */
             family_id?: string | null;
+            /**
+             * Other Parent Id
+             * @description For a child: its other parent, who has no family with the person yet; a new couple family of the two is made with the child in it
+             */
+            other_parent_id?: string | null;
             person?: components["schemas"]["PersonCreate"] | null;
             /** Person Id */
             person_id?: string | null;
             relation: components["schemas"]["RelativeKind"];
+            /**
+             * Without Partner
+             * @description For a child: the person's family without a partner, made if there is none
+             * @default false
+             */
+            without_partner?: boolean;
         };
         /**
          * RelativeKind
