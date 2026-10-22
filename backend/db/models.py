@@ -737,6 +737,48 @@ class TreeSettings(Base):
     relation_language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
 
 
+NAME_FORM_MATCHES = ("exact", "ending")
+
+
+class PatronymicRule(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A child's patronymic from the father's given name: an exact name, or an ending
+    ('' for any) that the son's and the daughter's endings replace. Data the members
+    edit; ``name_key`` is the NFC-casefolded ``name`` (``app.domain.name_forms``)."""
+
+    __tablename__ = "patronymic_rules"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "kind", "name_key", name="uq_patronymic_rules_name"),
+        CheckConstraint(_one_of("kind", NAME_FORM_MATCHES), name="ck_patronymic_rules_kind"),
+        CheckConstraint("kind = 'ending' OR name <> ''", name="ck_patronymic_rules_exact_name"),
+        CheckConstraint("son <> '' AND daughter <> ''", name="ck_patronymic_rules_forms"),
+    )
+
+    # exact | ending
+    kind: Mapped[str] = mapped_column(String(8))
+    name: Mapped[str] = mapped_column(String(60))
+    name_key: Mapped[str] = mapped_column(String(60))
+    son: Mapped[str] = mapped_column(String(60))
+    daughter: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
+class SurnameRule(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+    """A masculine surname ending and the feminine ending that replaces it."""
+
+    __tablename__ = "surname_rules"
+    __table_args__ = (
+        UniqueConstraint("workspace_id", "masculine_key", name="uq_surname_rules_masculine"),
+        CheckConstraint("masculine <> '' AND feminine <> ''", name="ck_surname_rules_forms"),
+    )
+
+    masculine: Mapped[str] = mapped_column(String(60))
+    masculine_key: Mapped[str] = mapped_column(String(60))
+    feminine: Mapped[str] = mapped_column(String(60))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = _updated_at()
+
+
 MEDIA_KINDS = ("photo", "scan", "document")
 
 

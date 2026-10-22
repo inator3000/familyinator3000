@@ -1,6 +1,14 @@
 import { createInatorApiContext, createKitRoutes, type ApiRequestOptions } from '@inator/ui-kit/api'
 import type {
   ApiToken,
+  NameForms,
+  NameSuggestions,
+  NameSuggestionsQuery,
+  NameTry,
+  PatronymicRule,
+  PatronymicRuleInput,
+  SurnameRule,
+  SurnameRuleInput,
   AuthTokens,
   ChildAdd,
   ChildPatch,
@@ -201,6 +209,25 @@ export const api = {
     request<Family>(`/families/${id}/children/${personId}`, { method: 'PATCH', json: data }),
   removeChild: (id: string, personId: string) =>
     request<ChildRemoved>(`/families/${id}/children/${personId}`, { method: 'DELETE' }),
+  nameForms: (init: ApiRequestOptions = {}) => request<NameForms>('/name-forms', init),
+  createPatronymicRule: (data: PatronymicRuleInput) =>
+    request<PatronymicRule>('/name-forms/patronymics', { method: 'POST', json: data }),
+  updatePatronymicRule: (id: string, data: Partial<PatronymicRuleInput>) =>
+    request<PatronymicRule>(`/name-forms/patronymics/${id}`, { method: 'PATCH', json: data }),
+  deletePatronymicRule: (id: string) =>
+    request<{ ok: boolean }>(`/name-forms/patronymics/${id}`, { method: 'DELETE' }),
+  createSurnameRule: (data: SurnameRuleInput) =>
+    request<SurnameRule>('/name-forms/surnames', { method: 'POST', json: data }),
+  updateSurnameRule: (id: string, data: Partial<SurnameRuleInput>) =>
+    request<SurnameRule>(`/name-forms/surnames/${id}`, { method: 'PATCH', json: data }),
+  deleteSurnameRule: (id: string) =>
+    request<{ ok: boolean }>(`/name-forms/surnames/${id}`, { method: 'DELETE' }),
+  /** What the rules make of one word: as a father's name, a surname and a patronymic. */
+  tryName: (name: string, init: ApiRequestOptions = {}) =>
+    request<NameTry>('/name-forms/try', { ...init, query: { name } }),
+  /** The add form's chips for a new relative of `id`; nothing is written. */
+  nameSuggestions: (id: string, query: NameSuggestionsQuery, init: ApiRequestOptions = {}) =>
+    request<NameSuggestions>(`/people/${id}/name-suggestions`, { ...init, query }),
   repositories: (init: ApiRequestOptions = {}) => request<RepositoryList>('/repositories', init),
   sources: (query: SourceListQuery, init: ApiRequestOptions = {}) =>
     request<SourcePage>('/sources', { ...init, query }),

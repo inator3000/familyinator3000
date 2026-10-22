@@ -20,6 +20,8 @@ from db.base import Base
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0008_tree_family_sides"
+# This migration itself: a later one must not change what is measured here.
+AFTER = "0009_tree_generations"
 LIMITS = ("ancestors", "descendants")
 # Columns later migrations add: the 0008 schema has none of them either.
 LATER = (
@@ -131,7 +133,7 @@ def _rows(connection, *columns: str) -> dict:
 def test_saved_views_read_all_generations_and_the_downgrade_keeps_them(engine):
     saved = _saved_views(engine)
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.begin() as connection:
         assert set(LIMITS) <= _columns(connection)
         assert _rows(connection, *LIMITS) == {
@@ -151,7 +153,7 @@ def test_saved_views_read_all_generations_and_the_downgrade_keeps_them(engine):
 
     # And up again: the limits start over at all generations.
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.connect() as connection:
         assert _rows(connection, *LIMITS) == {
             user: (*view, None, None) for user, view in saved.items()
@@ -163,7 +165,7 @@ def test_postgresql_keeps_the_limits_between_0_and_8(engine):
         pytest.skip("the range CHECK is PostgreSQL's (SQLite cannot add one in place)")
     saved = _saved_views(engine)
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     user = next(iter(saved))
     for column in LIMITS:
         for value in (-1, 9):

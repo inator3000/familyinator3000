@@ -22,6 +22,8 @@ from db.base import Base
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0009_tree_generations"
+# This migration itself: a later one must not change what is measured here.
+AFTER = "0010_tree_cards"
 CARDS = ("card_fields", "avatar_size", "card_style", "minimap", "generation_labels")
 DEFAULTS = (["patronymic"], "small", "side", True, True)
 KEPT = ("mode", "newer_on_top", "family_sides", "ancestors", "descendants")
@@ -146,7 +148,7 @@ def _rows(connection, *columns: str) -> dict:
 def test_saved_views_read_the_card_defaults_and_the_downgrade_keeps_them(engine):
     saved = _saved_views(engine)
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.begin() as connection:
         assert set(CARDS) <= _columns(connection)
         assert _rows(connection, *CARDS) == {
@@ -169,7 +171,7 @@ def test_saved_views_read_the_card_defaults_and_the_downgrade_keeps_them(engine)
 
     # And up again: the cards start over at the defaults.
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.connect() as connection:
         assert _rows(connection, *CARDS) == {
             user: (*view, *DEFAULTS) for user, view in saved.items()
@@ -181,7 +183,7 @@ def test_postgresql_keeps_sizes_and_styles_known(engine):
         pytest.skip("the value CHECKs are PostgreSQL's (SQLite cannot add one in place)")
     saved = _saved_views(engine)
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     user = next(iter(saved))
     for column, wrong, right in (("avatar_size", "huge", "medium"), ("card_style", "left", "top")):
         with pytest.raises(sa.exc.IntegrityError), engine.begin() as connection:

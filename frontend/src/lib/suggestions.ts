@@ -11,7 +11,8 @@ type SuggestionAction =
   | { kind: 'event'; type: 'birth' | 'death'; eventId?: string }
   | { kind: 'source'; eventId: string }
   | { kind: 'parents'; sex: 'male' | 'female' | null }
-  | { kind: 'edit' }
+  /** The edit sheet; `prefill` puts a suggested value in the shown name's empty field. */
+  | { kind: 'edit'; prefill?: { patronymic?: string; surname?: string } }
   | { kind: 'claims' }
   /** The events on the timeline, to open one by one. */
   | { kind: 'timeline' }
@@ -170,7 +171,27 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       action: { kind: 'photos', upload: false },
     })
   }
-  if (!person.surname) {
+  // From the birth father by the archive's name forms (Settings → Name forms). A record
+  // read from a server before name forms has none.
+  const hinted: Partial<Person['name_suggestions']> = person.name_suggestions ?? {}
+  if (hinted.patronymic) {
+    items.push({
+      key: 'patronymic',
+      title: `Add patronymic: ${hinted.patronymic}`,
+      text: 'From the father’s given name, by the name forms. It goes in once you save the name.',
+      button: 'Add patronymic',
+      action: { kind: 'edit', prefill: { patronymic: hinted.patronymic } },
+    })
+  }
+  if (hinted.surname) {
+    items.push({
+      key: 'surname',
+      title: `Add surname: ${hinted.surname}`,
+      text: 'The father’s surname, by the name forms. It goes in once you save the name.',
+      button: 'Add surname',
+      action: { kind: 'edit', prefill: { surname: hinted.surname } },
+    })
+  } else if (!person.surname) {
     items.push({
       key: 'surname',
       title: 'Add the surname',

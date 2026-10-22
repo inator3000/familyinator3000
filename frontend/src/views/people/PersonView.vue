@@ -83,6 +83,11 @@ const failure = ref('')
 const notFound = ref(false)
 const adding = ref(false)
 const editing = ref(false)
+/** A research suggestion's value for the edit sheet; gone once the sheet closes. */
+const editPrefill = ref<{ patronymic?: string; surname?: string } | null>(null)
+watch(editing, (open) => {
+  if (!open) editPrefill.value = null
+})
 const target = ref<AddTarget>({ anchor: null, relation: null })
 const confirming = ref(false)
 const deleteFailure = ref('')
@@ -179,8 +184,10 @@ function follow(suggestion: Suggestion) {
     events.value?.openEvent(action.eventId ? { eventId: action.eventId } : { type: action.type })
   else if (action.kind === 'source') events.value?.openEvent({ eventId: action.eventId })
   else if (action.kind === 'parents') openAdd('parent', action.sex)
-  else if (action.kind === 'edit') editing.value = true
-  else if (action.kind === 'timeline')
+  else if (action.kind === 'edit') {
+    editPrefill.value = action.prefill ?? null
+    editing.value = true
+  } else if (action.kind === 'timeline')
     document.getElementById('person-events')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   else if (action.kind === 'photos') {
     document.getElementById('person-photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -704,7 +711,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       </div>
     </template>
 
-    <EditPersonDrawer v-model:show="editing" :person="p" @saved="edited" />
+    <EditPersonDrawer v-model:show="editing" :person="p" :prefill="editPrefill" @saved="edited" />
     <AddPersonDrawer
       v-model:show="adding"
       :target="target"

@@ -21,6 +21,8 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type {
   ChildRelation,
+  NameHint,
+  NameSuggestions,
   PartnerFamily,
   Person,
   PersonInput,
@@ -34,6 +36,7 @@ import { predictLiving } from '../lib/living'
 import { familyDates, givenName, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
 import LivingControl from './LivingControl.vue'
+import NameChips from './NameChips.vue'
 import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
 
@@ -317,6 +320,69 @@ watch(otherQuery, (text) => {
   }, 200)
 })
 
+// -- name suggestions -----------------------------------------------------------
+// Chips from the archive's name forms (Settings → Name forms): a child's from its father
+// (else its surname from its mother), a father's from the child, a sibling's from the
+// shared father. A tap fills the field; nothing is filled in alone.
+const hints = ref<NameSuggestions | null>(null)
+const hintsGate = useRequestGate({ abortable: true, invalidateOn: show })
+const hintsQuery = computed(() => {
+  if (!anchor.value || who.value !== 'new' || relation.value === 'partner') return null
+  if (relation.value !== 'child') return { relation: relation.value }
+  if (presetFamily.value) return { relation: 'child' as const, family_id: presetFamily.value.id }
+  if (!familiesLoaded.value) return null
+  if (otherParent.value === SOMEONE) {
+    return otherPicked.value
+      ? { relation: 'child' as const, other_parent_id: otherPicked.value.id }
+      : { relation: 'child' as const }
+  }
+  if (otherParent.value && otherParent.value !== ALONE)
+    return { relation: 'child' as const, family_id: otherParent.value }
+  return { relation: 'child' as const }
+})
+watch(
+  // Each opening asks again, for its own anchor.
+  () => JSON.stringify([formKey.value, anchor.value?.id, hintsQuery.value]),
+  async () => {
+    const query = hintsQuery.value
+    hints.value = null
+    if (!query || !anchor.value) return
+    const request = hintsGate.start()
+    try {
+      const answer = await api.nameSuggestions(anchor.value.id, query, { signal: request.signal })
+      if (request.isCurrent()) hints.value = answer
+    } catch {
+      // No chips: the form works without them.
+    }
+  },
+)
+/** The sexes a chip may be for: the chosen one, both while none is chosen. A parent's
+ * chips are a father's: a mother's birth surname is never guessed. */
+const hintSexes = computed<string[]>(() => {
+  if (relation.value === 'parent') return sex.value === 'male' ? ['male'] : []
+  if (sex.value === 'unknown') return ['male', 'female']
+  return [sex.value]
+})
+const SOURCE: Record<NameHint['source'], string> = {
+  father: 'from father',
+  mother: 'from mother',
+  child: 'from child',
+  sibling: 'from sibling',
+}
+function chipsFor(field: 'given' | 'patronymic' | 'surname') {
+  const found = (hints.value?.[field] ?? []).filter(
+    (hint) => !hint.sex || hintSexes.value.includes(hint.sex),
+  )
+  const values = [...new Set(found.map((hint) => hint.value))]
+  const source = found[0]?.source
+  let label = source ? SOURCE[source] : ''
+  if (field === 'given' && source === 'child') label = 'from child’s patronymic'
+  return { values, source: label }
+}
+const givenChips = computed(() => chipsFor('given'))
+const patronymicChips = computed(() => chipsFor('patronymic'))
+const surnameChips = computed(() => chipsFor('surname'))
+
 // What Auto will say: a typed death or birth first, else what the anchor passes on.
 const predicted = computed(() =>
   predictLiving({
@@ -518,20 +584,47 @@ async function submit() {
 
         <template v-if="who === 'new'">
           <div class="fam-add__grid">
-            <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
-              <n-input v-model:value="given" placeholder="e.g. Mykola" maxlength="120" />
-            </FormField>
-            <FormField label="Patronymic" optional>
-              <n-input v-model:value="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
-            </FormField>
+            <div>
+              <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
+                <n-input v-model:value="given" placeholder="e.g. Mykola" maxlength="120" />
+              </FormField>
+              <NameChips
+                field="Given name"
+                :values="givenChips.values"
+                :source="givenChips.source"
+                :current="given"
+                @pick="(value) => (given = value)"
+              />
+            </div>
+            <div>
+              <FormField label="Patronymic" optional>
+                <n-input v-model:value="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
+              </FormField>
+              <NameChips
+                field="Patronymic"
+                :values="patronymicChips.values"
+                :source="patronymicChips.source"
+                :current="patronymic"
+                @pick="(value) => (patronymic = value)"
+              />
+            </div>
           </div>
-          <FormField
-            label="Birth surname"
-            optional
-            hint="The surname at birth; married names come later"
-          >
-            <n-input v-model:value="surname" placeholder="e.g. Kovalenko" maxlength="120" />
-          </FormField>
+          <div>
+            <FormField
+              label="Birth surname"
+              optional
+              hint="The surname at birth; married names come later"
+            >
+              <n-input v-model:value="surname" placeholder="e.g. Kovalenko" maxlength="120" />
+            </FormField>
+            <NameChips
+              field="Birth surname"
+              :values="surnameChips.values"
+              :source="surnameChips.source"
+              :current="surname"
+              @pick="(value) => (surname = value)"
+            />
+          </div>
           <FormField group label="Sex">
             <SegmentedPicker
               v-model="sex"

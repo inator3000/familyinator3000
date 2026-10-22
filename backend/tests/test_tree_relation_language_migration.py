@@ -20,6 +20,8 @@ from db.base import Base
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0011_step_links_derived"
+# This migration itself: a later one must not change what is measured here.
+AFTER = "0012_tree_relation_language"
 COLUMN = "relation_language"
 KEPT = ("mode", "avatar_size", "card_style", "minimap")
 
@@ -118,7 +120,7 @@ def _rows(connection, *columns: str) -> dict:
 def test_saved_views_read_english_and_the_downgrade_keeps_them(engine):
     saved = _saved_views(engine)
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.begin() as connection:
         assert _rows(connection, COLUMN) == {user: (*view, "en") for user, view in saved.items()}
         connection.execute(
@@ -133,7 +135,7 @@ def test_saved_views_read_english_and_the_downgrade_keeps_them(engine):
         assert _rows(connection) == saved
 
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.connect() as connection:
         assert _rows(connection, COLUMN) == {user: (*view, "en") for user, view in saved.items()}
 
@@ -143,7 +145,7 @@ def test_postgresql_keeps_the_language_known(engine):
         pytest.skip("the value CHECK is PostgreSQL's (SQLite cannot add one in place)")
     saved = _saved_views(engine)
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     user = next(iter(saved))
     with pytest.raises(sa.exc.IntegrityError), engine.begin() as connection:
         connection.execute(

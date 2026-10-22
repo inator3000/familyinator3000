@@ -42,7 +42,11 @@ import { SEX_OPTIONS } from '../lib/people'
 import CitationsEditor from './CitationsEditor.vue'
 import LivingControl from './LivingControl.vue'
 
-const props = defineProps<{ person: Person | null }>()
+const props = defineProps<{
+  person: Person | null
+  /** A research suggestion's value for the shown name's empty field; saved only with Save. */
+  prefill?: { patronymic?: string | null; surname?: string | null } | null
+}>()
 const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ saved: [person: Person] }>()
 
@@ -117,6 +121,11 @@ function rowOf(name: Name | null): Row {
 function reset() {
   const person = props.person
   rows.value = person?.names.length ? person.names.map(rowOf) : [rowOf(null)]
+  const first = rows.value[0]!
+  for (const field of ['patronymic', 'surname'] as const) {
+    const value = props.prefill?.[field]
+    if (value && !first[field].trim()) first[field] = value
+  }
   sex.value = person?.sex ?? 'unknown'
   override.value = person?.living_override ?? null
   biography.value = person?.biography ?? ''

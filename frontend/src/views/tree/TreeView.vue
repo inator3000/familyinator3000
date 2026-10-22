@@ -100,6 +100,11 @@ const panel = ref<InstanceType<typeof PersonPanel> | null>(null)
 const sheetRise = ref(0)
 const adding = ref(false)
 const editing = ref(false)
+/** A research suggestion's value for the edit sheet; gone once the sheet closes. */
+const editPrefill = ref<{ patronymic?: string; surname?: string } | null>(null)
+watch(editing, (open) => {
+  if (!open) editPrefill.value = null
+})
 const target = ref<AddTarget>({ anchor: null, relation: null })
 const editingFamily = ref(false)
 const editedFamily = ref<string | null>(null)
@@ -552,8 +557,10 @@ function follow(suggestion: Suggestion) {
       relation: 'parent',
       sex: action.sex,
     })
-  else if (action.kind === 'edit') editing.value = true
-  else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
+  else if (action.kind === 'edit') {
+    editPrefill.value = action.prefill ?? null
+    editing.value = true
+  } else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
 }
 
 /** The desktop panel's ×: the panel goes, and so does the selection ring. The tree takes the
@@ -1023,6 +1030,7 @@ const focusLabel = computed(() =>
     <EditPersonDrawer
       v-model:show="editing"
       :person="detail?.id === selected ? detail : null"
+      :prefill="editPrefill"
       @saved="edited"
     />
     <AddPersonDrawer

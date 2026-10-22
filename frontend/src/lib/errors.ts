@@ -22,6 +22,14 @@ export function fieldErrors(error: unknown): Record<string, string> {
   return found
 }
 
+/** The application error `code` of a failed request (`name_form.duplicate`), else null. */
+export function errorCode(error: unknown): string | null {
+  if (!isApiError(error)) return null
+  const detail = (error.body as { detail?: unknown } | null)?.detail
+  if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return null
+  return (detail as { code?: string }).code ?? null
+}
+
 /** The first message of a 422, wherever it points (a body-level check has no path). */
 export function validationMessage(error: unknown): string {
   if (!isApiError(error) || error.status !== 422) return ''

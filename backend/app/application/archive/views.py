@@ -27,6 +27,7 @@ from app.application.archive.summaries import (
 from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
+from app.application.name_forms import rules as name_rules
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
 
@@ -236,6 +237,26 @@ async def summaries(
     return {pid: snap.summary(pid) for pid in person_ids}
 
 
+async def _name_suggestions(db, workspace_id: UUID, graph, snap, person_id: UUID) -> dict:
+    """A missing patronymic or surname in the birth father's form, for the research list."""
+
+    summary = snap.summary(person_id)
+    fathers = [
+        snap.summary(parent.person_id)
+        for parent in graph.parents(person_id)
+        if parent.relation == "birth" and snap.summary(parent.person_id).get("sex") == "male"
+    ]
+    lacks = not summary.get("patronymic") or not name_rules.known_surname(summary)
+    if not fathers or not lacks:
+        return {"patronymic": None, "surname": None}
+    return name_rules.person_hints(
+        name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id)),
+        name_rules.surname_rules(await name_rules.surname_rows(db, workspace_id)),
+        summary,
+        fathers[0],
+    )
+
+
 async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> dict:
     person = await store.get_person(db, workspace_id, person_id)
     rows = await store.load_graph(db, workspace_id)
@@ -408,6 +429,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "events": events,
         "relatives": relatives,
         "missing_parents": snap.missing_parents(person_id),
+        "name_suggestions": await _name_suggestions(db, workspace_id, graph, snap, person_id),
         "photo": snap.photo_gap(
             person_id, await media_reads.photo_dates(db, workspace_id, {person_id})
         ),

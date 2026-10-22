@@ -12,6 +12,7 @@ from inator_backend_kit import (
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
+from app.application.name_forms import rules as name_form_rules
 from app.ports.files import FileLimits
 from app.ports.imports import ImportLimits
 from app.ports.persistence import UnitOfWorkFactory
@@ -40,7 +41,18 @@ _workspace_dependencies = create_workspace_dependency_bundle(
 jwt_workspace_config: WorkspaceConfig = _workspace_dependencies.jwt_config
 get_jwt_workspace = _workspace_dependencies.get_jwt_workspace
 get_current_workspace = _workspace_dependencies.get_current_workspace
-provision_personal_workspace = _workspace_dependencies.provision_personal_workspace
+_provision_workspace = _workspace_dependencies.provision_personal_workspace
+
+
+async def provision_personal_workspace(user, db: AsyncSession):
+    """The kit's personal workspace, with the default name-form rules a new archive starts
+    with (an archive that has rules keeps them)."""
+
+    workspace = await _provision_workspace(user, db)
+    await name_form_rules.seed_workspace(db, workspace.id)
+    return workspace
+
+
 workspace_me_extra = _workspace_dependencies.workspace_me_extra
 
 

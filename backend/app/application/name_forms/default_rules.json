@@ -1,0 +1,202 @@
+{
+ "patronymics": [
+  {
+   "kind": "ending",
+   "name": "",
+   "son": "ович",
+   "daughter": "івна"
+  },
+  {
+   "kind": "ending",
+   "name": "о",
+   "son": "ович",
+   "daughter": "івна"
+  },
+  {
+   "kind": "ending",
+   "name": "а",
+   "son": "ович",
+   "daughter": "івна"
+  },
+  {
+   "kind": "ending",
+   "name": "ій",
+   "son": "ійович",
+   "daughter": "іївна"
+  },
+  {
+   "kind": "ending",
+   "name": "ь",
+   "son": "ьович",
+   "daughter": "івна"
+  },
+  {
+   "kind": "ending",
+   "name": "ей",
+   "son": "еевич",
+   "daughter": "еевна"
+  },
+  {
+   "kind": "exact",
+   "name": "Микола",
+   "son": "Миколайович",
+   "daughter": "Миколаївна"
+  },
+  {
+   "kind": "exact",
+   "name": "Григорій",
+   "son": "Григорович",
+   "daughter": "Григорівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Яків",
+   "son": "Якович",
+   "daughter": "Яківна"
+  },
+  {
+   "kind": "exact",
+   "name": "Федір",
+   "son": "Федорович",
+   "daughter": "Федорівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Антін",
+   "son": "Антонович",
+   "daughter": "Антонівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Сидір",
+   "son": "Сидорович",
+   "daughter": "Сидорівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Прокіп",
+   "son": "Прокопович",
+   "daughter": "Прокопівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Нечипір",
+   "son": "Нечипорович",
+   "daughter": "Нечипорівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Ілля",
+   "son": "Ілліч",
+   "daughter": "Іллівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Лука",
+   "son": "Лукич",
+   "daughter": "Луківна"
+  },
+  {
+   "kind": "exact",
+   "name": "Кузьма",
+   "son": "Кузьмич",
+   "daughter": "Кузьмівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Хома",
+   "son": "Хомич",
+   "daughter": "Хомівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Сава",
+   "son": "Савович",
+   "daughter": "Савівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Лев",
+   "son": "Львович",
+   "daughter": "Львівна"
+  },
+  {
+   "kind": "exact",
+   "name": "Мойсей",
+   "son": "Мойсейович",
+   "daughter": "Мойсеївна"
+  },
+  {
+   "kind": "exact",
+   "name": "Николай",
+   "son": "Николаевич",
+   "daughter": "Николаевна"
+  },
+  {
+   "kind": "exact",
+   "name": "Илья",
+   "son": "Ильич",
+   "daughter": "Ильинична"
+  },
+  {
+   "kind": "exact",
+   "name": "Яков",
+   "son": "Яковлевич",
+   "daughter": "Яковлевна"
+  }
+ ],
+ "surnames": [
+  {
+   "masculine": "ський",
+   "feminine": "ська"
+  },
+  {
+   "masculine": "цький",
+   "feminine": "цька"
+  },
+  {
+   "masculine": "зький",
+   "feminine": "зька"
+  },
+  {
+   "masculine": "ий",
+   "feminine": "а"
+  },
+  {
+   "masculine": "ій",
+   "feminine": "я"
+  },
+  {
+   "masculine": "ов",
+   "feminine": "ова"
+  },
+  {
+   "masculine": "ев",
+   "feminine": "ева"
+  },
+  {
+   "masculine": "єв",
+   "feminine": "єва"
+  },
+  {
+   "masculine": "ин",
+   "feminine": "ина"
+  },
+  {
+   "masculine": "ін",
+   "feminine": "іна"
+  },
+  {
+   "masculine": "їн",
+   "feminine": "їна"
+  },
+  {
+   "masculine": "ский",
+   "feminine": "ская"
+  },
+  {
+   "masculine": "цкий",
+   "feminine": "цкая"
+  }
+ ]
+}

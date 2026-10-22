@@ -269,3 +269,37 @@ describe('the missing parents, as the server counts them', () => {
     ])
   })
 })
+
+describe('name suggestions from the father', () => {
+  it('offers the patronymic and the surname the name forms give, opening the edit with them', () => {
+    const items = suggestionsFor(
+      person({
+        surname: null,
+        patronymic: null,
+        name_suggestions: { patronymic: 'Олександрович', surname: 'Гаврилюк' },
+      }),
+      known,
+    )
+    const patronymic = items.find((item) => item.key === 'patronymic')
+    const surname = items.find((item) => item.key === 'surname')
+    expect(patronymic).toMatchObject({
+      title: 'Add patronymic: Олександрович',
+      action: { kind: 'edit', prefill: { patronymic: 'Олександрович' } },
+    })
+    expect(surname).toMatchObject({
+      title: 'Add surname: Гаврилюк',
+      action: { kind: 'edit', prefill: { surname: 'Гаврилюк' } },
+    })
+    // One surname suggestion, the one with a value.
+    expect(items.filter((item) => item.key === 'surname')).toHaveLength(1)
+  })
+
+  it('keeps asking for an unknown surname when the name forms have nothing to offer', () => {
+    const items = suggestionsFor(
+      person({ surname: null, name_suggestions: { patronymic: null, surname: null } }),
+      known,
+    )
+    expect(items.map((item) => item.title)).toEqual(['Add the surname'])
+    expect(items[0]!.action).toEqual({ kind: 'edit' })
+  })
+})

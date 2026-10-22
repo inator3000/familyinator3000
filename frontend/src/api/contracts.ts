@@ -177,3 +177,13 @@ export type MissingMediaList = SuccessJson<'/api/missing-media', 'get'>
 export type MissingMediaItem = MissingMediaList['items'][number]
 export type MissingMediaDeleted = SuccessJson<'/api/missing-media', 'delete'>
 export type AttachResult = Component<'AttachOut'>
+
+export type NameForms = SuccessJson<'/api/name-forms', 'get'>
+export type PatronymicRule = Component<'PatronymicRuleOut'>
+export type PatronymicRuleInput = JsonRequest<'/api/name-forms/patronymics', 'post'>
+export type SurnameRule = Component<'SurnameRuleOut'>
+export type SurnameRuleInput = JsonRequest<'/api/name-forms/surnames', 'post'>
+export type NameTry = SuccessJson<'/api/name-forms/try', 'get'>
+export type NameSuggestions = SuccessJson<'/api/people/{person_id}/name-suggestions', 'get'>
+export type NameHint = Component<'NameHintOut'>
+export type NameSuggestionsQuery = Query<'/api/people/{person_id}/name-suggestions'>

@@ -66,6 +66,8 @@ let relativeReply: () => Response | Promise<Response>
 let anchorExtra: Record<string, unknown> = {}
 let found: ReturnType<typeof summary>[] = []
 let partnerFamilies: ReturnType<typeof family>[] = []
+let nameHints: Record<string, unknown> = { given: [], patronymic: [], surname: [] }
+const hintQueries: Record<string, string>[] = []
 
 function path(input: unknown): string {
   const url = input instanceof Request ? input.url : String(input)
@@ -112,6 +114,8 @@ describe('Add a relative', () => {
     anchorExtra = {}
     found = []
     partnerFamilies = [family(HANNA_FAMILY, HANNA), family(OTHER_FAMILY, LIUDMYLA)]
+    nameHints = { given: [], patronymic: [], surname: [] }
+    hintQueries.length = 0
     relativeReply = () =>
       Response.json(
         {
@@ -139,6 +143,11 @@ describe('Add a relative', () => {
         })
       }
       if (route === `/people/${MYKOLA}/relatives`) return relativeReply()
+      if (route === `/people/${MYKOLA}/name-suggestions`) {
+        const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+        hintQueries.push(Object.fromEntries(url.searchParams))
+        return Response.json(nameHints)
+      }
       return Response.json({})
     })
     setActivePinia(createPinia())
@@ -393,6 +402,97 @@ describe('Add a relative', () => {
       wrapper!.unmount()
     }
     wrapper = null
+  })
+
+  describe('name chips', () => {
+    const hint = (value: string, sex: string | null, source = 'father') => ({ value, sex, source })
+    /** Each chip row as "value / value · source". */
+    const chips = () =>
+      [...document.body.querySelectorAll('.fam-chips')].map(
+        (row) =>
+          `${[...row.querySelectorAll('button')].map((b) => b.textContent?.trim()).join(' / ')} ${row.querySelector('.fam-chips__source')?.textContent?.trim()}`,
+      )
+    const input = (placeholder: string) =>
+      document.body.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!
+
+    it('offers a child’s patronymic and surname from the father, filling nothing until a tap', async () => {
+      nameHints = {
+        given: [],
+        patronymic: [hint('Миколайович', 'male'), hint('Миколаївна', 'female')],
+        surname: [hint('Коваленко', 'male'), hint('Коваленко', 'female')],
+      }
+      await open()
+      expect(hintQueries.at(-1)).toEqual({ relation: 'child', family_id: OTHER_FAMILY })
+      expect(input('e.g. Petrovych').value).toBe('')
+      expect(input('e.g. Kovalenko').value).toBe('')
+      // No sex yet: both forms; the same surname once.
+      expect(chips()).toEqual(['Миколайович / Миколаївна · from father', 'Коваленко · from father'])
+
+      button('Female').click()
+      await flushPromises()
+      expect(chips()).toEqual(['Миколаївна · from father', 'Коваленко · from father'])
+      button('Миколаївна').click()
+      await flushPromises()
+      expect(input('e.g. Petrovych').value).toBe('Миколаївна')
+      expect(chips()).toEqual(['Коваленко · from father'])
+
+      await chooseOtherParent('With Hanna Shevchuk · married')
+      expect(hintQueries.at(-1)).toEqual({ relation: 'child', family_id: HANNA_FAMILY })
+      await chooseOtherParent('Without a partner')
+      expect(hintQueries.at(-1)).toEqual({ relation: 'child' })
+
+      await type('e.g. Mykola', 'Ганна')
+      button('Save').click()
+      await flushPromises()
+      const body = await sent()[0]!.json()
+      expect(body.person.names[0]).toMatchObject({
+        given: 'Ганна',
+        patronymic: 'Миколаївна',
+        surname: null,
+      })
+    })
+
+    it('asks with the other parent picked under Someone else', async () => {
+      vi.useFakeTimers()
+      const iryna = summary('01a1556d-0000-7000-8000-0000000000a3', 'Iryna', 'Hnatiuk')
+      found = [iryna]
+      await open()
+      await chooseOtherParent('Someone else…')
+      expect(hintQueries.at(-1)).toEqual({ relation: 'child' })
+      await type('Search the other parent by name', 'I')
+      await vi.advanceTimersByTimeAsync(250)
+      await flushPromises()
+      ;(
+        document.body.querySelector(
+          '.fam-add__results [role="button"], .fam-add__results button',
+        ) as HTMLElement
+      ).click()
+      await flushPromises()
+      expect(hintQueries.at(-1)).toEqual({ relation: 'child', other_parent_id: iryna.id })
+    })
+
+    it('offers a father’s name from the child, and nothing for a mother', async () => {
+      nameHints = {
+        given: [hint('Олександр', 'male', 'child')],
+        patronymic: [],
+        surname: [hint('Мельник', 'male', 'child')],
+      }
+      await open('parent')
+      expect(hintQueries.at(-1)).toEqual({ relation: 'parent' })
+      // No sex chosen yet for a parent: a mother's birth surname is never guessed.
+      expect(chips()).toEqual([])
+      button('Male').click()
+      await flushPromises()
+      expect(chips()).toEqual(['Олександр · from child’s patronymic', 'Мельник · from child'])
+      button('Female').click()
+      await flushPromises()
+      expect(chips()).toEqual([])
+    })
+
+    it('asks nothing for a partner', async () => {
+      await open('partner')
+      expect(hintQueries).toEqual([])
+    })
   })
 
   it('offers no Step child relation, and says where a step-parent goes', async () => {

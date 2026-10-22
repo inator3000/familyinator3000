@@ -446,6 +446,15 @@ class PersonMissingParentsOut(StrictResponseModel):
     )
 
 
+class PersonNameSuggestionsOut(StrictResponseModel):
+    """What the workspace's name forms give a person who lacks a patronymic or a surname,
+    from their birth father, in their sex's form. Shown as a research suggestion; nothing
+    is saved until the member saves the name."""
+
+    patronymic: str | None
+    surname: str | None
+
+
 class PersonOut(PersonSummaryOut):
     """A person's page: names, events, relatives."""
 
@@ -464,6 +473,7 @@ class PersonOut(PersonSummaryOut):
     )
     relatives: RelativesOut
     missing_parents: PersonMissingParentsOut
+    name_suggestions: PersonNameSuggestionsOut
     photo: PhotoGap | None = Field(description=PHOTO_RULE)
     places: list[PlaceRefOut] = Field(
         description="The places of the person's own events, each once, in order of the first; "

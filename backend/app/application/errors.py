@@ -64,6 +64,9 @@ IMPORT_NOT_RUNNING = "import.not_running"
 IMPORT_TOO_LARGE = "import.too_large"
 IMPORT_UNREADABLE = "import.unreadable"
 MISSING_MEDIA_NOT_FOUND = "missing_media.not_found"
+NAME_FORM_NOT_FOUND = "name_form.not_found"
+NAME_FORM_DUPLICATE = "name_form.duplicate"
+NAME_FORM_EXACT_NEEDS_NAME = "name_form.exact_needs_name"
 
 NOT_FOUND_ERRORS = (
     PERSON_NOT_FOUND,
@@ -81,6 +84,7 @@ NOT_FOUND_ERRORS = (
     PORTRAIT_NOT_FOUND,
     IMPORT_NOT_FOUND,
     MISSING_MEDIA_NOT_FOUND,
+    NAME_FORM_NOT_FOUND,
 )
 CONFLICT_ERRORS = (
     IMPORT_IN_PROGRESS,
@@ -94,6 +98,7 @@ CONFLICT_ERRORS = (
     PLACE_IN_USE,
     MEDIA_LIMIT,
     MEDIA_LINK_DUPLICATE,
+    NAME_FORM_DUPLICATE,
 )
 # Answered 413: the request body is larger than allowed.
 TOO_LARGE_ERRORS = (FILE_TOO_LARGE, TOO_MANY_FILES, IMPORT_TOO_LARGE)
@@ -102,6 +107,7 @@ MEDIA_TYPE_ERRORS = (NOT_MULTIPART,)
 # Answered 422 like a schema error: the request cannot be saved as sent.
 INPUT_ERRORS = (
     NAME_NOT_FOUND,
+    NAME_FORM_EXACT_NEEDS_NAME,
     NOT_THIS_FACTS_CITATION,
     CYCLE,
     BIRTH_PARENTS,
@@ -156,6 +162,24 @@ def event_not_found(path: str | None = None) -> NotFoundError:
 
 def person_name_not_found(path: str | None = None) -> NotFoundError:
     return NotFoundError(PERSON_NAME_NOT_FOUND, "Name not found", params=_path(path))
+
+
+def name_form_not_found() -> NotFoundError:
+    return NotFoundError(NAME_FORM_NOT_FOUND, "Name form rule not found")
+
+
+def name_form_duplicate(rule_id: UUID, path: str) -> ConflictError:
+    return ConflictError(
+        NAME_FORM_DUPLICATE,
+        "A rule for this name or ending already exists",
+        params={"rule_id": str(rule_id), "path": path},
+    )
+
+
+def name_form_exact_needs_name() -> InvalidInputError:
+    return InvalidInputError(
+        NAME_FORM_EXACT_NEEDS_NAME, "An exact rule needs the father's name", params={"path": "name"}
+    )
 
 
 def repository_not_found(path: str | None = None) -> NotFoundError:

@@ -9,6 +9,7 @@ from app.transport.http import (
     imports,
     media,
     media_uploads,
+    name_forms,
     people,
     places,
     sources,
@@ -32,3 +33,4 @@ router.include_router(media.router, prefix="/api")
 router.include_router(import_uploads.router, prefix="/api")
 router.include_router(imports.router, prefix="/api")
 router.include_router(exports.router, prefix="/api")
+router.include_router(name_forms.router, prefix="/api")

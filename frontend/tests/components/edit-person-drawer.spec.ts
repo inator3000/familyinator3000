@@ -197,6 +197,35 @@ describe('Edit a person', () => {
     expect(wrapper!.emitted('update:show')?.at(-1)).toEqual([false])
   })
 
+  it('puts a research suggestion in the shown name’s empty field, saved only with Save', async () => {
+    const field = (placeholder: string) =>
+      row('Display name').querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!
+    wrapper = mount(EditPersonDrawer, {
+      attachTo: document.body,
+      props: {
+        show: false,
+        person: hanna(),
+        prefill: { patronymic: 'Тарасівна', surname: 'Мельник' },
+      },
+    })
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect(field('e.g. Ivanivna').value).toBe('Тарасівна')
+    // A surname already there stays.
+    expect(field('e.g. Shevchuk').value).toBe('Kovalenko')
+    expect(patches()).toEqual([])
+
+    button('Save').click()
+    await flushPromises()
+    const [request] = patches()
+    const body = await request!.json()
+    expect(body.names[0]).toMatchObject({
+      id: MARRIED,
+      patronymic: 'Тарасівна',
+      surname: 'Kovalenko',
+    })
+  })
+
   it('keeps at least one name: the last one cannot be removed', async () => {
     await open()
     expect(button('Remove name 1').disabled).toBe(false)

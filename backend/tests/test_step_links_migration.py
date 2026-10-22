@@ -19,6 +19,7 @@ from sqlalchemy.schema import CreateTable
 
 import db.models  # noqa: F401  # registers every table on Base.metadata
 from app.application.imports import writer
+from app.application.name_forms import rules as name_form_rules
 from db.base import Base
 from tests.databases import database_bundle_on
 from tests.family_support import member
@@ -26,6 +27,8 @@ from tests.gedcom_support import imported, lines, run_worker
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0010_tree_cards"
+# This migration itself: a later one must not change what is measured here.
+AFTER = "0011_step_links_derived"
 OLD_CHECK = "'adopted', 'step', 'foster'"
 
 
@@ -324,7 +327,7 @@ def test_stored_step_links_take_the_derived_shape(database, capsys):
         a.child(hryhorii_alone, zakhar, "birth", "step")
 
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     printed = capsys.readouterr().out
     assert (
         "0011 step links: moved 1, already there 1, derivable dropped 7, kept as foster 2, "
@@ -401,6 +404,10 @@ FTM = lines(
 )  # fmt: skip
 
 
+async def _no_rules(_db, _workspace_id) -> None:
+    return None
+
+
 @pytest.mark.asyncio
 async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     database, stores, monkeypatch
@@ -408,6 +415,8 @@ async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     engine, url = database
     # The import as it ran before 0011: step links written as they came.
     monkeypatch.setattr(writer, "derive_step_links", lambda plans, _report: plans)
+    # Nor did a new archive get name-form rules then (0013 brings their tables).
+    monkeypatch.setattr(name_form_rules, "seed_workspace", _no_rules)
     async with database_bundle_on(url) as bundle:
         owner = await member(bundle, "importer")
         job = await imported(owner, bundle, stores, FTM.encode())
@@ -422,7 +431,7 @@ async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     assert len(stepped) == 3
 
     with engine.begin() as connection:
-        _alembic(connection, command.upgrade, "head")
+        _alembic(connection, command.upgrade, AFTER)
     with engine.connect() as connection:
         families = _families(connection)
         links = _links(connection)
