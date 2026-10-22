@@ -529,10 +529,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               </InteractiveRow>
 
               <template v-for="family in p.relatives.families" :key="family.family_id">
-                <!-- The family's pencil sits on the partner's line, beside the row: the kit keeps a
-                     row's contextual buttons as siblings of the row's own button. -->
+                <!-- The family's pencil sits on the partner's line, beside the row and always in
+                     view. The kit's #actions slot shows a row's actions on a desktop only on hover,
+                     which a tablet never has. The line draws the row's divider across both. -->
                 <div v-if="family.partner" class="person-rel__line">
-                  <InteractiveRow @activate="openPerson(family.partner.id)">
+                  <InteractiveRow last @activate="openPerson(family.partner.id)">
                     <template #leading
                       ><Portrait
                         :id="family.partner.id"
@@ -838,7 +839,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   line-height: 1.55;
   white-space: pre-line;
 }
+/* --person-rel-pencil is CardAction's rendered width (ui-kit's tiny icon-only button). */
 .person-rel {
+  --person-rel-pencil: 28px;
   margin: 6px -6px 0;
 }
 /* A partner-less family's "Children" eyebrow, with the family's pencil at its right end. */
@@ -849,19 +852,19 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   gap: 8px;
   margin: 6px 6px 0;
 }
-/* A partner's row and the family's pencil, side by side; the pencil in the card's pencil
-   column (6 px in, as on the pencil lines). */
+/* A partner's row and the family's pencil, side by side: the pencil in the card's pencil
+   column, 6 px in as on the pencil lines; the divider spans the line. */
 .person-rel__line {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) var(--person-rel-pencil);
   align-items: center;
   padding-right: 6px;
+  border-bottom: 1px solid var(--color-divider);
 }
 /* One column of living dots beside the column of pencils: a row with no pencil keeps its dot
-   where a partner's row has it, clear of the pencil (the kit's 28 px tiny icon button, 6 px
-   in) and the row's own 12 px inset beside it. */
+   where a partner's row has it, clear of the pencil column and its 6 px inset. */
 .person-rel .fam-living-dot {
-  margin-right: calc(28px + 6px);
+  margin-right: calc(var(--person-rel-pencil) + 6px);
 }
 .person-rel__line .fam-living-dot {
   margin-right: 0;
