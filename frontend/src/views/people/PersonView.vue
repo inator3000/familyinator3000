@@ -185,8 +185,7 @@ function follow(suggestion: Suggestion) {
   else if (action.kind === 'photos') {
     document.getElementById('person-photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     if (action.upload) photos.value?.upload()
-  }
-  else {
+  } else {
     // The competing records sit on the timeline with their "Make preferred".
     const card = document.getElementById('person-events')
     card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
