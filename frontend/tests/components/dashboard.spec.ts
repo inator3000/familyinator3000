@@ -31,7 +31,7 @@ const board = (people: number) => ({
     living: people,
     generations: people ? 1 : 0,
     sources: 0,
-    first_birth_year: people ? 2017 : null,
+    first_birth_year: people ? firstBirth : null,
     last_birth_year: people ? 2017 : null,
   },
   research: {
@@ -52,6 +52,8 @@ const board = (people: number) => ({
   recent: people ? [{ person: zoriana, updated_at: '2026-10-20T10:00:00Z' }] : [],
 })
 let people = 1
+/** The first birth year (the last is 2017). */
+let firstBirth = 2017
 /** Living people with a Photo gap. */
 let photos = 0
 
@@ -70,6 +72,7 @@ let wrapper: ReturnType<typeof mount> | null = null
 beforeEach(() => {
   people = 1
   photos = 0
+  firstBirth = 2017
   document.body.innerHTML = ''
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => {
@@ -175,5 +178,17 @@ describe('the Dashboard', () => {
     photos = 2
     await mountDashboard()
     expect(text()).toContain('2 people without a photo or a recent one')
+  })
+
+  // Misaka 19138: the span is the Archive header's; the Years card no longer repeats it.
+  it("names the archive's birth span once, in the Archive header", async () => {
+    firstBirth = 1908
+    await mountDashboard()
+    expect(text()).toContain('1 generations · 1908–2017')
+    expect(text().split('1908–2017')).toHaveLength(2)
+    const years = [...document.body.querySelectorAll('.inator-metric-card')].find((card) =>
+      card.textContent?.includes('Years'),
+    )!
+    expect(years.textContent?.replace(/\s+/g, '')).toBe('Years109')
   })
 })

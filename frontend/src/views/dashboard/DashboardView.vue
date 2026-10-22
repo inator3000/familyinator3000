@@ -334,9 +334,8 @@ function saved(person: PersonSummary) {
               <MetricCard label="Events" :value="totals.events" />
               <MetricCard label="Living" :value="totals.living" />
               <MetricCard label="Sources" :value="totals.sources" />
-              <MetricCard label="Years" :value="years">
-                <template #meta>births {{ span }}</template>
-              </MetricCard>
+              <!-- The span itself is the header's hint (Misaka 19138). -->
+              <MetricCard label="Years" :value="years" />
             </MetricGrid>
           </PageCard>
         </div>
