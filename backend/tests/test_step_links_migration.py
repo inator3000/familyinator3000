@@ -455,6 +455,11 @@ async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     ]
     assert sum(len(found) for found in links.values()) == 3  # Petro, Lev in F1; Marta
 
+    # The undo is today's code: it runs on today's schema (0014 brings merged_records;
+    # the SQLite archive was built with every table of today).
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            _alembic(connection, command.upgrade, "head")
     async with database_bundle_on(url) as bundle:
         await owner.ok("POST", f"/api/imports/{job['id']}/undo")
         await run_worker(bundle, stores[1], stores[0])

@@ -37,6 +37,11 @@ PLACE_NOT_FOUND = "place.not_found"
 PLACE_IN_USE = "place.in_use"
 PLACE_CYCLE = "place.cycle"
 PLACE_MERGE_SELF = "place.merge_self"
+# A person merge the graph cannot take (``params.path`` is ``into``).
+PERSON_MERGE_SELF = "person.merge_self"
+PERSON_MERGE_LOOP = "person.merge_loop"
+PERSON_MERGE_COUPLE = "person.merge_couple"
+PERSON_MERGE_PARENTS = "person.merge_birth_parents"
 MEDIA_NOT_FOUND = "media.not_found"
 MEDIA_LINK_NOT_FOUND = "media_link.not_found"
 MEDIA_FILE_NOT_FOUND = "media.file_not_found"
@@ -124,6 +129,10 @@ INPUT_ERRORS = (
     CUSTOM_TYPE,
     PLACE_CYCLE,
     PLACE_MERGE_SELF,
+    PERSON_MERGE_SELF,
+    PERSON_MERGE_LOOP,
+    PERSON_MERGE_COUPLE,
+    PERSON_MERGE_PARENTS,
     FILE_MISSING,
     FILE_UNSUPPORTED,
     PORTRAIT_NOT_LINKED,
@@ -337,6 +346,37 @@ def place_cycle(path: str) -> InvalidInputError:
 def place_merge_self() -> InvalidInputError:
     return InvalidInputError(
         PLACE_MERGE_SELF, "A place cannot be merged into itself", params={"path": "into"}
+    )
+
+
+def person_merge_self() -> InvalidInputError:
+    return InvalidInputError(
+        PERSON_MERGE_SELF, "A person cannot be merged with themself", params={"path": "into"}
+    )
+
+
+def person_merge_loop() -> InvalidInputError:
+    return InvalidInputError(
+        PERSON_MERGE_LOOP,
+        "One of them is the other's ancestor: merged, the person would be their own ancestor",
+        params={"path": "into"},
+    )
+
+
+def person_merge_couple() -> InvalidInputError:
+    return InvalidInputError(
+        PERSON_MERGE_COUPLE,
+        "They are partners in a family: merged, the person would be their own partner",
+        params={"path": "into"},
+    )
+
+
+def person_merge_parents() -> InvalidInputError:
+    return InvalidInputError(
+        PERSON_MERGE_PARENTS,
+        "They have different birth parents: merged, the person would have more than two. "
+        "Merge the parents first",
+        params={"path": "into"},
     )
 
 

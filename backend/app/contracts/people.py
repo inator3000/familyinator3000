@@ -526,3 +526,47 @@ class PersonOut(PersonSummaryOut):
     media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     portrait: PortraitOut | None = Field(description="Where the portrait is cut from")
     created_at: datetime
+
+
+class PersonMergeIn(StrictRequestModel):
+    into: UUID = Field(description="The person that stays")
+
+
+class MergePortrait(StrEnum):
+    KEPT = "kept"
+    TAKEN = "taken"
+    NONE = "none"
+
+
+class PersonMergeMovesOut(StrictResponseModel):
+    """What passes from the merged person to the one that stays."""
+
+    names: int = Field(description="Names that become other names of the person that stays")
+    names_same: int = Field(
+        description="Names the person that stays already has: kept once, with both citations"
+    )
+    events: int = Field(description="Events that move")
+    events_same: int = Field(
+        description="Events the person that stays already has (type, date and place): kept "
+        "once, with the citations of both"
+    )
+    families: int = Field(description="Families the merged person is a partner in that move")
+    families_joined: int = Field(
+        description="Families of a couple the person that stays already has: they become one, "
+        "its children and events joined"
+    )
+    parents: int = Field(description="Families the merged person is a child of")
+    citations: int = Field(description="Citations for the merged person in general")
+    media: int = Field(description="Photos and scans that move")
+    portrait: MergePortrait = Field(
+        description="kept: the person that stays keeps their portrait; taken: they take the "
+        "merged person's; none: neither has one"
+    )
+    home: int = Field(description="Members whose Home person the merged person was")
+
+
+class PersonMergeOut(StrictResponseModel):
+    person: PersonOut = Field(
+        description="The person that stays, after the merge (the preview: as it would be)"
+    )
+    moves: PersonMergeMovesOut

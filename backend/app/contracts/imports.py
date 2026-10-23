@@ -155,6 +155,13 @@ class UndoCountsOut(StrictResponseModel):
     place: int
     media: int
     missing_media: int
+    merged: int = Field(
+        description="People of the import someone else was merged into since: they stay, "
+        "without the names, events and citations the import gave them"
+    )
+    name: int = Field(
+        description="Names the import gave to people who stay (merged ones), which it removes"
+    )
 
 
 class ImportDeletedOut(StrictResponseModel):

@@ -22,6 +22,7 @@ from db.models import (
     Family,
     FamilyChild,
     HomePerson,
+    MergedRecord,
     Person,
     PersonName,
     Workspace,
@@ -57,6 +58,21 @@ async def get_person(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> P
         error_factory=lambda _detail: person_not_found(),
         detail="Person not found",
     )
+
+
+async def person_read_as(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> UUID:
+    """The person an id reads as: a merged person's survivor, else the id itself."""
+
+    found = (
+        await db.execute(
+            select(MergedRecord.to_id).where(
+                MergedRecord.workspace_id == workspace_id,
+                MergedRecord.kind == "person",
+                MergedRecord.from_id == person_id,
+            )
+        )
+    ).scalar_one_or_none()
+    return found or person_id
 
 
 async def get_family(db: AsyncSession, workspace_id: UUID, family_id: UUID) -> Family:

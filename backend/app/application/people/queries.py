@@ -34,7 +34,11 @@ _UNCONNECTED = 2**31
 
 
 async def get_person(person_id: UUID, workspace: OperationContext, db: AsyncSession) -> PersonOut:
-    return PersonOut.model_validate(await views.person_page(db, workspace.workspace_id, person_id))
+    """A merged person's id answers with the survivor (its own ``id``)."""
+
+    workspace_id = workspace.workspace_id
+    person_id = await store.person_read_as(db, workspace_id, person_id)
+    return PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
 
 
 def matches(snap: Snapshot, person_id: UUID, words: list[list[str]]) -> bool:

@@ -15,6 +15,8 @@ from app.contracts.families import RelativeIn, RelativeOut
 from app.contracts.people import (
     PersonCreate,
     PersonDeletedOut,
+    PersonMergeIn,
+    PersonMergeOut,
     PersonOut,
     PersonPageOut,
     PersonPatch,
@@ -200,4 +202,73 @@ async def add_relative(
         workspace=workspace,
         db=db,
         uow_factory=mutation_uow_factory(db),
+    )
+
+
+MERGE_ERRORS = (
+    errors.PERSON_NOT_FOUND,
+    errors.PERSON_MERGE_SELF,
+    errors.PERSON_MERGE_LOOP,
+    errors.PERSON_MERGE_COUPLE,
+    errors.PERSON_MERGE_PARENTS,
+)
+
+
+@router.post(
+    "/people/{person_id}/merge-preview",
+    response_model=PersonMergeOut,
+    responses=_errors(*MERGE_ERRORS),
+)
+async def preview_person_merge(
+    person_id: UUID,
+    payload: PersonMergeIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+    store: FileStore = Depends(get_file_store),
+):
+    """What merging the person into ``into`` would do, changing nothing: the person that
+    stays as they would be (their names, events with any conflicts, relatives) and what
+    moves. Refused like the merge itself."""
+
+    return await commands.merge_person(
+        person_id=person_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+        file_store=store,
+        preview=True,
+    )
+
+
+@router.post(
+    "/people/{person_id}/merge",
+    response_model=PersonMergeOut,
+    responses=_errors(*MERGE_ERRORS),
+)
+async def merge_person(
+    person_id: UUID,
+    payload: PersonMergeIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+    store: FileStore = Depends(get_file_store),
+):
+    """Merge the person into ``into``, which stays (its id, primary name and portrait;
+    it takes the merged person's portrait only if it has none). The merged person's names
+    become its other names (an identical one once); events move, an identical one (type,
+    date, place) kept once with the citations of both, different ones kept as competing
+    claims; their place in families passes to it, and two families of the same couple
+    become one; citations, photos and the Home person follow. The merged person's id then
+    reads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.
+    422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),
+    ``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than
+    two birth parents: merge the parents first)."""
+
+    return await commands.merge_person(
+        person_id=person_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+        file_store=store,
     )

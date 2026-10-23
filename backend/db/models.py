@@ -737,6 +737,29 @@ class TreeSettings(Base):
     relation_language: Mapped[str] = mapped_column(String(2), default="en", server_default="en")
 
 
+MERGED_KINDS = ("person", "family")
+
+
+class MergedRecord(Base):
+    """A person or a family merged into another: ``from_id`` (gone) now reads as
+    ``to_id`` (the survivor), so an old link opens the survivor. Merging the survivor
+    later moves its rows on to the next one."""
+
+    __tablename__ = "merged_records"
+    __table_args__ = (
+        CheckConstraint(_one_of("kind", MERGED_KINDS), name="ck_merged_records_kind"),
+        Index("ix_merged_records_workspace_to", "workspace_id", "kind", "to_id"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    kind: Mapped[str] = mapped_column(String(8), primary_key=True)
+    from_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    to_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    created_at: Mapped[datetime] = _created_at()
+
+
 NAME_FORM_MATCHES = ("exact", "ending")
 
 
@@ -1005,6 +1028,10 @@ class GedcomImport(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditM
         Uuid(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
+
+# ``GedcomRecord.part_id`` of a row a person merge wrote: the import made this name,
+# event or citation, now on someone else (``app.application.people.merge``).
+MERGED_PART = UUID(int=1)
 
 GEDCOM_RECORD_KINDS = (
     "person",

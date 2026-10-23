@@ -10,9 +10,18 @@ from app.application.archive import store, views
 from app.application.errors import name_not_found
 from app.application.media import reads as media_reads
 from app.application.media.cleanup import remove_stored
+from app.application.people import merge
 from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
-from app.contracts.people import PersonCreate, PersonDeletedOut, PersonOut, PersonPatch, VitalIn
+from app.contracts.people import (
+    PersonCreate,
+    PersonDeletedOut,
+    PersonMergeIn,
+    PersonMergeOut,
+    PersonOut,
+    PersonPatch,
+    VitalIn,
+)
 from app.ports.files import FileStore
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import Event, EventParticipant, Family, FamilyChild, Person, PersonName, utc_now
@@ -224,3 +233,47 @@ async def delete_person(
         await uow.commit()
     await remove_stored(file_store, workspace_id, portraits)
     return PersonDeletedOut(ok=True)
+
+
+async def merge_person(
+    person_id: UUID,
+    payload: PersonMergeIn,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    file_store: FileStore,
+    *,
+    preview: bool = False,
+) -> PersonMergeOut:
+    """Merge the person into ``payload.into`` (``app.application.people.merge``). The
+    preview runs the same merge and rolls it back: what it shows is what happens."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        await store.get_person(db, workspace_id, person_id)
+        await store.check_people(db, workspace_id, [(payload.into, "into")])
+        counts = await merge.merge_people(db, workspace_id, person_id, payload.into)
+        result = PersonMergeOut.model_validate(
+            {
+                "person": await views.person_page(db, workspace_id, payload.into),
+                "moves": {
+                    "names": counts.names,
+                    "names_same": counts.names_same,
+                    "events": counts.events,
+                    "events_same": counts.events_same,
+                    "families": counts.families,
+                    "families_joined": counts.families_joined,
+                    "parents": counts.parents,
+                    "citations": counts.citations,
+                    "media": counts.media,
+                    "portrait": counts.portrait,
+                    "home": counts.home,
+                },
+            }
+        )
+        if preview:
+            return result
+        await uow.commit()
+    await remove_stored(file_store, workspace_id, counts.dropped_portraits)
+    return result

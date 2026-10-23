@@ -1,0 +1,343 @@
+"""Merging a duplicate person into another (Misaka 19138 item 6): every fact of the
+merged person ends up on the one that stays, families of one couple become one, the
+graph rules refuse a merge they cannot take, an old link opens the survivor, and the
+preview shows exactly what the merge then does. SQLite and PostgreSQL."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.family_support import Member, member, name, vital
+from tests.media_support import image_bytes, upload
+
+pytestmark = pytest.mark.asyncio
+
+
+@pytest.fixture
+def file_store(tmp_path):
+    from inator_backend_kit import DiskSpaceGuard
+
+    from app.infrastructure.file_store import DiskFileStore, get_file_store
+    from app.main import app
+
+    store = DiskFileStore(tmp_path / "family-files", DiskSpaceGuard(tmp_path, 0))
+    app.dependency_overrides[get_file_store] = lambda: store
+    try:
+        yield store
+    finally:
+        app.dependency_overrides.pop(get_file_store, None)
+
+
+async def _event(alice: Member, kind: str, date: str | None, place: str | None = None, **target):
+    participants = [{"person_id": target["person_id"]}] if "person_id" in target else []
+    if "family_id" in target:
+        participants = [{"family_id": target["family_id"]}]
+    return await alice.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": kind,
+            "date": {"text": date} if date else None,
+            "place_text": place,
+            "participants": participants,
+        },
+    )
+
+
+async def _source(alice: Member, title: str) -> str:
+    return (await alice.ok("POST", "/api/sources", {"title": title}))["id"]
+
+
+async def _cite(alice: Member, source_id: str, **target) -> dict:
+    return await alice.ok("POST", "/api/citations", {"source_id": source_id, **target})
+
+
+async def _merge(alice: Member, source: str, target: str) -> dict:
+    return await alice.ok("POST", f"/api/people/{source}/merge", {"into": target})
+
+
+def _event_rows(page: dict, kind: str) -> list[dict]:
+    return [event for event in page["events"] if event["type"] == kind]
+
+
+async def test_every_fact_of_the_merged_person_ends_up_on_the_one_that_stays(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    # Іван Коваленко entered twice: once in Cyrillic (born 1890), once in Latin (1891).
+    ivan = await alice.person(
+        name("Іван", "Коваленко", "Петрович"),
+        sex="male",
+        birth=vital("1890", "Полтава"),
+    )
+    twin = await alice.person(
+        name("Ivan", "Kovalenko", "Petrovych"),
+        name("Іван", "Коваленко", "Петрович"),
+        sex="male",
+        birth=vital("1891", "Poltava"),
+        death=vital("1950"),
+        biography="A carpenter.",
+    )
+    ivan_id, twin_id = ivan["id"], twin["id"]
+    book = await _source(alice, "Метрична книга")
+    census = await _source(alice, "Census 1897")
+
+    # The same residence on both (type, date, place), each with its own citation.
+    mine = await _event(alice, "residence", "1897", "Полтава", person_id=ivan_id)
+    theirs = await _event(alice, "residence", "1897", "Полтава", person_id=twin_id)
+    await _cite(alice, book, event_id=mine["id"])
+    await _cite(alice, census, event_id=theirs["id"])
+    occupation = await _event(alice, "occupation", "1910", person_id=twin_id)
+    await _cite(alice, census, person_id=twin_id)
+    twin_page = await alice.ok("GET", f"/api/people/{twin_id}")
+    latin = twin_page["names"][0]
+    await _cite(alice, book, person_name_id=latin["id"])
+
+    # Relatives: the twin's parents, wife and son; the twin is alice's Home person.
+    father = await alice.person(name("Петро", "Коваленко"), sex="male")
+    mother = await alice.person(name("Ганна"), sex="female")
+    wife = await alice.person(name("Марія", "Бондар"), sex="female")
+    son = await alice.person(name("Микола", "Коваленко"), sex="male")
+    parents = await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": father["id"],
+            "partner2_id": mother["id"],
+            "children": [{"person_id": twin_id}],
+        },
+    )
+    await _cite(alice, book, family_id=parents["id"], child_id=twin_id)
+    marriage = await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": twin_id, "partner2_id": wife["id"], "children": [{"person_id": son["id"]}]},
+    )
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": twin_id})
+
+    # A photo of the twin, cut as their portrait (Ivan has none).
+    status, photo = await upload(alice, image_bytes(size=(400, 400)), "ivan.png", person_id=twin_id)
+    assert status == 201, photo
+    await alice.ok(
+        "PUT",
+        f"/api/people/{twin_id}/portrait",
+        {"media_id": photo["id"], "crop": {"x": 0, "y": 0, "w": 0.5, "h": 0.5}},
+    )
+
+    answer = await _merge(alice, twin_id, ivan_id)
+    after = answer["person"]
+    assert after["id"] == ivan_id
+    assert answer["moves"] == {
+        "names": 1,
+        "names_same": 1,
+        "events": 3,  # birth 1891, death, occupation
+        "events_same": 1,  # the residence
+        "families": 1,
+        "families_joined": 0,
+        "parents": 1,
+        "citations": 1,
+        "media": 1,
+        "portrait": "taken",
+        "home": 1,
+    }
+
+    # Names: Ivan's stays first; the Latin one becomes another name with its citation;
+    # the identical Cyrillic one is there once.
+    assert [n["display"] for n in after["names"]] == [
+        "Іван Петрович Коваленко",
+        "Ivan Petrovych Kovalenko",
+    ]
+    assert [c["source"]["id"] for c in after["names"][1]["citations"]] == [book]
+
+    # Births compete (a conflict, Ivan's stays preferred); the residence is one event
+    # with both citations; the occupation and the death moved.
+    births = _event_rows(after, "birth")
+    assert len(births) == 2 and "birth" in after["conflicts"]
+    assert after["birth"]["date"]["display"] == "1890"
+    (residence,) = _event_rows(after, "residence")
+    assert residence["id"] == mine["id"]
+    assert sorted(c["source"]["id"] for c in residence["citations"]) == sorted([book, census])
+    assert [e["id"] for e in _event_rows(after, "occupation")] == [occupation["id"]]
+    assert after["death"]["date"]["display"] == "1950"
+    assert [c["source"]["id"] for c in after["citations"]] == [census]
+
+    # Family: parents (with the link's citation), wife and son.
+    (born_into,) = after["relatives"]["parents"]
+    assert born_into["family_id"] == parents["id"]
+    assert {p["person"]["id"] for p in born_into["parents"]} == {father["id"], mother["id"]}
+    assert [c["source"]["id"] for c in born_into["citations"]] == [book]
+    (own,) = after["relatives"]["families"]
+    assert own["family_id"] == marriage["id"]
+    assert own["partner"]["id"] == wife["id"]
+    assert [child["person"]["id"] for child in own["children"]] == [son["id"]]
+
+    # Photo, portrait, Home person, the other fields.
+    assert [m["id"] for m in after["media"]] == [photo["id"]]
+    assert after["portrait_url"] is not None
+    assert (await alice.ok("GET", "/api/me/home-person"))["person"]["id"] == ivan_id
+    assert after["biography"] == "A carpenter."
+
+    # The old link opens the survivor; the tree focused on it shows the survivor.
+    old = await alice.ok("GET", f"/api/people/{twin_id}")
+    assert old["id"] == ivan_id
+    tree = await alice.ok("GET", "/api/tree", focus=twin_id)
+    assert tree["focus_id"] == ivan_id
+    # The relatives' pages and the people list know only the survivor.
+    son_page = await alice.ok("GET", f"/api/people/{son['id']}")
+    (son_parents,) = son_page["relatives"]["parents"]
+    assert {p["person"]["id"] for p in son_parents["parents"]} == {ivan_id, wife["id"]}
+    listed = await alice.ok("GET", "/api/people", q="Kovalenko Ivan")
+    assert [p["id"] for p in listed["items"]] == [ivan_id]
+
+
+async def test_two_families_of_the_same_couple_become_one(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    petro_twin = await alice.person(name("Petro", "Melnyk"), sex="male")
+    oksana = await alice.person(name("Оксана"), sex="female")
+    first = await alice.person(name("Андрій", "Мельник"), sex="male")
+    second = await alice.person(name("Олена", "Мельник"), sex="female")
+    ours = await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": petro["id"],
+            "partner2_id": oksana["id"],
+            "children": [{"person_id": first["id"]}],
+        },
+    )
+    theirs = await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": oksana["id"],
+            "partner2_id": petro_twin["id"],
+            "children": [{"person_id": second["id"]}],
+        },
+    )
+    wedding = await _event(alice, "marriage", "1912", "Лубни", family_id=theirs["id"])
+    await _event(alice, "marriage", "1912", "Лубни", family_id=ours["id"])
+
+    answer = await _merge(alice, petro_twin["id"], petro["id"])
+    assert answer["moves"]["families_joined"] == 1
+    (family,) = answer["person"]["relatives"]["families"]
+    assert family["family_id"] == ours["id"]
+    assert family["partner"]["id"] == oksana["id"]
+    assert sorted(child["person"]["id"] for child in family["children"]) == sorted(
+        [first["id"], second["id"]]
+    )
+    # The identical wedding is one event.
+    assert family["marriage"]["date"]["display"] == "1912"
+    marriages = [
+        event
+        for event in (await alice.ok("GET", f"/api/people/{oksana['id']}"))["events"]
+        if event["type"] == "marriage"
+    ]
+    assert len(marriages) == 1
+    status, *_ = await alice.call("GET", f"/api/events/{wedding['id']}")
+    assert status == 404
+    status, *_ = await alice.call("GET", f"/api/families/{theirs['id']}")
+    assert status == 404
+    child = await alice.ok("GET", f"/api/people/{second['id']}")
+    (born_into,) = child["relatives"]["parents"]
+    assert born_into["family_id"] == ours["id"]
+
+
+async def test_the_merges_the_graph_cannot_take_are_refused(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    grandfather = await alice.person(name("Григорій"), sex="male")
+    father = await alice.person(name("Петро"), sex="male")
+    son = await alice.person(name("Микола"), sex="male")
+    wife = await alice.person(name("Марія"), sex="female")
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": grandfather["id"], "children": [{"person_id": father["id"]}]},
+    )
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": father["id"],
+            "partner2_id": wife["id"],
+            "children": [{"person_id": son["id"]}],
+        },
+    )
+    # Two different birth families for two people.
+    a, b, c, d = [await alice.person(name(given)) for given in ("А", "Б", "В", "Г")]
+    x = await alice.person(name("Хома"))
+    y = await alice.person(name("Хома"))
+    for one, two, child in ((a, b, x), (c, d, y)):
+        await alice.ok(
+            "POST",
+            "/api/families",
+            {
+                "partner1_id": one["id"],
+                "partner2_id": two["id"],
+                "children": [{"person_id": child["id"]}],
+            },
+        )
+
+    cases = [
+        (father, father, "person.merge_self"),
+        (grandfather, son, "person.merge_loop"),  # an ancestor
+        (son, grandfather, "person.merge_loop"),  # a descendant
+        (father, wife, "person.merge_couple"),
+        (x, y, "person.merge_birth_parents"),
+    ]
+    for source, target, code in cases:
+        for path in ("merge-preview", "merge"):
+            status, found, params = await alice.refused(
+                "POST", f"/api/people/{source['id']}/{path}", {"into": target["id"]}
+            )
+            assert (status, found, params.get("path")) == (422, code, "into"), (path, code)
+    # Nothing changed.
+    page = await alice.ok("GET", f"/api/people/{father['id']}")
+    assert page["id"] == father["id"]
+    status, found, _params = await alice.refused(
+        "POST", f"/api/people/{father['id']}/merge", {"into": "00000000-0000-7000-8000-000000000000"}
+    )
+    assert (status, found) == (404, "person.not_found")
+
+
+async def test_the_preview_changes_nothing_and_matches_the_merge(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    one = await alice.person(name("Ольга", "Шевченко"), birth=vital("1901"))
+    two = await alice.person(name("Olha", "Shevchenko"), birth=vital("ABT 1902"))
+    preview = await alice.ok("POST", f"/api/people/{two['id']}/merge-preview", {"into": one["id"]})
+    assert len(_event_rows(preview["person"], "birth")) == 2
+    # Still two people, as they were.
+    assert (await alice.ok("GET", f"/api/people/{two['id']}"))["id"] == two["id"]
+    assert len(_event_rows(await alice.ok("GET", f"/api/people/{one['id']}"), "birth")) == 1
+    merged = await _merge(alice, two["id"], one["id"])
+    assert merged["moves"] == preview["moves"]
+    assert [n["display"] for n in merged["person"]["names"]] == [
+        n["display"] for n in preview["person"]["names"]
+    ]
+
+
+async def test_a_survivor_merged_again_keeps_the_old_links_working(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    a, b, c = [await alice.person(name("Тарас", f"Бойко{i}")) for i in range(3)]
+    await _merge(alice, a["id"], b["id"])
+    await _merge(alice, b["id"], c["id"])
+    for old in (a, b):
+        assert (await alice.ok("GET", f"/api/people/{old['id']}"))["id"] == c["id"]
+    # A survivor deleted: the old links answer "not found".
+    await alice.ok("DELETE", f"/api/people/{c['id']}")
+    status, found, _ = await alice.refused("GET", f"/api/people/{a['id']}")
+    assert (status, found) == (404, "person.not_found")
+
+
+async def test_another_archives_people_cannot_be_merged(api_database, file_store) -> None:
+
+    alice = await member(api_database, "alice")
+    one = await alice.person(name("Ярема"))
+    two = await alice.person(name("Ярема"))
+    stranger = await member(api_database, "bob")
+    status, *_ = await stranger.call(
+        "POST", f"/api/people/{two['id']}/merge", {"into": one["id"]}
+    )
+    assert status == 404  # another archive's people do not exist for bob
