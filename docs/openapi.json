@@ -2392,6 +2392,14 @@
         "title": "HintSource",
         "type": "string"
       },
+      "HintedSex": {
+        "enum": [
+          "male",
+          "female"
+        ],
+        "title": "HintedSex",
+        "type": "string"
+      },
       "HomePersonIn": {
         "additionalProperties": false,
         "properties": {
@@ -6452,6 +6460,17 @@
           "sex": {
             "$ref": "#/components/schemas/Sex"
           },
+          "sex_hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SexHintOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null unless the sex is unknown and the patronymic tells it"
+          },
           "sourced": {
             "description": "Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)",
             "title": "Sourced",
@@ -6526,6 +6545,7 @@
           "relatives",
           "missing_parents",
           "name_suggestions",
+          "sex_hint",
           "possible_duplicates",
           "photo",
           "places",
@@ -8950,6 +8970,26 @@
         ],
         "title": "Sex",
         "type": "string"
+      },
+      "SexHintOut": {
+        "additionalProperties": false,
+        "description": "What a person's patronymic says of their sex while it is unknown: by the workspace's\nname forms (a son's or a daughter's form the patronymic is or ends with, the longest\ndeciding), else by the patronymic's own ending (-ович, -ич: male; -івна, -ївна, -овна,\n-евна, -ична: female). Shown as a research suggestion; the sex is never set by it.",
+        "properties": {
+          "patronymic": {
+            "description": "The patronymic it is read from",
+            "title": "Patronymic",
+            "type": "string"
+          },
+          "sex": {
+            "$ref": "#/components/schemas/HintedSex"
+          }
+        },
+        "required": [
+          "sex",
+          "patronymic"
+        ],
+        "title": "SexHintOut",
+        "type": "object"
       },
       "ShownFactOut": {
         "additionalProperties": false,

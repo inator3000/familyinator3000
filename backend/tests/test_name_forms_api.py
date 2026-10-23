@@ -415,3 +415,36 @@ async def test_the_person_page_offers_a_missing_patronymic_and_surname_from_the_
     for child in (adopted, unknown):
         page = await alice.ok("GET", f"/api/people/{child['person']['id']}")
         assert page["name_suggestions"] == {"patronymic": None, "surname": None}
+
+
+async def test_the_person_page_reads_an_unknown_sex_from_the_patronymic(api_database):
+    alice = await member(api_database, "alice")
+    hinted = await alice.person(name("Олеся", "Мельник", "Тарасівна"), sex="unknown")
+    page = await alice.ok("GET", f"/api/people/{hinted['id']}")
+    assert page["sex_hint"] == {"sex": "female", "patronymic": "Тарасівна"}
+    # Never set by it.
+    assert page["sex"] == "unknown"
+
+    # The archive's own rules decide first.
+    await alice.ok(
+        "POST",
+        "/api/name-forms/patronymics",
+        {"kind": "ending", "name": "ко", "son": "ковець", "daughter": "ківна"},
+    )
+    son = await alice.person(name("Іван", "Мельник", "Петрунковець"), sex="unknown")
+    assert (await alice.ok("GET", f"/api/people/{son['id']}"))["sex_hint"] == {
+        "sex": "male",
+        "patronymic": "Петрунковець",
+    }
+
+    # No hint without a telling patronymic, or once the sex is known (or "other").
+    bare = await alice.person(name("Саша", "Мельник"), sex="unknown")
+    known = await alice.person(name("Тарас", "Мельник", "Тарасович"), sex="male")
+    other = await alice.person(name("Ярема", "Мельник", "Тарасович"), sex="other")
+    for person in (bare, known, other):
+        assert (await alice.ok("GET", f"/api/people/{person['id']}"))["sex_hint"] is None
+
+    # Choosing it is the person update every edit uses; the hint then goes.
+    updated = await alice.ok("PATCH", f"/api/people/{hinted['id']}", {"sex": "female"})
+    assert (updated["sex"], updated["sex_hint"]) == ("female", None)
+

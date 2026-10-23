@@ -279,3 +279,43 @@ def surname_for(
     if source_sex == "female" and target_sex == "male":
         return masculine(rules, text, known)
     return None
+
+
+# The grammar of East Slavic patronymics, for a patronymic no rule's form ends it: -ович,
+# -евич, -ич, -іч (Фомич, Ілліч) are a son's; -івна, -ївна, -овна, -евна, -ична, -ічна,
+# -ишна a daughter's; with the Latin spellings of both. Endings, never names.
+_SON_ENDINGS = ("ич", "іч", "ych", "ich")
+_DAUGHTER_ENDINGS = ("вна", "ична", "ічна", "ишна", "vna", "chna", "shna")
+
+
+def sex_from_patronymic(rules: Iterable[PatronymicRule], patronymic_text: str | None) -> str | None:
+    """"male" or "female" as a patronymic says, or None when it says neither (or both).
+
+    The rules' son and daughter forms come first: a form the patronymic is (an exact rule)
+    or ends with (an ending rule), the longest one deciding; then the grammar's endings."""
+
+    text = _clean(patronymic_text or "")
+    if not text:
+        return None
+    key = name_key(text)
+    found: list[tuple[int, str]] = []
+    for rule in rules:
+        for form, sex in ((_clean(rule.son), "male"), (_clean(rule.daughter), "female")):
+            if not form:
+                continue
+            if rule.kind == "exact":
+                if key == name_key(form):
+                    found.append((len(text) + 1, sex))
+            elif _ends_with(text, form) and len(form) < len(text):
+                found.append((len(form), sex))
+    if found:
+        longest = max(length for length, _ in found)
+        sexes = {sex for length, sex in found if length == longest}
+        return sexes.pop() if len(sexes) == 1 else None
+    son = any(_ends_with(text, ending) and len(ending) < len(text) for ending in _SON_ENDINGS)
+    daughter = any(
+        _ends_with(text, ending) and len(ending) < len(text) for ending in _DAUGHTER_ENDINGS
+    )
+    if son == daughter:
+        return None
+    return "male" if son else "female"

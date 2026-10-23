@@ -491,6 +491,21 @@ class PersonNameSuggestionsOut(StrictResponseModel):
     surname: str | None
 
 
+class HintedSex(StrEnum):
+    MALE = "male"
+    FEMALE = "female"
+
+
+class SexHintOut(StrictResponseModel):
+    """What a person's patronymic says of their sex while it is unknown: by the workspace's
+    name forms (a son's or a daughter's form the patronymic is or ends with, the longest
+    deciding), else by the patronymic's own ending (-ович, -ич: male; -івна, -ївна, -овна,
+    -евна, -ична: female). Shown as a research suggestion; the sex is never set by it."""
+
+    sex: HintedSex
+    patronymic: str = Field(description="The patronymic it is read from")
+
+
 class DuplicateReason(StrEnum):
     YEARS = "years"
     PARENTS = "parents"
@@ -531,6 +546,9 @@ class PersonOut(PersonSummaryOut):
     relatives: RelativesOut
     missing_parents: PersonMissingParentsOut
     name_suggestions: PersonNameSuggestionsOut
+    sex_hint: SexHintOut | None = Field(
+        description="Null unless the sex is unknown and the patronymic tells it"
+    )
     possible_duplicates: list[PossibleDuplicateOut] = Field(
         description="Other records that may be this person: a name with the same given name "
         "and surname in any script (one Cyrillic-Latin transliteration, case and diacritics "

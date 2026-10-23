@@ -29,7 +29,7 @@ from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
 from app.application.name_forms import rules as name_rules
-from app.domain import relatives_uk
+from app.domain import name_forms, relatives_uk
 from app.domain.graph import shown_kind
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
@@ -268,6 +268,18 @@ async def _name_suggestions(db, workspace_id: UUID, graph, snap, person_id: UUID
     )
 
 
+async def _sex_hint(db, workspace_id: UUID, summary: dict) -> dict | None:
+    """What the patronymic says of a person whose sex is unknown, for the research list's
+    "Set sex". Nothing is set by it."""
+
+    patronymic = summary.get("patronymic")
+    if summary.get("sex") != "unknown" or not patronymic:
+        return None
+    rules = name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id))
+    sex = name_forms.sex_from_patronymic(rules, patronymic)
+    return {"sex": sex, "patronymic": patronymic} if sex else None
+
+
 async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> dict:
     person = await store.get_person(db, workspace_id, person_id)
     rows = await store.load_graph(db, workspace_id)
@@ -486,6 +498,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "relatives": relatives,
         "missing_parents": snap.missing_parents(person_id),
         "name_suggestions": await _name_suggestions(db, workspace_id, graph, snap, person_id),
+        "sex_hint": await _sex_hint(db, workspace_id, snap.summary(person_id)),
         "possible_duplicates": await duplicate_reads.possible_duplicates(
             db, workspace_id, person_id, graph
         ),

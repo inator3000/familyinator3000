@@ -2316,6 +2316,11 @@ export interface components {
          * @enum {string}
          */
         HintSource: "father" | "mother" | "child" | "sibling";
+        /**
+         * HintedSex
+         * @enum {string}
+         */
+        HintedSex: "male" | "female";
         /** HomePersonIn */
         HomePersonIn: {
             /**
@@ -3851,6 +3856,8 @@ export interface components {
             possible_duplicates: components["schemas"]["PossibleDuplicateOut"][];
             relatives: components["schemas"]["RelativesOut"];
             sex: components["schemas"]["Sex"];
+            /** @description Null unless the sex is unknown and the patronymic tells it */
+            sex_hint: components["schemas"]["SexHintOut"] | null;
             /**
              * Sourced
              * @description Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)
@@ -4898,6 +4905,21 @@ export interface components {
          * @enum {string}
          */
         Sex: "male" | "female" | "other" | "unknown";
+        /**
+         * SexHintOut
+         * @description What a person's patronymic says of their sex while it is unknown: by the workspace's
+         *     name forms (a son's or a daughter's form the patronymic is or ends with, the longest
+         *     deciding), else by the patronymic's own ending (-ович, -ич: male; -івна, -ївна, -овна,
+         *     -евна, -ична: female). Shown as a research suggestion; the sex is never set by it.
+         */
+        SexHintOut: {
+            /**
+             * Patronymic
+             * @description The patronymic it is read from
+             */
+            patronymic: string;
+            sex: components["schemas"]["HintedSex"];
+        };
         /** ShownFactOut */
         ShownFactOut: {
             citation: components["schemas"]["CitationOut"];

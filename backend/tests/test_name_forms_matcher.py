@@ -174,3 +174,43 @@ def test_surname_for_goes_by_the_two_sexes():
     assert name_forms.surname_for(SURNAMES, "Ковальська", "female", "male", set()) == "Ковальський"
     assert name_forms.surname_for(SURNAMES, "Ковальський", "male", "male", set()) == "Ковальський"
     assert name_forms.surname_for(SURNAMES, None, "male", "female", set()) is None
+
+
+@pytest.mark.parametrize(
+    ("patronymic", "sex"),
+    [
+        # By the default rules' forms.
+        ("Тарасович", "male"),
+        ("Тарасівна", "female"),
+        ("Андріївна", "female"),
+        ("Сергеевна", "female"),
+        ("Ілліч", "male"),
+        ("ТАРАСІВНА", "female"),
+        # By the grammar's endings, where no rule's form ends it.
+        ("Ивановна", "female"),
+        ("Петровна", "female"),
+        ("Кузьмич", "male"),
+        ("Ильинична", "female"),
+        ("Фомінічна", "female"),
+        ("Лукич", "male"),
+        ("Tarasivna", "female"),
+        ("Ivanovych", "male"),
+        ("Ivanovich", "male"),
+        # Nothing to go by.
+        ("Коваль", None),
+        ("", None),
+        (None, None),
+        ("ич", None),
+    ],
+)
+def test_the_patronymic_tells_the_sex(patronymic, sex):
+    assert name_forms.sex_from_patronymic(PATRONYMICS, patronymic) == sex
+
+
+def test_the_archive_rules_tell_the_sex_where_the_grammar_cannot():
+    own = [PatronymicRule("ending", "", "енко", "енкова")]
+    assert name_forms.sex_from_patronymic(own, "Петренко") == "male"
+    assert name_forms.sex_from_patronymic(own, "Петренкова") == "female"
+    # A son's and a daughter's form of one length that both end it: no answer.
+    both = [PatronymicRule("ending", "x", "ова", "ова")]
+    assert name_forms.sex_from_patronymic(both, "Петрова") is None
