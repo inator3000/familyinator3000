@@ -204,7 +204,7 @@ async def test_a_photo_title_with_a_nul_is_refused_by_name(api_database, stores)
 
 async def test_a_title_taken_from_the_file_name_is_one_line(api_database, stores) -> None:
     anna = await member(api_database, "anna")
-    body, content_type = multipart([(photo(64, 64), "Ганна\u2028Бойко\x85\t1962.jpg")])
+    body, content_type = multipart([(photo(64, 64), "Ганна\u2028Бойко\x85\t1962\u2029.jpg")])
     status, _headers, raw = await app_request_raw(
         "POST",
         "/api/media",
