@@ -141,3 +141,38 @@ describe('the tree preview on the dashboard', () => {
     familySides = true
   })
 })
+
+describe('the tree preview on a phone (up to 600 px)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: /max-width/.test(query),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('shows the home person’s parents, grandparents and children, each a link into the tree', async () => {
+    await openHome()
+    const tree = mocks.fetcher.mock.calls
+      .map(([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x'))
+      .find((url) => url.pathname === '/api/tree')!
+    expect(Object.fromEntries(tree.searchParams)).toMatchObject({
+      up: '2',
+      down: '1',
+      mode: 'direct',
+    })
+    const cards = [
+      ...document.body.querySelectorAll<HTMLAnchorElement>('.home-tree a.fam-phone-card'),
+    ]
+    expect(cards).toHaveLength(10)
+    const kateryna = mykolaTree.people.find((person) => person.given === 'Kateryna')!
+    expect(cards.find((card) => card.textContent?.includes('Kateryna'))!.getAttribute('href')).toBe(
+      `/tree?focus=${kateryna.id}`,
+    )
+    expect(document.body.querySelector('.home-tree .fam-tree')).toBeNull()
+  })
+})

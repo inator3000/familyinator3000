@@ -147,3 +147,58 @@ describe('the family diagram on a person’s page', () => {
     familySides = true
   })
 })
+
+describe('the family diagram on a phone (up to 600 px)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: /max-width/.test(query),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('asks for two generations up and one down, and shows only parents, grandparents and children', async () => {
+    newerOnTop = true
+    await open()
+    const [request] = treeRequests()
+    expect(Object.fromEntries(request!.searchParams)).toEqual({
+      focus: mykolaTree.focus_id,
+      up: '2',
+      down: '1',
+      mode: 'direct',
+    })
+    const cards = [
+      ...document.body.querySelectorAll<HTMLAnchorElement>('.person-mini a.fam-phone-card'),
+    ]
+    expect(cards.map((card) => card.querySelector('.fam-phone-card__given')!.textContent)).toEqual([
+      'Hryhorii',
+      'Paraskeviia',
+      'Fedir',
+      'Mariia',
+      'Petro',
+      'Kateryna',
+      'Mykola',
+      'Petro',
+      'Olha',
+      'Ivan',
+    ])
+    // No scaled tree, and no partner (Hanna) or half-sibling.
+    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
+    expect(document.body.querySelector('.person-mini')!.textContent).not.toContain('Hanna')
+  })
+
+  it('opens the full tree centred on whoever is tapped', async () => {
+    newerOnTop = true
+    await open()
+    const fedir = mykolaTree.people.find((person) => person.given === 'Fedir')!
+    const card = [
+      ...document.body.querySelectorAll<HTMLAnchorElement>('.person-mini a.fam-phone-card'),
+    ].find((link) => link.textContent?.includes('Fedir'))!
+    expect(card.getAttribute('href')).toBe(`/tree?focus=${fedir.id}`)
+    expect(card.getAttribute('aria-label')).toMatch(/^Fedir .*Open in the tree$/)
+  })
+})
