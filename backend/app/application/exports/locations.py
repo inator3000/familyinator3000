@@ -224,6 +224,114 @@ def _xmp(buf: bytearray, start: int, end: int, apply: bool) -> bool:
     return _xmp_names_place(bytes(buf[start:end]))
 
 
+# -- IPTC-IIM (Photoshop image resources) ---------------------------------------------------------
+
+_PHOTOSHOP_ID = b"Photoshop 3.0\x00"
+_IIM_RESOURCE = 0x0404
+# Application records that say where: 2:26/27 content location code and name,
+# 2:90 city, 2:92 sub-location, 2:95 province or state, 2:100/101 country code and name.
+_IIM_PLACES = frozenset({26, 27, 90, 92, 95, 100, 101})
+
+
+def _iim(buf: bytearray, start: int, end: int, apply: bool) -> bool:
+    """Blank (spaces) the location datasets of IIM records; whether any is left."""
+
+    named = False
+    at = start
+    while at < end:
+        if buf[at] != 0x1C or at + 5 > end:
+            raise Unsafe("IIM record")
+        record, dataset = buf[at + 1], buf[at + 2]
+        (size,) = struct.unpack_from(">H", buf, at + 3)
+        at += 5
+        if size & 0x8000:  # extended: the next (size & 0x7FFF) bytes give the length
+            width = size & 0x7FFF
+            if width > 4 or at + width > end:
+                raise Unsafe("IIM extended size")
+            size = int.from_bytes(buf[at : at + width], "big")
+            at += width
+        if at + size > end:
+            raise Unsafe("IIM size")
+        if record == 2 and dataset in _IIM_PLACES:
+            if apply:
+                buf[at : at + size] = b" " * size
+            named = named or bool(bytes(buf[at : at + size]).strip())
+        at += size
+    return named
+
+
+def _resources(buf: bytearray, start: int, end: int, apply: bool) -> bool:
+    """Photoshop image resources (``8BIM``): the IIM block's location datasets."""
+
+    named = False
+    at = start
+    while at < end:
+        if bytes(buf[at : at + 4]) != b"8BIM" or at + 7 > end:
+            raise Unsafe("8BIM resource")
+        (resource,) = struct.unpack_from(">H", buf, at + 4)
+        name = 1 + buf[at + 6]
+        at += 6 + name + (name & 1)
+        if at + 4 > end:
+            raise Unsafe("8BIM size")
+        (size,) = struct.unpack_from(">I", buf, at)
+        at += 4
+        if at + size > end:
+            raise Unsafe("8BIM data")
+        if resource == _IIM_RESOURCE:
+            named = _iim(buf, at, at + size, apply) or named
+        at += size + (size & 1)
+    return named
+
+
+# -- ISO base media boxes (AVIF, a motion photo's MP4) --------------------------------------------
+
+_XMP_UUID = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
+# Where QuickTime and 3GPP keep a place: ©xyz and loci (udta); Apple's keyed one names it.
+_ISO_PLACES = (b"\xa9xyz", b"loci")
+_ISO_LEFT = (*_ISO_PLACES, b"ISO6709", b"location")
+_ISO_CONTAINERS = frozenset({b"moov", b"trak", b"mdia", b"minf", b"udta", b"edts"})
+
+
+def _iso_places(buf: bytearray, start: int, end: int, apply: bool) -> None:
+    """Turn every ``©xyz`` / ``loci`` box under ``buf[start:end]`` into a zeroed ``free``
+    box (same length: readers skip it) and scrub XMP ``uuid`` boxes."""
+
+    for kind, body, box_end in _boxes(buf, start, end):
+        if kind in _ISO_PLACES:
+            if apply:
+                # The type sits before the body, or before a 64-bit size.
+                at = body - 4 if bytes(buf[body - 4 : body]) == kind else body - 12
+                buf[at : at + 4] = b"free"
+                buf[body:box_end] = bytes(box_end - body)
+        elif kind == b"uuid" and bytes(buf[body : body + 16]) == _XMP_UUID:
+            _xmp(buf, body + 16, box_end, apply)
+        elif kind in _ISO_CONTAINERS:
+            _iso_places(buf, body, box_end, apply)
+        elif kind == b"meta":
+            # ISO meta is a full box (4 bytes of version and flags); QuickTime's is not.
+            inner = body + 4 if bytes(buf[body + 8 : body + 12]) == b"hdlr" else body
+            _iso_places(buf, inner, box_end, apply)
+
+
+def _iso_names_place(buf: bytearray, start: int, end: int) -> bool:
+    """Whether a place is left outside the media data (``mdat``)."""
+
+    for kind, body, box_end in _boxes(buf, start, end):
+        if kind == b"mdat":
+            continue
+        piece = bytes(buf[body:box_end])
+        if any(marker in piece for marker in _ISO_LEFT) or _xmp_names_place(piece):
+            return True
+    return False
+
+
+def _motion_photo(buf: bytearray, start: int, apply: bool) -> bool:
+    """A JPEG's MP4 after its last picture (Google Motion Photo, Top Shot)."""
+
+    _iso_places(buf, start, len(buf), apply)
+    return _iso_names_place(buf, start, len(buf))
+
+
 # -- JPEG -----------------------------------------------------------------------------------------
 
 # An EXIF or XMP segment anywhere (a thumbnail's, inside another segment).
@@ -286,9 +394,12 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
             if marker == "end":
                 at = start
                 break
+            body = data[start:end]
+            if marker == 0xED and body.startswith(_PHOTOSHOP_ID):
+                named = _resources(buf, start + len(_PHOTOSHOP_ID), end, apply) or named
+                continue
             if marker != 0xE1:
                 continue
-            body = data[start:end]
             seen.add(start - 4)
             if body.startswith(_EXIF_ID):
                 named = _exif(buf, start + len(_EXIF_ID), end, apply) or named
@@ -304,7 +415,10 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
         named = True  # a property split across two chunks
     if any(found.start() not in seen for found in _APP1.finditer(data)):
         raise Unsafe("EXIF or XMP inside another segment")
-    _check_tail(data[at:])
+    if data[at + 4 : at + 8] == b"ftyp":
+        named = _motion_photo(buf, at, apply) or named
+    else:
+        _check_tail(data[at:])
     return named
 
 
@@ -417,9 +531,15 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
                 named = _xmp(buf, 0, len(buf), apply) or named
                 body = write(bytes(buf)) if apply else body  # type: ignore[operator]
             elif keyword.lower() in (b"raw profile type exif", b"raw profile type app1",
-                                     b"raw profile type xmp"):  # fmt: skip
+                                     b"raw profile type xmp", b"raw profile type iptc",
+                                     b"raw profile type 8bim"):  # fmt: skip
                 profile = _raw_profile(value)
-                if keyword.lower().endswith(b"xmp"):
+                if keyword.lower().endswith((b"iptc", b"8bim")):
+                    if profile.startswith(b"8BIM"):
+                        named = _resources(profile, 0, len(profile), apply) or named
+                    else:
+                        named = _iim(profile, 0, len(profile), apply) or named
+                elif keyword.lower().endswith(b"xmp"):
                     named = _xmp(profile, 0, len(profile), apply) or named
                 elif profile.startswith(_EXIF_ID) or profile[:2] in (b"II", b"MM"):
                     named = _exif(profile, 0, len(profile), apply) or named
@@ -491,6 +611,8 @@ def _avif_items(buf: bytearray) -> list[tuple[str, int, int]]:
         or sum(kind == b"meta" for kind, _s, _e in top) > 1
     ):
         raise Unsafe("a second file after the first")
+    if any(kind not in _AVIF_TOP for kind, _s, _e in top):
+        raise Unsafe("an unknown top-level box")
     meta = next(((s, e) for kind, s, e in top if kind == b"meta"), None)
     if meta is None:
         return []
@@ -575,8 +697,20 @@ def _iloc(buf: bytearray, start: int, end: int) -> dict[int, list[tuple[int, int
     return found
 
 
+# Top-level boxes an AVIF may have; ``uuid`` (XMP) and ``moov`` (a sequence) are read too.
+_AVIF_TOP = frozenset({b"ftyp", b"meta", b"mdat", b"free", b"skip", b"uuid", b"moov"})
+
+
 def _avif(buf: bytearray, apply: bool) -> bool:
     named = False
+    for kind, body, end in _boxes(buf, 0, len(buf)):
+        if kind == b"uuid":
+            if bytes(buf[body : body + 16]) != _XMP_UUID:
+                raise Unsafe("an unknown uuid box")
+            named = _xmp(buf, body + 16, end, apply) or named
+        elif kind == b"moov":
+            _iso_places(buf, body, end, apply)
+            named = _iso_names_place(buf, body, end) or named
     for what, start, end in _avif_items(buf):
         if what == "exif":
             # The item starts with the offset of the TIFF header after these 4 bytes.

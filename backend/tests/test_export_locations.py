@@ -187,6 +187,93 @@ def test_a_second_located_file_after_the_picture_is_never_reported_removed(fmt):
         assert locations.strip(located(fmt, xmp=False) + tail, TYPES[fmt]) is None
 
 
+def _segment(marker: int, payload: bytes) -> bytes:
+    return bytes((0xFF, marker)) + struct.pack(">H", len(payload) + 2) + payload
+
+
+def _box(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body) + 8) + kind + body
+
+
+IIM = (
+    b"\x1c\x02\x5a" + struct.pack(">H", len("Полтава".encode())) + "Полтава".encode()
+    + b"\x1c\x02\x78" + struct.pack(">H", len("Весілля".encode())) + "Весілля".encode()
+)  # fmt: skip
+RESOURCES = b"8BIM\x04\x04\x00\x00" + struct.pack(">I", len(IIM)) + IIM
+
+
+def test_the_legacy_iptc_city_goes_too():
+    """Rei r5 on #83: Lightroom and Photoshop write the IPTC place twice, in XMP and
+    in IPTC-IIM (JPEG APP13, ImageMagick's PNG raw profile)."""
+
+    plain = io.BytesIO()
+    Image.new("RGB", (32, 24), "teal").save(plain, "JPEG")
+    data = plain.getvalue()
+    jpeg = data[:2] + _segment(0xED, b"Photoshop 3.0\x00" + RESOURCES) + data[2:]
+    assert locations.names_place(jpeg, "image/jpeg")
+    stripped = locations.strip(jpeg, "image/jpeg")
+    assert stripped is not None and len(stripped) == len(jpeg)
+    assert "Полтава".encode() not in stripped and "Весілля".encode() in stripped
+
+    info = PngImagePlugin.PngInfo()
+    hexed = RESOURCES.hex()
+    info.add_text("Raw profile type iptc", f"\niptc\n{len(RESOURCES):8d}\n{hexed}\n")
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG", pnginfo=info)
+    assert locations.names_place(out.getvalue(), "image/png")
+    stripped = locations.strip(out.getvalue(), "image/png")
+    assert stripped is not None
+    with Image.open(io.BytesIO(stripped)) as image:
+        profile = bytes.fromhex("".join(image.info["Raw profile type iptc"].split()[2:]))
+    assert "Полтава".encode() not in profile and "Весілля".encode() in profile
+
+
+def test_a_motion_photo_keeps_its_video_without_a_place():
+    """Rei r5 on #83: a phone's motion photo is a JPEG with an MP4 after it; the
+    MP4's place (©xyz) goes, the video stays."""
+
+    xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
+    mp4 = (
+        _box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom")
+        + _box(b"moov", _box(b"udta", xyz))
+        + _box(b"mdat", b"\x00" * 64)
+    )
+    for tail, place in ((mp4, True), (mp4.replace(b"\xa9xyz", b"name"), False)):
+        data = located("JPEG", xmp=False) + tail
+        assert locations.names_place(data, "image/jpeg")
+        stripped = locations.strip(data, "image/jpeg")
+        assert stripped is not None and len(stripped) == len(data)
+        assert b"+50.45" not in stripped if place else stripped.endswith(tail)
+        with Image.open(io.BytesIO(stripped)) as image:
+            assert dict(image.getexif().get_ifd(GPS)) == {}
+
+
+def test_an_avif_xmp_box_loses_its_place():
+    """Rei r5 on #83: XMP may sit in a top-level ``uuid`` box; any other unknown
+    top-level box makes the file Unsafe."""
+
+    xmp_uuid = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
+    data = located("AVIF", xmp=False) + _box(b"uuid", xmp_uuid + XMP)
+    stripped = locations.strip(data, "image/avif")
+    assert stripped is not None and b"GPSLatitude" not in stripped
+    assert "Весілля 1987".encode() in stripped
+    assert locations.strip(located("AVIF", xmp=False) + _box(b"wxyz", XMP), "image/avif") is None
+
+
+def test_metadata_hidden_where_no_reader_looks_is_never_reported_removed():
+    """Rei r5 nit on #83: a bare TIFF after the picture, and an EXIF segment nested
+    inside another segment, make the file Unsafe."""
+
+    exif = _exif().tobytes()
+    assert exif.startswith(b"Exif\x00\x00")
+    assert locations.strip(located("JPEG", xmp=False) + exif[6:], "image/jpeg") is None
+    plain = io.BytesIO()
+    Image.new("RGB", (32, 24), "teal").save(plain, "JPEG")
+    data = plain.getvalue()
+    nested = data[:2] + _segment(0xE2, b"ICC_PROFILE\x00" + _segment(0xE1, exif)) + data[2:]
+    assert locations.strip(nested, "image/jpeg") is None
+
+
 def test_a_file_that_cannot_be_changed_safely_is_left_alone():
     assert locations.strip(unreadable_location(), "image/jpeg") is None
     assert locations.strip(b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00", "image/jpeg") is None
