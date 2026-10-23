@@ -114,7 +114,8 @@ const WARNING_LABELS: Record<string, string> = {
   broken_pointer: 'links to records that are not in the file',
   unknown_tag: 'standard tags kept as they are',
   value_cut: 'texts cut to the archive’s length',
-  line_joined: 'names, titles and places written on several lines (joined with a space)',
+  line_joined:
+    'names, titles and places written on several lines or with control characters (made one line)',
   duplicate_xref: 'records with the same id (the first is used)',
   one_sided_link: 'family links written on one side only (completed)',
   families_merged: 'families with the same two partners (merged)',

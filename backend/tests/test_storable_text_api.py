@@ -248,14 +248,40 @@ async def test_import_makes_names_titles_and_places_one_line_and_counts_them(
         "2 DATE 1901",
         "2 PLAC Полтава,",
         "3 CONT Полтавська губернія",
+        "1 EVEN",
+        "2 TYPE Служба",
+        "3 CONT у війську",
         "1 NOTE Перший рядок",
         "2 CONT другий рядок",
         "1 SOUR @S1@",
         "2 PAGE арк. 12",
         "3 CONT зв.",
+        "1 OBJE @M1@",
         "0 @S1@ SOUR",
         "1 TITL Метрична книга",
         "2 CONT Покровської церкви",
+        "1 AUTH Полтавська",
+        "2 CONT духовна консисторія",
+        "1 WWW https://archive.example/book",
+        "2 CONT 12",
+        "1 REPO @R1@",
+        "2 CALN ф. 1,",
+        "3 CONT оп. 2",
+        "0 @S2@ SOUR",
+        "1 ABBR Сповідні",
+        "2 CONT відомості",
+        "0 @R1@ REPO",
+        "1 NAME Державний архів",
+        "2 CONT Полтавської області",
+        "1 _ABBR ДА",
+        "2 CONT ПО",
+        "1 _URL https://archive.example/",
+        "2 CONT dapo",
+        "0 @M1@ OBJE",
+        "1 FILE photos/ivan.jpg",
+        "2 FORM jpg",
+        "2 TITL Іван",
+        "3 CONT у Полтаві",
     ).encode()
     done = await imported(owner, api_database, stores, data)
     people = (await owner.ok("GET", "/api/people"))["items"]
@@ -266,8 +292,29 @@ async def test_import_makes_names_titles_and_places_one_line_and_counts_them(
     assert page["biography"] == "Перший рядок\nдругий рядок"
     birth = next(event for event in page["events"] if event["type"] == "birth")
     assert birth["place_text"] == "Полтава, Полтавська губернія"
-    (source,) = (await owner.ok("GET", "/api/sources"))["items"]
-    assert source["title"] == "Метрична книга Покровської церкви"
+    custom = next(event for event in page["events"] if event["type"] == "custom")
+    assert custom["custom_type"] == "Служба у війську"
+    sources = (await owner.ok("GET", "/api/sources"))["items"]
+    assert sorted(source["title"] for source in sources) == [
+        "Метрична книга Покровської церкви",
+        "Сповідні відомості",
+    ]
+    book = next(source for source in sources if source["title"].startswith("Метрична"))
+    book = await owner.ok("GET", f"/api/sources/{book['id']}")
+    assert (book["author"], book["url"], book["call_number"]) == (
+        "Полтавська духовна консисторія",
+        "https://archive.example/book 12",
+        "ф. 1, оп. 2",
+    )
+    (archive,) = (await owner.ok("GET", "/api/repositories"))["items"]
+    assert (archive["name"], archive["short_name"], archive["url"]) == (
+        "Державний архів Полтавської області",
+        "ДА ПО",
+        "https://archive.example/ dapo",
+    )
+    (missing,) = (await owner.ok("GET", "/api/missing-media"))["items"]
+    assert missing["title"] == "Іван у Полтаві"
     warnings = {item["code"]: item["count"] for item in done["preview"]["warnings"]}
-    # The NAME line itself was always read as one line; its parts are counted.
-    assert warnings.get("line_joined") == 4, done["preview"]["warnings"]
+    # The NAME line itself was always read as one line; its parts are counted:
+    # NICK, PLAC, TYPE, PAGE, TITL, AUTH, WWW, CALN, ABBR, NAME, _ABBR, _URL, TITL.
+    assert warnings.get("line_joined") == 13, done["preview"]["warnings"]
