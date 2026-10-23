@@ -260,6 +260,65 @@ def test_an_avif_xmp_box_loses_its_place():
     assert locations.strip(located("AVIF", xmp=False) + _box(b"wxyz", XMP), "image/avif") is None
 
 
+def _mp4(*udta: bytes, after: bytes = b"") -> bytes:
+    return (
+        _box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom")
+        + _box(b"moov", _box(b"udta", b"".join(udta)))
+        + _box(b"mdat", b"\x00" * 64)
+        + after
+    )
+
+
+def test_every_iso_place_goes_or_the_file_is_named():
+    """Rei r6 on #83: one rule for an AVIF's and a motion photo's top-level boxes."""
+
+    xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
+    loci = _box(b"loci", b"\x00" * 6 + b"Poltava\x00" + b"\x00" * 12)
+    in_ilst = _box(b"meta", b"\x00" * 4 + _box(b"hdlr", b"\x00" * 24) + _box(b"ilst", xyz))
+    exif_in_free = _box(b"free", _exif().tobytes())
+    jpeg = located("JPEG", xmp=False)
+    # Taken out where it is known; left where it is not, and then the file is named.
+    for tail, stripped in (
+        (_mp4(loci), True),
+        (_mp4(in_ilst), False),
+        (_mp4(xyz, after=exif_in_free), False),
+        (_mp4(xyz, after=_box(b"wxyz", b"")), False),
+    ):
+        out = locations.strip(jpeg + tail, "image/jpeg")
+        assert (out is not None) is stripped, tail
+        if out is not None:
+            assert b"Poltava" not in out
+    avif = located("AVIF", xmp=False)
+    out = locations.strip(avif + _box(b"moov", _box(b"udta", xyz)), "image/avif")
+    assert out is not None and b"+50.45" not in out
+    assert locations.strip(avif + _box(b"uuid", bytes(16) + XMP), "image/avif") is None
+    assert locations.strip(avif + exif_in_free, "image/avif") is None
+
+
+def test_iim_padding_and_a_bare_png_iim_profile():
+    """Rei r6 on #83: NULs after the last IIM record are padding (ExifTool and
+    Pillow read past them); an ImageMagick iptc profile may be bare IIM."""
+
+    plain = io.BytesIO()
+    Image.new("RGB", (32, 24), "teal").save(plain, "JPEG")
+    data = plain.getvalue()
+    padded = IIM + b"\x00" * 4
+    block = b"8BIM\x04\x04\x00\x00" + struct.pack(">I", len(padded)) + padded
+    jpeg = data[:2] + _segment(0xED, b"Photoshop 3.0\x00" + block) + data[2:]
+    stripped = locations.strip(jpeg, "image/jpeg")
+    assert stripped is not None and "Полтава".encode() not in stripped
+
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Raw profile type iptc", f"\niptc\n{len(IIM):8d}\n{IIM.hex()}\n")
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG", pnginfo=info)
+    stripped = locations.strip(out.getvalue(), "image/png")
+    assert stripped is not None
+    with Image.open(io.BytesIO(stripped)) as image:
+        profile = bytes.fromhex("".join(image.info["Raw profile type iptc"].split()[2:]))
+    assert "Полтава".encode() not in profile and "Весілля".encode() in profile
+
+
 def test_metadata_hidden_where_no_reader_looks_is_never_reported_removed():
     """Rei r5 nit on #83: a bare TIFF after the picture, and an EXIF segment nested
     inside another segment, make the file Unsafe."""

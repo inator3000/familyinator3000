@@ -34,9 +34,20 @@ _TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 
 _MAX_IFDS = 8
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 _HIDDEN = (
-    _EXIF_ID, b"II*\x00", b"MM\x00*", _PNG_SIGNATURE, b"eXIf", b"iTXt", b"zTXt", b"tEXt",
-    b"\xff\xd8\xff", b"RIFF", b"ftyp",
-)  # fmt: skip
+    _EXIF_ID,
+    b"II*\x00",
+    b"MM\x00*",
+    _PNG_SIGNATURE,
+    b"eXIf",
+    b"iTXt",
+    b"zTXt",
+    b"tEXt",
+    b"\xff\xd8\xff",
+    b"RIFF",
+    b"ftyp",
+)
+# The same inside an ISO box, where ``ftyp`` is the file's own.
+_BINARY_HIDDEN = tuple(marker for marker in _HIDDEN if marker != b"ftyp")  # fmt: skip
 
 # XMP properties that say where: any ``GPS…`` property (``exif:GPSLatitude``,
 # a drone's ``GpsLatitude``) and the IPTC location fields. A name only starts
@@ -239,6 +250,8 @@ def _iim(buf: bytearray, start: int, end: int, apply: bool) -> bool:
     named = False
     at = start
     while at < end:
+        if not any(buf[at:end]):
+            break  # NUL padding to the block's end, as some writers leave it
         if buf[at] != 0x1C or at + 5 > end:
             raise Unsafe("IIM record")
         record, dataset = buf[at + 1], buf[at + 2]
@@ -313,23 +326,39 @@ def _iso_places(buf: bytearray, start: int, end: int, apply: bool) -> None:
             _iso_places(buf, inner, box_end, apply)
 
 
-def _iso_names_place(buf: bytearray, start: int, end: int) -> bool:
-    """Whether a place is left outside the media data (``mdat``)."""
+def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozenset) -> bool:
+    """The top-level boxes of an AVIF or a motion photo's MP4: any box not in ``allowed``
+    is ``Unsafe``; ``moov`` loses its places, an XMP ``uuid`` is scrubbed, ``free`` and
+    ``skip`` hold nothing that may be metadata. Whether a place is left (the AVIF's
+    ``meta`` items are read on their own)."""
 
+    named = False
     for kind, body, box_end in _boxes(buf, start, end):
-        if kind == b"mdat":
-            continue
-        piece = bytes(buf[body:box_end])
-        if any(marker in piece for marker in _ISO_LEFT) or _xmp_names_place(piece):
-            return True
-    return False
+        if kind not in allowed:
+            raise Unsafe("an unknown top-level box")
+        if kind == b"uuid":
+            if bytes(buf[body : body + 16]) != _XMP_UUID:
+                raise Unsafe("an unknown uuid box")
+            named = _xmp(buf, body + 16, box_end, apply) or named
+        elif kind == b"moov":
+            _iso_places(buf, body, box_end, apply)
+            piece = bytes(buf[body:box_end])
+            if any(marker in piece for marker in _BINARY_HIDDEN):
+                raise Unsafe("metadata in the movie box")
+            if any(marker in piece for marker in _ISO_LEFT) or _xmp_names_place(piece):
+                named = True
+        elif kind in (b"free", b"skip"):
+            _check_tail(bytes(buf[body:box_end]), _BINARY_HIDDEN)
+    return named
+
+
+_MOTION_TOP = frozenset({b"ftyp", b"moov", b"mdat", b"uuid", b"free", b"skip"})
 
 
 def _motion_photo(buf: bytearray, start: int, apply: bool) -> bool:
     """A JPEG's MP4 after its last picture (Google Motion Photo, Top Shot)."""
 
-    _iso_places(buf, start, len(buf), apply)
-    return _iso_names_place(buf, start, len(buf))
+    return _iso_top(buf, start, len(buf), apply, _MOTION_TOP)
 
 
 # -- JPEG -----------------------------------------------------------------------------------------
@@ -422,14 +451,14 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
     return named
 
 
-def _check_tail(tail: bytes) -> None:
+def _check_tail(tail: bytes, markers: tuple[bytes, ...] = ()) -> None:
     """Bytes after the picture are kept as they are unless they may hold metadata:
     EXIF (with or without its name), another PNG, a PNG text chunk (compressed XMP),
     another WebP or ISO-BMFF file, or an XMP location."""
 
     if not tail:
         return
-    if any(marker in tail for marker in _HIDDEN) or _xmp_names_place(tail):
+    if any(marker in tail for marker in markers or _HIDDEN) or _xmp_names_place(tail):
         raise Unsafe("metadata after the picture")
 
 
@@ -611,8 +640,6 @@ def _avif_items(buf: bytearray) -> list[tuple[str, int, int]]:
         or sum(kind == b"meta" for kind, _s, _e in top) > 1
     ):
         raise Unsafe("a second file after the first")
-    if any(kind not in _AVIF_TOP for kind, _s, _e in top):
-        raise Unsafe("an unknown top-level box")
     meta = next(((s, e) for kind, s, e in top if kind == b"meta"), None)
     if meta is None:
         return []
@@ -702,15 +729,7 @@ _AVIF_TOP = frozenset({b"ftyp", b"meta", b"mdat", b"free", b"skip", b"uuid", b"m
 
 
 def _avif(buf: bytearray, apply: bool) -> bool:
-    named = False
-    for kind, body, end in _boxes(buf, 0, len(buf)):
-        if kind == b"uuid":
-            if bytes(buf[body : body + 16]) != _XMP_UUID:
-                raise Unsafe("an unknown uuid box")
-            named = _xmp(buf, body + 16, end, apply) or named
-        elif kind == b"moov":
-            _iso_places(buf, body, end, apply)
-            named = _iso_names_place(buf, body, end) or named
+    named = _iso_top(buf, 0, len(buf), apply, _AVIF_TOP)
     for what, start, end in _avif_items(buf):
         if what == "exif":
             # The item starts with the offset of the TIFF header after these 4 bytes.
