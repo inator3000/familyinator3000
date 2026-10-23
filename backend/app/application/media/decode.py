@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import hashlib
 import math
-import re
 import threading
 import unicodedata
 import warnings
@@ -28,6 +27,7 @@ from io import BytesIO
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
 from app.application.errors import unsupported_file
+from app.domain.text import one_line
 
 # Pillow format name -> the media type the file is served with. HEIC is not
 # here: Pillow 12 has no HEIF decoder (phones convert to JPEG on upload).
@@ -336,17 +336,13 @@ def portrait(data: bytes, crop: Box) -> bytes:
             image.close()
 
 
-# Controls (C0, DEL, C1), line and paragraph separators and path separators:
-# the name becomes a one-line title.
-_UNSAFE_NAME = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029/\\]")
-
-
 def clean_name(raw: str | None, fallback: str) -> str:
     """The uploaded file's name as display metadata: its last path segment,
     no control characters or separators, at most 200 characters."""
 
     name = (raw or "").replace("\\", "/").rsplit("/", 1)[-1]
-    name = unicodedata.normalize("NFC", _UNSAFE_NAME.sub("", name)).strip()
+    # One line, as a title is: a line break or tab is a space, a control goes.
+    name = unicodedata.normalize("NFC", one_line(name)).strip()
     return name[:200] or fallback
 
 

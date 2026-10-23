@@ -215,6 +215,7 @@ async def test_a_title_taken_from_the_file_name_is_one_line(api_database, stores
     )
     assert status == 201, raw
     (item,) = json.loads(raw)["items"]
+    assert item["title"] == "Ганна Бойко 1962"
     # The title can be saved back unchanged.
     status, answer, _ = await anna.call(
         "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
