@@ -1029,10 +1029,6 @@ class GedcomImport(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditM
     )
 
 
-# ``GedcomRecord.part_id`` of a row a person merge wrote: the import made this name,
-# event or citation, now on someone else (``app.application.people.merge``).
-MERGED_PART = UUID(int=1)
-
 GEDCOM_RECORD_KINDS = (
     "person",
     "name",

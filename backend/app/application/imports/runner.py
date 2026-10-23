@@ -13,7 +13,8 @@ Records someone made after the import keep working: a family of their own
 loses the imported partner, a source or place they use stays. A person or a
 family of the import that someone else's record was merged into stays too,
 without the names, events and citations the import gave it (a merge writes
-them down as the import's, ``MERGED_PART``, wherever they moved).
+them down as the import's, ``part_id = import_id``, wherever they moved) unless
+another live import brought the same.
 """
 
 from __future__ import annotations
@@ -37,7 +38,6 @@ from app.domain.gedcom.lines import GedcomError
 from app.ports.files import FileLimits, FileStore
 from app.ports.imports import ImportArchives, ImportLimits
 from db.models import (
-    MERGED_PART,
     Citation,
     Event,
     EventParticipant,
@@ -356,16 +356,84 @@ async def _survivors(db: AsyncSession, job_id: UUID, kind: str, ids: list[UUID])
 
 
 async def _merged_marks(db: AsyncSession, job_id: UUID, kind: str) -> list[UUID]:
-    """Names, events or citations of the import a merge moved (``MERGED_PART``)."""
+    """Names, events or citations of the import a merge moved (``part_id = import_id``)
+    that no other import claims too: the undo removes them wherever they are."""
 
-    rows = await db.execute(
-        select(GedcomRecord.record_id).where(
-            GedcomRecord.import_id == job_id,
-            GedcomRecord.kind == kind,
-            GedcomRecord.part_id == MERGED_PART,
-        )
+    marked = list(
+        (
+            await db.execute(
+                select(GedcomRecord.record_id).where(
+                    GedcomRecord.import_id == job_id,
+                    GedcomRecord.kind == kind,
+                    GedcomRecord.part_id == GedcomRecord.import_id,
+                )
+            )
+        ).scalars()
     )
-    return list(rows.scalars())
+    claimed: set[UUID] = set()
+    for batch in _batches(marked):
+        claimed.update(
+            (
+                await db.execute(
+                    select(GedcomRecord.record_id).where(
+                        GedcomRecord.kind == kind,
+                        GedcomRecord.record_id.in_(batch),
+                        GedcomRecord.import_id != job_id,
+                    )
+                )
+            ).scalars()
+        )
+    return [record_id for record_id in marked if record_id not in claimed]
+
+
+async def _pass_on(
+    db: AsyncSession, workspace_id: UUID, job_id: UUID, kind: str, kept: set[UUID]
+) -> None:
+    """A survivor the undo keeps belongs from now on to the other imports whose people
+    (or families) were merged into it: undoing those removes it."""
+
+    for batch in _batches(sorted(kept, key=str)):
+        merged = (
+            await db.execute(
+                select(MergedRecord.from_id, MergedRecord.to_id).where(
+                    MergedRecord.kind == kind, MergedRecord.to_id.in_(batch)
+                )
+            )
+        ).all()
+        for from_id, to_id in merged:
+            owners = set(
+                (
+                    await db.execute(
+                        select(GedcomRecord.import_id).where(
+                            GedcomRecord.kind == kind,
+                            GedcomRecord.record_id == from_id,
+                            GedcomRecord.import_id != job_id,
+                        )
+                    )
+                ).scalars()
+            )
+            for owner in owners:
+                exists = (
+                    await db.execute(
+                        select(GedcomRecord.id).where(
+                            GedcomRecord.kind == kind,
+                            GedcomRecord.record_id == to_id,
+                            GedcomRecord.part_id == owner,
+                        )
+                    )
+                ).first()
+                if exists is None:
+                    db.add(
+                        GedcomRecord(
+                            workspace_id=workspace_id,
+                            import_id=owner,
+                            kind=kind,
+                            record_id=to_id,
+                            part_id=owner,
+                            data={"merged": True},
+                        )
+                    )
+    await db.flush()
 
 
 async def _kept_and_gone(db: AsyncSession, job_id: UUID, kind: str) -> tuple[set, list[UUID]]:
@@ -405,9 +473,18 @@ async def undo_counts(db: AsyncSession, job_id: UUID) -> dict[str, int]:
         ("place", Place),
         ("media", Media),
     ):
-        ids = {"person": gone_people, "family": gone_families}.get(kind) or await _ids(
-            db, job_id, kind, created=kind == "place"
-        )
+        if kind == "person":
+            ids = gone_people
+        elif kind == "family":
+            ids = gone_families
+        else:
+            ids = await _ids(db, job_id, kind, created=kind == "place")
+        if kind == "event":
+            # A merged event another import brought too stays.
+            claimed = set(await _ids_marked(db, job_id, "event")) - set(
+                await _merged_marks(db, job_id, "event")
+            )
+            ids = [record_id for record_id in ids if record_id not in claimed]
         total = 0
         for batch in _batches(ids):
             total += len(
@@ -433,6 +510,17 @@ async def undo_counts(db: AsyncSession, job_id: UUID) -> dict[str, int]:
         )
     )
     return counts
+
+
+async def _ids_marked(db: AsyncSession, job_id: UUID, kind: str) -> list[UUID]:
+    rows = await db.execute(
+        select(GedcomRecord.record_id).where(
+            GedcomRecord.import_id == job_id,
+            GedcomRecord.kind == kind,
+            GedcomRecord.part_id == GedcomRecord.import_id,
+        )
+    )
+    return list(rows.scalars())
 
 
 async def _undo_merged(
@@ -500,7 +588,7 @@ async def _undo(
         await store.lock_archive(db, workspace_id)
         counts = await undo_counts(db, job_id)
         kept_people, people = await _kept_and_gone(db, job_id, "person")
-        _kept_families, families = await _kept_and_gone(db, job_id, "family")
+        kept_families, families = await _kept_and_gone(db, job_id, "family")
         events = await _ids(db, job_id, "event")
         sources = await _ids(db, job_id, "source")
         repositories = await _ids(db, job_id, "repository")
@@ -571,6 +659,8 @@ async def _undo(
         for batch in _batches(events):
             await store.delete_orphan_events(db, workspace_id, batch)
         await _undo_merged(db, workspace_id, job_id, kept_people)
+        await _pass_on(db, workspace_id, job_id, "person", kept_people)
+        await _pass_on(db, workspace_id, job_id, "family", kept_families)
         # Media: every file the import brought.
         for batch in _batches(media):
             portrait_ids += list(

@@ -9,7 +9,7 @@ them as a conflict), and two families of the same couple become one, the target'
 
 Undoing an import afterwards removes only that import's own records: before anything
 moves, each imported side's import-made names, events and person citations are
-written down as that import's (``gedcom_records`` rows with ``MERGED_PART``), and a
+written down as that import's (``gedcom_records`` rows with ``part_id = import_id``), and a
 survivor something else was merged into is kept (``imports.runner``)."""
 
 from __future__ import annotations
@@ -24,7 +24,6 @@ from app.application import errors
 from app.application.archive import store
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import (
-    MERGED_PART,
     Citation,
     Event,
     Family,
@@ -167,9 +166,107 @@ def check_merge(graph: FamilyGraph, source: UUID, target: UUID) -> None:
 # -- what an import made -------------------------------------------------------
 
 
-async def _import_of(db: AsyncSession, workspace_id: UUID, kind: str, record_id: UUID):
-    """The import that made this person or family, if one did."""
+def _made_by(job: GedcomImport, created_at) -> bool:
+    """Written by that import's run: its rows are stamped before it finished."""
 
+    return job.finished_at is None or created_at is None or created_at <= job.finished_at
+
+
+class Marks:
+    """Which imports made a name, event or citation the merge moves: ``gedcom_records``
+    rows with ``part_id = import_id`` (the importer's own rows never have it), one per
+    import that claims the row. Undoing an import removes a row only when no other live
+    import claims it."""
+
+    def __init__(self, db: AsyncSession, workspace_id: UUID) -> None:
+        self.db = db
+        self.workspace_id = workspace_id
+        self.claims: dict[tuple[str, UUID], set[UUID]] = {}
+        self.loaded: set[tuple[str, UUID]] = set()
+        self.new: set[tuple[str, UUID, UUID]] = set()
+        self.jobs: dict[UUID, GedcomImport] = {}
+
+    async def of(self, kind: str, record_id: UUID) -> set[UUID]:
+        """The imports that claim the row."""
+
+        key = (kind, record_id)
+        if key not in self.loaded:
+            self.loaded.add(key)
+            found = (
+                await self.db.execute(
+                    select(GedcomRecord.import_id).where(
+                        GedcomRecord.workspace_id == self.workspace_id,
+                        GedcomRecord.kind == kind,
+                        GedcomRecord.record_id == record_id,
+                        GedcomRecord.part_id == GedcomRecord.import_id,
+                    )
+                )
+            ).scalars()
+            self.claims.setdefault(key, set()).update(found)
+        return self.claims.get(key, set())
+
+    def add(self, kind: str, record_id: UUID, import_ids) -> None:
+        for import_id in import_ids:
+            self.claims.setdefault((kind, record_id), set()).add(import_id)
+            self.new.add((kind, record_id, import_id))
+
+    async def absorb(self, kind: str, drop: UUID, keep: UUID) -> None:
+        """``drop`` is kept as ``keep``: an import that claimed it claims ``keep`` too,
+        when ``keep`` is an import's as well (one of the member's own claims nothing)."""
+
+        dropped = await self.of(kind, drop)
+        kept = await self.of(kind, keep)
+        if kept:
+            self.add(kind, keep, dropped - kept)
+
+    async def job(self, import_id: UUID) -> GedcomImport:
+        if import_id not in self.jobs:
+            found = await self.db.get(GedcomImport, import_id)
+            assert found is not None
+            self.jobs[import_id] = found
+        return self.jobs[import_id]
+
+    async def write(self) -> None:
+        for kind, record_id, import_id in sorted(self.new, key=str):
+            exists = (
+                await self.db.execute(
+                    select(GedcomRecord.id).where(
+                        GedcomRecord.workspace_id == self.workspace_id,
+                        GedcomRecord.kind == kind,
+                        GedcomRecord.record_id == record_id,
+                        GedcomRecord.part_id == import_id,
+                    )
+                )
+            ).first()
+            if exists is None:
+                self.db.add(
+                    GedcomRecord(
+                        workspace_id=self.workspace_id,
+                        import_id=import_id,
+                        kind=kind,
+                        record_id=record_id,
+                        part_id=import_id,
+                        data={"merged": True},
+                    )
+                )
+        await self.db.flush()
+
+
+async def _first_import(db: AsyncSession, workspace_id: UUID, kind: str, record_id: UUID):
+    """The import that made this person or family, unless a merge already wrote down
+    what that import made of it (it is a survivor: its rows now mix records)."""
+
+    survivor = (
+        await db.execute(
+            select(MergedRecord.from_id).where(
+                MergedRecord.workspace_id == workspace_id,
+                MergedRecord.kind == kind,
+                MergedRecord.to_id == record_id,
+            )
+        )
+    ).first()
+    if survivor is not None:
+        return None
     return (
         await db.execute(
             select(GedcomImport)
@@ -182,71 +279,21 @@ async def _import_of(db: AsyncSession, workspace_id: UUID, kind: str, record_id:
                 GedcomRecord.workspace_id == workspace_id,
                 GedcomRecord.kind == kind,
                 GedcomRecord.record_id == record_id,
-                GedcomRecord.part_id != MERGED_PART,
+                GedcomRecord.part_id != GedcomRecord.import_id,
             )
             .limit(1)
         )
     ).scalar_one_or_none()
 
 
-def _made_by(job: GedcomImport, created_at) -> bool:
-    """Written by that import's run: its rows are stamped before it finished."""
-
-    return job.finished_at is None or created_at is None or created_at <= job.finished_at
-
-
-class Marks:
-    """Rows an import made, written down before the merge moves them (``MERGED_PART``)."""
-
-    def __init__(self, workspace_id: UUID) -> None:
-        self.workspace_id = workspace_id
-        self.rows: dict[tuple[str, UUID], UUID] = {}
-
-    def add(self, job: GedcomImport, kind: str, record_id: UUID) -> None:
-        self.rows.setdefault((kind, record_id), job.id)
-
-    def owned(self, kind: str, record_id: UUID) -> bool:
-        return (kind, record_id) in self.rows
-
-    def forget(self, kind: str, record_id: UUID) -> None:
-        """A row absorbed into another one goes; its citations carry the import's part."""
-
-        self.rows.pop((kind, record_id), None)
-
-    async def write(self, db: AsyncSession) -> None:
-        if not self.rows:
-            return
-        existing = set(
-            (
-                await db.execute(
-                    select(GedcomRecord.kind, GedcomRecord.record_id).where(
-                        GedcomRecord.workspace_id == self.workspace_id,
-                        GedcomRecord.part_id == MERGED_PART,
-                        GedcomRecord.record_id.in_({record_id for _, record_id in self.rows}),
-                    )
-                )
-            ).all()
-        )
-        for (kind, record_id), import_id in self.rows.items():
-            if (kind, record_id) in existing:
-                continue
-            db.add(
-                GedcomRecord(
-                    workspace_id=self.workspace_id,
-                    import_id=import_id,
-                    kind=kind,
-                    record_id=record_id,
-                    part_id=MERGED_PART,
-                    data={"merged": True},
-                )
-            )
-        await db.flush()
-
-
 async def _mark_person(db: AsyncSession, workspace_id: UUID, person_id: UUID, marks: Marks):
-    job = await _import_of(db, workspace_id, "person", person_id)
+    """An imported person's names, its import-made events and citations, written down as
+    that import's before anything moves (on its first merge only)."""
+
+    job = await _first_import(db, workspace_id, "person", person_id)
     if job is None:
         return
+    marks.jobs[job.id] = job
     for name_id in (
         await db.execute(
             select(PersonName.id).where(
@@ -254,12 +301,12 @@ async def _mark_person(db: AsyncSession, workspace_id: UUID, person_id: UUID, ma
             )
         )
     ).scalars():
-        marks.add(job, "name", name_id)
+        marks.add("name", name_id, {job.id})
     for item in await store.load_participations(
         db, workspace_id, person_ids={person_id}, principal_only=True
     ):
         if _made_by(job, item.event.created_at):
-            marks.add(job, "event", item.event.id)
+            marks.add("event", item.event.id, {job.id})
     for citation in (
         await db.execute(
             select(Citation).where(
@@ -268,18 +315,19 @@ async def _mark_person(db: AsyncSession, workspace_id: UUID, person_id: UUID, ma
         )
     ).scalars():
         if _made_by(job, citation.created_at):
-            marks.add(job, "citation", citation.id)
+            marks.add("citation", citation.id, {job.id})
 
 
 async def _mark_family(db: AsyncSession, workspace_id: UUID, family_id: UUID, marks: Marks):
-    job = await _import_of(db, workspace_id, "family", family_id)
+    job = await _first_import(db, workspace_id, "family", family_id)
     if job is None:
         return
+    marks.jobs[job.id] = job
     for item in await store.load_participations(
         db, workspace_id, family_ids={family_id}, principal_only=True
     ):
         if _made_by(job, item.event.created_at):
-            marks.add(job, "event", item.event.id)
+            marks.add("event", item.event.id, {job.id})
     for citation in (
         await db.execute(
             select(Citation).where(
@@ -290,7 +338,7 @@ async def _mark_family(db: AsyncSession, workspace_id: UUID, family_id: UUID, ma
         )
     ).scalars():
         if _made_by(job, citation.created_at):
-            marks.add(job, "citation", citation.id)
+            marks.add("citation", citation.id, {job.id})
 
 
 # -- moving rows ---------------------------------------------------------------
@@ -315,7 +363,7 @@ class Merger:
         self.source = source
         self.target = target
         self.counts = MergeCounts()
-        self.marks = Marks(workspace_id)
+        self.marks = Marks(db, workspace_id)
         self.touched_families: set[UUID] = set()
         self.relatives: set[UUID] = set()
 
@@ -338,26 +386,37 @@ class Merger:
         )
 
     async def move_citations(self, kind: str, old: dict, new: dict) -> int:
-        """Re-target the citations of one fact to another; one the target already has
-        (the same source, page, quality, excerpt and note) is kept once. Citations of an
-        import-made fact stay that import's."""
+        """Re-target the citations of one fact to another. One the target already has
+        (the same source, page, quality, excerpt and note) is kept once: the member's copy
+        over an import's, else the target's, claimed by every import that made either.
+        A citation an import made on an import-made fact stays that import's."""
 
         moving = await self._citations(**old)
         if not moving:
             return 0
         kept = await self._citations(**new)
+        fact = next(iter(old.values()))
+        fact_claims = await self.marks.of(kind, fact) if kind else set()
         moved = 0
-        owned = self.marks.owned(kind, next(iter(old.values()))) if kind else False
         for citation in moving:
+            claims = set(await self.marks.of("citation", citation.id))
+            for import_id in fact_claims:
+                if _made_by(await self.marks.job(import_id), citation.created_at):
+                    claims.add(import_id)
+            self.marks.add(
+                "citation", citation.id, claims - await self.marks.of("citation", citation.id)
+            )
             twin = next((row for row in kept if _same(row, citation, _CITATION_FIELDS)), None)
-            if twin is not None:
+            if twin is not None and (claims or not await self.marks.of("citation", twin.id)):
+                await self.marks.absorb("citation", citation.id, twin.id)
                 await self.db.delete(citation)
                 continue
+            if twin is not None:
+                # The target's copy is an import's, this one the member's: this one stays.
+                kept.remove(twin)
+                await self.db.delete(twin)
             for column, value in new.items():
                 setattr(citation, column, value)
-            if owned:
-                job_id = self.marks.rows[(kind, next(iter(old.values())))]
-                self.marks.rows.setdefault(("citation", citation.id), job_id)
             kept.append(citation)
             moved += 1
         await self.db.flush()
@@ -380,7 +439,7 @@ class Merger:
                 continue
             self.counts.names_same += 1
             keep, drop = twin, name
-            if self.marks.owned("name", twin.id) and not self.marks.owned("name", name.id):
+            if await self.marks.of("name", twin.id) and not await self.marks.of("name", name.id):
                 # The target's copy came from an import, the source's did not: the
                 # source's stays, in the target's place.
                 keep, drop = name, twin
@@ -391,7 +450,7 @@ class Merger:
             await self.move_citations(
                 "name", {"person_name_id": drop.id}, {"person_name_id": keep.id}
             )
-            self.marks.forget("name", drop.id)
+            await self.marks.absorb("name", drop.id, keep.id)
             await self.db.delete(drop)
         await self.db.flush()
 
@@ -417,7 +476,7 @@ class Merger:
             row.event_id, row.position = keep.id, position
             position += 1
         await self.db.flush()
-        self.marks.forget("event", drop.id)
+        await self.marks.absorb("event", drop.id, keep.id)
         await self.db.execute(
             delete(Event).where(Event.workspace_id == self.workspace_id, Event.id == drop.id),
             execution_options=self._opts(),
@@ -458,7 +517,7 @@ class Merger:
             if count:
                 self.counts.events_same += 1
             keep, drop = twin, event
-            if self.marks.owned("event", twin.id) and not self.marks.owned("event", event.id):
+            if await self.marks.of("event", twin.id) and not await self.marks.of("event", event.id):
                 keep, drop = event, twin
                 await self.db.delete(in_event.pop(twin.id))
                 await self.db.flush()
@@ -748,7 +807,7 @@ class Merger:
             )
         ).rowcount or 0
         await self.person_fields()
-        await self.marks.write(db)
+        await self.marks.write()
         await self.redirect("person", source, target)
         await db.execute(
             delete(Person).where(Person.workspace_id == workspace_id, Person.id == source),
@@ -778,4 +837,4 @@ async def merge_people(
     return await Merger(db, workspace_id, source, target).run()
 
 
-__all__ = ["MERGED_PART", "MergeCounts", "merge_people", "merged_graph"]
+__all__ = ["MergeCounts", "merge_people", "merged_graph"]

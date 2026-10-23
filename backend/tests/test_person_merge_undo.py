@@ -150,3 +150,113 @@ async def test_two_merges_at_once_see_each_other(postgres_database: str) -> None
             (survivor,) = [body for status, body, _c in answers if status == 200]
             names = [n["display"] for n in survivor["person"]["names"]]
             assert len(names) == 2, names
+
+
+async def _member_ivan(owner: Member, given: str = "Іван") -> dict:
+    ivan = await owner.person(name(given, "Коваленко"), sex="male", birth=vital("1890"))
+    await owner.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "occupation",
+            "date": {"text": "1910"},
+            "participants": [{"person_id": ivan["id"]}],
+        },
+    )
+    return ivan
+
+
+@pytest.mark.parametrize("chain", ["into the survivor", "the survivor into another"])
+async def test_a_chain_of_merges_keeps_the_members_records_through_an_undo(
+    owner, api_database, stores, chain
+) -> None:
+    """Rei r1: a second merge must not write the member's records down as the import's."""
+
+    ivan = await _member_ivan(owner)
+    job = await imported(owner, api_database, stores, FILE)
+    first, _second = sorted(await _imported_people(owner, "Ivan"), key=lambda p: p["lifespan"])
+    await owner.ok("POST", f"/api/people/{ivan['id']}/merge", {"into": first["id"]})
+    third = await owner.person(name("Тарас", "Коваленко"), sex="male")
+    if chain == "into the survivor":
+        await owner.ok("POST", f"/api/people/{third['id']}/merge", {"into": first["id"]})
+        survivor = first["id"]
+    else:
+        await owner.ok("POST", f"/api/people/{first['id']}/merge", {"into": third["id"]})
+        survivor = third["id"]
+
+    counts = await _undo(owner, api_database, stores, job["id"])
+    # The file's Ivan name; its birth 1891, residence and the second Ivan's birth.
+    assert (counts["name"], counts["event"]) == (1, 3)
+    after = await owner.ok("GET", f"/api/people/{survivor}")
+    assert sorted(n["display"] for n in after["names"]) == ["Іван Коваленко", "Тарас Коваленко"]
+    assert _kinds(after) == ["birth", "occupation"]
+    assert after["birth"]["date"]["display"] == "1890"
+
+
+PETRO = lines(
+    "0 @I1@ INDI",
+    "1 NAME Petro /Shevchenko/",
+    "1 SEX M",
+    "1 BIRT",
+    "2 DATE 1850",
+    "2 PLAC Kyiv",
+).encode()
+
+
+async def test_the_same_file_imported_twice_and_merged_survives_undoing_either(
+    owner, api_database, stores
+) -> None:
+    """Rei r1: one fact brought by two imports stays until both are undone."""
+
+    old = await imported(owner, api_database, stores, PETRO, "petro.ged")
+    (kept,) = await _imported_people(owner, "Petro")
+    new = await imported(owner, api_database, stores, PETRO, "petro-again.ged")
+    (twin,) = [p for p in await _imported_people(owner, "Petro") if p["id"] != kept["id"]]
+    merged = await owner.ok("POST", f"/api/people/{twin['id']}/merge", {"into": kept["id"]})
+    assert (merged["moves"]["names_same"], merged["moves"]["events_same"]) == (1, 1)
+
+    counts = await _undo(owner, api_database, stores, old["id"])
+    assert (counts["person"], counts["merged"], counts["name"], counts["event"]) == (0, 1, 0, 0)
+    after = await owner.ok("GET", f"/api/people/{kept['id']}")
+    assert [n["display"] for n in after["names"]] == ["Petro Shevchenko"]
+    assert after["birth"]["date"]["display"] == "1850"
+
+    # The other import undone too: nothing of the file is left.
+    counts = await _undo(owner, api_database, stores, new["id"])
+    assert (counts["person"], counts["merged"]) == (1, 0)
+    status, code, _ = await owner.refused("GET", f"/api/people/{kept['id']}")
+    assert (status, code) == (404, "person.not_found")
+
+
+CITED = lines(
+    "0 @S1@ SOUR",
+    "1 TITL Metric book",
+    "0 @I1@ INDI",
+    "1 NAME Ivan /Kovalenko/",
+    "1 SEX M",
+    "1 SOUR @S1@",
+    "2 PAGE 5",
+).encode()
+
+
+async def test_the_members_citation_outlives_the_imported_twin_it_was_merged_onto(
+    owner, api_database, stores
+) -> None:
+    """Rei r1: of two identical citations the member's is the one kept."""
+
+    job = await imported(owner, api_database, stores, CITED, "cited.ged")
+    (ivan,) = await _imported_people(owner, "Ivan")
+    (source,) = (await owner.ok("GET", "/api/sources"))["items"]
+    mine = await owner.person(name("Іван", "Коваленко"), sex="male")
+    await owner.ok(
+        "POST", "/api/citations", {"source_id": source["id"], "person_id": mine["id"], "page": "5"}
+    )
+    merged = await owner.ok("POST", f"/api/people/{mine['id']}/merge", {"into": ivan["id"]})
+    assert len(merged["person"]["citations"]) == 1
+
+    counts = await _undo(owner, api_database, stores, job["id"])
+    assert (counts["person"], counts["merged"]) == (0, 1)
+    after = await owner.ok("GET", f"/api/people/{ivan['id']}")
+    assert [n["display"] for n in after["names"]] == ["Іван Коваленко"]
+    assert [c["source"]["id"] for c in after["citations"]] == [source["id"]]
+    assert [s["id"] for s in (await owner.ok("GET", "/api/sources"))["items"]] == [source["id"]]

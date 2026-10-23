@@ -306,8 +306,8 @@ const title = computed(() =>
                 <dd>
                   <template v-if="row.values[side]!.length">
                     <span
-                      v-for="value in row.values[side]"
-                      :key="value"
+                      v-for="(value, index) in row.values[side]"
+                      :key="index"
                       class="person-merge__value"
                       >{{
                         value
