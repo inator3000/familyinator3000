@@ -115,6 +115,9 @@ class FamilyWarningOut(StrictResponseModel):
     message: str = Field(
         description="In the member's relation language, e.g. 'X is Y's great-grandfather'"
     )
+    family_id: UUID = Field(
+        description="The family it is about: this one, or another the change made odd"
+    )
     ancestor_id: UUID
     descendant_id: UUID
 

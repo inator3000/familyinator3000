@@ -569,7 +569,7 @@ const deleteText = computed(() => {
             {{ problemAt(entry.slot)!.message }}
           </p>
         </div>
-        <InlineNotice v-for="warning in family.warnings" :key="warning.code" tone="warning">
+        <InlineNotice v-for="warning in family.warnings" :key="warning.family_id" tone="warning">
           {{ familyWarningText(warning) }}
         </InlineNotice>
       </FormField>

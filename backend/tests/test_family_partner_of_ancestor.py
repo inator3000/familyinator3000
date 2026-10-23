@@ -25,6 +25,7 @@ async def test_a_partner_of_ones_own_ancestor_is_saved_with_a_warning(api_databa
     expected = {
         "code": "family.partner_is_relative",
         "message": f"{kateryna} is {andrii}’s great-grandmother",
+        "family_id": made["id"],
         "ancestor_id": family["kateryna"],
         "descendant_id": family["andrii"],
     }
@@ -59,6 +60,43 @@ async def test_the_quick_add_and_a_linked_partner_warn_too(api_database):
     )
     mykola, iryna = linked["partner1"]["display_name"], linked["partner2"]["display_name"]
     assert [w["message"] for w in linked["warnings"]] == [f"{mykola} is {iryna}’s grandfather"]
+
+
+async def test_a_slip_made_through_a_parent_link_is_told_by_that_link(api_database):
+    """Rei r1 on #87: G and B are partners; G becomes M's parent, then M becomes B's
+    parent. The second link makes G B's grandfather, so its answer says so."""
+
+    alice = await member(api_database, "alice")
+    g = await alice.person({"type": "birth", "given": "Григорій", "surname": "Ткач"}, sex="male")
+    b = await alice.person({"type": "birth", "given": "Оксана", "surname": "Ткач"}, sex="female")
+    m = await alice.person({"type": "birth", "given": "Марія", "surname": "Ткач"}, sex="female")
+    couple = await alice.ok(
+        "POST", "/api/families", {"partner1_id": g["id"], "partner2_id": b["id"]}
+    )
+    assert couple["warnings"] == []
+    first = await alice.ok(
+        "POST", f"/api/people/{m['id']}/relatives", {"relation": "parent", "person_id": g["id"]}
+    )
+    assert first["family"]["warnings"] == []
+
+    second = await alice.ok(
+        "POST", f"/api/people/{b['id']}/relatives", {"relation": "parent", "person_id": m["id"]}
+    )
+
+    assert second["family"]["warnings"] == [
+        {
+            "code": "family.partner_is_relative",
+            "message": "Григорій Ткач is Оксана Ткач’s grandfather",
+            "family_id": couple["id"],
+            "ancestor_id": g["id"],
+            "descendant_id": b["id"],
+        }
+    ]
+    # Told once: a later change in the same line does not repeat an old slip.
+    again = await alice.ok(
+        "PATCH", f"/api/families/{second['family']['id']}", {"note": "Метрична книга"}
+    )
+    assert again["warnings"] == []
 
 
 async def test_an_unrelated_partner_has_no_warning(api_database):

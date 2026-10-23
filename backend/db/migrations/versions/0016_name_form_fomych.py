@@ -9,8 +9,9 @@ The seed gave Хома → Хомич but left Фома (the same name) to the `
 rules still give the seeded answer, with no rule of its own for Фома and the ``а`` ending
 rule as seeded, gets the exact rule Фома → Фомич / Фомівна; the daughter's form is the
 one it had, like Хомівна. An archive that changed either keeps what it chose. A new
-archive gets the rule from ``app/application/name_forms/default_rules.json``. The
-downgrade removes the rule where it still says what this migration wrote.
+archive gets the rule from ``app/application/name_forms/default_rules.json``. The rows
+this migration writes have ids made from their archive's id (``_row_id``), so the
+downgrade removes those and never a member's own Фома rule.
 """
 
 from __future__ import annotations
@@ -30,9 +31,13 @@ depends_on: Union[str, Sequence[str], None] = None
 NAME, NAME_KEY, SON, DAUGHTER = "Фома", "фома", "Фомич", "Фомівна"
 
 
-def _new_id() -> uuid.UUID:
-    make = getattr(uuid, "uuid7", None)
-    return make() if make is not None else uuid.uuid4()
+def _uuid(value) -> uuid.UUID:
+    # SQLite hands the ids back as text.
+    return value if isinstance(value, uuid.UUID) else uuid.UUID(str(value))
+
+
+def _row_id(workspace_id: uuid.UUID) -> uuid.UUID:
+    return uuid.uuid5(workspace_id, revision)
 
 
 def upgrade() -> None:
@@ -59,13 +64,12 @@ def upgrade() -> None:
         sa.column("son", sa.String()),
         sa.column("daughter", sa.String()),
     )
-    # SQLite hands the ids back as text.
     op.bulk_insert(
         rules,
         [
             {
-                "id": _new_id(),
-                "workspace_id": row[0] if isinstance(row[0], uuid.UUID) else uuid.UUID(str(row[0])),
+                "id": _row_id(_uuid(row[0])),
+                "workspace_id": _uuid(row[0]),
                 "kind": "exact",
                 "name": NAME,
                 "name_key": NAME_KEY,
@@ -79,10 +83,17 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     """Downgrade schema."""
-    op.get_bind().execute(
+    bind = op.get_bind()
+    sqlite = bind.dialect.name == "sqlite"
+    rows = bind.execute(
         sa.text(
-            "DELETE FROM patronymic_rules WHERE kind = 'exact' AND name_key = :key"
-            " AND name = :name AND son = :son AND daughter = :daughter"
+            "SELECT id, workspace_id FROM patronymic_rules WHERE kind = 'exact' AND name_key = :key"
         ),
-        {"key": NAME_KEY, "name": NAME, "son": SON, "daughter": DAUGHTER},
-    )
+        {"key": NAME_KEY},
+    ).all()
+    for rule_id, workspace_id in rows:
+        if _uuid(rule_id) == _row_id(_uuid(workspace_id)):
+            bind.execute(
+                sa.text("DELETE FROM patronymic_rules WHERE id = :id"),
+                {"id": rule_id.hex if sqlite and isinstance(rule_id, uuid.UUID) else rule_id},
+            )

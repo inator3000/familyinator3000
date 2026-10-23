@@ -105,13 +105,14 @@ function familyOut(overrides: Record<string, unknown> = {}) {
     ...overrides,
   }
 }
-const otherFamily = () =>
+const otherFamily = (overrides: Record<string, unknown> = {}) =>
   familyOut({
     id: OTHER,
     partner2: summary(NATALIA, 'Natalia', 'Petrenko'),
     children: [],
     events: [],
     marriage: null,
+    ...overrides,
   })
 
 type Reply = (request: Request) => Response | Promise<Response>
@@ -481,6 +482,7 @@ describe('Edit a family', () => {
     const warning = {
       code: 'family.partner_is_relative',
       message: 'Petro Kovalenko is Liudmyla Sydorenko’s grandfather',
+      family_id: FAMILY,
       ancestor_id: PETRO,
       descendant_id: LIUDMYLA,
     }
@@ -492,12 +494,22 @@ describe('Edit a family', () => {
   })
 
   it('makes a separate couple with the partner already there and leaves this family alone', async () => {
+    const message = 'Petro Kovalenko is Natalia Petrenko’s grandfather'
+    const warning = {
+      code: 'family.partner_is_relative',
+      message,
+      family_id: OTHER,
+      ancestor_id: PETRO,
+      descendant_id: NATALIA,
+    }
     replies[`POST /people/${PETRO}/relatives`] = () =>
       Response.json({
         person: summary(NATALIA, 'Natalia', 'Petrenko'),
-        family: otherFamily(),
+        family: otherFamily({ warnings: [warning] }),
       })
+    mocks.warning.mockReset()
     await linkNatalia('No — a separate couple')
+    expect(mocks.warning).toHaveBeenCalledWith(`Saved all the same: ${message}.`)
 
     const changes = sent().filter((request) => request.method !== 'GET')
     expect(changes.map(route)).toEqual([`POST /people/${PETRO}/relatives`])

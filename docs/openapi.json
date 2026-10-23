@@ -2265,6 +2265,12 @@
             "title": "Descendant Id",
             "type": "string"
           },
+          "family_id": {
+            "description": "The family it is about: this one, or another the change made odd",
+            "format": "uuid",
+            "title": "Family Id",
+            "type": "string"
+          },
           "message": {
             "description": "In the member's relation language, e.g. 'X is Y's great-grandfather'",
             "title": "Message",
@@ -2274,6 +2280,7 @@
         "required": [
           "code",
           "message",
+          "family_id",
           "ancestor_id",
           "descendant_id"
         ],

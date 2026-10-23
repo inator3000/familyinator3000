@@ -2247,6 +2247,12 @@ export interface components {
              */
             descendant_id: string;
             /**
+             * Family Id
+             * Format: uuid
+             * @description The family it is about: this one, or another the change made odd
+             */
+            family_id: string;
+            /**
              * Message
              * @description In the member's relation language, e.g. 'X is Y's great-grandfather'
              */
