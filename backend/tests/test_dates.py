@@ -174,14 +174,19 @@ TYPED = [
     ("1 січ. 1900", "1 Jan 1900"),
     ("1 лют. 1900", "1 Feb 1900"),
     ("1 бер. 1900", "1 Mar 1900"),
+    ("1 берез. 1900", "1 Mar 1900"),
     ("1 квіт. 1900", "1 Apr 1900"),
     ("1 трав. 1900", "1 May 1900"),
     ("1 черв. 1900", "1 Jun 1900"),
     ("1 лип. 1900", "1 Jul 1900"),
     ("1 серп. 1900", "1 Aug 1900"),
     ("1 вер. 1900", "1 Sep 1900"),
+    ("1 верес. 1900", "1 Sep 1900"),
     ("1 жовт. 1900", "1 Oct 1900"),
+    ("1 жов. 1900", "1 Oct 1900"),
     ("1 лист. 1900", "1 Nov 1900"),
+    ("1 листоп. 1900", "1 Nov 1900"),
+    ("1 лис. 1900", "1 Nov 1900"),
     ("1 груд. 1900", "1 Dec 1900"),
     ("1 янв. 1900", "1 Jan 1900"),
     ("1 февр. 1900", "1 Feb 1900"),
@@ -201,6 +206,9 @@ TYPED = [
     ("7 июля 2012 года", "7 Jul 2012"),
     ("1941–1945 рр.", "1941–1945"),
     ("07.07.2012 р.", "7 Jul 2012"),
+    ("07.07.2012р.", "7 Jul 2012"),
+    ("2012-07-07р.", "7 Jul 2012"),
+    ("1941–1945рр.", "1941–1945"),
     # qualifiers, ranges and calendars with the new parts
     ("abt. 07.07.2012", "abt. 7 Jul 2012"),
     ("bef. 05.1945", "bef. May 1945"),
@@ -257,7 +265,10 @@ REFUSED = [
     ("13.2012", "text", "The month goes from 1 to 12"),
     ("2012-13-01", "text", "The month goes from 1 to 12"),
     ("07.07.12", "text", "Write the year in full, as in 07.07.2012"),
-    ("7.12", "text", "Write the year in full, as in 7.2012"),
+    ("7.12", "text", "Write the year in full, as in 7.12.2012"),
+    ("13.07", "text", "Write the year in full, as in 13.07.2012"),
+    ("07.07", "text", "Write the year in full, as in 07.07.2012"),
+    ("7.45", "text", "Write the year in full, as in 7.2012"),
     ("bet. 1.5.10 and 1912", "text", "Write the year in full, as in 1.5.2012"),
     *[
         (
@@ -272,6 +283,19 @@ REFUSED = [
     ],
     ("7 липеня 2012", "start.month", "Unknown month 'липеня'"),
     ("1941-45", "end", "The end comes before the start"),
+    # a year and a month that can also be a shortened range of years
+    (
+        "1910-12",
+        "text",
+        "1910-12 can mean Dec 1910 or the years 1910–1912: write 12.1910 or 1910–1912",
+    ),
+    (
+        "2000-05",
+        "text",
+        "2000-05 can mean May 2000 or the years 2000–2005: write 05.2000 or 2000–2005",
+    ),
+    ("1910-12 рр.", "end", "The end comes before the start"),
+    ("1941-05 рр.", "end", "The end comes before the start"),
     ("seventh", None, "Not a date: write it as 7 Jul 2012, 07.07.2012, Jul 2012 or 2012"),
 ]
 

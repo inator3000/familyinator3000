@@ -587,15 +587,15 @@ _CYRILLIC_MONTHS = {
         (
             "січень січня січ янв январь января",
             "лютий лютого лют февраль февраля февр фев",
-            "березень березня бер март марта мар",
+            "березень березня берез бер март марта мар",
             "квітень квітня квіт апрель апреля апр",
             "травень травня трав май мая",
             "червень червня черв июнь июня июн",
             "липень липня лип июль июля июл",
             "серпень серпня серп август августа авг",
-            "вересень вересня вер сентябрь сентября сент сен",
-            "жовтень жовтня жовт октябрь октября окт",
-            "листопад листопада лист ноябрь ноября нояб ноя",
+            "вересень вересня верес вер сентябрь сентября сент сен",
+            "жовтень жовтня жовт жов октябрь октября окт",
+            "листопад листопада листоп лист лис ноябрь ноября нояб ноя",
             "грудень грудня груд декабрь декабря дек",
         ),
         start=1,
@@ -605,7 +605,9 @@ _CYRILLIC_MONTHS = {
 _CYRILLIC_WORD = re.compile(r"(?<!\w)([^\W\d_]+)\.?(?!\w)")
 # "7 липня 2012 р.", "1941–1945 рр.", "7 июля 2012 года": the year word after a year.
 _YEAR_WORD = re.compile(r"(?<=\d)\s*(?:р|рр|року|рік|г|гг|года|год)\.?(?!\w)", re.IGNORECASE)
-# 2012-07-07, 2012-07; "1941-1945" and "1941-45" stay year ranges.
+_YEARS_WORD = re.compile(r"(?<=\d)\s*(?:рр|гг)\.?(?!\w)", re.IGNORECASE)
+# 2012-07-07, 2012-07; "1941-1945" and "1941-45" stay year ranges, and a
+# "1910-12" that can also be the years 1910–1912 is asked about.
 _ISO = re.compile(r"(?<![\w./-])(\d{4})-(?:(\d{2})-(\d{2})|(0[1-9]|1[0-2]))(?![\w./-])")
 # 07.07.2012, 7.7.2012, 07.2012: with dots the day always comes first.
 _DOTTED = re.compile(r"(?<![\w./])(?:(\d{1,2})\.)?(\d{1,2})\.(\d+)(?![\w/]|\.\d)")
@@ -619,15 +621,29 @@ def _named(day: int | None, month: int, year: int) -> str:
     return " ".join((*words, MONTHS[month - 1], str(year)))
 
 
-def _iso(match: re.Match[str]) -> str:
+def _iso(match: re.Match[str], years: bool) -> str:
     year, month, day = match.group(1), match.group(2) or match.group(4), match.group(3)
+    if day is None:
+        if years:  # "1941-05 рр.": years, not a month
+            return match.group(0)
+        if int(month) >= int(year[-2:]):
+            end = int(year) // 100 * 100 + int(month)
+            raise DateError(
+                f"{match.group(0)} can mean {MONTHS[int(month) - 1].title()} {year} or the "
+                f"years {year}–{end}: write {month}.{year} or {year}–{end}",
+                "text",
+            )
     return _named(int(day) if day else None, int(month), int(year))
 
 
 def _dotted(match: re.Match[str]) -> str:
     day, month, year = match.group(1), int(match.group(2)), match.group(3)
     if len(year) < 3:
-        example = ".".join(filter(None, (day, match.group(2)))) + ".2012"
+        # "07.07.12" and "13.07" (a day and a month) keep both numbers; "7.45" is a month.
+        kept = (day or match.group(2), match.group(2) if day else year)
+        if day is None and not 1 <= int(year) <= 12:
+            kept = (match.group(2),)
+        example = ".".join(kept) + ".2012"
         raise DateError(f"Write the year in full, as in {example}", "text")
     if month > 12 and day is not None and 1 <= int(day) <= 12:
         raise DateError(
@@ -645,7 +661,8 @@ def _month_word(match: re.Match[str]) -> str:
 def read(text: str) -> GenealogicalDate:
     """A date as people type it: everything ``parse`` reads, and also
     ``07.07.2012`` / ``07.2012`` (with dots the day comes first), ISO
-    ``2012-07-07`` / ``2012-07`` and Ukrainian or Russian month names with a
+    ``2012-07-07`` / ``2012-07`` (a ``1910-12`` that can also be the years
+    1910–1912 is asked about) and Ukrainian or Russian month names with a
     year word (``7 липня 2012 р.``, ``7 июля 2012 г.``). GEDCOM files keep to
     ``parse``. Raises ``DateError``."""
 
@@ -658,10 +675,11 @@ def read(text: str) -> GenealogicalDate:
             "the day and the month can swap",
             "text",
         )
-    head = _ISO.sub(_iso, head)
+    years = _YEARS_WORD.search(head) is not None
+    head = _YEAR_WORD.sub("", head)
+    head = _ISO.sub(lambda match: _iso(match, years), head)
     head = _DOTTED.sub(_dotted, head)
     head = _CYRILLIC_WORD.sub(_month_word, head)
-    head = _YEAR_WORD.sub("", head)
     return parse(head + tail)
 
 
