@@ -190,8 +190,11 @@ function added(person: PersonSummary) {
 // Whether the Home person was answered: a failed answer counts as none for now and is asked
 // again by «Try again», since it decides the default sort and whether "Closest to you" is one.
 let homeAnswered = false
+const restarting = ref(false)
 /** The first load, and «Try again»: the Home person while it is unknown, then the first page. */
 async function start() {
+  if (restarting.value) return
+  restarting.value = true
   started = false
   if (!homeAnswered) {
     hasHome.value = await api.homePerson().then(
@@ -205,6 +208,7 @@ async function start() {
   sort.value = fromAddress().sort
   await nextTick()
   started = true
+  restarting.value = false
   void pager.reset()
 }
 onMounted(start)
@@ -288,7 +292,12 @@ watch(
         </FilterToolbar>
       </PageCard>
 
-      <LoadFailure v-if="loadError" :message="loadError" :retrying="loading" @retry="start" />
+      <LoadFailure
+        v-if="loadError"
+        :message="loadError"
+        :retrying="loading || restarting"
+        @retry="start"
+      />
       <LoadingState v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
       <PageCard v-else-if="!items.length && !loadError">
         <EmptyState

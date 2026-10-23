@@ -81,6 +81,37 @@ describe('People sorted by closeness to the Home person', () => {
     expect(chipLabels()).toContain('Sort people: Closest to you')
   })
 
+  it('shows «Try again» busy while it asks for the Home person again, and asks once', async () => {
+    mocks.home = { id: 'home-person' }
+    const reply = mocks.fetcher.getMockImplementation()!
+    let answerHome: (() => void) | undefined
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      // The first ask fails (below); the next hangs until the test answers it.
+      if (url(input).pathname === '/api/me/home-person') {
+        await new Promise<void>((resolve) => {
+          answerHome = resolve
+        })
+      }
+      return reply(input, init)
+    })
+    failOnce(mocks.fetcher, '/me/home-person')
+    failOnce(mocks.fetcher, '/people')
+    await open('/people?sort=kin')
+    const retry = () =>
+      [...document.body.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Try again',
+      )!
+    retry().click()
+    await flushPromises()
+    expect(retry().getAttribute('aria-busy')).toBe('true')
+    retry().click()
+    await flushPromises()
+    expect(requestsTo(mocks.fetcher, '/me/home-person')).toBe(2)
+    answerHome!()
+    await flushPromises()
+    expect(listSorts().at(-1)).toBe('kin')
+  })
+
   it('lists the closest people first by default when the member has a Home person', async () => {
     mocks.home = { id: 'home-person' }
     const router = await open('/people')
