@@ -39,9 +39,16 @@ SCOPE_RULE = (
 )
 
 
+class TimelineEventOut(EventOut):
+    list_year: int | None = Field(
+        description="The year the list files the event under (bef. 1960 → 1959, aft. 1920 → "
+        "1920, bet./from → the first year, O.S. dates by their Gregorian day); null undated"
+    )
+
+
 class TimelinePageOut(StrictResponseModel):
     focus_id: UUID | None = Field(description="The person the scope is taken from")
-    items: list[EventOut] = Field(
+    items: list[TimelineEventOut] = Field(
         description="Events with a principal in scope, by date; undated ones last"
     )
     next_cursor: str | None

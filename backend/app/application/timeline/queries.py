@@ -24,6 +24,7 @@ from app.contracts.timeline import (
     TimelinePeopleOut,
     TimelineScope,
 )
+from app.domain import dates
 from app.domain import event_order as event_rules
 from app.domain import names as name_rules
 from app.domain.graph import FamilyGraph
@@ -109,6 +110,12 @@ def _key(event, order: TimelineOrder) -> tuple:
     )
 
 
+def _list_year(event) -> int | None:
+    value = store.event_date(event)
+    place = dates.chronology(value) if value is not None else None
+    return place[0] if place is not None else None
+
+
 def _comparable(key: tuple) -> tuple:
     return tuple(str(part) if isinstance(part, UUID) else part for part in key)
 
@@ -191,7 +198,9 @@ async def timeline(
     return TimelinePageOut.model_validate(
         {
             "focus_id": focus,
-            "items": [view.event(item.event.id) for item in page],
+            "items": [
+                {**view.event(item.event.id), "list_year": _list_year(item.event)} for item in page
+            ],
             "next_cursor": next_cursor,
             "has_more": has_more,
             "total": total,

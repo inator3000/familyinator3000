@@ -5311,6 +5311,60 @@ export interface components {
             /** Tag */
             tag: string;
         };
+        /** TimelineEventOut */
+        TimelineEventOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Custom Type */
+            custom_type: string | null;
+            date: components["schemas"]["DateOut"] | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Label
+             * @description Birth, Military service, or the custom type
+             */
+            label: string;
+            /**
+             * List Year
+             * @description The year the list files the event under (bef. 1960 → 1959, aft. 1920 → 1920, bet./from → the first year, O.S. dates by their Gregorian day); null undated
+             */
+            list_year: number | null;
+            /**
+             * Media
+             * @description Its photos and scans, in their order
+             */
+            media: components["schemas"]["MediaRefOut"][];
+            /** Note */
+            note: string | null;
+            /** Participants */
+            participants: components["schemas"]["ParticipantOut"][];
+            /** @description The place as of the event's date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
+            place_text: string | null;
+            /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
+            proof: components["schemas"]["ProofState"];
+            type: components["schemas"]["EventType"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * TimelineOrder
          * @enum {string}
@@ -5329,7 +5383,7 @@ export interface components {
              * Items
              * @description Events with a principal in scope, by date; undated ones last
              */
-            items: components["schemas"]["EventOut"][];
+            items: components["schemas"]["TimelineEventOut"][];
             /** Next Cursor */
             next_cursor: string | null;
             /** Total */

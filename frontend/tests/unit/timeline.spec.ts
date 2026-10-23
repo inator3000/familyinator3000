@@ -143,6 +143,19 @@ describe('the event list', () => {
     ])
   })
 
+  // Rei r1 (#96): «bef. 1960» falls in 1959 on the server; newest first it comes after the
+  // 1959 events, and its decade must not pull it back above them.
+  it("files an event under the decade of the server's year, newest first too", () => {
+    const march = timelineEvent(1960)
+    const may = timelineEvent(1959)
+    const before = timelineEvent(1960, { list_year: 1959 })
+    const groups = decadeGroups([march, may, before])
+    expect(groups.map((group) => [group.label, group.events.map((event) => event.id)])).toEqual([
+      ['1960s', [march.id]],
+      ['1950s', [may.id, before.id]],
+    ])
+  })
+
   it('lists the principals before witnesses and godparents', () => {
     const participant = (name: string, role: string, position: number) => ({
       display_name: name,

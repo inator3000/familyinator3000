@@ -148,9 +148,13 @@ async def newest_first_case(alice: Member) -> list[str]:
     someone = await alice.person(name("Олена", "Шевчук"), sex="female")
     later = await add_event(alice, "residence", "2 FEB 1998", person_id=someone["id"])
     undated = await add_event(alice, "occupation", None, person_id=someone["id"])
+    # One day, two places in a life: newest first puts the later one (the death) first.
+    lost = await alice.person(name("Петро", "Гнатюк"))
+    died = await add_event(alice, "death", "9 JUN 1999", person_id=lost["id"])
+    born = await add_event(alice, "birth", "9 JUN 1999", person_id=lost["id"])
     # The latest year first; within 1997 the exact days latest first, the approximate
     # birth still after them; the undated event last.
-    return [later, birth, lived, wedding, born_abt, undated]
+    return [died, born, later, birth, lived, wedding, born_abt, undated]
 
 
 async def test_the_timeline_can_go_newest_first_with_undated_events_last(api_database):
@@ -160,8 +164,31 @@ async def test_the_timeline_can_go_newest_first_with_undated_events_last(api_dat
     newest = (await alice.ok("GET", "/api/timeline", order="newest", **query))["items"]
     assert [item["id"] for item in newest] == expected
     oldest = (await alice.ok("GET", "/api/timeline", order="oldest", **query))["items"]
-    later, birth, lived, wedding, born_abt, undated = expected
-    assert [item["id"] for item in oldest] == [wedding, lived, birth, born_abt, later, undated]
+    died, born, later, birth, lived, wedding, born_abt, undated = expected
+    assert [item["id"] for item in oldest] == [
+        wedding,
+        lived,
+        birth,
+        born_abt,
+        later,
+        born,
+        died,
+        undated,
+    ]
+
+
+async def test_timeline_items_name_the_year_the_list_files_them_under(api_database):
+    """Decade headers group by the year the list sorts by: «bef. 1960» falls in 1959."""
+
+    alice = await member(api_database, "alice")
+    someone = await alice.person(name("Олена", "Шевчук"), sex="female")
+    before = await add_event(alice, "residence", "BEF 1960", person_id=someone["id"])
+    after = await add_event(alice, "occupation", "AFT 1920", person_id=someone["id"])
+    about = await add_event(alice, "birth", "ABT 1900", person_id=someone["id"])
+    undated = await add_event(alice, "education", None, person_id=someone["id"])
+    items = (await alice.ok("GET", "/api/timeline", scope="everyone", limit=200))["items"]
+    years = {item["id"]: item["list_year"] for item in items}
+    assert years == {before: 1959, after: 1920, about: 1900, undated: None}
 
 
 async def test_newest_first_pages_cover_the_timeline_once(api_database):
@@ -169,7 +196,7 @@ async def test_newest_first_pages_cover_the_timeline_once(api_database):
     expected = await newest_first_case(alice)
     seen, cursor = [], None
     while True:
-        query = {"scope": "everyone", "order": "newest", "limit": 2}
+        query = {"scope": "everyone", "order": "newest", "limit": 3}
         page = await alice.ok(
             "GET", "/api/timeline", **query, **({"cursor": cursor} if cursor else {})
         )

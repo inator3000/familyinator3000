@@ -52,6 +52,7 @@ export function timelineEvent(
     media: [],
     created_at: '2026-10-19T00:00:00Z',
     updated_at: '2026-10-19T00:00:00Z',
+    list_year: year,
     ...fields,
   } as TimelineEvent
 }

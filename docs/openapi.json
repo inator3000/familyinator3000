@@ -10035,6 +10035,158 @@
         "title": "TagCountOut",
         "type": "object"
       },
+      "TimelineEventOut": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationOut"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "custom_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Type"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "description": "Birth, Military service, or the custom type",
+            "title": "Label",
+            "type": "string"
+          },
+          "list_year": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The year the list files the event under (bef. 1960 → 1959, aft. 1920 → 1920, bet./from → the first year, O.S. dates by their Gregorian day); null undated",
+            "title": "List Year"
+          },
+          "media": {
+            "description": "Its photos and scans, in their order",
+            "items": {
+              "$ref": "#/components/schemas/MediaRefOut"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipantOut"
+            },
+            "title": "Participants",
+            "type": "array"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceAtOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as of the event's date and today"
+          },
+          "place_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as the record wrote it: Сорочинцы Миргородскаго уезда",
+            "title": "Place Text"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/ProofState",
+            "description": "conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed."
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "custom_type",
+          "label",
+          "date",
+          "place",
+          "place_text",
+          "description",
+          "note",
+          "participants",
+          "citations",
+          "proof",
+          "media",
+          "created_at",
+          "updated_at",
+          "list_year"
+        ],
+        "title": "TimelineEventOut",
+        "type": "object"
+      },
       "TimelineOrder": {
         "enum": [
           "oldest",
@@ -10066,7 +10218,7 @@
           "items": {
             "description": "Events with a principal in scope, by date; undated ones last",
             "items": {
-              "$ref": "#/components/schemas/EventOut"
+              "$ref": "#/components/schemas/TimelineEventOut"
             },
             "title": "Items",
             "type": "array"

@@ -169,11 +169,15 @@ export interface DecadeGroup {
   events: TimelineEvent[]
 }
 
-/** "1920s" groups in the list's own order; events without a dated year last as "No date". */
+/**
+ * "1920s" groups in the list's own order; events without a dated year last as "No date". The
+ * decade is the one of the year the server files the event under ("bef. 1960" in 1959), so a
+ * group never takes an event the list put elsewhere, in either direction.
+ */
 export function decadeGroups(events: readonly TimelineEvent[]): DecadeGroup[] {
   const groups = new Map<string, DecadeGroup>()
   for (const event of events) {
-    const year = event.date?.start?.year
+    const year = event.list_year
     const decade = typeof year === 'number' ? Math.floor(year / 10) * 10 : null
     const key = decade === null ? 'none' : String(decade)
     let group = groups.get(key)
