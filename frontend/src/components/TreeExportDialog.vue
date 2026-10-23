@@ -21,6 +21,7 @@ import {
   EXPORT_FONT,
   exportFileName,
   exportLayout,
+  exportYearsLines,
   LIGHT_PALETTE,
   pngScale,
   sheetSize,
@@ -73,14 +74,20 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
   try {
     const { tree, look, compact } = props
     const today = localDay()
-    const layout = exportLayout(tree, look, { compact, newerOnTop: props.newerOnTop })
-    const drawn = layout.nodes.flatMap((node) =>
+    const oneRow = exportLayout(tree, look, { compact, newerOnTop: props.newerOnTop })
+    const drawn = oneRow.nodes.flatMap((node) =>
       node.kind === 'person' && node.personId ? [node.personId] : [],
     )
     const [measure, uris] = await Promise.all([
       canvasMeasure(EXPORT_FONT),
       photos.value ? portraitUris(tree, drawn, cardMetrics(look, compact).portrait) : null,
     ])
+    // A lifespan wider than its card gives every card the years' second row, as on the page.
+    const yearsLines = exportYearsLines(tree, look, { compact, measure, today })
+    const layout =
+      yearsLines === 2
+        ? exportLayout(tree, look, { compact, newerOnTop: props.newerOnTop, yearsLines })
+        : oneRow
     const picture = buildTreeSvg({
       tree,
       layout,
@@ -91,6 +98,7 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
       photos: uris,
       measure,
       today,
+      yearsLines,
     })
     const focus = tree.people.find((person) => person.id === tree.focus_id)
     const name = exportFileName(focus?.display_name ?? '', today, format.value)

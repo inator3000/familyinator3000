@@ -18,6 +18,7 @@ import {
   cardKin,
   cardLayoutOptions,
   cardMetrics,
+  YEARS_WRAP,
 } from './treeCards'
 import {
   COMPACT_LAYOUT,
@@ -90,6 +91,8 @@ export interface TreeExportInput {
   /** The browser's calendar day, "2026-10-21": the title's date and the cards' ages. */
   today: string
   fontFamily?: string
+  /** 2 when a lifespan needs the years' second row (`exportYearsLines`); the layout too. */
+  yearsLines?: 1 | 2
 }
 
 export interface TreeExport {
@@ -105,9 +108,18 @@ export interface TreeExport {
 export function exportLayout(
   tree: Tree,
   look: CardLook,
-  { compact, newerOnTop }: { compact: boolean; newerOnTop: boolean },
+  {
+    compact,
+    newerOnTop,
+    yearsLines = 1,
+  }: { compact: boolean; newerOnTop: boolean; yearsLines?: 1 | 2 },
 ): TreeLayout {
-  const options = cardLayoutOptions(compact ? COMPACT_LAYOUT : DESKTOP_LAYOUT, look, compact)
+  const options = cardLayoutOptions(
+    compact ? COMPACT_LAYOUT : DESKTOP_LAYOUT,
+    look,
+    compact,
+    yearsLines,
+  )
   return layoutTree({ ...tree, missing_parents: [], more_up: [], more_down: [] }, options, {
     newerOnTop,
   })
@@ -200,6 +212,51 @@ function toneOf(id: string): number {
   let hash = 0
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
   return hash % TONES.length
+}
+
+/** The card's text column: right of the photo, or under it on a photo-on-top card. */
+function textWidth(look: CardLook, compact: boolean): number {
+  const box = BOX[compact ? 'compact' : 'desktop']
+  const m = cardMetrics(look, compact)
+  return look.style === 'top'
+    ? m.nodeW - 2 - box.topSide * 2
+    : m.nodeW - 2 - box.left - box.right - m.portrait - box.gap
+}
+
+/** "c.1890–<1933 (~43)": a card's years, with the age when it is on and known. */
+function cardYears(person: TreePerson, look: CardLook, today: string): string {
+  const age = look.fields.includes('age') ? cardAge(person, today) : ''
+  const years = nodeYears(person.lifespan)
+  return age ? `${years} (${age})` : years
+}
+
+/**
+ * Whether the export's cards need the years' second row, as the page decides it: 2 when any
+ * drawn person's years are wider than the card's text column.
+ */
+export function exportYearsLines(
+  tree: Tree,
+  look: CardLook,
+  { compact, measure, today }: { compact: boolean; measure: Measure; today: string },
+  fontFamily = EXPORT_FONT,
+): 1 | 2 {
+  const line = TYPE[compact ? 'compact' : 'desktop'].years
+  const font = `${line.weight} ${line.size}px ${fontFamily}`
+  const width = textWidth(look, compact)
+  return tree.people.some((person) => measure(cardYears(person, look, today), font) > width) ? 2 : 1
+}
+
+/** The years on one row, or on two broken where the page breaks them (as late as fits: before
+ * the age, else after the dash); the second row is cut with an ellipsis only when even two do
+ * not hold them. */
+function yearsRows(text: string, font: string, width: number, measure: Measure): string[] {
+  if (measure(text, font) <= width) return [text]
+  const breaks = [text.indexOf(' ('), text.indexOf('–') + 1].filter((at) => at > 0)
+  for (const at of breaks) {
+    const first = text.slice(0, at).trimEnd()
+    if (measure(first, font) <= width) return [first, text.slice(at).trimStart()]
+  }
+  return [text]
 }
 
 /** The longest start of `text` that fits `width`, with an ellipsis when it was cut. */
@@ -315,7 +372,8 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
   const device = compact ? 'compact' : 'desktop'
   const type = TYPE[device]
   const box = BOX[device]
-  const metrics = cardMetrics(look, compact)
+  const yearsLines = input.yearsLines ?? 1
+  const metrics = cardMetrics(look, compact, yearsLines)
   const people = new Map(tree.people.map((person) => [person.id, person]))
   const sideMap = input.sides ? familySides(tree).sides : null
   const fontOf = (size: number, weight: number) => `${weight} ${size}px ${family}`
@@ -416,17 +474,43 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
   /** A card's lines; the third item overrides the line's type (the "unknown" surname). */
   function lines(person: TreePerson): [Line, string, Partial<LineType>?][] {
     const shows = (field: CardLook['fields'][number]) => look.fields.includes(field)
-    const age = shows('age') ? cardAge(person, today) : ''
-    const years = nodeYears(person.lifespan)
     const out: [Line, string, Partial<LineType>?][] = [['given', givenName(person)]]
     if (shows('patronymic') && person.given && person.patronymic)
       out.push(['patronymic', person.patronymic])
     out.push(['surname', nodeSurname(person), surnameUnknown(person) ? PLACEHOLDER : undefined])
     // The relation line keeps its row when it is empty (the Home person, no connection).
     if (shows('relation') || shows('distance')) out.push(['kin', cardKin(person, look.fields)])
-    out.push(['years', age ? `${years} (${age})` : years])
+    out.push(['years', cardYears(person, look, today)])
     const city = shows('city') ? (person.city?.name ?? '') : ''
     if (city) out.push(['city', city])
+    return out
+  }
+
+  /** A card's lines from `top` down; on two rows the years break as the page breaks them. */
+  function cardText(
+    person: TreePerson,
+    m: CardMetrics,
+    x: number,
+    top: number,
+    width: number,
+    anchor: 'start' | 'middle',
+  ): string[] {
+    const out: string[] = []
+    let y = top
+    for (const [line, content, own] of lines(person)) {
+      const kind = { ...type[line], ...own }
+      if (line === 'years' && yearsLines === 2) {
+        const font = fontOf(kind.size, kind.weight)
+        const [first, second] = yearsRows(content, font, width, measure)
+        if (first) out.push(text(first, x, y, kind, width, anchor))
+        const next = { ...kind, height: YEARS_WRAP, top: 0 }
+        if (second) out.push(text(second, x, y + kind.height, next, width, anchor))
+        y += kind.height + YEARS_WRAP
+        continue
+      }
+      if (content) out.push(text(content, x, y, kind, width, anchor))
+      y += type[line].height + (line === 'surname' ? m.nameGap : 0)
+    }
     return out
   }
 
@@ -438,25 +522,16 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
     if (look.style === 'top') {
       const top = node.y + 1 + box.topPad
       parts.push(portrait(person, node.x + node.w / 2 - size / 2, top, size))
-      let y = top + size + box.topGap
       const width = node.w - 2 - box.topSide * 2
-      for (const [line, content, own] of lines(person)) {
-        if (content)
-          parts.push(
-            text(content, node.x + node.w / 2, y, { ...type[line], ...own }, width, 'middle'),
-          )
-        y += type[line].height + (line === 'surname' ? m.nameGap : 0)
-      }
+      parts.push(
+        ...cardText(person, m, node.x + node.w / 2, top + size + box.topGap, width, 'middle'),
+      )
     } else {
       const left = node.x + 1 + box.left
       parts.push(portrait(person, left, node.y + (node.h - size) / 2, size))
       const x = left + size + box.gap
       const width = node.x + node.w - 1 - box.right - x
-      let y = node.y + (node.h - m.text) / 2
-      for (const [line, content, own] of lines(person)) {
-        if (content) parts.push(text(content, x, y, { ...type[line], ...own }, width, 'start'))
-        y += type[line].height + (line === 'surname' ? m.nameGap : 0)
-      }
+      parts.push(...cardText(person, m, x, node.y + (node.h - m.text) / 2, width, 'start'))
     }
     return `<g class="card" data-person="${escape(person.id)}">${parts.join('')}</g>`
   }

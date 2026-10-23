@@ -299,14 +299,23 @@ describe('a lifespan too long for its card', () => {
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return years(this) ? BOX : 0
+      if (years(this)) return BOX
+      return this.classList.contains('fam-tree') ? 1280 : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.classList.contains('fam-tree') ? 800 : 0
     })
     vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
       this: HTMLElement,
     ) {
       if (!years(this)) return 0
       const text = this.textContent ?? ''
-      const parts = this.classList.contains('fam-node__years--wrap') ? text.split(/[​ ]/) : [text]
+      const wrapped =
+        this.classList.contains('fam-node__years--wrap') &&
+        !this.closest('.fam-tree--measure-years')
+      const parts = wrapped ? text.split(/[​ ]/) : [text]
       return Math.max(...parts.map((part) => part.length * 6))
     })
   })
@@ -360,6 +369,34 @@ describe('a lifespan too long for its card', () => {
     await flushPromises()
     expect(line('Mykola', 'years')).toBe('b. c.1966')
     expect(document.body.querySelector('.fam-node__years--wrap')).toBeNull()
+  })
+
+  it('goes back to one row once no lifespan needs two', async () => {
+    wrapper = mount(TreeCanvas, {
+      props: { tree: withLifespan({ Mykola: 'abt. 1921–bef. 1998' }), cards: look },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const twoRows = height('Mykola')
+    await wrapper.setProps({ tree: withLifespan({}) })
+    await flushPromises()
+    expect(document.body.querySelector('.fam-node__years--wrap')).toBeNull()
+    expect(height('Mykola')).toBe(twoRows - 12)
+  })
+
+  it('opens on the view fitted to the taller cards, as Fit would draw them', async () => {
+    wrapper = mount(TreeCanvas, {
+      props: { tree: withLifespan({ Mykola: 'abt. 1921–bef. 1998' }), cards: look },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    expect(document.body.querySelector('.fam-node__years--wrap')).not.toBeNull()
+    const layer = () =>
+      document.body.querySelector<HTMLElement>('.fam-tree__layer')!.style.transform
+    const opened = layer()
+    ;(wrapper.vm as unknown as { fit: (animate?: boolean) => void }).fit(false)
+    await flushPromises()
+    expect(opened).toBe(layer())
   })
 
   it('puts the lifespan in a tooltip only when even two rows cut it', async () => {

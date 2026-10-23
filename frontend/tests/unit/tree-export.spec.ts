@@ -5,6 +5,7 @@ import {
   buildTreeSvg,
   exportFileName,
   exportLayout,
+  exportYearsLines,
   LIGHT_PALETTE,
   type Measure,
   PNG_MAX_PIXELS,
@@ -336,6 +337,50 @@ function contrast(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
   return (hi! + 0.05) / (lo! + 0.05)
 }
+
+describe('tree export: the years', () => {
+  /** The lysenko tree with the focus's lifespan as the server writes it. */
+  const withFocusYears = (lifespan: string) =>
+    ({
+      ...tree,
+      people: tree.people.map((person) =>
+        person.id === tree.focus_id ? { ...person, lifespan } : person,
+      ),
+    }) as Tree
+  const focusCard = (doc: Document) => doc.querySelector(`g.card[data-person="${tree.focus_id}"]`)!
+
+  it('keeps one row while every lifespan fits, as the page does', () => {
+    expect(exportYearsLines(tree, LOOK, { compact: false, measure, today: TODAY })).toBe(1)
+  })
+
+  it('gives every card a second row for a lifespan too wide for one, broken after the dash', () => {
+    const long = withFocusYears('calc. 1799/1801–bef. 1852')
+    const yearsLines = exportYearsLines(long, LOOK, { compact: false, measure, today: TODAY })
+    expect(yearsLines).toBe(2)
+    const layout = exportLayout(long, LOOK, { compact: false, newerOnTop: false, yearsLines })
+    const { doc } = build({ tree: long, layout, yearsLines })
+    const lines = texts(focusCard(doc))
+    expect(lines).toContain('c.1799/1801–')
+    expect(lines).toContain('<1852')
+    expect(lines.join(' ')).not.toContain('…')
+    // The page's cards are as tall: one more 12 px row than the one-row layout.
+    const oneRow = exportLayout(long, LOOK, { compact: false, newerOnTop: false })
+    const node = (l: typeof layout) => l.personNode.get(tree.focus_id!)!
+    expect(node(layout).h - node(oneRow).h).toBe(12)
+  })
+
+  it('breaks before the age when the years themselves fit', () => {
+    const look: CardLook = { ...LOOK, fields: ['patronymic', 'age'] }
+    const long = withFocusYears('abt. 1921–bef. 1998')
+    const yearsLines = exportYearsLines(long, look, { compact: true, measure, today: TODAY })
+    const layout = exportLayout(long, look, { compact: true, newerOnTop: false, yearsLines })
+    const { doc } = build({ tree: long, look, layout, compact: true, yearsLines })
+    const lines = texts(focusCard(doc))
+    const years = lines.findIndex((line) => line.startsWith('c.1921'))
+    expect(lines[years]).toBe('c.1921–<1998')
+    expect(lines[years + 1]).toMatch(/^\(~?\d+\)$/)
+  })
+})
 
 describe('tree export: the light palette', () => {
   it('gives every family-side stripe 3:1 against the white card (WCAG 1.4.11)', () => {

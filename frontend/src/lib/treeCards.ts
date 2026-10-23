@@ -32,7 +32,7 @@ const LINE = {
 
 /** The years' second row (CSS: the canvas years' 12 px `line-height`), when a lifespan does
  * not fit on one: every card of the tree gets it, so they keep one size. */
-const YEARS_WRAP = 12
+export const YEARS_WRAP = 12
 
 /** The space between the name (given, patronymic, surname) and the facts below it (relation,
  * years, city), so that the two read as two blocks; the card grows by it. */

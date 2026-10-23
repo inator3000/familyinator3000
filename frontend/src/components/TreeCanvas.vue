@@ -216,37 +216,34 @@ const box = computed(() => {
 
 const host = ref<HTMLElement | null>(null)
 
-/** One row while every lifespan fits on it, else two; whatever is still cut gets its tooltip. */
+/** One row while every lifespan fits on it, else two; whatever is still cut gets its tooltip.
+ * The one-row question is asked of the years laid out unwrapped (`fam-tree--measure-years`), so
+ * the count changes only when the tree, the cards, the width or the font make it change. */
 function fitYears() {
   if (props.mode !== 'canvas' || !host.value) return
-  const cut = [...host.value.querySelectorAll<HTMLElement>('.fam-node__years[data-person]')]
+  const spans = [...host.value.querySelectorAll<HTMLElement>('.fam-node__years[data-person]')]
+  host.value.classList.add('fam-tree--measure-years')
+  const wide = spans.some((span) => span.scrollWidth > span.clientWidth + 0.5)
+  host.value.classList.remove('fam-tree--measure-years')
+  const lines = wide ? 2 : 1
+  if (lines !== yearsLines.value) {
+    yearsLines.value = lines
+    return
+  }
+  const cut = spans
     .filter(
       (span) =>
         span.scrollWidth > span.clientWidth + 0.5 || span.scrollHeight > span.clientHeight + 0.5,
     )
     .map((span) => span.dataset.person!)
-  if (cut.length && yearsLines.value === 1) {
-    yearsLines.value = 2
-    return
-  }
   const same = cut.length === cutYears.value.size && cut.every((id) => cutYears.value.has(id))
   if (!same) cutYears.value = new Set(cut)
 }
-/** A new tree, card look or width starts from one row again. */
-watch(
-  () => [props.tree, look.value, props.compact],
-  () => {
-    yearsLines.value = 1
-  },
-)
-watch([layout, () => props.gaps], () => void nextTick(fitYears), { flush: 'post' })
-/** Inter arrives after the first paint: the widths are measured again in it. */
-function refit() {
-  yearsLines.value = 1
-  void nextTick(fitYears)
-}
+const refit = () => void nextTick(fitYears)
+watch([layout, () => props.gaps], refit, { flush: 'post' })
+// Inter arrives after the first paint: the widths are measured again in it.
 onMounted(() => {
-  void nextTick(fitYears)
+  refit()
   document.fonts?.addEventListener?.('loadingdone', refit)
 })
 onBeforeUnmount(() => document.fonts?.removeEventListener?.('loadingdone', refit))
@@ -384,7 +381,18 @@ function initialView() {
   const fits = Math.min((a.w - margin) / (b.maxX - b.minX), (a.h - margin) / (b.maxY - b.minY))
   if (fits >= (props.compact ? 0.8 : 0.65)) fit(false)
   else centreOn(props.tree.focus_id, false, props.compact ? 1 : 0.85)
+  firstView = { ...view.value }
 }
+/** The view `initialView` chose, while nobody has moved it: when the cards then take the
+ * years' second row (measured once they are drawn), the first view is chosen again for the
+ * taller cards instead of keeping a card in place. */
+let firstView: { x: number; y: number; k: number } | null = null
+let laidYears = yearsLines.value
+const untouched = () =>
+  !!firstView &&
+  Math.abs(view.value.x - firstView.x) < 0.5 &&
+  Math.abs(view.value.y - firstView.y) < 0.5 &&
+  Math.abs(view.value.k - firstView.k) < 1e-4
 
 /** The card selected while the next window loads (a save): it stays put on screen. */
 let anchorHint: string | null = null
@@ -409,6 +417,12 @@ watch(
     anchorHint = null
     previous = next
     previousFocus = focus
+    const rowsFlipped = laidYears !== yearsLines.value
+    laidYears = yearsLines.value
+    if (rowsFlipped && !refocused && untouched()) {
+      initialView()
+      return
+    }
     const anchor = (refocused ? [focus] : [hint, props.selected, focus]).find(
       (id) => !!id && !!prior?.personNode.has(id) && next.personNode.has(id),
     )
@@ -1375,6 +1389,12 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+/* For a moment while fitYears measures: the years on one row, as they would be without the
+   second. */
+.fam-tree--measure-years .fam-node__years--wrap {
+  display: block;
+  white-space: nowrap;
 }
 /* The name's gap before the facts (NAME_GAP). */
 .fam-tree--canvas .fam-node__surname {
