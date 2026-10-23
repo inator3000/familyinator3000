@@ -202,3 +202,72 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     expect(card.getAttribute('aria-label')).toMatch(/^Fedir .*Open in the tree$/)
   })
 })
+
+describe('the family diagram across the phone breakpoint', () => {
+  let phone = false
+  const listeners = new Set<(event: { matches: boolean }) => void>()
+  beforeEach(() => {
+    phone = false
+    listeners.clear()
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return /max-width/.test(query) ? phone : false
+      },
+      media: query,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        /max-width/.test(query) && listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.delete(listener),
+      addListener() {},
+      removeListener() {},
+    }))
+  })
+  afterEach(() => vi.unstubAllGlobals())
+  const turn = async (next: boolean) => {
+    phone = next
+    for (const listener of listeners) listener({ matches: next })
+    await flushPromises()
+  }
+  const modes = () => treeRequests().map((url) => url.searchParams.get('mode'))
+  const phoneCards = () => document.body.querySelectorAll('.person-mini a.fam-phone-card').length
+  const scaled = () => document.body.querySelector('.person-mini .fam-tree')
+
+  it('asks for the other window when the width crosses 600 px, either way', async () => {
+    newerOnTop = true
+    await open()
+    expect(modes()).toEqual(['family'])
+    expect(scaled()).not.toBeNull()
+    await turn(true)
+    expect(modes()).toEqual(['family', 'direct'])
+    expect(phoneCards()).toBe(10)
+    await turn(false)
+    expect(modes()).toEqual(['family', 'direct', 'family'])
+    expect(scaled()).not.toBeNull()
+    expect(phoneCards()).toBe(0)
+  })
+
+  it.each(['person', 'tree'] as const)(
+    'asks again when the width crosses while the page is loading (the %s answer held)',
+    async (held) => {
+      newerOnTop = true
+      let release: () => void = () => {}
+      const gate = new Promise<void>((resolve) => (release = resolve))
+      mocks.fetcher.mockImplementation(async (input: unknown) => {
+        const url = new URL(String(input instanceof Request ? input.url : input), 'https://x')
+        const first = held === 'tree' ? url.pathname === '/api/tree' && modes().length === 1 : true
+        if (
+          first &&
+          url.pathname === (held === 'person' ? `/api/people/${record.id}` : '/api/tree')
+        )
+          await gate
+        return respond(input)
+      })
+      await open()
+      await turn(true)
+      release()
+      await flushPromises()
+      expect(modes()).toEqual(['family', 'direct'])
+      expect(phoneCards()).toBe(10)
+    },
+  )
+})

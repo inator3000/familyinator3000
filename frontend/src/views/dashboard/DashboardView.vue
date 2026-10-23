@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -31,7 +31,7 @@ import {
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { Dashboard, PersonSummary, Tree } from '../../api/contracts'
+import type { Dashboard, PersonSummary } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
@@ -40,10 +40,9 @@ import TreeCanvas from '../../components/TreeCanvas.vue'
 import { dayAndMonth, localDay } from '../../lib/dates'
 import { count, givenName, lifeLine, shortName } from '../../lib/people'
 import { placeSettlement } from '../../lib/places'
-import { PHONE_FAMILY_WINDOW } from '../../lib/phoneFamily'
-import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
+import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
-import { useIsMobile, usePhoneFamily } from '../../lib/viewport'
+import { useIsMobile } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 
 const router = useRouter()
@@ -51,10 +50,10 @@ const router = useRouter()
 const treeSettings = useTreeSettingsStore()
 const auth = useAuthStore()
 const isMobile = useIsMobile()
-const phoneFamilyOn = usePhoneFamily()
 
 const board = shallowRef<Dashboard | null>(null)
-const tree = shallowRef<Tree | null>(null)
+/** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
+const { tree, phone: phoneFamilyOn, load: loadFamily } = useFamilyDiagram()
 const loading = ref(true)
 const failure = ref('')
 const adding = ref(false)
@@ -63,24 +62,6 @@ const choosing = ref<string | null>(null)
 // The browser's date when the board was asked for; the server answers for it.
 let loadedDay = ''
 
-/** The family diagram's people: the family card's window, or on a phone parents, grandparents
- * and children (PhoneFamily). */
-async function familyWindow(personId: string): Promise<Tree> {
-  if (phoneFamilyOn.value) return api.tree({ focus: personId, ...PHONE_FAMILY_WINDOW })
-  return familyScope(await api.tree({ focus: personId, ...FAMILY_SCOPE_WINDOW }))
-}
-// Across the phone breakpoint the diagram asks for its other window.
-watch(phoneFamilyOn, async () => {
-  const home = board.value?.home
-  if (!home) return
-  try {
-    const window = await familyWindow(home.person.id)
-    if (board.value?.home?.person.id === home.person.id) tree.value = window
-  } catch {
-    // The diagram keeps what it had; the next load asks again.
-  }
-})
-
 async function load() {
   loading.value = true
   failure.value = ''
@@ -88,7 +69,7 @@ async function load() {
   try {
     const [answer] = await Promise.all([api.dashboard(), treeSettings.ensure()])
     board.value = answer
-    tree.value = answer.home ? await familyWindow(answer.home.person.id) : null
+    await loadFamily(answer.home?.person.id ?? null)
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The dashboard could not be loaded')
   } finally {

@@ -24,18 +24,17 @@ export interface PhoneFamily {
 
 type TreeLike = Pick<Tree, 'people' | 'families' | 'focus_id'>
 
-/** The couple `id` is a child of (by birth first, then any), father first; null when none. */
+/** The couple `id` is a child of, father first: the one with the most birth links to them
+ * (both parents by birth before a mother and a stepfather), the earlier on a tie. */
 function parentsOf(tree: TreeLike, people: Map<string, TreePerson>, id: string): [Slot, Slot] {
-  const families = tree.families.filter((family) =>
-    family.children.some((child) => child.person_id === id),
-  )
-  const family =
-    families.find((candidate) =>
-      candidate.children.some(
-        (child) =>
-          child.person_id === id && (child.relation1 === 'birth' || child.relation2 === 'birth'),
-      ),
-    ) ?? families[0]
+  const births = (family: TreeLike['families'][number]) => {
+    const child = family.children.find((entry) => entry.person_id === id)
+    return child ? Number(child.relation1 === 'birth') + Number(child.relation2 === 'birth') : -1
+  }
+  let family: TreeLike['families'][number] | undefined
+  for (const candidate of tree.families)
+    if (births(candidate) >= 0 && (!family || births(candidate) > births(family)))
+      family = candidate
   if (!family) return [null, null]
   const pair = [family.partner1_id, family.partner2_id].map((pid) =>
     pid ? (people.get(pid) ?? null) : null,

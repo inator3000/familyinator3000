@@ -33,7 +33,7 @@ import {
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { Person, PersonSummary, RelativeKind, Sex, Tree } from '../../api/contracts'
+import type { Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
@@ -67,21 +67,20 @@ import { placePath } from '../../lib/places'
 import { citedSources, proofCounts } from '../../lib/proof'
 import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
-import { PHONE_FAMILY_WINDOW } from '../../lib/phoneFamily'
-import { FAMILY_SCOPE_WINDOW, familyScope } from '../../lib/treeScope'
+import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
-import { useIsMobile, usePhoneFamily } from '../../lib/viewport'
+import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
 // The family diagram is drawn the way up the member's tree is.
 const treeSettings = useTreeSettingsStore()
 const isMobile = useIsMobile()
-const phoneFamilyOn = usePhoneFamily()
 
 const id = computed(() => String(route.params.id ?? ''))
 const person = shallowRef<Person | null>(null)
-const tree = shallowRef<Tree | null>(null)
+/** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
+const { tree, phone: phoneFamilyOn, load: loadFamily } = useFamilyDiagram()
 const homeId = ref<string | null>(null)
 const loading = ref(true)
 const failure = ref('')
@@ -103,34 +102,15 @@ const editingFamily = ref(false)
 const editedFamily = ref<string | null>(null)
 let generation = 0
 
-/** The family diagram's people: the family card's window, or on a phone parents, grandparents
- * and children (PhoneFamily). */
-async function familyWindow(personId: string): Promise<Tree> {
-  if (phoneFamilyOn.value) return api.tree({ focus: personId, ...PHONE_FAMILY_WINDOW })
-  return familyScope(await api.tree({ focus: personId, ...FAMILY_SCOPE_WINDOW }))
-}
-// Across the phone breakpoint the diagram asks for its other window.
-watch(phoneFamilyOn, async () => {
-  if (!person.value) return
-  const mine = generation
-  const personId = person.value.id
-  try {
-    const window = await familyWindow(personId)
-    if (mine === generation) tree.value = window
-  } catch {
-    // The diagram keeps what it had; the next load asks again.
-  }
-})
-
 async function load() {
   const mine = ++generation
   loading.value = true
   failure.value = ''
   notFound.value = false
   try {
-    const [record, window, home] = await Promise.all([
+    const [record, , home] = await Promise.all([
       api.person(id.value),
-      familyWindow(id.value),
+      loadFamily(id.value),
       api.homePerson(),
       treeSettings.ensure(),
     ])
@@ -141,7 +121,6 @@ async function load() {
       return
     }
     person.value = record
-    tree.value = window
     homeId.value = home.person?.id ?? null
   } catch (error) {
     if (mine !== generation) return

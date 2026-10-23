@@ -43,4 +43,45 @@ describe('the family on a phone', () => {
     expect(family.parents.map((parent) => given(parent.person))).toEqual(['Petro', null])
     expect(family.parents[1].parents).toEqual([null, null])
   })
+
+  /** Mykola's parents' family changed by `change`. */
+  const withParents = (change: (family: Tree['families'][number]) => Tree['families'][number]) => ({
+    ...tree,
+    families: tree.families.map((family) =>
+      family.children.some((child) => child.person_id === tree.focus_id) ? change(family) : family,
+    ),
+  })
+
+  it('puts the father on the left when the mother is the first partner', () => {
+    const family = phoneFamily(
+      withParents((f) => ({ ...f, partner1_id: f.partner2_id, partner2_id: f.partner1_id })),
+    )!
+    expect(family.parents.map((parent) => given(parent.person))).toEqual(['Petro', 'Kateryna'])
+    expect(family.parents[0].parents.map(given)).toEqual(['Hryhorii', 'Paraskeviia'])
+  })
+
+  it('keeps a missing father’s slot on the left, whichever partner the mother is', () => {
+    for (const change of [
+      (f: Tree['families'][number]) => ({ ...f, partner1_id: null }),
+      (f: Tree['families'][number]) => ({ ...f, partner1_id: f.partner2_id, partner2_id: null }),
+    ]) {
+      const family = phoneFamily(withParents(change))!
+      expect(family.parents.map((parent) => given(parent.person))).toEqual([null, 'Kateryna'])
+      expect(family.parents[1].parents.map(given)).toEqual(['Fedir', 'Mariia'])
+    }
+  })
+
+  it('takes the birth couple over a mother and stepfather listed first', () => {
+    const stepan = tree.people.find((person) => person.given === 'Stepan')!
+    const kateryna = tree.people.find((person) => person.given === 'Kateryna')!
+    const step = {
+      ...tree.families[0]!,
+      id: 'step-family',
+      partner1_id: stepan.id,
+      partner2_id: kateryna.id,
+      children: [{ person_id: tree.focus_id!, position: 0, relation1: 'step', relation2: 'birth' }],
+    }
+    const family = phoneFamily({ ...tree, families: [step, ...tree.families] } as Tree)!
+    expect(family.parents.map((parent) => given(parent.person))).toEqual(['Petro', 'Kateryna'])
+  })
 })
