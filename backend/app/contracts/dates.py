@@ -62,7 +62,10 @@ class DateIn(StrictRequestModel):
     ``21 Feb 1894 O.S.``, ``(phrase)``) or as people type it (``07.07.2012``,
     ``2012-07-07``, ``7 липня 2012 р.``). A phrase alone is a date too."""
 
-    text: DateText = Field(default=None, description="GEDCOM, display or typed form (07.07.2012, 2012-07-07, 7 липня 2012 р.); replaces the parts")
+    text: DateText = Field(
+        default=None,
+        description="GEDCOM, display or typed form (07.07.2012, 2012-07-07, 7 липня 2012 р.); replaces the parts",
+    )
     qualifier: DateQualifier = DateQualifier.EXACT
     start: PartialDateIn | None = None
     end: PartialDateIn | None = None

@@ -263,8 +263,10 @@ REFUSED = [
         (
             slashed,
             "text",
-            "Write the date with dots, day first (07.07.2012): "
-            "with slashes the day and the month can swap",
+            (
+                "Write the date with dots, day first (07.07.2012): "
+                "with slashes the day and the month can swap"
+            ),
         )
         for slashed in ("07/07/2012", "7/7/2012", "07/2012", "abt. 07/07/2012")
     ],
