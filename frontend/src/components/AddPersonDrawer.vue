@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { NInput, useMessage } from 'naive-ui'
+import { NInput } from 'naive-ui'
 import {
   ActionButton,
   FormField,
@@ -61,8 +61,9 @@ const emit = defineEmits<{
   openFamily: [familyId: string]
 }>()
 
-const message = useMessage()
 const relation = ref<RelativeKind>('child')
+// Saved, but the server warns (a partner of their own ancestor): the sheet stays to say so.
+const warned = ref<string[]>([])
 const who = ref<'new' | 'existing'>('new')
 const given = ref('')
 const patronymic = ref('')
@@ -197,6 +198,7 @@ function latestFamily(list: PartnerFamily[]): PartnerFamily | null {
 }
 
 function reset() {
+  warned.value = []
   relation.value = props.target.relation ?? 'child'
   who.value = 'new'
   given.value = ''
@@ -483,9 +485,7 @@ async function submit() {
         ...(who.value === 'existing' ? { person_id: picked.value!.id } : { person: personInput() }),
       })
       saved = answer.person
-      // A partner of their own ancestor is saved; the drawer closes, the warning stays a while.
-      for (const warning of answer.family.warnings)
-        message.warning(familyWarningText(warning), { duration: 10_000 })
+      warned.value = answer.family.warnings.map(familyWarningText)
     } else {
       saved = await api.createPerson(personInput())
     }
@@ -497,7 +497,7 @@ async function submit() {
       }
     }
     emit('saved', saved)
-    if (mine === opening) show.value = false
+    if (mine === opening && !warned.value.length) show.value = false
   } catch (error) {
     if (mine !== opening) return
     // Graph rules (a cycle, a third birth parent, a pair that already has a family) in words.
@@ -521,7 +521,10 @@ async function submit() {
 
 <template>
   <ModalCard v-model:show="show" :title="title" :subtitle="subtitle" size="compact" :busy="busy">
-    <form class="fam-add" @submit.prevent="save">
+    <FormStack v-if="warned.length">
+      <InlineNotice v-for="text in warned" :key="text" tone="warning">{{ text }}</InlineNotice>
+    </FormStack>
+    <form v-else class="fam-add" @submit.prevent="save">
       <FormStack>
         <FormField v-if="anchor && !presetFamily" group label="Relation">
           <SegmentedPicker
@@ -742,8 +745,12 @@ async function submit() {
     </form>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="placePending" @click="save">Save</ActionButton>
+        <SoftButton :disabled="busy" @click="show = false">
+          {{ warned.length ? 'Close' : 'Cancel' }}
+        </SoftButton>
+        <ActionButton v-if="!warned.length" :loading="saving" :disabled="placePending" @click="save"
+          >Save</ActionButton
+        >
       </ModalFooter>
     </template>
   </ModalCard>

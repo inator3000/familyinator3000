@@ -6,12 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, warning: vi.fn() }
+  return { fetcher }
 })
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: mocks.warning }),
-}))
 
 import { setTokensFromResponse } from '../../src/api/client'
 import { FormSelect } from '@inator/ui-kit'
@@ -530,15 +526,18 @@ describe('Add a relative', () => {
         },
         { status: 201 },
       )
-    mocks.warning.mockReset()
     await open('partner')
     await type('e.g. Mykola', 'Ivan')
     button('Save').click()
     await flushPromises()
     expect(wrapper!.emitted('saved')).toHaveLength(1)
-    expect(mocks.warning).toHaveBeenCalledWith(`Saved all the same: ${message}.`, {
-      duration: 10_000,
-    })
+    // The sheet stays, with the form gone, to say so; Close shuts it.
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    expect(document.body.textContent).toContain(`Saved all the same: ${message}.`)
+    expect(() => button('Save')).toThrow()
+    button('Close').click()
+    await flushPromises()
+    expect(wrapper!.emitted('update:show')).toEqual([[false]])
   })
 
   it('shows the server’s date message on the Born field and keeps the sheet open', async () => {
