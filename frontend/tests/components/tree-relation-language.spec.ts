@@ -280,8 +280,10 @@ describe('the relation names switch', () => {
 
     expect(kinLine(HRYHORII)).toBe('прапрадід · 1/16')
     expect(kinLine(MYKOLA)).toBe('дід · 1/4')
-    expect(panelLine()).toBe('прапрадід · 1/16')
-    expect(banner()).toBe('Hryhorii: прапрадід · 1/16')
+    expect(panelLine()).toBe('Прапрадід · 1/16')
+    // A label starts with a capital in either language; the cards' lines and the chain's
+    // words in brackets stay lower case, as in English.
+    expect(banner()).toBe('Hryhorii: Прапрадід · 1/16')
     expect(chain()).toBe(
       'You → Petro (батько) → Mykola (дід) → Petro (прадід) → Hryhorii (прапрадід)',
     )
@@ -322,11 +324,11 @@ describe('the relation names switch', () => {
     radio('Українська')!.click()
     await flushPromises()
     expect(rows()).toEqual([
-      'батько',
-      'мачуха · дружина батька',
-      'дружина · m. 1947',
-      'син',
-      'єдинокровний брат · via Petro',
+      'Батько',
+      'Мачуха · дружина батька',
+      'Дружина · m. 1947',
+      'Син',
+      'Єдинокровний брат · via Petro',
     ])
     // Only the relation words: the section and its buttons stay English.
     const panel = document.body.querySelector('.fam-panel')!.textContent
@@ -358,8 +360,10 @@ describe('the relation names switch', () => {
     await flushPromises()
     expect(stored.relation_language).toBe('uk')
     expect(kinLine(HRYHORII)).toBe('прапрадід · 1/16')
-    expect(panelLine()).toBe('прапрадід · 1/16')
-    expect(banner()).toBe('Hryhorii: прапрадід · 1/16')
+    expect(panelLine()).toBe('Прапрадід · 1/16')
+    // A label starts with a capital in either language; the cards' lines and the chain's
+    // words in brackets stay lower case, as in English.
+    expect(banner()).toBe('Hryhorii: Прапрадід · 1/16')
     expect(chain()).toBe(
       'You → Petro (батько) → Mykola (дід) → Petro (прадід) → Hryhorii (прапрадід)',
     )
@@ -402,7 +406,7 @@ describe('the relation names switch', () => {
     await open()
     expect(cardOf(HRYHORII).querySelector('.fam-node__kin')).toBeNull()
     await showHryhoriisPath()
-    expect(panelLine()).toBe('прапрадід · 1/16')
+    expect(panelLine()).toBe('Прапрадід · 1/16')
     expect(chain()).toBe(
       'You → Petro (батько) → Mykola (дід) → Petro (прадід) → Hryhorii (прапрадід)',
     )

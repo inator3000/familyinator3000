@@ -20,6 +20,8 @@ type SuggestionAction =
   | { kind: 'photos'; upload: boolean }
   /** The merge comparison with another record that may be the same person. */
   | { kind: 'duplicate'; personId: string }
+  /** Saves this sex on the record at once (one tap; the person update). */
+  | { kind: 'sex'; sex: 'male' | 'female' }
 
 export interface Suggestion {
   key: string
@@ -29,6 +31,8 @@ export interface Suggestion {
   action: SuggestionAction
   /** A second answer that hides the suggestion for good ("Not a duplicate"). */
   dismiss?: string
+  /** Another action of the same weight under the first ("Male" under "Female"). */
+  second?: { button: string; action: SuggestionAction }
 }
 
 export interface MissingParents {
@@ -188,6 +192,23 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       text: 'None of their photos has a date, so how recent they are is unknown.',
       button: 'Show photos',
       action: { kind: 'photos', upload: false },
+    })
+  }
+  // Nothing is set by the patronymic: the one it tells is offered first, and says why.
+  if (person.sex === 'unknown') {
+    const hint = person.sex_hint ?? null
+    const male = { button: 'Male', action: { kind: 'sex', sex: 'male' } } as const
+    const female = { button: 'Female', action: { kind: 'sex', sex: 'female' } } as const
+    const [first, second] = hint?.sex === 'female' ? [female, male] : [male, female]
+    items.push({
+      key: 'sex',
+      title: 'Set sex',
+      text: hint
+        ? `${hint.sex === 'female' ? 'Female' : 'Male'} · from the patronymic ${hint.patronymic}.`
+        : 'Sex unknown. Relation names (son or daughter) and name forms go by it.',
+      button: first.button,
+      action: first.action,
+      second,
     })
   }
   // From the birth father by the archive's name forms (Settings → Name forms). A record

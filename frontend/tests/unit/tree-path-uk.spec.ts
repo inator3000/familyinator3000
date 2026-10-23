@@ -149,20 +149,20 @@ describe('the path sentence in Ukrainian', () => {
 
   it('is the name with the distance, after whoever it names', () => {
     expect(pathSentence(found, { to: 'Petro', from: 'Ivan', fromHome: true }, 'uk')).toBe(
-      'Petro: троюрідний дядько · 1/64',
+      'Petro: Троюрідний дядько · 1/64',
     )
     expect(pathSentence(found, { to: 'Petro', from: 'Ivan', fromHome: false }, 'uk')).toBe(
-      'Petro: троюрідний дядько · 1/64',
+      'Petro: Троюрідний дядько · 1/64',
     )
     expect(
       pathSentence(found, { to: 'Andrii', from: 'Ivan', fromHome: false, toHome: true }, 'uk'),
-    ).toBe('You: троюрідний дядько · 1/64')
+    ).toBe('You: Троюрідний дядько · 1/64')
     const inLaw = {
       people: ['a', 'b'],
       kinship: { name: 'шурин', coefficient: null, blood: false },
     }
     expect(pathSentence(inLaw, { to: 'Bohdan', from: 'Ivan', fromHome: true }, 'uk')).toBe(
-      'Bohdan: шурин',
+      'Bohdan: Шурин',
     )
     expect(
       pathSentence(

@@ -208,13 +208,13 @@ const KIND_MARK: Partial<Record<ChildRelation, string>> = {
 export function parentLabel(sex: Sex, relation: ChildRelation): string {
   const base = sex === 'male' ? 'Father' : sex === 'female' ? 'Mother' : 'Parent'
   const mark = KIND_MARK[relation]
-  return mark ? `${capital(mark)} ${base.toLowerCase()}` : base
+  return mark ? `${labelCase(mark)} ${base.toLowerCase()}` : base
 }
 
 export function childLabel(sex: Sex, relation: ChildRelation): string {
   const base = sex === 'male' ? 'Son' : sex === 'female' ? 'Daughter' : 'Child'
   const mark = relation === 'adopted' ? 'adopted' : KIND_MARK[relation]
-  return mark ? `${capital(mark)} ${base.toLowerCase()}` : base
+  return mark ? `${labelCase(mark)} ${base.toLowerCase()}` : base
 }
 
 export function partnerLabel(sex: Sex, kind: string): string {
@@ -225,12 +225,12 @@ export function partnerLabel(sex: Sex, kind: string): string {
 export function siblingLabel(sibling: Sibling): string {
   const sex = sibling.person.sex
   const base = sex === 'male' ? 'brother' : sex === 'female' ? 'sister' : 'sibling'
-  if (sibling.kind === 'full') return capital(base)
+  if (sibling.kind === 'full') return labelCase(base)
   if (sibling.kind === 'half') {
     const via = viaParents(sibling)
     return via ? `Half-${base} · ${via}` : `Half-${base}`
   }
-  return `${capital(sibling.kind === 'adoptive' ? 'adoptive' : 'step')} ${base}`
+  return `${labelCase(sibling.kind === 'adoptive' ? 'adoptive' : 'step')} ${base}`
 }
 
 /** "Stepmother · Petro's wife": a parent's partner who is not the person's parent. */
@@ -267,7 +267,10 @@ export function familyDates(family: {
   return parts.join(' · ')
 }
 
-function capital(text: string): string {
+/** A relation word where it starts a label (a Relatives row, the panel's kin line, the path's
+ * answer) takes a capital in either language: "Мачуха · дружина батька", as "Stepmother ·
+ * Petro's wife". Inside running text the words stay as written. */
+export function labelCase(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
@@ -288,8 +291,8 @@ function viaParents(sibling: Sibling): string {
 /**
  * Everyone the person page and the tree panel list, in reading order. With `language` 'uk'
  * (the tree's Relation names) each relation is the server's Ukrainian name, the words the
- * tree's cards use ("мачуха · дружина батька", "єдинокровна сестра · via Petro"); names and
- * the family's dates stay as they are.
+ * tree's cards use, with a capital as the English labels have ("Мачуха · дружина батька",
+ * "Єдинокровна сестра · via Petro"); names and the family's dates stay as they are.
  */
 export function relativeLines(
   person: Pick<Person, 'relatives'>,
@@ -301,7 +304,7 @@ export function relativeLines(
     for (const parent of family.parents) {
       lines.push({
         person: parent.person,
-        role: uk ? parent.role_uk : parentLabel(parent.person.sex, parent.relation),
+        role: uk ? labelCase(parent.role_uk) : parentLabel(parent.person.sex, parent.relation),
         detail: '',
       })
     }
@@ -309,7 +312,7 @@ export function relativeLines(
   for (const step of person.relatives.step_parents) {
     lines.push({
       person: step.person,
-      role: uk ? `${step.role_uk} · ${step.link_uk}` : stepParentLabel(step),
+      role: uk ? labelCase(`${step.role_uk} · ${step.link_uk}`) : stepParentLabel(step),
       detail: '',
     })
   }
@@ -319,7 +322,7 @@ export function relativeLines(
         person: family.partner,
         role:
           uk && family.partner_role_uk
-            ? family.partner_role_uk
+            ? labelCase(family.partner_role_uk)
             : partnerLabel(family.partner.sex, family.kind),
         detail: familyDates(family),
       })
@@ -327,7 +330,7 @@ export function relativeLines(
     for (const child of family.children) {
       lines.push({
         person: child.person,
-        role: uk ? child.role_uk : childLabel(child.person.sex, child.relation),
+        role: uk ? labelCase(child.role_uk) : childLabel(child.person.sex, child.relation),
         detail: '',
       })
     }
@@ -335,7 +338,9 @@ export function relativeLines(
     for (const child of partner ? family.stepchildren : []) {
       lines.push({
         person: child.person,
-        role: uk ? `${child.role_uk} · ${child.link_uk}` : stepchildLabel(child, partner!),
+        role: uk
+          ? labelCase(`${child.role_uk} · ${child.link_uk}`)
+          : stepchildLabel(child, partner!),
         detail: '',
       })
     }
@@ -344,7 +349,9 @@ export function relativeLines(
     const via = viaParents(sibling)
     lines.push({
       person: sibling.person,
-      role: uk ? [sibling.role_uk, via].filter(Boolean).join(' · ') : siblingLabel(sibling),
+      role: uk
+        ? labelCase([sibling.role_uk, via].filter(Boolean).join(' · '))
+        : siblingLabel(sibling),
       detail: '',
     })
   }

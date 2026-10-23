@@ -8,6 +8,7 @@
  * the sentence is the app's English.
  */
 import type { Kinship, Tree, TreePath, TreePathLink, TreeSettings } from '../api/contracts'
+import { labelCase } from './people'
 
 export type RelationLanguage = TreeSettings['relation_language']
 
@@ -261,7 +262,7 @@ export function kinText(kinship: Kinship): string {
 
 /** "Zakhar is your second cousin once removed · 1/32" (from the member's Home person) or
  * "Zakhar is Matvii's …"; "Not related through recorded links" without a chain. With Ukrainian
- * relation names the sentence is the name alone, "Zakhar: троюрідний брат · 1/32": an English
+ * relation names the sentence is the name alone, "Zakhar: Троюрідний брат · 1/32": an English
  * possessive cannot frame a Ukrainian word, and the path's title says whom it is from. */
 export function pathSentence(
   path: Pick<TreePath, 'people' | 'kinship'>,
@@ -271,7 +272,7 @@ export function pathSentence(
   if (!path.people.length) return 'Not related through recorded links'
   const [who, is] = names.toHome ? ['You', 'are'] : [names.to, 'is']
   if (!path.kinship) return `${who} and ${names.from} are related through recorded links`
-  if (language === 'uk') return `${who}: ${kinText(path.kinship)}`
+  if (language === 'uk') return `${who}: ${labelCase(kinText(path.kinship))}`
   const whose = names.fromHome ? 'your' : `${names.from}’s`
   return `${who} ${is} ${whose} ${kinText(path.kinship)}`
 }

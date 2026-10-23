@@ -46,6 +46,7 @@ const board = (people: number) => ({
     unsourced_facts: 0,
     unsourced_people: 0,
     photo: photos,
+    ...checks,
   },
   home: null,
   coverage: [],
@@ -57,6 +58,8 @@ let people = 1
 let firstBirth = 2017
 /** Living people with a Photo gap. */
 let photos = 0
+/** The other research counts, over the zeros. */
+let checks: Record<string, number> = {}
 
 const member = {
   id: '019f0000-0000-7000-8000-00000000000a',
@@ -73,6 +76,7 @@ let wrapper: ReturnType<typeof mount> | null = null
 beforeEach(() => {
   people = 1
   photos = 0
+  checks = {}
   firstBirth = 2017
   document.body.innerHTML = ''
   mocks.fetcher.mockReset()
@@ -187,6 +191,24 @@ describe('the Dashboard', () => {
     photos = 2
     await mountDashboard()
     expect(text()).toContain('2 people without a photo or a recent one')
+  })
+
+  // Misaka 19294: «мб ховати пусті (0) запити і коли взагалі пусто ховати сам блок?»
+  it('lists only the research checks with something to do', async () => {
+    checks = { missing_parents: 2, unsourced_facts: 3, unsourced_people: 1 }
+    await mountDashboard()
+    expect(text()).toContain('Research to-do')
+    expect(text()).toContain('2 people missing a parent')
+    expect(text()).toContain('3 facts without a source · in 1 person')
+    expect(text()).not.toContain('with conflicting records')
+    expect(text()).not.toContain('without a birth date')
+    expect(text()).not.toContain('without a photo')
+  })
+
+  it('leaves the research card out when every check is at 0', async () => {
+    await mountDashboard()
+    expect(text()).toContain('Archive')
+    expect(text()).not.toContain('Research to-do')
   })
 
   // Misaka 19138: the span is the Archive header's; the Years card no longer repeats it.

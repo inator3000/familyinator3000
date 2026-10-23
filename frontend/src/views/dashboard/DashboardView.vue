@@ -180,7 +180,8 @@ const research = computed(() => {
       to: null,
     },
   ]
-  return items
+  // A check with nothing to do is left out; with none left, so is the card.
+  return items.filter((item) => item.count > 0)
 })
 
 async function chooseHome(person: PersonSummary) {
@@ -380,15 +381,11 @@ function saved(person: PersonSummary) {
             </div>
           </PageCard>
 
-          <PageCard>
+          <PageCard v-if="research.length">
             <SectionHeader title="Research to-do" size="sm" />
             <div class="fam-rows home-rows">
               <template v-for="(item, index) in research" :key="item.key">
-                <InteractiveRow
-                  v-if="item.to && item.count"
-                  :last="index === research.length - 1"
-                  :to="item.to"
-                >
+                <InteractiveRow v-if="item.to" :last="index === research.length - 1" :to="item.to">
                   <template #leading>
                     <span v-if="item.key === 'unsourced'" class="home-mark"
                       ><ProofMark state="unconfirmed" :size="16" /></span

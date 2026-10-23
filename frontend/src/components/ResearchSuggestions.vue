@@ -40,6 +40,14 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
           <span class="fam-suggest__actions">
             <SoftButton size="tiny" @click="emit('follow', item)">{{ item.button }}</SoftButton>
             <SoftButton
+              v-if="item.second"
+              size="tiny"
+              @click="emit('follow', { ...item, action: item.second.action })"
+              >{{
+                item.second.button
+              }}</SoftButton
+            >
+            <SoftButton
               v-if="item.dismiss"
               size="tiny"
               variant="quiet"
@@ -59,8 +67,8 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
 .fam-suggest__rows {
   margin: 6px -6px 0;
 }
-/* A second answer ("Not a duplicate") stands under the first: side by side they would
-   squeeze the text in the tree's panel. */
+/* A second answer ("Not a duplicate", "Male" under "Female") stands under the first: side by
+   side they would squeeze the text in the tree's panel. */
 .fam-suggest__actions {
   display: flex;
   flex-direction: column;

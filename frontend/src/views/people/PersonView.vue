@@ -204,7 +204,8 @@ function follow(suggestion: Suggestion) {
   } else if (action.kind === 'duplicate') {
     mergeInto.value = action.personId
     merging.value = true
-  } else {
+  } else if (action.kind === 'sex') void setSex(action.sex)
+  else {
     // The competing records sit on the timeline with their "Make preferred".
     const card = document.getElementById('person-events')
     card?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -286,6 +287,17 @@ function onMenu(key: string | number) {
     merging.value = true
   }
 }
+/** "Set sex": one tap saves it (the person update); the answer is the record without it. */
+const { run: setSex } = useAsyncAction(async (sex: 'male' | 'female') => {
+  const record = p.value
+  if (!record) return
+  failure.value = ''
+  try {
+    edited(await api.updatePerson(record.id, { sex }))
+  } catch (error) {
+    failure.value = requestFailureMessage(error, 'The sex could not be saved')
+  }
+})
 /** "Not a duplicate": the answer is the record without that suggestion. */
 async function dismiss(suggestion: Suggestion) {
   const action = suggestion.action

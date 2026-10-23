@@ -496,6 +496,41 @@ describe('the person page’s actions', () => {
     expect(body.family_id ?? null).toBeNull()
   })
 
+  // Misaka 19294: «Research suggestions - set sex if missing».
+  it('sets an unknown sex in one tap from the suggestions, never by itself', async () => {
+    const patches: unknown[] = []
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+      if (url.pathname === `/api/people/${record.id}` && init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body))
+        patches.push(body)
+        record = { ...record, ...body, sex_hint: null }
+      }
+      return respond(input)
+    })
+    await open('', (person) => {
+      person.sex = 'unknown'
+      person.sex_hint = { sex: 'male', patronymic: 'Іванович' }
+    })
+    const text = () => document.body.textContent ?? ''
+    expect(text()).toContain('Male · from the patronymic Іванович.')
+    expect(patches).toEqual([])
+    const tap = (label: string) =>
+      [...document.body.querySelectorAll<HTMLButtonElement>('.fam-suggest button')].find(
+        (b) => b.textContent?.trim() === label,
+      )
+    // The patronymic's choice first; the other one under it.
+    expect(
+      [...document.body.querySelectorAll('.fam-suggest button')]
+        .map((b) => b.textContent?.trim())
+        .filter((label) => label === 'Male' || label === 'Female'),
+    ).toEqual(['Male', 'Female'])
+    tap('Female')!.click()
+    await flushPromises()
+    expect(patches).toEqual([{ sex: 'female' }])
+    expect(text()).not.toContain('Set sex')
+  })
+
   it('opens a birth recorded as a phrase alone for its date from "Add birth"', async () => {
     await open('', (person) => {
       const phrase = {

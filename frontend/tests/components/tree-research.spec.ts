@@ -366,6 +366,39 @@ describe('research mode on the tree page', () => {
     answers = []
   })
 
+  // Misaka 19294: «Research suggestions - set sex if missing».
+  it('sets an unknown sex in one tap, what the patronymic tells first, and reloads the tree', async () => {
+    let sex = 'unknown'
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+      const method = (
+        (input instanceof Request ? input.method : init?.method) ?? 'GET'
+      ).toUpperCase()
+      if (url.pathname === `/api/people/${OLENA}`) {
+        if (method === 'PATCH') sex = JSON.parse(String(init?.body)).sex
+        return Response.json({
+          ...record(OLENA),
+          sex,
+          sex_hint: sex === 'unknown' ? { sex: 'female', patronymic: 'Тарасівна' } : null,
+        })
+      }
+      return reply(input, init)
+    })
+    await open()
+    await click(toggle())
+    await select(OLENA)
+    expect(suggestionTitles()).toContain('Set sex')
+    const panel = () => document.body.querySelector('.fam-panel')?.textContent ?? ''
+    expect(panel()).toContain('Female · from the patronymic Тарасівна.')
+    const before = calls('/api/tree').length
+
+    await click(button('Female')!)
+    const [patch] = calls(`/api/people/${OLENA}`, 'PATCH')
+    expect(JSON.parse(String(patch![1]?.body))).toEqual({ sex: 'female' })
+    expect(suggestionTitles()).not.toContain('Set sex')
+    expect(calls('/api/tree').length).toBeGreaterThan(before)
+  })
+
   it('opens the person page at the competing records for "Choose"', async () => {
     await open()
     await click(toggle())

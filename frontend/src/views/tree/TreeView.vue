@@ -42,7 +42,7 @@ import TreeExportDialog from '../../components/TreeExportDialog.vue'
 import TreePathChain from '../../components/TreePathChain.vue'
 import TreeResearchLegend from '../../components/TreeResearchLegend.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
-import { givenName, shortName } from '../../lib/people'
+import { givenName, labelCase, shortName } from '../../lib/people'
 import { gapCounts, type GapKind, treeGaps } from '../../lib/research'
 import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import type { TreeEmphasis } from '../../lib/treeEmphasis'
@@ -434,11 +434,11 @@ const pathEmphasis = computed<TreeEmphasis | null>(() => {
 const emphasis = computed<TreeEmphasis | null>(() => pathEmphasis.value ?? researchEmphasis.value)
 
 /** The panel's line: "Your great-uncle · 1/8", from the tree data; a Ukrainian name stands
- * alone, "двоюрідний дід · 1/8" (an English "Your" before it would read half in each). */
+ * alone, "Двоюрідний дід · 1/8" (an English "Your" before it would read half in each). */
 const kinshipLine = computed(() => {
   const kinship = selectedPerson.value?.kinship
   if (!kinship) return ''
-  return treeLanguage.value === 'uk' ? kinText(kinship) : `Your ${kinText(kinship)}`
+  return treeLanguage.value === 'uk' ? labelCase(kinText(kinship)) : `Your ${kinText(kinship)}`
 })
 const homePathShown = computed(
   () =>
@@ -558,13 +558,30 @@ function follow(suggestion: Suggestion) {
   else if (action.kind === 'edit') {
     editPrefill.value = action.prefill ?? null
     editing.value = true
-  } else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
+  } else if (action.kind === 'sex') void setSex(record, action.sex)
+  else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
 }
 
 /** "Not a duplicate" from the panel: the answer is the record without that suggestion; a
  * failure says so above the suggestions, which stay. */
 const dismissFailure = ref('')
 watch(selected, () => (dismissFailure.value = ''))
+/** "Set sex" from the panel: one tap saves it; the card and the panel refetch as after an edit.
+ * A failure says so above the suggestions, which stay. */
+let settingSex = false
+async function setSex(record: Person, sex: 'male' | 'female') {
+  if (settingSex) return
+  settingSex = true
+  dismissFailure.value = ''
+  try {
+    edited(await api.updatePerson(record.id, { sex }))
+  } catch (error) {
+    if (selected.value === record.id)
+      dismissFailure.value = requestFailureMessage(error, 'The sex could not be saved')
+  } finally {
+    settingSex = false
+  }
+}
 async function dismiss(suggestion: Suggestion) {
   const record = detail.value
   const action = suggestion.action

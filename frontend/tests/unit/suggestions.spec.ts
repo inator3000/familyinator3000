@@ -322,4 +322,34 @@ describe('name suggestions from the father', () => {
     expect(items.map((item) => item.title)).toEqual(['Add the surname'])
     expect(items[0]!.action).toEqual({ kind: 'edit' })
   })
+
+  it('asks for an unknown sex with one tap each way, and never sets it', () => {
+    const [ask] = suggestionsFor(person({ sex: 'unknown', sex_hint: null }), known)
+    expect(ask).toMatchObject({
+      key: 'sex',
+      title: 'Set sex',
+      button: 'Male',
+      action: { kind: 'sex', sex: 'male' },
+      second: { button: 'Female', action: { kind: 'sex', sex: 'female' } },
+    })
+    // A known sex, or "other", is not asked for.
+    for (const sex of ['male', 'female', 'other'] as const)
+      expect(suggestionsFor(person({ sex }), known).map((item) => item.key)).not.toContain('sex')
+  })
+
+  it('offers what the patronymic tells first, and says so', () => {
+    const female = suggestionsFor(
+      person({ sex: 'unknown', sex_hint: { sex: 'female', patronymic: 'Тарасівна' } }),
+      known,
+    ).find((item) => item.key === 'sex')
+    expect(female?.text).toBe('Female · from the patronymic Тарасівна.')
+    expect([female?.button, female?.second?.button]).toEqual(['Female', 'Male'])
+    expect(female?.action).toEqual({ kind: 'sex', sex: 'female' })
+    const male = suggestionsFor(
+      person({ sex: 'unknown', sex_hint: { sex: 'male', patronymic: 'Тарасович' } }),
+      known,
+    ).find((item) => item.key === 'sex')
+    expect(male?.text).toBe('Male · from the patronymic Тарасович.')
+    expect([male?.button, male?.second?.button]).toEqual(['Male', 'Female'])
+  })
 })
