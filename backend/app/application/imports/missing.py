@@ -394,9 +394,23 @@ async def _attach(
                 picture = stored.picture
                 first = alive[0]
                 now = utc_now()
+                resolver.stamp = now
                 title = first.title or posixpath.splitext(file_key(name))[0] or kind
                 facts = first.data or {}
                 place_id = await resolver.resolve(db, _place(facts.get("place")))
+                # Places its own facts bring are the import's, as the run's are.
+                for created in resolver.created:
+                    db.add(
+                        GedcomRecord(
+                            workspace_id=workspace_id,
+                            import_id=first.import_id,
+                            kind="place",
+                            record_id=created,
+                            part_id=UUID(int=0),
+                            data={"created": True},
+                        )
+                    )
+                resolver.created.clear()
                 db.add(
                     Media(
                         id=media_id,

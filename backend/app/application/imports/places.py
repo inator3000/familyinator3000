@@ -144,7 +144,9 @@ class Resolver:
                     latitude=ref.latitude,
                     longitude=ref.longitude,
                     updated_by_id=self.actor_id,
-                    **({"updated_at": self.stamp} if self.stamp else {}),
+                    # Not an edit of the place (``imports.changes``): the import that
+                    # gave them is on record (its ``coordinated`` row).
+                    updated_at=Place.updated_at,
                 )
             )
             self.coordinates.add(place_id)

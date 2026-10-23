@@ -247,6 +247,7 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
         db,
         select(PlaceParent.parent_id).where(
             PlaceParent.parent_id.in_(places),
+            PlaceParent.place_id.not_in(places),
             PlaceParent.place_id.in_(
                 select(Place.id).filter_by(**own).where(clock.later(Place.created_at))
             ),

@@ -602,7 +602,7 @@ async def _undo(
                     Place.latitude == latitude,
                     Place.longitude == longitude,
                 )
-                .values(latitude=None, longitude=None),
+                .values(latitude=None, longitude=None, updated_at=Place.updated_at),
                 execution_options=opts(),
             )
         await db.execute(

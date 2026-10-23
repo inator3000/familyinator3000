@@ -39,6 +39,16 @@ FILE = lines(
 ).encode()
 
 LATER = lines("0 @I1@ INDI", "1 NAME Марко /Гнатюк/", "1 DEAT", "2 PLAC Зіньків").encode()
+# The same, giving the place coordinates.
+LATER_MAP = lines(
+    "0 @I1@ INDI",
+    "1 NAME Марко /Гнатюк/",
+    "1 DEAT",
+    "2 PLAC Зіньків",
+    "3 MAP",
+    "4 LATI N50.2",
+    "4 LONG E34.4",
+).encode()
 
 UNTOUCHED = {
     "person": 0,
@@ -281,9 +291,12 @@ async def test_a_touched_import_cannot_be_undone(
     assert "Остап" in await _people(owner)
 
 
-async def test_a_later_import_using_its_place_turns_undo_off(owner, api_database, stores) -> None:
+@pytest.mark.parametrize("later", [LATER, LATER_MAP], ids=["plain", "with coordinates"])
+async def test_a_later_import_using_its_place_turns_undo_off(
+    owner, api_database, stores, later
+) -> None:
     first = await imported(owner, api_database, stores, FILE)
-    second = await imported(owner, api_database, stores, LATER, name="later.ged")
+    second = await imported(owner, api_database, stores, later, name="later.ged")
     assert len((await owner.ok("GET", "/api/places"))["items"]) == 1
     state = await _undo_state(owner, first["id"])
     assert (state["available"], _touched(state)) == (False, {"place": 1})
@@ -348,9 +361,13 @@ async def test_attaching_its_own_missing_photo_keeps_undo(owner, api_database, s
     data = lines(
         "0 @I1@ INDI",
         "1 NAME Петро /Ковальчук/",
+        "1 BIRT",
+        "2 PLAC Зіньків",
         "1 OBJE",
         "2 FILE photos/petro.jpg",
         "3 FORM jpg",
+        # A place of its own facts, new inside one of the import's.
+        "2 _PLAC Хутір, Зіньків",
     ).encode()
     job = await imported(owner, api_database, stores, data)
     body, content_type = multipart([(photo(200, 200), "petro.jpg")], {}, "image/jpeg")
@@ -363,9 +380,11 @@ async def test_attaching_its_own_missing_photo_keeps_undo(owner, api_database, s
         client_host=owner.host,
     )
     assert status == 200 and b'"attached":1' in raw, raw
+    assert len((await owner.ok("GET", "/api/places"))["items"]) == 2
     state = await _undo_state(owner, job["id"])
     assert (state["available"], state["changed"], state["media"]) == (True, UNTOUCHED, 1)
     await owner.ok("POST", f"/api/imports/{job['id']}/undo")
     await run_worker(api_database, stores[1], stores[0])
     assert (await owner.ok("GET", "/api/media"))["items"] == []
     assert (await owner.ok("GET", "/api/people"))["items"] == []
+    assert (await owner.ok("GET", "/api/places"))["items"] == []
