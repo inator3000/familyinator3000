@@ -107,7 +107,7 @@ Photos, document scans and portraits are stored under `FAMILY_FILES_DIR`,
 from `FAMILY_FILES_HOST_DIR`, by default `./family-files` next to the compose
 file, so the files live in a plain host directory: **back it up together with
 the database** (the database holds titles, dates, links and crops; the
-directory holds the bytes). Files are named by generated ids
+directory holds the bytes; see [Backup and restore](#backup-and-restore)). Files are named by generated ids
 (`<workspace id>/<media id>.orig`, `.thumb` and `.preview` for an image's
 480 px and 1600 px WebP copies, `<portrait id>.portrait` for a person's
 256 px square); the uploaded name is kept in the database only.
@@ -190,6 +190,37 @@ The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`
 space is enough to recover. Deleting media, a portrait or a person removes the
 files once the database change has committed; an upload whose database write
 fails removes the files it had written.
+
+## Backup and restore
+
+Familyinator does not create, schedule, keep or restore backups: like the other
+apps, they are the administrator's job, done with the rest of the host. The
+archive is two things, and they are one recovery unit:
+
+- the PostgreSQL database (people, families, events, places, sources, titles,
+  dates, links, crops, accounts, settings, name forms);
+- the photo directory `FAMILY_FILES_HOST_DIR` (by default `./family-files` next
+  to the compose file; the original photos and scans, their WebP copies and the
+  portraits). It is the only copy of the originals.
+
+Back both up in the same quiet window (stop the app, or at least make sure no
+upload or import runs), and keep the two copies as one named pair. Restore only
+a matching pair, with the app stopped: a database newer than its files points at
+photos that are not there, and files newer than the database are never shown.
+Keep the copies off this host. The deploy host's root disk also holds the
+images and other apps.
+
+A GEDCOM / GEDZIP export (Settings → Data) is a spare copy for other programs,
+not a backup. Importing it again gives back the people, families, events,
+sources and photos, but not the accounts, members, invites, tree and other
+settings, name-form rules or the place structure (the places come back as the
+names each event had).
+
+To restore: stop the app, restore the database into PostgreSQL and the
+directory into `FAMILY_FILES_HOST_DIR` from the same pair, start the app (it
+migrates an older database to its own head), then check `/api/ready`, sign in
+and open a few people with photos. Never point an older image at a database a
+newer one has migrated; restore the matching backup instead.
 
 ## Managed releases
 
