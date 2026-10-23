@@ -287,6 +287,12 @@ def test_every_iso_place_goes_or_the_file_is_named():
         (_mp4(xyz, after=_box(b"free", _exif().tobytes()[6:])), False),
         (_mp4(_box(b"XMP_", XMP)), False),
         (_mp4(xyz, after=_mp4(xyz)), False),
+        (_mp4(_box(b"XMP_", _exif().tobytes()[6:])), False),  # binary metadata in moov
+        (
+            _box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom" + _exif().tobytes()[6:]) + _mp4()[24:],
+            False,
+        ),
+        (_box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom" + xyz) + _mp4()[24:], False),
     ):
         out = locations.strip(jpeg + tail, "image/jpeg")
         assert (out is not None) is stripped, tail

@@ -339,6 +339,8 @@ def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozens
     for kind, body, box_end in top:
         if kind not in allowed:
             raise Unsafe("an unknown top-level box")
+        if kind == b"ftyp" and not _brands(bytes(buf[body:box_end])):
+            raise Unsafe("an ftyp that is not brands")
         if kind == b"uuid":
             if bytes(buf[body : body + 16]) != _XMP_UUID:
                 raise Unsafe("an unknown uuid box")
@@ -356,6 +358,16 @@ def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozens
             if any(marker in piece for marker in _ISO_LEFT):
                 raise Unsafe("a place in a free box")
     return named
+
+
+def _brands(body: bytes) -> bool:
+    """Whether an ``ftyp`` body is what it must be: a major brand, a 4-byte version,
+    then compatible brands, each four printable characters."""
+
+    if len(body) < 8 or len(body) % 4:
+        return False
+    brands = [body[at : at + 4] for at in range(0, len(body), 4) if at != 4]
+    return all(all(32 <= byte < 127 for byte in brand) for brand in brands)
 
 
 _MOTION_TOP = frozenset({b"ftyp", b"moov", b"mdat", b"uuid", b"free", b"skip"})
