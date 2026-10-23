@@ -68,6 +68,8 @@ async def load_usage(db: AsyncSession, workspace_id: UUID) -> Usage:
             Event.place_id.is_not(None),
             EventParticipant.role == "principal",
         )
+        # An event's principals in their recorded order (the sort below keeps it).
+        .order_by(EventParticipant.position)
         .execution_options(populate_existing=True)
     )
     for event, participant in rows:

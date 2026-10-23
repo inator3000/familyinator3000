@@ -5,6 +5,7 @@ partners; the by-person grouping stays as it was."""
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import event as sa_event
 
 from tests.family_support import member, name
 from tests.test_places import inside, place
@@ -13,6 +14,15 @@ pytestmark = pytest.mark.asyncio
 
 
 async def test_events_here_by_date_list_a_marriage_once_with_both_partners(api_database):
+    if api_database.engine.dialect.name == "sqlite":
+        # Rows come back reversed wherever a query leaves their order open, so the people
+        # of an event cannot follow the database's row order by luck (Rei r2 on #79).
+        @sa_event.listens_for(api_database.engine.sync_engine, "checkout")
+        def reverse(dbapi_connection, _record, _proxy):
+            cursor = dbapi_connection.cursor()
+            cursor.execute("PRAGMA reverse_unordered_selects = ON")
+            cursor.close()
+
     alice = await member(api_database, "alice")
     village = await place(alice, "Зелена Долина")
     church = await place(
