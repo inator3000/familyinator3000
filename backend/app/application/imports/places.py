@@ -13,6 +13,7 @@ from __future__ import annotations
 import unicodedata
 from collections import defaultdict
 from dataclasses import dataclass, field
+from datetime import datetime
 from uuid import UUID
 
 from inator_backend_kit import uuid7
@@ -81,6 +82,8 @@ class Resolver:
     # to, with the values: undo takes them away again.
     coordinated: list[tuple[UUID, float, float]] = field(default_factory=list)
     _chains: dict[tuple[str, ...], UUID] = field(default_factory=dict)
+    # An import's run: the time its rows carry (``Writer.stamp``).
+    stamp: datetime | None = None
 
     @classmethod
     async def load(cls, db: AsyncSession, workspace_id: UUID, actor_id: UUID | None) -> Resolver:
@@ -137,7 +140,12 @@ class Resolver:
                     Place.id == place_id,
                     Place.latitude.is_(None),
                 )
-                .values(latitude=ref.latitude, longitude=ref.longitude, updated_by_id=self.actor_id)
+                .values(
+                    latitude=ref.latitude,
+                    longitude=ref.longitude,
+                    updated_by_id=self.actor_id,
+                    **({"updated_at": self.stamp} if self.stamp else {}),
+                )
             )
             self.coordinates.add(place_id)
             if place_id not in self.created:
@@ -154,6 +162,7 @@ class Resolver:
                 type=kind,
                 created_by_id=self.actor_id,
                 updated_by_id=self.actor_id,
+                **({"created_at": self.stamp, "updated_at": self.stamp} if self.stamp else {}),
             )
         )
         await db.execute(

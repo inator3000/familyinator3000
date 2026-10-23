@@ -18,6 +18,7 @@ import re
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 from urllib.parse import unquote
 from uuid import UUID
@@ -55,6 +56,7 @@ from db.models import (
     Source,
     SourceCounter,
     pair_key,
+    utc_now,
 )
 
 LOGGER = logging.getLogger(__name__)
@@ -423,6 +425,16 @@ class Writer:
     def archive(self) -> mapping.Archive:
         return self.read.archive
 
+    @property
+    def stamp(self) -> datetime:
+        """The one time every row the run writes carries as ``created_at`` and
+        ``updated_at``, kept in the result so a resumed run uses it too: anything else
+        on the import's records was written by someone else (``imports.changes``)."""
+
+        if "written_at" not in self.result:
+            self.result["written_at"] = utc_now().isoformat()
+        return datetime.fromisoformat(self.result["written_at"])
+
     # -- units ---------------------------------------------------------------
 
     def steps(self) -> list[tuple[str, list, int, Callable]]:
@@ -531,6 +543,7 @@ class Writer:
                 await store.lock_archive(db, self.workspace_id)
                 if self.resolver is None:
                     self.resolver = await Resolver.load(db, self.workspace_id, self.actor_id)
+                    self.resolver.stamp = self.stamp
                 await body(db)
                 for place_id in self.resolver.created:
                     self._record("place", place_id, None, None, {"created": True})
@@ -602,7 +615,9 @@ class Writer:
 
     async def _insert(self, db: AsyncSession, model: Any, rows: list[dict]) -> None:
         if rows:
-            await db.execute(insert(model.__table__), rows)
+            columns = model.__table__.c
+            stamped = {name: self.stamp for name in ("created_at", "updated_at") if name in columns}
+            await db.execute(insert(model.__table__), [stamped | row for row in rows])
 
     def _audit(self) -> dict:
         return {"created_by_id": self.actor_id, "updated_by_id": self.actor_id}

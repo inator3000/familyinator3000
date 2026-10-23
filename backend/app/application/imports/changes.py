@@ -1,7 +1,7 @@
 """Whether an import is still untouched, and so can be undone (Misaka 19173/19175).
 
 Undo is for the moment right after an import, when the file turns out to be the wrong
-one. It stays only while nobody has touched what the import made since it finished:
+one. It stays only while nobody has touched what the import made:
 
 - none of its people, families, events, places, sources, repositories or media changed
   (their ``updated_at``; a person's moves with its names too);
@@ -11,6 +11,14 @@ one. It stays only while nobody has touched what the import made since it finish
 - no later record points at its places, sources, repositories or media (another
   import's events at a place it created, a citation of its source, a new sub-place);
 - none of its people is someone's Home person.
+
+The import's own rows are told from anyone else's by time. Its run writes every row with
+one stamp (``Writer.stamp``, ``result["written_at"]``) as both ``created_at`` and
+``updated_at``: a row created at another time was added by someone else, even while the
+run was still writing, and a row whose ``updated_at`` moved off its ``created_at`` was
+edited. An import written before the stamp compares with the time it finished instead.
+Photos the import's own missing files became (``missing.attach_files``, recorded under
+the import) count as the import's.
 
 The answer counts the import's records touched, by kind; all zero is untouched.
 """
@@ -73,8 +81,27 @@ def made_events(job_id: UUID) -> Select:
     )
 
 
-def _since(job: GedcomImport) -> datetime:
-    return job.finished_at or job.updated_at
+class _Clock:
+    """When a row was written, against the import's run."""
+
+    def __init__(self, job: GedcomImport) -> None:
+        written = (job.result or {}).get("written_at")
+        self.stamp = datetime.fromisoformat(written) if written else None
+        self.since = job.finished_at or job.updated_at
+
+    def later(self, column):
+        """Written by someone else than the run (for an older import: after it finished)."""
+
+        return column != self.stamp if self.stamp is not None else column > self.since
+
+    def edited(self, model):
+        """A row changed after it was written. (An older import: changed since it
+        finished, and not a row a data migration wrote under it later, nobody editing it
+        since, as 0011's split family: those have ``updated_at = created_at``.)"""
+
+        if self.stamp is not None:
+            return model.updated_at != model.created_at
+        return (model.updated_at > self.since) & (model.updated_at > model.created_at)
 
 
 async def _ids(db: AsyncSession, statement: Select) -> set[UUID]:
@@ -83,9 +110,9 @@ async def _ids(db: AsyncSession, statement: Select) -> set[UUID]:
 
 async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
     """How many of the import's records were changed, added to, merged or made Home
-    since it finished, by kind (``KINDS``)."""
+    by anyone else than its run, by kind (``KINDS``)."""
 
-    since, job_id, workspace_id = _since(job), job.id, job.workspace_id
+    clock, job_id, workspace_id = _Clock(job), job.id, job.workspace_id
     people, families = made(job_id, "person"), made(job_id, "family")
     events, places = made_events(job_id), made(job_id, "place")
     sources, repositories, media = (
@@ -96,18 +123,23 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
     own = {"workspace_id": workspace_id}
 
     def changed(model, ids: Select) -> Select:
-        # A row a data migration wrote under the import later (0011's split family) and
-        # nobody edited since has updated_at = created_at: still the import's own.
-        return (
-            select(model.id)
-            .filter_by(**own)
-            .where(model.id.in_(ids), model.updated_at > since, model.updated_at > model.created_at)
-        )
+        return select(model.id).filter_by(**own).where(model.id.in_(ids), clock.edited(model))
 
-    new_events = select(Event.id).filter_by(**own).where(Event.created_at > since)
-    cited = select(Citation).filter_by(**own).where(Citation.updated_at > since).subquery()
-    linked = select(MediaLink).filter_by(**own).where(MediaLink.created_at > since).subquery()
-    portraits = select(Portrait).filter_by(**own).where(Portrait.created_at > since).subquery()
+    new_events = select(Event.id).filter_by(**own).where(clock.later(Event.created_at))
+    cited = select(Citation).filter_by(**own).where(clock.later(Citation.updated_at)).subquery()
+    # Photos added by hand: not of the import's own media (its missing files attached).
+    linked = (
+        select(MediaLink)
+        .filter_by(**own)
+        .where(clock.later(MediaLink.created_at), MediaLink.media_id.not_in(media))
+        .subquery()
+    )
+    portraits = (
+        select(Portrait)
+        .filter_by(**own)
+        .where(clock.later(Portrait.created_at), Portrait.media_id.not_in(media))
+        .subquery()
+    )
 
     touched: dict[str, set[UUID]] = {kind: set() for kind in KINDS}
     touched["person"] |= await _ids(db, changed(Person, people))
@@ -177,7 +209,7 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
     )
 
     # The import's own events (an event added later counts on its people above).
-    touched["event"] |= await _ids(db, changed(Event, events).where(Event.created_at <= since))
+    touched["event"] |= await _ids(db, changed(Event, events).where(~clock.later(Event.created_at)))
     touched["event"] |= await _ids(
         db,
         select(EventParticipant.event_id).where(
@@ -205,14 +237,18 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
             db,
             select(model.place_id)
             .filter_by(**own)
-            .where(model.place_id.in_(places), model.created_at > since),
+            .where(
+                model.place_id.in_(places),
+                clock.later(model.created_at),
+                model.id.not_in(media) if model is Media else model.id.is_not(None),
+            ),
         )
     touched["place"] |= await _ids(
         db,
         select(PlaceParent.parent_id).where(
             PlaceParent.parent_id.in_(places),
             PlaceParent.place_id.in_(
-                select(Place.id).filter_by(**own).where(Place.created_at > since)
+                select(Place.id).filter_by(**own).where(clock.later(Place.created_at))
             ),
         ),
     )
@@ -222,7 +258,7 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
         db,
         select(Citation.source_id)
         .filter_by(**own)
-        .where(Citation.source_id.in_(sources), Citation.created_at > since),
+        .where(Citation.source_id.in_(sources), clock.later(Citation.created_at)),
     )
     touched["source"] |= await _ids(
         db, select(linked.c.source_id).where(linked.c.source_id.in_(sources))
@@ -232,14 +268,27 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
         db,
         select(Source.repository_id)
         .filter_by(**own)
-        .where(Source.repository_id.in_(repositories), Source.created_at > since),
+        .where(Source.repository_id.in_(repositories), clock.later(Source.created_at)),
     )
     touched["media"] |= await _ids(db, changed(Media, media))
+    # Its media shown with someone else's record or portrait.
+    for column, targets in (
+        (MediaLink.person_id, people),
+        (MediaLink.family_id, families),
+        (MediaLink.event_id, events),
+        (MediaLink.source_id, sources),
+    ):
+        touched["media"] |= await _ids(
+            db,
+            select(MediaLink.media_id)
+            .filter_by(**own)
+            .where(MediaLink.media_id.in_(media), column.is_not(None), column.not_in(targets)),
+        )
     touched["media"] |= await _ids(
-        db, select(linked.c.media_id).where(linked.c.media_id.in_(media))
-    )
-    touched["media"] |= await _ids(
-        db, select(portraits.c.media_id).where(portraits.c.media_id.in_(media))
+        db,
+        select(Portrait.media_id)
+        .filter_by(**own)
+        .where(Portrait.media_id.in_(media), Portrait.person_id.not_in(people)),
     )
 
     # Another import's records naming one of its records (it reused a place or gave it

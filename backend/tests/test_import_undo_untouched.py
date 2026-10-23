@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import pytest
 
+from app.application.imports.writer import Writer
+from tests.app_http import app_request_raw
 from tests.family_support import Member, name, vital
 from tests.gedcom_support import imported, lines, photo, run_worker
+from tests.media_support import multipart
 from tests.media_support import upload as upload_media
 
 pytestmark = pytest.mark.asyncio
@@ -309,3 +312,60 @@ async def test_a_change_after_the_request_stops_the_run(owner, api_database, sto
     assert after["status"] == "done"
     assert after["changed"]["person"] == 1
     assert len(await _people(owner)) == 3
+
+
+async def test_what_someone_does_while_the_import_runs_is_never_undone(
+    owner, api_database, stores, monkeypatch
+) -> None:
+    """The run writes in chunks, and people are live from the first one: an event added
+    and a person edited between two chunks belong to whoever did it (Rei r1 on #86)."""
+
+    original = Writer._families
+    done: dict = {}
+
+    async def touch_then_write(self, chunk):
+        if not done:
+            people = await _people(owner)
+            done["event"] = await owner.ok(
+                "POST",
+                "/api/events",
+                {"type": "occupation", "participants": [{"person_id": people["Тарас"]["id"]}]},
+            )
+            await _edit_person(owner, {"Тарас": people["Остап"]}, None)
+        await original(self, chunk)
+
+    monkeypatch.setattr(Writer, "_families", touch_then_write)
+    job = await imported(owner, api_database, stores, FILE)
+    assert job["status"] == "done"
+    state = await _undo_state(owner, job["id"])
+    assert (state["available"], _touched(state)) == (False, {"person": 2})
+    status, code, _params = await owner.refused("POST", f"/api/imports/{job['id']}/undo")
+    assert (status, code) == (409, "import.changed")
+    assert (await owner.ok("GET", f"/api/events/{done['event']['id']}"))["type"] == "occupation"
+
+
+async def test_attaching_its_own_missing_photo_keeps_undo(owner, api_database, stores) -> None:
+    data = lines(
+        "0 @I1@ INDI",
+        "1 NAME Петро /Ковальчук/",
+        "1 OBJE",
+        "2 FILE photos/petro.jpg",
+        "3 FORM jpg",
+    ).encode()
+    job = await imported(owner, api_database, stores, data)
+    body, content_type = multipart([(photo(200, 200), "petro.jpg")], {}, "image/jpeg")
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/missing-media/files",
+        body=body,
+        content_type=content_type,
+        headers={"authorization": f"Bearer {owner.token}"},
+        client_host=owner.host,
+    )
+    assert status == 200 and b'"attached":1' in raw, raw
+    state = await _undo_state(owner, job["id"])
+    assert (state["available"], state["changed"], state["media"]) == (True, UNTOUCHED, 1)
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
+    assert (await owner.ok("GET", "/api/media"))["items"] == []
+    assert (await owner.ok("GET", "/api/people"))["items"] == []

@@ -49,6 +49,7 @@ from db.models import (
     MissingMedia,
     Person,
     Source,
+    utc_now,
 )
 
 LIST_LIMIT = 200
@@ -392,6 +393,7 @@ async def _attach(
                     continue
                 picture = stored.picture
                 first = alive[0]
+                now = utc_now()
                 title = first.title or posixpath.splitext(file_key(name))[0] or kind
                 facts = first.data or {}
                 place_id = await resolver.resolve(db, _place(facts.get("place")))
@@ -409,6 +411,10 @@ async def _attach(
                         height=picture.height if picture else None,
                         created_by_id=workspace.actor_id,
                         updated_by_id=workspace.actor_id,
+                        # One time for both: unedited until someone edits it
+                        # (``imports.changes``).
+                        created_at=now,
+                        updated_at=now,
                         description=facts.get("note"),
                         place_id=place_id,
                         **date_columns(_date(facts.get("date"))),
