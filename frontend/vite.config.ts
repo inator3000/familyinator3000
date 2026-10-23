@@ -52,15 +52,16 @@ export default defineConfig({
               60,
             ),
             initialGroup('naive-ui-shell', /node_modules[\\/]naive-ui[\\/]/, 50),
-            { name: 'icons', test: /node_modules[\\/]@vicons[\\/]/, priority: 40 },
+            // Only the icons the first page draws; a lazy view's icons go with that view.
+            initialGroup('icons', /node_modules[\\/]@vicons[\\/]/, 40),
             { name: 'dates', test: /node_modules[\\/]date-fns[\\/]/, priority: 40 },
             { name: 'lodash', test: /node_modules[\\/]lodash-es[\\/]/, priority: 40 },
-            // naive-ui and the UI kit stay out of `vendor`: grouped there, every
+            // naive-ui, the UI kit and the icons stay out of `vendor`: grouped there, every
             // naive component a lazy view imports joined the initial load; the
             // shell groups above take only what the first page loads statically.
             {
               name: 'vendor',
-              test: /node_modules[\\/](?!naive-ui[\\/]|@inator[\\/]ui-kit[\\/])/,
+              test: /node_modules[\\/](?!naive-ui[\\/]|@inator[\\/]ui-kit[\\/]|@vicons[\\/])/,
               priority: 10,
             },
           ],

@@ -487,7 +487,7 @@ function onClickCapture(event: MouseEvent) {
 function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
   // On a Mac, Ctrl+click is the context menu: it is left alone.
   const newTab = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? event.metaKey : event.ctrlKey
-  if (props.mode === 'canvas' && event instanceof MouseEvent && newTab) {
+  if (event instanceof MouseEvent && newTab) {
     event.preventDefault()
     emit('openTab', personId)
     return
@@ -501,7 +501,7 @@ function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
 }
 /** A middle click on a card opens their profile in a new tab, as on a link. */
 function onCardAux(event: MouseEvent, personId: string) {
-  if (props.mode !== 'canvas' || event.button !== 1) return
+  if (event.button !== 1) return
   event.preventDefault()
   emit('openTab', personId)
 }
@@ -965,6 +965,7 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
               v-if="city(person(node.personId)!)"
               class="fam-node__city"
               :class="glyphRoom(node, 'city')"
+              :title="city(person(node.personId)!)"
               >{{
                 city(person(node.personId)!)
               }}</span
@@ -1251,9 +1252,16 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
   font-size: 12.5px;
   font-weight: 600;
 }
+/* The surname in the name's colour and weight 500 on every card (the tree, the person page's
+   mini-diagram, the dashboard); the "unknown" placeholder stays muted and regular, so it does not
+   read as a real surname. lib/treeExport draws both the same way. */
 .fam-node__surname {
   font-size: 11.5px;
+  font-weight: 500;
+}
+.fam-node__surname--unknown {
   color: var(--color-text-muted);
+  font-weight: 400;
 }
 .fam-node__years {
   margin-top: 1px;
@@ -1298,17 +1306,9 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
 .fam-tree--canvas .fam-node__years {
   line-height: 12px;
 }
-/* The surname in the name's colour and weight 500, like the patronymic, then the name's gap
-   before the facts (NAME_GAP); the "unknown" placeholder stays muted and regular, so it does not
-   read as a real surname. lib/treeExport draws both the same way. */
+/* The name's gap before the facts (NAME_GAP). */
 .fam-tree--canvas .fam-node__surname {
   margin-bottom: 4px;
-  color: inherit;
-  font-weight: 500;
-}
-.fam-tree--canvas .fam-node__surname--unknown {
-  color: var(--color-text-muted);
-  font-weight: 400;
 }
 .fam-tree--canvas.fam-tree--compact .fam-node__surname {
   margin-bottom: 3px;
@@ -1510,6 +1510,15 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
 }
 .fam-badge--down {
   transform: translate(-100%, -50%);
+}
+/* A finger-sized hit area (WCAG 2.5.8: 24 px) around the small "+N" pills and badges, without
+   changing how they are drawn. */
+.fam-pill::before,
+.fam-add-pill::before,
+.fam-badge::before {
+  position: absolute;
+  inset: -4px -2px;
+  content: '';
 }
 .fam-badge:hover {
   color: var(--color-text-strong);

@@ -250,6 +250,13 @@ describe('the tree page’s search, camera and new tabs', () => {
     await frames()
   }
 
+  it('has one page heading naming whose tree it is, for screen readers', async () => {
+    await open()
+    const headings = [...document.body.querySelectorAll('h1')]
+    expect(headings).toHaveLength(1)
+    expect(headings[0]!.textContent).toMatch(/^Tree of Mykola /)
+  })
+
   describe('the search', () => {
     it('names the control by what it does', async () => {
       await open()

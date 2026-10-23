@@ -256,6 +256,31 @@ describe('Edit a family', () => {
     expect(await changes[1]!.json()).toEqual({ relation2: 'foster' })
   })
 
+  it('says an Unknown couple with a Marriage event shows as married, and sets Married on request', async () => {
+    replies[`GET /families/${FAMILY}`] = () => Response.json(familyOut({ kind: 'unknown' }))
+    await open()
+    expect(text()).toContain('Shown as married: there is a Marriage event')
+    // Nothing is saved until the button is pressed.
+    expect(sent('PATCH')).toEqual([])
+
+    replies[`PATCH /families/${FAMILY}`] = () => Response.json(familyOut({ kind: 'married' }))
+    button('Set to Married').click()
+    await flushPromises()
+
+    const changes = sent('PATCH')
+    expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}`])
+    expect(await changes[0]!.json()).toEqual({ kind: 'married' })
+    expect(text()).not.toContain('Shown as married')
+  })
+
+  it('gives no married hint to an Unknown couple without a Marriage event', async () => {
+    replies[`GET /families/${FAMILY}`] = () =>
+      Response.json(familyOut({ kind: 'unknown', events: [event('Divorce', '1980')], marriage: null }))
+    await open()
+    expect(text()).not.toContain('Shown as married')
+    expect(() => button('Set to Married')).toThrow()
+  })
+
   it('moves the focus into the popup once the family is loaded', async () => {
     await openLive()
     expect(focusedPopup()).toContain('Petro Kovalenko')

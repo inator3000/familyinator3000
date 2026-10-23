@@ -21,8 +21,9 @@ const props = withDefaults(
   { last: false, meta: '', chips: true },
 )
 
-// Quiet after the name: "née Bondar" when the shown surname is not the birth one
-// (on phones too), then the birth name in another script (from tablets up).
+// Quiet after the name, the birth name in another script (from tablets up); then
+// "née Bondar" on a line of its own when the shown surname is not the birth one, so the
+// surname before it is never the part that gets cut.
 const born = computed(() => bornAs(props.person))
 const otherScript = computed(() => otherScriptNames(props.person)[0]?.display ?? '')
 const line = computed(() => {
@@ -46,12 +47,12 @@ const label = computed(() =>
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>
-      <span v-if="born" class="fam-person-row__other fam-person-row__born">{{ born }}</span>
       <span v-if="otherScript" class="fam-person-row__other fam-person-row__script">{{
         otherScript
       }}</span>
     </span>
-    <span class="fam-row-sub fam-ellipsis fam-years">{{ line }}</span>
+    <span v-if="born" class="fam-person-row__born">{{ born }}</span>
+    <span class="fam-row-sub fam-ellipsis fam-years" :title="line">{{ line }}</span>
     <template v-if="chips" #trailing>
       <span class="fam-person-row__trail">
         <!-- Phones keep the glyphs; the words come back from the tablet up. -->
@@ -104,20 +105,28 @@ const label = computed(() =>
   font-size: 13.5px;
   line-height: 1.3;
 }
+/* The name wraps by words where the row is narrow: every part of it stays readable. */
 .fam-person-row__display {
   flex: 0 1 auto;
   min-width: 0;
-  overflow: hidden;
   font-weight: 500;
   color: var(--color-text-strong);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 .fam-person-row__other {
   flex: 0 4 auto;
   min-width: 5em;
   overflow: hidden;
   font-size: 12.5px;
+  color: var(--color-text-dim);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fam-person-row__born {
+  display: block;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.3;
   color: var(--color-text-dim);
   white-space: nowrap;
   text-overflow: ellipsis;

@@ -191,4 +191,11 @@ describe('the Dashboard', () => {
     )!
     expect(years.textContent?.replace(/\s+/g, '')).toBe('Years109')
   })
+
+  it('says «1 generation» in the singular', async () => {
+    firstBirth = 1908
+    await mountDashboard()
+    expect(text()).toContain('1 generation · 1908–2017')
+    expect(text()).not.toContain('1 generations')
+  })
 })

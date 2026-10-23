@@ -293,6 +293,14 @@ function problemAt(key: string) {
   return problem.value?.key === key ? problem.value : null
 }
 
+/** "Unknown" with a Marriage event reads "Married" on the tree, the relation names and
+ *  the person page (`shown_kind` on the server); the stored kind says otherwise. */
+const shownMarried = computed(
+  () =>
+    family.value?.kind === 'unknown' &&
+    family.value.events.some((event) => event.type === 'marriage'),
+)
+
 function setKind(kind: FamilyKind) {
   if (kind === family.value?.kind) return
   void run('kind', (id) => api.updateFamily(id, { kind }))
@@ -513,6 +521,18 @@ const deleteText = computed(() => {
           size="small"
           @update:model-value="setKind"
         />
+        <InlineNotice v-if="shownMarried" class="fam-family__shown" tone="info">
+          Shown as married: there is a Marriage event.
+          <template #action>
+            <SoftButton
+              size="small"
+              :disabled="pending"
+              :loading="busyKey === 'kind'"
+              @click="setKind('married')"
+              >Set to Married</SoftButton
+            >
+          </template>
+        </InlineNotice>
       </FormField>
 
       <FormField group label="Partners">
@@ -847,6 +867,9 @@ const deleteText = computed(() => {
 </template>
 
 <style scoped>
+.fam-family__shown {
+  margin-top: 8px;
+}
 .fam-family__slot + .fam-family__slot {
   margin-top: 8px;
 }

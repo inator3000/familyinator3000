@@ -43,20 +43,20 @@ describe('non-blood lines', () => {
     expect(wrapper.text()).not.toContain('Non-blood')
   })
 
-  it('names the koseki lines in the legend: marriage, birth child, adopted / foster, non-blood', () => {
+  it('names the koseki lines in the legend: marriage, divorce, birth child, adopted / foster, non-blood', () => {
     wrapper = mount(ProofLegend, { props: { lines: true } })
     expect(
       wrapper
         .find('[aria-label="Lines"]')
         .findAll('li')
         .map((li) => li.text()),
-    ).toEqual(['Marriage', 'Birth child', 'Adopted / foster', 'Non-blood'])
-    // Two strands for a marriage and an adoption, one for a birth child.
+    ).toEqual(['Marriage', '÷ Divorced / ended', 'Birth child', 'Adopted / foster', 'Non-blood'])
+    // Two strands for a marriage and an adoption, one for a divorce and a birth child.
     const strokes = wrapper
       .find('[aria-label="Lines"]')
       .findAll('path')
       .map((path) => (path.attributes('d')!.match(/[VH]/g) ?? []).length)
-    expect(strokes.slice(0, 3)).toEqual([2, 1, 3])
+    expect(strokes.slice(0, 4)).toEqual([2, 1, 1, 3])
   })
 
   it('draws a married couple with two strands on the canvas', () => {

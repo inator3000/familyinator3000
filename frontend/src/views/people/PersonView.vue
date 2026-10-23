@@ -314,6 +314,10 @@ function editFamily(familyId: string) {
 function openPerson(personId: string) {
   if (personId !== id.value) void router.push(`/person/${personId}`)
 }
+/** Cmd/Ctrl+click or a middle click on a mini-diagram card: the profile in a new tab. */
+function openTab(personId: string) {
+  window.open(router.resolve(`/person/${personId}`).href, '_blank', 'noopener')
+}
 function onMiniExpand(request: { personId: string }) {
   void router.push({ path: '/tree', query: { focus: request.personId } })
 }
@@ -461,6 +465,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             :newer-on-top="treeSettings.newerOnTop"
             :sides="treeSettings.familySides"
             @select="openPerson"
+            @open-tab="openTab"
             @refocus="openPerson"
             @add-parents="miniAddParents"
             @expand="onMiniExpand"

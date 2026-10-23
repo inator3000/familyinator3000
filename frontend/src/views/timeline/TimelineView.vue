@@ -293,7 +293,7 @@ function resetFilters() {
           description="Add the first person on the tree; their lives and their family's events line up here."
         >
           <template #actions
-            ><ActionButton @click="router.push('/tree')">Open the tree</ActionButton></template
+            ><ActionButton to="/tree">Open the tree</ActionButton></template
           >
         </EmptyState>
       </PageCard>

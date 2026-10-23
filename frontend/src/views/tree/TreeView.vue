@@ -753,6 +753,8 @@ const focusLabel = computed(() =>
     class="tree-page"
     :class="{ 'tree-page--mobile': isMobile, 'tree-page--panel': !isMobile && selectedPerson }"
   >
+    <!-- The page's heading for screen readers; the canvas shows who the tree is of. -->
+    <h1 class="sr-only">{{ focusPerson ? `Tree of ${shortName(focusPerson)}` : 'Tree' }}</h1>
     <template v-if="tree && !empty">
       <TreeCanvas
         ref="canvas"

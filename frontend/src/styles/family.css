@@ -20,6 +20,18 @@
   gap: var(--inator-page-section-gap, 16px);
   min-width: 0;
 }
+/* Read by screen readers, never drawn (a heading the page shows by other means). */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  border: 0;
+  clip-path: inset(50%);
+}
 .fam-ellipsis {
   display: block;
   min-width: 0;

@@ -106,6 +106,27 @@ describe('the tree preview on the dashboard', () => {
     expect(card.textContent).not.toContain('Open tree')
   })
 
+  it('opens a person in a new tab on Cmd/Ctrl+click or a middle click, as a link would', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    await openHome()
+    const card = [...document.body.querySelectorAll<HTMLElement>('.home-tree button.fam-node')].find(
+      (node) => node.getAttribute('aria-label')?.startsWith('Kateryna'),
+    )!
+    const id = mykolaTree.people.find((person) => person.given === 'Kateryna')!.id
+    card.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, metaKey: true }),
+    )
+    card.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+    await flushPromises()
+    expect(open.mock.calls).toEqual([
+      [`/person/${id}`, '_blank', 'noopener'],
+      [`/person/${id}`, '_blank', 'noopener'],
+    ])
+    // The dashboard itself stays.
+    expect(document.body.querySelector('.home-person')).not.toBeNull()
+    open.mockRestore()
+  })
+
   it('marks the family sides of the home person, unless the member turned them off', async () => {
     await openHome()
     expect(stripeOf('Kateryna')).toBe('var(--fam-side-maternal)')

@@ -194,6 +194,11 @@ async function chooseHome(person: PersonSummary) {
   }
 }
 
+/** Cmd/Ctrl+click or a middle click on a mini-tree card: the profile in a new tab. */
+function openTab(personId: string) {
+  window.open(router.resolve(`/person/${personId}`).href, '_blank', 'noopener')
+}
+
 function saved(person: PersonSummary) {
   void router.push(`/person/${person.id}`)
 }
@@ -268,6 +273,7 @@ function saved(person: PersonSummary) {
                 :newer-on-top="treeSettings.newerOnTop"
                 :sides="treeSettings.familySides"
                 @select="(id) => router.push(`/person/${id}`)"
+                @open-tab="openTab"
                 @refocus="(id) => router.push(`/person/${id}`)"
                 @add-parents="router.push(`/person/${home.person.id}`)"
                 @expand="(r) => router.push({ path: '/tree', query: { focus: r.personId } })"
@@ -325,7 +331,7 @@ function saved(person: PersonSummary) {
           <PageCard>
             <SectionHeader
               title="Archive"
-              :hint="`${totals.generations} generations · ${span}`"
+              :hint="`${count(totals.generations, 'generation', 'generations')} · ${span}`"
               size="sm"
             />
             <MetricGrid :columns="3" :mobile-columns="2" class="home-totals">

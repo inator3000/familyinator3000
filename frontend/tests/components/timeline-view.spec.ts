@@ -343,6 +343,11 @@ describe('Timeline', () => {
     await visit('/timeline')
     expect(document.body.textContent).toContain('No people yet')
     expect(document.body.querySelector('.tl-chart')).toBeNull()
+    // A real link, so it opens in a new tab on Cmd/Ctrl/middle click too.
+    const open = [...document.body.querySelectorAll('a')].find(
+      (link) => link.textContent?.trim() === 'Open the tree',
+    )
+    expect(open?.getAttribute('href')).toBe('/tree')
   })
 
   it('says when nobody else is in scope, with an action back to the focus', async () => {
