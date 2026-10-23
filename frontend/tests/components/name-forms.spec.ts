@@ -176,6 +176,58 @@ describe('Settings → Name forms', () => {
     ])
   })
 
+  it('reloads the rules on opening, and opens again with an empty search and try field', async () => {
+    vi.useFakeTimers()
+    replies['GET /name-forms/try'] = () =>
+      Response.json({
+        patronymic: null,
+        surname: { masculine: 'Остап', feminine: 'Остап', rule_id: null },
+        masculine: { given: null, candidates: [] },
+        father: { given: null, candidates: [] },
+      })
+    await mountCard()
+    const loads = () => sent().filter((request) => route(request) === 'GET /name-forms').length
+    expect(loads()).toBe(1)
+    // A rule added elsewhere since Settings opened shows in the popup.
+    rules.surnames.push({ id: 's2', masculine: 'цький', feminine: 'цька', updated_at: 'x' })
+    button('Edit name forms').click()
+    await flushPromises()
+    expect(loads()).toBe(2)
+    expect(rowTitles('Surnames')).toEqual(['-ський ↔ -ська', '-цький ↔ -цька'])
+
+    await fill('Search the rules', 'ськ')
+    await fill('Try a name', 'Остап')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(document.body.querySelector('.fam-names__tried')).not.toBeNull()
+    button('Close', dialog()!).click()
+    await flushPromises()
+
+    button('Edit name forms').click()
+    await flushPromises()
+    const value = (label: string) =>
+      document.body.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)?.value
+    expect([value('Search the rules'), value('Try a name')]).toEqual(['', ''])
+    expect(document.body.querySelector('.fam-names__tried')).toBeNull()
+    expect(rowTitles('Surnames')).toHaveLength(2)
+  })
+
+  it('says on Settings when the rules could not be loaded, and Retry fills in the counts', async () => {
+    let down = true
+    replies['GET /name-forms'] = () =>
+      down ? Response.json({ detail: 'down' }, { status: 500 }) : Response.json(rules)
+    await mountCard()
+    const alert = () => document.body.querySelector('[role="alert"]')?.textContent ?? ''
+    expect(alert()).toContain('temporarily unavailable')
+    expect(wrapper!.text()).not.toContain('patronymic rules')
+
+    down = false
+    button('Retry').click()
+    await flushPromises()
+    expect(alert()).toBe('')
+    expect(wrapper!.text()).toContain('3 patronymic rules · 1 surname rule')
+  })
+
   it('lists the patronymic and surname rules, and the search narrows both', async () => {
     await open()
     expect(rowTitles('Patronymics')).toEqual(['Микола', 'Ends with -ій', 'Any other name'])
