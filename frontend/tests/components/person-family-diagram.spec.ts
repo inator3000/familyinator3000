@@ -279,7 +279,7 @@ describe('the family diagram when the page moves to another person', () => {
   const of = (given: string) => mykolaTree.people.find((person) => person.given === given)!
   const B = of('Kateryna').id
   const C = of('Hanna').id
-  /** Answers held until released, by request ("tree:<focus>", "person:<id>"). */
+  /** Answers held until released, by request ("tree:<focus>:<mode>", "person:<id>"). */
   let held: Map<string, { gate: Promise<void>; release: () => void }>
   const hold = (key: string) => {
     let release: () => void = () => {}
@@ -313,7 +313,11 @@ describe('the family diagram when the page moves to another person', () => {
       const personId = url.pathname.startsWith('/api/people/')
         ? url.pathname.split('/').pop()!
         : null
-      const key = focus ? `tree:${focus}` : personId ? `person:${personId}` : ''
+      const key = focus
+        ? `tree:${focus}:${url.searchParams.get('mode')}`
+        : personId
+          ? `person:${personId}`
+          : ''
       const wait = held.get(key)
       if (wait) await wait.gate
       if (focus)
@@ -382,33 +386,110 @@ describe('the family diagram when the page moves to another person', () => {
     expect(diagram()).not.toContain('Fedir')
   })
 
-  it('asks for the new person, not the old one, when the width crosses while they load', async () => {
+  it('ends on the new person’s window when the width crosses while they load', async () => {
     await openAt(A)
-    hold(`tree:${B}`)
+    hold(`tree:${B}:family`)
     void router.push(`/person/${B}`)
     await flushPromises()
     await turn(true)
-    held.get(`tree:${B}`)!.release()
+    held.get(`tree:${B}:family`)!.release()
     await flushPromises()
-    expect(asked()).toEqual(['A:family', 'B:family', 'B:direct'])
+    // A is still shown when the width crosses, so A is asked again; B's own phone window follows.
+    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct', 'B:direct'])
     expect(self()).toContain('Kateryna')
   })
 
   it('lets a superseded answer change nothing when the width crosses after it', async () => {
     await openAt(A)
-    hold(`tree:${C}`)
-    hold(`tree:${B}`)
+    hold(`tree:${C}:family`)
+    hold(`tree:${B}:family`)
     void router.push(`/person/${C}`)
     await flushPromises()
     void router.push(`/person/${B}`)
     await flushPromises()
     // C's answer comes back after B was asked for: the page drops it, and B is still out.
-    held.get(`tree:${C}`)!.release()
+    held.get(`tree:${C}:family`)!.release()
     await flushPromises()
     await turn(true)
-    held.get(`tree:${B}`)!.release()
+    held.get(`tree:${B}:family`)!.release()
     await flushPromises()
-    expect(asked()).toEqual(['A:family', 'C:family', 'B:family', 'B:direct'])
+    expect(asked()).toEqual(['A:family', 'C:family', 'B:family', 'A:direct', 'B:direct'])
     expect(self()).toContain('Kateryna')
+  })
+
+  it('drops a re-ask for the person the page has left', async () => {
+    await openAt(A)
+    hold(`person:${B}`)
+    hold(`tree:${A}:direct`)
+    void router.push(`/person/${B}`)
+    await flushPromises()
+    // B's tree is in, her person not: the page still shows A, so a crossing re-asks for A.
+    await turn(true)
+    await turn(false)
+    held.get(`person:${B}`)!.release()
+    await flushPromises()
+    held.get(`tree:${A}:direct`)!.release()
+    await flushPromises()
+    expect(heading()).toContain('Kateryna')
+    expect(diagram()).toContain('Fedir')
+    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct'])
+  })
+
+  it('drops a re-ask for the person the page has left, on the phone too', async () => {
+    await openAt(A)
+    hold(`person:${B}`)
+    hold(`tree:${A}:direct`)
+    void router.push(`/person/${B}`)
+    await flushPromises()
+    await turn(true)
+    held.get(`person:${B}`)!.release()
+    await flushPromises()
+    // B is shown and asked again at the phone width; A's late answer must not replace her.
+    held.get(`tree:${A}:direct`)!.release()
+    await flushPromises()
+    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct', 'B:direct'])
+    expect(heading()).toContain('Kateryna')
+    expect(self()).toContain('Kateryna')
+  })
+
+  it('drops a re-ask still out when the page has moved on at the same width', async () => {
+    await openAt(A)
+    hold(`tree:${A}:direct`)
+    await turn(true)
+    // B is asked for and shown at the phone width while A's re-ask is still out.
+    await router.push(`/person/${B}`)
+    await flushPromises()
+    held.get(`tree:${A}:direct`)!.release()
+    await flushPromises()
+    expect(asked()).toEqual(['A:family', 'A:direct', 'B:direct'])
+    expect(self()).toContain('Kateryna')
+  })
+
+  it('drops a re-ask whose answer comes after the width crossed back', async () => {
+    await openAt(A)
+    hold(`tree:${A}:direct`)
+    await turn(true)
+    await turn(false)
+    held.get(`tree:${A}:direct`)!.release()
+    await flushPromises()
+    // Still the family card's window: no grandparents (Hryhorii) on the desktop diagram.
+    expect(diagram()).not.toContain('Hryhorii')
+    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
+    expect(asked()).toEqual(['A:family', 'A:direct'])
+  })
+
+  it('matches the width after a navigation that failed', async () => {
+    await openAt(A)
+    hold(`tree:${B}:family`)
+    failing = B
+    void router.push(`/person/${B}`)
+    await flushPromises()
+    await turn(true)
+    held.get(`tree:${B}:family`)!.release()
+    await flushPromises()
+    // B could not be loaded: A stays, now in the phone's window.
+    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct'])
+    expect(self()).toContain('Mykola')
+    expect(document.body.querySelectorAll('.person-mini a.fam-phone-card')).toHaveLength(10)
   })
 })

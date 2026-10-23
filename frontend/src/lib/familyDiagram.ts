@@ -22,12 +22,10 @@ export interface FamilyWindow {
 export function useFamilyDiagram() {
   const phone = usePhoneFamily()
   const tree = shallowRef<Tree | null>(null)
-  /** Whom `tree` is for and which window it holds. */
+  /** Whom `tree` is for and which window it holds: the person the page shows. */
   let held: { personId: string; phone: boolean } | null = null
-  /** Bumps on every ask and every `use`: an answer to anything older is dropped. */
+  /** Bumps on every `use` and every ask of `settle`: an answer to anything older is dropped. */
   let token = 0
-  /** The page's newest `fetch` is still out: its `use` checks the width. */
-  let out = 0
 
   async function ask(personId: string, onPhone: boolean): Promise<Tree> {
     if (onPhone) return api.tree({ focus: personId, ...PHONE_FAMILY_WINDOW })
@@ -37,16 +35,10 @@ export function useFamilyDiagram() {
   /** The window for `personId` at the current width; nothing is shown until `use`. */
   async function fetch(personId: string): Promise<FamilyWindow> {
     const onPhone = phone.value
-    const mine = ++token
-    out = mine
-    try {
-      return { personId, phone: onPhone, tree: await ask(personId, onPhone) }
-    } finally {
-      if (out === mine) out = 0
-    }
+    return { personId, phone: onPhone, tree: await ask(personId, onPhone) }
   }
 
-  /** Shows a fetched window (null: none). */
+  /** Shows a fetched window (null: none), then checks it against the width. */
   function use(window: FamilyWindow | null) {
     token++
     tree.value = window?.tree ?? null
@@ -54,20 +46,20 @@ export function useFamilyDiagram() {
     void settle()
   }
 
-  /** Asks again when the window shown no longer matches the width. */
+  /** Asks again, for the person shown, when the window no longer matches the width. */
   async function settle() {
-    if (out || !held || held.phone === phone.value) return
+    if (!held || held.phone === phone.value) return
     const { personId } = held
     const onPhone = phone.value
     const mine = ++token
     try {
       const answer = await ask(personId, onPhone)
-      if (mine !== token) return
+      // The page showed another window since, or the width crossed back: nothing to change.
+      if (mine !== token || onPhone !== phone.value) return
       tree.value = answer
       held = { personId, phone: onPhone }
-      void settle()
     } catch {
-      // The diagram keeps what it had; the next load asks again.
+      // The diagram keeps what it had; the next crossing or load asks again.
     }
   }
   watch(phone, () => void settle())
