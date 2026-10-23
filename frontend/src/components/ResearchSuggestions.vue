@@ -59,11 +59,13 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
 .fam-suggest__rows {
   margin: 6px -6px 0;
 }
+/* A second answer ("Not a duplicate") stands under the first: side by side they would
+   squeeze the text in the tree's panel. */
 .fam-suggest__actions {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 4px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
 }
 .fam-suggest__icon {
   color: var(--color-text-muted);
