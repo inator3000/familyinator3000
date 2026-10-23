@@ -318,6 +318,21 @@ describe('tree export: the SVG', () => {
     )
   })
 
+  it('leaves out characters XML forbids, so a value stored before the API refused them still gives a file that parses', () => {
+    const marked = structuredClone(tree)
+    const taras = marked.people.find((person) => person.id === marked.focus_id)!
+    taras.given = 'A\u0001B <&>'
+    taras.display_name = 'A\u0001B <&>\uFFFE Lysenko\u001F'
+    const { doc, svg } = build({ tree: marked })
+    expect(doc.querySelector('parsererror')).toBeNull()
+    // XML 1.0's Char production: what a strict parser (a browser, Inkscape) accepts.
+    expect(svg).not.toMatch(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/u)
+    expect(texts(doc.querySelector(`g.card[data-person="${taras.id}"]`)!)[0]).toBe('AB <&>')
+    expect(doc.querySelector('title')!.textContent).toBe(
+      'AB <&> Lysenko — family tree, 21 October 2026',
+    )
+  })
+
   it('draws a family-side stripe only when the sides are on', () => {
     expect(build({ sides: false }).svg).not.toContain(LIGHT_PALETTE.sides.paternal)
     const on = build({ sides: true }).svg

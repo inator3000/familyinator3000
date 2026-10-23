@@ -32,9 +32,14 @@ def _blank_to_none(value: object) -> object:
     return normalize_optional_string(value) if isinstance(value, str) else value
 
 
-PlaceNameText = Annotated[str, bounded_string(min_length=1, max_length=500, strip_whitespace=True)]
+PlaceNameText = Annotated[
+    str, bounded_string(min_length=1, max_length=500, strip_whitespace=True, single_line=True)
+]
 Lang = Annotated[
-    Annotated[str, bounded_string(min_length=1, max_length=16, strip_whitespace=True)] | None,
+    Annotated[
+        str, bounded_string(min_length=1, max_length=16, strip_whitespace=True, single_line=True)
+    ]
+    | None,
     BeforeValidator(_blank_to_none),
 ]
 Note = Annotated[

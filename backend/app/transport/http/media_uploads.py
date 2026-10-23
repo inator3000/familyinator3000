@@ -18,14 +18,13 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.exceptions import RequestValidationError
-from inator_backend_kit import request_body_limit
+from inator_backend_kit import read_multipart_form, request_body_limit
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.disk_space import INSUFFICIENT_STORAGE
 from inator_backend_kit.http_error_responses import application_error_responses
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import UploadFile
-from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config
 from app.application import errors
@@ -114,16 +113,15 @@ async def _read_upload(
 ) -> tuple[list[commands.Upload], commands.UploadMeta]:
     """The multipart fields ``file`` (one or several) and the text fields."""
 
-    content_type = request.headers.get("content-type", "")
-    if not content_type.lower().startswith("multipart/form-data"):
-        raise errors.not_multipart()
-    try:
-        form = await request.form(
-            max_files=limits.upload_files_max + 1, max_fields=16, max_part_size=64 * 1024
-        )
-    except StarletteHTTPException as error:
-        # A malformed multipart body: Starlette answers it with a bare 400.
-        raise errors.file_missing() from error
+    # Over the route's body limit: the kit's 413, not a malformed form.
+    form = await read_multipart_form(
+        request,
+        malformed=errors.file_missing,
+        not_multipart=errors.not_multipart,
+        max_files=limits.upload_files_max + 1,
+        max_fields=16,
+        max_part_size=64 * 1024,
+    )
     try:
         files = [value for value in form.getlist("file") if isinstance(value, UploadFile)]
         if not files:
@@ -146,17 +144,32 @@ async def _read_upload(
     try:
         kind = MediaKind(fields.get("kind") or MediaKind.PHOTO.value)
         title = _TITLE.validate_python(fields["title"]) if fields.get("title") else None
+    except ValidationError as error:
+        raise _invalid(error, "title") from error
+    except ValueError as error:
+        details = [{"type": "enum", "loc": ("body", "kind"), "msg": str(error), "input": None}]
+        raise RequestValidationError(details) from error
+    try:
         targets = {key: fields[key] for key in _TARGET_FIELDS if fields.get(key)}
         link = MediaLinkIn.model_validate(targets) if targets else None
+    except ValidationError as error:
+        raise _invalid(error) from error
+    try:
         place_id = _PLACE.validate_python(fields["place_id"]) if fields.get("place_id") else None
-    except (ValidationError, ValueError) as error:
-        details = (
-            error.errors(include_url=False)
-            if isinstance(error, ValidationError)
-            else [{"type": "enum", "loc": ("body", "kind"), "msg": str(error), "input": None}]
-        )
-        raise RequestValidationError(details) from error
+    except ValidationError as error:
+        raise _invalid(error, "place_id") from error
     return uploads, commands.UploadMeta(kind=kind, title=title, link=link, place_id=place_id)
+
+
+def _invalid(error: ValidationError, *field: str) -> RequestValidationError:
+    """A form field's errors, located in the body as a JSON field's are."""
+
+    return RequestValidationError(
+        [
+            {**item, "loc": ("body", *field, *item["loc"])}
+            for item in error.errors(include_url=False)
+        ]
+    )
 
 
 @router.post(

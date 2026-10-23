@@ -126,11 +126,15 @@ def _blank_to_none(value: object) -> object:
     return normalize_optional_string(value) if isinstance(value, str) else value
 
 
+# Names and place texts are one line (a card, a row, the GEDCOM export);
+# notes and the biography keep their line breaks.
 NamePart = Annotated[
-    Annotated[str, bounded_string(max_length=200)] | None, BeforeValidator(_blank_to_none)
+    Annotated[str, bounded_string(max_length=200, single_line=True)] | None,
+    BeforeValidator(_blank_to_none),
 ]
 ShortPart = Annotated[
-    Annotated[str, bounded_string(max_length=100)] | None, BeforeValidator(_blank_to_none)
+    Annotated[str, bounded_string(max_length=100, single_line=True)] | None,
+    BeforeValidator(_blank_to_none),
 ]
 OptionalNote = Annotated[
     Annotated[str, bounded_string(max_length=20_000)] | None, BeforeValidator(_blank_to_none)
@@ -139,7 +143,8 @@ Biography = Annotated[
     Annotated[str, bounded_string(max_length=200_000)] | None, BeforeValidator(_blank_to_none)
 ]
 PlaceText = Annotated[
-    Annotated[str, bounded_string(max_length=500)] | None, BeforeValidator(_blank_to_none)
+    Annotated[str, bounded_string(max_length=500, single_line=True)] | None,
+    BeforeValidator(_blank_to_none),
 ]
 
 

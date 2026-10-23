@@ -47,7 +47,9 @@ def _blank_to_none(value: object) -> object:
     return normalize_optional_string(value) if isinstance(value, str) else value
 
 
-Title = Annotated[str, bounded_string(min_length=1, max_length=500, strip_whitespace=True)]
+Title = Annotated[
+    str, bounded_string(min_length=1, max_length=500, strip_whitespace=True, single_line=True)
+]
 Description = Annotated[
     Annotated[str, bounded_string(max_length=20_000)] | None, BeforeValidator(_blank_to_none)
 ]

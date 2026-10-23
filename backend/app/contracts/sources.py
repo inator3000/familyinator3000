@@ -79,22 +79,28 @@ def _blank_to_none(value: object) -> object:
     return normalize_optional_string(value) if isinstance(value, str) else value
 
 
-def _text(max_length: int):
+def _text(max_length: int, *, single_line: bool = False):
     return Annotated[
-        Annotated[str, bounded_string(max_length=max_length)] | None,
+        Annotated[str, bounded_string(max_length=max_length, single_line=single_line)] | None,
         BeforeValidator(_blank_to_none),
     ]
 
 
-Title = Annotated[str, bounded_string(min_length=1, max_length=500, strip_whitespace=True)]
-RepositoryName = Annotated[str, bounded_string(min_length=1, max_length=300, strip_whitespace=True)]
-ShortName = _text(50)
-Author = _text(300)
-CallNumber = _text(200)
-Page = _text(200)
-PlaceText = _text(500)
+# Titles, names, locators and URLs are one line; an address and the notes
+# keep their line breaks.
+Title = Annotated[
+    str, bounded_string(min_length=1, max_length=500, strip_whitespace=True, single_line=True)
+]
+RepositoryName = Annotated[
+    str, bounded_string(min_length=1, max_length=300, strip_whitespace=True, single_line=True)
+]
+ShortName = _text(50, single_line=True)
+Author = _text(300, single_line=True)
+CallNumber = _text(200, single_line=True)
+Page = _text(200, single_line=True)
+PlaceText = _text(500, single_line=True)
 Address = _text(1000)
-Url = _text(2000)
+Url = _text(2000, single_line=True)
 LongText = _text(20_000)
 
 

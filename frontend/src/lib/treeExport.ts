@@ -192,8 +192,17 @@ function longDate(day: string): string {
   return `${date} ${MONTHS[month! - 1]} ${year}`
 }
 
+/** Characters XML 1.0 cannot hold at all (C0 controls but tab and line breaks,
+ * lone surrogates, U+FFFE/FFFF): left out, so a value stored before the API
+ * refused them cannot break the file. */
+const XML_FORBIDDEN = /[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu
 const escape = (text: string) =>
-  text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+  text
+    .replace(XML_FORBIDDEN, '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
 /** Coordinates to two decimals, without trailing zeros. */
 const n = (value: number) => String(Math.round(value * 100) / 100)
 

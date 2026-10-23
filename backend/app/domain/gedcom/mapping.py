@@ -426,6 +426,19 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text)
 
 
+# A run of whitespace holding a line break or a tab: one space in a value
+# that is one line (a name, a title, a place).
+_BREAK_RUN = re.compile(r"\s*[\t\n\v\f\r\x85\u2028\u2029]\s*")
+
+
+def one_line(text: str) -> str:
+    """``text`` as one line: line breaks and tabs (CONT, or raw in the value)
+    become a space, other control characters go."""
+
+    joined = _BREAK_RUN.sub(" ", text)
+    return "".join(char for char in joined if unicodedata.category(char) != "Cc")
+
+
 DATE_PHRASES = ("PHRASE", "_PHRASE")
 
 
@@ -469,6 +482,19 @@ class _Mapper:
         if self._text > MAX_MAPPED_TEXT:
             raise GedcomError("too_much_text", "The file holds more text than allowed")
         return text
+
+    def joined(self, text: str, what: str) -> str:
+        """``text`` as one line; a value that was not is counted."""
+
+        single = one_line(text)
+        if single != text:
+            self.report.warn("line_joined", f"{what}: {single.strip()[:40]}")
+        return single
+
+    def line(self, text: str | None, limit: int, what: str) -> str | None:
+        """A one-line value (a name, a title, a locator), cut to ``limit``."""
+
+        return None if text is None else self.cut(self.joined(text, what), limit, what)
 
     def keep(self, target: Kept, node: Node, where: str) -> None:
         """Keep a line the archive has no column for."""
@@ -551,7 +577,7 @@ class _Mapper:
     def place(self, node: Node | None) -> PlaceRef | None:
         if node is None or not node.value:
             return None
-        text = node.value.strip()[:SHORT_TEXT]
+        text = self.joined(node.value, "place").strip()[:SHORT_TEXT]
         parts = [part.strip() for part in text.split(",")]
         parts = [part[:SHORT_TEXT] for part in parts if part][:16]
         form_text = node.text("FORM")
@@ -593,7 +619,7 @@ class _Mapper:
                 return None
             cite.source_xref = pointer
         else:
-            title = self.cut(node.value, SHORT_TEXT, "source")
+            title = self.line(node.value, SHORT_TEXT, "source")
             if title is None:
                 self.report.warn("empty_citation", where)
                 return None
@@ -602,7 +628,7 @@ class _Mapper:
         notes: list[Node] = []
         for child in node.children:
             if child.tag == "PAGE":
-                cite.page = self.cut(child.value, PAGE, "citation page")
+                cite.page = self.line(child.value, PAGE, "citation page")
             elif child.tag == "QUAY":
                 quality = QUALITY.get((child.value or "").strip())
                 if quality is None:
@@ -665,7 +691,7 @@ class _Mapper:
                 xref=xref if index == 0 else None,
                 path=path[:FILE_PATH],
                 form=file_node.text("FORM") or form,
-                title=self.cut(file_node.text("TITL") or title, SHORT_TEXT, "media title"),
+                title=self.line(file_node.text("TITL") or title, SHORT_TEXT, "media title"),
                 note=self.cut(note, NOTE, "media note") if index == 0 else None,
                 kind=kind,
                 date=media_date if index == 0 else None,
@@ -763,7 +789,7 @@ class _Mapper:
         event = EventRec()
         if tag == "EVEN" or tag == "FACT":
             event.type = "custom"
-            kind = self.cut(node.text("TYPE"), CUSTOM_TYPE, "event type")
+            kind = self.line(node.text("TYPE"), CUSTOM_TYPE, "event type")
             event.custom_type = kind or CUSTOM_EVENTS.get(tag) or "Event"
             if kind is None:
                 event.orig["no_type"] = True
@@ -961,7 +987,7 @@ class _Mapper:
             ("prefix", NAME_AFFIX),
             ("suffix", NAME_AFFIX),
         ):
-            setattr(name, key, self.cut(getattr(name, key), limit, f"name {key}"))
+            setattr(name, key, self.line(getattr(name, key), limit, f"name {key}"))
 
     # -- records -------------------------------------------------------------------
 
@@ -1150,16 +1176,16 @@ class _Mapper:
         notes = []
         for child in node.children:
             if child.tag == "NAME":
-                repo.name = self.cut(child.value, REPOSITORY_NAME, "repository") or ""
+                repo.name = self.line(child.value, REPOSITORY_NAME, "repository") or ""
             elif child.tag == "ADDR":
                 repo.address = self.cut(_address(child), ADDRESS, "address")
                 if child.children:
                     repo.orig["addr"] = raw(child)
             elif child.tag in ("WWW", "_URL", "URL"):
-                repo.url = self.cut(child.value, URL, "url")
+                repo.url = self.line(child.value, URL, "url")
                 repo.orig["url_tag"] = child.tag
             elif child.tag == "_ABBR" and child.value:
-                repo.short_name = self.cut(child.value, SHORT_NAME, "repository short name")
+                repo.short_name = self.line(child.value, SHORT_NAME, "repository short name")
             elif child.tag in ("NOTE", "SNOTE"):
                 notes.append(child)
             else:
@@ -1178,12 +1204,12 @@ class _Mapper:
         for child in node.children:
             tag = child.tag
             if tag == "TITL":
-                source.title = self.cut(child.value, SHORT_TEXT, "source title") or ""
+                source.title = self.line(child.value, SHORT_TEXT, "source title") or ""
             elif tag == "ABBR" and not source.title:
-                source.title = self.cut(child.value, SHORT_TEXT, "source title") or ""
+                source.title = self.line(child.value, SHORT_TEXT, "source title") or ""
                 source.orig["abbr_title"] = True
             elif tag == "AUTH":
-                source.author = self.cut(child.value, AUTHOR, "author")
+                source.author = self.line(child.value, AUTHOR, "author")
             elif tag == "REPO" and child.pointer and source.repository_xref is None:
                 if self.index.get(child.pointer) is None:
                     self.report.warn("broken_pointer", f"{where}: REPO {child.value}")
@@ -1191,7 +1217,7 @@ class _Mapper:
                 source.repository_xref = child.pointer
                 for part in child.children:
                     if part.tag == "CALN" and source.call_number is None:
-                        source.call_number = self.cut(part.value, CALL_NUMBER, "call number")
+                        source.call_number = self.line(part.value, CALL_NUMBER, "call number")
                         medium = (part.text("MEDI") or "").strip().upper()
                         if medium in SOURCE_KINDS_BY_MEDIUM:
                             source.kind = SOURCE_KINDS_BY_MEDIUM[medium]
@@ -1221,7 +1247,7 @@ class _Mapper:
                 source.date, _ = self.date(child, where)
                 source.orig["date_tag"] = True
             elif tag in ("WWW", "_URL", "URL", "_LINK"):
-                source.url = self.cut(child.value, URL, "url")
+                source.url = self.line(child.value, URL, "url")
                 source.orig["url_tag"] = tag
             elif tag in ("_TYPE", "_MEDI", "MEDI"):
                 value = (child.value or "").strip()

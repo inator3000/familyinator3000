@@ -58,10 +58,18 @@ def _blank_to_none(value: object) -> object:
 
 
 CustomType = Annotated[
-    Annotated[str, bounded_string(min_length=1, max_length=100, strip_whitespace=True)] | None,
+    Annotated[
+        str,
+        bounded_string(min_length=1, max_length=100, strip_whitespace=True, single_line=True),
+    ]
+    | None,
     BeforeValidator(_blank_to_none),
 ]
-Text500 = Annotated[
+PlaceText = Annotated[
+    Annotated[str, bounded_string(max_length=500, single_line=True)] | None,
+    BeforeValidator(_blank_to_none),
+]
+Description = Annotated[
     Annotated[str, bounded_string(max_length=500)] | None, BeforeValidator(_blank_to_none)
 ]
 OptionalNote = Annotated[
@@ -105,8 +113,8 @@ class EventCreate(StrictRequestModel):
     custom_type: CustomType = None
     date: DateIn | None = None
     place_id: UUID | None = Field(default=None, description="The place (GET /api/places)")
-    place_text: Text500 = Field(default=None, description=PLACE_TEXT_RULE)
-    description: Text500 = Field(default=None, description="Fitter, Red Army, …")
+    place_text: PlaceText = Field(default=None, description=PLACE_TEXT_RULE)
+    description: Description = Field(default=None, description="Fitter, Red Army, …")
     note: OptionalNote = None
     participants: Participants
     citations: CitationList = Field(
@@ -126,8 +134,8 @@ class EventPatch(StrictRequestModel):
     custom_type: CustomType = None
     date: DateIn | None = None
     place_id: UUID | None = Field(default=None, description="The place; null clears it")
-    place_text: Text500 = Field(default=None, description=PLACE_TEXT_RULE)
-    description: Text500 = None
+    place_text: PlaceText = Field(default=None, description=PLACE_TEXT_RULE)
+    description: Description = None
     note: OptionalNote = None
     participants: Participants | None = None
     citations: CitationList | None = Field(

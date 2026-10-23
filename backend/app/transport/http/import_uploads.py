@@ -12,13 +12,12 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from inator_backend_kit import request_body_limit, uuid7
+from inator_backend_kit import read_multipart_form, request_body_limit, uuid7
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.disk_space import INSUFFICIENT_STORAGE
 from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.datastructures import UploadFile
-from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import config
 from app.application import errors
@@ -139,13 +138,14 @@ async def attach_missing_file(
     entries by its name and becomes their media item with their links."""
 
     await media_commands.admit_upload(workspace, db, store, limits)
-    content_type = request.headers.get("content-type", "")
-    if not content_type.lower().startswith("multipart/form-data"):
-        raise errors.not_multipart()
-    try:
-        form = await request.form(max_files=2, max_fields=4, max_part_size=64 * 1024)
-    except StarletteHTTPException as error:
-        raise errors.file_missing() from error
+    form = await read_multipart_form(
+        request,
+        malformed=errors.file_missing,
+        not_multipart=errors.not_multipart,
+        max_files=2,
+        max_fields=4,
+        max_part_size=64 * 1024,
+    )
     try:
         files = [value for value in form.getlist("file") if isinstance(value, UploadFile)]
         if not files:
