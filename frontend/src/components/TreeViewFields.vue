@@ -160,7 +160,11 @@ const limits = computed(() => {
             <ToggleField
               v-model="newerOnTop"
               label="Newer generations on top"
-              description="Children above, ancestors below. Off: ancestors on top."
+              :description="
+                newerOnTop
+                  ? 'On: children above, ancestors below.'
+                  : 'Off: ancestors above, children below.'
+              "
             />
           </FormStack>
         </FormField>

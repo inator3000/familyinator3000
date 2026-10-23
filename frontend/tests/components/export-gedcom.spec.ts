@@ -75,7 +75,7 @@ describe('the GEDCOM export dialog', () => {
     buttons(/^5\.5\.1 for older programs$/)[0]!.click()
     document.body.querySelector<HTMLElement>('[role="switch"]')!.click()
     await flushPromises()
-    expect(document.body.textContent).toContain('A ZIP with the .ged file and a media folder')
+    expect(document.body.textContent).toContain('a ZIP with the .ged file and a media folder')
     buttons(/^Download$/)[0]!.click()
     await flushPromises()
     const [request] = requests(mocks.fetcher.mock.calls)
@@ -85,6 +85,40 @@ describe('the GEDCOM export dialog', () => {
     expect(url.searchParams.get('with_media')).toBe('true')
     expect(mocks.saved).toEqual([{ name: 'familyinator-2026-10-20-gedcom-5.5.1.zip', size: 5 }])
     expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+
+  // Misaka 19338: «давай в перемикачах, якщо міняється надпис, завжди додавати приписку on/off».
+  it('starts each switch note with «On:» or «Off:», as the switch stands', async () => {
+    await open()
+    const note = (label: string) =>
+      [...document.body.querySelectorAll<HTMLElement>('.inator-toggle-field')]
+        .find((row) => row.textContent?.includes(label))!
+        .querySelector('.inator-toggle-field__description')!
+        .textContent!.trim()
+    const flip = (label: string) =>
+      [...document.body.querySelectorAll<HTMLElement>('.inator-toggle-field')]
+        .find((row) => row.textContent?.includes(label))!
+        .querySelector<HTMLElement>('[role="switch"]')!
+        .click()
+
+    expect(note('Include photos and scans')).toBe(
+      'Off: one .ged file (UTF-8), without the photos and scans.',
+    )
+    flip('Include photos and scans')
+    await flushPromises()
+    expect(note('Include photos and scans')).toMatch(/^On: a GEDZIP \(\.gdz\)/)
+    buttons(/^5\.5\.1 for older programs$/)[0]!.click()
+    await flushPromises()
+    expect(note('Include photos and scans')).toMatch(/^On: a ZIP with the \.ged file/)
+
+    expect(note('Keep photo locations')).toBe(
+      "Off: photos in the ZIP don't say where they were taken (GPS).",
+    )
+    flip('Keep photo locations')
+    await flushPromises()
+    expect(note('Keep photo locations')).toBe(
+      'On: photos in the ZIP keep where they were taken (GPS).',
+    )
   })
 
   it('takes photo locations out unless the user keeps them', async () => {

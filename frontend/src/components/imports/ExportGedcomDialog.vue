@@ -46,17 +46,18 @@ const leftNote = computed(() => {
   )
 })
 
+// A switch's note that changes with it says which state it describes (Misaka 19338).
 const locationNote = computed(() =>
   keepLocations.value
-    ? 'The photos keep where they were taken (GPS), as in the archive.'
-    : 'Off: the photos in the ZIP lose where they were taken (GPS). The archive keeps its originals.',
+    ? 'On: photos in the ZIP keep where they were taken (GPS).'
+    : "Off: photos in the ZIP don't say where they were taken (GPS).",
 )
 
 const fileNote = computed(() => {
-  if (!withMedia.value) return 'One .ged file (UTF-8), without the photos and scans.'
+  if (!withMedia.value) return 'Off: one .ged file (UTF-8), without the photos and scans.'
   return version.value === '7.0'
-    ? 'A GEDZIP (.gdz): the GEDCOM 7 file with the photos and scans.'
-    : 'A ZIP with the .ged file and a media folder, the way older programs pack it.'
+    ? 'On: a GEDZIP (.gdz), the GEDCOM 7 file with the photos and scans.'
+    : 'On: a ZIP with the .ged file and a media folder, the way older programs pack it.'
 })
 
 watch(
