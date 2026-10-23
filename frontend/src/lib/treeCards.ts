@@ -30,6 +30,10 @@ const LINE = {
   compact: { given: 14, patronymic: 13, surname: 13, years: 13, city: 12, kin: 12 },
 } as const
 
+/** The years' second row (CSS: the canvas years' 12 px `line-height`), when a lifespan does
+ * not fit on one: every card of the tree gets it, so they keep one size. */
+const YEARS_WRAP = 12
+
 /** The space between the name (given, patronymic, surname) and the facts below it (relation,
  * years, city), so that the two read as two blocks; the card grows by it. */
 const NAME_GAP = { desktop: 4, compact: 3 } as const
@@ -115,11 +119,14 @@ export function cardKin(person: Related, fields: readonly CardField[]): string {
   return parts.filter(Boolean).join(' · ')
 }
 
-export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
+/** `yearsLines`: 2 when some card's lifespan does not fit on one row, broken after its dash. */
+export function cardMetrics(look: CardLook, compact: boolean, yearsLines: 1 | 2 = 1): CardMetrics {
   const device = compact ? 'compact' : 'desktop'
   const portrait = AVATAR_PX[look.avatar][device]
   const nameGap: number = NAME_GAP[device]
-  const lines = cardLines(look).reduce((sum, line) => sum + LINE[device][line], nameGap)
+  const height = (line: CardLine) =>
+    LINE[device][line] + (line === 'years' && yearsLines === 2 ? YEARS_WRAP : 0)
+  const lines = cardLines(look).reduce((sum, line) => sum + height(line), nameGap)
   if (look.style === 'top') {
     // The marks sit in the top corner, by the photo: a big photo widens the card so that all
     // three stay clear of it.
@@ -142,7 +149,7 @@ export function cardMetrics(look: CardLook, compact: boolean): CardMetrics {
   let y = (nodeH - lines) / 2
   const besideMarks: CardLine[] = []
   for (const line of cardLines(look)) {
-    const end = y + LINE[device][line]
+    const end = y + height(line)
     if (end > row[0]! && y < row[1]!) besideMarks.push(line)
     y = line === 'surname' ? end + nameGap : end
   }
@@ -172,8 +179,9 @@ export function cardLayoutOptions(
   base: TreeLayoutOptions,
   look: CardLook,
   compact: boolean,
+  yearsLines: 1 | 2 = 1,
 ): TreeLayoutOptions {
-  const { nodeW, nodeH } = cardMetrics(look, compact)
+  const { nodeW, nodeH } = cardMetrics(look, compact, yearsLines)
   return { ...base, nodeW, nodeH }
 }
 

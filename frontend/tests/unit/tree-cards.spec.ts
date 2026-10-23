@@ -142,6 +142,25 @@ describe('card sizes', () => {
     }
   })
 
+  it('grows every card by the years’ second row when a lifespan needs one, photo left or on top', () => {
+    for (const compact of [false, true]) {
+      for (const look of [
+        { style: 'side', avatar: 'small', fields: ['patronymic'] },
+        { style: 'top', avatar: 'large', fields: ['patronymic', 'age', 'city'] },
+      ] as CardLook[]) {
+        const one = cardMetrics(look, compact)
+        const two = cardMetrics(look, compact, 2)
+        expect(two.nodeH - one.nodeH, name(look)).toBe(12)
+        expect(two.nodeW, name(look)).toBe(one.nodeW)
+      }
+      // The two rows of years are the bottom line beside the marks.
+      expect(
+        cardMetrics({ style: 'side', avatar: 'small', fields: ['patronymic'] }, compact, 2)
+          .besideMarks,
+      ).toEqual(['years'])
+    }
+  })
+
   it('ends only the lines in the marks’ row short of them, so the age before them reads whole', () => {
     for (const compact of [false, true]) {
       const beside = (look: CardLook) => cardMetrics(look, compact).besideMarks

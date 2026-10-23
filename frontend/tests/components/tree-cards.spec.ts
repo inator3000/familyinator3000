@@ -288,3 +288,88 @@ describe('the mini family diagram', () => {
     expect(chips()).toHaveLength(0)
   })
 })
+
+// The page lays the years out; happy-dom has no layout. The years box is 60 px and a character
+// 6 px wide, and a line breaks where the page would: after a zero-width space or at a space.
+describe('a lifespan too long for its card', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  const BOX = 60
+  beforeEach(() => {
+    const years = (el: HTMLElement) => el.classList.contains('fam-node__years')
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return years(this) ? BOX : 0
+    })
+    vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (!years(this)) return 0
+      const text = this.textContent ?? ''
+      const parts = this.classList.contains('fam-node__years--wrap') ? text.split(/[​ ]/) : [text]
+      return Math.max(...parts.map((part) => part.length * 6))
+    })
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+  })
+  const look = { fields: ['patronymic'] as const, avatar: 'small' as const, style: 'side' as const }
+  /** Everyone "1900–1950" (54 px), but for the lifespans given. */
+  const withLifespan = (lifespans: Record<string, string>) =>
+    ({
+      ...tree(),
+      people: tree().people.map((person) => ({
+        ...person,
+        lifespan: lifespans[person.given!] ?? '1900–1950',
+      })),
+    }) as Tree
+  const height = (given: string) => Number.parseFloat(cardOf(given).style.height)
+
+  it('gives every card a second row for the years, broken after the dash, instead of cutting one', async () => {
+    wrapper = mount(TreeCanvas, {
+      props: { tree: withLifespan({}), cards: look },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const oneRow = height('Mykola')
+    wrapper.unmount()
+
+    wrapper = mount(TreeCanvas, {
+      props: { tree: withLifespan({ Mykola: 'abt. 1921–bef. 1998' }), cards: look },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    // "c.1921–<1998" is 72 px: two rows, "c.1921–" and "<1998", on every card alike.
+    const span = cardOf('Mykola').querySelector<HTMLElement>('.fam-node__years')!
+    expect(span.textContent).toBe('c.1921–​<1998')
+    expect(span.classList).toContain('fam-node__years--wrap')
+    expect(height('Mykola')).toBe(oneRow + 12)
+    expect(height('Kateryna')).toBe(oneRow + 12)
+    expect(span.title).toBe('')
+  })
+
+  it('keeps one row while every lifespan fits on it, shortened', async () => {
+    // "calc. 1921–1998" is 90 px as the server writes it, "c.1921–1998" 66… and "b. c.1966" 54.
+    wrapper = mount(TreeCanvas, {
+      props: { tree: withLifespan({ Mykola: 'b. calc. 1966' }), cards: look },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    expect(line('Mykola', 'years')).toBe('b. c.1966')
+    expect(document.body.querySelector('.fam-node__years--wrap')).toBeNull()
+  })
+
+  it('puts the lifespan in a tooltip only when even two rows cut it', async () => {
+    wrapper = mount(TreeCanvas, {
+      props: { tree: withLifespan({ Mykola: 'bet. 1886/1888–1952/1954 (Julian)' }), cards: look },
+      attachTo: document.body,
+    })
+    await flushPromises()
+    const span = cardOf('Mykola').querySelector<HTMLElement>('.fam-node__years')!
+    expect(span.title).toBe('bet. 1886/1888–1952/1954 (Julian)')
+    expect(cardOf('Kateryna').querySelector<HTMLElement>('.fam-node__years')!.title).toBe('')
+  })
+})

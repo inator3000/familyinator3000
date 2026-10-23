@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { Tree, TreePerson } from '../api/contracts'
@@ -107,11 +107,18 @@ const emit = defineEmits<{
 }>()
 
 const look = computed(() => (props.mode === 'canvas' ? props.cards : null))
-const metrics = computed(() => (look.value ? cardMetrics(look.value, props.compact) : null))
+/** 2 when a card's lifespan, shortened, still does not fit on one row (measured in the page):
+ * then every card takes a second row for the years, broken after the dash, before any is cut. */
+const yearsLines = ref<1 | 2>(1)
+/** The cards whose years are cut even on two rows: the full lifespan goes into their tooltip. */
+const cutYears = ref(new Set<string>())
+const metrics = computed(() =>
+  look.value ? cardMetrics(look.value, props.compact, yearsLines.value) : null,
+)
 const options = computed(() => {
   if (props.mode === 'mini') return props.compact ? MINI_LAYOUT : MINI_DESKTOP_LAYOUT
   const base = props.compact ? COMPACT_LAYOUT : DESKTOP_LAYOUT
-  return look.value ? cardLayoutOptions(base, look.value, props.compact) : base
+  return look.value ? cardLayoutOptions(base, look.value, props.compact, yearsLines.value) : base
 })
 const tiny = computed(() => props.mode === 'mini' && props.compact)
 const onTop = computed(() => look.value?.style === 'top')
@@ -121,11 +128,21 @@ const today = localDay()
 function patronymic(p: TreePerson): string {
   return shows('patronymic') && p.given ? (p.patronymic ?? '') : ''
 }
-/** "1911–1985 (74)", "b. 1972 (54)", "c.1890–1933 (~43)": the years, with the age when it is on and known. */
+/** "1911–1985 (74)", "b. 1972 (54)", "c.1890–<1933 (~43)": the years, with the age when it is on
+ * and known; on two rows they may break only after the dash and before the age. */
 function years(p: TreePerson): string {
   const age = shows('age') ? cardAge(p, today) : ''
-  return age ? `${nodeYears(p.lifespan)} (${age})` : nodeYears(p.lifespan)
+  let text = nodeYears(p.lifespan)
+  if (yearsLines.value === 2) text = text.replaceAll(' ', '\u00a0').replace('–', '–\u200b')
+  return age ? `${text} (${age})` : text
 }
+/** The lifespan as the server writes it, for a card whose years are cut. */
+function fullYears(p: TreePerson): string | undefined {
+  if (!cutYears.value.has(p.id)) return undefined
+  const age = shows('age') ? cardAge(p, today) : ''
+  return age ? `${p.lifespan} (${age})` : p.lifespan
+}
+
 function city(p: TreePerson): string {
   return shows('city') ? (p.city?.name ?? '') : ''
 }
@@ -198,6 +215,41 @@ const box = computed(() => {
 // -- viewport -------------------------------------------------------------------
 
 const host = ref<HTMLElement | null>(null)
+
+/** One row while every lifespan fits on it, else two; whatever is still cut gets its tooltip. */
+function fitYears() {
+  if (props.mode !== 'canvas' || !host.value) return
+  const cut = [...host.value.querySelectorAll<HTMLElement>('.fam-node__years[data-person]')]
+    .filter(
+      (span) =>
+        span.scrollWidth > span.clientWidth + 0.5 || span.scrollHeight > span.clientHeight + 0.5,
+    )
+    .map((span) => span.dataset.person!)
+  if (cut.length && yearsLines.value === 1) {
+    yearsLines.value = 2
+    return
+  }
+  const same = cut.length === cutYears.value.size && cut.every((id) => cutYears.value.has(id))
+  if (!same) cutYears.value = new Set(cut)
+}
+/** A new tree, card look or width starts from one row again. */
+watch(
+  () => [props.tree, look.value, props.compact],
+  () => {
+    yearsLines.value = 1
+  },
+)
+watch([layout, () => props.gaps], () => void nextTick(fitYears), { flush: 'post' })
+/** Inter arrives after the first paint: the widths are measured again in it. */
+function refit() {
+  yearsLines.value = 1
+  void nextTick(fitYears)
+}
+onMounted(() => {
+  void nextTick(fitYears)
+  document.fonts?.addEventListener?.('loadingdone', refit)
+})
+onBeforeUnmount(() => document.fonts?.removeEventListener?.('loadingdone', refit))
 const size = ref({ w: 0, h: 0 })
 const view = ref({ x: 0, y: 0, k: 1 })
 const animating = ref(false)
@@ -961,9 +1013,15 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
                 kin(person(node.personId)!)
               }}</span
             >
-            <span class="fam-node__years" :class="glyphRoom(node, 'years')">{{
-              years(person(node.personId)!)
-            }}</span>
+            <span
+              class="fam-node__years"
+              :class="[glyphRoom(node, 'years'), { 'fam-node__years--wrap': yearsLines === 2 }]"
+              :data-person="node.personId"
+              :title="fullYears(person(node.personId)!)"
+              >{{
+                years(person(node.personId)!)
+              }}</span
+            >
             <span
               v-if="city(person(node.personId)!)"
               class="fam-node__city"
@@ -1308,6 +1366,15 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
 }
 .fam-tree--canvas .fam-node__years {
   line-height: 12px;
+}
+/* Two rows, broken only after the dash or before the age (cardMetrics counts the second); a
+   third would be cut with an ellipsis, and the card's tooltip then has the lifespan. */
+.fam-tree--canvas .fam-node__years--wrap {
+  display: -webkit-box;
+  white-space: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
 }
 /* The name's gap before the facts (NAME_GAP). */
 .fam-tree--canvas .fam-node__surname {

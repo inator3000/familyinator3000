@@ -82,12 +82,18 @@ export function shortName(
   return [person.given, displaySurname(person)].filter(Boolean).join(' ') || person.display_name
 }
 
-/** The lifespan as nodes show it: "abt." shortened to "c." so it fits beside the glyphs. */
+/**
+ * The lifespan as tree cards show it, years only and as short as they read: about, estimated
+ * and calculated (the server's "abt.", "est.", "calc.") all become "c.", before and after "<"
+ * and ">", and a range within one century keeps the end's last two digits: "abt. 1938–bef.
+ * 2008" → "c.1938–<2008", "1886/1888–1952/1954" → "1886/88–1952/54".
+ */
 export function nodeYears(lifespan: string): string {
   return lifespan
-    .replace(/abt\. /g, 'c.')
-    .replace(/est\. /g, 'c.')
-    .replace(/cal\. /g, 'c.')
+    .replace(/\b(?:abt|est|calc)\. /g, 'c.')
+    .replace(/\bbef\. /g, '<')
+    .replace(/\baft\. /g, '>')
+    .replace(/\b(\d\d)(\d\d)\/\1(\d\d)\b/g, '$1$2/$3')
 }
 
 const NAME_TYPE: Record<string, string> = {
