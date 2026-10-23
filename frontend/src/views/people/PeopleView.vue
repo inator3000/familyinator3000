@@ -187,16 +187,27 @@ function added(person: PersonSummary) {
   void router.push(`/person/${person.id}`)
 }
 
-onMounted(async () => {
-  hasHome.value = await api.homePerson().then(
-    (home) => !!home.person,
-    () => false,
-  )
+// Whether the Home person was answered: a failed answer counts as none for now and is asked
+// again by «Try again», since it decides the default sort and whether "Closest to you" is one.
+let homeAnswered = false
+/** The first load, and «Try again»: the Home person while it is unknown, then the first page. */
+async function start() {
+  started = false
+  if (!homeAnswered) {
+    hasHome.value = await api.homePerson().then(
+      (home) => {
+        homeAnswered = true
+        return !!home.person
+      },
+      () => false,
+    )
+  }
   sort.value = fromAddress().sort
   await nextTick()
   started = true
   void pager.reset()
-})
+}
+onMounted(start)
 
 // The import opens here, in a popup; /import and the dashboard's empty archive come as ?import=1.
 const importing = ref(false)
@@ -277,12 +288,7 @@ watch(
         </FilterToolbar>
       </PageCard>
 
-      <LoadFailure
-        v-if="loadError"
-        :message="loadError"
-        :retrying="loading"
-        @retry="pager.reset()"
-      />
+      <LoadFailure v-if="loadError" :message="loadError" :retrying="loading" @retry="start" />
       <LoadingState v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
       <PageCard v-else-if="!items.length && !loadError">
         <EmptyState

@@ -70,6 +70,17 @@ describe('People sorted by closeness to the Home person', () => {
     expect(requestsTo(mocks.fetcher, '/people')).toBe(2)
   })
 
+  it('asks for the Home person again on «Try again» when that failed too, keeping the closeness sort', async () => {
+    mocks.home = { id: 'home-person' }
+    failOnce(mocks.fetcher, '/me/home-person')
+    failOnce(mocks.fetcher, '/people')
+    await open('/people?sort=kin')
+    await tryAgain()
+    expect(requestsTo(mocks.fetcher, '/me/home-person')).toBe(2)
+    expect(listSorts().at(-1)).toBe('kin')
+    expect(chipLabels()).toContain('Sort people: Closest to you')
+  })
+
   it('lists the closest people first by default when the member has a Home person', async () => {
     mocks.home = { id: 'home-person' }
     const router = await open('/people')
