@@ -16,7 +16,7 @@ from scripts.entrypoint import _assert_head_schema
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
 ALEMBIC_INI = BACKEND_ROOT / "alembic.ini"
-HEAD_REVISION = "0013_name_forms"
+HEAD_REVISION = "0014_merged_records"
 RELEASE_GATE_PASSWORD = "release-gate"
 RELEASE_GATE_HOSTS = frozenset({"postgres", "localhost", "127.0.0.1", "::1"})
 DATABASE_POLICY = PostgresTemporaryDatabasePolicy(
@@ -55,6 +55,7 @@ REQUIRED_TABLES = frozenset(
         "tree_settings",
         "patronymic_rules",
         "surname_rules",
+        "merged_records",
     }
 )
 
