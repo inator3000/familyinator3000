@@ -446,9 +446,13 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                         }}</router-link
                       ><template v-for="(person, index) in event.people" :key="person.id"
                         ><span class="place-event__sep">{{ index ? ' & ' : ' · ' }}</span
-                        ><router-link class="place-event__person" :to="`/person/${person.id}`">{{
-                          person.display_name
-                        }}</router-link></template
+                        ><router-link
+                          class="place-event__person fam-quiet-link"
+                          :to="`/person/${person.id}`"
+                          >{{
+                            person.display_name
+                          }}</router-link
+                        ></template
                       >
                     </span>
                     <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
@@ -862,12 +866,6 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 .place-event__person {
   font-size: 13.5px;
   color: var(--color-text-strong);
-  text-decoration: none;
-}
-.place-event__person:hover,
-.place-event__person:focus-visible {
-  color: var(--color-brand);
-  text-decoration: underline;
 }
 .place-lived + .place-lived {
   margin-top: 10px;

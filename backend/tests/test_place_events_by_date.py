@@ -48,10 +48,32 @@ async def test_events_here_by_date_list_a_marriage_once_with_both_partners(api_d
     undated = await event("baptism", None, person_id=hanna["id"])
     marriage = await event("marriage", "14 OCT 1955", family_id=family["id"])
     baptism = await event("baptism", "20 JUN 1960", person_id=petro["id"])
+    # One event with two principals of its own (a shared residence), not a family's.
+    shared = (
+        await alice.ok(
+            "POST",
+            "/api/events",
+            {
+                "type": "residence",
+                "date": {"text": "FROM 1956"},
+                "place_id": village["id"],
+                "participants": [{"person_id": hanna["id"]}, {"person_id": mykola["id"]}],
+            },
+        )
+    )["id"]
 
     page = await alice.ok("GET", f"/api/places/{village['id']}")
     births = [e["id"] for e in page["events_here"] if e["type"] == "birth"]
-    assert [e["id"] for e in page["events_here"]] == [*births, marriage, baptism, burial, undated]
+    assert [e["id"] for e in page["events_here"]] == [
+        *births,
+        marriage,
+        shared,
+        baptism,
+        burial,
+        undated,
+    ]
+    lived = next(e for e in page["events_here"] if e["id"] == shared)
+    assert [p["id"] for p in lived["people"]] == [hanna["id"], mykola["id"]]
     married = next(e for e in page["events_here"] if e["id"] == marriage)
     assert [p["display_name"] for p in married["people"]] == ["Микола Коваль", "Ганна Коваль"]
     assert [
