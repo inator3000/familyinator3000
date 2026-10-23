@@ -6,8 +6,9 @@ free-text phrase (a phrase alone is a date too). From it come the forms people
 read (``display``), the GEDCOM ``DATE`` value, proleptic-Gregorian
 ``earliest`` / ``latest`` bounds and a ``sort_key``.
 
-``parse`` reads GEDCOM strings and the display forms back; formatting a parsed
-value gives the canonical form.
+``parse`` reads GEDCOM strings and the display forms back; ``read`` also
+reads what people type (``07.07.2012``, ``2012-07-07``, ``7 липня 2012 р.``).
+Formatting a parsed value gives the canonical form.
 """
 
 from __future__ import annotations
@@ -479,7 +480,7 @@ def _parse_part(tokens: list[str], calendar: str | None) -> tuple[PartialDate, s
     elif tokens and tokens[0].startswith("@#"):
         raise DateError("Only Gregorian and Julian dates are supported", "calendar")
     if not 1 <= len(tokens) <= 3 or not tokens[-1].isdigit():
-        raise DateError("Not a date: expected [day] [month] year")
+        raise DateError("Not a date: write it as 7 Jul 2012, 07.07.2012, Jul 2012 or 2012")
     year = int(tokens[-1])
     month = day = None
     if len(tokens) >= 2:
@@ -576,6 +577,94 @@ def parse(text: str) -> GenealogicalDate:
     return GenealogicalDate("exact", start, None, _calendar_of(start_calendar, calendar), phrase)
 
 
+# -- typed input -------------------------------------------------------------
+
+# Month names as Ukrainian and Russian metric books and people write them:
+# nominative, genitive and the usual abbreviations (any case, dot or not).
+_CYRILLIC_MONTHS = {
+    word: month
+    for month, words in enumerate(
+        (
+            "січень січня січ янв январь января",
+            "лютий лютого лют февраль февраля февр фев",
+            "березень березня бер март марта мар",
+            "квітень квітня квіт апрель апреля апр",
+            "травень травня трав май мая",
+            "червень червня черв июнь июня июн",
+            "липень липня лип июль июля июл",
+            "серпень серпня серп август августа авг",
+            "вересень вересня вер сентябрь сентября сент сен",
+            "жовтень жовтня жовт октябрь октября окт",
+            "листопад листопада лист ноябрь ноября нояб ноя",
+            "грудень грудня груд декабрь декабря дек",
+        ),
+        start=1,
+    )
+    for word in words.split()
+}
+_CYRILLIC_WORD = re.compile(r"(?<!\w)([^\W\d_]+)\.?(?!\w)")
+# "7 липня 2012 р.", "1941–1945 рр.", "7 июля 2012 года": the year word after a year.
+_YEAR_WORD = re.compile(r"(?<=\d)\s*(?:р|рр|року|рік|г|гг|года|год)\.?(?!\w)", re.IGNORECASE)
+# 2012-07-07, 2012-07; "1941-1945" and "1941-45" stay year ranges.
+_ISO = re.compile(r"(?<![\w./-])(\d{4})-(?:(\d{2})-(\d{2})|(0[1-9]|1[0-2]))(?![\w./-])")
+# 07.07.2012, 7.7.2012, 07.2012: with dots the day always comes first.
+_DOTTED = re.compile(r"(?<![\w./])(?:(\d{1,2})\.)?(\d{1,2})\.(\d+)(?![\w/]|\.\d)")
+_SLASHED = re.compile(r"(?<![\w./])\d{1,2}/\d{1,4}(?:/\d+)?(?![\w/])")
+
+
+def _named(day: int | None, month: int, year: int) -> str:
+    if not 1 <= month <= 12:
+        raise DateError("The month goes from 1 to 12", "text")
+    words = (str(day),) if day is not None else ()
+    return " ".join((*words, MONTHS[month - 1], str(year)))
+
+
+def _iso(match: re.Match[str]) -> str:
+    year, month, day = match.group(1), match.group(2) or match.group(4), match.group(3)
+    return _named(int(day) if day else None, int(month), int(year))
+
+
+def _dotted(match: re.Match[str]) -> str:
+    day, month, year = match.group(1), int(match.group(2)), match.group(3)
+    if len(year) < 3:
+        example = ".".join(filter(None, (day, match.group(2)))) + ".2012"
+        raise DateError(f"Write the year in full, as in {example}", "text")
+    if month > 12 and day is not None and 1 <= int(day) <= 12:
+        raise DateError(
+            f"There is no month {month}: with dots the day comes first ({month}.{day}.{year})",
+            "text",
+        )
+    return _named(int(day) if day is not None else None, month, int(year))
+
+
+def _month_word(match: re.Match[str]) -> str:
+    month = _CYRILLIC_MONTHS.get(match.group(1).lower())
+    return MONTHS[month - 1] if month else match.group(0)
+
+
+def read(text: str) -> GenealogicalDate:
+    """A date as people type it: everything ``parse`` reads, and also
+    ``07.07.2012`` / ``07.2012`` (with dots the day comes first), ISO
+    ``2012-07-07`` / ``2012-07`` and Ukrainian or Russian month names with a
+    year word (``7 липня 2012 р.``, ``7 июля 2012 г.``). GEDCOM files keep to
+    ``parse``. Raises ``DateError``."""
+
+    # A phrase in parentheses keeps its words as typed.
+    cut = text.find("(")
+    head, tail = (text, "") if cut < 0 else (text[:cut], text[cut:])
+    if _SLASHED.search(head):
+        raise DateError(
+            "Write the date with dots, day first (07.07.2012): with slashes "
+            "the day and the month can swap",
+            "text",
+        )
+    head = _ISO.sub(_iso, head)
+    head = _DOTTED.sub(_dotted, head)
+    head = _CYRILLIC_WORD.sub(_month_word, head)
+    head = _YEAR_WORD.sub("", head)
+    return parse(head + tail)
+
+
 __all__ = [
     "APPROXIMATE",
     "CALENDARS",
@@ -588,6 +677,7 @@ __all__ = [
     "gedcom",
     "intersects",
     "parse",
+    "read",
     "short",
     "sort_key",
     "to_gregorian",

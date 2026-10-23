@@ -986,7 +986,7 @@
       },
       "DateIn": {
         "additionalProperties": false,
-        "description": "A date as its parts, or as ``text`` (``14 MAY 1921``, ``abt. 1890``,\n``BET 1880 AND 1885``, ``1941–1945``, ``@#DJULIAN@ 21 FEB 1894``,\n``21 Feb 1894 O.S.``, ``(phrase)``). A phrase alone is a date too.",
+        "description": "A date as its parts, or as ``text`` (``14 MAY 1921``, ``abt. 1890``,\n``BET 1880 AND 1885``, ``1941–1945``, ``@#DJULIAN@ 21 FEB 1894``,\n``21 Feb 1894 O.S.``, ``(phrase)``) or as people type it (``07.07.2012``,\n``2012-07-07``, ``7 липня 2012 р.``). A phrase alone is a date too.",
         "properties": {
           "calendar": {
             "$ref": "#/components/schemas/DateCalendar",
@@ -1039,7 +1039,7 @@
                 "type": "null"
               }
             ],
-            "description": "GEDCOM or display form; replaces the parts",
+            "description": "GEDCOM, display or typed form (07.07.2012, 2012-07-07, 7 липня 2012 р.); replaces the parts",
             "title": "Text"
           }
         },

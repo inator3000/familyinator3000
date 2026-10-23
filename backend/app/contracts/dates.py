@@ -59,9 +59,10 @@ class PartialDateIn(StrictRequestModel):
 class DateIn(StrictRequestModel):
     """A date as its parts, or as ``text`` (``14 MAY 1921``, ``abt. 1890``,
     ``BET 1880 AND 1885``, ``1941–1945``, ``@#DJULIAN@ 21 FEB 1894``,
-    ``21 Feb 1894 O.S.``, ``(phrase)``). A phrase alone is a date too."""
+    ``21 Feb 1894 O.S.``, ``(phrase)``) or as people type it (``07.07.2012``,
+    ``2012-07-07``, ``7 липня 2012 р.``). A phrase alone is a date too."""
 
-    text: DateText = Field(default=None, description="GEDCOM or display form; replaces the parts")
+    text: DateText = Field(default=None, description="GEDCOM, display or typed form (07.07.2012, 2012-07-07, 7 липня 2012 р.); replaces the parts")
     qualifier: DateQualifier = DateQualifier.EXACT
     start: PartialDateIn | None = None
     end: PartialDateIn | None = None
@@ -78,7 +79,7 @@ class DateIn(StrictRequestModel):
             if self.text is not None:
                 if self.start is not None or self.end is not None:
                     raise dates.DateError("Send the text or the parts, not both", "text")
-                parsed = dates.parse(self.text)
+                parsed = dates.read(self.text)
                 if self.phrase is not None and parsed.phrase is None:
                     return GenealogicalDate(
                         parsed.qualifier, parsed.start, parsed.end, parsed.calendar, self.phrase

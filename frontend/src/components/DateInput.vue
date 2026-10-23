@@ -121,7 +121,7 @@ function setQualifier(next: DateQualifier) {
       <div class="fam-date__parts" :class="{ 'fam-date__parts--ranged': ranged }">
         <n-input
           v-model:value="draft.start"
-          :placeholder="ranged ? '1880' : '14 May 1921, May 1921, 1921'"
+          :placeholder="ranged ? '1880' : '14 May 1921, 07.07.2012, May 1921, 1921'"
           :input-props="{ 'aria-label': ranged ? `${label ?? 'Date'}, first` : (label ?? 'Date') }"
           maxlength="90"
         />

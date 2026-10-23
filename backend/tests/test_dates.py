@@ -138,3 +138,151 @@ def test_open_bounds_beyond_the_first_or_last_day_are_refused(source):
     with pytest.raises(DateError):
         parse(source)
     assert parse("BEF 2").latest == date(1, 12, 31)
+
+
+# -- typed input (Misaka 19138 item 3) ----------------------------------------
+
+# (typed, display): every form reads as the date the display names.
+TYPED = [
+    # numeric: with dots the day comes first; ISO year first
+    ("07.07.2012", "7 Jul 2012"),
+    ("7.7.2012", "7 Jul 2012"),
+    ("31.12.1899", "31 Dec 1899"),
+    ("07.2012", "Jul 2012"),
+    ("7.2012", "Jul 2012"),
+    ("2012-07-07", "7 Jul 2012"),
+    ("2012-07", "Jul 2012"),
+    ("0988-07-15", "15 Jul 988"),
+    # Ukrainian and Russian month names, any case, nominative and genitive
+    ("7 липня 2012", "7 Jul 2012"),
+    ("липень 2012", "Jul 2012"),
+    ("7 ЛИПНЯ 2012", "7 Jul 2012"),
+    ("1 січня 1900", "1 Jan 1900"),
+    ("лютий 1900", "Feb 1900"),
+    ("14 травня 1921", "14 May 1921"),
+    ("22 червня 1941", "22 Jun 1941"),
+    ("1 вересня 1939", "1 Sep 1939"),
+    ("листопад 1932", "Nov 1932"),
+    ("31 грудня 1999", "31 Dec 1999"),
+    ("7 июля 2012", "7 Jul 2012"),
+    ("Июль 2012", "Jul 2012"),
+    ("9 мая 1945", "9 May 1945"),
+    ("май 1945", "May 1945"),
+    ("12 апреля 1961", "12 Apr 1961"),
+    ("декабрь 1991", "Dec 1991"),
+    # the dotted abbreviations
+    ("1 січ. 1900", "1 Jan 1900"),
+    ("1 лют. 1900", "1 Feb 1900"),
+    ("1 бер. 1900", "1 Mar 1900"),
+    ("1 квіт. 1900", "1 Apr 1900"),
+    ("1 трав. 1900", "1 May 1900"),
+    ("1 черв. 1900", "1 Jun 1900"),
+    ("1 лип. 1900", "1 Jul 1900"),
+    ("1 серп. 1900", "1 Aug 1900"),
+    ("1 вер. 1900", "1 Sep 1900"),
+    ("1 жовт. 1900", "1 Oct 1900"),
+    ("1 лист. 1900", "1 Nov 1900"),
+    ("1 груд. 1900", "1 Dec 1900"),
+    ("1 янв. 1900", "1 Jan 1900"),
+    ("1 февр. 1900", "1 Feb 1900"),
+    ("1 мар. 1900", "1 Mar 1900"),
+    ("1 апр. 1900", "1 Apr 1900"),
+    ("1 июн. 1900", "1 Jun 1900"),
+    ("1 июл. 1900", "1 Jul 1900"),
+    ("1 авг. 1900", "1 Aug 1900"),
+    ("1 сент. 1900", "1 Sep 1900"),
+    ("1 окт. 1900", "1 Oct 1900"),
+    ("1 нояб. 1900", "1 Nov 1900"),
+    ("1 дек. 1900", "1 Dec 1900"),
+    # the year word of a metric book is dropped
+    ("7 липня 2012 р.", "7 Jul 2012"),
+    ("7 липня 2012 року", "7 Jul 2012"),
+    ("7 июля 2012 г.", "7 Jul 2012"),
+    ("7 июля 2012 года", "7 Jul 2012"),
+    ("1941–1945 рр.", "1941–1945"),
+    ("07.07.2012 р.", "7 Jul 2012"),
+    # qualifiers, ranges and calendars with the new parts
+    ("abt. 07.07.2012", "abt. 7 Jul 2012"),
+    ("bef. 05.1945", "bef. May 1945"),
+    ("aft. 2012-07", "aft. Jul 2012"),
+    ("calc. 1.5.1910", "calc. 1 May 1910"),
+    ("est. травень 1910", "est. May 1910"),
+    ("bet. 1.5.1910 and 4.6.1912", "bet. 1 May 1910 and 4 Jun 1912"),
+    ("BET 1.5.1910 AND 4.6.1912", "bet. 1 May 1910 and 4 Jun 1912"),
+    ("from 01.1941 to 05.1945", "Jan 1941–May 1945"),
+    ("FROM 22 червня 1941 TO 9 мая 1945", "22 Jun 1941–9 May 1945"),
+    ("1.5.1910–4.6.1912", "1 May 1910–4 Jun 1912"),
+    ("1.5.1910-4.6.1912", "1 May 1910–4 Jun 1912"),
+    ("2012-07-07 - 2013-01-01", "7 Jul 2012–1 Jan 2013"),
+    ("2012-07-07–2013-01-01", "7 Jul 2012–1 Jan 2013"),
+    ("07.07.1894 O.S.", "7 Jul 1894 O.S."),
+    ("@#DJULIAN@ 07.07.1894", "7 Jul 1894 O.S."),
+    ("ABT @#DJULIAN@ 21.02.1894", "abt. 21 Feb 1894 O.S."),
+    ("29.02.1900 O.S.", "29 Feb 1900 O.S."),
+    ("29.02.2000", "29 Feb 2000"),
+    # the old forms read as before
+    ("1941-1945", "1941–1945"),
+    ("14 May 1921", "14 May 1921"),
+    ("14 MAY 1921", "14 May 1921"),
+    ("abt. 1890", "abt. 1890"),
+    ("21 Feb 1894 O.S.", "21 Feb 1894 O.S."),
+    ("(сьоме липня 2012)", "сьоме липня 2012"),
+]
+
+
+@pytest.mark.parametrize(("typed", "shown"), TYPED)
+def test_typed_dates_read_as_the_date_they_name(typed, shown):
+    value = dates.read(typed)
+    assert value.display == shown
+    # Stored and shown as today: the canonical form reads back as the same date.
+    assert parse(value.gedcom) == value
+
+
+def test_a_typed_phrase_keeps_its_words():
+    value = dates.read("INT 07.07.2012 (сьоме липня 2012 р.)")
+    assert (value.display, value.phrase) == ("7 Jul 2012", "сьоме липня 2012 р.")
+
+
+# (typed, field, message): what the field shows.
+REFUSED = [
+    ("32.07.2012", "start.day", "Jul 2012 has no day 32"),
+    ("31.04.1921", "start.day", "Apr 1921 has no day 31"),
+    ("00.07.2012", "start.day", "Jul 2012 has no day 0"),
+    ("29.02.1900", "start.day", "Feb 1900 has no day 29"),
+    ("30.02.1900 O.S.", "start.day", "Feb 1900 has no day 30 in the Julian calendar"),
+    ("2012-02-30", "start.day", "Feb 2012 has no day 30"),
+    ("07.13.2012", "text", "There is no month 13: with dots the day comes first (13.07.2012)"),
+    ("13.13.2012", "text", "The month goes from 1 to 12"),
+    ("07.00.2012", "text", "The month goes from 1 to 12"),
+    ("13.2012", "text", "The month goes from 1 to 12"),
+    ("2012-13-01", "text", "The month goes from 1 to 12"),
+    ("07.07.12", "text", "Write the year in full, as in 07.07.2012"),
+    ("7.12", "text", "Write the year in full, as in 7.2012"),
+    ("bet. 1.5.10 and 1912", "text", "Write the year in full, as in 1.5.2012"),
+    *[
+        (
+            slashed,
+            "text",
+            "Write the date with dots, day first (07.07.2012): "
+            "with slashes the day and the month can swap",
+        )
+        for slashed in ("07/07/2012", "7/7/2012", "07/2012", "abt. 07/07/2012")
+    ],
+    ("7 липеня 2012", "start.month", "Unknown month 'липеня'"),
+    ("1941-45", "end", "The end comes before the start"),
+    ("seventh", None, "Not a date: write it as 7 Jul 2012, 07.07.2012, Jul 2012 or 2012"),
+]
+
+
+@pytest.mark.parametrize(("typed", "field", "message"), REFUSED)
+def test_typed_dates_that_cannot_be_are_refused_with_a_reason(typed, field, message):
+    with pytest.raises(DateError) as caught:
+        dates.read(typed)
+    assert (caught.value.field, str(caught.value)) == (field, message)
+
+
+@pytest.mark.parametrize("typed", ["07.07.2012", "2012-07-07", "2012-07", "7 липня 2012 р."])
+def test_gedcom_files_keep_to_the_gedcom_grammar(typed):
+    # An import reads a non-standard DATE as a phrase, as before.
+    with pytest.raises(DateError):
+        parse(typed)

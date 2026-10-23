@@ -66,3 +66,23 @@ async def test_preview_needs_a_signed_in_member(api_database):
         "POST", "/api/dates/preview", payload={"text": "1921"}
     )
     assert status == 401
+
+
+@pytest.mark.parametrize("text", ["07.07.2012", "7 липня 2012 р."])
+async def test_preview_and_a_saved_date_read_typed_forms(api_database, text):
+    alice = await member(api_database, "alice")
+    preview = await alice.ok("POST", "/api/dates/preview", {"text": text})
+    assert (preview["display"], preview["gedcom"]) == ("7 Jul 2012", "7 JUL 2012")
+    saved = await alice.person(name("Dated"), birth={"date": {"text": text}})
+    assert saved["birth"]["date"] == preview
+
+
+async def test_preview_refuses_a_slashed_date_with_a_hint(api_database):
+    alice = await member(api_database, "alice")
+    status, body, _cookies = await alice.call("POST", "/api/dates/preview", {"text": "07/07/2012"})
+    assert status == 422
+    (error,) = body["detail"]
+    assert error["msg"] == (
+        "Value error, text: Write the date with dots, day first (07.07.2012): "
+        "with slashes the day and the month can swap"
+    )
