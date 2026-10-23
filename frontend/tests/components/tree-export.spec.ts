@@ -14,6 +14,12 @@ vi.mock('naive-ui', async (original) => ({
   ...(await original<typeof import('naive-ui')>()),
   useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
 }))
+// Text widths as the unit spec takes them: every character 0.6 em wide.
+vi.mock('../../src/lib/treeExportFiles', async (original) => ({
+  ...(await original<typeof import('../../src/lib/treeExportFiles')>()),
+  canvasMeasure: async () => (text: string, font: string) =>
+    Array.from(text).length * Number(/([\d.]+)px/.exec(font)![1]) * 0.6,
+}))
 
 import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
@@ -35,6 +41,9 @@ const SETTINGS = {
   generation_labels: false,
 }
 
+/** The focus's lifespan as the server writes it; null keeps the fixture's. */
+let focusLifespan: string | null = null
+
 async function reply(input: unknown): Promise<Response> {
   const url = new URL(
     String(input instanceof Request ? input.url : input),
@@ -42,7 +51,16 @@ async function reply(input: unknown): Promise<Response> {
   )
   if (url.pathname === '/api/me/tree-settings') return Response.json(SETTINGS)
   if (url.pathname === '/api/tree')
-    return Response.json({ ...mykola, mode: 'direct', total: mykola.people.length })
+    return Response.json({
+      ...mykola,
+      mode: 'direct',
+      total: mykola.people.length,
+      people: mykola.people.map((person) =>
+        person.id === mykola.focus_id && focusLifespan
+          ? { ...person, lifespan: focusLifespan }
+          : person,
+      ),
+    })
   return Response.json({ detail: 'not here' }, { status: 404 })
 }
 
@@ -152,6 +170,33 @@ describe('exporting the tree', () => {
     expect(svg).toContain('Mykola Petrovych Kovalenko — family tree')
     await vi.waitFor(() => expect(dialog()).toBeUndefined())
     expect(mocks.error).not.toHaveBeenCalled()
+  })
+
+  it('gives the cards the years’ second row when a lifespan needs one, as the page does', async () => {
+    /** The focus card in the downloaded SVG: its frame's height and its text rows. */
+    async function focusCard() {
+      await openExport()
+      button('Export')!.click()
+      await vi.waitFor(() => expect(saved).toHaveLength(1))
+      const doc = new DOMParser().parseFromString(await saved[0]!.blob.text(), 'image/svg+xml')
+      const card = doc.querySelector(`g.card[data-person="${mykola.focus_id}"]`)!
+      const height = Number(card.querySelector('rect')!.getAttribute('height'))
+      const rows = [...card.querySelectorAll('text')].map((text) => text.textContent ?? '')
+      wrapper?.unmount()
+      wrapper = null
+      document.body.innerHTML = ''
+      saved = []
+      return { height, rows }
+    }
+    focusLifespan = null
+    const short = await focusCard()
+    focusLifespan = 'calc. 1799/1801–bef. 1852'
+    const long = await focusCard()
+    focusLifespan = null
+    expect(long.height - short.height).toBe(12)
+    expect(long.rows).toContain('c.1799/1801–')
+    expect(long.rows).toContain('<1852')
+    expect(long.rows.join(' ')).not.toContain('…')
   })
 
   it('says so and stays open when the file cannot be made', async () => {
