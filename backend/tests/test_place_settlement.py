@@ -141,6 +141,27 @@ async def test_same_name_settlements_get_the_place_above_that_tells_them_apart(a
     assert rows[in_h]["birth"]["place"]["settlement"] == "Олександрівка, Бериславський р-н"
 
 
+async def test_a_namesake_in_the_same_places_is_left_out(api_database):
+    # Two Ivanivkas of one raion cannot be told apart; the raion still parts both from the
+    # third elsewhere, and the oblast is not needed for it (Rei r3 nit on #76).
+    alice = await member(api_database, "alice")
+    kherson = await place(alice, "Херсонська обл.", type="region")
+    beryslav = await place(alice, "Бериславський р-н", type="district", parents=[inside(kherson)])
+    sumy = await place(alice, "Сумська обл.", type="region")
+    sumy_raion = await place(alice, "Сумський р-н", type="district", parents=[inside(sumy)])
+    one = await place(alice, "Іванівка", parents=[inside(beryslav)])
+    two = await place(alice, "Іванівка", parents=[inside(beryslav)])
+    three = await place(alice, "Іванівка", parents=[inside(sumy_raion)])
+    people = [await born_at(alice, "Іван", "1950", village["id"]) for village in (one, two, three)]
+
+    rows = await people_rows(alice)
+    assert [rows[pid]["birth"]["place"]["settlement"] for pid in people] == [
+        "Іванівка, Бериславський р-н",
+        "Іванівка, Бериславський р-н",
+        "Іванівка, Сумський р-н",
+    ]
+
+
 async def test_a_place_above_settlement_level_or_in_none_keeps_its_own_name(api_database):
     alice = await member(api_database, "alice")
     places = await archive(alice)

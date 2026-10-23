@@ -21,7 +21,8 @@ SETTLEMENT_SUFFIX_RULE = (
     "When other settlements of the archive are or were called the same, the fewest places above"
     " it that none of them lies in all of follow, nearer ones first ('Oleksandrivka, Kirovohrad"
     " oblast'; with another one in another raion of that oblast too, 'Oleksandrivka,"
-    " Oleksandrivka raion, Kirovohrad oblast')"
+    " Oleksandrivka raion, Kirovohrad oblast'). A namesake that lies in all the same places"
+    " cannot be told from it and is left out"
 )
 
 
