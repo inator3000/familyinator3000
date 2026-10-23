@@ -204,7 +204,7 @@ async def test_a_photo_title_with_a_nul_is_refused_by_name(api_database, stores)
 
 async def test_a_title_taken_from_the_file_name_is_one_line(api_database, stores) -> None:
     anna = await member(api_database, "anna")
-    body, content_type = multipart([(photo(64, 64), "Ганна\u2028Бойко\x85\t1962\u2029.jpg")])
+    body, content_type = multipart([(photo(64, 64), "Ганна\u2028Бойко\x85\t1962\u2029рік.jpg")])
     status, _headers, raw = await app_request_raw(
         "POST",
         "/api/media",
@@ -215,7 +215,7 @@ async def test_a_title_taken_from_the_file_name_is_one_line(api_database, stores
     )
     assert status == 201, raw
     (item,) = json.loads(raw)["items"]
-    assert item["title"] == "Ганна Бойко 1962"
+    assert item["title"] == "Ганна Бойко 1962 рік"
     # The title can be saved back unchanged.
     status, answer, _ = await anna.call(
         "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
