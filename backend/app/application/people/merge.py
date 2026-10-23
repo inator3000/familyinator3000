@@ -7,10 +7,8 @@ citations of both, different claims stay as competing records (the person page s
 them as a conflict), and two families of the same couple become one, the target's
 (its children joined, the other's events moved: the importer's rule).
 
-Undoing an import afterwards removes only that import's own records: before anything
-moves, each imported side's import-made names, events and person citations are
-written down as that import's (``gedcom_records`` rows with ``part_id = import_id``), and a
-survivor something else was merged into is kept (``imports.runner``)."""
+A merge with one of an import's people turns that import's undo off
+(``imports.changes``)."""
 
 from __future__ import annotations
 
@@ -30,13 +28,11 @@ from db.models import (
     Event,
     Family,
     FamilyChild,
-    GedcomImport,
     GedcomRecord,
     HomePerson,
     MediaLink,
     MergedRecord,
     Person,
-    PersonName,
     Portrait,
     pair_key,
     utc_now,
@@ -165,185 +161,6 @@ def check_merge(graph: FamilyGraph, source: UUID, target: UUID) -> None:
         raise errors.person_merge_parents()
 
 
-# -- what an import made -------------------------------------------------------
-
-
-def _made_by(job: GedcomImport, created_at) -> bool:
-    """Written by that import's run: its rows are stamped before it finished."""
-
-    return job.finished_at is None or created_at is None or created_at <= job.finished_at
-
-
-class Marks:
-    """Which imports made a name, event or citation the merge moves: ``gedcom_records``
-    rows with ``part_id = import_id`` (the importer's own rows of these kinds never have
-    it), one per
-    import that claims the row. Undoing an import removes a row only when no other live
-    import claims it."""
-
-    def __init__(self, db: AsyncSession, workspace_id: UUID) -> None:
-        self.db = db
-        self.workspace_id = workspace_id
-        self.claims: dict[tuple[str, UUID], set[UUID]] = {}
-        self.loaded: set[tuple[str, UUID]] = set()
-        self.new: set[tuple[str, UUID, UUID]] = set()
-        self.jobs: dict[UUID, GedcomImport] = {}
-
-    async def of(self, kind: str, record_id: UUID) -> set[UUID]:
-        """The imports that claim the row."""
-
-        key = (kind, record_id)
-        if key not in self.loaded:
-            self.loaded.add(key)
-            found = (
-                await self.db.execute(
-                    select(GedcomRecord.import_id).where(
-                        GedcomRecord.workspace_id == self.workspace_id,
-                        GedcomRecord.kind == kind,
-                        GedcomRecord.record_id == record_id,
-                        GedcomRecord.part_id == GedcomRecord.import_id,
-                    )
-                )
-            ).scalars()
-            self.claims.setdefault(key, set()).update(found)
-        return self.claims.get(key, set())
-
-    def add(self, kind: str, record_id: UUID, import_ids) -> None:
-        for import_id in import_ids:
-            self.claims.setdefault((kind, record_id), set()).add(import_id)
-            self.new.add((kind, record_id, import_id))
-
-    async def absorb(self, kind: str, drop: UUID, keep: UUID) -> None:
-        """``drop`` is kept as ``keep``: an import that claimed it claims ``keep`` too,
-        when ``keep`` is an import's as well (one of the member's own claims nothing)."""
-
-        dropped = await self.of(kind, drop)
-        kept = await self.of(kind, keep)
-        if kept:
-            self.add(kind, keep, dropped - kept)
-
-    async def job(self, import_id: UUID) -> GedcomImport:
-        if import_id not in self.jobs:
-            found = await self.db.get(GedcomImport, import_id)
-            assert found is not None
-            self.jobs[import_id] = found
-        return self.jobs[import_id]
-
-    async def write(self) -> None:
-        for kind, record_id, import_id in sorted(self.new, key=str):
-            exists = (
-                await self.db.execute(
-                    select(GedcomRecord.id).where(
-                        GedcomRecord.workspace_id == self.workspace_id,
-                        GedcomRecord.kind == kind,
-                        GedcomRecord.record_id == record_id,
-                        GedcomRecord.part_id == import_id,
-                    )
-                )
-            ).first()
-            if exists is None:
-                self.db.add(
-                    GedcomRecord(
-                        workspace_id=self.workspace_id,
-                        import_id=import_id,
-                        kind=kind,
-                        record_id=record_id,
-                        part_id=import_id,
-                        data={"merged": True},
-                    )
-                )
-        await self.db.flush()
-
-
-async def _first_import(db: AsyncSession, workspace_id: UUID, kind: str, record_id: UUID):
-    """The import that made this person or family, unless a merge already wrote down
-    what that import made of it (it is a survivor: its rows now mix records)."""
-
-    survivor = (
-        await db.execute(
-            select(MergedRecord.from_id).where(
-                MergedRecord.workspace_id == workspace_id,
-                MergedRecord.kind == kind,
-                MergedRecord.to_id == record_id,
-            )
-        )
-    ).first()
-    if survivor is not None:
-        return None
-    return (
-        await db.execute(
-            select(GedcomImport)
-            .join(
-                GedcomRecord,
-                (GedcomRecord.import_id == GedcomImport.id)
-                & (GedcomRecord.workspace_id == GedcomImport.workspace_id),
-            )
-            .where(
-                GedcomRecord.workspace_id == workspace_id,
-                GedcomRecord.kind == kind,
-                GedcomRecord.record_id == record_id,
-                GedcomRecord.part_id != GedcomRecord.import_id,
-            )
-            .limit(1)
-        )
-    ).scalar_one_or_none()
-
-
-async def _mark_person(db: AsyncSession, workspace_id: UUID, person_id: UUID, marks: Marks):
-    """An imported person's names, its import-made events and citations, written down as
-    that import's before anything moves (on its first merge only)."""
-
-    job = await _first_import(db, workspace_id, "person", person_id)
-    if job is None:
-        return
-    marks.jobs[job.id] = job
-    for name_id in (
-        await db.execute(
-            select(PersonName.id).where(
-                PersonName.workspace_id == workspace_id, PersonName.person_id == person_id
-            )
-        )
-    ).scalars():
-        marks.add("name", name_id, {job.id})
-    for item in await store.load_participations(
-        db, workspace_id, person_ids={person_id}, principal_only=True
-    ):
-        if _made_by(job, item.event.created_at):
-            marks.add("event", item.event.id, {job.id})
-    for citation in (
-        await db.execute(
-            select(Citation).where(
-                Citation.workspace_id == workspace_id, Citation.person_id == person_id
-            )
-        )
-    ).scalars():
-        if _made_by(job, citation.created_at):
-            marks.add("citation", citation.id, {job.id})
-
-
-async def _mark_family(db: AsyncSession, workspace_id: UUID, family_id: UUID, marks: Marks):
-    job = await _first_import(db, workspace_id, "family", family_id)
-    if job is None:
-        return
-    marks.jobs[job.id] = job
-    for item in await store.load_participations(
-        db, workspace_id, family_ids={family_id}, principal_only=True
-    ):
-        if _made_by(job, item.event.created_at):
-            marks.add("event", item.event.id, {job.id})
-    for citation in (
-        await db.execute(
-            select(Citation).where(
-                Citation.workspace_id == workspace_id,
-                Citation.family_id == family_id,
-                Citation.child_id.is_(None),
-            )
-        )
-    ).scalars():
-        if _made_by(job, citation.created_at):
-            marks.add("citation", citation.id, {job.id})
-
-
 # -- moving rows ---------------------------------------------------------------
 
 
@@ -366,7 +183,6 @@ class Merger:
         self.source = source
         self.target = target
         self.counts = MergeCounts()
-        self.marks = Marks(db, workspace_id)
         self.touched_families: set[UUID] = set()
         self.relatives: set[UUID] = set()
 
@@ -388,36 +204,19 @@ class Merger:
             ).scalars()
         )
 
-    async def move_citations(self, kind: str, old: dict, new: dict) -> int:
+    async def move_citations(self, old: dict, new: dict) -> int:
         """Re-target the citations of one fact to another. One the target already has
-        (the same source, page, quality, excerpt and note) is kept once: the member's copy
-        over an import's, else the target's, claimed by every import that made either.
-        A citation an import made on an import-made fact stays that import's."""
+        (the same source, page, quality, excerpt and note) is kept once, the target's."""
 
         moving = await self._citations(**old)
         if not moving:
             return 0
         kept = await self._citations(**new)
-        fact = next(iter(old.values()))
-        fact_claims = await self.marks.of(kind, fact) if kind else set()
         moved = 0
         for citation in moving:
-            claims = set(await self.marks.of("citation", citation.id))
-            for import_id in fact_claims:
-                if _made_by(await self.marks.job(import_id), citation.created_at):
-                    claims.add(import_id)
-            self.marks.add(
-                "citation", citation.id, claims - await self.marks.of("citation", citation.id)
-            )
-            twin = next((row for row in kept if _same(row, citation, _CITATION_FIELDS)), None)
-            if twin is not None and (claims or not await self.marks.of("citation", twin.id)):
-                await self.marks.absorb("citation", citation.id, twin.id)
+            if any(_same(row, citation, _CITATION_FIELDS) for row in kept):
                 await self.db.delete(citation)
                 continue
-            if twin is not None:
-                # The target's copy is an import's, this one the member's: this one stays.
-                kept.remove(twin)
-                await self.db.delete(twin)
             for column, value in new.items():
                 setattr(citation, column, value)
             kept.append(citation)
@@ -442,18 +241,9 @@ class Merger:
                 continue
             self.counts.names_same += 1
             keep, drop = twin, name
-            if await self.marks.of("name", twin.id) and not await self.marks.of("name", name.id):
-                # The target's copy came from an import, the source's did not: the
-                # source's stays, in the target's place.
-                keep, drop = name, twin
-                keep.person_id, keep.position = self.target.id, twin.position
-                theirs[theirs.index(twin)] = keep
             keep.note = _joined_text(keep.note, drop.note)
             await self.db.flush()
-            await self.move_citations(
-                "name", {"person_name_id": drop.id}, {"person_name_id": keep.id}
-            )
-            await self.marks.absorb("name", drop.id, keep.id)
+            await self.move_citations({"person_name_id": drop.id}, {"person_name_id": keep.id})
             await self.db.delete(drop)
         await self.db.flush()
 
@@ -465,7 +255,7 @@ class Merger:
 
         keep.description = keep.description or drop.description
         keep.note = _joined_text(keep.note, drop.note)
-        await self.move_citations("event", {"event_id": drop.id}, {"event_id": keep.id})
+        await self.move_citations({"event_id": drop.id}, {"event_id": keep.id})
         await self._move_media("event_id", drop.id, keep.id)
         participants = await store.event_participants(
             self.db, self.workspace_id, {keep.id, drop.id}
@@ -479,7 +269,6 @@ class Merger:
             row.event_id, row.position = keep.id, position
             position += 1
         await self.db.flush()
-        await self.marks.absorb("event", drop.id, keep.id)
         await self.db.execute(
             delete(Event).where(Event.workspace_id == self.workspace_id, Event.id == drop.id),
             execution_options=self._opts(),
@@ -519,18 +308,9 @@ class Merger:
                 continue
             if count:
                 self.counts.events_same += 1
-            keep, drop = twin, event
-            if await self.marks.of("event", twin.id) and not await self.marks.of("event", event.id):
-                keep, drop = event, twin
-                await self.db.delete(in_event.pop(twin.id))
-                await self.db.flush()
-                setattr(participant, column, new)
-                in_event[event.id] = participant
-                principal[principal.index(twin)] = event
-            else:
-                await self.db.delete(participant)
+            await self.db.delete(participant)
             await self.db.flush()
-            await self.absorb_event(keep, drop)
+            await self.absorb_event(twin, event)
         await self.db.flush()
 
     # media --------------------------------------------------------------------
@@ -688,7 +468,7 @@ class Merger:
             await self.db.delete(link)
             await self.db.flush()
         await self.move_citations(
-            "", {"family_id": drop.id, "child_id": None}, {"family_id": keep.id, "child_id": None}
+            {"family_id": drop.id, "child_id": None}, {"family_id": keep.id, "child_id": None}
         )
         await self._move_participations("family_id", drop.id, keep.id, count=False)
         await self._move_media("family_id", drop.id, keep.id)
@@ -718,8 +498,6 @@ class Merger:
             key = pair_key(target, other)
             kept = by_pair.get(key) if key else None
             if kept is not None and kept.id != family.id:
-                await _mark_family(self.db, self.workspace_id, kept.id, self.marks)
-                await _mark_family(self.db, self.workspace_id, family.id, self.marks)
                 await self.merge_families(kept, family)
                 self.counts.families_joined += 1
                 continue
@@ -842,13 +620,10 @@ class Merger:
             )
             if item.participant.preferred
         }
-        for person_id in (source, target):
-            await _mark_person(db, workspace_id, person_id, self.marks)
-
         await self.names()
         await self._move_participations("person_id", source, target, count=True)
         self.counts.citations = await self.move_citations(
-            "", {"person_id": source}, {"person_id": target}
+            {"person_id": source}, {"person_id": target}
         )
         await self.portrait_and_media()
         await self.families(rows)
@@ -862,7 +637,6 @@ class Merger:
         ).rowcount or 0
         await self.person_fields()
         await self.dismissals()
-        await self.marks.write()
         await self.redirect("person", source, target)
         await db.execute(
             delete(Person).where(Person.workspace_id == workspace_id, Person.id == source),

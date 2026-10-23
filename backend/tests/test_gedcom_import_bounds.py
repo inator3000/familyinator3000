@@ -261,16 +261,16 @@ async def test_undo_takes_back_coordinates_given_to_a_place_of_the_archive(
 
 
 @pytest.mark.asyncio
-async def test_undo_keeps_a_source_the_archives_own_media_shows(owner, api_database, stores):
+async def test_a_scan_of_the_archive_on_an_imported_source_turns_undo_off(
+    owner, api_database, stores
+):
     done = await imported(owner, api_database, stores, ftb_bytes())
     sources = (await owner.ok("GET", "/api/sources"))["items"]
     (census,) = [item for item in sources if item["title"] == "Перепис 1926 року"]
     status, scan = await upload_media(owner, photo(), "census.jpg", source_id=census["id"])
     assert status == 201, scan
-    await owner.ok("POST", f"/api/imports/{done['id']}/undo")
-    await run_worker(api_database, stores[1], stores[0])
-    titles = [item["title"] for item in (await owner.ok("GET", "/api/sources"))["items"]]
-    assert titles == ["Перепис 1926 року"]
+    status, code, params = await owner.refused("POST", f"/api/imports/{done['id']}/undo")
+    assert (status, code, params["source"]) == (409, "import.changed", 1)
     linked = await owner.ok("GET", "/api/media", source_id=census["id"])
     assert [item["id"] for item in linked["items"]] == [scan["id"]]
 

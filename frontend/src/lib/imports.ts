@@ -1,6 +1,14 @@
 import { transport } from '../api/client'
-import type { AttachResult, ImportPreview, ImportRecord, ImportStatus } from '../api/contracts'
+import type {
+  AttachResult,
+  ImportChanges,
+  ImportPreview,
+  ImportRecord,
+  ImportStatus,
+} from '../api/contracts'
 import { failureOf, send, type UploadFailure } from './media'
+import { count } from './people'
+import { countsText } from './places'
 
 export const GEDCOM_ACCEPT = '.ged,.gedcom,.zip,.gdz'
 
@@ -9,6 +17,7 @@ const FAILURES: Record<string, string> = {
   'import.too_large': 'Larger than the archive takes for an import',
   'import.not_startable': 'This upload can no longer be started',
   'import.not_undoable': 'Only a finished import can be undone',
+  'import.changed': 'Something this import made was changed since; remove or merge it by hand',
   'file.too_large': 'Larger than the archive takes',
   'file.unsupported_type': 'Not a photo, scan or document the archive takes',
   'media.limit_reached': 'The archive holds as many photos as it may',
@@ -171,4 +180,31 @@ export function resultNumber(job: ImportRecord, key: string): number {
 export function firstPersonId(job: ImportRecord): string | null {
   const value = (job.result as Record<string, unknown>).first_person_id
   return typeof value === 'string' ? value : null
+}
+
+const CHANGED_KINDS = [
+  ['person', 'person', 'people'],
+  ['family', 'family', 'families'],
+  ['event', 'event', 'events'],
+  ['place', 'place', 'places'],
+  ['source', 'source', 'sources'],
+  ['repository', 'repository', 'repositories'],
+  ['media', 'photo or scan', 'photos and scans'],
+] as const
+
+/** Why an import can no longer be undone; '' while nothing it made was touched. */
+export function changedSinceText(changed: ImportChanges | null | undefined): string {
+  if (!changed) return ''
+  const parts: string[] = []
+  const records = countsText(CHANGED_KINDS.map(([key, one, many]) => [changed[key], one, many]))
+  const total = CHANGED_KINDS.reduce((sum, [key]) => sum + changed[key], 0)
+  if (records) parts.push(`${records} from this file ${total === 1 ? 'was' : 'were'} changed since`)
+  if (changed.merged)
+    parts.push(`its people took part in ${count(changed.merged, 'merge', 'merges')}`)
+  if (changed.home === 1) parts.push('one of its people is a Home person')
+  else if (changed.home) parts.push(`${changed.home} of its people are Home people`)
+  if (!parts.length) return ''
+  const joined =
+    parts.length < 2 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`
+  return `Undo is off: ${joined}. Remove or merge them by hand.`
 }

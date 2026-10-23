@@ -2404,6 +2404,67 @@
         "title": "HomeSummaryOut",
         "type": "object"
       },
+      "ImportChangesOut": {
+        "additionalProperties": false,
+        "description": "How many of the import's records were touched since it finished (all 0: untouched,\nit can be undone).",
+        "properties": {
+          "event": {
+            "title": "Event",
+            "type": "integer"
+          },
+          "family": {
+            "description": "Changed, or given an event, citation, photo, partner or child by hand",
+            "title": "Family",
+            "type": "integer"
+          },
+          "home": {
+            "description": "Its people someone has as their Home person",
+            "title": "Home",
+            "type": "integer"
+          },
+          "media": {
+            "title": "Media",
+            "type": "integer"
+          },
+          "merged": {
+            "description": "Merges one of its people or families took part in",
+            "title": "Merged",
+            "type": "integer"
+          },
+          "person": {
+            "description": "Changed, or given a name, event, citation, photo, partner or child by hand",
+            "title": "Person",
+            "type": "integer"
+          },
+          "place": {
+            "description": "Changed, or used by a later record or import",
+            "title": "Place",
+            "type": "integer"
+          },
+          "repository": {
+            "title": "Repository",
+            "type": "integer"
+          },
+          "source": {
+            "description": "Changed, or cited or shown by a later record",
+            "title": "Source",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "person",
+          "family",
+          "event",
+          "place",
+          "source",
+          "repository",
+          "media",
+          "merged",
+          "home"
+        ],
+        "title": "ImportChangesOut",
+        "type": "object"
+      },
       "ImportCountsOut": {
         "additionalProperties": false,
         "properties": {
@@ -2642,6 +2703,17 @@
             "title": "Cancel Requested",
             "type": "boolean"
           },
+          "changed": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImportChangesOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a finished import (or a failed one that wrote records): what was touched since; undo stays while all are 0"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2771,7 +2843,8 @@
           "created_by",
           "finished_at",
           "undone_at",
-          "undone_by"
+          "undone_by",
+          "changed"
         ],
         "title": "ImportOut",
         "type": "object"
@@ -10849,8 +10922,16 @@
       },
       "UndoCountsOut": {
         "additionalProperties": false,
-        "description": "What undoing the import deletes, of what still exists.",
+        "description": "What undoing the import deletes, of what still exists; whether it can.",
         "properties": {
+          "available": {
+            "description": "Nothing the import made was touched since",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "changed": {
+            "$ref": "#/components/schemas/ImportChangesOut"
+          },
           "event": {
             "title": "Event",
             "type": "integer"
@@ -10863,18 +10944,8 @@
             "title": "Media",
             "type": "integer"
           },
-          "merged": {
-            "description": "People of the import someone else was merged into since: they stay, without the names, events and citations the import gave them",
-            "title": "Merged",
-            "type": "integer"
-          },
           "missing_media": {
             "title": "Missing Media",
-            "type": "integer"
-          },
-          "name": {
-            "description": "Names the import gave to people who stay (merged ones), which it removes",
-            "title": "Name",
             "type": "integer"
           },
           "person": {
@@ -10884,6 +10955,18 @@
           "place": {
             "title": "Place",
             "type": "integer"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "import.changed when not available",
+            "title": "Reason"
           },
           "repository": {
             "title": "Repository",
@@ -10895,6 +10978,9 @@
           }
         },
         "required": [
+          "available",
+          "reason",
+          "changed",
           "person",
           "family",
           "event",
@@ -10902,9 +10988,7 @@
           "repository",
           "place",
           "media",
-          "missing_media",
-          "merged",
-          "name"
+          "missing_media"
         ],
         "title": "UndoCountsOut",
         "type": "object"
@@ -25417,7 +25501,7 @@
         ]
       },
       "post": {
-        "description": "Delete everything the import created, in the background.",
+        "description": "Delete everything the import created, in the background; 409 ``import.changed``\nonce any of it was touched since.",
         "operationId": "undo_import_api_imports__import_id__undo_post",
         "parameters": [
           {
@@ -25704,6 +25788,7 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "import.changed",
                             "import.in_progress",
                             "import.not_undoable"
                           ],
@@ -25749,7 +25834,7 @@
                 }
               }
             },
-            "description": "Application error: import.in_progress, import.not_undoable"
+            "description": "Application error: import.changed, import.in_progress, import.not_undoable"
           },
           "422": {
             "content": {

@@ -65,6 +65,7 @@ IMPORT_IN_PROGRESS = "import.in_progress"
 EXPORT_BUSY = "export.busy"
 IMPORT_NOT_STARTABLE = "import.not_startable"
 IMPORT_NOT_UNDOABLE = "import.not_undoable"
+IMPORT_CHANGED = "import.changed"
 IMPORT_NOT_RUNNING = "import.not_running"
 IMPORT_TOO_LARGE = "import.too_large"
 IMPORT_UNREADABLE = "import.unreadable"
@@ -96,6 +97,7 @@ CONFLICT_ERRORS = (
     EXPORT_BUSY,
     IMPORT_NOT_STARTABLE,
     IMPORT_NOT_UNDOABLE,
+    IMPORT_CHANGED,
     IMPORT_NOT_RUNNING,
     DUPLICATE_PAIR,
     FAMILY_FULL,
@@ -523,6 +525,15 @@ def import_not_startable(status: str) -> ConflictError:
 def import_not_undoable(status: str) -> ConflictError:
     return ConflictError(
         IMPORT_NOT_UNDOABLE, "Only a finished import can be undone", params={"status": status}
+    )
+
+
+def import_changed(changed: dict[str, int]) -> ConflictError:
+    return ConflictError(
+        IMPORT_CHANGED,
+        "Records of this import were changed, added to or merged since; remove or merge them "
+        "by hand",
+        params=changed,
     )
 
 

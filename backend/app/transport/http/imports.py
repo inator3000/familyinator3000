@@ -184,7 +184,10 @@ async def undo_preview(
     "/imports/{import_id}/undo",
     response_model=ImportOut,
     responses=_errors(
-        errors.IMPORT_NOT_FOUND, errors.IMPORT_IN_PROGRESS, errors.IMPORT_NOT_UNDOABLE
+        errors.IMPORT_NOT_FOUND,
+        errors.IMPORT_IN_PROGRESS,
+        errors.IMPORT_NOT_UNDOABLE,
+        errors.IMPORT_CHANGED,
     ),
 )
 async def undo_import(
@@ -192,7 +195,8 @@ async def undo_import(
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Delete everything the import created, in the background."""
+    """Delete everything the import created, in the background; 409 ``import.changed``
+    once any of it was touched since."""
 
     return await commands.undo_import(import_id, workspace, db, mutation_uow_factory(db))
 

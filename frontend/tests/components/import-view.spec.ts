@@ -91,13 +91,28 @@ function job(fields: Partial<ImportRecord> = {}): ImportRecord {
   } as ImportRecord
 }
 
-const finished = () =>
+const UNTOUCHED = {
+  person: 0,
+  family: 0,
+  event: 0,
+  place: 0,
+  source: 0,
+  repository: 0,
+  media: 0,
+  merged: 0,
+  home: 0,
+}
+
+const finished = (changed = UNTOUCHED) =>
   job({
     id: DONE,
     status: 'done',
     result: { people: 214, families: 68, sources: 143, first_person_id: 'p1' },
     done: 500,
+    changed,
   })
+
+let undoAnswer: () => Response
 
 let list: ImportRecord[]
 let undoCounts: () => Promise<Response>
@@ -142,9 +157,11 @@ describe('the import popup', () => {
         place: 20,
         media: 35,
         missing_media: 61,
-        merged: 0,
-        name: 0,
+        available: true,
+        reason: null,
+        changed: UNTOUCHED,
       })
+    undoAnswer = () => Response.json({ ...finished(), status: 'undoing' })
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       const route = path(input)
@@ -153,8 +170,8 @@ describe('the import popup', () => {
       if (route === '/missing-media') return Response.json({ items: [], total: 0, link_total: 0 })
       if (route === '/people') return Response.json({ items: [], total: 0, next_cursor: null })
       if (route === `/imports/${DONE}/undo` && method === 'GET') return undoCounts()
-      if (route === `/imports/${DONE}/undo`)
-        return Response.json({ ...finished(), status: 'undoing' })
+      if (route === `/imports/${DONE}/undo`) return undoAnswer()
+      if (route === `/imports/${DONE}`) return Response.json(list.find((item) => item.id === DONE))
       if (route === `/imports/${READY}/start`) return Response.json(job({ status: 'queued' }))
       if (route === `/imports/${READY}/cancel`)
         return Response.json(job({ status: 'running', cancel_requested: true }))
@@ -267,29 +284,32 @@ describe('the import popup', () => {
     expect(sent('POST', `/imports/${DONE}/undo`)).toHaveLength(1)
   })
 
-  it('says a person someone merged their own record into stays (a person merge)', async () => {
-    undoCounts = async () =>
-      Response.json({
-        person: 3,
-        family: 1,
-        event: 4,
-        source: 0,
-        repository: 0,
-        place: 0,
-        media: 0,
-        missing_media: 0,
-        merged: 1,
-        name: 2,
-      })
+  it('offers no undo once the import was touched, and says what changed', async () => {
+    list = [finished({ ...UNTOUCHED, person: 3, family: 1, merged: 1 })]
+    await visit()
+    expect(buttons(/Undo this import/)).toHaveLength(0)
+    expect(document.body.textContent).toContain(
+      'Undo is off: 3 people and 1 family from this file were changed since and its people took part in 1 merge. Remove or merge them by hand.',
+    )
+  })
+
+  it('says what changed when the import was touched after the confirmation counted', async () => {
     await visit()
     buttons(/Undo this import/)[0]!.click()
     await flushPromises()
+    const touched = { ...UNTOUCHED, event: 1 }
+    list = [job(), finished(touched)]
+    undoAnswer = () =>
+      Response.json(
+        { detail: { code: 'import.changed', message: 'changed', params: touched } },
+        { status: 409 },
+      )
+    buttons(/^Undo import$/)[0]!.click()
+    await flushPromises()
     const text = document.body.textContent ?? ''
-    expect(text).toContain('This deletes 3 people, 1 family, 4 events the import created')
-    expect(text).toContain(
-      '1 person of the file you merged your own records into stays, without the names, events and sources the file gave them.',
-    )
-    expect(text).toContain('It also removes 2 names the file brought to people who stay.')
+    expect(text).toContain('Undo is off: 1 event from this file was changed since.')
+    expect(buttons(/^Undo import$/)[0]!.disabled).toBe(true)
+    expect(buttons(/Undo this import/)).toHaveLength(0)
   })
 
   it('drops counts that arrive after the confirmation was closed', async () => {

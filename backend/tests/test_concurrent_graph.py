@@ -92,3 +92,21 @@ async def test_racing_partners_get_one_family(postgres_database: str) -> None:
                 ),
             )
             assert sorted(status for status, _body, _c in answers) == [201, 409]
+
+
+async def test_two_merges_at_once_see_each_other(postgres_database: str) -> None:
+    url = make_url(postgres_database).set(drivername="postgresql+asyncpg")
+    async with database_bundle(url.render_as_string(hide_password=False)) as database:
+        alice = await member(database, "alice")
+        for round_number in range(4):
+            one = await alice.person(name("Остап", f"Гончар {round_number}"))
+            two = await alice.person(name("Ostap", f"Honchar {round_number}"))
+            answers = await asyncio.gather(
+                alice.call("POST", f"/api/people/{one['id']}/merge", {"into": two["id"]}),
+                alice.call("POST", f"/api/people/{two['id']}/merge", {"into": one["id"]}),
+            )
+            # One merge happened; the other found its person gone, never a 500.
+            assert sorted(status for status, _body, _c in answers) == [200, 404]
+            (survivor,) = [body for status, body, _c in answers if status == 200]
+            names = [n["display"] for n in survivor["person"]["names"]]
+            assert len(names) == 2, names

@@ -744,7 +744,7 @@ class MergedRecord(Base):
     """A person or a family merged into another: ``from_id`` (gone) now reads as
     ``to_id`` (the survivor), so an old link opens the survivor. Merging the survivor
     later moves its rows on to the next one. ``imports``: the GEDCOM imports the merged
-    record came from (none: a member's own), so undoing them stops it keeping the survivor."""
+    record came from (none: a member's own); a merge turns their undo off."""
 
     __tablename__ = "merged_records"
     __table_args__ = (

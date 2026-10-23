@@ -13,10 +13,16 @@ import {
   ToneChip,
   useAsyncAction,
 } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+import { isApiError, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord, UndoCounts } from '../../api/contracts'
-import { isActive, resultNumber, STATUS_LABELS, STATUS_TONES } from '../../lib/imports'
+import {
+  changedSinceText,
+  isActive,
+  resultNumber,
+  STATUS_LABELS,
+  STATUS_TONES,
+} from '../../lib/imports'
 import { count } from '../../lib/people'
 
 const props = defineProps<{
@@ -42,6 +48,12 @@ function summary(job: ImportRecord): string {
   const media = resultNumber(job, 'media')
   if (media) parts.push(count(media, 'photo', 'photos'))
   return parts.join(' · ')
+}
+
+// Undo is for right after an import: once anything it made was touched, the row
+// says what instead of offering it.
+function undoable(job: ImportRecord): boolean {
+  return job.status === 'done' || (job.status === 'failed' && job.done > 0)
 }
 
 // The confirmation names what goes; an answer that arrives after the
@@ -90,15 +102,11 @@ const undoText = computed(() => {
   )
     .filter(([value]) => value > 0)
     .map(([value, one, many]) => count(value, one, many))
-  // A person of the file someone's own record was merged into stays (a person merge).
-  const merged = c.merged
-    ? ` ${count(c.merged, 'person', 'people')} of the file you merged your own records into ${c.merged === 1 ? 'stays' : 'stay'}, without the names, events and sources the file gave them.`
-    : ''
-  const names = c.name
-    ? ` It also removes ${count(c.name, 'name', 'names')} the file brought to people who stay.`
-    : ''
-  return `This deletes ${parts.join(', ')} the import created, with any changes made to them since. Sources and places your own records use stay.${merged}${names}`
+  return `This deletes ${parts.join(', ')} the import created.`
 })
+const refusal = computed(() =>
+  counts.value?.available === false ? changedSinceText(counts.value.changed) : '',
+)
 
 const { pending: undoing, run: undo } = useAsyncAction(async () => {
   const job = target.value
@@ -110,6 +118,17 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
     opening++
     target.value = null
   } catch (error) {
+    if (isApiError(error) && error.status === 409) {
+      // Touched since the confirmation counted: the row and the dialog say what.
+      const fresh = await api.importJob(job.id).catch(() => null)
+      if (fresh) {
+        emit('changed', fresh)
+        if (counts.value && fresh.changed && changedSinceText(fresh.changed)) {
+          counts.value = { ...counts.value, available: false, changed: fresh.changed }
+          return
+        }
+      }
+    }
     undoFailure.value = requestFailureMessage(error, 'Could not undo the import')
   }
 })
@@ -136,13 +155,19 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
             <template v-if="job.undone_by"> by {{ job.undone_by }}</template>
           </div>
           <div v-if="job.error" class="fam-row-sub import-history__error">{{ job.error }}</div>
+          <div
+            v-if="canWrite && undoable(job) && changedSinceText(job.changed)"
+            class="fam-row-sub import-history__changed"
+          >
+            {{ changedSinceText(job.changed) }}
+          </div>
         </div>
         <div class="import-history__side">
           <ToneChip compact :tone="STATUS_TONES[job.status]">{{
             STATUS_LABELS[job.status]
           }}</ToneChip>
           <SoftButton
-            v-if="canWrite && (job.status === 'done' || (job.status === 'failed' && job.done > 0))"
+            v-if="canWrite && undoable(job) && !changedSinceText(job.changed)"
             size="small"
             :disabled="anyActive"
             @click="ask(job)"
@@ -161,14 +186,20 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
     :busy="undoing"
     @update:show="(value: boolean) => (value ? null : close())"
   >
-    <p v-if="counts" class="import-history__confirm">{{ undoText }}</p>
+    <p v-if="refusal" class="import-history__confirm">{{ refusal }}</p>
+    <p v-else-if="counts" class="import-history__confirm">{{ undoText }}</p>
     <p v-else-if="!countsFailure" class="import-history__confirm">Counting what it created…</p>
     <InlineNotice v-if="countsFailure" tone="error">{{ countsFailure }}</InlineNotice>
     <InlineNotice v-if="undoFailure" tone="error">{{ undoFailure }}</InlineNotice>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="undoing" @click="close">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="undoing" :disabled="!counts" @click="undo">
+        <SoftButton
+          tone="danger"
+          :loading="undoing"
+          :disabled="!counts || Boolean(refusal)"
+          @click="undo"
+        >
           <template #icon><n-icon :component="ArrowUndoOutline" /></template>Undo import
         </SoftButton>
       </ModalFooter>
@@ -206,6 +237,9 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
 }
 .import-history__error {
   color: var(--color-danger, #ff8fa1);
+}
+.import-history__changed {
+  margin-top: 2px;
 }
 .import-history__confirm {
   margin: 0 0 12px;

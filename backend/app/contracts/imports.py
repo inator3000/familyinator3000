@@ -133,6 +133,10 @@ class ImportOut(StrictResponseModel):
     finished_at: datetime | None
     undone_at: datetime | None
     undone_by: str | None
+    changed: ImportChangesOut | None = Field(
+        description="For a finished import (or a failed one that wrote records): what was "
+        "touched since; undo stays while all are 0"
+    )
 
 
 class ImportListOut(StrictResponseModel):
@@ -144,9 +148,31 @@ class ImportEncodingIn(StrictRequestModel):
     encoding: Encoding | None = Field(default=None)
 
 
-class UndoCountsOut(StrictResponseModel):
-    """What undoing the import deletes, of what still exists."""
+class ImportChangesOut(StrictResponseModel):
+    """How many of the import's records were touched since it finished (all 0: untouched,
+    it can be undone)."""
 
+    person: int = Field(
+        description="Changed, or given a name, event, citation, photo, partner or child by hand"
+    )
+    family: int = Field(
+        description="Changed, or given an event, citation, photo, partner or child by hand"
+    )
+    event: int
+    place: int = Field(description="Changed, or used by a later record or import")
+    source: int = Field(description="Changed, or cited or shown by a later record")
+    repository: int
+    media: int
+    merged: int = Field(description="Merges one of its people or families took part in")
+    home: int = Field(description="Its people someone has as their Home person")
+
+
+class UndoCountsOut(StrictResponseModel):
+    """What undoing the import deletes, of what still exists; whether it can."""
+
+    available: bool = Field(description="Nothing the import made was touched since")
+    reason: str | None = Field(description="import.changed when not available")
+    changed: ImportChangesOut
     person: int
     family: int
     event: int
@@ -155,13 +181,6 @@ class UndoCountsOut(StrictResponseModel):
     place: int
     media: int
     missing_media: int
-    merged: int = Field(
-        description="People of the import someone else was merged into since: they stay, "
-        "without the names, events and citations the import gave them"
-    )
-    name: int = Field(
-        description="Names the import gave to people who stay (merged ones), which it removes"
-    )
 
 
 class ImportDeletedOut(StrictResponseModel):

@@ -170,6 +170,7 @@ export type Box = Component<'BoxOut'>
 export type PortraitInput = JsonRequest<'/api/people/{person_id}/portrait', 'put'>
 export type PortraitRecord = SuccessJson<'/api/people/{person_id}/portrait', 'put'>
 export type ImportRecord = SuccessJson<'/api/imports/{import_id}', 'get'>
+export type ImportChanges = Component<'ImportChangesOut'>
 export type ImportList = SuccessJson<'/api/imports', 'get'>
 export type ImportPreview = Component<'ImportPreviewOut'>
 export type ImportStatus = Component<'ImportStatus'>

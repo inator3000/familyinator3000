@@ -521,7 +521,8 @@ export interface paths {
         put?: never;
         /**
          * Undo Import
-         * @description Delete everything the import created, in the background.
+         * @description Delete everything the import created, in the background; 409 ``import.changed``
+         *     once any of it was touched since.
          */
         post: operations["undo_import_api_imports__import_id__undo_post"];
         delete?: never;
@@ -2299,6 +2300,49 @@ export interface components {
             partners: number;
             person: components["schemas"]["PersonSummaryOut"];
         };
+        /**
+         * ImportChangesOut
+         * @description How many of the import's records were touched since it finished (all 0: untouched,
+         *     it can be undone).
+         */
+        ImportChangesOut: {
+            /** Event */
+            event: number;
+            /**
+             * Family
+             * @description Changed, or given an event, citation, photo, partner or child by hand
+             */
+            family: number;
+            /**
+             * Home
+             * @description Its people someone has as their Home person
+             */
+            home: number;
+            /** Media */
+            media: number;
+            /**
+             * Merged
+             * @description Merges one of its people or families took part in
+             */
+            merged: number;
+            /**
+             * Person
+             * @description Changed, or given a name, event, citation, photo, partner or child by hand
+             */
+            person: number;
+            /**
+             * Place
+             * @description Changed, or used by a later record or import
+             */
+            place: number;
+            /** Repository */
+            repository: number;
+            /**
+             * Source
+             * @description Changed, or cited or shown by a later record
+             */
+            source: number;
+        };
         /** ImportCountsOut */
         ImportCountsOut: {
             /** Citations */
@@ -2376,6 +2420,8 @@ export interface components {
         ImportOut: {
             /** Cancel Requested */
             cancel_requested: boolean;
+            /** @description For a finished import (or a failed one that wrote records): what was touched since; undo stays while all are 0 */
+            changed: components["schemas"]["ImportChangesOut"] | null;
             /**
              * Created At
              * Format: date-time
@@ -5574,31 +5620,32 @@ export interface components {
         };
         /**
          * UndoCountsOut
-         * @description What undoing the import deletes, of what still exists.
+         * @description What undoing the import deletes, of what still exists; whether it can.
          */
         UndoCountsOut: {
+            /**
+             * Available
+             * @description Nothing the import made was touched since
+             */
+            available: boolean;
+            changed: components["schemas"]["ImportChangesOut"];
             /** Event */
             event: number;
             /** Family */
             family: number;
             /** Media */
             media: number;
-            /**
-             * Merged
-             * @description People of the import someone else was merged into since: they stay, without the names, events and citations the import gave them
-             */
-            merged: number;
             /** Missing Media */
             missing_media: number;
-            /**
-             * Name
-             * @description Names the import gave to people who stay (merged ones), which it removes
-             */
-            name: number;
             /** Person */
             person: number;
             /** Place */
             place: number;
+            /**
+             * Reason
+             * @description import.changed when not available
+             */
+            reason: string | null;
             /** Repository */
             repository: number;
             /** Source */
@@ -10780,7 +10827,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress, import.not_undoable */
+            /** @description Application error: import.changed, import.in_progress, import.not_undoable */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -10789,7 +10836,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress" | "import.not_undoable";
+                            code: "import.changed" | "import.in_progress" | "import.not_undoable";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

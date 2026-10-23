@@ -22,7 +22,9 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
+from app.application.archive import store
 from app.application.imports import package as packages
+from app.application.imports.changes import changes_since, is_untouched
 from app.application.imports.preview import (
     actor_names,
     effective_status,
@@ -70,11 +72,21 @@ async def _owned(
     return job
 
 
+def _can_undo(job: GedcomImport) -> bool:
+    status = effective_status(job)
+    return status == "done" or (status == "failed" and job.done > 0)
+
+
 async def _out(db: AsyncSession, jobs: list[GedcomImport]) -> list[dict]:
     who = await actor_names(
         db, {job.created_by_id for job in jobs} | {job.undone_by_id for job in jobs}
     )
-    return [import_out(job, who) for job in jobs]
+    found = []
+    for job in jobs:
+        out = import_out(job, who)
+        out["changed"] = await changes_since(db, job) if _can_undo(job) else None
+        found.append(out)
+    return found
 
 
 async def admit_import(
@@ -309,7 +321,14 @@ async def undo_preview(import_id: UUID, workspace: OperationContext, db: AsyncSe
     job = await _owned(db, workspace.workspace_id, import_id)
     if effective_status(job) not in UNDOABLE:
         raise errors.import_not_undoable(effective_status(job))
-    return await undo_counts(db, import_id)
+    changed = await changes_since(db, job)
+    available = is_untouched(changed)
+    return {
+        "available": available,
+        "reason": None if available else errors.IMPORT_CHANGED,
+        "changed": changed,
+        **await undo_counts(db, import_id),
+    }
 
 
 async def undo_import(
@@ -328,6 +347,11 @@ async def undo_import(
         status = effective_status(job)
         if status not in UNDOABLE:
             raise errors.import_not_undoable(status)
+        # Nothing it made may change between this check and the commit.
+        await store.lock_archive(db, workspace_id)
+        changed = await changes_since(db, job)
+        if not is_untouched(changed):
+            raise errors.import_changed(changed)
         job.result = {**(job.result or {}), "undo_from": status}
         job.status = "undoing"
         job.job = "undo"
