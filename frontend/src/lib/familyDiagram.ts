@@ -17,7 +17,8 @@ export function useFamilyDiagram() {
   /** Whom `tree` is for and which window it holds. */
   let held: { personId: string; phone: boolean } | null = null
   let token = 0
-  let pending = 0
+  /** The newest load's request is still out: it checks the width itself when it answers. */
+  let latestOut = false
 
   async function ask(personId: string, onPhone: boolean): Promise<Tree> {
     if (onPhone) return api.tree({ focus: personId, ...PHONE_FAMILY_WINDOW })
@@ -30,17 +31,19 @@ export function useFamilyDiagram() {
     if (!personId) {
       tree.value = null
       held = null
+      latestOut = false
       return
     }
     const onPhone = phone.value
-    pending++
+    latestOut = true
     try {
       const window = await ask(personId, onPhone)
       if (mine !== token) return
       tree.value = window
       held = { personId, phone: onPhone }
     } finally {
-      pending--
+      // A superseded request answering late changes nothing.
+      if (mine === token) latestOut = false
     }
     // The width crossed the breakpoint while the request was out.
     if (onPhone !== phone.value) await settle()
@@ -48,7 +51,7 @@ export function useFamilyDiagram() {
 
   /** Asks again when the window held no longer matches the width. */
   async function settle() {
-    if (pending || !held || held.phone === phone.value) return
+    if (latestOut || !held || held.phone === phone.value) return
     try {
       await load(held.personId)
     } catch {

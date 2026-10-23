@@ -1,4 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { defineComponent, h } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
+import { useFamilyDiagram } from '../../src/lib/familyDiagram'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { personRecord } from '../support/proofFixtures'
@@ -244,6 +246,32 @@ describe('the family diagram across the phone breakpoint', () => {
     expect(modes()).toEqual(['family', 'direct', 'family'])
     expect(scaled()).not.toBeNull()
     expect(phoneCards()).toBe(0)
+  })
+
+  it('asks again after a crossing while an older, superseded request is still out', async () => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x')
+      if (url.pathname === '/api/tree' && modes().length === 1) await gate
+      return respond(input)
+    })
+    let diagram: ReturnType<typeof useFamilyDiagram> | null = null
+    wrapper = mount(
+      defineComponent({
+        setup() {
+          diagram = useFamilyDiagram()
+          return () => h('div')
+        },
+      }),
+    )
+    const first = diagram!.load(mykolaTree.focus_id)
+    await diagram!.load(mykolaTree.focus_id)
+    await turn(true)
+    release()
+    await first
+    await flushPromises()
+    expect(modes()).toEqual(['family', 'family', 'direct'])
   })
 
   it.each(['person', 'tree'] as const)(

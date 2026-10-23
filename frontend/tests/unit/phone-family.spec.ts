@@ -71,6 +71,28 @@ describe('the family on a phone', () => {
     }
   })
 
+  it('takes the earlier of two couples with as many birth links', () => {
+    const stepan = tree.people.find((person) => person.given === 'Stepan')!
+    const kateryna = tree.people.find((person) => person.given === 'Kateryna')!
+    const step = {
+      ...tree.families[0]!,
+      id: 'step-family',
+      partner1_id: stepan.id,
+      partner2_id: kateryna.id,
+      children: [{ person_id: tree.focus_id!, position: 0, relation1: 'step', relation2: 'birth' }],
+    }
+    const adoptive = withParents((f) => ({
+      ...f,
+      children: f.children.map((child) =>
+        child.person_id === tree.focus_id ? { ...child, relation1: 'adopted' } : child,
+      ),
+    }))
+    const first = phoneFamily({ ...adoptive, families: [step, ...adoptive.families] } as Tree)!
+    expect(first.parents.map((parent) => given(parent.person))).toEqual(['Stepan', 'Kateryna'])
+    const second = phoneFamily({ ...adoptive, families: [...adoptive.families, step] } as Tree)!
+    expect(second.parents.map((parent) => given(parent.person))).toEqual(['Petro', 'Kateryna'])
+  })
+
   it('takes the birth couple over a mother and stepfather listed first', () => {
     const stepan = tree.people.find((person) => person.given === 'Stepan')!
     const kateryna = tree.people.find((person) => person.given === 'Kateryna')!
