@@ -743,7 +743,8 @@ MERGED_KINDS = ("person", "family")
 class MergedRecord(Base):
     """A person or a family merged into another: ``from_id`` (gone) now reads as
     ``to_id`` (the survivor), so an old link opens the survivor. Merging the survivor
-    later moves its rows on to the next one."""
+    later moves its rows on to the next one. ``imports``: the GEDCOM imports the merged
+    record came from (none: a member's own), so undoing them stops it keeping the survivor."""
 
     __tablename__ = "merged_records"
     __table_args__ = (
@@ -757,6 +758,7 @@ class MergedRecord(Base):
     kind: Mapped[str] = mapped_column(String(8), primary_key=True)
     from_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
     to_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
+    imports: Mapped[list[str]] = mapped_column(json_type(), default=list, server_default="[]")
     created_at: Mapped[datetime] = _created_at()
 
 

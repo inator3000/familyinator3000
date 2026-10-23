@@ -6,7 +6,8 @@ Create Date: 2026-10-23 00:30:00.000000
 
 People merged into another person, and the families that became one with it:
 ``merged_records`` keeps each merged id with the survivor it now reads as, so an old
-``/person/<id>`` link opens the survivor and undoing an import keeps a survivor. A new
+``/person/<id>`` link opens the survivor, and the GEDCOM imports the merged record came
+from, so undoing an import keeps a survivor only for what is still in the archive. A new
 table; nothing existing changes.
 """
 
@@ -16,6 +17,7 @@ from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
+from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = "0014_merged_records"
@@ -32,6 +34,12 @@ def upgrade() -> None:
         sa.Column("kind", sa.String(length=8), nullable=False),
         sa.Column("from_id", sa.Uuid(), nullable=False),
         sa.Column("to_id", sa.Uuid(), nullable=False),
+        sa.Column(
+            "imports",
+            sa.JSON().with_variant(postgresql.JSONB(astext_type=sa.Text()), "postgresql"),
+            server_default="[]",
+            nullable=False,
+        ),
         sa.Column(
             "created_at",
             sa.DateTime(timezone=True),

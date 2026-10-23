@@ -174,7 +174,8 @@ def _made_by(job: GedcomImport, created_at) -> bool:
 
 class Marks:
     """Which imports made a name, event or citation the merge moves: ``gedcom_records``
-    rows with ``part_id = import_id`` (the importer's own rows never have it), one per
+    rows with ``part_id = import_id`` (the importer's own rows of these kinds never have
+    it), one per
     import that claims the row. Undoing an import removes a row only when no other live
     import claims it."""
 
@@ -748,7 +749,23 @@ class Merger:
     # the rest -----------------------------------------------------------------
 
     async def redirect(self, kind: str, old: UUID, new: UUID) -> None:
-        """``old`` reads as ``new`` from now on, and so does whatever read as ``old``."""
+        """``old`` reads as ``new`` from now on, and so does whatever read as ``old``; the
+        row names the imports ``old`` came from."""
+
+        imports = sorted(
+            {
+                str(import_id)
+                for import_id in (
+                    await self.db.execute(
+                        select(GedcomRecord.import_id).where(
+                            GedcomRecord.workspace_id == self.workspace_id,
+                            GedcomRecord.kind == kind,
+                            GedcomRecord.record_id == old,
+                        )
+                    )
+                ).scalars()
+            }
+        )
 
         await self.db.execute(
             update(MergedRecord)
@@ -760,7 +777,15 @@ class Merger:
             .values(to_id=new),
             execution_options=self._opts(),
         )
-        self.db.add(MergedRecord(workspace_id=self.workspace_id, kind=kind, from_id=old, to_id=new))
+        self.db.add(
+            MergedRecord(
+                workspace_id=self.workspace_id,
+                kind=kind,
+                from_id=old,
+                to_id=new,
+                imports=imports,
+            )
+        )
         await self.db.flush()
 
     async def person_fields(self) -> None:

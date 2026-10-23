@@ -341,17 +341,43 @@ async def _ids(db: AsyncSession, job_id: UUID, kind: str, *, created: bool = Fal
 
 
 async def _survivors(db: AsyncSession, job_id: UUID, kind: str, ids: list[UUID]) -> set[UUID]:
-    """Those of the import's people (or families) that a record not from this import
-    was merged into since: they stay."""
+    """Those of the import's people (or families) that a record still in the archive and
+    not from this import was merged into since (a member's own, or one of another import
+    not undone): they stay."""
 
     own, found = set(ids), set()
     for batch in _batches(ids):
-        rows = await db.execute(
-            select(MergedRecord.from_id, MergedRecord.to_id).where(
-                MergedRecord.kind == kind, MergedRecord.to_id.in_(batch)
+        rows = (
+            await db.execute(
+                select(MergedRecord.from_id, MergedRecord.to_id, MergedRecord.imports).where(
+                    MergedRecord.kind == kind, MergedRecord.to_id.in_(batch)
+                )
             )
-        )
-        found.update(to_id for from_id, to_id in rows if from_id not in own)
+        ).all()
+        others = {
+            UUID(import_id)
+            for _from, _to, imports in rows
+            for import_id in imports or []
+            if UUID(import_id) != job_id
+        }
+        live = set()
+        if others:
+            live = set(
+                (
+                    await db.execute(
+                        select(GedcomImport.id).where(
+                            GedcomImport.id.in_(others),
+                            GedcomImport.status.not_in(("undone", "cancelled")),
+                        )
+                    )
+                ).scalars()
+            )
+        for from_id, to_id, imports in rows:
+            if from_id in own:
+                continue
+            came_from = {UUID(import_id) for import_id in imports or []} - {job_id}
+            if not imports or came_from & live:
+                found.add(to_id)
     return found
 
 
@@ -513,6 +539,7 @@ async def undo_counts(db: AsyncSession, job_id: UUID) -> dict[str, int]:
 
 
 async def _ids_marked(db: AsyncSession, job_id: UUID, kind: str) -> list[UUID]:
+    # (Of these kinds; a place's coordinates row also has part_id = import_id.)
     rows = await db.execute(
         select(GedcomRecord.record_id).where(
             GedcomRecord.import_id == job_id,

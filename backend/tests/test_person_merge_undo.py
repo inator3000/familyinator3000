@@ -203,28 +203,37 @@ PETRO = lines(
 ).encode()
 
 
+@pytest.mark.parametrize("into", ["old", "new"])
+@pytest.mark.parametrize("first", ["old", "new"])
 async def test_the_same_file_imported_twice_and_merged_survives_undoing_either(
-    owner, api_database, stores
+    owner, api_database, stores, into, first
 ) -> None:
-    """Rei r1: one fact brought by two imports stays until both are undone."""
+    """Rei r1, r2: one fact brought by two imports stays until both are undone, whichever
+    way the two were merged and whichever import goes first; then nothing is left."""
 
-    old = await imported(owner, api_database, stores, PETRO, "petro.ged")
-    (kept,) = await _imported_people(owner, "Petro")
-    new = await imported(owner, api_database, stores, PETRO, "petro-again.ged")
-    (twin,) = [p for p in await _imported_people(owner, "Petro") if p["id"] != kept["id"]]
-    merged = await owner.ok("POST", f"/api/people/{twin['id']}/merge", {"into": kept["id"]})
+    jobs = {"old": await imported(owner, api_database, stores, PETRO, "petro.ged")}
+    (older,) = await _imported_people(owner, "Petro")
+    jobs["new"] = await imported(owner, api_database, stores, PETRO, "petro-again.ged")
+    (newer,) = [p for p in await _imported_people(owner, "Petro") if p["id"] != older["id"]]
+    people = {"old": older, "new": newer}
+    source = people["new" if into == "old" else "old"]
+    merged = await owner.ok(
+        "POST", f"/api/people/{source['id']}/merge", {"into": people[into]["id"]}
+    )
     assert (merged["moves"]["names_same"], merged["moves"]["events_same"]) == (1, 1)
 
-    counts = await _undo(owner, api_database, stores, old["id"])
-    assert (counts["person"], counts["merged"], counts["name"], counts["event"]) == (0, 1, 0, 0)
-    after = await owner.ok("GET", f"/api/people/{kept['id']}")
+    counts = await _undo(owner, api_database, stores, jobs[first]["id"])
+    assert (counts["name"], counts["event"]) == (0, 0)
+    after = await owner.ok("GET", f"/api/people/{people[into]['id']}")
     assert [n["display"] for n in after["names"]] == ["Petro Shevchenko"]
     assert after["birth"]["date"]["display"] == "1850"
 
     # The other import undone too: nothing of the file is left.
-    counts = await _undo(owner, api_database, stores, new["id"])
+    second = "new" if first == "old" else "old"
+    counts = await _undo(owner, api_database, stores, jobs[second]["id"])
     assert (counts["person"], counts["merged"]) == (1, 0)
-    status, code, _ = await owner.refused("GET", f"/api/people/{kept['id']}")
+    assert await _imported_people(owner, "Petro") == []
+    status, code, _ = await owner.refused("GET", f"/api/people/{people[into]['id']}")
     assert (status, code) == (404, "person.not_found")
 
 
