@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import PeopleView from '../../src/views/people/PeopleView.vue'
+import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const url = (input: unknown) =>
   new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
@@ -60,6 +61,14 @@ describe('People sorted by closeness to the Home person', () => {
     await flushPromises()
     return router
   }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the list could not be loaded, and loads it again', async () => {
+    failOnce(mocks.fetcher, '/people')
+    await open('/people')
+    await tryAgain()
+    expect(requestsTo(mocks.fetcher, '/people')).toBe(2)
+  })
 
   it('lists the closest people first by default when the member has a Home person', async () => {
     mocks.home = { id: 'home-person' }

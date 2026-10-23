@@ -268,6 +268,17 @@ describe('the tree page’s search, camera and new tabs', () => {
       const trigger = document.body.querySelector<HTMLElement>('button.fam-picker')
       expect(trigger?.getAttribute('aria-label')).toMatch(/^Focus: Mykola /)
     })
+
+    it('offers «Try again» over a drawn tree when its reload fails, and draws the new one', async () => {
+      await open()
+      failOnce(mocks.fetcher, '/tree')
+      await router.push(`/tree?focus=${OLHA}`)
+      await flushPromises()
+      expect(document.body.querySelector('button.fam-picker')).not.toBeNull()
+      await tryAgain()
+      const trigger = document.body.querySelector<HTMLElement>('button.fam-picker')
+      expect(trigger?.getAttribute('aria-label')).toMatch(/^Focus: Olha /)
+    })
   })
 
   describe('the search', () => {

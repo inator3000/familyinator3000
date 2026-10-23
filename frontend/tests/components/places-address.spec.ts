@@ -16,6 +16,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import PlacesView from '../../src/views/places/PlacesView.vue'
 import { placeRows, SOROCHYNTSI } from '../support/placesUi'
 import { path, requests } from '../support/sources'
+import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const listRequests = () =>
   requests(mocks.fetcher.mock.calls)
@@ -60,6 +61,14 @@ describe('Places and the address', () => {
     )
     await flushPromises()
   }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the list could not be loaded, and loads it again', async () => {
+    failOnce(mocks.fetcher, '/places')
+    await visit('/places')
+    await tryAgain()
+    expect(requestsTo(mocks.fetcher, '/places')).toBe(2)
+  })
 
   it('searches, filters and sorts by what the address says', async () => {
     await visit('/places?q=Sorochyntsi&type=parish&sort=people')

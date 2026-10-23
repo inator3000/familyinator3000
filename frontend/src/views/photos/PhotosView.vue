@@ -10,7 +10,7 @@ import {
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  InlineNotice,
+  LoadFailure,
   LoadingState,
   PageCard,
   PageHeader,
@@ -361,7 +361,7 @@ onMounted(() => {
         </FilterToolbar>
       </PageCard>
 
-      <InlineNotice v-if="loadError" tone="error">{{ loadError }}</InlineNotice>
+      <LoadFailure v-if="loadError" :message="loadError" :retrying="loading" @retry="refresh" />
       <LoadingState v-if="loading && !items.length" label="Loading photos…" />
       <PageCard v-else-if="!items.length && !loadError">
         <EmptyState

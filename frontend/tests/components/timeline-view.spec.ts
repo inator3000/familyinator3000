@@ -20,6 +20,7 @@ import TimelineView from '../../src/views/timeline/TimelineView.vue'
 import { summary } from '../support/proofFixtures'
 import { path, requests } from '../support/sources'
 import { lifespan, timelineEvent } from '../support/timelineFixtures'
+import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -107,6 +108,19 @@ describe('Timeline', () => {
       { global: { plugins: [router] }, attachTo: document.body },
     )
     await flushPromises()
+  }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  for (const [what, route] of [
+    ['events', '/timeline'],
+    ['lifespans', '/timeline/people'],
+  ] as const) {
+    it(`offers «Try again» when the ${what} could not be loaded, and loads them again`, async () => {
+      failOnce(mocks.fetcher, route)
+      await visit('/timeline')
+      await tryAgain()
+      expect(requestsTo(mocks.fetcher, route)).toBe(2)
+    })
   }
 
   it('asks for the person, scope, types and place the address names', async () => {

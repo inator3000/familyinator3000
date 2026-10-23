@@ -10,7 +10,7 @@ import {
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  InlineNotice,
+  LoadFailure,
   InteractiveRow,
   LoadingState,
   PageCard,
@@ -311,7 +311,12 @@ function resetFilters() {
         <PageCard>
           <SectionHeader title="Lifespans" :hint="focusName" size="sm" />
           <div class="tl-card-body">
-            <InlineNotice v-if="chartError" tone="error">{{ chartError }}</InlineNotice>
+            <LoadFailure
+              v-if="chartError"
+              :message="chartError"
+              :retrying="chartLoading"
+              @retry="loadChart"
+            />
             <LoadingState v-else-if="chartLoading && !chart" label="Loading lifespans…" />
             <EmptyState
               v-else-if="nobodyInScope && focus"
@@ -332,7 +337,12 @@ function resetFilters() {
         <PageCard>
           <SectionHeader title="Events" :hint="eventsHint" size="sm" />
           <div class="tl-card-body">
-            <InlineNotice v-if="eventsError" tone="error">{{ eventsError }}</InlineNotice>
+            <LoadFailure
+              v-if="eventsError"
+              :message="eventsError"
+              :retrying="eventsLoading"
+              @retry="pager.reset()"
+            />
             <LoadingState v-if="eventsLoading && !events.length" label="Loading events…" />
             <EmptyState
               v-else-if="!events.length && !eventsError"

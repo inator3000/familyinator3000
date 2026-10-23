@@ -25,6 +25,7 @@ import UploadDrawer from '../../src/components/UploadDrawer.vue'
 import PhotosView from '../../src/views/photos/PhotosView.vue'
 import { pressOutside } from '../support/modal'
 import { path, requests } from '../support/sources'
+import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
 const WEDDING = '01a1556d-0000-7000-8000-00000000aa01'
@@ -156,6 +157,14 @@ describe('the gallery', () => {
     await flushPromises()
     return router
   }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the photos could not be loaded, and loads them again', async () => {
+    failOnce(mocks.fetcher, '/media')
+    await visit('/photos')
+    await tryAgain()
+    expect(requestsTo(mocks.fetcher, '/media')).toBe(2)
+  })
 
   it('asks for the kind, person, place and decade the address names', async () => {
     await visit(`/photos?kind=scan&person=${MYKOLA}&decade=1940&unlinked=1`)

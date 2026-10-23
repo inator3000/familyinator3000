@@ -12,7 +12,7 @@ import {
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  InlineNotice,
+  LoadFailure,
   LoadingState,
   PageCard,
   PageHeader,
@@ -277,7 +277,12 @@ watch(
         </FilterToolbar>
       </PageCard>
 
-      <InlineNotice v-if="loadError" tone="error">{{ loadError }}</InlineNotice>
+      <LoadFailure
+        v-if="loadError"
+        :message="loadError"
+        :retrying="loading"
+        @retry="pager.reset()"
+      />
       <LoadingState v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
       <PageCard v-else-if="!items.length && !loadError">
         <EmptyState

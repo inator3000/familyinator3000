@@ -18,6 +18,11 @@ export function failOnce(fetcher: Mock, route: string): void {
   })
 }
 
+/** How many requests went to `route`. */
+export function requestsTo(fetcher: Mock, route: string): number {
+  return fetcher.mock.calls.filter(([input]) => path(input) === route).length
+}
+
 /**
  * The page says it could not reach the server, in the kit's words, not the
  * browser's; «Try again» loads it again and the failure goes.

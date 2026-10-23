@@ -10,7 +10,7 @@ import {
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  InlineNotice,
+  LoadFailure,
   InteractiveRow,
   LoadingState,
   PageCard,
@@ -183,7 +183,12 @@ onMounted(() => void pager.reset())
         </FilterToolbar>
       </PageCard>
 
-      <InlineNotice v-if="loadError" tone="error">{{ loadError }}</InlineNotice>
+      <LoadFailure
+        v-if="loadError"
+        :message="loadError"
+        :retrying="loading"
+        @retry="pager.reset()"
+      />
       <LoadingState v-if="loading && !items.length" label="Loading places…" />
       <PageCard v-else-if="!items.length && !loadError">
         <EmptyState

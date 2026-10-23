@@ -17,6 +17,7 @@ import {
   EmptyState,
   Eyebrow,
   InlineNotice,
+  LoadFailure,
   InteractiveRow,
   LoadingState,
   MetricCard,
@@ -217,7 +218,12 @@ function saved(person: PersonSummary) {
     </DashboardHeader>
 
     <LoadingState v-if="loading && !board" label="Loading…" />
-    <InlineNotice v-else-if="failure && !board" tone="error">{{ failure }}</InlineNotice>
+    <LoadFailure
+      v-else-if="failure && !board"
+      :message="failure"
+      :retrying="loading"
+      @retry="load"
+    />
     <PageCard v-else-if="empty">
       <EmptyState
         title="No people yet"

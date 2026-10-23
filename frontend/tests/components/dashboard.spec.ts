@@ -17,6 +17,7 @@ import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
+import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const urlOf = (input: unknown) =>
   new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
@@ -118,6 +119,14 @@ const named = (label: string) =>
   )
 
 describe('the Dashboard', () => {
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the dashboard could not be loaded, and shows it after', async () => {
+    failOnce(mocks.fetcher, '/dashboard')
+    await mountDashboard()
+    await tryAgain()
+    expect(requestsTo(mocks.fetcher, '/dashboard')).toBe(2)
+  })
+
   it('is called Dashboard in the main menu and the window title', async () => {
     const { router } = await import('../../src/router')
     await router.push('/')

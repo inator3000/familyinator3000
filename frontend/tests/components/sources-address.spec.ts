@@ -15,6 +15,7 @@ import { NSelect } from 'naive-ui'
 import { setTokensFromResponse } from '../../src/api/client'
 import SourcesView from '../../src/views/sources/SourcesView.vue'
 import { path, requests, sourceS1 } from '../support/sources'
+import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const listRequests = () =>
   requests(mocks.fetcher.mock.calls)
@@ -57,6 +58,14 @@ describe('Sources and the address', () => {
     )
     await flushPromises()
   }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the list could not be loaded, and loads it again', async () => {
+    failOnce(mocks.fetcher, '/sources')
+    await visit('/sources')
+    await tryAgain()
+    expect(requestsTo(mocks.fetcher, '/sources')).toBe(2)
+  })
 
   it('searches, filters and sorts by what the address says', async () => {
     await visit('/sources?q=DAPO&kind=church_record&sort=most_cited')
