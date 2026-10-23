@@ -415,7 +415,7 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
   }
 
   // -- wires ----------------------------------------------------------------------------
-  const wires = wirePaths(layout, layout.options.jump)
+  const wires = wirePaths(layout, layout.options.jump, layout.options.bridge)
   const wire = (d: string, extra: string) =>
     d ? `<path d="${d}" fill="none" stroke="${palette.wire}"${extra}/>` : ''
   body.push(

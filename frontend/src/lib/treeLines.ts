@@ -1,7 +1,7 @@
 /**
  * The tree's connector lines as SVG paths, with line jumps: where a vertical line crosses a
  * horizontal one away from a junction (not a T, a corner or a drop from its own bar), the
- * horizontal line hops over it with a small arc bulging toward the top of the screen, so two
+ * horizontal line hops over it with a low arc bulging toward the top of the screen, so two
  * lines that only cross never read as joined. Pure geometry on a laid-out tree.
  */
 import type { Segment, TreeLayout } from './treeLayout'
@@ -48,39 +48,69 @@ export function lineCrossings(layout: TreeLayout): Crossing[] {
   return found
 }
 
-/** One horizontal line left to right, hopping at `xs`: hops closer than two radii share one
- * bridge. A bridge needs a full radius of plain line on both sides (from the line's ends and
- * from `junctions`, where other lines meet it); with less room the crossing is drawn plain,
- * so a junction is never bent into a hook. */
-function hopping(h: Segment, xs: number[], radius: number, junctions: number[]): string {
-  const [left, right] = [Math.min(h.x1, h.x2), Math.max(h.x1, h.x2)]
-  const y = h.y1
+/** A bridge's two radii: `bridge` across, where the junctions leave room for it, and `jump`
+ * high. */
+interface Radii {
+  bridge: number
+  jump: number
+}
+
+/** Groups of crossings closer than two radii, each a bridge from its first to its last one. */
+function grouped(xs: number[], radius: number): [number, number][] {
   const bridges: [number, number][] = []
-  for (const x of [...new Set(xs)].sort((a, b) => a - b)) {
+  for (const x of xs) {
     const last = bridges[bridges.length - 1]
     if (last && x - radius <= last[1] + radius) last[1] = x
     else bridges.push([x, x])
   }
+  return bridges
+}
+
+/** One horizontal line left to right, hopping at `xs`: hops closer than two radii share one
+ * bridge. A bridge is half an ellipse, `bridge` wide on each side of its crossing so the
+ * arc's feet stand clear of the line it jumps, and only `jump` high: the gap between
+ * generations holds parallel lines and marriage labels a few pixels above. A bridge needs its
+ * radius of plain line on both sides (from the line's ends and from `junctions`, where other
+ * lines meet it); near a junction it narrows (to `jump` at the least), and with less room
+ * still the crossing is drawn plain, so a junction is never bent into a hook. */
+function hopping(h: Segment, xs: number[], { bridge, jump }: Radii, junctions: number[]): string {
+  const [left, right] = [Math.min(h.x1, h.x2), Math.max(h.x1, h.x2)]
+  const y = h.y1
   const stops = [left, right, ...junctions]
-  const room = ([from, to]: [number, number]) =>
+  const room = ([from, to]: [number, number], radius: number) =>
     stops.every((x) => x <= from - radius - EPS || x >= to + radius + EPS)
-  const kept = bridges.filter(room)
+  const kept: [number, number, number][] = []
+  const sorted = [...new Set(xs)].sort((a, b) => a - b)
+  for (const [from, to] of grouped(sorted, bridge)) {
+    let radius = bridge
+    while (radius > jump && !room([from, to], radius)) radius = Math.max(jump, radius - 0.5)
+    if (room([from, to], radius)) kept.push([from, to, radius])
+    // Crossings that hop apart at `jump` keep their own bridges.
+    else
+      for (const part of grouped(
+        sorted.filter((x) => x >= from && x <= to),
+        jump,
+      ))
+        if (room(part, jump)) kept.push([...part, jump])
+  }
   if (!kept.length) return `M${left} ${y}H${right}`
   let d = `M${left} ${y}`
-  for (const [from, to] of kept) {
-    d += `H${from - radius}A${radius} ${radius} 0 0 1 ${from} ${y - radius}`
+  for (const [from, to, rx] of kept) {
+    d += `H${from - rx}A${rx} ${jump} 0 0 1 ${from} ${y - jump}`
     if (to > from) d += `H${to}`
-    d += `A${radius} ${radius} 0 0 1 ${to + radius} ${y}`
+    d += `A${rx} ${jump} 0 0 1 ${to + rx} ${y}`
   }
   return `${d}H${right}`
 }
 
 /** How far each of a double line's two strands runs from its centre line: with the 1.5 px
  * stroke, a clear gap of about 5.5 / 4 / 3.5 px between the strands for jumps of 5 / 4 / 3
- * (a married couple's line is only a card gap long, and the stem leaves its middle). */
+ * (a married couple's line is only a card gap long, and the stem leaves its middle). The
+ * bridges have their own radius (`bridge`), so a roomier hop never widens this gap. */
 export const doubleOffset = (radius: number) => Math.max(2.5, radius * 0.7)
 
-/** A layout's lines as SVG path data, with jumps of `radius`, one path per style: solid and
+/** A layout's lines as SVG path data, double lines spaced by `radius` (the layout's `jump`),
+ * bridges `bridge` wide on each side and `radius` high, one path per style: solid and
  * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed.
  * A double line (a marriage, an adopted child's drop) is two strands either side of its
  * centre line, hopping where the centre line hops; a double drop's strands are joined across
@@ -89,6 +119,7 @@ export const doubleOffset = (radius: number) => Math.max(2.5, radius * 0.7)
 export function wirePaths(
   layout: TreeLayout,
   radius: number,
+  bridge: number,
 ): { solid: string; dashed: string; quiet: string; quietDashed: string } {
   const offset = doubleOffset(radius)
   const hops = new Map<Segment, number[]>()
@@ -115,7 +146,7 @@ export function wirePaths(
   }
   const draw = (s: Segment, xs: number[] | undefined, junctions: () => number[]) =>
     xs
-      ? hopping(s, xs, radius, junctions())
+      ? hopping(s, xs, { bridge, jump: radius }, junctions())
       : s.x1 === s.x2
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`

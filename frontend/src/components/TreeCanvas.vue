@@ -200,7 +200,7 @@ const litWires = computed(() =>
 )
 
 // Lines that only cross hop over each other; junctions stay plain.
-const wires = computed(() => wirePaths(layout.value, layout.value.options.jump))
+const wires = computed(() => wirePaths(layout.value, layout.value.options.jump, layout.value.options.bridge))
 const PAD = 2
 const box = computed(() => {
   const b = layout.value.bounds

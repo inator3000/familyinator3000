@@ -22,8 +22,12 @@ export interface TreeLayoutOptions {
   refW: number
   pillW: number
   pillH: number
-  /** Radius of the hop a line makes over another it crosses. */
+  /** The height of the hop (bridge) a line makes over another it crosses, and the base of a
+   * double line's strand spacing (`doubleOffset` in treeLines). */
   jump: number
+  /** How far a bridge reaches either side of the line it jumps: wide enough that a clear gap
+   * shows between the arc and that line. */
+  bridge: number
 }
 
 export const DESKTOP_LAYOUT: TreeLayoutOptions = {
@@ -36,6 +40,7 @@ export const DESKTOP_LAYOUT: TreeLayoutOptions = {
   pillW: 46,
   pillH: 22,
   jump: 5,
+  bridge: 8,
 }
 
 export const COMPACT_LAYOUT: TreeLayoutOptions = {
@@ -48,6 +53,7 @@ export const COMPACT_LAYOUT: TreeLayoutOptions = {
   pillW: 40,
   pillH: 20,
   jump: 4,
+  bridge: 6.5,
 }
 
 /** The family card's diagram on a desktop (the person page, the dashboard): the tree's card,
@@ -66,6 +72,7 @@ export const MINI_LAYOUT: TreeLayoutOptions = {
   pillW: 34,
   pillH: 18,
   jump: 3,
+  bridge: 5,
 }
 
 type Relation = 'birth' | 'adopted' | 'foster' | 'unknown'
