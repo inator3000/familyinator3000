@@ -101,8 +101,13 @@ const legendOpen = ref(false)
 /** The corner legend from the tablet up: its × closes it, the toolbar's Legend button brings it
  * back, and this device remembers which (Misaka 19294). */
 const desktopLegend = useStoredChoice('familyinator.tree.legend', ['open', 'closed'], 'open')
-function toggleDesktopLegend() {
-  desktopLegend.value = desktopLegend.value === 'open' ? 'closed' : 'open'
+/** Research & edit shows a closed desktop legend for its counts until the mode ends, without
+ * changing the stored choice; × and the Legend button end it too. */
+const researchLegend = ref(false)
+const desktopLegendShown = computed(() => desktopLegend.value === 'open' || researchLegend.value)
+function setDesktopLegend(open: boolean) {
+  researchLegend.value = false
+  desktopLegend.value = open ? 'open' : 'closed'
 }
 const canvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
 const panel = ref<InstanceType<typeof PersonPanel> | null>(null)
@@ -508,9 +513,9 @@ function toggleResearch() {
   research.value = !research.value
   gapFilter.value = null
   // Phones keep the legend behind a button: the counts are what the mode is for. A closed
-  // desktop legend opens for the mode too.
+  // desktop legend shows for the mode too, and closes again after it.
   if (isMobile.value) legendOpen.value = research.value
-  else if (research.value) desktopLegend.value = 'open'
+  else researchLegend.value = research.value && desktopLegend.value === 'closed'
 }
 const gaps = computed(() => (research.value && tree.value ? treeGaps(tree.value) : null))
 const counts = computed(() => (gaps.value ? gapCounts(gaps.value) : null))
@@ -899,14 +904,14 @@ const focusLabel = computed(() =>
               type="button"
               class="tree-tool tree-tool--icon inator-glass"
               aria-label="Legend"
-              :aria-expanded="desktopLegend === 'open'"
+              :aria-expanded="desktopLegendShown"
               aria-controls="tree-legend"
-              @click="toggleDesktopLegend"
+              @click="setDesktopLegend(!desktopLegendShown)"
             >
               <n-icon :component="InformationCircleOutline" size="16" />
             </button>
           </template>
-          {{ desktopLegend === 'open' ? 'Hide the legend' : 'Show the legend' }}
+          {{ desktopLegendShown ? 'Hide the legend' : 'Show the legend' }}
         </n-tooltip>
         <!-- Phones: View, Export and the legend in the top-right corner (Misaka 19138); under
          375 px Export moves into the View sheet. -->
@@ -1024,7 +1029,7 @@ const focusLabel = computed(() =>
         </template>
       </PersonPanel>
       <div
-        v-if="!isMobile && desktopLegend === 'open'"
+        v-if="!isMobile && desktopLegendShown"
         id="tree-legend"
         ref="legend"
         class="tree-legend tree-legend--closable inator-glass"
@@ -1040,7 +1045,7 @@ const focusLabel = computed(() =>
           type="button"
           class="tree-step tree-legend__close"
           aria-label="Close the legend"
-          @click="desktopLegend = 'closed'"
+          @click="setDesktopLegend(false)"
         >
           <n-icon :component="CloseOutline" size="14" />
         </button>

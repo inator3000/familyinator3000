@@ -203,6 +203,7 @@ describe('research mode on the tree page', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    localStorage.clear()
     served = ARCHIVE
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
@@ -431,6 +432,30 @@ describe('research mode on the tree page', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('true')
   })
 
+  // Misaka 19294: the desktop legend closes and stays closed; the mode still needs its counts.
+  it('shows a closed desktop legend for the mode and closes it again after, unsaved', async () => {
+    const legendToggle = () =>
+      document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!
+    await open()
+    await click(document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!)
+    expect(document.body.querySelector('.tree-legend')).toBeNull()
+
+    await click(toggle())
+    expect(chips().length).toBeGreaterThan(0)
+    expect(legendToggle().getAttribute('aria-expanded')).toBe('true')
+
+    await click(toggle())
+    expect(document.body.querySelector('.tree-legend')).toBeNull()
+    expect(legendToggle().getAttribute('aria-expanded')).toBe('false')
+
+    // The mode never stored «open»: a reload keeps the legend closed.
+    wrapper!.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+    await open()
+    expect(document.body.querySelector('.tree-legend')).toBeNull()
+  })
+
   it('restores everything when it is turned off, and is not saved', async () => {
     await open()
     const before = ghostsFor()
@@ -443,7 +468,7 @@ describe('research mode on the tree page', () => {
     expect(dimmed()).toEqual([])
     expect(document.body.querySelector('.fam-node__gaps')).toBeNull()
     expect(chips()).toEqual([])
-    expect(document.body.querySelector('[aria-label="Legend"]')).not.toBeNull()
+    expect(document.body.querySelector('.tree-legend ul[aria-label="Legend"]')).not.toBeNull()
     expect(suggestionTitles()).toEqual([])
     expect(ghostsFor()).toEqual(before)
     expect(calls('/api/me/tree-settings', 'PATCH')).toEqual([])

@@ -18,6 +18,7 @@ vi.mock('naive-ui', async (original) => ({
 import { FormSelect } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
+import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
@@ -467,6 +468,38 @@ describe('the tree view settings', () => {
 
       await reload()
       expect(legendCard()).toBeNull()
+    })
+
+    it('leaves its corner to the minimap once closed', async () => {
+      // A browser's observer reports the legend's size; happy-dom lays nothing out.
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(private readonly callback: ResizeObserverCallback) {}
+          observe() {
+            queueMicrotask(() => this.callback([], this as never))
+          }
+          unobserve() {}
+          disconnect() {}
+        },
+      )
+      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: Element,
+      ) {
+        const legend = this.classList.contains('tree-legend')
+        return { width: legend ? 300 : 0, height: legend ? 60 : 0 } as DOMRect
+      })
+      try {
+        await open()
+        const cover = () => wrapper!.findComponent(TreeCanvas).props('coverBottomLeft')
+        expect(cover()).toEqual({ w: 312, h: 72 })
+        document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
+        await flushPromises()
+        expect(cover()).toEqual({ w: 0, h: 0 })
+      } finally {
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+      }
     })
 
     it("comes back from the toolbar's Legend button, and stays open after a reload", async () => {
