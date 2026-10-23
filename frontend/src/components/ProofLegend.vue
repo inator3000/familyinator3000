@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { LEGEND } from '../lib/proof'
+import { marriageText } from '../lib/treeLayout'
 import type { FamilySide } from '../lib/treeSides'
 import ProofMark from './ProofMark.vue'
 
@@ -20,6 +21,9 @@ withDefaults(
     sides: () => [],
   },
 )
+
+/** The sample is the label itself, written by the tree's own rule for a couple that ended. */
+const divorcedSample = marriageText({ marriage: '1980', divorce: '1985' })
 </script>
 
 <template>
@@ -50,18 +54,25 @@ withDefaults(
       aria-label="Lines"
     >
       <li class="fam-legend__item">
-        <svg class="fam-legend__line" width="20" height="8" viewBox="0 0 20 8" aria-hidden="true">
-          <path d="M2 2H18M2 6H18" />
+        <svg class="fam-legend__line" width="20" height="10" viewBox="0 0 20 10" aria-hidden="true">
+          <path d="M2 1.5H18M2 8.5H18" />
         </svg>
         Marriage
       </li>
-      <!-- A divorce, annulment or separation: the couple's own line dashed, "÷" before its year
-           (a dashed line down to a child is that child drawn under another family). -->
+      <!-- A divorce, annulment or separation: the couple's own line dashed, and its year label
+           reads "married ÷ divorced" (a dashed line down to a child is that child drawn under
+           another family). -->
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="20" height="8" viewBox="0 0 20 8" aria-hidden="true">
           <path d="M2 4H18" stroke-dasharray="4 3" />
         </svg>
-        ÷ Couple divorced / ended
+        Couple divorced / ended
+      </li>
+      <li class="fam-legend__item fam-legend__item--wide">
+        <span class="fam-couple-years fam-couple-years--ended" aria-hidden="true">{{
+          divorcedSample
+        }}</span>
+        Married 1980, divorced 1985
       </li>
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
@@ -71,7 +82,7 @@ withDefaults(
       </li>
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
-          <path d="M3 1H7M3 1V11M7 1V11" />
+          <path d="M1.5 1H8.5M1.5 1V11M8.5 1V11" />
         </svg>
         Adopted / foster
       </li>
@@ -115,6 +126,10 @@ withDefaults(
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+}
+/* A long item takes a whole row where the legend is a two-column grid (the phone's card). */
+.fam-legend__item--wide {
+  grid-column: 1 / -1;
 }
 /* The line's shape, a little brighter than the canvas wires so it reads at legend size. */
 .fam-legend__line {

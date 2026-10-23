@@ -75,8 +75,10 @@ function hopping(h: Segment, xs: number[], radius: number, junctions: number[]):
   return `${d}H${right}`
 }
 
-/** How far each of a double line's two strands runs from its centre line. */
-export const doubleOffset = (radius: number) => Math.max(1.5, radius * 0.5)
+/** How far each of a double line's two strands runs from its centre line: with the 1.5 px
+ * stroke, a clear gap of about 5.5 / 4 / 3.5 px between the strands for jumps of 5 / 4 / 3
+ * (a married couple's line is only a card gap long, and the stem leaves its middle). */
+export const doubleOffset = (radius: number) => Math.max(2.5, radius * 0.7)
 
 /** A layout's lines as SVG path data, with jumps of `radius`, one path per style: solid and
  * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed.
@@ -88,11 +90,14 @@ export function wirePaths(
   layout: TreeLayout,
   radius: number,
 ): { solid: string; dashed: string; quiet: string; quietDashed: string } {
+  const offset = doubleOffset(radius)
   const hops = new Map<Segment, number[]>()
   for (const crossing of lineCrossings(layout)) {
+    // A double vertical line is hopped over at both its strands, in one bridge.
+    const xs = crossing.vertical.double ? [crossing.x - offset, crossing.x + offset] : [crossing.x]
     const list = hops.get(crossing.horizontal)
-    if (list) list.push(crossing.x)
-    else hops.set(crossing.horizontal, [crossing.x])
+    if (list) list.push(...xs)
+    else hops.set(crossing.horizontal, xs)
   }
   const all = lines(layout)
   // Where other lines meet a horizontal one: a vertical line ending on it.
@@ -114,7 +119,6 @@ export function wirePaths(
       : s.x1 === s.x2
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`
-  const offset = doubleOffset(radius)
   const doubles = all.filter((s) => s.double && isHorizontal(s))
   const onDouble = (x: number, y: number) =>
     doubles.some(

@@ -43,7 +43,7 @@ describe('non-blood lines', () => {
     expect(wrapper.text()).not.toContain('Non-blood')
   })
 
-  it('names the koseki lines in the legend: marriage, divorce, birth child, adopted / foster, non-blood', () => {
+  it('names the koseki lines in the legend: marriage, divorce with its year label, birth child, adopted / foster, non-blood', () => {
     wrapper = mount(ProofLegend, { props: { lines: true } })
     expect(
       wrapper
@@ -52,7 +52,8 @@ describe('non-blood lines', () => {
         .map((li) => li.text()),
     ).toEqual([
       'Marriage',
-      '÷ Couple divorced / ended',
+      'Couple divorced / ended',
+      '1980 ÷ 1985 Married 1980, divorced 1985',
       'Birth child',
       'Adopted / foster',
       'Non-blood',

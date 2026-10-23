@@ -947,9 +947,9 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
       <span
         v-for="label in layout.labels"
         :key="`m-${label.familyId}`"
-        class="fam-tree__marriage"
+        class="fam-tree__marriage fam-couple-years"
         :class="{
-          'fam-tree__marriage--ended': label.ended,
+          'fam-couple-years--ended': label.ended,
           'fam-tree__marriage--above': label.above,
         }"
         :style="{ left: `${label.x}px`, top: `${label.y}px` }"
@@ -1618,23 +1618,11 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
 .fam-tree__marriage {
   position: absolute;
   transform: translateX(-50%);
-  padding: 1px 7px;
-  font-size: 10.5px;
-  line-height: 14px;
   white-space: nowrap;
-  color: var(--color-text-muted);
-  background: var(--color-surface-1);
-  border: 1px solid var(--color-border-strong);
-  border-radius: 999px;
-  font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
 .fam-tree__marriage--above {
   transform: translate(-50%, -100%);
-}
-.fam-tree__marriage--ended {
-  border-style: dashed;
-  color: var(--color-text-dim);
 }
 
 .fam-tree--compact .fam-node {

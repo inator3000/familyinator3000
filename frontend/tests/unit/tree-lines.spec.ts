@@ -3,6 +3,8 @@ import {
   COMPACT_LAYOUT,
   DESKTOP_LAYOUT,
   layoutTree,
+  MINI_DESKTOP_LAYOUT,
+  MINI_LAYOUT,
   type Segment,
   type TreeInput,
   type TreeLayout,
@@ -162,6 +164,46 @@ describe('line jumps', () => {
     }
   })
 
+  it("keeps a double line's strands visibly apart: 4 px clear on the main tree, 3.5 px in the phone's mini diagram", () => {
+    // Stroke widths as drawn: 1.5 px on the canvas (TreeCanvas `.fam-tree__wires`).
+    const stroke = 1.5
+    for (const [options, clear] of [
+      [DESKTOP_LAYOUT, 4],
+      [COMPACT_LAYOUT, 4],
+      [MINI_DESKTOP_LAYOUT, 4],
+      [MINI_LAYOUT, 3.5],
+    ] as const) {
+      const couple = connector('m', { join: { ...h(100, 0, 20), double: true } })
+      const { solid } = wirePaths(layoutOf([couple], options), options.jump)
+      const ys = [...solid.matchAll(/M[\d.-]+ ([\d.-]+)H/g)].map((m) => Number(m[1]))
+      expect(ys).toHaveLength(2)
+      expect(Math.abs(ys[1]! - ys[0]!) - stroke).toBeGreaterThanOrEqual(clear)
+    }
+  })
+
+  it("leaves a married couple's other strand straight where the stem leaves: no arc beside the junction", () => {
+    const tree = blood as unknown as TreeInput
+    for (const newerOnTop of [false, true]) {
+      const layout = layoutTree(tree, DESKTOP_LAYOUT, { newerOnTop })
+      const off = doubleOffset(DESKTOP_LAYOUT.jump)
+      const paths = Object.values(wirePaths(layout, DESKTOP_LAYOUT.jump)).join('')
+      const married = layout.connectors.filter((c) => c.join?.double && c.stem)
+      expect(married.length).toBeGreaterThan(3)
+      for (const { join, stem } of married) {
+        const toward = Math.sign(stem!.y2 - stem!.y1)
+        const [left, right] = [Math.min(join!.x1, join!.x2), Math.max(join!.x1, join!.x2)]
+        // The strand facing the stem takes it; the far one runs plain from end to end.
+        expect(paths).toContain(`M${stem!.x1} ${stem!.y1 + toward * off}V${stem!.y2}`)
+        expect(paths).toContain(`M${left} ${join!.y1 - toward * off}H${right}`)
+        // Neither strand bends into a hop where the stem leaves.
+        const hops = arcs(paths).filter((a) => Math.abs(a.x - stem!.x1) <= 2 * DESKTOP_LAYOUT.jump)
+        expect(hops.filter((a) => Math.abs(a.y - join!.y1) <= off + DESKTOP_LAYOUT.jump)).toEqual(
+          [],
+        )
+      }
+    }
+  })
+
   it("starts a married couple's stem on the strand facing the children, not in the gap", () => {
     for (const options of [DESKTOP_LAYOUT, COMPACT_LAYOUT]) {
       const r = options.jump
@@ -230,9 +272,11 @@ describe('line jumps', () => {
       const { solid } = wirePaths(layout, r)
       const hop = arcs(solid)
       expect(hop).toHaveLength(2)
-      // One bridge, wide enough for both strands and their stroke.
-      expect(hop[0]!.x - r).toBeLessThan(120 - off - 0.75)
-      expect(hop[1]!.x).toBeGreaterThan(120 + off + 0.75)
+      // One bridge, wide enough for both strands: each foot stands clear of its strand by more
+      // than a 1.5 px gap beyond the two 1.5 px strokes, so the hop never reads as joined to it.
+      const reach = off + 0.75 + 1.5 + 0.75
+      expect(hop[0]!.x - hop[0]!.rx).toBeLessThanOrEqual(120 - reach)
+      expect(hop[1]!.x).toBeGreaterThanOrEqual(120 + reach)
       // Two strands, joined across their top where they leave their bar.
       expect(solid).toContain(`M${120 - off} 60H${120 + off}`)
       expect(solid).toContain(`M${120 - off} 60V150`)
