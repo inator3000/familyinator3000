@@ -6,12 +6,16 @@ manual event on an imported person is never deleted (audit B-P1-1)."""
 
 from __future__ import annotations
 
+from uuid import UUID
+
 import pytest
+from sqlalchemy import select
 
 from app.application.imports.writer import Writer
+from db.models import GedcomRecord
 from tests.app_http import app_request_raw
 from tests.family_support import Member, name, vital
-from tests.gedcom_support import imported, lines, photo, run_worker
+from tests.gedcom_support import imported, lines, photo, run_worker, zipped
 from tests.media_support import multipart
 from tests.media_support import upload as upload_media
 
@@ -387,4 +391,52 @@ async def test_attaching_its_own_missing_photo_keeps_undo(owner, api_database, s
     await run_worker(api_database, stores[1], stores[0])
     assert (await owner.ok("GET", "/api/media"))["items"] == []
     assert (await owner.ok("GET", "/api/people"))["items"] == []
+    assert (await owner.ok("GET", "/api/places"))["items"] == []
+
+
+async def test_attaching_its_missing_photos_as_a_zip_records_each_new_place_once(
+    owner, api_database, stores
+) -> None:
+    """Two files of one ZIP, each with a new place of its own: both places are the
+    import's, each recorded once, and both go with the undo (Rei r4 nit on #86)."""
+
+    data = lines(
+        "0 @I1@ INDI",
+        "1 NAME Петро /Ковальчук/",
+        "1 BIRT",
+        "2 PLAC Зіньків",
+        "1 OBJE",
+        "2 FILE photos/petro.jpg",
+        "2 _PLAC Хутір, Зіньків",
+        "0 @I2@ INDI",
+        "1 NAME Ольга /Ковальчук/",
+        "1 OBJE",
+        "2 FILE photos/olha.jpg",
+        "2 _PLAC Пишне, Зіньків",
+    ).encode()
+    job = await imported(owner, api_database, stores, data)
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/missing-media/zip",
+        body=zipped({"petro.jpg": photo(200, 200), "olha.jpg": photo(210, 200)}),
+        content_type="application/zip",
+        headers={"authorization": f"Bearer {owner.token}"},
+        client_host=owner.host,
+    )
+    assert status == 200 and b'"attached":2' in raw, raw
+    async with api_database.session_factory() as db:
+        rows = list(
+            await db.execute(
+                select(GedcomRecord.record_id).where(
+                    GedcomRecord.import_id == UUID(job["id"]),
+                    GedcomRecord.kind == "place",
+                    GedcomRecord.part_id == UUID(int=0),
+                )
+            )
+        )
+    assert len(rows) == len({row[0] for row in rows}) == 3
+    state = await _undo_state(owner, job["id"])
+    assert (state["available"], state["place"], state["media"]) == (True, 3, 2)
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
     assert (await owner.ok("GET", "/api/places"))["items"] == []
