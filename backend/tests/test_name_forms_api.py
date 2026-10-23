@@ -447,4 +447,3 @@ async def test_the_person_page_reads_an_unknown_sex_from_the_patronymic(api_data
     # Choosing it is the person update every edit uses; the hint then goes.
     updated = await alice.ok("PATCH", f"/api/people/{hinted['id']}", {"sex": "female"})
     assert (updated["sex"], updated["sex_hint"]) == ("female", None)
-

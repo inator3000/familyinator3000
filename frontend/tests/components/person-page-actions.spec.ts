@@ -531,6 +531,24 @@ describe('the person page’s actions', () => {
     expect(text()).not.toContain('Set sex')
   })
 
+  it('never sets a sex from a link: ?suggest=sex only shows the suggestion', async () => {
+    const patches: unknown[] = []
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+      if (url.pathname === `/api/people/${record.id}` && init?.method === 'PATCH')
+        patches.push(JSON.parse(String(init.body)))
+      return respond(input)
+    })
+    await open('?suggest=sex', (person) => {
+      person.sex = 'unknown'
+      person.sex_hint = null
+    })
+    await flushPromises()
+    expect(patches).toEqual([])
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(document.body.textContent).toContain('Set sex')
+  })
+
   it('opens a birth recorded as a phrase alone for its date from "Add birth"', async () => {
     await open('', (person) => {
       const phrase = {

@@ -3,7 +3,9 @@ name, a surname in the other sex's form, and the way back (a father's given name
 child's patronymic, a masculine surname from a feminine one).
 
 Every name and ending comes from the rules, which are data the members edit; nothing
-here knows a name. Matching is NFC and case-insensitive. An exact name beats an ending,
+here knows a name. One exception: ``sex_from_patronymic`` falls back to a fixed East Slavic
+grammar of patronymic endings (not editable) where no rule's form ends the patronymic; it
+only suggests, never sets. Matching is NFC and case-insensitive. An exact name beats an ending,
 and a longer ending beats a shorter one. Results keep the input's capitalisation."""
 
 from __future__ import annotations
@@ -289,7 +291,7 @@ _DAUGHTER_ENDINGS = ("вна", "ична", "ічна", "ишна", "vna", "chna"
 
 
 def sex_from_patronymic(rules: Iterable[PatronymicRule], patronymic_text: str | None) -> str | None:
-    """"male" or "female" as a patronymic says, or None when it says neither (or both).
+    """The sex a patronymic says ("male" or "female"), or None when it says neither or both.
 
     The rules' son and daughter forms come first: a form the patronymic is (an exact rule)
     or ends with (an ending rule), the longest one deciding; then the grammar's endings."""

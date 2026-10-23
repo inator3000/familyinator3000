@@ -215,7 +215,8 @@ function follow(suggestion: Suggestion) {
   }
 }
 // The tree's research panel sends a suggestion whose action lives here (`?suggest=<key>`):
-// once the record is shown it is followed, and the address drops it.
+// once the record is shown it is followed, and the address drops it. One that saves (Set sex)
+// waits for a tap: a link never writes, so the address only brings its card into view.
 watch(suggestions, async (items) => {
   const key = firstQueryValue(route.query.suggest)
   if (!key || loading.value) return
@@ -224,7 +225,11 @@ watch(suggestions, async (items) => {
   const item = items.find((suggestion) => suggestion.key === key)
   if (!item) return
   await nextTick()
-  follow(item)
+  if (item.action.kind === 'sex')
+    document
+      .getElementById('person-suggestions')
+      ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  else follow(item)
 })
 function addRelative() {
   openAdd(missingParents.value.father || missingParents.value.mother ? 'parent' : 'child')
@@ -493,7 +498,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       <div class="fam-grid fam-grid--wide">
         <div class="fam-stack">
           <PersonEvents ref="events" :person="p" :refresh="load" />
-          <PageCard v-if="suggestions.length">
+          <PageCard v-if="suggestions.length" id="person-suggestions">
             <ResearchSuggestions
               :suggestions="suggestions"
               :compact="isMobile"

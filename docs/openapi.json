@@ -8973,7 +8973,7 @@
       },
       "SexHintOut": {
         "additionalProperties": false,
-        "description": "What a person's patronymic says of their sex while it is unknown: by the workspace's\nname forms (a son's or a daughter's form the patronymic is or ends with, the longest\ndeciding), else by the patronymic's own ending (-ович, -ич: male; -івна, -ївна, -овна,\n-евна, -ична: female). Shown as a research suggestion; the sex is never set by it.",
+        "description": "What a person's patronymic says of their sex while it is unknown: by the workspace's\nname forms (a son's or a daughter's form the patronymic is or ends with, the longest\ndeciding), else by the patronymic's own ending (-ич, -іч and Latin -ych, -ich, so\n-ович, -евич: male; -вна, -ична, -ічна, -ишна and Latin -vna, -chna, -shna, so -івна,\n-ївна, -овна, -евна: female). Shown as a research suggestion; the sex is never set by\nit.",
         "properties": {
           "patronymic": {
             "description": "The patronymic it is read from",

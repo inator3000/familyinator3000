@@ -4909,8 +4909,10 @@ export interface components {
          * SexHintOut
          * @description What a person's patronymic says of their sex while it is unknown: by the workspace's
          *     name forms (a son's or a daughter's form the patronymic is or ends with, the longest
-         *     deciding), else by the patronymic's own ending (-ович, -ич: male; -івна, -ївна, -овна,
-         *     -евна, -ична: female). Shown as a research suggestion; the sex is never set by it.
+         *     deciding), else by the patronymic's own ending (-ич, -іч and Latin -ych, -ich, so
+         *     -ович, -евич: male; -вна, -ична, -ічна, -ишна and Latin -vna, -chna, -shna, so -івна,
+         *     -ївна, -овна, -евна: female). Shown as a research suggestion; the sex is never set by
+         *     it.
          */
         SexHintOut: {
             /**
