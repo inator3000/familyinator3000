@@ -250,8 +250,8 @@ def _iim(buf: bytearray, start: int, end: int, apply: bool) -> bool:
     named = False
     at = start
     while at < end:
-        if not any(buf[at:end]):
-            break  # NUL padding to the block's end, as some writers leave it
+        if buf[at] == 0 and not any(buf[at:end]):
+            break  # NUL padding to the block's end (no record starts with 0)
         if buf[at] != 0x1C or at + 5 > end:
             raise Unsafe("IIM record")
         record, dataset = buf[at + 1], buf[at + 2]
@@ -333,7 +333,10 @@ def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozens
     ``meta`` items are read on their own)."""
 
     named = False
-    for kind, body, box_end in _boxes(buf, start, end):
+    top = list(_boxes(buf, start, end))
+    if sum(kind == b"ftyp" for kind, _body, _end in top) > 1:
+        raise Unsafe("a second file after the first")
+    for kind, body, box_end in top:
         if kind not in allowed:
             raise Unsafe("an unknown top-level box")
         if kind == b"uuid":
@@ -348,7 +351,10 @@ def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozens
             if any(marker in piece for marker in _ISO_LEFT) or _xmp_names_place(piece):
                 named = True
         elif kind in (b"free", b"skip"):
-            _check_tail(bytes(buf[body:box_end]), _BINARY_HIDDEN)
+            piece = bytes(buf[body:box_end])
+            _check_tail(piece, _BINARY_HIDDEN)
+            if any(marker in piece for marker in _ISO_LEFT):
+                raise Unsafe("a place in a free box")
     return named
 
 

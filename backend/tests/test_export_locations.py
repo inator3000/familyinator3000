@@ -283,6 +283,10 @@ def test_every_iso_place_goes_or_the_file_is_named():
         (_mp4(in_ilst), False),
         (_mp4(xyz, after=exif_in_free), False),
         (_mp4(xyz, after=_box(b"wxyz", b"")), False),
+        (_mp4(xyz, after=_box(b"free", xyz)), False),
+        (_mp4(xyz, after=_box(b"free", _exif().tobytes()[6:])), False),
+        (_mp4(_box(b"XMP_", XMP)), False),
+        (_mp4(xyz, after=_mp4(xyz)), False),
     ):
         out = locations.strip(jpeg + tail, "image/jpeg")
         assert (out is not None) is stripped, tail
@@ -293,6 +297,22 @@ def test_every_iso_place_goes_or_the_file_is_named():
     assert out is not None and b"+50.45" not in out
     assert locations.strip(avif + _box(b"uuid", bytes(16) + XMP), "image/avif") is None
     assert locations.strip(avif + exif_in_free, "image/avif") is None
+
+
+def test_a_large_iim_block_is_read_once():
+    """Rei r7 on #83: the padding check must not copy the rest of the block per
+    record (quadratic); a PNG iptc profile has no 64 KiB segment bound."""
+
+    import time
+
+    records = b"\x1c\x02\x05\x00\x00" * 400_000  # 2 MB of empty 2:05 records
+    info = PngImagePlugin.PngInfo()
+    info.add_text("Raw profile type iptc", f"\niptc\n{len(records):8d}\n{records.hex()}\n")
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG", pnginfo=info)
+    started = time.perf_counter()
+    assert locations.strip(out.getvalue(), "image/png") is not None
+    assert time.perf_counter() - started < 2
 
 
 def test_iim_padding_and_a_bare_png_iim_profile():
