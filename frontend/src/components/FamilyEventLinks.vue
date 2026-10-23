@@ -41,8 +41,8 @@ const lines = computed(() =>
       <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
       <span class="fam-family-events__text" :title="line.place || undefined">
         <RouterLink class="fam-quiet-link fam-family-events__when" :to="eventPath(line.eventId)"
-          >{{ line.verb }} <DateText :text="line.date"
-        /></RouterLink>
+          >{{ line.verb }} <DateText :text="line.date" /></RouterLink
+        >
         <!-- The leading space keeps the DOM text "1947 · Velyki"; a copy gives two lines (flex items). -->
         <span v-if="line.place" class="fam-family-events__place fam-ellipsis"
           >&#32;· {{ line.place }}</span
@@ -56,7 +56,6 @@ const lines = computed(() =>
       >
       <CardAction
         v-if="auth.canWrite"
-        class="fam-family-events__add"
         label="Add marriage"
         :icon="AddOutline"
         @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
@@ -88,10 +87,11 @@ const lines = computed(() =>
   margin-top: 8px;
 }
 /* The date is never cut: it wraps at a space if it must. The place takes what is left on its
-   line and ends in "…"; with less than 8em left it starts a line of its own. */
+   line and ends in "…"; with less than 8em left it starts a line of its own. The text takes the
+   line's width (no pencil follows it now), so a short place stays beside the date. */
 .fam-family-events__text {
   display: flex;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   flex-wrap: wrap;
   column-gap: 0.3em;
   min-width: 0;
@@ -104,10 +104,7 @@ const lines = computed(() =>
 .fam-family-events__place {
   flex: 1 1 8em;
 }
-/* The "+" lines up at the row's end, in the column of the card's pencils. */
-.fam-family-events__add {
-  margin-left: auto;
-}
+/* The "+" after it lines up at the row's end, in the column of the card's pencils. */
 .fam-family-events__text--none {
   color: var(--color-text-dim);
 }

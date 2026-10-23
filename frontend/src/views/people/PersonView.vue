@@ -33,13 +33,7 @@ import {
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type {
-  PartnerFamily,
-  Person,
-  PersonSummary,
-  RelativeKind,
-  Sex,
-} from '../../api/contracts'
+import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
@@ -577,7 +571,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                         :id="parent.person.id"
                         :url="parent.person.portrait_url"
                         :size="32"
-                    /></template>
+                      /></template
+                    >
                     <span class="fam-row-title person-rel__name">{{
                       shortName(parent.person)
                     }}</span>
@@ -587,8 +582,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       <span class="fam-years">{{ parent.person.lifespan }}</span>
                     </span>
                     <template v-if="parent.person.living" #trailing
-                      ><span class="fam-living-dot" role="img" aria-label="Living"
-                    /></template>
+                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                    >
                   </InteractiveRow>
                 </template>
                 <div
@@ -618,16 +613,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   :to="`/person/${step.person.id}`"
                 >
                   <template #leading
-                    ><Portrait :id="step.person.id" :url="step.person.portrait_url" :size="32"
-                  /></template>
+                    ><Portrait
+                      :id="step.person.id"
+                      :url="step.person.portrait_url"
+                      :size="32"
+                    /></template
+                  >
                   <span class="fam-row-title person-rel__name">{{ shortName(step.person) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ stepParentLabel(step) }}
                     · <span class="fam-years">{{ step.person.lifespan }}</span>
                   </span>
                   <template v-if="step.person.living" #trailing
-                    ><span class="fam-living-dot" role="img" aria-label="Living"
-                  /></template>
+                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                  >
                 </InteractiveRow>
               </section>
 
@@ -656,7 +655,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                         :id="family.partner.id"
                         :url="family.partner.portrait_url"
                         :size="32"
-                    /></template>
+                      /></template
+                    >
                     <span class="fam-row-title person-rel__name">{{
                       shortName(family.partner)
                     }}</span>
@@ -666,8 +666,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       <span class="fam-years">{{ family.partner.lifespan }}</span>
                     </span>
                     <template v-if="family.partner.living" #trailing
-                      ><span class="fam-living-dot" role="img" aria-label="Living"
-                    /></template>
+                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                    >
                   </InteractiveRow>
                   <FamilyEventLinks
                     :family="family"
@@ -681,8 +681,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   :to="`/person/${child.person.id}`"
                 >
                   <template #leading
-                    ><Portrait :id="child.person.id" :url="child.person.portrait_url" :size="28"
-                  /></template>
+                    ><Portrait
+                      :id="child.person.id"
+                      :url="child.person.portrait_url"
+                      :size="28"
+                    /></template
+                  >
                   <span class="fam-row-title person-rel__name">{{ shortName(child.person) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ childLabel(child.person.sex, child.relation) }}
@@ -690,8 +694,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <span class="fam-years">{{ child.person.lifespan }}</span>
                   </span>
                   <template v-if="child.person.living" #trailing
-                    ><span class="fam-living-dot" role="img" aria-label="Living"
-                  /></template>
+                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                  >
                 </InteractiveRow>
                 <template v-if="family.partner">
                   <InteractiveRow
@@ -705,7 +709,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                         :id="child.person.id"
                         :url="child.person.portrait_url"
                         :size="28"
-                    /></template>
+                      /></template
+                    >
                     <span class="fam-row-title person-rel__name">{{
                       shortName(child.person)
                     }}</span>
@@ -714,8 +719,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       · <span class="fam-years">{{ child.person.lifespan }}</span>
                     </span>
                     <template v-if="child.person.living" #trailing
-                      ><span class="fam-living-dot" role="img" aria-label="Living"
-                    /></template>
+                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                    >
                   </InteractiveRow>
                 </template>
               </section>
@@ -734,7 +739,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       :id="sibling.person.id"
                       :url="sibling.person.portrait_url"
                       :size="32"
-                  /></template>
+                    /></template
+                  >
                   <span class="fam-row-title person-rel__name">{{
                     shortName(sibling.person)
                   }}</span>
@@ -743,8 +749,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     · <span class="fam-years">{{ sibling.person.lifespan }}</span>
                   </span>
                   <template v-if="sibling.person.living" #trailing
-                    ><span class="fam-living-dot" role="img" aria-label="Living"
-                  /></template>
+                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
+                  >
                 </InteractiveRow>
               </section>
               <p
@@ -756,7 +762,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 class="person-note"
               >
                 <template v-if="auth.canWrite"
-                  >No relatives yet: add {{ givenName(p) }}'s parents, partner or children.</template
+                  >No relatives yet: add {{ givenName(p) }}'s parents, partner or
+                  children.</template
                 >
                 <template v-else>No relatives recorded yet.</template>
               </p>
@@ -982,6 +989,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 /* Long names wrap by words rather than end in "…". */
 .person-rel__name {
+  display: block;
   overflow-wrap: anywhere;
 }
 .person-rel__evidence {
