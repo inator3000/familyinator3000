@@ -331,6 +331,41 @@ describe('research mode on the tree page', () => {
     expect(document.body.textContent).toContain('Add event')
   })
 
+  it('says so when "Not a duplicate" fails, and the suggestion stays until it is saved', async () => {
+    const twin = { id: YAKIV, display_name: 'Olena Hrytsenko', birth_year: 1931, reason: 'years' }
+    let dismissed = false
+    let answers = [500, 200]
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+      if (url.pathname === `/api/people/${OLENA}/not-duplicate`) {
+        const status = answers.shift()!
+        if (status !== 200) return Response.json({ detail: 'down' }, { status })
+        dismissed = true
+      }
+      if (url.pathname.startsWith(`/api/people/${OLENA}`))
+        return Response.json({
+          ...record(OLENA),
+          possible_duplicates: dismissed ? [] : [twin],
+        })
+      return reply(input, init)
+    })
+    await open()
+    await click(toggle())
+    await select(OLENA)
+    expect(suggestionTitles()[0]).toBe('Possible duplicate: Olena Hrytsenko (b. 1931)')
+
+    await click(button('Not a duplicate')!)
+    const panel = () => document.body.querySelector('.fam-panel')?.textContent ?? ''
+    expect(panel()).toContain('Try again')
+    expect(suggestionTitles()[0]).toBe('Possible duplicate: Olena Hrytsenko (b. 1931)')
+
+    await click(button('Not a duplicate')!)
+    expect(panel()).not.toContain('Try again')
+    expect(suggestionTitles()).not.toContain('Possible duplicate: Olena Hrytsenko (b. 1931)')
+    expect(calls(`/api/people/${OLENA}/not-duplicate`, 'POST')).toHaveLength(2)
+    answers = []
+  })
+
   it('opens the person page at the competing records for "Choose"', async () => {
     await open()
     await click(toggle())

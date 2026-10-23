@@ -565,16 +565,21 @@ function follow(suggestion: Suggestion) {
   } else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
 }
 
-/** "Not a duplicate" from the panel: the answer is the record without that suggestion. */
+/** "Not a duplicate" from the panel: the answer is the record without that suggestion; a
+ * failure says so above the suggestions, which stay. */
+const dismissFailure = ref('')
+watch(selected, () => (dismissFailure.value = ''))
 async function dismiss(suggestion: Suggestion) {
   const record = detail.value
   const action = suggestion.action
   if (!record || action.kind !== 'duplicate') return
+  dismissFailure.value = ''
   try {
     const answer = await api.notDuplicate(record.id, action.personId)
     if (detail.value?.id === answer.id) detail.value = answer
-  } catch {
-    detailFailed.value = true
+  } catch (error) {
+    if (selected.value === record.id)
+      dismissFailure.value = requestFailureMessage(error, 'The answer could not be saved')
   }
 }
 
@@ -959,6 +964,7 @@ const focusLabel = computed(() =>
           />
         </template>
         <template v-if="research" #research>
+          <InlineNotice v-if="dismissFailure" tone="error">{{ dismissFailure }}</InlineNotice>
           <ResearchSuggestions
             v-if="suggestions?.length"
             :suggestions="suggestions"

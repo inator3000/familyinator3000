@@ -23,6 +23,7 @@ def test_one_key_for_a_name_in_either_script() -> None:
     assert match_key("Григорій") == match_key("Григорий") == match_key("Hryhorii")
     assert match_key("Коваленко") == match_key("Kovalenko") == match_key("Kovalénko")
     assert match_key("Мар'яна") == match_key("Maryana") == match_key("Mariana")
+    assert match_key("Michał") == match_key("Michal") and match_key("Łukasz") == match_key("Lukasz")
     assert match_key("Петро") != match_key("Павло")
     assert match_key(None) == match_key("") == ""
 

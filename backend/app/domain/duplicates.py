@@ -7,8 +7,9 @@ given the same name years apart are siblings, a namesake after an early death).
 
 A name is compared by its key: the Ukrainian national (KMU 2010) transliteration with the
 old and Russian letters (``app.domain.names``), casefolded, without diacritics,
-apostrophes or anything but letters, ``y`` read as ``i`` and a doubled letter as one: so
-Іван, Иван, Ivan and İvan are one key, and so are Григорій, Григорий and Hryhorii.
+apostrophes or anything but letters (ł read as l), ``y`` read as ``i`` and a doubled
+letter as one: so Іван, Иван, Ivan and İvan are one key, and so are Григорій, Григорий
+and Hryhorii, and Michał and Michal.
 """
 
 from __future__ import annotations
@@ -24,6 +25,10 @@ from app.domain import names as name_rules
 
 YEARS = 2
 _NOT_LETTERS = re.compile(r"[^a-z]+")
+# Latin letters NFKD does not take apart (Polish metric books write Łukasz, Michał).
+_UNDECOMPOSED = str.maketrans(
+    {"ł": "l", "ø": "o", "đ": "d", "ð": "d", "ß": "ss", "æ": "ae", "œ": "oe"}
+)
 _DOUBLED = re.compile(r"(.)\1+")
 
 
@@ -33,7 +38,7 @@ def match_key(text: str | None) -> str:
     if not text:
         return ""
     lowered = unicodedata.normalize("NFC", text.casefold())
-    latin = name_rules.fold(name_rules.transliterate(lowered))
+    latin = name_rules.fold(name_rules.transliterate(lowered).translate(_UNDECOMPOSED))
     letters = _NOT_LETTERS.sub("", latin.replace("y", "i"))
     return _DOUBLED.sub(r"\1", letters)
 
