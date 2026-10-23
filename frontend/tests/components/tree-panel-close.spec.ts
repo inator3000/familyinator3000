@@ -130,45 +130,46 @@ const banner = () => document.body.querySelector('[role="status"].tree-path-bann
 const escape = (target: EventTarget = window) =>
   target.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 
+// The suites share one mounted tree page.
+let wrapper: ReturnType<typeof mount> | null = null
+let router: Router
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  stored = { ...SETTINGS }
+  twoFamilies = null
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(reply)
+  setActivePinia(createPinia())
+  signInAs('editor')
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+async function open(focus = mykola.focus_id) {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/tree', component: TreeView },
+      { path: '/person/:id', component: { template: '<p>person</p>' } },
+    ],
+  })
+  await router.push(`/tree?focus=${focus}`)
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+}
+async function click(element: HTMLElement, init: MouseEventInit = {}) {
+  element.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }))
+  await flushPromises()
+}
+
 describe('the desktop person panel’s ×', () => {
-  let wrapper: ReturnType<typeof mount> | null = null
-  let router: Router
-
-  beforeEach(() => {
-    document.body.innerHTML = ''
-    stored = { ...SETTINGS }
-    twoFamilies = null
-    mocks.fetcher.mockReset()
-    mocks.fetcher.mockImplementation(reply)
-    setActivePinia(createPinia())
-    signInAs('editor')
-    setTokensFromResponse({ access_token: 'this-tab-access-token' })
-  })
-  afterEach(() => {
-    wrapper?.unmount()
-    wrapper = null
-  })
-
-  async function open(focus = mykola.focus_id) {
-    router = createRouter({
-      history: createMemoryHistory(),
-      routes: [
-        { path: '/tree', component: TreeView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
-      ],
-    })
-    await router.push(`/tree?focus=${focus}`)
-    wrapper = mount(
-      { template: '<router-view />' },
-      { global: { plugins: [router] }, attachTo: document.body },
-    )
-    await flushPromises()
-  }
-  async function click(element: HTMLElement, init: MouseEventInit = {}) {
-    element.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }))
-    await flushPromises()
-  }
-
   it('closes the panel and the selection; a click on any card opens it again', async () => {
     await open()
     expect(panelFor()).toBe(`Selected: ${nameOf(MYKOLA)}`)
@@ -289,8 +290,11 @@ describe('the desktop person panel’s ×', () => {
     await click(fit)
     expect(rightEdge()).toBeGreaterThan(900 - 100)
   })
+})
+
+describe("a phone's legend", () => {
   // Misaka 19138, Rei #74 r1: on a phone the legend card opens below the path's banner, not under it.
-  it("opens a phone's legend below the path's banner", async () => {
+  it("opens below the path's banner", async () => {
     const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
       .happyDOM
     try {
