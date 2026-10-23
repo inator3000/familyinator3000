@@ -13,7 +13,6 @@ is computed from the file alone, so every attempt makes the same choices.
 from __future__ import annotations
 
 import logging
-import posixpath
 import re
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
@@ -827,7 +826,7 @@ class Writer:
                     media_id = files[item.key][0]
                     picture = stored.picture
                     place_id = await self.resolver.resolve(db, item.place)  # type: ignore[union-attr]
-                    title = item.title or posixpath.splitext(posixpath.basename(member))[0]
+                    title = item.title or decode.title_from_name(member)
                     rows.append(
                         {
                             "id": media_id,

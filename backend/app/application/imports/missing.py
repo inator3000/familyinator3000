@@ -11,7 +11,6 @@ commit and removed again if the commit fails.
 
 from __future__ import annotations
 
-import posixpath
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -379,7 +378,7 @@ async def _attach(
                 first = alive[0]
                 now = utc_now()
                 resolver.stamp = now
-                title = first.title or posixpath.splitext(file_key(name))[0] or kind
+                title = first.title or decode.title_from_name(file_key(name)) or kind
                 facts = first.data or {}
                 place_id = await resolver.resolve(db, _place(facts.get("place")))
                 # Places its own facts bring are the import's, as the run's are.

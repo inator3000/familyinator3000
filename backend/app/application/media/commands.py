@@ -88,9 +88,7 @@ async def admit_upload(
 def _title(meta: UploadMeta, upload: Upload, count: int) -> str:
     if meta.title and count == 1:
         return meta.title
-    name = decode.clean_name(upload.file_name, "")
-    stem = name.rsplit(".", 1)[0] if "." in name else name
-    return stem.strip()[:500] or meta.kind.value.capitalize()
+    return decode.title_from_name(upload.file_name)[:500] or meta.kind.value.capitalize()
 
 
 def _classify(uploads: list[Upload], kind: str) -> list[decode.Stored]:

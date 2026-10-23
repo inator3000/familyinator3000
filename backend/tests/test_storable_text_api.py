@@ -18,9 +18,10 @@ from typing import Any
 import pytest
 
 from app import config
+from app.domain.text import one_line
 from tests.app_http import app_request_raw
 from tests.family_support import member, name
-from tests.gedcom_support import imported, lines, photo
+from tests.gedcom_support import imported, lines, photo, zipped
 from tests.media_support import multipart
 
 pytestmark = pytest.mark.asyncio
@@ -218,6 +219,72 @@ async def test_a_title_taken_from_the_file_name_is_one_line(api_database, stores
     assert item["title"] == "Ганна Бойко 1962 рік"
     # The title can be saved back unchanged.
     status, answer, _ = await anna.call(
+        "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
+    )
+    assert status == 200, (item["title"], answer)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("Ганна\tБойко", "Ганна Бойко"),
+        ("Ганна\nБойко", "Ганна Бойко"),
+        ("Ганна \r\n Бойко", "Ганна Бойко"),
+        ("Ганна\vБойко", "Ганна Бойко"),
+        ("Ганна\fБойко", "Ганна Бойко"),
+        ("Ганна\x85Бойко", "Ганна Бойко"),
+        ("Ганна\u2028Бойко", "Ганна Бойко"),
+        ("Ганна\u2029Бойко", "Ганна Бойко"),
+        ("Ганна\x00\x01\x1b\x7f\x9fБойко", "ГаннаБойко"),
+    ],
+    ids=["tab", "lf", "crlf", "vt", "ff", "nel", "ls", "ps", "controls"],
+)
+async def test_one_line_makes_breaks_a_space_and_drops_other_controls(raw, expected) -> None:
+    assert one_line(raw) == expected
+
+
+async def test_a_gedzip_photo_titled_by_its_file_name_is_one_line(
+    owner, api_database, stores
+) -> None:
+    member_name = "Ганна\tБойко 1962.jpg"
+    gedcom = lines(
+        "0 @I1@ INDI", "1 NAME Ганна /Бойко/", "1 OBJE @M1@",
+        "0 @M1@ OBJE", f"1 FILE media/{member_name}", "2 FORM jpg",
+    ).encode()  # fmt: skip
+    data = zipped({"family.ged": gedcom, f"media/{member_name}": photo(64, 64)})
+    done = await imported(owner, api_database, stores, data, "family.zip")
+    assert done["result"]["media"] == 1, done["result"]
+    (item,) = (await owner.ok("GET", "/api/media"))["items"]
+    assert item["title"] == "Ганна Бойко 1962"
+    status, answer, _ = await owner.call(
+        "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
+    )
+    assert status == 200, (item["title"], answer)
+
+
+async def test_a_missing_photo_titled_by_its_file_name_is_one_line(
+    owner, api_database, stores
+) -> None:
+    file_name = "Ганна\tБойко 1962.jpg"
+    gedcom = lines(
+        "0 @I1@ INDI", "1 NAME Ганна /Бойко/", "1 OBJE @M1@",
+        "0 @M1@ OBJE", f"1 FILE photos/{file_name}", "2 FORM jpg",
+    ).encode()  # fmt: skip
+    await imported(owner, api_database, stores, gedcom)
+    body, content_type = multipart([(photo(64, 64), file_name)], content_type="image/jpeg")
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/missing-media/files",
+        body=body,
+        content_type=content_type,
+        headers={"authorization": f"Bearer {owner.token}"},
+        client_host=owner.host,
+    )
+    assert status == 200, raw
+    assert json.loads(raw)["attached"] == 1, raw
+    (item,) = (await owner.ok("GET", "/api/media"))["items"]
+    assert item["title"] == "ганна бойко 1962"
+    status, answer, _ = await owner.call(
         "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
     )
     assert status == 200, (item["title"], answer)

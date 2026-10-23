@@ -346,6 +346,15 @@ def clean_name(raw: str | None, fallback: str) -> str:
     return name[:200] or fallback
 
 
+def title_from_name(raw: str | None) -> str:
+    """A title made from a file name: its clean name without the extension,
+    one line as every title is; empty when nothing is left."""
+
+    name = clean_name(raw, "")
+    stem = name.rsplit(".", 1)[0] if "." in name else name
+    return stem.strip()
+
+
 def download_name(name: str, content_type: str) -> str:
     """``name`` with the extension its content type has, unless it has it already."""
 
