@@ -275,7 +275,9 @@ describe('Edit a family', () => {
 
   it('gives no married hint to an Unknown couple without a Marriage event', async () => {
     replies[`GET /families/${FAMILY}`] = () =>
-      Response.json(familyOut({ kind: 'unknown', events: [event('Divorce', '1980')], marriage: null }))
+      Response.json(
+        familyOut({ kind: 'unknown', events: [event('Divorce', '1980')], marriage: null }),
+      )
     await open()
     expect(text()).not.toContain('Shown as married')
     expect(() => button('Set to Married')).toThrow()

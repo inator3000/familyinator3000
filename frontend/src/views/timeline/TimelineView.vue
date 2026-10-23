@@ -292,9 +292,7 @@ function resetFilters() {
           title="No people yet"
           description="Add the first person on the tree; their lives and their family's events line up here."
         >
-          <template #actions
-            ><ActionButton to="/tree">Open the tree</ActionButton></template
-          >
+          <template #actions><ActionButton to="/tree">Open the tree</ActionButton></template>
         </EmptyState>
       </PageCard>
       <PageCard v-else-if="missingPerson">
