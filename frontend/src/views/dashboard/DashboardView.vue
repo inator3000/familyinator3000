@@ -53,7 +53,7 @@ const isMobile = useIsMobile()
 
 const board = shallowRef<Dashboard | null>(null)
 /** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
-const { tree, phone: phoneFamilyOn, load: loadFamily } = useFamilyDiagram()
+const { tree, phone: phoneFamilyOn, fetch: fetchFamily, use: showFamily } = useFamilyDiagram()
 const loading = ref(true)
 const failure = ref('')
 const adding = ref(false)
@@ -69,7 +69,7 @@ async function load() {
   try {
     const [answer] = await Promise.all([api.dashboard(), treeSettings.ensure()])
     board.value = answer
-    await loadFamily(answer.home?.person.id ?? null)
+    showFamily(answer.home ? await fetchFamily(answer.home.person.id) : null)
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The dashboard could not be loaded')
   } finally {

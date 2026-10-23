@@ -5,60 +5,72 @@ import { PHONE_FAMILY_WINDOW } from './phoneFamily'
 import { FAMILY_SCOPE_WINDOW, familyScope } from './treeScope'
 import { usePhoneFamily } from './viewport'
 
+/** A person's family diagram as asked for: whose, which window, and the people in it. */
+export interface FamilyWindow {
+  personId: string
+  phone: boolean
+  tree: Tree
+}
+
 /**
  * The family diagram's people for one person (the person page, the Dashboard): the family
  * card's window, or on a phone (≤ 600 px) parents, grandparents and children (PhoneFamily).
- * The window drawn always matches the width: crossing the breakpoint while a request is out, or
- * after it, asks again for the other one.
+ * The page asks with `fetch` alongside its own data and shows the answer with `use`, under its
+ * own guard, so the diagram never belongs to another person than the page. The window drawn
+ * then always matches the width: crossing the breakpoint asks again for the other one.
  */
 export function useFamilyDiagram() {
   const phone = usePhoneFamily()
   const tree = shallowRef<Tree | null>(null)
   /** Whom `tree` is for and which window it holds. */
   let held: { personId: string; phone: boolean } | null = null
+  /** Bumps on every ask and every `use`: an answer to anything older is dropped. */
   let token = 0
-  /** The newest load's request is still out: it checks the width itself when it answers. */
-  let latestOut = false
+  /** The page's newest `fetch` is still out: its `use` checks the width. */
+  let out = 0
 
   async function ask(personId: string, onPhone: boolean): Promise<Tree> {
     if (onPhone) return api.tree({ focus: personId, ...PHONE_FAMILY_WINDOW })
     return familyScope(await api.tree({ focus: personId, ...FAMILY_SCOPE_WINDOW }))
   }
 
-  /** The diagram for `personId` (null: none). A failure is the caller's to report. */
-  async function load(personId: string | null): Promise<void> {
-    const mine = ++token
-    if (!personId) {
-      tree.value = null
-      held = null
-      latestOut = false
-      return
-    }
+  /** The window for `personId` at the current width; nothing is shown until `use`. */
+  async function fetch(personId: string): Promise<FamilyWindow> {
     const onPhone = phone.value
-    latestOut = true
+    const mine = ++token
+    out = mine
     try {
-      const window = await ask(personId, onPhone)
-      if (mine !== token) return
-      tree.value = window
-      held = { personId, phone: onPhone }
+      return { personId, phone: onPhone, tree: await ask(personId, onPhone) }
     } finally {
-      // A superseded request answering late changes nothing.
-      if (mine === token) latestOut = false
+      if (out === mine) out = 0
     }
-    // The width crossed the breakpoint while the request was out.
-    if (onPhone !== phone.value) await settle()
   }
 
-  /** Asks again when the window held no longer matches the width. */
+  /** Shows a fetched window (null: none). */
+  function use(window: FamilyWindow | null) {
+    token++
+    tree.value = window?.tree ?? null
+    held = window ? { personId: window.personId, phone: window.phone } : null
+    void settle()
+  }
+
+  /** Asks again when the window shown no longer matches the width. */
   async function settle() {
-    if (latestOut || !held || held.phone === phone.value) return
+    if (out || !held || held.phone === phone.value) return
+    const { personId } = held
+    const onPhone = phone.value
+    const mine = ++token
     try {
-      await load(held.personId)
+      const answer = await ask(personId, onPhone)
+      if (mine !== token) return
+      tree.value = answer
+      held = { personId, phone: onPhone }
+      void settle()
     } catch {
       // The diagram keeps what it had; the next load asks again.
     }
   }
   watch(phone, () => void settle())
 
-  return { tree, phone, load }
+  return { tree, phone, fetch, use }
 }

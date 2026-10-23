@@ -1,5 +1,4 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { defineComponent, h } from 'vue'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -19,7 +18,6 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
-import { useFamilyDiagram } from '../../src/lib/familyDiagram'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { personRecord } from '../support/proofFixtures'
@@ -248,32 +246,6 @@ describe('the family diagram across the phone breakpoint', () => {
     expect(phoneCards()).toBe(0)
   })
 
-  it('asks again after a crossing while an older, superseded request is still out', async () => {
-    let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => (release = resolve))
-    mocks.fetcher.mockImplementation(async (input: unknown) => {
-      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x')
-      if (url.pathname === '/api/tree' && modes().length === 1) await gate
-      return respond(input)
-    })
-    let diagram: ReturnType<typeof useFamilyDiagram> | null = null
-    wrapper = mount(
-      defineComponent({
-        setup() {
-          diagram = useFamilyDiagram()
-          return () => h('div')
-        },
-      }),
-    )
-    const first = diagram!.load(mykolaTree.focus_id)
-    await diagram!.load(mykolaTree.focus_id)
-    await turn(true)
-    release()
-    await first
-    await flushPromises()
-    expect(modes()).toEqual(['family', 'family', 'direct'])
-  })
-
   it.each(['person', 'tree'] as const)(
     'asks again when the width crosses while the page is loading (the %s answer held)',
     async (held) => {
@@ -298,4 +270,145 @@ describe('the family diagram across the phone breakpoint', () => {
       expect(phoneCards()).toBe(10)
     },
   )
+})
+
+describe('the family diagram when the page moves to another person', () => {
+  let phone = false
+  const listeners = new Set<(event: { matches: boolean }) => void>()
+  const A = mykolaTree.focus_id
+  const of = (given: string) => mykolaTree.people.find((person) => person.given === given)!
+  const B = of('Kateryna').id
+  const C = of('Hanna').id
+  /** Answers held until released, by request ("tree:<focus>", "person:<id>"). */
+  let held: Map<string, { gate: Promise<void>; release: () => void }>
+  const hold = (key: string) => {
+    let release: () => void = () => {}
+    const gate = new Promise<void>((resolve) => (release = resolve))
+    held.set(key, { gate, release })
+  }
+  let failing: string | null = null
+  let router: ReturnType<typeof createRouter>
+
+  beforeEach(() => {
+    phone = false
+    listeners.clear()
+    held = new Map()
+    failing = null
+    newerOnTop = true
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      get matches() {
+        return /max-width/.test(query) ? phone : false
+      },
+      media: query,
+      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        /max-width/.test(query) && listeners.add(listener),
+      removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
+        listeners.delete(listener),
+      addListener() {},
+      removeListener() {},
+    }))
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x')
+      const focus = url.searchParams.get('focus')
+      const personId = url.pathname.startsWith('/api/people/')
+        ? url.pathname.split('/').pop()!
+        : null
+      const key = focus ? `tree:${focus}` : personId ? `person:${personId}` : ''
+      const wait = held.get(key)
+      if (wait) await wait.gate
+      if (focus)
+        return Response.json({
+          ...mykolaTree,
+          focus_id: focus,
+          mode: 'family',
+          total: mykolaTree.people.length,
+        })
+      if (personId) {
+        if (failing === personId) return Response.json({ detail: 'down' }, { status: 500 })
+        const given = mykolaTree.people.find((person) => person.id === personId)!.given!
+        return Response.json(personRecord({ id: personId, display_name: `${given} Kovalenko` }))
+      }
+      return respond(input)
+    })
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  async function openAt(id: string) {
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/person/:id', component: PersonView },
+        { path: '/:p(.*)*', component: { template: '<div />' } },
+      ],
+    })
+    await router.push(`/person/${id}`)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+  const turn = async (next: boolean) => {
+    phone = next
+    for (const listener of listeners) listener({ matches: next })
+    await flushPromises()
+  }
+  const asked = () =>
+    treeRequests().map((url) => {
+      const focus = url.searchParams.get('focus')
+      const who = focus === A ? 'A' : focus === B ? 'B' : focus === C ? 'C' : focus
+      return `${who}:${url.searchParams.get('mode')}`
+    })
+  const heading = () => document.body.querySelector('h1')?.textContent?.trim()
+  const diagram = () => document.body.querySelector('.person-mini')?.textContent ?? ''
+  const self = () =>
+    document.body.querySelector('.person-mini a.fam-phone-card[aria-current="true"]')?.textContent
+
+  it('keeps the diagram with the person it shows until the next person has loaded', async () => {
+    await openAt(A)
+    expect(heading()).toContain('Mykola')
+    // B's family (her parents Fedir and Mariia) is outside A's family card.
+    expect(diagram()).not.toContain('Fedir')
+    hold(`person:${B}`)
+    failing = B
+    void router.push(`/person/${B}`)
+    await flushPromises()
+    // B's tree has answered, her person not yet: still A's page and A's diagram.
+    expect(heading()).toContain('Mykola')
+    expect(diagram()).not.toContain('Fedir')
+    held.get(`person:${B}`)!.release()
+    await flushPromises()
+    // B could not be loaded: the page still shows A, and A's diagram with it.
+    expect(diagram()).not.toContain('Fedir')
+  })
+
+  it('asks for the new person, not the old one, when the width crosses while they load', async () => {
+    await openAt(A)
+    hold(`tree:${B}`)
+    void router.push(`/person/${B}`)
+    await flushPromises()
+    await turn(true)
+    held.get(`tree:${B}`)!.release()
+    await flushPromises()
+    expect(asked()).toEqual(['A:family', 'B:family', 'B:direct'])
+    expect(self()).toContain('Kateryna')
+  })
+
+  it('lets a superseded answer change nothing when the width crosses after it', async () => {
+    await openAt(A)
+    hold(`tree:${C}`)
+    hold(`tree:${B}`)
+    void router.push(`/person/${C}`)
+    await flushPromises()
+    void router.push(`/person/${B}`)
+    await flushPromises()
+    // C's answer comes back after B was asked for: the page drops it, and B is still out.
+    held.get(`tree:${C}`)!.release()
+    await flushPromises()
+    await turn(true)
+    held.get(`tree:${B}`)!.release()
+    await flushPromises()
+    expect(asked()).toEqual(['A:family', 'C:family', 'B:family', 'B:direct'])
+    expect(self()).toContain('Kateryna')
+  })
 })

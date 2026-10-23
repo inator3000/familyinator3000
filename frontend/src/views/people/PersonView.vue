@@ -80,7 +80,7 @@ const isMobile = useIsMobile()
 const id = computed(() => String(route.params.id ?? ''))
 const person = shallowRef<Person | null>(null)
 /** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
-const { tree, phone: phoneFamilyOn, load: loadFamily } = useFamilyDiagram()
+const { tree, phone: phoneFamilyOn, fetch: fetchFamily, use: showFamily } = useFamilyDiagram()
 const homeId = ref<string | null>(null)
 const loading = ref(true)
 const failure = ref('')
@@ -108,9 +108,9 @@ async function load() {
   failure.value = ''
   notFound.value = false
   try {
-    const [record, , home] = await Promise.all([
+    const [record, family, home] = await Promise.all([
       api.person(id.value),
-      loadFamily(id.value),
+      fetchFamily(id.value),
       api.homePerson(),
       treeSettings.ensure(),
     ])
@@ -121,6 +121,7 @@ async function load() {
       return
     }
     person.value = record
+    showFamily(family)
     homeId.value = home.person?.id ?? null
   } catch (error) {
     if (mine !== generation) return
