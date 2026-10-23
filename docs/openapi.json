@@ -6902,6 +6902,154 @@
         "title": "PlaceCreate",
         "type": "object"
       },
+      "PlaceDatedEventOut": {
+        "additionalProperties": false,
+        "properties": {
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/CitationOut"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "custom_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Custom Type"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "label": {
+            "description": "Birth, Military service, or the custom type",
+            "title": "Label",
+            "type": "string"
+          },
+          "media": {
+            "description": "Its photos and scans, in their order",
+            "items": {
+              "$ref": "#/components/schemas/MediaRefOut"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "participants": {
+            "items": {
+              "$ref": "#/components/schemas/ParticipantOut"
+            },
+            "title": "Participants",
+            "type": "array"
+          },
+          "people": {
+            "description": "Whom it is about: its principals, both partners for a family's event",
+            "items": {
+              "$ref": "#/components/schemas/PersonRefOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceAtOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as of the event's date and today"
+          },
+          "place_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The place as the record wrote it: Сорочинцы Миргородскаго уезда",
+            "title": "Place Text"
+          },
+          "proof": {
+            "$ref": "#/components/schemas/ProofState",
+            "description": "conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed."
+          },
+          "type": {
+            "$ref": "#/components/schemas/EventType"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "custom_type",
+          "label",
+          "date",
+          "place",
+          "place_text",
+          "description",
+          "note",
+          "participants",
+          "citations",
+          "proof",
+          "media",
+          "created_at",
+          "updated_at",
+          "people"
+        ],
+        "title": "PlaceDatedEventOut",
+        "type": "object"
+      },
       "PlaceDeletedOut": {
         "additionalProperties": false,
         "properties": {
@@ -7116,6 +7264,14 @@
             "title": "Events",
             "type": "integer"
           },
+          "events_here": {
+            "description": "The same events, each once, by date (undated ones last, in the order they were recorded)",
+            "items": {
+              "$ref": "#/components/schemas/PlaceDatedEventOut"
+            },
+            "title": "Events Here",
+            "type": "array"
+          },
           "full_name": {
             "description": "With the places it lies in today",
             "title": "Full Name",
@@ -7261,6 +7417,7 @@
           "parents",
           "child_places",
           "people_here",
+          "events_here",
           "born_here",
           "married_here",
           "died_here",
@@ -7406,6 +7563,14 @@
             "title": "Events",
             "type": "integer"
           },
+          "events_here": {
+            "description": "The same events, each once, by date (undated ones last, in the order they were recorded)",
+            "items": {
+              "$ref": "#/components/schemas/PlaceDatedEventOut"
+            },
+            "title": "Events Here",
+            "type": "array"
+          },
           "full_name": {
             "description": "With the places it lies in today",
             "title": "Full Name",
@@ -7531,6 +7696,7 @@
           "parents",
           "child_places",
           "people_here",
+          "events_here",
           "born_here",
           "married_here",
           "died_here",

@@ -18,7 +18,7 @@ from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import EventOut
-from app.contracts.people import PersonSummaryOut
+from app.contracts.people import PersonRefOut, PersonSummaryOut
 from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceRefOut, PlaceType
 from app.contracts.sources import SourceRefOut
 
@@ -158,6 +158,12 @@ class PlaceEventOut(EventOut):
     role: str = Field(description="The person's part; principal for a family's event")
 
 
+class PlaceDatedEventOut(EventOut):
+    people: list[PersonRefOut] = Field(
+        description="Whom it is about: its principals, both partners for a family's event"
+    )
+
+
 class PlacePersonOut(StrictResponseModel):
     person: PersonSummaryOut
     events: list[PlaceEventOut] = Field(description="By date")
@@ -176,6 +182,10 @@ class PlaceOut(PlaceSummaryOut):
     child_places: list[PlaceChildOut]
     people_here: list[PlacePersonOut] = Field(
         description="Events here (and at places inside it) by person, people by name"
+    )
+    events_here: list[PlaceDatedEventOut] = Field(
+        description="The same events, each once, by date (undated ones last, in the order they"
+        " were recorded)"
     )
     born_here: list[PersonSummaryOut]
     married_here: list[PersonSummaryOut]

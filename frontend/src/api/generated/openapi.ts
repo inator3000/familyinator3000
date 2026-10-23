@@ -3965,6 +3965,60 @@ export interface components {
             /** @default settlement */
             type?: components["schemas"]["PlaceType"];
         };
+        /** PlaceDatedEventOut */
+        PlaceDatedEventOut: {
+            /** Citations */
+            citations: components["schemas"]["CitationOut"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Custom Type */
+            custom_type: string | null;
+            date: components["schemas"]["DateOut"] | null;
+            /** Description */
+            description: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Label
+             * @description Birth, Military service, or the custom type
+             */
+            label: string;
+            /**
+             * Media
+             * @description Its photos and scans, in their order
+             */
+            media: components["schemas"]["MediaRefOut"][];
+            /** Note */
+            note: string | null;
+            /** Participants */
+            participants: components["schemas"]["ParticipantOut"][];
+            /**
+             * People
+             * @description Whom it is about: its principals, both partners for a family's event
+             */
+            people: components["schemas"]["PersonRefOut"][];
+            /** @description The place as of the event's date and today */
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /**
+             * Place Text
+             * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
+             */
+            place_text: string | null;
+            /** @description conflicting: part of a group of claims that cannot all be true (two births of one person on dates that do not overlap); else confirmed with at least one citation; else unconfirmed. */
+            proof: components["schemas"]["ProofState"];
+            type: components["schemas"]["EventType"];
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** PlaceDeletedOut */
         PlaceDeletedOut: {
             /** Ok */
@@ -4056,6 +4110,11 @@ export interface components {
              * @description Events here
              */
             events: number;
+            /**
+             * Events Here
+             * @description The same events, each once, by date (undated ones last, in the order they were recorded)
+             */
+            events_here: components["schemas"]["PlaceDatedEventOut"][];
             /**
              * Full Name
              * @description With the places it lies in today
@@ -4182,6 +4241,11 @@ export interface components {
              * @description Events here
              */
             events: number;
+            /**
+             * Events Here
+             * @description The same events, each once, by date (undated ones last, in the order they were recorded)
+             */
+            events_here: components["schemas"]["PlaceDatedEventOut"][];
             /**
              * Full Name
              * @description With the places it lies in today

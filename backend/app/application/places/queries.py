@@ -165,6 +165,17 @@ async def list_places(
     )
 
 
+def _once(
+    here: list[store.Participation],
+) -> list[tuple[store.Participation, list[store.Participation]]]:
+    """Each event once, in the order given, with every participation it has here."""
+
+    found: dict[UUID, tuple[store.Participation, list[store.Participation]]] = {}
+    for item in here:
+        found.setdefault(item.event.id, (item, []))[1].append(item)
+    return list(found.values())
+
+
 def _dated_order(row) -> tuple:
     return (row.date_earliest is not None, row.date_earliest or date.min, row.position)
 
@@ -262,6 +273,18 @@ async def place_page(db: AsyncSession, workspace_id: UUID, place_id: UUID) -> di
                 "current": link.holds(today),
             }
             for child_id, link in children
+        ],
+        "events_here": [
+            {
+                **view.event(item.event.id),
+                "people": [
+                    {"id": pid, "display_name": snap.display_name(pid)}
+                    for pid in dict.fromkeys(
+                        pid for part in parts for pid in usage.people(part, rows.graph)
+                    )
+                ],
+            }
+            for item, parts in _once(here)
         ],
         "people_here": [
             {"person": snap.summary(person_id), "events": events}
