@@ -20,6 +20,18 @@ class TimelineScope(StrEnum):
     EVERYONE = "everyone"
 
 
+class TimelineOrder(StrEnum):
+    OLDEST = "oldest"
+    NEWEST = "newest"
+
+
+ORDER_RULE = (
+    "oldest: by year, earliest first; newest: by year, latest first. Within a year exact days "
+    "come first either way, then a month alone, a year alone and approximate dates; undated "
+    "events are last either way"
+)
+
+
 SCOPE_RULE = (
     "self: the person; ancestors: the person and their ancestors; descendants: the person and "
     "their descendants; everyone: the whole archive. The person defaults to your home person "

@@ -17,9 +17,11 @@ import {
   PageHeader,
   PageShell,
   SectionHeader,
+  SegmentedPicker,
   SelectChip,
   useCursorPager,
   useRequestGate,
+  useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -30,15 +32,20 @@ import TimelineEvents from '../../components/timeline/TimelineEvents.vue'
 import TimelinePlaceFilter from '../../components/timeline/TimelinePlaceFilter.vue'
 import { count, shortName } from '../../lib/people'
 import {
+  DEFAULT_ORDER,
   DEFAULT_SCOPE,
+  ORDER_KEY,
+  ORDERS,
   SCOPES,
   scopeText,
   TIMELINE_TYPES,
   type TimelineEvent,
 } from '../../lib/timeline'
+import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const SCOPE_VALUES: readonly string[] = SCOPES.map((scope) => scope.value)
 const TYPE_VALUES: readonly string[] = TIMELINE_TYPES.map((type) => type.value)
@@ -121,7 +128,13 @@ async function loadChart() {
   }
 }
 
-// The list: the events of the same person and scope, narrowed by type and place.
+// The list: the events of the same person and scope, narrowed by type and place, newest or
+// oldest first (remembered on this device; undated events stay last either way).
+const order = useStoredChoice(
+  ORDER_KEY,
+  ORDERS.map((item) => item.value),
+  DEFAULT_ORDER,
+)
 const pager = useCursorPager<TimelineEvent>({
   fetchPage: (cursor, { signal }) => {
     const { person, scope: wanted, types: kinds, place: where } = filters.value
@@ -131,6 +144,7 @@ const pager = useCursorPager<TimelineEvent>({
         scope: wanted,
         types: kinds.length ? kinds : undefined,
         place_id: where ?? undefined,
+        order: order.value,
         limit: 50,
         cursor: cursor ?? undefined,
       },
@@ -164,6 +178,9 @@ watch(
   },
   { immediate: true },
 )
+
+// The other direction is the same rows: they stay until the new first page replaces them.
+watch(order, () => void pager.reset())
 
 const focus = computed<PersonSummary | null>(() => chart.value?.focus ?? null)
 const noPeople = computed(() => !!chart.value && !chart.value.focus && !chart.value.people.length)
@@ -335,7 +352,27 @@ function resetFilters() {
         </PageCard>
 
         <PageCard>
-          <SectionHeader title="Events" :hint="eventsHint" size="sm" />
+          <SectionHeader title="Events" :hint="eventsHint" size="sm">
+            <template v-if="!isMobile" #actions>
+              <SegmentedPicker
+                v-model="order"
+                :options="ORDERS"
+                aria-label="Order of the events"
+                size="small"
+                fit="content"
+              />
+            </template>
+          </SectionHeader>
+          <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
+          <SegmentedPicker
+            v-if="isMobile"
+            v-model="order"
+            class="tl-order"
+            :options="ORDERS"
+            aria-label="Order of the events"
+            size="small"
+            fit="content"
+          />
           <div class="tl-card-body">
             <LoadFailure
               v-if="eventsError"
@@ -370,6 +407,9 @@ function resetFilters() {
 <style scoped>
 .tl-card-body {
   margin-top: 12px;
+}
+.tl-order {
+  margin-top: 10px;
 }
 .tl-pick {
   margin-top: 10px;

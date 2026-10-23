@@ -5311,6 +5311,11 @@ export interface components {
             /** Tag */
             tag: string;
         };
+        /**
+         * TimelineOrder
+         * @enum {string}
+         */
+        TimelineOrder: "oldest" | "newest";
         /** TimelinePageOut */
         TimelinePageOut: {
             /**
@@ -19975,6 +19980,8 @@ export interface operations {
                 from_year?: number | null;
                 /** @description Dated events that can fall in or before this year */
                 to_year?: number | null;
+                /** @description oldest: by year, earliest first; newest: by year, latest first. Within a year exact days come first either way, then a month alone, a year alone and approximate dates; undated events are last either way */
+                order?: components["schemas"]["TimelineOrder"];
                 limit?: number;
                 cursor?: string | null;
             };

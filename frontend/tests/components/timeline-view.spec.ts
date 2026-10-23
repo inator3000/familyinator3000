@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FilterToolbar, SelectChip } from '@inator/ui-kit'
+import { FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit'
 import { NSelect } from 'naive-ui'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Lifespan, TimelinePeople } from '../../src/api/contracts'
@@ -68,6 +68,7 @@ describe('Timeline', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    localStorage.clear()
     mocks.fetcher.mockReset()
     answers = {
       '/timeline/people': () => ancestors,
@@ -122,6 +123,53 @@ describe('Timeline', () => {
       expect(requestsTo(mocks.fetcher, route)).toBe(2)
     })
   }
+
+  // Misaka 19294: «timeline - Events - ось тут мб по зворотньому порядку (чи з кнопкою щоб
+  // можна було переключити?)» → newest first by default, with a remembered switch.
+  describe('Events order', () => {
+    const decades = () =>
+      [...document.body.querySelectorAll<HTMLElement>('.tl-decade')].map(
+        (group) => group.dataset.decade,
+      )
+    const orderSwitch = () =>
+      wrapper!
+        .findAllComponents(SegmentedPicker)
+        .find((picker) => picker.attributes('aria-label') === 'Order of the events')!
+
+    beforeEach(() => {
+      // The server keeps the order it is asked for; undated events last either way.
+      answers['/timeline'] = (query) =>
+        page(
+          query.get('order') === 'oldest'
+            ? [timelineEvent(1921), timelineEvent(1950), timelineEvent(null)]
+            : [timelineEvent(1950), timelineEvent(1921), timelineEvent(null)],
+        )
+    })
+
+    it('lists the newest events first by default, undated ones last', async () => {
+      await visit('/timeline')
+      expect(sent('/timeline').at(-1)!.get('order')).toBe('newest')
+      expect(decades()).toEqual(['1950', '1920', 'none'])
+      expect(orderSwitch().props('modelValue')).toBe('newest')
+    })
+
+    it('switches to oldest first and keeps it after a reload', async () => {
+      await visit('/timeline')
+      orderSwitch().vm.$emit('update:modelValue', 'oldest')
+      await flushPromises()
+      expect(sent('/timeline').at(-1)!.get('order')).toBe('oldest')
+      expect(decades()).toEqual(['1920', '1950', 'none'])
+      // The direction is no filter: the address stays clean.
+      expect(router.currentRoute.value.query).toEqual({})
+
+      wrapper!.unmount()
+      wrapper = null
+      mocks.fetcher.mockClear()
+      await visit('/timeline')
+      expect(sent('/timeline').map((query) => query.get('order'))).toEqual(['oldest'])
+      expect(decades()).toEqual(['1920', '1950', 'none'])
+    })
+  })
 
   it('asks for the person, scope, types and place the address names', async () => {
     await visit('/timeline?person=P1&scope=everyone&type=birth&type=death&place=PL1')

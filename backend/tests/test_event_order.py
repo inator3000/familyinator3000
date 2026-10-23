@@ -140,6 +140,57 @@ async def test_the_timeline_pages_follow_the_same_order(api_database):
     assert seen == expected
 
 
+async def newest_first_case(alice: Member) -> list[str]:
+    """The mixed-people case, plus a later year and an undated event: newest first."""
+
+    _here, oldest = await lists_that_mix_people(alice)
+    wedding, lived, birth, born_abt = oldest
+    someone = await alice.person(name("Олена", "Шевчук"), sex="female")
+    later = await add_event(alice, "residence", "2 FEB 1998", person_id=someone["id"])
+    undated = await add_event(alice, "occupation", None, person_id=someone["id"])
+    # The latest year first; within 1997 the exact days latest first, the approximate
+    # birth still after them; the undated event last.
+    return [later, birth, lived, wedding, born_abt, undated]
+
+
+async def test_the_timeline_can_go_newest_first_with_undated_events_last(api_database):
+    alice = await member(api_database, "alice")
+    expected = await newest_first_case(alice)
+    query = {"scope": "everyone", "limit": 200}
+    newest = (await alice.ok("GET", "/api/timeline", order="newest", **query))["items"]
+    assert [item["id"] for item in newest] == expected
+    oldest = (await alice.ok("GET", "/api/timeline", order="oldest", **query))["items"]
+    later, birth, lived, wedding, born_abt, undated = expected
+    assert [item["id"] for item in oldest] == [wedding, lived, birth, born_abt, later, undated]
+
+
+async def test_newest_first_pages_cover_the_timeline_once(api_database):
+    alice = await member(api_database, "alice")
+    expected = await newest_first_case(alice)
+    seen, cursor = [], None
+    while True:
+        query = {"scope": "everyone", "order": "newest", "limit": 2}
+        page = await alice.ok(
+            "GET", "/api/timeline", **query, **({"cursor": cursor} if cursor else {})
+        )
+        seen += [item["id"] for item in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+    assert seen == expected
+    # A cursor belongs to its direction.
+    first = await alice.ok("GET", "/api/timeline", scope="everyone", order="newest", limit=2)
+    status, _code, _params = await alice.refused(
+        "GET",
+        "/api/timeline",
+        scope="everyone",
+        order="oldest",
+        limit=2,
+        cursor=first["next_cursor"],
+    )
+    assert status in (400, 422)
+
+
 async def test_a_place_s_events_here_go_by_year_then_exact_days_first(api_database):
     alice = await member(api_database, "alice")
     here, expected = await lists_that_mix_people(alice)

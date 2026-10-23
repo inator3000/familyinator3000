@@ -10035,6 +10035,14 @@
         "title": "TagCountOut",
         "type": "object"
       },
+      "TimelineOrder": {
+        "enum": [
+          "oldest",
+          "newest"
+        ],
+        "title": "TimelineOrder",
+        "type": "string"
+      },
       "TimelinePageOut": {
         "additionalProperties": false,
         "properties": {
@@ -52670,6 +52678,17 @@
               ],
               "description": "Dated events that can fall in or before this year",
               "title": "To Year"
+            }
+          },
+          {
+            "description": "oldest: by year, earliest first; newest: by year, latest first. Within a year exact days come first either way, then a month alone, a year alone and approximate dates; undated events are last either way",
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/TimelineOrder",
+              "default": "oldest",
+              "description": "oldest: by year, earliest first; newest: by year, latest first. Within a year exact days come first either way, then a month alone, a year alone and approximate dates; undated events are last either way"
             }
           },
           {

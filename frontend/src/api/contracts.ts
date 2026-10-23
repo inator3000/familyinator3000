@@ -149,6 +149,7 @@ export type PlaceChanges = JsonRequest<'/api/places/{place_id}', 'patch'>
 export type PlaceDeleted = SuccessJson<'/api/places/{place_id}', 'delete'>
 export type PlaceMerged = SuccessJson<'/api/places/{place_id}/merge', 'post'>
 export type TimelineScope = Component<'TimelineScope'>
+export type TimelineOrder = Component<'TimelineOrder'>
 export type TimelinePage = SuccessJson<'/api/timeline', 'get'>
 export type TimelineQuery = Query<'/api/timeline'>
 export type TimelinePeople = SuccessJson<'/api/timeline/people', 'get'>

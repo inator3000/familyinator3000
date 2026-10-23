@@ -1,4 +1,10 @@
-import type { EventType, Lifespan, TimelinePage, TimelineScope } from '../api/contracts'
+import type {
+  EventType,
+  Lifespan,
+  TimelineOrder,
+  TimelinePage,
+  TimelineScope,
+} from '../api/contracts'
 import { FAMILY_TYPES, PERSON_TYPES } from './events'
 
 /** One event of the family timeline. */
@@ -11,6 +17,14 @@ export const SCOPES: { value: TimelineScope; label: string }[] = [
   { value: 'everyone', label: 'Everyone' },
 ]
 export const DEFAULT_SCOPE: TimelineScope = 'ancestors'
+
+/** The events list's direction, remembered on this device; newest first unless changed. */
+export const ORDERS: { value: TimelineOrder; label: string }[] = [
+  { value: 'newest', label: 'Newest first' },
+  { value: 'oldest', label: 'Oldest first' },
+]
+export const ORDER_KEY = 'familyinator.timeline.order'
+export const DEFAULT_ORDER: TimelineOrder = 'newest'
 
 /** The event types the list can be narrowed to, people's then families'. */
 export const TIMELINE_TYPES: { value: EventType; label: string }[] = [

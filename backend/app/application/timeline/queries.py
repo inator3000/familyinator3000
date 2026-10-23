@@ -18,20 +18,29 @@ from app.application.archive.places import load_places
 from app.application.archive.summaries import snapshot
 from app.application.tree.queries import default_focus
 from app.contracts.events import EventType
-from app.contracts.timeline import TimelinePageOut, TimelinePeopleOut, TimelineScope
+from app.contracts.timeline import (
+    TimelineOrder,
+    TimelinePageOut,
+    TimelinePeopleOut,
+    TimelineScope,
+)
 from app.domain import event_order as event_rules
 from app.domain import names as name_rules
 from app.domain.graph import FamilyGraph
 from db.models import Person
 
 # Version 2: the order of ``event_order.chronological`` (exact days ahead of
-# approximate ones within a year); a version-1 cursor is refused.
-TIMELINE_CURSOR = CursorCodec(
-    namespace="familyinator.timeline",
-    sort="date",
-    version=2,
-    key_types=(int, int, int, int, int, int, str, UUID),
-)
+# approximate ones within a year); a version-1 cursor is refused. Each direction
+# has its own sort, so a cursor of one is refused by the other.
+TIMELINE_CURSORS = {
+    order: CursorCodec(
+        namespace="familyinator.timeline",
+        sort=sort,
+        version=2,
+        key_types=(int, int, int, int, int, int, str, UUID),
+    )
+    for order, sort in ((TimelineOrder.OLDEST, "date"), (TimelineOrder.NEWEST, "date-desc"))
+}
 
 
 def generations(graph: FamilyGraph, focus: UUID, allowed: set[UUID] | None) -> dict[UUID, int]:
@@ -79,10 +88,22 @@ def in_scope(graph: FamilyGraph, focus: UUID | None, scope: TimelineScope) -> se
     return {focus}
 
 
-def _key(event) -> tuple:
+def _key(event, order: TimelineOrder) -> tuple:
+    undated, year, precision, day, rank = event_rules.chronological(
+        store.event_date(event), event.type, event.custom_type
+    )
+    stored = event.date_sort_key or 0
+    if order is TimelineOrder.NEWEST:
+        # Latest year, day and place in a life first; within a year exact days still
+        # come before approximate dates, and undated events stay last.
+        year, day, rank, stored = -year, -day, -rank, -stored
     return (
-        *event_rules.chronological(store.event_date(event), event.type, event.custom_type),
-        event.date_sort_key or 0,
+        undated,
+        year,
+        precision,
+        day,
+        rank,
+        stored,
         event.created_at.isoformat(),
         event.id,
     )
@@ -100,6 +121,7 @@ async def timeline(
     place_id: UUID | None,
     from_year: int | None,
     to_year: int | None,
+    order: TimelineOrder,
     limit: int,
     cursor: str | None,
     workspace: OperationContext,
@@ -115,7 +137,8 @@ async def timeline(
         "from_year": str(from_year) if from_year is not None else None,
         "to_year": str(to_year) if to_year is not None else None,
     }
-    after = TIMELINE_CURSOR.decode(cursor, query=query) if cursor else None
+    codec = TIMELINE_CURSORS[order]
+    after = codec.decode(cursor, query=query) if cursor else None
     rows = await store.load_graph(db, workspace_id)
     graph = rows.graph
     people = in_scope(graph, focus, scope)
@@ -154,15 +177,15 @@ async def timeline(
             if not principals & people:
                 continue
         chosen[event.id] = item
-    ordered = sorted(chosen.values(), key=lambda item: _comparable(_key(item.event)))
+    ordered = sorted(chosen.values(), key=lambda item: _comparable(_key(item.event, order)))
     total = len(ordered)
     if after is not None:
         mark = _comparable(tuple(after))
-        ordered = [item for item in ordered if _comparable(_key(item.event)) > mark]
+        ordered = [item for item in ordered if _comparable(_key(item.event, order)) > mark]
     page = ordered[:limit]
     has_more = len(ordered) > limit
     next_cursor = (
-        TIMELINE_CURSOR.encode(*_key(page[-1].event), query=query) if has_more and page else None
+        codec.encode(*_key(page[-1].event, order), query=query) if has_more and page else None
     )
     view = await views.load_view(db, workspace_id, participations=page, rows=rows)
     return TimelinePageOut.model_validate(

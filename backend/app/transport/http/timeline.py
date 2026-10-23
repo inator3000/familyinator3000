@@ -11,7 +11,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.timeline import queries
 from app.contracts.events import EventType
-from app.contracts.timeline import SCOPE_RULE, TimelinePageOut, TimelinePeopleOut, TimelineScope
+from app.contracts.timeline import (
+    ORDER_RULE,
+    SCOPE_RULE,
+    TimelineOrder,
+    TimelinePageOut,
+    TimelinePeopleOut,
+    TimelineScope,
+)
 from app.domain import dates
 from app.transport.dependencies import get_db, get_family_context
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
@@ -50,6 +57,7 @@ async def timeline(
         le=dates.MAX_YEAR,
         description="Dated events that can fall in or before this year",
     ),
+    order: TimelineOrder = Query(default=TimelineOrder.OLDEST, description=ORDER_RULE),
     limit: int = Query(default=50, ge=1, le=200),
     cursor: str | None = Query(default=None, max_length=2048),
     workspace: OperationContext = Depends(get_family_context),
@@ -62,6 +70,7 @@ async def timeline(
         place_id=place_id,
         from_year=from_year,
         to_year=to_year,
+        order=order,
         limit=limit,
         cursor=cursor,
         workspace=workspace,
