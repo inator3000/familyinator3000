@@ -1006,6 +1006,57 @@ export interface paths {
         patch: operations["update_person_api_people__person_id__patch"];
         trace?: never;
     };
+    "/api/people/{person_id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge Person
+         * @description Merge the person into ``into``, which stays (its id, primary name and portrait;
+         *     it takes the merged person's portrait only if it has none). The merged person's names
+         *     become its other names (an identical one once); events move, an identical one (type,
+         *     date, place) kept once with the citations of both, different ones kept as competing
+         *     claims; their place in families passes to it, and two families of the same couple
+         *     become one; citations, photos and the Home person follow. The merged person's id then
+         *     reads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.
+         *     422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),
+         *     ``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than
+         *     two birth parents: merge the parents first).
+         */
+        post: operations["merge_person_api_people__person_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/people/{person_id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Person Merge
+         * @description What merging the person into ``into`` would do, changing nothing: the person that
+         *     stays as they would be (their names, events with any conflicts, relatives) and what
+         *     moves. Refused like the merge itself.
+         */
+        post: operations["preview_person_merge_api_people__person_id__merge_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}/name-suggestions": {
         parameters: {
             query?: never;
@@ -2793,6 +2844,11 @@ export interface components {
              */
             items: components["schemas"]["MediaOut"][];
         };
+        /**
+         * MergePortrait
+         * @enum {string}
+         */
+        MergePortrait: "kept" | "taken" | "none";
         /** MissingMediaDeletedOut */
         MissingMediaDeletedOut: {
             /** Deleted */
@@ -3445,6 +3501,79 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** PersonMergeIn */
+        PersonMergeIn: {
+            /**
+             * Into
+             * Format: uuid
+             * @description The person that stays
+             */
+            into: string;
+        };
+        /**
+         * PersonMergeMovesOut
+         * @description What passes from the merged person to the one that stays.
+         */
+        PersonMergeMovesOut: {
+            /**
+             * Citations
+             * @description Citations for the merged person in general
+             */
+            citations: number;
+            /**
+             * Events
+             * @description Events that move
+             */
+            events: number;
+            /**
+             * Events Same
+             * @description Events the person that stays already has (type, date and place): kept once, with the citations of both
+             */
+            events_same: number;
+            /**
+             * Families
+             * @description Families the merged person is a partner in that move
+             */
+            families: number;
+            /**
+             * Families Joined
+             * @description Families of a couple the person that stays already has: they become one, its children and events joined
+             */
+            families_joined: number;
+            /**
+             * Home
+             * @description Members whose Home person the merged person was
+             */
+            home: number;
+            /**
+             * Media
+             * @description Photos and scans that move
+             */
+            media: number;
+            /**
+             * Names
+             * @description Names that become other names of the person that stays
+             */
+            names: number;
+            /**
+             * Names Same
+             * @description Names the person that stays already has: kept once, with both citations
+             */
+            names_same: number;
+            /**
+             * Parents
+             * @description Families the merged person is a child of
+             */
+            parents: number;
+            /** @description kept: the person that stays keeps their portrait; taken: they take the merged person's; none: neither has one */
+            portrait: components["schemas"]["MergePortrait"];
+        };
+        /** PersonMergeOut */
+        PersonMergeOut: {
+            moves: components["schemas"]["PersonMergeMovesOut"];
+            /** @description The person that stays, after the merge (the preview: as it would be) */
+            person: components["schemas"]["PersonOut"];
         };
         /**
          * PersonMissingParentsOut
@@ -5327,8 +5456,18 @@ export interface components {
             family: number;
             /** Media */
             media: number;
+            /**
+             * Merged
+             * @description People of the import someone else was merged into since: they stay, without the names, events and citations the import gave them
+             */
+            merged: number;
             /** Missing Media */
             missing_media: number;
+            /**
+             * Name
+             * @description Names the import gave to people who stay (merged ones), which it removes
+             */
+            name: number;
             /** Person */
             person: number;
             /** Place */
@@ -15875,6 +16014,336 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "person.not_found" | "place.not_found" | "repository.not_found" | "source.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    merge_person_api_people__person_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonMergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonMergeOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    preview_person_merge_api_people__person_id__merge_preview_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PersonMergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonMergeOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
