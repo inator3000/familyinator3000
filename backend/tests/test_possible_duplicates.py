@@ -9,8 +9,6 @@ import pytest
 from app.domain.duplicates import match_key
 from tests.family_support import Member, member, name, vital
 
-pytestmark = pytest.mark.asyncio
-
 
 async def _duplicates(alice: Member, person: dict) -> list[tuple[str, int | None, str]]:
     page = await alice.ok("GET", f"/api/people/{person['id']}")
@@ -29,6 +27,7 @@ def test_one_key_for_a_name_in_either_script() -> None:
     assert match_key(None) == match_key("") == ""
 
 
+@pytest.mark.asyncio
 async def test_the_same_person_in_cyrillic_and_latin_is_suggested_on_both_pages(
     api_database,
 ) -> None:
@@ -52,6 +51,7 @@ async def test_the_same_person_in_cyrillic_and_latin_is_suggested_on_both_pages(
     ]
 
 
+@pytest.mark.asyncio
 async def test_two_years_apart_is_suggested_three_is_not(api_database) -> None:
     alice = await member(api_database, "alice")
     first = await alice.person(name("Марія", "Шевченко"), birth=vital("1900"))
@@ -61,6 +61,7 @@ async def test_two_years_apart_is_suggested_three_is_not(api_database) -> None:
     assert await _duplicates(alice, first) == [("Mariia Shevchenko", 1902, "years")]
 
 
+@pytest.mark.asyncio
 async def test_the_same_parents_without_birth_years_are_suggested(api_database) -> None:
     alice = await member(api_database, "alice")
     father = await alice.person(name("Петро", "Бондар"), sex="male")
@@ -92,6 +93,7 @@ async def test_the_same_parents_without_birth_years_are_suggested(api_database) 
     assert [found[1] for found in await _duplicates(alice, three)] == [None, None]
 
 
+@pytest.mark.asyncio
 async def test_not_a_duplicate_hides_the_pair_for_good(api_database) -> None:
     alice = await member(api_database, "alice")
     ivan = await alice.person(name("Іван", "Коваленко"), birth=vital("1890"))
@@ -115,6 +117,7 @@ async def test_not_a_duplicate_hides_the_pair_for_good(api_database) -> None:
     assert (status, code, params.get("path")) == (404, "person.not_found", "other")
 
 
+@pytest.mark.asyncio
 async def test_never_a_person_with_themself(api_database) -> None:
     alice = await member(api_database, "alice")
     twice = await alice.person(
