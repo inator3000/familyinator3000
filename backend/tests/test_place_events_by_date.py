@@ -15,13 +15,15 @@ pytestmark = pytest.mark.asyncio
 
 async def test_events_here_by_date_list_a_marriage_once_with_both_partners(api_database):
     if api_database.engine.dialect.name == "sqlite":
-        # Rows come back reversed wherever a query leaves their order open, so the people
-        # of an event cannot follow the database's row order by luck (Rei r2 on #79).
-        @sa_event.listens_for(api_database.engine.sync_engine, "checkout")
-        def reverse(dbapi_connection, _record, _proxy):
+        # SQLite hands back an open row order reversed, so an unordered read cannot match
+        # the recorded order by luck (with the two opposite events below).
+        @sa_event.listens_for(api_database.engine.sync_engine, "connect")
+        def reverse(dbapi_connection, _record):
             cursor = dbapi_connection.cursor()
             cursor.execute("PRAGMA reverse_unordered_selects = ON")
             cursor.close()
+
+        await api_database.engine.dispose()
 
     alice = await member(api_database, "alice")
     village = await place(alice, "Зелена Долина")
@@ -58,32 +60,41 @@ async def test_events_here_by_date_list_a_marriage_once_with_both_partners(api_d
     undated = await event("baptism", None, person_id=hanna["id"])
     marriage = await event("marriage", "14 OCT 1955", family_id=family["id"])
     baptism = await event("baptism", "20 JUN 1960", person_id=petro["id"])
-    # One event with two principals of its own (a shared residence), not a family's.
-    shared = (
-        await alice.ok(
-            "POST",
-            "/api/events",
-            {
-                "type": "residence",
-                "date": {"text": "FROM 1956"},
-                "place_id": village["id"],
-                "participants": [{"person_id": hanna["id"]}, {"person_id": mykola["id"]}],
-            },
-        )
-    )["id"]
+
+    # Events with two principals of their own (shared residences), not a family's: one
+    # recorded Hanna first, one Mykola first, so no row order the database picks can pass
+    # for the recorded one (Rei r2, r3 on #79).
+    async def shared(date, first, second):
+        return (
+            await alice.ok(
+                "POST",
+                "/api/events",
+                {
+                    "type": "residence",
+                    "date": {"text": date},
+                    "place_id": village["id"],
+                    "participants": [{"person_id": first["id"]}, {"person_id": second["id"]}],
+                },
+            )
+        )["id"]
+
+    lived = await shared("FROM 1956", hanna, mykola)
+    moved = await shared("FROM 1975", mykola, hanna)
 
     page = await alice.ok("GET", f"/api/places/{village['id']}")
     births = [e["id"] for e in page["events_here"] if e["type"] == "birth"]
     assert [e["id"] for e in page["events_here"]] == [
         *births,
         marriage,
-        shared,
+        lived,
         baptism,
+        moved,
         burial,
         undated,
     ]
-    lived = next(e for e in page["events_here"] if e["id"] == shared)
-    assert [p["id"] for p in lived["people"]] == [hanna["id"], mykola["id"]]
+    people = {e["id"]: [p["id"] for p in e["people"]] for e in page["events_here"]}
+    assert people[lived] == [hanna["id"], mykola["id"]]
+    assert people[moved] == [mykola["id"], hanna["id"]]
     married = next(e for e in page["events_here"] if e["id"] == marriage)
     assert [p["display_name"] for p in married["people"]] == ["Микола Коваль", "Ганна Коваль"]
     assert [
