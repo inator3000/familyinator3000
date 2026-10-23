@@ -406,7 +406,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             </PageCard>
             <PageCard v-else-if="section === 'events'" :style="sectionStyle(section)">
               <SectionHeader class="fam-head-inline" title="Events here" :hint="summary" size="sm">
-                <template v-if="p.events_here.length" #actions>
+                <template v-if="p.events_here.length && !isMobile" #actions>
                   <SegmentedPicker
                     v-model="eventsBy"
                     :options="EVENTS_BY"
@@ -416,6 +416,16 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   />
                 </template>
               </SectionHeader>
+              <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
+              <SegmentedPicker
+                v-if="p.events_here.length && isMobile"
+                v-model="eventsBy"
+                class="place-events-by"
+                :options="EVENTS_BY"
+                aria-label="Show the events here"
+                size="small"
+                fit="content"
+              />
               <p v-if="!p.people_here.length" class="place-muted">
                 No events here yet. Pick this place on an event or a source.
               </p>
@@ -839,6 +849,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 }
 .place-events--dated {
   margin-top: 12px;
+}
+.place-events-by {
+  margin-top: 10px;
 }
 .place-event__head {
   overflow-wrap: anywhere;
