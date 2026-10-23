@@ -20,6 +20,7 @@ import {
   firstQueryValue,
   formatCount,
   InlineNotice,
+  LoadFailure,
   InteractiveRow,
   LoadingState,
   ModalFooter,
@@ -1003,7 +1004,13 @@ const focusLabel = computed(() =>
           <ProofLegend v-else compact lines :sides="sideEntries" />
         </div>
       </div>
-      <InlineNotice v-if="failure" class="tree-notice" tone="error">{{ failure }}</InlineNotice>
+      <LoadFailure
+        v-if="failure"
+        class="tree-notice"
+        :message="failure"
+        :retrying="loading"
+        @retry="load"
+      />
     </template>
 
     <div v-else class="tree-page__state">
@@ -1012,7 +1019,7 @@ const focusLabel = computed(() =>
           v-if="loading && !tree && !missingFocus && !failure"
           label="Loading the tree…"
         />
-        <InlineNotice v-else-if="failure" tone="error">{{ failure }}</InlineNotice>
+        <LoadFailure v-else-if="failure" :message="failure" :retrying="loading" @retry="load" />
         <EmptyState
           v-else-if="missingFocus"
           class="tree-page__state-bare"

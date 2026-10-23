@@ -24,6 +24,7 @@ import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
 import UploadDrawer from '../../src/components/UploadDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
+import { failOnce, tryAgain } from '../support/loadRetry'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
 import {
   dateOf,
@@ -188,6 +189,15 @@ afterEach(() => {
 })
 
 describe('the person page’s actions', () => {
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the person could not be loaded, and shows them after', async () => {
+    failOnce(mocks.fetcher, `/people/${mykola().id}`)
+    await open()
+    expect(document.body.querySelector('h1')).toBeNull()
+    await tryAgain()
+    expect(document.body.querySelector('h1')?.textContent).toContain(mykola().display_name)
+  })
+
   it('lists a step-parent under the parents and stepchildren in the family, each a link', async () => {
     const oksana = summary({ id: 'oksana', display_name: 'Oksana Hnatiuk', given: 'Oksana' })
     const stepson = summary({ id: 'lev', display_name: 'Lev Bondar', given: 'Lev', sex: 'male' })

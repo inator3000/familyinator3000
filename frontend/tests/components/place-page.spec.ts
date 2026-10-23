@@ -25,6 +25,7 @@ import {
   SOROCHYNTSI,
   sorochyntsi,
 } from '../support/placesUi'
+import { failOnce, tryAgain } from '../support/loadRetry'
 import { path, requests } from '../support/sources'
 
 let record: PlaceRecord
@@ -164,6 +165,15 @@ describe('Place page', () => {
     expect(text).toContain('from 1919')
     const uyezd = document.body.querySelector(`a[href="/places/${MYRHOROD_UYEZD}"]`)
     expect(uyezd?.textContent).toBe('Myrhorod uyezd, Poltava gubernia')
+  })
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the place could not be loaded, and shows it after', async () => {
+    failOnce(mocks.fetcher, `/places/${SOROCHYNTSI}`)
+    await visit()
+    expect(document.body.textContent).not.toContain('Myrhorod raion, Poltava oblast')
+    await tryAgain()
+    expect(document.body.textContent).toContain('Myrhorod raion, Poltava oblast')
   })
 
   // A card by the title of its header.

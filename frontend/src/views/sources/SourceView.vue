@@ -10,6 +10,7 @@ import {
   EmptyState,
   Eyebrow,
   InlineNotice,
+  LoadFailure,
   LoadingState,
   ModalCard,
   ModalFooter,
@@ -148,7 +149,7 @@ function saved(record: SourceRecord) {
         <template #actions><ActionButton to="/sources">All sources</ActionButton></template>
       </EmptyState>
     </PageCard>
-    <InlineNotice v-else-if="failure && !s" tone="error">{{ failure }}</InlineNotice>
+    <LoadFailure v-else-if="failure && !s" :message="failure" :retrying="loading" @retry="load" />
 
     <div v-else-if="s" class="fam-stack">
       <PageCard>

@@ -11,6 +11,7 @@ import {
   Eyebrow,
   FormField,
   InlineNotice,
+  LoadFailure,
   LoadingState,
   ModalCard,
   ModalFooter,
@@ -327,7 +328,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         <template #actions><ActionButton to="/places">All places</ActionButton></template>
       </EmptyState>
     </PageCard>
-    <InlineNotice v-else-if="failure && !p" tone="error">{{ failure }}</InlineNotice>
+    <LoadFailure v-else-if="failure && !p" :message="failure" :retrying="loading" @retry="load" />
 
     <div v-else-if="p" class="fam-stack">
       <PageCard>

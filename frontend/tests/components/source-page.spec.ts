@@ -14,6 +14,7 @@ import { ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { SourceRecord } from '../../src/api/contracts'
 import SourceView from '../../src/views/sources/SourceView.vue'
+import { failOnce, tryAgain } from '../support/loadRetry'
 import { MYKOLA, path, requests, S1, sourceS1 } from '../support/sources'
 
 let record: SourceRecord
@@ -69,6 +70,15 @@ describe('Source page', () => {
     )
     await flushPromises()
   }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the source could not be loaded, and shows it after', async () => {
+    failOnce(mocks.fetcher, `/sources/${S1}`)
+    await visit()
+    expect(document.body.textContent).not.toContain('Mykola Kovalenko')
+    await tryAgain()
+    expect(document.body.textContent).toContain('Mykola Kovalenko')
+  })
 
   // The delete confirmation (the page's scans viewer is a ModalCard too).
   const confirmOpen = () =>

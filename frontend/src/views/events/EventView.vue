@@ -9,6 +9,7 @@ import {
   EmptyState,
   Eyebrow,
   InlineNotice,
+  LoadFailure,
   LoadingState,
   PageCard,
   PageShell,
@@ -203,7 +204,7 @@ function deleted() {
         <template #actions><ActionButton to="/timeline">Timeline</ActionButton></template>
       </EmptyState>
     </PageCard>
-    <InlineNotice v-else-if="failure && !e" tone="error">{{ failure }}</InlineNotice>
+    <LoadFailure v-else-if="failure && !e" :message="failure" :retrying="loading" @retry="load" />
 
     <div v-else-if="e" class="fam-stack">
       <PageCard>

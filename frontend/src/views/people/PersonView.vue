@@ -19,6 +19,7 @@ import {
   Eyebrow,
   firstQueryValue,
   InlineNotice,
+  LoadFailure,
   InteractiveRow,
   LoadingState,
   ModalCard,
@@ -330,7 +331,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <template #actions><ActionButton to="/people">All people</ActionButton></template>
       </EmptyState>
     </PageCard>
-    <InlineNotice v-else-if="failure && !p" tone="error">{{ failure }}</InlineNotice>
+    <LoadFailure v-else-if="failure && !p" :message="failure" :retrying="loading" @retry="load" />
 
     <template v-else-if="p">
       <PageCard class="person-head">

@@ -3,9 +3,8 @@ import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import { DocumentTextOutline } from '@vicons/ionicons5'
-import { useAuthedImage } from '@inator/ui-kit'
+import { PhotoBackdrop, useAuthedImage } from '@inator/ui-kit'
 import { images } from '../lib/media'
-import PhotoBackdrop from './PhotoBackdrop.vue'
 
 // One media item as a picture: the whole image over a blurred copy of itself
 // (never cropped, so a scan's edges and a group photo's people stay in), or a

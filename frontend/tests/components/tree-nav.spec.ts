@@ -23,6 +23,7 @@ import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
+import { failOnce, tryAgain } from '../support/loadRetry'
 
 // Misaka 18973 → 18982, on the tree page:
 // - the search (top left) finds a drawn person where they are: selected, the card pulses, a pan
@@ -255,6 +256,18 @@ describe('the tree page’s search, camera and new tabs', () => {
     const headings = [...document.body.querySelectorAll('h1')]
     expect(headings).toHaveLength(1)
     expect(headings[0]!.textContent).toMatch(/^Tree of Mykola /)
+  })
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  describe('a failed load', () => {
+    it('offers «Try again», which draws the tree', async () => {
+      failOnce(mocks.fetcher, '/tree')
+      await open()
+      expect(document.body.querySelector('button.fam-picker')).toBeNull()
+      await tryAgain()
+      const trigger = document.body.querySelector<HTMLElement>('button.fam-picker')
+      expect(trigger?.getAttribute('aria-label')).toMatch(/^Focus: Mykola /)
+    })
   })
 
   describe('the search', () => {

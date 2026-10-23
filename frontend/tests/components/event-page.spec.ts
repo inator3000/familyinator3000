@@ -25,6 +25,7 @@ import {
   sourceRef,
   summary,
 } from '../support/proofFixtures'
+import { failOnce, tryAgain } from '../support/loadRetry'
 import { path } from '../support/sources'
 
 const STAMP = '2026-10-19T00:00:00Z'
@@ -229,6 +230,15 @@ describe('Event page', () => {
     )
     await flushPromises()
   }
+
+  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('offers «Try again» when the event could not be loaded, and shows it after', async () => {
+    failOnce(mocks.fetcher, `/events/${MARRIAGE}`)
+    await visit()
+    expect(document.body.querySelector('h1')).toBeNull()
+    await tryAgain()
+    expect(document.body.querySelector('h1')?.textContent?.trim()).toBe('Marriage')
+  })
 
   it('shows the date, the place then and now, and who it is about', async () => {
     await visit()
