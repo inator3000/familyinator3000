@@ -464,6 +464,44 @@ describe('research mode on the tree page', () => {
     expect(document.body.querySelector('.tree-legend')).toBeNull()
   })
 
+  it('shows a closed desktop legend for a mode turned on at phone width', async () => {
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    try {
+      await open()
+      await click(document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!)
+      happy.setViewport({ width: 390, height: 844 })
+      await flushPromises()
+      await click(toggle())
+      happy.setViewport({ width: 1024, height: 768 })
+      await flushPromises()
+      expect(toggle().getAttribute('aria-pressed')).toBe('true')
+      expect(document.body.querySelector('.tree-legend:not(.tree-legend--mobile)')).not.toBeNull()
+      expect(chips().length).toBeGreaterThan(0)
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
+  })
+
+  it('hides a closed desktop legend again for a mode turned off at phone width', async () => {
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    try {
+      await open()
+      await click(document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!)
+      await click(toggle())
+      happy.setViewport({ width: 390, height: 844 })
+      await flushPromises()
+      await click(toggle())
+      happy.setViewport({ width: 1024, height: 768 })
+      await flushPromises()
+      expect(toggle().getAttribute('aria-pressed')).toBe('false')
+      expect(document.body.querySelector('.tree-legend')).toBeNull()
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
+  })
+
   it('restores everything when it is turned off, and is not saved', async () => {
     await open()
     const before = ghostsFor()

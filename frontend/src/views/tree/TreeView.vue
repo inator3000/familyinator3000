@@ -514,9 +514,10 @@ function toggleResearch() {
   gapFilter.value = null
   // Phones keep the legend behind a button: the counts are what the mode is for. A closed
   // desktop legend shows for the mode too, and closes again after it.
-  // The override is set on both widths, so a mode that ends on a phone ends it too.
+  // The override is set on both widths (the desktop legend's own v-if leaves phones out), so a
+  // mode that starts or ends on a phone and goes on at desktop width keeps it right.
   if (isMobile.value) legendOpen.value = research.value
-  researchLegend.value = research.value && !isMobile.value && desktopLegend.value === 'closed'
+  researchLegend.value = research.value && desktopLegend.value === 'closed'
 }
 const gaps = computed(() => (research.value && tree.value ? treeGaps(tree.value) : null))
 const counts = computed(() => (gaps.value ? gapCounts(gaps.value) : null))
