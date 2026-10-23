@@ -50,7 +50,13 @@ describe('non-blood lines', () => {
         .find('[aria-label="Lines"]')
         .findAll('li')
         .map((li) => li.text()),
-    ).toEqual(['Marriage', '÷ Divorced / ended', 'Birth child', 'Adopted / foster', 'Non-blood'])
+    ).toEqual([
+      'Marriage',
+      '÷ Couple divorced / ended',
+      'Birth child',
+      'Adopted / foster',
+      'Non-blood',
+    ])
     // Two strands for a marriage and an adoption, one for a divorce and a birth child.
     const strokes = wrapper
       .find('[aria-label="Lines"]')

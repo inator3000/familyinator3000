@@ -104,8 +104,6 @@ const emit = defineEmits<{
   pathTo: [personId: string]
   /** A click on the empty canvas, not after a drag. */
   blank: []
-  /** Cmd+click (Mac) / Ctrl+click or a middle click on a card: their profile in a new tab. */
-  openTab: [personId: string]
 }>()
 
 const look = computed(() => (props.mode === 'canvas' ? props.cards : null))
@@ -489,7 +487,7 @@ function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
   const newTab = /Mac|iPhone|iPad|iPod/.test(navigator.platform) ? event.metaKey : event.ctrlKey
   if (event instanceof MouseEvent && newTab) {
     event.preventDefault()
-    emit('openTab', personId)
+    openTab(personId)
     return
   }
   if (props.mode === 'canvas' && event.shiftKey && props.selected !== personId) {
@@ -503,7 +501,12 @@ function onCard(event: MouseEvent | KeyboardEvent, personId: string) {
 function onCardAux(event: MouseEvent, personId: string) {
   if (event.button !== 1) return
   event.preventDefault()
-  emit('openTab', personId)
+  openTab(personId)
+}
+/** Cmd+click (Mac) / Ctrl+click or a middle click on a card, on the tree, the Dashboard and the
+ * person page alike: their profile in a new tab. */
+function openTab(personId: string) {
+  window.open(`/person/${personId}`, '_blank', 'noopener')
 }
 /** A click that lands on the canvas itself, not on a card or a control. */
 function onBlank(event: MouseEvent) {

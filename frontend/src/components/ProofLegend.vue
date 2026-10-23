@@ -55,12 +55,13 @@ withDefaults(
         </svg>
         Marriage
       </li>
-      <!-- A divorce, annulment or separation: the couple's line dashed, "÷" before its year. -->
+      <!-- A divorce, annulment or separation: the couple's own line dashed, "÷" before its year
+           (a dashed line down to a child is that child drawn under another family). -->
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="20" height="8" viewBox="0 0 20 8" aria-hidden="true">
           <path d="M2 4H18" stroke-dasharray="4 3" />
         </svg>
-        ÷ Divorced / ended
+        ÷ Couple divorced / ended
       </li>
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">

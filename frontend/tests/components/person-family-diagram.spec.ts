@@ -97,6 +97,26 @@ describe('the family diagram on a person’s page', () => {
     })
   })
 
+  it('opens a relative in a new tab on Cmd/Ctrl+click or a middle click, as a link would', async () => {
+    newerOnTop = true
+    const open_ = vi.spyOn(window, 'open').mockReturnValue(null)
+    await open()
+    const id = mykolaTree.people.find((person) => person.given === 'Kateryna')!.id
+    const card = miniNode('Kateryna')
+    card.dispatchEvent(
+      new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true, metaKey: true }),
+    )
+    card.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
+    await flushPromises()
+    expect(open_.mock.calls).toEqual([
+      [`/person/${id}`, '_blank', 'noopener'],
+      [`/person/${id}`, '_blank', 'noopener'],
+    ])
+    // The page stays on its person.
+    expect(document.body.querySelector('.person-mini')).not.toBeNull()
+    open_.mockRestore()
+  })
+
   it('is drawn the way up the member’s tree is', async () => {
     newerOnTop = true
     await open()

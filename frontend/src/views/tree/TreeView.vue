@@ -246,11 +246,6 @@ async function find(id: string) {
   canvas.value?.pulse(id)
 }
 
-/** Cmd/Ctrl+click or a middle click on a card: the profile in a new tab. */
-function openTab(id: string) {
-  window.open(router.resolve(`/person/${id}`).href, '_blank', 'noopener')
-}
-
 /** "+N" at the edge of a limited window raises that limit by one generation and saves it;
  * anywhere else (and past the most generations, or where the window was cut to fit) it
  * refocuses on that person. */
@@ -780,7 +775,6 @@ const focusLabel = computed(() =>
         @expand="onExpand"
         @path-to="pathTo"
         @blank="path && clearPath()"
-        @open-tab="openTab"
       />
 
       <div ref="toolbar" class="tree-toolbar" role="toolbar" aria-label="Tree view">
