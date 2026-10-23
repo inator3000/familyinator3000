@@ -277,6 +277,8 @@ def test_every_iso_place_goes_or_the_file_is_named():
     in_ilst = _box(b"meta", b"\x00" * 4 + _box(b"hdlr", b"\x00" * 24) + _box(b"ilst", xyz))
     exif_in_free = _box(b"free", _exif().tobytes())
     jpeg = located("JPEG", xmp=False)
+    bare_tiff = _exif().tobytes()[6:]
+    padded_tiff = bare_tiff + b"\x00" * (-len(bare_tiff) % 4)  # Rei r10: brands by length
     # Rei r9: an ASCII packet passes as brands.
     printable_xmp = b'<x:xmpmeta><rdf:Description exif:GPSLatitude="50,27.0N"/></x:xmpmeta>'
     printable_xmp = printable_xmp.ljust(len(printable_xmp) + (-len(printable_xmp)) % 4, b" ")
@@ -297,6 +299,12 @@ def test_every_iso_place_goes_or_the_file_is_named():
         ),
         (_box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom" + xyz) + _mp4()[24:], False),
         (_box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom" + printable_xmp) + _mp4()[24:], False),
+        (
+            _box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom" + b"loci+50.4500+030.5200/  ")
+            + _mp4()[24:],
+            False,
+        ),
+        (_box(b"ftyp", b"mp42\x00\x00\x00\x00mp42isom" + padded_tiff) + _mp4()[24:], False),
     ):
         out = locations.strip(jpeg + tail, "image/jpeg")
         assert (out is not None) is stripped, tail
