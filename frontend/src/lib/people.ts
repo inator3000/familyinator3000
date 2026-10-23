@@ -211,6 +211,14 @@ export function parentLabel(sex: Sex, relation: ChildRelation): string {
   return mark ? `${labelCase(mark)} ${base.toLowerCase()}` : base
 }
 
+/** A parents' family's heading on the person page: "Adoptive parents" when every parent in it
+ *  is one, else "Parents". */
+export function parentsHeading(parents: readonly { relation: ChildRelation }[]): string {
+  const marks = new Set(parents.map((parent) => KIND_MARK[parent.relation] ?? ''))
+  const [mark] = marks
+  return marks.size === 1 && mark ? `${labelCase(mark)} parents` : 'Parents'
+}
+
 export function childLabel(sex: Sex, relation: ChildRelation): string {
   const base = sex === 'male' ? 'Son' : sex === 'female' ? 'Daughter' : 'Child'
   const mark = relation === 'adopted' ? 'adopted' : KIND_MARK[relation]

@@ -1,20 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import { NIcon } from 'naive-ui'
-import { AddOutline, CreateOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
+import { AddOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
 import { CardAction } from '@inator/ui-kit'
 import type { PartnerFamily } from '../api/contracts'
+import { eventPath } from '../lib/events'
 import { placeFull } from '../lib/places'
+import { useAuthStore } from '../stores/auth'
 import DateText from './DateText.vue'
 import type { EventRequest } from './EventDrawer.vue'
 
 /**
  * A partner row's marriage and divorce as quiet lines, the way the Events card writes a record
- * (an icon, the date, the place), each with a pencil that opens the family event; a "+" adds
- * the marriage when none is recorded.
+ * (an icon, the date, the place). "Married 1947" is a link to the event's page, where it is
+ * edited; a "+" adds the marriage when none is recorded (Misaka 19357).
  */
 const props = defineProps<{ family: PartnerFamily }>()
 const emit = defineEmits<{ open: [request: EventRequest] }>()
+const auth = useAuthStore()
 
 const lines = computed(() =>
   (
@@ -29,10 +33,6 @@ const lines = computed(() =>
     return [{ type, verb, icon, date, place, eventId: record.event_id }]
   }),
 )
-
-function edit(eventId: string) {
-  emit('open', { familyId: props.family.family_id, eventId })
-}
 </script>
 
 <template>
@@ -40,17 +40,14 @@ function edit(eventId: string) {
     <div v-for="line in lines" :key="line.type" class="fam-family-events__line">
       <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
       <span class="fam-family-events__text" :title="line.place || undefined">
-        <span class="fam-family-events__when">{{ line.verb }} <DateText :text="line.date" /></span>
+        <RouterLink class="fam-quiet-link fam-family-events__when" :to="eventPath(line.eventId)"
+          >{{ line.verb }} <DateText :text="line.date"
+        /></RouterLink>
         <!-- The leading space keeps the DOM text "1947 · Velyki"; a copy gives two lines (flex items). -->
         <span v-if="line.place" class="fam-family-events__place fam-ellipsis"
           >&#32;· {{ line.place }}</span
         >
       </span>
-      <CardAction
-        :label="`Edit the ${line.type}, ${line.date}`"
-        :icon="CreateOutline"
-        @click="edit(line.eventId)"
-      />
     </div>
     <div v-if="!family.marriage" class="fam-family-events__line">
       <n-icon class="fam-family-events__icon" :component="HeartOutline" size="13" />
@@ -58,6 +55,8 @@ function edit(eventId: string) {
         >No marriage recorded</span
       >
       <CardAction
+        v-if="auth.canWrite"
+        class="fam-family-events__add"
         label="Add marriage"
         :icon="AddOutline"
         @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
@@ -74,8 +73,8 @@ function edit(eventId: string) {
   flex-direction: column;
   margin: -1px 6px -1px calc(6px + 32px + 12px);
 }
-/* Top-aligned, so a line that wraps keeps its icon and pencil by its first line: the text and
-   the icon sit where centring on the 29 px pencil puts them on one line. */
+/* Top-aligned, so a line that wraps keeps its icon and "+" by its first line: the text and the
+   icon sit where centring on the 29 px "+" puts them on one line. */
 .fam-family-events__line {
   display: flex;
   align-items: flex-start;
@@ -105,8 +104,8 @@ function edit(eventId: string) {
 .fam-family-events__place {
   flex: 1 1 8em;
 }
-/* The pencil and the "+" line up at the row's end, as the Events card's pencils do. */
-.fam-family-events__line > :last-child {
+/* The "+" lines up at the row's end, in the column of the card's pencils. */
+.fam-family-events__add {
   margin-left: auto;
 }
 .fam-family-events__text--none {

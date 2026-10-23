@@ -33,7 +33,13 @@ import {
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
+import type {
+  PartnerFamily,
+  Person,
+  PersonSummary,
+  RelativeKind,
+  Sex,
+} from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
@@ -56,6 +62,7 @@ import {
   givenName,
   otherNameLabel,
   parentLabel,
+  parentsHeading,
   partnerLabel,
   shortName,
   siblingLabel,
@@ -68,6 +75,7 @@ import { citedSources, proofCounts } from '../../lib/proof'
 import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import { useFamilyDiagram } from '../../lib/familyDiagram'
+import { useAuthStore } from '../../stores/auth'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
 
@@ -75,6 +83,8 @@ const route = useRoute()
 const router = useRouter()
 // The family diagram is drawn the way up the member's tree is.
 const treeSettings = useTreeSettingsStore()
+// A viewer reads: the Relatives card offers no "+", pencils or "Add father".
+const auth = useAuthStore()
 const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
@@ -179,6 +189,18 @@ const familySummary = computed(() => {
   if (halves) parts.push(count(halves, 'half-sibling', 'half-siblings'))
   return parts.join(' · ')
 })
+/** The Relatives card's Parents section: the parents, the missing ones to add, step-parents. */
+const parentsShown = computed(() => {
+  const r = p.value?.relatives
+  if (!r) return false
+  const ghosts = auth.canWrite && (missingParents.value.father || missingParents.value.mother)
+  return Boolean(r.parents.length || r.step_parents.length || ghosts)
+})
+/** A family's section on the Relatives card is headed by the partner. */
+function familyHeading(family: PartnerFamily): string {
+  if (family.partner) return `Family with ${shortName(family.partner)}`
+  return family.children.length ? 'Children' : 'Family'
+}
 
 // -- actions ------------------------------------------------------------------
 
@@ -515,139 +537,143 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <div class="fam-stack">
           <PageCard>
             <SectionHeader class="fam-head-inline" title="Relatives" size="sm">
-              <template #actions>
+              <template v-if="auth.canWrite" #actions>
                 <CardAction label="Add relative" :icon="AddOutline" @click="addRelative" />
               </template>
             </SectionHeader>
+            <!-- Sections: the parents, one per family of this person (its partner, marriage and
+                 children), then the brothers and sisters. A section's editor is the pencil at the
+                 end of its header row, one column for all; person rows carry none. -->
             <div class="fam-rows person-rel">
-              <template v-for="family in p.relatives.parents" :key="family.family_id">
+              <section v-if="parentsShown" class="person-rel__section">
+                <div v-if="!p.relatives.parents.length" class="person-rel__head">
+                  <Eyebrow>Parents</Eyebrow>
+                </div>
+                <template v-for="family in p.relatives.parents" :key="family.family_id">
+                  <div class="person-rel__head">
+                    <Eyebrow>{{ parentsHeading(family.parents) }}</Eyebrow>
+                    <span v-if="family.citations.length" class="person-rel__evidence">
+                      Evidence
+                      <SourceBadge
+                        v-for="source in citedSources(family.citations)"
+                        :key="source.id"
+                        :source="source"
+                      />
+                    </span>
+                    <CardAction
+                      v-if="auth.canWrite"
+                      label="Edit parents' family"
+                      :icon="CreateOutline"
+                      @click="editFamily(family.family_id)"
+                    />
+                  </div>
+                  <InteractiveRow
+                    v-for="parent in family.parents"
+                    :key="`${family.family_id}-${parent.person.id}`"
+                    :to="`/person/${parent.person.id}`"
+                  >
+                    <template #leading
+                      ><Portrait
+                        :id="parent.person.id"
+                        :url="parent.person.portrait_url"
+                        :size="32"
+                    /></template>
+                    <span class="fam-row-title person-rel__name">{{
+                      shortName(parent.person)
+                    }}</span>
+                    <span class="fam-row-sub fam-ellipsis">
+                      {{ parentLabel(parent.person.sex, parent.relation) }}
+                      ·
+                      <span class="fam-years">{{ parent.person.lifespan }}</span>
+                    </span>
+                    <template v-if="parent.person.living" #trailing
+                      ><span class="fam-living-dot" role="img" aria-label="Living"
+                    /></template>
+                  </InteractiveRow>
+                </template>
+                <div
+                  v-if="auth.canWrite && (missingParents.father || missingParents.mother)"
+                  class="person-ghosts"
+                >
+                  <button
+                    v-if="missingParents.father"
+                    type="button"
+                    class="person-ghost"
+                    @click="openAdd('parent', 'male')"
+                  >
+                    <n-icon :component="AddOutline" size="14" />Add father
+                  </button>
+                  <button
+                    v-if="missingParents.mother"
+                    type="button"
+                    class="person-ghost"
+                    @click="openAdd('parent', 'female')"
+                  >
+                    <n-icon :component="AddOutline" size="14" />Add mother
+                  </button>
+                </div>
                 <InteractiveRow
-                  v-for="parent in family.parents"
-                  :key="`${family.family_id}-${parent.person.id}`"
-                  :to="`/person/${parent.person.id}`"
+                  v-for="step in p.relatives.step_parents"
+                  :key="`step-${step.family_id}-${step.person.id}`"
+                  :to="`/person/${step.person.id}`"
                 >
                   <template #leading
-                    ><Portrait
-                      :id="parent.person.id"
-                      :url="parent.person.portrait_url"
-                      :size="32"
-                    /></template
-                  >
-                  <span class="fam-row-title fam-ellipsis">{{ shortName(parent.person) }}</span>
+                    ><Portrait :id="step.person.id" :url="step.person.portrait_url" :size="32"
+                  /></template>
+                  <span class="fam-row-title person-rel__name">{{ shortName(step.person) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
-                    {{ parentLabel(parent.person.sex, parent.relation) }}
-                    ·
-                    <span class="fam-years">{{ parent.person.lifespan }}</span>
+                    {{ stepParentLabel(step) }}
+                    · <span class="fam-years">{{ step.person.lifespan }}</span>
                   </span>
-                  <template v-if="parent.person.living" #trailing
-                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                  >
+                  <template v-if="step.person.living" #trailing
+                    ><span class="fam-living-dot" role="img" aria-label="Living"
+                  /></template>
                 </InteractiveRow>
-                <div class="person-rel__edit">
-                  <span v-if="family.citations.length" class="person-rel__evidence">
-                    Evidence
-                    <SourceBadge
-                      v-for="source in citedSources(family.citations)"
-                      :key="source.id"
-                      :source="source"
-                    />
-                  </span>
+              </section>
+
+              <section
+                v-for="family in p.relatives.families"
+                :key="family.family_id"
+                class="person-rel__section"
+              >
+                <div class="person-rel__head">
+                  <Eyebrow>{{ familyHeading(family) }}</Eyebrow>
                   <CardAction
-                    label="Edit parents' family"
+                    v-if="auth.canWrite"
+                    :label="
+                      family.partner
+                        ? `Edit family with ${shortName(family.partner)}`
+                        : 'Edit family'
+                    "
                     :icon="CreateOutline"
                     @click="editFamily(family.family_id)"
                   />
                 </div>
-              </template>
-              <div v-if="missingParents.father || missingParents.mother" class="person-ghosts">
-                <button
-                  v-if="missingParents.father"
-                  type="button"
-                  class="person-ghost"
-                  @click="openAdd('parent', 'male')"
-                >
-                  <n-icon :component="AddOutline" size="14" />Add father
-                </button>
-                <button
-                  v-if="missingParents.mother"
-                  type="button"
-                  class="person-ghost"
-                  @click="openAdd('parent', 'female')"
-                >
-                  <n-icon :component="AddOutline" size="14" />Add mother
-                </button>
-              </div>
-              <InteractiveRow
-                v-for="step in p.relatives.step_parents"
-                :key="`step-${step.family_id}-${step.person.id}`"
-                :to="`/person/${step.person.id}`"
-              >
-                <template #leading
-                  ><Portrait
-                    :id="step.person.id"
-                    :url="step.person.portrait_url"
-                    :size="32"
-                  /></template
-                >
-                <span class="fam-row-title fam-ellipsis">{{ shortName(step.person) }}</span>
-                <span class="fam-row-sub fam-ellipsis">
-                  {{ stepParentLabel(step) }}
-                  · <span class="fam-years">{{ step.person.lifespan }}</span>
-                </span>
-                <template v-if="step.person.living" #trailing
-                  ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                >
-              </InteractiveRow>
-
-              <template v-for="family in p.relatives.families" :key="family.family_id">
-                <!-- The family's pencil sits on the partner's line, beside the row and always in
-                     view. The kit's #actions slot shows a row's actions on a desktop only on hover,
-                     which a tablet never has. The line draws the row's divider across both. -->
-                <div v-if="family.partner" class="person-rel__line">
+                <template v-if="family.partner">
                   <InteractiveRow last :to="`/person/${family.partner.id}`">
                     <template #leading
                       ><Portrait
                         :id="family.partner.id"
                         :url="family.partner.portrait_url"
                         :size="32"
-                      /></template
-                    >
-                    <span class="fam-row-title fam-ellipsis">{{ shortName(family.partner) }}</span>
+                    /></template>
+                    <span class="fam-row-title person-rel__name">{{
+                      shortName(family.partner)
+                    }}</span>
                     <span class="fam-row-sub fam-ellipsis">
                       {{ partnerLabel(family.partner.sex, family.kind) }}
                       ·
                       <span class="fam-years">{{ family.partner.lifespan }}</span>
                     </span>
                     <template v-if="family.partner.living" #trailing
-                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                    >
+                      ><span class="fam-living-dot" role="img" aria-label="Living"
+                    /></template>
                   </InteractiveRow>
-                  <CardAction
-                    label="Edit family"
-                    :icon="CreateOutline"
-                    @click="editFamily(family.family_id)"
+                  <FamilyEventLinks
+                    :family="family"
+                    @open="(request) => events?.openEvent(request)"
                   />
-                </div>
-                <FamilyEventLinks
-                  v-if="family.partner"
-                  :family="family"
-                  @open="(request) => events?.openEvent(request)"
-                />
-                <div v-else-if="family.children.length" class="person-rel__group">
-                  <Eyebrow>Children</Eyebrow>
-                  <CardAction
-                    label="Edit family"
-                    :icon="CreateOutline"
-                    @click="editFamily(family.family_id)"
-                  />
-                </div>
-                <div v-else class="person-rel__edit">
-                  <CardAction
-                    label="Edit family"
-                    :icon="CreateOutline"
-                    @click="editFamily(family.family_id)"
-                  />
-                </div>
+                </template>
                 <InteractiveRow
                   v-for="child in family.children"
                   :key="`${family.family_id}-${child.person.id}`"
@@ -655,21 +681,17 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   :to="`/person/${child.person.id}`"
                 >
                   <template #leading
-                    ><Portrait
-                      :id="child.person.id"
-                      :url="child.person.portrait_url"
-                      :size="28"
-                    /></template
-                  >
-                  <span class="fam-row-title fam-ellipsis">{{ shortName(child.person) }}</span>
+                    ><Portrait :id="child.person.id" :url="child.person.portrait_url" :size="28"
+                  /></template>
+                  <span class="fam-row-title person-rel__name">{{ shortName(child.person) }}</span>
                   <span class="fam-row-sub fam-ellipsis">
                     {{ childLabel(child.person.sex, child.relation) }}
                     ·
                     <span class="fam-years">{{ child.person.lifespan }}</span>
                   </span>
                   <template v-if="child.person.living" #trailing
-                    ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                  >
+                    ><span class="fam-living-dot" role="img" aria-label="Living"
+                  /></template>
                 </InteractiveRow>
                 <template v-if="family.partner">
                   <InteractiveRow
@@ -683,46 +705,60 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                         :id="child.person.id"
                         :url="child.person.portrait_url"
                         :size="28"
-                      /></template
-                    >
-                    <span class="fam-row-title fam-ellipsis">{{ shortName(child.person) }}</span>
+                    /></template>
+                    <span class="fam-row-title person-rel__name">{{
+                      shortName(child.person)
+                    }}</span>
                     <span class="fam-row-sub fam-ellipsis">
                       {{ stepchildLabel(child, family.partner) }}
                       · <span class="fam-years">{{ child.person.lifespan }}</span>
                     </span>
                     <template v-if="child.person.living" #trailing
-                      ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                    >
+                      ><span class="fam-living-dot" role="img" aria-label="Living"
+                    /></template>
                   </InteractiveRow>
                 </template>
-              </template>
+              </section>
 
-              <InteractiveRow
-                v-for="sibling in p.relatives.siblings"
-                :key="`s-${sibling.family_id}-${sibling.person.id}`"
-                :to="`/person/${sibling.person.id}`"
-              >
-                <template #leading
-                  ><Portrait
-                    :id="sibling.person.id"
-                    :url="sibling.person.portrait_url"
-                    :size="32"
-                  /></template
+              <section v-if="p.relatives.siblings.length" class="person-rel__section">
+                <div class="person-rel__head">
+                  <Eyebrow>Brothers and sisters</Eyebrow>
+                </div>
+                <InteractiveRow
+                  v-for="sibling in p.relatives.siblings"
+                  :key="`s-${sibling.family_id}-${sibling.person.id}`"
+                  :to="`/person/${sibling.person.id}`"
                 >
-                <span class="fam-row-title fam-ellipsis">{{ shortName(sibling.person) }}</span>
-                <span class="fam-row-sub fam-ellipsis">
-                  {{ siblingLabel(sibling) }}
-                  · <span class="fam-years">{{ sibling.person.lifespan }}</span>
-                </span>
-                <template v-if="sibling.person.living" #trailing
-                  ><span class="fam-living-dot" role="img" aria-label="Living" /></template
-                >
-              </InteractiveRow>
+                  <template #leading
+                    ><Portrait
+                      :id="sibling.person.id"
+                      :url="sibling.person.portrait_url"
+                      :size="32"
+                  /></template>
+                  <span class="fam-row-title person-rel__name">{{
+                    shortName(sibling.person)
+                  }}</span>
+                  <span class="fam-row-sub fam-ellipsis">
+                    {{ siblingLabel(sibling) }}
+                    · <span class="fam-years">{{ sibling.person.lifespan }}</span>
+                  </span>
+                  <template v-if="sibling.person.living" #trailing
+                    ><span class="fam-living-dot" role="img" aria-label="Living"
+                  /></template>
+                </InteractiveRow>
+              </section>
               <p
-                v-if="!p.relatives.parents.length && !p.relatives.families.length && !p.relatives.siblings.length"
+                v-if="
+                  !p.relatives.parents.length &&
+                  !p.relatives.families.length &&
+                  !p.relatives.siblings.length
+                "
                 class="person-note"
               >
-                No relatives yet: add {{ givenName(p) }}'s parents, partner or children.
+                <template v-if="auth.canWrite"
+                  >No relatives yet: add {{ givenName(p) }}'s parents, partner or children.</template
+                >
+                <template v-else>No relatives recorded yet.</template>
               </p>
             </div>
           </PageCard>
@@ -922,44 +958,37 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   --person-rel-pencil: 28px;
   margin: 6px -6px 0;
 }
-/* A partner-less family's "Children" eyebrow, with the family's pencil at its right end. */
-.person-rel__group {
+.person-rel__section + .person-rel__section {
+  margin-top: 10px;
+}
+/* A section's header: its eyebrow, then (on the parents) the evidence, then its pencil at the
+   row's end, 6 px in as the rows' text is, so every pencil sits in one column under the card's
+   "+". A header with no pencil keeps the pencil's height, so all sections start alike. */
+.person-rel__head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: 6px 6px 0;
-}
-/* A partner's row and the family's pencil, side by side: the pencil in the card's pencil
-   column, 6 px in as on the pencil lines; the divider spans the line. */
-.person-rel__line {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) var(--person-rel-pencil);
-  align-items: center;
-  padding-right: 6px;
-  border-bottom: 1px solid var(--color-divider);
-}
-/* One column of living dots beside the column of pencils: a row with no pencil keeps its dot
-   where a partner's row has it, clear of the pencil column and its 6 px inset. */
-.person-rel .fam-living-dot {
-  margin-right: calc(var(--person-rel-pencil) + 6px);
-}
-.person-rel__line .fam-living-dot {
-  margin-right: 0;
-}
-.person-rel__edit {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
   gap: 4px 8px;
-  margin: 0 6px 4px;
+  min-height: var(--person-rel-pencil);
+  padding: 0 6px;
+}
+.person-rel__head > .inator-eyebrow {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A section's last row draws no divider: the next header's gap separates them. */
+.person-rel__section > :deep(.inator-interactive-row:last-child) {
+  border-bottom-color: transparent;
+}
+/* Long names wrap by words rather than end in "…". */
+.person-rel__name {
+  overflow-wrap: anywhere;
 }
 .person-rel__evidence {
   display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
   gap: 4px;
-  margin-right: auto;
   font-size: 12px;
   color: var(--color-text-muted);
 }

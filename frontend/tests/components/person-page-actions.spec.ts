@@ -158,6 +158,35 @@ async function open(query = '', change: (person: Person) => void = () => {}) {
   await flushPromises()
 }
 
+/** The Relatives card. */
+function relativesCard(): HTMLElement {
+  return [...document.body.querySelectorAll<HTMLElement>('.inator-page-card')].find(
+    (card) => card.querySelector('.inator-section-header__title')?.textContent === 'Relatives',
+  )!
+}
+const relativeRows = () => [
+  ...relativesCard().querySelectorAll<HTMLElement>('.inator-interactive-row'),
+]
+const rowName = (row: HTMLElement) =>
+  row.querySelector('.fam-row-title')?.textContent?.replace(/\s+/g, ' ').trim()
+/** The Relatives card's sections: each one's header line, its title and its person rows. */
+function sections() {
+  return [...relativesCard().querySelectorAll<HTMLElement>('section')].map((element) => {
+    const head = element.firstElementChild as HTMLElement
+    return {
+      element,
+      head,
+      title: head.querySelector('.inator-eyebrow')?.textContent?.trim() ?? '',
+      rows: [...element.querySelectorAll<HTMLElement>('.inator-interactive-row')],
+    }
+  })
+}
+function section(title: string) {
+  const found = sections().find((item) => item.title === title)
+  expect(found, title).toBeDefined()
+  return found!
+}
+
 const named = (name: string) =>
   document.body.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
 /** The open event form's title, or null while none is open. */
@@ -287,7 +316,12 @@ describe('the person page’s actions', () => {
 
   it('edits each event and family with a pencil named after what it edits', async () => {
     await open()
-    for (const name of ['Edit birth', 'Edit marriage', "Edit parents' family", 'Edit family']) {
+    for (const name of [
+      'Edit birth',
+      'Edit marriage',
+      "Edit parents' family",
+      'Edit family with Hanna Kovalenko',
+    ]) {
       const button = named(name)
       expect(button, name).not.toBeNull()
       expect(button!.textContent?.trim(), name).toBe('')
@@ -297,7 +331,9 @@ describe('the person page’s actions', () => {
     expect(eventSheet()).toBe('Edit birth')
   })
 
-  it('edits a family from the pencil in its partner’s row, which opens that family and not the partner', async () => {
+  // Misaka 19357: «edit parent family і edit family, якось в одному місці». Each family's pencil
+  // ends its section's header, never a person's row, and opens that family, not the partner.
+  it('edits each family from the pencil on its section’s header, which opens that family', async () => {
     await open('', (person) => {
       person.relatives.families[1]!.partner!.living = true
       person.relatives.families[1]!.children = [
@@ -312,28 +348,117 @@ describe('the person page’s actions', () => {
       target = to.fullPath
       return false
     })
-    const rows = [
-      ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
-    ]
-    const olha = rows.find((row) => row.textContent?.includes('Olha'))!
-    // The partner's line holds their row (with its living dot) and the family's pencil only.
-    const line = olha.parentElement!
-    const text = (node: HTMLElement) => node.textContent?.replace(/\s+/g, ' ').trim()
-    expect(text(line)).toBe(text(olha))
-    const pencil = line.querySelector<HTMLButtonElement>('button[aria-label="Edit family"]')
-    expect(pencil).not.toBeNull()
-    expect(olha.querySelector('[aria-label="Living"]')).not.toBeNull()
-    // Not inside the row's own link, which opens the partner.
-    expect(olha.querySelector('.inator-interactive-row__main')!.contains(pencil)).toBe(false)
-    pencil!.click()
+    const olha = section('Family with Olha Kovalenko')
+    expect(olha.rows.map(rowName)).toEqual(['Olha Kovalenko', 'Ivan Kovalenko'])
+    const pencil = named('Edit family with Olha Kovalenko')!
+    expect(olha.head.contains(pencil)).toBe(true)
+    // No person row carries a pencil; the partner's row keeps its living dot.
+    for (const row of relativeRows()) expect(row.querySelector('button')).toBeNull()
+    expect(olha.rows[0]!.querySelector('[aria-label="Living"]')).not.toBeNull()
+    pencil.click()
     await flushPromises()
     const editor = wrapper!.findComponent(FamilyEditorDrawer)
     expect(editor.props('show')).toBe(true)
     expect(editor.props('familyId')).toBe(OLHA_FAMILY)
     expect(target).toBe('')
-    // A child's row carries no family pencil.
-    const ivan = rows.find((row) => row.textContent?.includes('Ivan'))!
-    expect(ivan.querySelector('button[aria-label="Edit family"]')).toBeNull()
+    named('Edit family with Hanna Kovalenko')!.click()
+    await flushPromises()
+    expect(editor.props('familyId')).toBe(HANNA_FAMILY)
+    named("Edit parents' family")!.click()
+    await flushPromises()
+    expect(editor.props('familyId')).toBe(PARENTS_FAMILY)
+  })
+
+  it('puts every pencil on a section header, in one column, and none on a line of its own', async () => {
+    await open('', (person) => {
+      person.relatives.families.push({
+        family_id: 'empty',
+        kind: 'unknown',
+        partner: null,
+        marriage: null,
+        divorce: null,
+        ended: false,
+        children: [],
+        stepchildren: [],
+        citations: [],
+      } as never)
+    })
+    const pencils = [...relativesCard().querySelectorAll<HTMLButtonElement>('button')].filter(
+      (button) => button.getAttribute('aria-label')?.startsWith('Edit'),
+    )
+    expect(pencils.map((button) => button.getAttribute('aria-label'))).toEqual([
+      "Edit parents' family",
+      'Edit family with Hanna Kovalenko',
+      'Edit family with Olha Kovalenko',
+      'Edit family',
+    ])
+    // Each shares its line with the section's name: a pencil never stands alone.
+    const headings = pencils.map((button) => button.parentElement!.textContent?.trim())
+    expect(headings).toEqual([
+      'Parents',
+      'Family with Hanna Kovalenko',
+      'Family with Olha Kovalenko',
+      'Family',
+    ])
+  })
+
+  // Misaka 19357: «розділити Children і brothers/sisters».
+  it('lists brothers and sisters in their own last section, never under a family', async () => {
+    const sibling = (id: string, given: string, kind: string, sex = 'male') => ({
+      person: summary({ id, display_name: `${given} Kovalenko`, given, sex: sex as never }),
+      family_id: PARENTS_FAMILY,
+      kind,
+      role_uk: '',
+      through: [],
+    })
+    await open('', (person) => {
+      person.relatives.families = [
+        {
+          family_id: 'single',
+          kind: 'unknown',
+          partner: null,
+          marriage: null,
+          divorce: null,
+          ended: false,
+          children: [
+            {
+              person: summary({ id: 'daryna', display_name: 'Daryna', given: 'Daryna' }),
+              relation: 'birth',
+            },
+          ],
+          stepchildren: [],
+          citations: [],
+        },
+      ] as never
+      person.relatives.siblings = [
+        sibling('stepan', 'Stepan', 'full'),
+        sibling('marta', 'Marta', 'half', 'female'),
+      ] as never
+    })
+    const titles = sections().map((item) => item.title)
+    expect(titles).toEqual(['Parents', 'Children', 'Brothers and sisters'])
+    expect(section('Children').rows.map(rowName)).toEqual(['Daryna Kovalenko'])
+    const siblings = section('Brothers and sisters').rows
+    expect(siblings.map(rowName)).toEqual(['Stepan Kovalenko', 'Marta Kovalenko'])
+    expect(siblings[1]!.textContent).toContain('Half-sister')
+  })
+
+  it('shows a viewer the relatives without a "+", a pencil or "Add mother"', async () => {
+    useAuthStore().applyUser({
+      id: '019f0000-0000-7000-8000-00000000000b',
+      username: 'viewer',
+      email: null,
+      avatar_url: null,
+      locale: 'en',
+      is_admin: false,
+      workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role: 'viewer' }],
+      default_workspace_id: WORKSPACE,
+    } as unknown as User)
+    await open()
+    expect(relativeRows().length).toBeGreaterThan(0)
+    expect(relativesCard().querySelector('button')).toBeNull()
+    expect(relativesCard().textContent).toContain('No marriage recorded')
+    expect(relativesCard().querySelector('a[href^="/events/"]')).not.toBeNull()
   })
 
   it('edits a family with no partner from the pencil on its "Children" line', async () => {
@@ -370,7 +495,8 @@ describe('the person page’s actions', () => {
     expect(editor.props('familyId')).toBe('single')
   })
 
-  it('writes a family’s marriage as a line with its place, whose pencil opens the marriage', async () => {
+  // Misaka 19357: «Edit marriage - давай кнопку приберем, а Married зробимо посиланням».
+  it('writes a family’s marriage as a line with its place, its words a link to the event', async () => {
     await open()
     const lines = [...document.body.querySelectorAll('.fam-family-events__line')].map((line) =>
       line.textContent?.replace(/\s+/g, ' ').trim(),
@@ -379,11 +505,16 @@ describe('the person page’s actions', () => {
       'Married 12 Jun 1947 · Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia',
       'No marriage recorded',
     ])
-    const edit = named('Edit the marriage, 12 Jun 1947')!
-    expect(edit.textContent?.trim()).toBe('')
-    edit.click()
-    await flushPromises()
-    expect(eventSheet()).toBe('Edit marriage')
+    const marriage = record.events.find((event) => event.type === 'marriage')!
+    const link = section('Family with Hanna Kovalenko').element.querySelector<HTMLAnchorElement>(
+      'a[href^="/events/"]',
+    )!
+    expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe('Married 12 Jun 1947')
+    expect(link.getAttribute('href')).toBe(`/events/${marriage.id}`)
+    // No button edits the marriage from here: its page does.
+    expect(section('Family with Hanna Kovalenko').element.querySelector('button')).toBe(
+      section('Family with Hanna Kovalenko').head.querySelector('button'),
+    )
   })
 
   it('adds a missing marriage from the "+" on that family’s line', async () => {
