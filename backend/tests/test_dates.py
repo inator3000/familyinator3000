@@ -327,12 +327,16 @@ def test_gedcom_files_keep_to_the_gedcom_grammar(typed):
         ("FROM 1920 TO 1925", 1920),
         ("TO 1920", 1920),
         ("ABT 1920", 1920),
+        # Old Style: the Gregorian day's year (30 Dec 1900 O.S. is 12 Jan 1901).
+        ("@#DJULIAN@ 30 DEC 1900", 1901),
+        ("@#DJULIAN@ 1900", 1900),
     ],
 )
 def test_bounded_and_ranged_dates_fall_in_a_year_for_lists(text, year):
     # Lists of events go by the year a date falls in (19263).
     place = dates.chronology(dates.parse(text))
     assert place is not None and place[0] == year
-    # Each of them is listed after the exact days, months and years of that year.
-    exact = dates.chronology(dates.parse(f"31 DEC {year}"))
-    assert exact is not None and exact[:2] < place[:2]
+    if dates.parse(text).qualifier != "exact":
+        # Listed after the exact days, months and years of that year.
+        exact = dates.chronology(dates.parse(f"31 DEC {year}"))
+        assert exact is not None and exact[:2] < place[:2]

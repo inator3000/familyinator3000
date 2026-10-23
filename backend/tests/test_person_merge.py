@@ -341,3 +341,26 @@ async def test_another_archives_people_cannot_be_merged(api_database, file_store
     stranger = await member(api_database, "bob")
     status, *_ = await stranger.call("POST", f"/api/people/{two['id']}/merge", {"into": one["id"]})
     assert status == 404  # another archive's people do not exist for bob
+
+
+async def test_a_joined_family_keeps_the_earliest_marriage_as_preferred(
+    api_database, file_store
+) -> None:
+    # Lists show «5 Mar 1990» above «abt. 1990» (19263), but the preferred claim of a
+    # joined family is still the earliest by day: «abt. 1990» starts on 1 Jan 1990.
+    alice = await member(api_database, "alice")
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    petro_twin = await alice.person(name("Petro", "Melnyk"), sex="male")
+    oksana = await alice.person(name("Оксана"), sex="female")
+    ours = await alice.ok(
+        "POST", "/api/families", {"partner1_id": petro["id"], "partner2_id": oksana["id"]}
+    )
+    theirs = await alice.ok(
+        "POST", "/api/families", {"partner1_id": oksana["id"], "partner2_id": petro_twin["id"]}
+    )
+    await _event(alice, "marriage", "5 MAR 1990", "Лубни", family_id=ours["id"])
+    await _event(alice, "marriage", "ABT 1990", "Полтава", family_id=theirs["id"])
+
+    answer = await _merge(alice, petro_twin["id"], petro["id"])
+    (family,) = answer["person"]["relatives"]["families"]
+    assert family["marriage"]["date"]["display"] == "abt. 1990"

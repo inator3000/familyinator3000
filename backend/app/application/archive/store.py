@@ -407,9 +407,9 @@ async def settle_preferred(
         groups[(target, *preference_group(item.event))].append(item)
     for (target, *_), group in groups.items():
         kept = [item for item in group if keep and (target, item.event.id) in keep]
-        # "The earliest" by the stored day, not by the order lists show.
-        earliest = min(group, key=_by_day)
-        chosen = (kept or [item for item in group if item.participant.preferred] or [earliest])[0]
+        # The earliest by the stored day, not by the order lists show.
+        preferred = [item for item in group if item.participant.preferred]
+        chosen = min(kept or preferred or group, key=_by_day)
         for item in group:
             wanted = item is chosen
             if item.participant.preferred != wanted:

@@ -315,18 +315,16 @@ def chronology(value: GenealogicalDate) -> tuple[int, int, int] | None:
     """Where a date stands in a list: ``(year, precision, day)``. Lists go by the
     year the date falls in; within a year an exact day comes first (0), then a
     month alone (1), then a year alone (2), then a date that is only approximate,
-    bounded or ranged (3); then by the day it names. "bef. 1998" falls in 1997,
-    "aft. 1920" in 1920, "bet. 1920 and 1925" and "from 1920 to 1925" in 1920.
+    bounded or ranged (3); then by the day it names. "bef. 1998" falls in 1997
+    (the day before), "aft. 1920" in 1920 (its last day), "bet. 1920 and 1925" and
+    "from 1920 to 1925" in 1920 (the first day).
     Phrase-only dates have none. ``sort_key`` stays the stored day order."""
 
     start, calendar = value.start, value.calendar
     if start is None:
         return None
-    year = start.year
     if value.qualifier == "before":
         day = _low(start, calendar) - timedelta(days=1)
-        if start.month is None or (start.month == 1 and start.day in (None, 1)):
-            year -= 1
     elif value.qualifier == "after":
         day = _high(start, calendar)
     else:
@@ -337,7 +335,9 @@ def chronology(value: GenealogicalDate) -> tuple[int, int, int] | None:
         precision = 0
     else:
         precision = 1 if start.month is not None else 2
-    return year, precision, day.toordinal()
+    # The year of the (proleptic Gregorian) day, as for ``bounds``: "30 Dec 1900"
+    # O.S. is 12 Jan 1901.
+    return day.year, precision, day.toordinal()
 
 
 def intersects(first: GenealogicalDate, second: GenealogicalDate) -> bool:
