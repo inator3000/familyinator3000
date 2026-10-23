@@ -114,6 +114,7 @@ describe('the tree view settings', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    localStorage.clear()
     stored = {
       mode: 'direct',
       newer_on_top: true,
@@ -203,6 +204,7 @@ describe('the tree view settings', () => {
       'Research & edit',
       'Fit the whole tree',
       'Centre on the focus',
+      'Legend',
     ])
     expect(document.body.querySelector('[role="toolbar"]')?.textContent).not.toMatch(
       /Ancestors|Descendants/,
@@ -442,6 +444,46 @@ describe('the tree view settings', () => {
     } finally {
       happy.setViewport({ width: 1024, height: 768 })
     }
+  })
+
+  // Misaka 19294: «Allow legend closing on desktop (with state save?)».
+  describe('the desktop legend', () => {
+    const legendCard = () => document.body.querySelector('.tree-legend')
+    const reload = async () => {
+      wrapper!.unmount()
+      wrapper = null
+      document.body.innerHTML = ''
+      await open()
+    }
+
+    it('closes with its ×, and stays closed after a reload', async () => {
+      await open()
+      expect(legendCard()!.textContent).toContain('Non-blood')
+      document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
+      await flushPromises()
+      expect(legendCard()).toBeNull()
+      const toggle = document.body.querySelector('[role="toolbar"] [aria-label="Legend"]')!
+      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+
+      await reload()
+      expect(legendCard()).toBeNull()
+    })
+
+    it("comes back from the toolbar's Legend button, and stays open after a reload", async () => {
+      await open()
+      document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
+      await flushPromises()
+      await reload()
+      const toggle = () =>
+        document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!
+      toggle().click()
+      await flushPromises()
+      expect(legendCard()!.textContent).toContain('Non-blood')
+      expect(toggle().getAttribute('aria-expanded')).toBe('true')
+
+      await reload()
+      expect(legendCard()!.textContent).toContain('Non-blood')
+    })
   })
 
   describe("a phone's toolbar (Misaka 19138)", () => {

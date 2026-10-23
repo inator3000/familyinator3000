@@ -25,6 +25,7 @@ import {
   LoadingState,
   ModalFooter,
   PageCard,
+  useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -97,6 +98,12 @@ const detail = shallowRef<Person | null>(null)
 const expanded = ref(false)
 /** Phones keep the legend behind a button; from the tablet up it sits in the corner. */
 const legendOpen = ref(false)
+/** The corner legend from the tablet up: its × closes it, the toolbar's Legend button brings it
+ * back, and this device remembers which (Misaka 19294). */
+const desktopLegend = useStoredChoice('familyinator.tree.legend', ['open', 'closed'], 'open')
+function toggleDesktopLegend() {
+  desktopLegend.value = desktopLegend.value === 'open' ? 'closed' : 'open'
+}
 const canvas = ref<InstanceType<typeof TreeCanvas> | null>(null)
 const panel = ref<InstanceType<typeof PersonPanel> | null>(null)
 /** Phone: how far the sheet's top edge sits above the canvas's bottom edge. */
@@ -500,8 +507,10 @@ const gapFilter = ref<GapKind | null>(null)
 function toggleResearch() {
   research.value = !research.value
   gapFilter.value = null
-  // Phones keep the legend behind a button: the counts are what the mode is for.
+  // Phones keep the legend behind a button: the counts are what the mode is for. A closed
+  // desktop legend opens for the mode too.
   if (isMobile.value) legendOpen.value = research.value
+  else if (research.value) desktopLegend.value = 'open'
 }
 const gaps = computed(() => (research.value && tree.value ? treeGaps(tree.value) : null))
 const counts = computed(() => (gaps.value ? gapCounts(gaps.value) : null))
@@ -676,7 +685,11 @@ const legendBox = ref({ w: 0, h: 0 })
 let legendObserver: ResizeObserver | null = null
 watch(legend, (element) => {
   legendObserver?.disconnect()
-  if (!element) return
+  if (!element) {
+    // A closed legend leaves its corner to the minimap.
+    legendBox.value = { w: 0, h: 0 }
+    return
+  }
   legendObserver = new ResizeObserver(() => {
     const rect = element.getBoundingClientRect()
     legendBox.value = { w: 12 + rect.width, h: 12 + rect.height }
@@ -880,6 +893,21 @@ const focusLabel = computed(() =>
           </template>
           Centre on the focus
         </n-tooltip>
+        <n-tooltip v-if="!isMobile">
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--icon inator-glass"
+              aria-label="Legend"
+              :aria-expanded="desktopLegend === 'open'"
+              aria-controls="tree-legend"
+              @click="toggleDesktopLegend"
+            >
+              <n-icon :component="InformationCircleOutline" size="16" />
+            </button>
+          </template>
+          {{ desktopLegend === 'open' ? 'Hide the legend' : 'Show the legend' }}
+        </n-tooltip>
         <!-- Phones: View, Export and the legend in the top-right corner (Misaka 19138); under
          375 px Export moves into the View sheet. -->
         <template v-if="isMobile">
@@ -995,7 +1023,12 @@ const focusLabel = computed(() =>
           <p v-else class="tree-research-note">Loading suggestions…</p>
         </template>
       </PersonPanel>
-      <div v-if="!isMobile" ref="legend" class="tree-legend inator-glass">
+      <div
+        v-if="!isMobile && desktopLegend === 'open'"
+        id="tree-legend"
+        ref="legend"
+        class="tree-legend tree-legend--closable inator-glass"
+      >
         <TreeResearchLegend
           v-if="counts"
           :counts="counts"
@@ -1003,10 +1036,18 @@ const focusLabel = computed(() =>
           @pick="gapFilter = $event"
         />
         <ProofLegend v-else compact lines :sides="sideEntries" />
+        <button
+          type="button"
+          class="tree-step tree-legend__close"
+          aria-label="Close the legend"
+          @click="desktopLegend = 'closed'"
+        >
+          <n-icon :component="CloseOutline" size="14" />
+        </button>
       </div>
       <!-- Under the capped notice and the path's banner, when they show. -->
       <div
-        v-else-if="legendOpen"
+        v-else-if="isMobile && legendOpen"
         class="tree-legend tree-legend--mobile"
         :style="{ top: `${coverTop}px` }"
       >
@@ -1311,6 +1352,14 @@ const focusLabel = computed(() =>
   z-index: 2;
   padding: 7px 12px;
   border-radius: var(--inator-page-card-radius);
+}
+.tree-legend--closable {
+  padding-right: 34px;
+}
+.tree-legend__close {
+  position: absolute;
+  top: 5px;
+  right: 5px;
 }
 .tree-legend--mobile {
   left: auto;
