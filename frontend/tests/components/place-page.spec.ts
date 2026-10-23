@@ -84,6 +84,7 @@ describe('Place page', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    localStorage.clear()
     record = sorochyntsi()
     photos = [
       photo('01a1566f-0000-7000-8000-0000000000d1', 'The church square, 1910', SOROCHYNTSI),
@@ -374,8 +375,75 @@ describe('Place page', () => {
     })
   })
 
+  const choose = async (label: string) => {
+    const option = [...document.body.querySelectorAll('[role="radio"]')].find(
+      (item) => item.textContent?.trim() === label,
+    ) as HTMLElement
+    option.click()
+    await flushPromises()
+  }
+  const datedRows = () =>
+    [...document.body.querySelectorAll('.place-events--dated .place-event')].map((row) =>
+      row.textContent!.replace(/\s+/g, ' ').trim(),
+    )
+
+  // Misaka 19138 «places Events here не сортуються?»: one list by date, like a village chronicle.
+  it('lists the events here once each by date, a marriage with both partners', async () => {
+    const [group] = record.people_here
+    const birth = group!.events[0]!
+    const event = (id: string, label: string, display: string | null, sort: number | null) => ({
+      ...birth,
+      id,
+      type: 'custom' as const,
+      label,
+      date: display ? { ...birth.date!, display, sort_key: sort } : null,
+      place: null,
+      place_text: null,
+    })
+    const hanna = { id: 'p-hanna', display_name: 'Hanna Kovalenko' }
+    const mykola = { id: MYKOLA_ID, display_name: 'Mykola Kovalenko' }
+    record = sorochyntsi({
+      events_here: [
+        { ...event('e-birth', 'Birth', '14 May 1921', 1), people: [mykola] },
+        { ...event('e-marriage', 'Marriage', '12 Oct 1947', 2), people: [mykola, hanna] },
+        { ...event('e-baptism', 'Baptism', null, null), people: [hanna] },
+      ],
+    })
+    await visit()
+    expect(datedRows()).toEqual([
+      expect.stringMatching(/^14 May 1921.*Birth · Mykola Kovalenko$/),
+      expect.stringMatching(/^12 Oct 1947.*Marriage · Mykola Kovalenko & Hanna Kovalenko$/),
+      expect.stringMatching(/^no date.*Baptism · Hanna Kovalenko$/),
+    ])
+    const marriage = [...document.body.querySelectorAll('.place-events--dated .place-event')][1]!
+    expect([...marriage.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+      '/events/e-marriage',
+      `/person/${MYKOLA_ID}`,
+      '/person/p-hanna',
+    ])
+    // No by-person groups meanwhile.
+    expect(document.body.querySelector('.place-person')).toBeNull()
+  })
+
+  it('remembers By person across a reload, and goes back to By date', async () => {
+    await visit()
+    await choose('By person')
+    expect(datedRows()).toEqual([])
+    wrapper!.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+    await visit()
+    expect(document.body.querySelector('.place-person')).not.toBeNull()
+    await choose('By date')
+    wrapper!.unmount()
+    wrapper = null
+    await visit()
+    expect(datedRows()).toHaveLength(1)
+  })
+
   it('groups the events here by person with the place then and now', async () => {
     await visit()
+    await choose('By person')
     const mykola = [...document.body.querySelectorAll('section')].find((section) =>
       section.querySelector('h2')?.textContent?.includes('Mykola Kovalenko'),
     )!

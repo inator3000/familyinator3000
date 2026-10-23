@@ -17,9 +17,11 @@ import {
   PageCard,
   PageShell,
   SectionHeader,
+  SegmentedPicker,
   SoftButton,
   ToneChip,
   useAsyncAction,
+  useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -177,7 +179,16 @@ function onMenu(key: string | number) {
   else if (key === 'delete') askDelete()
 }
 
-function eventPlace(event: PlaceRecord['people_here'][number]['events'][number]) {
+/** Events here as one list by date (each once, a marriage with both partners) or by person. */
+const EVENTS_BY = [
+  { value: 'date', label: 'By date' },
+  { value: 'person', label: 'By person' },
+]
+const eventsBy = useStoredChoice('familyinator.place.events', ['date', 'person'], 'date')
+
+function eventPlace(
+  event: PlaceRecord['people_here'][number]['events'][number] | PlaceRecord['events_here'][number],
+) {
   return placeLines(event.place, event.place_text)
 }
 function personLine(person: PersonSummary): string {
@@ -394,42 +405,85 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               >
             </PageCard>
             <PageCard v-else-if="section === 'events'" :style="sectionStyle(section)">
-              <SectionHeader title="Events here" :hint="summary" size="sm" />
+              <SectionHeader class="fam-head-inline" title="Events here" :hint="summary" size="sm">
+                <template v-if="p.events_here.length" #actions>
+                  <SegmentedPicker
+                    v-model="eventsBy"
+                    :options="EVENTS_BY"
+                    aria-label="Show the events here"
+                    size="small"
+                    fit="content"
+                  />
+                </template>
+              </SectionHeader>
               <p v-if="!p.people_here.length" class="place-muted">
                 No events here yet. Pick this place on an event or a source.
               </p>
-              <section v-for="group in p.people_here" :key="group.person.id" class="place-person">
-                <h2 class="place-person__name">
-                  <router-link :to="`/person/${group.person.id}`">{{
-                    group.person.display_name
-                  }}</router-link>
-                  <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
-                </h2>
-                <ul class="place-events">
-                  <li v-for="event in group.events" :key="event.id" class="place-event">
-                    <span class="place-event__date">
-                      <DateText v-if="event.date" :text="event.date.display" />
-                      <template v-else>no date</template>
-                    </span>
-                    <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
-                    <span class="place-event__body">
+              <ul v-else-if="eventsBy === 'date'" class="place-events place-events--dated">
+                <li v-for="event in p.events_here" :key="event.id" class="place-event">
+                  <span class="place-event__date">
+                    <DateText v-if="event.date" :text="event.date.display" />
+                    <template v-else>no date</template>
+                  </span>
+                  <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
+                  <span class="place-event__body">
+                    <span class="place-event__head">
                       <router-link
                         class="place-event__label fam-quiet-link"
                         :to="eventPath(event.id)"
                         >{{
                           event.label
                         }}</router-link
-                      >
-                      <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
-                        eventPlace(event)!.main
-                      }}</span>
-                      <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
-                        >now: {{ eventPlace(event)!.now }}</span
+                      ><template v-for="(person, index) in event.people" :key="person.id"
+                        ><span class="place-event__sep">{{ index ? ' & ' : ' · ' }}</span
+                        ><router-link class="place-event__person" :to="`/person/${person.id}`">{{
+                          person.display_name
+                        }}</router-link></template
                       >
                     </span>
-                  </li>
-                </ul>
-              </section>
+                    <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
+                      eventPlace(event)!.main
+                    }}</span>
+                    <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
+                      >now: {{ eventPlace(event)!.now }}</span
+                    >
+                  </span>
+                </li>
+              </ul>
+              <template v-else>
+                <section v-for="group in p.people_here" :key="group.person.id" class="place-person">
+                  <h2 class="place-person__name">
+                    <router-link :to="`/person/${group.person.id}`">{{
+                      group.person.display_name
+                    }}</router-link>
+                    <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
+                  </h2>
+                  <ul class="place-events">
+                    <li v-for="event in group.events" :key="event.id" class="place-event">
+                      <span class="place-event__date">
+                        <DateText v-if="event.date" :text="event.date.display" />
+                        <template v-else>no date</template>
+                      </span>
+                      <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
+                      <span class="place-event__body">
+                        <router-link
+                          class="place-event__label fam-quiet-link"
+                          :to="eventPath(event.id)"
+                          >{{
+                            event.label
+                          }}</router-link
+                        >
+                        <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
+                          eventPlace(event)!.main
+                        }}</span>
+                        <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
+                          >now: {{ eventPlace(event)!.now }}</span
+                        >
+                      </span>
+                    </li>
+                  </ul>
+                </section>
+              </template>
             </PageCard>
             <PageCard
               v-else-if="section === 'inside' && p.child_places.length"
@@ -782,6 +836,25 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 }
 .place-event__place {
   overflow-wrap: anywhere;
+}
+.place-events--dated {
+  margin-top: 12px;
+}
+.place-event__head {
+  overflow-wrap: anywhere;
+}
+.place-event__sep {
+  color: var(--color-text-muted);
+}
+.place-event__person {
+  font-size: 13.5px;
+  color: var(--color-text-strong);
+  text-decoration: none;
+}
+.place-event__person:hover,
+.place-event__person:focus-visible {
+  color: var(--color-brand);
+  text-decoration: underline;
 }
 .place-lived + .place-lived {
   margin-top: 10px;

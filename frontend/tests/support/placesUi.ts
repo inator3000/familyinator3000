@@ -80,7 +80,7 @@ function person(id: string, name: string, lifespan: string) {
 /** Velyki Sorochyntsi as `GET /places/{id}` gives it: Sorochintsy until 1919, in Myrhorod
  * uyezd until 1923 then Myrhorod raion, the church inside, Mykola born here, S1 made here. */
 export function sorochyntsi(overrides: Partial<PlaceRecord> = {}): PlaceRecord {
-  return {
+  const record = {
     ...ref(SOROCHYNTSI, 'Velyki Sorochyntsi', 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast'),
     other_names: ['Sorochintsy'],
     events: 4,
@@ -177,6 +177,18 @@ export function sorochyntsi(overrides: Partial<PlaceRecord> = {}): PlaceRecord {
     updated_at: STAMP,
     ...overrides,
   } as PlaceRecord
+  // By date: the same events each once, with whom they are about (the server's order).
+  return {
+    ...record,
+    events_here:
+      overrides.events_here ??
+      record.people_here.flatMap(({ person, events }) =>
+        events.map(({ role: _role, ...event }) => ({
+          ...event,
+          people: [{ id: person.id, display_name: person.display_name }],
+        })),
+      ),
+  }
 }
 
 /** A list row as `GET /places` gives it. */
