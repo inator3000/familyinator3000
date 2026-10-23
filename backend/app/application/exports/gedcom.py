@@ -182,6 +182,8 @@ class Snapshot:
     kept: dict[tuple[str, UUID, UUID], GedcomRecord]
     records: list[GedcomRecord]
     places: PlaceIndex
+    # The kept lines of people and families merged into another (``part_id`` = the gone id).
+    merged_kept: dict[tuple[str, UUID], list[GedcomRecord]] = field(default_factory=dict)
 
 
 async def _all(db: AsyncSession, model, workspace_id: UUID, *order) -> list:
@@ -219,12 +221,15 @@ async def load(db: AsyncSession, workspace_id: UUID) -> Snapshot:
         links[_linked(row)].append(row)
     portrait_links = {row.link_id for row in await _all(db, Portrait, workspace_id, Portrait.id)}
     kept: dict[tuple[str, UUID, UUID], GedcomRecord] = {}
+    merged_kept: dict[tuple[str, UUID], list[GedcomRecord]] = {}
     records = []
     for row in await _all(db, GedcomRecord, workspace_id, GedcomRecord.id):
         if row.kind == "record":
             records.append(row)
         else:
             kept.setdefault((row.kind, row.record_id, row.part_id), row)
+            if row.kind in ("person", "family") and row.part_id != NO_PART:
+                merged_kept.setdefault((row.kind, row.record_id), []).append(row)
     snapshot = Snapshot(
         workspace_id=workspace_id,
         people=people,
@@ -244,6 +249,7 @@ async def load(db: AsyncSession, workspace_id: UUID) -> Snapshot:
         missing=await _all(db, MissingMedia, workspace_id, MissingMedia.id),
         kept=kept,
         records=records,
+        merged_kept=merged_kept,
         places=await load_places(db, workspace_id, clock.today()),
     )
     # Plain objects from here on: the response streams after the session ends.
@@ -941,6 +947,8 @@ class Exporter:
         self.citations(indi, ("person", person.id))
         self.objects(indi, "person", person.id)
         self.keep(indi, kept, "INDI")
+        for row in snap.merged_kept.get(("person", person.id), []):
+            self.keep(indi, row, "INDI")
         return indi
 
     def _famc(self, indi: Line, link: FamilyChild) -> None:
@@ -994,6 +1002,8 @@ class Exporter:
         self.citations(line, ("family", family.id))
         self.objects(line, "family", family.id)
         self.keep(line, kept, "FAM")
+        for row in snap.merged_kept.get(("family", family.id), []):
+            self.keep(line, row, "FAM")
         return line
 
     @staticmethod

@@ -11,22 +11,20 @@ from __future__ import annotations
 
 import datetime as dt
 from collections import Counter
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import anyio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.archive import duplicates as duplicate_reads
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver, preview_places
 from app.application.imports.writer import Writer, plan_families
-from app.domain import names
+from app.domain import duplicates
 from app.domain.gedcom import encoding, mapping
 from db.models import (
-    Event,
-    EventParticipant,
     GedcomImport,
-    PersonName,
     User,
 )
 
@@ -50,12 +48,6 @@ def is_active(job: GedcomImport) -> bool:
     return effective_status(job) in ACTIVE
 
 
-def _duplicate_key(given: str | None, surname: str | None, year: int | None) -> tuple | None:
-    if not (given or surname) or year is None:
-        return None
-    return (names.fold(given or ""), names.fold(surname or ""), year)
-
-
 def _birth_year(person: mapping.PersonRec) -> int | None:
     for event in person.events:
         if event.type == "birth" and event.date is not None and event.date.start is not None:
@@ -63,33 +55,50 @@ def _birth_year(person: mapping.PersonRec) -> int | None:
     return None
 
 
-async def _archive_keys(db: AsyncSession, workspace_id: UUID) -> dict[tuple, str]:
-    years: dict[UUID, int] = {}
-    for person_id, year in await db.execute(
-        select(EventParticipant.person_id, Event.date_start_year)
-        .join(Event, Event.id == EventParticipant.event_id)
-        .where(
-            Event.workspace_id == workspace_id,
-            Event.type == "birth",
-            EventParticipant.role == "principal",
-            EventParticipant.preferred.is_(True),
-            EventParticipant.person_id.is_not(None),
+def _duplicates(
+    people: list[mapping.PersonRec], families: list[mapping.FamilyRec], known: list
+) -> tuple[int, list[str]]:
+    """The file's people that may already be in the archive, or be in the file twice, by
+    Research's «Possible duplicates» rule (``app.domain.duplicates``): a name the same in
+    any script and a birth within two years, or (in the file) the same parents."""
+
+    ids = {id(person): uuid4() for person in people}
+    by_xref = {person.xref: ids[id(person)] for person in people if person.xref}
+    parents: dict[str, set[UUID]] = {}
+    for family in families:
+        partners = {by_xref[x] for x in (family.partner1, family.partner2) if x in by_xref}
+        for child in family.children:
+            parents.setdefault(child, set()).update(partners)
+    mine = [
+        duplicates.Candidate(
+            id=ids[id(person)],
+            keys=duplicates.name_keys((name.given, name.surname) for name in person.names),
+            birth_year=_birth_year(person),
+            parents=frozenset(parents.get(person.xref, ())),
         )
-    ):
-        if year is not None:
-            years[person_id] = year
-    found: dict[tuple, str] = {}
-    if not years:
-        return found
-    for person_id, given, patronymic, surname in await db.execute(
-        select(
-            PersonName.person_id, PersonName.given, PersonName.patronymic, PersonName.surname
-        ).where(PersonName.workspace_id == workspace_id, PersonName.position == 0)
-    ):
-        key = _duplicate_key(given, surname, years.get(person_id))
-        if key is not None:
-            found.setdefault(key, names.full_name(given, patronymic, surname))
-    return found
+        for person in people
+    ]
+    archive = {candidate.id for candidate in known}
+    found = duplicates.find([candidate.id for candidate in mine], [*known, *mine])
+    count, examples, earlier = 0, [], set()
+    for person, candidate in zip(people, mine, strict=True):
+        others = {other for other, _reason in found.get(candidate.id, [])}
+        where = (
+            "already in the archive"
+            if others & archive
+            else "twice in the file"
+            if others & earlier
+            else None
+        )
+        earlier.add(candidate.id)
+        if where is None:
+            continue
+        count += 1
+        if len(examples) < EXAMPLES:
+            year = candidate.birth_year
+            label = mapping.display_name(person) + (f" (b. {year})" if year is not None else "")
+            examples.append(f"{label} — {where}")
+    return count, examples
 
 
 def _notes(read: packages.Read) -> int:
@@ -138,13 +147,11 @@ async def measure(
     runs in a worker thread, off the event loop."""
 
     resolver = await Resolver.load(db, workspace_id, None)
-    known = await _archive_keys(db, workspace_id)
+    known = await duplicate_reads.archive_candidates(db, workspace_id)
     return await anyio.to_thread.run_sync(_measure, read, resolver, known, file_limits_max)
 
 
-def _measure(
-    read: packages.Read, resolver: Resolver, known: dict[tuple, str], file_limits_max: int
-) -> dict:
+def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_max: int) -> dict:
     archive = read.archive
     report = archive.report
     this_year = dt.datetime.now(dt.UTC).year
@@ -198,28 +205,7 @@ def _measure(
     living = [person for person in people if mapping.living_guess(person, this_year)]
     conflicts = [person for person in people if mapping.single_conflicts(person)]
 
-    in_file: dict[tuple, str] = {}
-    duplicates: list[str] = []
-    duplicate_count = 0
-    for person in people:
-        if not person.names:
-            continue
-        name = person.names[0]
-        year = _birth_year(person)
-        key = _duplicate_key(name.given, name.surname, year)
-        if key is None:
-            continue
-        label = f"{mapping.display_name(person)} (b. {year})"
-        if key in known:
-            duplicate_count += 1
-            if len(duplicates) < EXAMPLES:
-                duplicates.append(f"{label} — already in the archive")
-        elif key in in_file:
-            duplicate_count += 1
-            if len(duplicates) < EXAMPLES:
-                duplicates.append(f"{label} — twice in the file")
-        else:
-            in_file[key] = label
+    duplicate_count, duplicates_found = _duplicates(people, archive.families, known)
 
     tags = Counter(report.tags)
     plans, _alias = plan_families(archive)
@@ -262,7 +248,7 @@ def _measure(
             "count": len(living),
             "examples": [mapping.display_name(person) for person in living[:EXAMPLES]],
         },
-        "duplicates": {"count": duplicate_count, "examples": duplicates},
+        "duplicates": {"count": duplicate_count, "examples": duplicates_found},
         "conflicts": {
             "count": len(conflicts),
             "examples": [

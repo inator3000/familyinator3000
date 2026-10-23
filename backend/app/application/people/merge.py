@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from uuid import UUID
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
@@ -38,6 +38,8 @@ from db.models import (
     utc_now,
 )
 
+# ``gedcom_records``' part of a record's own row.
+NO_PART = UUID(int=0)
 _NAME_FIELDS = ("type", "given", "patronymic", "surname", "prefix", "suffix", "nickname")
 _EVENT_FIELDS = (
     "type",
@@ -476,6 +478,7 @@ class Merger:
         if keep.kind == "unknown":
             keep.kind = drop.kind
         await self.redirect("family", drop.id, keep.id)
+        await self.carry_kept("family", drop.id, keep.id)
         await self.db.execute(
             delete(Family).where(Family.workspace_id == self.workspace_id, Family.id == drop.id),
             execution_options=self._opts(),
@@ -568,6 +571,55 @@ class Merger:
         )
         await self.db.flush()
 
+    async def carry_kept(self, kind: str, old: UUID, new: UUID) -> None:
+        """The GEDCOM lines kept on ``old`` (``gedcom_records``) pass to ``new``, so the
+        export still writes them, each row with the import its pointers read in: ``new``'s
+        own row stays its main one and ``old``'s joins it (``part_id = old``); without one,
+        ``old``'s becomes it. A child link's row follows the link, unless ``new`` has its
+        own for that family (the link was one)."""
+
+        rows = list(
+            (
+                await self.db.execute(
+                    select(GedcomRecord).where(
+                        GedcomRecord.workspace_id == self.workspace_id,
+                        GedcomRecord.kind.in_((kind, "child")),
+                        or_(GedcomRecord.record_id == old, GedcomRecord.part_id == old),
+                    )
+                )
+            ).scalars()
+        )
+        held = {(row.kind, row.record_id, row.part_id) for row in rows}
+        held |= {
+            (row_kind, record_id, part_id)
+            for row_kind, record_id, part_id in await self.db.execute(
+                select(GedcomRecord.kind, GedcomRecord.record_id, GedcomRecord.part_id).where(
+                    GedcomRecord.workspace_id == self.workspace_id,
+                    GedcomRecord.kind.in_((kind, "child")),
+                    or_(GedcomRecord.record_id == new, GedcomRecord.part_id == new),
+                )
+            )
+        }
+        for row in rows:
+            if row.kind == kind:
+                if row.record_id != old:
+                    continue
+                part = row.part_id
+                if part == NO_PART and (kind, new, NO_PART) in held:
+                    part = old
+                key = (kind, new, part)
+            elif kind == "person" and row.record_id == old:
+                key = ("child", new, row.part_id)
+            elif kind == "family" and row.part_id == old:
+                key = ("child", row.record_id, new)
+            else:
+                continue
+            if key in held:
+                continue
+            held.add(key)
+            row.record_id, row.part_id = key[1], key[2]
+        await self.db.flush()
+
     async def dismissals(self) -> None:
         """A pair answered "Not a duplicate" with the source holds for the target too
         (the pair of the two merged goes with the source)."""
@@ -638,6 +690,7 @@ class Merger:
         await self.person_fields()
         await self.dismissals()
         await self.redirect("person", source, target)
+        await self.carry_kept("person", source, target)
         await db.execute(
             delete(Person).where(Person.workspace_id == workspace_id, Person.id == source),
             execution_options=self._opts(),

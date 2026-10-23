@@ -1,7 +1,7 @@
 """Possible duplicates of a person (``app.domain.duplicates``), read from the archive:
 every name of the workspace (bucketed by its key, so only namesakes are compared), the
 preferred birth years and parents of those namesakes, and the pairs a member answered
-"Not a duplicate"."""
+"Not a duplicate". The import preview reads everyone the same way (``archive_candidates``)."""
 
 from __future__ import annotations
 
@@ -85,11 +85,34 @@ async def possible_duplicates(
     )
 
 
-async def _birth_years(db: AsyncSession, workspace_id: UUID, people: set[UUID]) -> dict:
-    """The year of each person's preferred birth (its first year), when dated."""
+async def archive_candidates(db: AsyncSession, workspace_id: UUID) -> list[duplicates.Candidate]:
+    """Everyone of the archive with a name to compare, as the check reads them; no
+    parents (the import preview compares a file's people with them, who share none)."""
 
-    found: dict[UUID, int] = {}
-    for pid, start_year, earliest in await db.execute(
+    keys: dict[UUID, set[tuple[str, str]]] = defaultdict(set)
+    for pid, given, surname in await db.execute(
+        select(PersonName.person_id, PersonName.given, PersonName.surname).where(
+            PersonName.workspace_id == workspace_id
+        )
+    ):
+        keys[pid] |= duplicates.name_keys([(given, surname)])
+    years = await _birth_years(db, workspace_id)
+    return [
+        duplicates.Candidate(
+            id=pid, keys=frozenset(found), birth_year=years.get(pid), parents=frozenset()
+        )
+        for pid, found in keys.items()
+        if found
+    ]
+
+
+async def _birth_years(
+    db: AsyncSession, workspace_id: UUID, people: set[UUID] | None = None
+) -> dict:
+    """The year of each person's preferred birth (its first year), when dated (of
+    ``people``, or of everyone)."""
+
+    statement = (
         select(EventParticipant.person_id, Event.date_start_year, Event.date_earliest)
         .join(
             Event,
@@ -98,12 +121,16 @@ async def _birth_years(db: AsyncSession, workspace_id: UUID, people: set[UUID]) 
         )
         .where(
             EventParticipant.workspace_id == workspace_id,
-            EventParticipant.person_id.in_(people),
+            EventParticipant.person_id.is_not(None),
             EventParticipant.role == "principal",
             EventParticipant.preferred.is_(True),
             Event.type == "birth",
         )
-    ):
+    )
+    if people is not None:
+        statement = statement.where(EventParticipant.person_id.in_(people))
+    found: dict[UUID, int] = {}
+    for pid, start_year, earliest in await db.execute(statement):
         year = start_year if start_year is not None else (earliest.year if earliest else None)
         if year is not None:
             found[pid] = year

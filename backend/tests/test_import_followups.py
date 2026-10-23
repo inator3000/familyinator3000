@@ -1,0 +1,170 @@
+"""Import follow-ups (Misaka 19210): the preview's «already in the archive» and «twice in
+the file» use Research's «Possible duplicates» rule (a name the same in any script and a
+birth within two years, or the same parents), a merge carries the merged person's kept
+GEDCOM lines to the survivor so the export still writes them, and two families of one
+couple in a file import as one (audit B-P2-2)."""
+
+from __future__ import annotations
+
+import pytest
+
+from tests.family_support import name, vital
+from tests.gedcom_roundtrip import export
+from tests.gedcom_support import imported, lines, upload
+
+pytestmark = pytest.mark.asyncio
+
+
+async def _preview(owner, *rows: str) -> dict:
+    status, job = await upload(owner, lines(*rows).encode())
+    assert status == 201, job
+    return job["preview"]["duplicates"]
+
+
+async def test_the_preview_finds_a_namesake_of_the_archive_in_another_script(owner) -> None:
+    await owner.person(name("Іван", "Коваленко"), sex="male", birth=vital("1890"))
+    found = await _preview(
+        owner,
+        "0 @I1@ INDI",
+        "1 NAME Ivan /Kovalenko/",
+        "1 BIRT",
+        "2 DATE 1891",
+        "0 @I2@ INDI",
+        "1 NAME Ivan /Kovalenko/",
+        "1 BIRT",
+        "2 DATE 1895",
+    )
+    assert found == {"count": 1, "examples": ["Ivan Kovalenko (b. 1891) — already in the archive"]}
+
+
+async def test_the_preview_finds_children_of_one_couple_named_alike(owner) -> None:
+    found = await _preview(
+        owner,
+        "0 @I1@ INDI",
+        "1 NAME Петро /Бондар/",
+        "0 @I2@ INDI",
+        "1 NAME Petro /Bondar/",
+        "0 @I3@ INDI",
+        "1 NAME Остап /Бондар/",
+        "0 @I4@ INDI",
+        "1 NAME Оксана /Бондар/",
+        "0 @I5@ INDI",
+        "1 NAME Остап /Бондар/",
+        "1 BIRT",
+        "2 DATE 1930",
+        "0 @F1@ FAM",
+        "1 HUSB @I3@",
+        "1 WIFE @I4@",
+        "1 CHIL @I1@",
+        "1 CHIL @I2@",
+    )
+    # Petro twice (the same parents, no births); the two Ostaps have no shared parents
+    # and only one birth: not suggested.
+    assert found == {"count": 1, "examples": ["Petro Bondar — twice in the file"]}
+
+
+async def test_the_preview_leaves_births_three_years_apart(owner) -> None:
+    await owner.person(name("Марія", "Ткач"), sex="female", birth=vital("1900"))
+    found = await _preview(owner, "0 @I1@ INDI", "1 NAME Mariia /Tkach/", "1 BIRT", "2 DATE 1903")
+    assert found == {"count": 0, "examples": []}
+
+
+async def _people(owner) -> dict[str, dict]:
+    found = {}
+    for item in (await owner.ok("GET", "/api/people"))["items"]:
+        found.setdefault(item["given"], []).append(
+            await owner.ok("GET", f"/api/people/{item['id']}")
+        )
+    return found
+
+
+async def test_two_families_of_one_couple_import_as_one(owner, api_database, stores) -> None:
+    job = await imported(
+        owner,
+        api_database,
+        stores,
+        lines(
+            "0 @I1@ INDI",
+            "1 NAME Василь /Гуменюк/",
+            "1 SEX M",
+            "0 @I2@ INDI",
+            "1 NAME Ольга /Гуменюк/",
+            "1 SEX F",
+            "0 @I3@ INDI",
+            "1 NAME Іван /Гуменюк/",
+            "0 @I4@ INDI",
+            "1 NAME Марта /Гуменюк/",
+            "0 @F1@ FAM",
+            "1 HUSB @I1@",
+            "1 WIFE @I2@",
+            "1 CHIL @I3@",
+            "0 @F2@ FAM",
+            "1 HUSB @I1@",
+            "1 WIFE @I2@",
+            "1 CHIL @I4@",
+            "1 MARR",
+            "2 DATE 1920",
+        ).encode(),
+    )
+    warnings = {item["code"]: item for item in job["preview"]["warnings"]}
+    assert warnings["families_merged"]["examples"] == ["@F2@ → @F1@"]
+    assert job["result"]["families"] == 1
+    (vasyl,) = (await _people(owner))["Василь"]
+    (family,) = vasyl["relatives"]["families"]
+    assert family["kind"] == "married"
+    assert sorted(child["person"]["given"] for child in family["children"]) == ["Іван", "Марта"]
+    events = await owner.ok("GET", f"/api/families/{family['family_id']}")
+    assert [event["type"] for event in events["events"]] == ["marriage"]
+
+
+def _couple(uid: str, tag: str) -> bytes:
+    return lines(
+        "0 @I1@ INDI",
+        "1 NAME Тарас /Дорошенко/",
+        "1 SEX M",
+        "1 BIRT",
+        "2 DATE 1891",
+        f"1 _UID {uid}",
+        "0 @I2@ INDI",
+        "1 NAME Ганна /Лисенко/",
+        "1 SEX F",
+        "0 @F1@ FAM",
+        "1 HUSB @I1@",
+        "1 WIFE @I2@",
+        f"1 _MSTAT {tag}",
+    ).encode()
+
+
+def _records(text: str, tag: str) -> list[str]:
+    """The level-0 records of the export of one kind, each as its text."""
+
+    return [
+        "0 " + chunk
+        for chunk in ("\n" + text).split("\n0 ")[1:]
+        if chunk.split("\n")[0].split(" ")[1:2] == [tag]
+    ]
+
+
+async def test_a_merge_keeps_the_merged_peoples_gedcom_lines_in_the_export(
+    owner, api_database, stores
+) -> None:
+    mine = await owner.person(name("Тарас", "Дорошенко"), sex="male", birth=vital("1891"))
+    await imported(owner, api_database, stores, _couple("AAA111", "one"), name="first.ged")
+    await imported(owner, api_database, stores, _couple("BBB222", "two"), name="second.ged")
+    people = await _people(owner)
+    first, second = sorted(
+        (person for person in people["Тарас"] if person["id"] != mine["id"]),
+        key=lambda person: person["id"],
+    )
+    # Into the member's own Taras (no kept lines of its own), then the second file's
+    # Taras and Hanna into the first's: their two families join.
+    await owner.ok("POST", f"/api/people/{first['id']}/merge", {"into": mine["id"]})
+    await owner.ok("POST", f"/api/people/{second['id']}/merge", {"into": mine["id"]})
+    hanna_one, hanna_two = sorted(people["Ганна"], key=lambda person: person["id"])
+    await owner.ok("POST", f"/api/people/{hanna_two['id']}/merge", {"into": hanna_one["id"]})
+
+    text = (await export(owner, "5.5.1")).decode("utf-8-sig")
+    (taras,) = [record for record in _records(text, "INDI") if "Тарас" in record]
+    assert "1 _UID AAA111" in taras and "1 _UID BBB222" in taras
+    (family,) = _records(text, "FAM")
+    assert "1 _MSTAT one" in family and "1 _MSTAT two" in family
