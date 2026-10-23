@@ -72,6 +72,19 @@ describe('non-blood lines', () => {
     expect(strokes.slice(0, 4)).toEqual([2, 1, 1, 3])
   })
 
+  it("draws the samples at the phone tree's label size when asked", () => {
+    for (const smallLabels of [false, true]) {
+      wrapper = mount(ProofLegend, { props: { lines: true, smallLabels } })
+      const samples = wrapper.findAll('.fam-couple-years')
+      expect(samples).toHaveLength(2)
+      expect(samples.map((s) => s.classes('fam-couple-years--small'))).toEqual([
+        smallLabels,
+        smallLabels,
+      ])
+      wrapper.unmount()
+    }
+  })
+
   it('starts the lines to children on a row of their own, below the couple lines', () => {
     wrapper = mount(ProofLegend, { props: { lines: true } })
     // Each list of the legend starts a row (the groups stand in a column on both widths; the

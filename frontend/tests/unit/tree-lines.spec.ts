@@ -134,6 +134,19 @@ describe('line jumps', () => {
     }
   })
 
+  it('narrows a bridge beside a junction to the room there, rather than to the old radius', () => {
+    // A drop leaves the bar 7 px right of the crossing: room for 6.5 px (half a pixel to spare).
+    const near = connector('n', { drops: [{ key: 'j', segment: v(127, 100, 150) }] })
+    const { solid } = wirePaths(layoutOf([bar, through, near]), 5, 8)
+    const hop = arcs(solid)
+    expect(hop).toHaveLength(2)
+    expect(hop.map((a) => [a.rx, a.ry])).toEqual([
+      [6.5, 5],
+      [6.5, 5],
+    ])
+    expect(hop[1]!.x).toBe(126.5)
+  })
+
   it('keeps every bridge of the fixture trees: a bridge near a junction narrows instead', () => {
     const fixtures = import.meta.glob<{ default: TreeInput }>('../fixtures/*.json', { eager: true })
     expect(Object.keys(fixtures).length).toBeGreaterThan(10)
@@ -149,7 +162,7 @@ describe('line jumps', () => {
             const spans = [] as { from: number; to: number; y: number }[]
             for (let i = 0; i + 1 < hop.length; i += 2)
               spans.push({ from: hop[i]!.x - hop[i]!.rx, to: hop[i + 1]!.x, y: hop[i + 1]!.y })
-            narrowed += hop.filter((a) => a.rx < wide).length / 2
+            narrowed += hop.filter((a) => a.rx > options.jump && a.rx < wide).length / 2
             return lineCrossings(layout).filter((c) =>
               spans.some((b) => Math.abs(b.y - c.y) <= off + 0.01 && b.from < c.x && b.to > c.x),
             ).length

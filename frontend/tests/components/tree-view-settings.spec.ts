@@ -455,6 +455,35 @@ describe('the tree view settings', () => {
     }
   })
 
+  // Misaka 19348: the legend's year samples at the size of the tree's own labels (9.5 px on the
+  // phone, where the desktop's 10.5 px read too big).
+  it("draws the legend's year samples like the tree's labels: the phone's size on a phone", async () => {
+    const small = (selector: string) =>
+      [...document.body.querySelectorAll(selector)].map((el) =>
+        el.classList.contains('fam-couple-years--small'),
+      )
+    await open()
+    expect(small('.fam-tree__marriage').length).toBeGreaterThan(0)
+    expect(
+      new Set([...small('.fam-tree__marriage'), ...small('#tree-legend .fam-couple-years')]),
+    ).toEqual(new Set([false]))
+    wrapper!.unmount()
+    wrapper = null
+    document.body.innerHTML = ''
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    happy.setViewport({ width: 390, height: 844 })
+    try {
+      await open()
+      document.body.querySelector<HTMLElement>('[aria-label="Legend"]')!.click()
+      await flushPromises()
+      expect(small('#tree-legend .fam-couple-years')).toEqual([true, true])
+      expect(new Set(small('.fam-tree__marriage'))).toEqual(new Set([true]))
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
+  })
+
   // Misaka 19294: «Allow legend closing on desktop (with state save?)».
   describe('the desktop legend', () => {
     const legendCard = () => document.body.querySelector('.tree-legend')
