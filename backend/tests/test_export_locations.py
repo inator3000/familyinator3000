@@ -1,0 +1,185 @@
+"""Photo locations in an export (A-P3-2): the copies a ZIP export packs lose
+where each photo was taken unless the user keeps it; the archive's originals
+never change. ``locations.strip`` per format, then the export as a client
+gets it. Fictional coordinates only.
+"""
+
+from __future__ import annotations
+
+import io
+import struct
+import zipfile
+
+import pytest
+from PIL import Image, PngImagePlugin
+
+from app.application.exports import files, locations
+from tests.app_http import app_request_raw
+from tests.family_support import Member
+from tests.media_support import download, upload
+
+GPS = 0x8825
+MAKE = 0x010F
+XMP = (
+    '<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF '
+    'xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" '
+    'xmlns:exif="http://ns.adobe.com/exif/1.0/" xmlns:dc="http://purl.org/dc/elements/1.1/" '
+    'xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" '
+    'exif:GPSLatitude="50,27.0N" exif:GPSLongitude="30,31.0E" photoshop:City="Полтава">'
+    "<dc:description>Весілля 1987</dc:description>"
+    "<exif:GPSAltitude>100/1</exif:GPSAltitude></rdf:Description></rdf:RDF></x:xmpmeta>"
+).encode()
+TYPES = {"JPEG": "image/jpeg", "PNG": "image/png", "WEBP": "image/webp", "AVIF": "image/avif"}
+
+
+def _exif() -> Image.Exif:
+    exif = Image.Exif()
+    exif[MAKE] = "Fictional Camera"
+    gps = exif.get_ifd(GPS)
+    gps.update({1: "N", 2: (50.0, 27.0, 0.0), 3: "E", 4: (30.0, 31.0, 0.0)})
+    return exif
+
+
+def located(fmt: str, xmp: bool = True) -> bytes:
+    """A photo that says where it was taken: EXIF GPS and an XMP location."""
+
+    image = Image.new("RGB", (64, 48), (200, 100, 50))
+    out = io.BytesIO()
+    if fmt == "PNG":
+        info = PngImagePlugin.PngInfo()
+        if xmp:
+            info.add_itxt("XML:com.adobe.xmp", XMP.decode(), zip=True)
+        image.save(out, fmt, exif=_exif(), pnginfo=info)
+    else:
+        image.save(out, fmt, exif=_exif(), **({"xmp": XMP} if xmp else {}))
+    return out.getvalue()
+
+
+def _xmp_of(image: Image.Image) -> bytes:
+    found = image.info.get("xmp") or image.info.get("XML:com.adobe.xmp") or b""
+    return found.encode() if isinstance(found, str) else found
+
+
+@pytest.mark.parametrize("fmt", list(TYPES))
+def test_a_photo_loses_its_location_and_keeps_the_rest(fmt):
+    original = located(fmt)
+    assert locations.names_place(original, TYPES[fmt])
+
+    stripped = locations.strip(original, TYPES[fmt])
+
+    assert stripped is not None
+    assert not locations.names_place(stripped, TYPES[fmt])
+    with Image.open(io.BytesIO(stripped)) as image, Image.open(io.BytesIO(original)) as before:
+        exif = image.getexif()
+        assert dict(exif.get_ifd(GPS)) == {}
+        assert exif[MAKE] == "Fictional Camera"
+        xmp = _xmp_of(image)
+        assert "Весілля 1987".encode() in xmp
+        assert b"GPS" not in xmp and b"photoshop:City" not in xmp
+        assert image.tobytes() == before.tobytes()  # the same pixels
+    if fmt != "PNG":  # changed in place; a PNG's compressed XMP chunk is written again
+        assert len(stripped) == len(original)
+
+
+def test_a_photo_without_a_location_comes_back_as_it_is():
+    exif = Image.Exif()
+    exif[MAKE] = "Cam"
+    out = io.BytesIO()
+    Image.new("RGB", (32, 32), "teal").save(out, "JPEG", exif=exif)
+    assert locations.strip(out.getvalue(), "image/jpeg") == out.getvalue()
+
+
+def test_a_second_picture_in_the_file_loses_its_location_too():
+    """Cameras append a preview picture (MPO) with its own EXIF."""
+
+    first = io.BytesIO()
+    Image.new("RGB", (32, 32), "navy").save(first, "JPEG")
+    data = first.getvalue() + located("JPEG", xmp=False)
+    stripped = locations.strip(data, "image/jpeg")
+    assert stripped is not None
+    tail = stripped[len(first.getvalue()) :]
+    with Image.open(io.BytesIO(tail)) as second:
+        assert dict(second.getexif().get_ifd(GPS)) == {}
+        assert second.getexif()[MAKE] == "Fictional Camera"
+
+
+def unreadable_location() -> bytes:
+    """A JPEG whose GPS pointer leads outside its EXIF: Pillow still opens it."""
+
+    data = bytearray(located("JPEG", xmp=False))
+    start = data.find(b"Exif\x00\x00") + 6
+    order = "<" if data[start : start + 2] == b"II" else ">"
+    ifd = start + struct.unpack_from(order + "I", data, start + 4)[0]
+    for index in range(struct.unpack_from(order + "H", data, ifd)[0]):
+        entry = ifd + 2 + 12 * index
+        if struct.unpack_from(order + "H", data, entry)[0] == GPS:
+            struct.pack_into(order + "I", data, entry + 8, 0xFFFFFF)
+    return bytes(data)
+
+
+def test_a_file_that_cannot_be_changed_safely_is_left_alone():
+    assert locations.strip(unreadable_location(), "image/jpeg") is None
+    assert locations.strip(b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00", "image/jpeg") is None
+
+
+# -- the export as a client gets it ---------------------------------------------------------------
+
+
+async def _export(member: Member, keep: bool | None = None) -> zipfile.ZipFile:
+    query = "?version=7.0&with_media=true"
+    if keep is not None:
+        query += f"&keep_locations={'true' if keep else 'false'}"
+    status, _headers, body = await app_request_raw(
+        "GET",
+        "/api/export/gedcom" + query,
+        headers={"authorization": f"Bearer {member.token}"},
+        client_host=member.host,
+    )
+    assert status == 200, body[:300]
+    return zipfile.ZipFile(io.BytesIO(body))
+
+
+def _member(archive: zipfile.ZipFile, name: str) -> bytes:
+    return archive.read(f"media/{name}")
+
+
+@pytest.mark.asyncio
+async def test_the_gedzip_strips_photo_locations_unless_kept(owner, stores):
+    original = located("JPEG")
+    status, photo = await upload(owner, original, "IMG_0001.jpg")
+    assert status == 201, photo
+
+    archive = await _export(owner)
+    packed = _member(archive, "IMG_0001.jpg")
+    with Image.open(io.BytesIO(packed)) as image:
+        assert dict(image.getexif().get_ifd(GPS)) == {}
+    assert b"GPSLatitude" not in packed
+    assert archive.comment.decode() == files.SUMMARY_REMOVED
+
+    kept = await _export(owner, keep=True)
+    assert _member(kept, "IMG_0001.jpg") == original
+    assert kept.comment.decode() == files.SUMMARY_KEPT
+
+    # The archive's own file is the upload, byte for byte, after both.
+    status, _headers, body = await download(owner, photo["file_url"])
+    assert (status, body) == (200, original)
+
+
+@pytest.mark.asyncio
+async def test_the_export_names_a_photo_it_could_not_strip(owner, stores):
+    status, _ = await upload(owner, located("PNG"), "garden.png")
+    assert status == 201
+    broken = unreadable_location()
+    status, _ = await upload(owner, broken, "odd.jpg")
+    assert status == 201
+
+    archive = await _export(owner, keep=False)
+
+    assert _member(archive, "odd.jpg") == broken
+    assert locations.strip(_member(archive, "garden.png"), "image/png") is not None
+    assert not locations.names_place(_member(archive, "garden.png"), "image/png")
+    assert archive.comment.decode().splitlines() == [
+        "Familyinator3000 export: photo locations removed, except from 1 file whose "
+        "metadata could not be changed safely:",
+        "media/odd.jpg",
+    ]

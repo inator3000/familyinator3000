@@ -33,6 +33,22 @@ function gedzip(): Response {
   })
 }
 
+/** A ZIP's end record with ``comment`` (all an export summary needs). */
+function zipWithComment(comment: string): Response {
+  const text = new TextEncoder().encode(comment)
+  const end = new Uint8Array(22 + text.length)
+  const view = new DataView(end.buffer)
+  view.setUint32(0, 0x06054b50, true)
+  view.setUint16(20, text.length, true)
+  end.set(text, 22)
+  return new Response(new Blob([new Uint8Array([0x50, 0x4b, 0x03, 0x04]), end]), {
+    headers: {
+      'content-type': 'application/vnd.familysearch.gedcom+zip',
+      'content-disposition': 'attachment; filename="familyinator-2026-10-23.gdz"',
+    },
+  })
+}
+
 describe('the GEDCOM export dialog', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
@@ -68,6 +84,55 @@ describe('the GEDCOM export dialog', () => {
     expect(url.searchParams.get('version')).toBe('5.5.1')
     expect(url.searchParams.get('with_media')).toBe('true')
     expect(mocks.saved).toEqual([{ name: 'familyinator-2026-10-20-gedcom-5.5.1.zip', size: 5 }])
+    expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+
+  it('takes photo locations out unless the user keeps them', async () => {
+    mocks.fetcher.mockImplementation(async () =>
+      zipWithComment('Familyinator3000 export: photo locations removed.'),
+    )
+    await open()
+    expect(document.body.textContent).not.toContain('Keep photo locations')
+    document.body.querySelector<HTMLElement>('[role="switch"]')!.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('Keep photo locations')
+    buttons(/^Download$/)[0]!.click()
+    await flushPromises()
+    expect(wrapper!.emitted('update:show')).toEqual([[false]])
+
+    await wrapper!.setProps({ show: false })
+    await wrapper!.setProps({ show: true })
+    const switches = document.body.querySelectorAll<HTMLElement>('[role="switch"]')
+    expect(switches).toHaveLength(2)
+    switches[1]!.click()
+    await flushPromises()
+    buttons(/^Download$/)[0]!.click()
+    await flushPromises()
+    const [first, second] = requests(mocks.fetcher.mock.calls).map(
+      (request) => new URL(request.url, 'http://local').searchParams,
+    )
+    expect([first!.get('with_media'), first!.get('keep_locations')]).toEqual(['true', 'false'])
+    expect([second!.get('with_media'), second!.get('keep_locations')]).toEqual(['true', 'true'])
+  })
+
+  it('stays open to say which photos still carry their location', async () => {
+    mocks.fetcher.mockImplementation(async () =>
+      zipWithComment(
+        'Familyinator3000 export: photo locations removed, except from 2 files whose ' +
+          'metadata could not be changed safely:\nmedia/a.jpg\nmedia/b.jpg',
+      ),
+    )
+    await open()
+    document.body.querySelector<HTMLElement>('[role="switch"]')!.click()
+    await flushPromises()
+    buttons(/^Download$/)[0]!.click()
+    await flushPromises()
+    expect(mocks.saved).toEqual([{ name: 'familyinator-2026-10-23.gdz', size: expect.any(Number) }])
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    expect(document.body.textContent).toContain(
+      'Saved. 2 photos still say where they were taken: their files could not be changed safely.',
+    )
+    buttons(/^Close$/)[0]!.click()
     expect(wrapper!.emitted('update:show')).toEqual([[false]])
   })
 

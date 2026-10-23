@@ -217,10 +217,52 @@ def test_the_7_0_checker_knows_a_valid_file():
             "crop '1.5' must be a whole number",
         ),
         (("0 @I1@ INDI", "1 BIRT", "2 PLAC X", "3 MAP", "4 LATI 50.1", "4 LONG E1"), "latitude"),
+        (("1 SCHMA", "2 TAG _STAT"), "not an extension tag and its URI"),
+        (("1 SCHMA", "2 TAG STAT https://example.com/stat"), "not an extension tag and its URI"),
+        (
+            ("1 SCHMA", "2 TAG _STAT https://example.com/a", "2 TAG _STAT https://example.com/b"),
+            "_STAT is documented twice",
+        ),
     ],
 )
 def test_the_7_0_checker_finds_what_breaks_the_rules(rows, message):
     assert any(message in found for found in _problems(*rows)), _problems(*rows)
+
+
+@pytest.mark.asyncio
+async def test_the_7_0_file_documents_every_extension_tag_it_writes(owner):
+    """B-P3-1: a 7.0 reader learns what ``_STAT`` and the other own tags mean
+    from ``HEAD.SCHMA``; the file still keeps the 7.0 rules."""
+
+    from app.domain.gedcom.lines import parse
+
+    await kovalenko_archive(owner)
+    one = await owner.person({"type": "birth", "given": "Ганна", "surname": "Ткач"}, sex="female")
+    two = await owner.person({"type": "birth", "given": "Іван", "surname": "Мельник"}, sex="male")
+    await owner.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": one["id"], "partner2_id": two["id"], "kind": "partners"},
+    )
+    text = (await export(owner, "7.0")).decode("utf-8")
+    assert check.check(text) == []
+    records = parse(text).records
+    schema = records[0].first("SCHMA")
+    assert schema is not None
+    documented = {row.value.split(" ")[0] for row in schema.children if row.tag == "TAG"}
+
+    used: set[str] = set()
+    stack = list(records)
+    while stack:
+        node = stack.pop()
+        if node.tag.startswith("_"):
+            used.add(node.tag)
+        stack.extend(node.children)
+    assert "_STAT" in used
+    assert used - documented == set()
+
+    five = (await export(owner, "5.5.1")).decode("utf-8")
+    assert "SCHMA" not in five
 
 
 @pytest.mark.asyncio

@@ -5,14 +5,18 @@ File reads carry the API's credentials like every other route (the frontend
 fetches them as blobs), are scoped to the caller's workspace (another
 workspace's media is a plain 404), and are labelled with the type their bytes
 proved at upload, never HTML or SVG, with ``nosniff`` and a sandboxing CSP.
+A browser may keep a copy but asks again each time (``no-cache``): a request
+that still holds a valid session and the current ``ETag`` gets a bodiless 304,
+so a signed-out browser never shows a cached photo without the API's say.
 """
 
 from __future__ import annotations
 
+import hashlib
 from urllib.parse import quote
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.dependency_error_responses import cursor_error_responses
 from inator_backend_kit.disk_space import INSUFFICIENT_STORAGE
@@ -56,7 +60,8 @@ def _binary_response(*media_types: str) -> dict:
                 media_type: {"schema": {"type": "string", "format": "binary"}}
                 for media_type in media_types
             },
-        }
+        },
+        304: {"description": "Not modified: ``If-None-Match`` names the current ``ETag``"},
     }
 
 
@@ -71,15 +76,38 @@ def _content_disposition(disposition: str, name: str) -> str:
     return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
-def _file_response(stored: queries.StoredFile, disposition: str = "inline") -> Response:
+def _etag(stored: queries.StoredFile, disposition: str) -> str:
+    digest = hashlib.sha256(stored.data)
+    for part in (stored.content_type, stored.file_name, disposition):
+        digest.update(b"\x00" + part.encode("utf-8"))
+    return f'"{digest.hexdigest()[:32]}"'
+
+
+def _matches(request: Request, etag: str) -> bool:
+    """Whether ``If-None-Match`` names this version (weak or strong, or ``*``)."""
+
+    header = request.headers.get("if-none-match")
+    if not header:
+        return False
+    tags = [tag.strip() for tag in header.split(",")]
+    return "*" in tags or any(tag.removeprefix("W/") == etag for tag in tags)
+
+
+def _file_response(
+    request: Request, stored: queries.StoredFile, disposition: str = "inline"
+) -> Response:
+    etag = _etag(stored, disposition)
+    headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
+    if _matches(request, etag):
+        return Response(status_code=304, headers=headers)
     return Response(
         content=stored.data,
         media_type=stored.content_type,
         headers={
+            **headers,
             "Content-Disposition": _content_disposition(disposition, stored.file_name),
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; sandbox",
-            "Cache-Control": "private, max-age=3600",
         },
     )
 
@@ -257,6 +285,7 @@ async def delete_link(
     },
 )
 async def media_file(
+    request: Request,
     media_id: UUID,
     download: bool = Query(default=False, description="Content-Disposition: attachment"),
     workspace: OperationContext = Depends(get_family_context),
@@ -266,7 +295,7 @@ async def media_file(
     """The file exactly as uploaded (with its metadata)."""
 
     stored = await queries.read_file(media_id, Variant.ORIGINAL, workspace, db, store)
-    return _file_response(stored, "attachment" if download else "inline")
+    return _file_response(request, stored, "attachment" if download else "inline")
 
 
 @router.get(
@@ -278,6 +307,7 @@ async def media_file(
     },
 )
 async def media_thumbnail(
+    request: Request,
     media_id: UUID,
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
@@ -286,7 +316,7 @@ async def media_thumbnail(
     """480 px, upright, without metadata; an image's only (404 for a PDF)."""
 
     return _file_response(
-        await queries.read_file(media_id, Variant.THUMBNAIL, workspace, db, store)
+        request, await queries.read_file(media_id, Variant.THUMBNAIL, workspace, db, store)
     )
 
 
@@ -299,6 +329,7 @@ async def media_thumbnail(
     },
 )
 async def media_preview(
+    request: Request,
     media_id: UUID,
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
@@ -306,7 +337,9 @@ async def media_preview(
 ):
     """1600 px for the viewer, upright, without metadata."""
 
-    return _file_response(await queries.read_file(media_id, Variant.PREVIEW, workspace, db, store))
+    return _file_response(
+        request, await queries.read_file(media_id, Variant.PREVIEW, workspace, db, store)
+    )
 
 
 @router.get(
@@ -315,6 +348,7 @@ async def media_preview(
     responses={**_binary_response(VARIANT_TYPE), **_errors(errors.PORTRAIT_NOT_FOUND)},
 )
 async def portrait_file(
+    request: Request,
     portrait_id: UUID,
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
@@ -322,7 +356,7 @@ async def portrait_file(
 ):
     """A person's 256 px square (its url is a person summary's ``portrait_url``)."""
 
-    return _file_response(await queries.read_portrait(portrait_id, workspace, db, store))
+    return _file_response(request, await queries.read_portrait(portrait_id, workspace, db, store))
 
 
 @router.put(

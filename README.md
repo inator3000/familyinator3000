@@ -136,7 +136,10 @@ One file is at most `FAMILY_FILE_MAX_BYTES` (25 MiB; larger answers 413), an
 upload carries at most `FAMILY_UPLOAD_FILES_MAX` (10) files within that size,
 and an archive holds at most `FAMILY_MEDIA_MAX` (20000) media (409). File
 reads need the API's credentials, stay inside the caller's workspace and are
-served with `X-Content-Type-Options: nosniff` and a sandboxing CSP.
+served with `X-Content-Type-Options: nosniff`, a sandboxing CSP and
+`Cache-Control: private, no-cache` with an `ETag`: a browser revalidates every
+read (304 while it still holds a session and the current copy), so a signed-out
+browser cannot show a cached photo.
 
 ### GEDCOM import
 
@@ -165,7 +168,18 @@ record keeps its xref when free), places are written as named on each event's
 date, and every line an import kept goes back where it came from. The 7.0 file
 keeps the 7.0 structure rules (`app/domain/gedcom/check.py`): a kept tag 7.0
 does not allow where it stands is written as an extension tag (`RIN` →
-`_RIN`). A 5 000-person archive exports in about 1 s at 240 MiB.
+`_RIN`), and `HEAD.SCHMA` documents every extension tag the export writes
+itself ([docs/gedcom-extensions.md](docs/gedcom-extensions.md)). A 5 000-person
+archive exports in about 1 s at 240 MiB.
+
+The ZIP leaves the archive, so the photos in it lose where they were taken: the
+EXIF GPS block and the XMP location properties (`exif:GPS…`, IPTC city / state /
+country / location) are taken out of each JPEG, PNG, WebP or AVIF copy without
+touching its pixels or its other metadata. `&keep_locations=true` (the export
+dialog's "Keep photo locations", off by default) packs them as stored. The
+archive's originals never change. A photo whose metadata cannot be changed
+safely is packed as it is; the ZIP's comment says which way the export went and
+names such files, and the dialog says how many.
 
 The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`
 (plain bytes, 512 MiB by default): below it every upload answers 507

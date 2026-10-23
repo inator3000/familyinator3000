@@ -17,13 +17,17 @@ import {
 } from '@inator/ui-kit'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api, type GedcomVersion } from '../../api/client'
+import { locationsLeft, zipComment } from '../../lib/exportSummary'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
 
 const version = ref<GedcomVersion>('7.0')
 const withMedia = ref(false)
+const keepLocations = ref(false)
 const failure = ref('')
+// Saved, but some photos still say where they were taken: the dialog stays to say so.
+const left = ref(0)
 // A download that comes back after the dialog closed (and maybe opened
 // again) is not saved.
 let opening = 0
@@ -32,6 +36,21 @@ const versionOptions = [
   { label: 'GEDCOM 7.0', value: '7.0' },
   { label: '5.5.1 for older programs', value: '5.5.1' },
 ]
+
+const leftNote = computed(() => {
+  const one = left.value === 1
+  return (
+    `Saved. ${left.value} ${one ? 'photo still says where it was' : 'photos still say where they were'} ` +
+    `taken: ${one ? 'its file' : 'their files'} could not be changed safely. The ZIP's comment ` +
+    `names ${one ? 'it' : 'them'}.`
+  )
+})
+
+const locationNote = computed(() =>
+  keepLocations.value
+    ? 'The photos keep where they were taken (GPS), as in the archive.'
+    : 'Off: the photos in the ZIP lose where they were taken (GPS). The archive keeps its originals.',
+)
 
 const fileNote = computed(() => {
   if (!withMedia.value) return 'One .ged file (UTF-8), without the photos and scans.'
@@ -44,18 +63,29 @@ watch(
   () => props.show,
   (show) => {
     opening += 1
-    if (show) failure.value = ''
+    if (show) {
+      failure.value = ''
+      left.value = 0
+    }
   },
 )
 
 const { pending: downloading, run: download } = useAsyncAction(async () => {
   const mine = opening
   failure.value = ''
+  left.value = 0
+  const stripping = withMedia.value && !keepLocations.value
   try {
-    const file = await api.exportGedcom({ version: version.value, withMedia: withMedia.value })
+    const file = await api.exportGedcom({
+      version: version.value,
+      withMedia: withMedia.value,
+      keepLocations: keepLocations.value,
+    })
+    const unchanged = stripping ? locationsLeft(await zipComment(file.blob)) : 0
     if (mine !== opening) return
     downloadBlob(file.blob, file.name)
-    emit('update:show', false)
+    if (unchanged) left.value = unchanged
+    else emit('update:show', false)
   } catch (error) {
     if (mine === opening) failure.value = requestFailureMessage(error, 'The export failed')
   }
@@ -87,15 +117,26 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
         size="small"
         :disabled="downloading"
       />
+      <ToggleField
+        v-if="withMedia"
+        v-model="keepLocations"
+        label="Keep photo locations"
+        :description="locationNote"
+        size="small"
+        :disabled="downloading"
+      />
     </FormStack>
     <p class="export-note">
       Everything in the archive: people, names, families, events with their places as named at the
       time, sources and citations, and what imported files said that the archive keeps as written.
     </p>
     <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
+    <InlineNotice v-else-if="left" tone="warning">{{ leftNote }}</InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="downloading" @click="emit('update:show', false)">Cancel</SoftButton>
+        <SoftButton :disabled="downloading" @click="emit('update:show', false)">
+          {{ left ? 'Close' : 'Cancel' }}
+        </SoftButton>
         <ActionButton :loading="downloading" @click="download">
           <template #icon><n-icon :component="DownloadOutline" /></template>Download
         </ActionButton>

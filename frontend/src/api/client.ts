@@ -292,10 +292,19 @@ export const api = {
   deletePortrait: (personId: string) =>
     request<{ ok: boolean }>(`/people/${personId}/portrait`, { method: 'DELETE' }),
   imports: (init: ApiRequestOptions = {}) => request<ImportList>('/imports', init),
-  /** The whole archive as GEDCOM (a GEDZIP / ZIP with the photos); the file and its name. */
-  exportGedcom: async ({ version, withMedia }: { version: GedcomVersion; withMedia: boolean }) => {
+  /** The whole archive as GEDCOM (a GEDZIP / ZIP with the photos, their locations removed unless
+   * kept); the file and its name. */
+  exportGedcom: async ({
+    version,
+    withMedia,
+    keepLocations = false,
+  }: {
+    version: GedcomVersion
+    withMedia: boolean
+    keepLocations?: boolean
+  }) => {
     const response = await request<Response>('/export/gedcom', {
-      query: { version, with_media: withMedia },
+      query: { version, with_media: withMedia, keep_locations: withMedia && keepLocations },
       responseType: 'response',
     })
     return { blob: await response.blob(), name: attachmentName(response) }

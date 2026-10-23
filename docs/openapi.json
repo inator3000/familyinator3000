@@ -18359,6 +18359,18 @@
             }
           },
           {
+            "description": "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. The ZIP's comment says which, and names a photo it could not be taken out of.",
+            "in": "query",
+            "name": "keep_locations",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. The ZIP's comment says which, and names a photo it could not be taken out of.",
+              "title": "Keep Locations",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Workspace-ID",
             "required": false,
@@ -31061,6 +31073,9 @@
             },
             "description": "The stored bytes"
           },
+          "304": {
+            "description": "Not modified: ``If-None-Match`` names the current ``ETag``"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -32846,6 +32861,9 @@
             },
             "description": "The stored bytes"
           },
+          "304": {
+            "description": "Not modified: ``If-None-Match`` names the current ``ETag``"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -33211,6 +33229,9 @@
               }
             },
             "description": "The stored bytes"
+          },
+          "304": {
+            "description": "Not modified: ``If-None-Match`` names the current ``ETag``"
           },
           "400": {
             "content": {
@@ -47766,6 +47787,9 @@
               }
             },
             "description": "The stored bytes"
+          },
+          "304": {
+            "description": "Not modified: ``If-None-Match`` names the current ``ETag``"
           },
           "400": {
             "content": {

@@ -1,0 +1,509 @@
+"""Where a photo was taken, taken out of a copy of its file for an export.
+
+A phone writes the place into the photo: the EXIF GPS block, and in XMP the
+``exif:GPS…`` properties and the IPTC location fields. The archive keeps
+every original byte for byte; a GEDZIP leaves it, so the export removes the
+place from the copy it packs unless the user keeps it.
+
+The pixels are never decoded or re-encoded. Every change is made where the
+metadata stands and keeps its length (a removed EXIF entry leaves the IFD
+shorter by one entry and zeros behind it; a removed XMP property becomes
+spaces), so offsets inside the file (a JPEG's second picture, an AVIF's
+items) stay right and PNG chunks only need their CRC again. JPEG, PNG, WebP
+and AVIF are handled (the photo types the archive takes). A file whose
+metadata cannot be read the way the format says, or that still names a
+place afterwards, is not changed: ``strip`` answers ``None`` and the export
+packs the original and says so.
+"""
+
+from __future__ import annotations
+
+import re
+import struct
+import zlib
+from io import BytesIO
+
+from PIL import Image
+
+GPS_IFD = 0x8825
+XMP_TAG = 700  # TIFF XMLPacket
+_EXIF_ID = b"Exif\x00\x00"
+_XMP_ID = b"http://ns.adobe.com/xap/1.0/\x00"
+_XMP_EXTENSION_ID = b"http://ns.adobe.com/xmp/extension/\x00"
+_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
+_MAX_IFDS = 8
+
+# XMP properties that say where: any ``GPS…`` property (``exif:GPSLatitude``,
+# a drone's ``GpsLatitude``) and the IPTC location fields.
+_NAME = (
+    rb"(?!xmlns:)(?:[A-Za-z_][\w.-]*:[Gg][Pp][Ss][\w.-]*"
+    rb"|Iptc4xmpCore:(?:Location|CountryCode)|photoshop:(?:City|State|Country)"
+    rb"|Iptc4xmpExt:Location(?:Created|Shown))(?![\w.-])"
+)
+_XMP_ELEMENT = re.compile(rb"<(" + _NAME + rb")\b[^<>]*?(?:/>|>.*?</\1\s*>)", re.DOTALL)
+_XMP_ATTRIBUTE = re.compile(rb"(?<=\s)" + _NAME + rb"\s*=\s*(?:\"[^\"]*\"|'[^']*')")
+_XMP_LEFT = re.compile(_NAME)
+
+
+class Unsafe(Exception):
+    """The metadata does not read the way its format says."""
+
+
+def _blank(match: re.Match[bytes]) -> bytes:
+    return b" " * (match.end() - match.start())
+
+
+def scrub_xmp(packet: bytes) -> bytes:
+    """The XMP packet with every location property turned into spaces (same length)."""
+
+    packet = _XMP_ELEMENT.sub(_blank, packet)
+    return _XMP_ATTRIBUTE.sub(_blank, packet)
+
+
+def _xmp_names_place(packet: bytes) -> bool:
+    return _XMP_LEFT.search(packet) is not None
+
+
+# -- EXIF (TIFF) ---------------------------------------------------------------------------------
+
+
+class _Tiff:
+    """A TIFF structure in ``buf[start:end]``; offsets are relative to ``start``."""
+
+    def __init__(self, buf: bytearray, start: int, end: int) -> None:
+        if end - start < 8 or end > len(buf):
+            raise Unsafe("short TIFF")
+        order = bytes(buf[start : start + 2])
+        if order == b"II":
+            self.order = "<"
+        elif order == b"MM":
+            self.order = ">"
+        else:
+            raise Unsafe("TIFF byte order")
+        self.buf, self.start, self.end = buf, start, end
+        if self.u16(2) != 42:
+            raise Unsafe("TIFF magic")
+
+    def _at(self, offset: int, size: int) -> int:
+        if offset < 0 or self.start + offset + size > self.end:
+            raise Unsafe("TIFF offset out of range")
+        return self.start + offset
+
+    def u16(self, offset: int) -> int:
+        return struct.unpack_from(self.order + "H", self.buf, self._at(offset, 2))[0]
+
+    def u32(self, offset: int) -> int:
+        return struct.unpack_from(self.order + "I", self.buf, self._at(offset, 4))[0]
+
+    def wipe(self, offset: int, size: int) -> None:
+        at = self._at(offset, size)
+        self.buf[at : at + size] = bytes(size)
+
+    def entries(self, ifd: int) -> list[tuple[int, int, int, int, int]]:
+        """(entry offset, tag, type, count, value offset) of each entry of an IFD."""
+
+        count = self.u16(ifd)
+        self._at(ifd, 2 + 12 * count + 4)
+        found = []
+        for index in range(count):
+            entry = ifd + 2 + 12 * index
+            tag, kind, number = self.u16(entry), self.u16(entry + 2), self.u32(entry + 4)
+            size = _TYPE_SIZES.get(kind, 1) * number
+            value = entry + 8 if size <= 4 else self.u32(entry + 8)
+            found.append((entry, tag, kind, number, value))
+        return found
+
+    def ifds(self) -> list[int]:
+        found: list[int] = []
+        ifd = self.u32(4)
+        while ifd and len(found) < _MAX_IFDS:
+            if ifd in found:
+                raise Unsafe("IFD loop")
+            found.append(ifd)
+            ifd = self.u32(ifd + 2 + 12 * self.u16(ifd))
+        return found
+
+    def drop_entry(self, ifd: int, entry: int) -> None:
+        """Remove one entry: the ones after it and the next-IFD offset move up 12 bytes."""
+
+        count = self.u16(ifd)
+        tail_end = self._at(ifd, 2 + 12 * count + 4) + 2 + 12 * count + 4
+        at = self._at(entry, 12)
+        self.buf[at : tail_end - 12] = self.buf[at + 12 : tail_end]
+        self.buf[tail_end - 12 : tail_end] = bytes(12)
+        self.buf[self._at(ifd, 2) : self._at(ifd, 2) + 2] = struct.pack(self.order + "H", count - 1)
+
+    def strip(self) -> None:
+        for ifd in self.ifds():
+            for entry, tag, kind, number, value in reversed(self.entries(ifd)):
+                if tag == GPS_IFD:
+                    gps = self.u32(entry + 8)
+                    for _e, _t, gkind, gnumber, gvalue in self.entries(gps):
+                        size = _TYPE_SIZES.get(gkind, 1) * gnumber
+                        if size > 4:
+                            self.wipe(gvalue, size)
+                    self.wipe(gps, 2 + 12 * self.u16(gps) + 4)
+                    self.drop_entry(ifd, entry)
+                elif tag == XMP_TAG:
+                    size = _TYPE_SIZES.get(kind, 1) * number
+                    at = self._at(value, size)
+                    self.buf[at : at + size] = scrub_xmp(bytes(self.buf[at : at + size]))
+
+    def names_place(self) -> bool:
+        for ifd in self.ifds():
+            for _entry, tag, kind, number, value in self.entries(ifd):
+                if tag == GPS_IFD:
+                    return True
+                if tag == XMP_TAG:
+                    size = _TYPE_SIZES.get(kind, 1) * number
+                    at = self._at(value, size)
+                    if _xmp_names_place(bytes(self.buf[at : at + size])):
+                        return True
+        return False
+
+
+def _exif(buf: bytearray, start: int, end: int, apply: bool) -> bool:
+    """Strip (``apply``) or look at the EXIF in ``buf[start:end]``; whether it names a place."""
+
+    if bytes(buf[start : start + 6]) == _EXIF_ID:
+        start += 6
+    tiff = _Tiff(buf, start, end)
+    if apply:
+        tiff.strip()
+    return tiff.names_place()
+
+
+def _xmp(buf: bytearray, start: int, end: int, apply: bool) -> bool:
+    if apply:
+        buf[start:end] = scrub_xmp(bytes(buf[start:end]))
+    return _xmp_names_place(bytes(buf[start:end]))
+
+
+# -- JPEG -----------------------------------------------------------------------------------------
+
+_APP1 = re.compile(rb"\xff\xe1(..)(" + re.escape(_EXIF_ID) + rb"|" + re.escape(_XMP_ID) + rb"|"
+                   + re.escape(_XMP_EXTENSION_ID) + rb")", re.DOTALL)  # fmt: skip
+
+
+def _jpeg(buf: bytearray, apply: bool) -> bool:
+    """Every APP1 EXIF / XMP segment of the file, a second picture's (MPO) too.
+
+    Inside entropy-coded data ``FF`` is followed only by ``00`` or a restart
+    marker, so an ``FF E1`` with an EXIF or XMP name is a segment."""
+
+    if not buf.startswith(b"\xff\xd8"):
+        raise Unsafe("not a JPEG")
+    named = False
+    extended: list[tuple[int, int]] = []
+    for match in _APP1.finditer(bytes(buf)):
+        (length,) = struct.unpack(">H", match.group(1))
+        end = match.start() + 2 + length
+        if end > len(buf) or length < 2 + len(match.group(2)):
+            raise Unsafe("JPEG segment length")
+        body = match.end()
+        if match.group(2) == _EXIF_ID:
+            named = _exif(buf, body, end, apply) or named
+        elif match.group(2) == _XMP_ID:
+            named = _xmp(buf, body, end, apply) or named
+        else:
+            extended.append((body + 40, end))  # GUID (32) + full length (4) + offset (4)
+            named = _xmp(buf, body + 40, end, apply) or named
+    if extended and _xmp_names_place(b"".join(bytes(buf[a:b]) for a, b in extended)):
+        named = True  # a property split across two chunks
+    return named
+
+
+# -- PNG ------------------------------------------------------------------------------------------
+
+_PNG = b"\x89PNG\r\n\x1a\n"
+
+
+def _png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
+    if not data.startswith(_PNG):
+        raise Unsafe("not a PNG")
+    chunks, at = [], len(_PNG)
+    while at < len(data):
+        if at + 12 > len(data):
+            raise Unsafe("PNG chunk")
+        (length,) = struct.unpack_from(">I", data, at)
+        kind = data[at + 4 : at + 8]
+        end = at + 12 + length
+        if end > len(data):
+            raise Unsafe("PNG chunk length")
+        chunks.append((kind, data[at + 8 : at + 8 + length]))
+        at = end
+        if kind == b"IEND":
+            break
+    return chunks
+
+
+def _png_chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+
+def _png_text(kind: bytes, body: bytes) -> tuple[bytes, bytes, object] | None:
+    """(keyword, text, how to write a new text back) of a tEXt / zTXt / iTXt chunk."""
+
+    if kind not in (b"tEXt", b"zTXt", b"iTXt"):
+        return None
+    keyword, sep, rest = body.partition(b"\x00")
+    if not sep:
+        raise Unsafe("PNG text keyword")
+    if kind == b"tEXt":
+        return keyword, rest, lambda text: keyword + b"\x00" + text
+    if kind == b"zTXt":
+        if not rest or rest[0] != 0:
+            raise Unsafe("zTXt method")
+        return (
+            keyword,
+            zlib.decompress(rest[1:]),
+            lambda text: keyword + b"\x00\x00" + zlib.compress(text),
+        )
+    if kind == b"iTXt":
+        if len(rest) < 2:
+            raise Unsafe("iTXt flags")
+        flag, method = rest[0], rest[1]
+        language, _, rest = rest[2:].partition(b"\x00")
+        translated, _, text = rest.partition(b"\x00")
+        head = keyword + b"\x00" + bytes((flag, method)) + language + b"\x00" + translated + b"\x00"
+        if flag:
+            if method != 0:
+                raise Unsafe("iTXt method")
+            return keyword, zlib.decompress(text), lambda new: head + zlib.compress(new)
+        return keyword, text, lambda new: head + new
+    return None
+
+
+def _raw_profile(text: bytes) -> bytearray:
+    """ImageMagick's ``Raw profile type …``: a name, a length, then hex."""
+
+    parts = text.split(None, 2)
+    if len(parts) != 3:
+        raise Unsafe("raw profile")
+    data = bytearray(bytes.fromhex(parts[2].decode("ascii")))
+    if len(data) != int(parts[1]):
+        raise Unsafe("raw profile length")
+    return data
+
+
+def _raw_profile_text(name: bytes, data: bytes) -> bytes:
+    hexed = data.hex().encode("ascii")
+    rows = b"\n".join(hexed[at : at + 72] for at in range(0, len(hexed), 72))
+    return b"\n" + name + b"\n" + str(len(data)).rjust(8).encode() + b"\n" + rows + b"\n"
+
+
+def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
+    out = [_PNG]
+    named = False
+    for kind, body in _png_chunks(data):
+        if kind == b"eXIf":
+            buf = bytearray(body)
+            named = _exif(buf, 0, len(buf), apply) or named
+            body = bytes(buf)
+        elif (text := _png_text(kind, body)) is not None:
+            keyword, value, write = text
+            if keyword == b"XML:com.adobe.xmp":
+                buf = bytearray(value)
+                named = _xmp(buf, 0, len(buf), apply) or named
+                body = write(bytes(buf)) if apply else body  # type: ignore[operator]
+            elif keyword.lower() in (b"raw profile type exif", b"raw profile type app1",
+                                     b"raw profile type xmp"):  # fmt: skip
+                profile = _raw_profile(value)
+                if keyword.lower().endswith(b"xmp"):
+                    named = _xmp(profile, 0, len(profile), apply) or named
+                elif profile.startswith(_EXIF_ID) or profile[:2] in (b"II", b"MM"):
+                    named = _exif(profile, 0, len(profile), apply) or named
+                elif _xmp_names_place(bytes(profile)):
+                    raise Unsafe("APP1 profile with XMP")
+                if apply:
+                    name = value.split(None, 1)[0]
+                    body = write(_raw_profile_text(name, bytes(profile)))  # type: ignore[operator]
+        out.append(_png_chunk(kind, body))
+    return b"".join(out), named
+
+
+# -- WebP -----------------------------------------------------------------------------------------
+
+
+def _webp(buf: bytearray, apply: bool) -> bool:
+    if buf[:4] != b"RIFF" or buf[8:12] != b"WEBP":
+        raise Unsafe("not a WebP")
+    named = False
+    at = 12
+    while at + 8 <= len(buf):
+        kind = bytes(buf[at : at + 4])
+        (size,) = struct.unpack_from("<I", buf, at + 4)
+        end = at + 8 + size
+        if end > len(buf):
+            raise Unsafe("WebP chunk size")
+        if kind == b"EXIF":
+            named = _exif(buf, at + 8, end, apply) or named
+        elif kind == b"XMP ":
+            named = _xmp(buf, at + 8, end, apply) or named
+        at = end + (size & 1)
+    return named
+
+
+# -- AVIF (ISO base media file format) ------------------------------------------------------------
+
+
+def _boxes(buf: bytearray, start: int, end: int):
+    at = start
+    while at + 8 <= end:
+        (size,) = struct.unpack_from(">I", buf, at)
+        kind = bytes(buf[at + 4 : at + 8])
+        head = 8
+        if size == 1:
+            if at + 16 > end:
+                raise Unsafe("box size")
+            (size,) = struct.unpack_from(">Q", buf, at + 8)
+            head = 16
+        elif size == 0:
+            size = end - at
+        if size < head or at + size > end:
+            raise Unsafe("box size")
+        yield kind, at + head, at + size
+        at += size
+
+
+def _avif_items(buf: bytearray) -> list[tuple[str, int, int]]:
+    """("exif" | "xmp", start, end) of each metadata item's bytes."""
+
+    meta = next(((s, e) for kind, s, e in _boxes(buf, 0, len(buf)) if kind == b"meta"), None)
+    if meta is None:
+        return []
+    kinds: dict[int, str] = {}
+    places: dict[int, list[tuple[int, int, int]]] = {}
+    idat = None
+    for kind, start, end in _boxes(buf, meta[0] + 4, meta[1]):
+        if kind == b"idat":
+            idat = start
+        elif kind == b"iinf":
+            version = buf[start]
+            at = start + 4 + (2 if version == 0 else 4)
+            for ikind, istart, _iend in _boxes(buf, at, end):
+                if ikind != b"infe":
+                    continue
+                iversion = buf[istart]
+                if iversion < 2:
+                    continue
+                at = istart + 4
+                if iversion == 2:
+                    (item,) = struct.unpack_from(">H", buf, at)
+                    at += 2
+                else:
+                    (item,) = struct.unpack_from(">I", buf, at)
+                    at += 4
+                item_type = bytes(buf[at + 2 : at + 6])
+                if item_type == b"Exif":
+                    kinds[item] = "exif"
+                elif item_type == b"mime":
+                    rest = bytes(buf[at + 6 : _iend])
+                    _name, _, rest = rest.partition(b"\x00")
+                    content_type = rest.partition(b"\x00")[0]
+                    if content_type == b"application/rdf+xml":
+                        kinds[item] = "xmp"
+        elif kind == b"iloc":
+            places.update(_iloc(buf, start, end))
+    found = []
+    for item, what in kinds.items():
+        extents = places.get(item)
+        if not extents or len(extents) != 1:
+            raise Unsafe("metadata item in pieces")
+        method, offset, length = extents[0]
+        if method == 1:
+            if idat is None:
+                raise Unsafe("idat")
+            offset += idat
+        elif method != 0:
+            raise Unsafe("item construction")
+        if offset + length > len(buf) or length == 0:
+            raise Unsafe("item extent")
+        found.append((what, offset, offset + length))
+    return found
+
+
+def _iloc(buf: bytearray, start: int, end: int) -> dict[int, list[tuple[int, int, int]]]:
+    version = buf[start]
+    at = start + 4
+    sizes = buf[at] >> 4, buf[at] & 15, buf[at + 1] >> 4, (buf[at + 1] & 15 if version else 0)
+    offset_size, length_size, base_size, index_size = sizes
+    at += 2
+
+    def number(width: int) -> int:
+        nonlocal at
+        if at + width > end:
+            raise Unsafe("iloc")
+        value = int.from_bytes(buf[at : at + width], "big") if width else 0
+        at += width
+        return value
+
+    count = number(2 if version < 2 else 4)
+    found = {}
+    for _ in range(count):
+        item = number(2 if version < 2 else 4)
+        method = number(2) & 15 if version else 0
+        number(2)  # data reference index
+        base = number(base_size)
+        extents = []
+        for _ in range(number(2)):
+            number(index_size)
+            extents.append((method, base + number(offset_size), number(length_size)))
+        found[item] = extents
+    return found
+
+
+def _avif(buf: bytearray, apply: bool) -> bool:
+    named = False
+    for what, start, end in _avif_items(buf):
+        if what == "exif":
+            # The item starts with the offset of the TIFF header after these 4 bytes.
+            (skip,) = struct.unpack_from(">I", buf, start)
+            named = _exif(buf, start + 4 + skip, end, apply) or named
+        else:
+            named = _xmp(buf, start, end, apply) or named
+    return named
+
+
+# -- the export's entry ---------------------------------------------------------------------------
+
+
+def _run(data: bytes, content_type: str, apply: bool) -> tuple[bytes, bool]:
+    if content_type == "image/png":
+        return _png(data, apply)
+    buf = bytearray(data)
+    if content_type == "image/jpeg":
+        named = _jpeg(buf, apply)
+    elif content_type == "image/webp":
+        named = _webp(buf, apply)
+    elif content_type == "image/avif":
+        named = _avif(buf, apply)
+    else:
+        raise Unsafe("not a photo type")
+    return bytes(buf), named
+
+
+def names_place(data: bytes, content_type: str) -> bool:
+    """Whether the file's metadata says where it was taken."""
+
+    return _run(data, content_type, apply=False)[1]
+
+
+def strip(data: bytes, content_type: str) -> bytes | None:
+    """The file without its location; ``None`` when that cannot be done safely
+    (the export then packs the original). A file without one comes back as it is."""
+
+    try:
+        out, named = _run(data, content_type, apply=True)
+        if named or names_place(out, content_type):
+            return None
+        if out != data:
+            with Image.open(BytesIO(out)) as image:
+                if image.getexif().get_ifd(GPS_IFD):
+                    return None
+    except Unsafe, struct.error, zlib.error, ValueError, IndexError, OSError:
+        return None
+    return out
+
+
+__all__ = ["names_place", "scrub_xmp", "strip"]

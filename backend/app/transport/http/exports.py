@@ -48,6 +48,14 @@ async def export_gedcom_file(
         default=False,
         description="A ZIP with the photos and scans: GEDZIP (.gdz) for 7.0, .zip for 5.5.1",
     ),
+    keep_locations: bool = Query(
+        default=False,
+        description=(
+            "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the "
+            "copies the ZIP packs. Off: the copies lose it; the archive's originals never change. "
+            "The ZIP's comment says which, and names a photo it could not be taken out of."
+        ),
+    ),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
     store: FileStore = Depends(get_file_store),
@@ -56,7 +64,7 @@ async def export_gedcom_file(
     event's date, sources, citations, media links, and every line an import
     kept, with pointers that stay the same from one export to the next."""
 
-    found = await export_gedcom(version.value, with_media, workspace, db, store)
+    found = await export_gedcom(version.value, with_media, workspace, db, store, keep_locations)
     return StreamingResponse(
         found.chunks,
         media_type=found.media_type,

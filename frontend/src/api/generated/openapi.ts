@@ -8297,6 +8297,8 @@ export interface operations {
                 version?: components["schemas"]["GedcomVersion"];
                 /** @description A ZIP with the photos and scans: GEDZIP (.gdz) for 7.0, .zip for 5.5.1 */
                 with_media?: boolean;
+                /** @description With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. The ZIP's comment says which, and names a photo it could not be taken out of. */
+                keep_locations?: boolean;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;
@@ -12667,6 +12669,13 @@ export interface operations {
                     "text/plain; charset=utf-8": string;
                 };
             };
+            /** @description Not modified: ``If-None-Match`` names the current ``ETag`` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
             400: {
                 headers: {
@@ -13267,6 +13276,13 @@ export interface operations {
                     "image/webp": string;
                 };
             };
+            /** @description Not modified: ``If-None-Match`` names the current ``ETag`` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
             400: {
                 headers: {
@@ -13391,6 +13407,13 @@ export interface operations {
                 content: {
                     "image/webp": string;
                 };
+            };
+            /** @description Not modified: ``If-None-Match`` names the current ``ETag`` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
             400: {
@@ -18291,6 +18314,13 @@ export interface operations {
                 content: {
                     "image/webp": string;
                 };
+            };
+            /** @description Not modified: ``If-None-Match`` names the current ``ETag`` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
             400: {

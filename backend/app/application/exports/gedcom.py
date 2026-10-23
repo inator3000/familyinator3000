@@ -16,6 +16,9 @@ no structure for travel as extension tags the import reads back:
 ``_LIVING``, ``_PRIM``, ``_CROP`` and ``_PHRASE`` (5.5.1), ``_STAT``, ``_TYPE`` (source
 kind), ``_ABBR`` (repository short name), ``_KIND`` / ``_DATE`` / ``_PLAC``
 (media), ``_SOUR`` (a citation of a child link in 7.0), ``_MILT``, ``_SEPR``.
+The 7.0 file documents each extension tag it writes itself in ``HEAD.SCHMA``
+(``EXTENSION_TAGS``, described in ``docs/gedcom-extensions.md``); a kept line's
+tag from another program stays undocumented, as it came.
 """
 
 from __future__ import annotations
@@ -63,6 +66,14 @@ VERSIONS = ("7.0", "5.5.1")
 PRODUCT = "FAMILYINATOR3000"
 PRODUCT_NAME = "Familyinator3000"
 PRODUCT_VERSION = "0.1.0"
+EXTENSION_URI = (
+    "https://gitea.misaka.ai/inator3000/familyinator3000/src/branch/main/docs/gedcom-extensions.md#"
+)
+# The extension tags the 7.0 writer itself uses (``docs/gedcom-extensions.md``).
+EXTENSION_TAGS = (
+    "_ABBR", "_DATE", "_FREL", "_KIND", "_LIVING", "_MILT", "_MREL", "_PATR", "_PLAC",
+    "_PRIM", "_SEPR", "_SOUR", "_STAT", "_TYPE", "_URL", "_VALUE",
+)  # fmt: skip
 
 SEX = {"male": "M", "female": "F", "other": "X", "unknown": "U"}
 QUALITY = {"primary": "3", "secondary": "2", "questionable": "1", "unreliable": "0"}
@@ -1155,6 +1166,9 @@ class Exporter:
         head = Line("HEAD")
         if self.v7:
             head.add("GEDC").add("VERS", "7.0")
+            schema = head.add("SCHMA")
+            for tag in EXTENSION_TAGS:
+                schema.add("TAG", f"{tag} {EXTENSION_URI}{tag.lower()}")
         source = head.add("SOUR", PRODUCT)
         source.add("VERS", PRODUCT_VERSION)
         source.add("NAME", PRODUCT_NAME)
@@ -1294,4 +1308,4 @@ def zip_name(media: Media, used: set[str]) -> str:
     return candidate
 
 
-__all__ = ["VERSIONS", "Exporter", "Snapshot", "load", "zip_name"]
+__all__ = ["EXTENSION_TAGS", "VERSIONS", "Exporter", "Snapshot", "load", "zip_name"]

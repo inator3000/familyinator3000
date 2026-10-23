@@ -4,8 +4,9 @@
 breaks the rules: a standard tag where the structure does not allow it, a
 substructure too often or missing, an enumeration value outside its set, a
 pointer to nothing or to the wrong kind of record, a date, coordinate or
-crop that does not parse, ``CONC`` (gone in 7.0). Extension tags
-(``_XYZ``) are allowed anywhere, with anything under them.
+crop that does not parse, ``CONC`` (gone in 7.0), a ``HEAD.SCHMA.TAG``
+that is not an extension tag and its URI or documents a tag twice. Extension
+tags (``_XYZ``) are allowed anywhere, with anything under them.
 
 ``allowed`` answers the writer's question: may this standard tag stand
 under that structure?
@@ -340,6 +341,7 @@ _LONG = re.compile(r"^[EW]\d+(\.\d+)?$")
 _MIME = re.compile(r"^[A-Za-z0-9!#$&^_.+-]+/[A-Za-z0-9!#$&^_.+-]+$")
 _TIME = re.compile(r"^\d{1,2}:\d{2}(:\d{2}(\.\d+)?)?Z?$")
 _INTEGER = re.compile(r"^\d+$")
+_EXTENSION_TAG = re.compile(r"^_[A-Z0-9_]+$")
 
 
 def allowed(structure: str, tag: str) -> bool:
@@ -365,6 +367,7 @@ class _Checker:
     def __init__(self, records: list[Node]) -> None:
         self.records = records
         self.kinds: dict[str, str] = {}
+        self.documented: set[str] = set()
         self.problems: list[Problem] = []
 
     def problem(self, node: Node, path: str, message: str) -> None:
@@ -444,6 +447,14 @@ class _Checker:
             self.problem(node, path, f"crop {value!r} must be a whole number")
         if tag in _EVENTS_WITH_Y and structure in ("INDI", "FAM") and value not in (None, "Y"):
             self.problem(node, path, f"an event's value is Y or nothing, not {value!r}")
+        if structure == "SCHMA" and tag == "TAG":
+            parts = (value or "").split(" ")
+            if len(parts) != 2 or not _EXTENSION_TAG.match(parts[0]) or ":" not in parts[1]:
+                self.problem(node, path, f"{value!r} is not an extension tag and its URI")
+            elif parts[0] in self.documented:
+                self.problem(node, path, f"{parts[0]} is documented twice")
+            else:
+                self.documented.add(parts[0])
         if record_level and tag not in ("HEAD", "TRLR") and node.xref is None:
             self.problem(node, path, f"a {tag} record needs an xref")
 

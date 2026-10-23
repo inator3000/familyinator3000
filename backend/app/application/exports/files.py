@@ -9,6 +9,11 @@ and the archive is let go before anything is sent. Sending reads that file
 in pieces and, for a ZIP, each media file from the store when its turn
 comes (the ZIP written as a stream, data descriptors, no seeking): a slow
 or vanished client holds a file handle, not the archive or the slot.
+
+Photos in a ZIP lose where they were taken (``locations.strip``) unless the
+user keeps it; the archive's own files are never changed. The ZIP's comment
+says which way it went, and names a photo whose location could not be taken
+out safely (packed as it is).
 """
 
 from __future__ import annotations
@@ -28,6 +33,7 @@ from inator_backend_kit.context import OperationContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
+from app.application.exports import locations
 from app.application.exports.gedcom import Exporter, load, zip_name
 from app.ports.files import FileStore, Variant
 
@@ -42,6 +48,11 @@ _STORED = ("image/", "application/pdf")
 # 600 MiB): one build per process at a time.
 MAX_BUILDS = 1
 _SLOTS = threading.BoundedSemaphore(MAX_BUILDS)
+_PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp", "image/avif")
+# The ZIP comment's limit is 65 535 bytes; the list of names stops well before.
+_COMMENT_NAMES = 60_000
+SUMMARY_KEPT = "Familyinator3000 export: photo locations kept."
+SUMMARY_REMOVED = "Familyinator3000 export: photo locations removed."
 
 
 @dataclass
@@ -110,10 +121,37 @@ def _text(handle: IO[bytes]) -> Iterator[bytes]:
             yield piece
 
 
+def summary(keep_locations: bool, unchanged: list[str]) -> str:
+    """The ZIP's comment: whether photo locations went, and where they could not."""
+
+    if keep_locations:
+        return SUMMARY_KEPT
+    if not unchanged:
+        return SUMMARY_REMOVED
+    count = len(unchanged)
+    head = (
+        f"Familyinator3000 export: photo locations removed, except from {count} "
+        f"{'file' if count == 1 else 'files'} whose metadata could not be changed safely:"
+    )
+    names, size = [], len(head)
+    for name in unchanged:
+        size += len(name.encode("utf-8")) + 1
+        if size > _COMMENT_NAMES:
+            names.append("…")
+            break
+        names.append(name)
+    return "\n".join([head, *names])
+
+
 def _zip(
-    handle: IO[bytes], workspace_id: UUID, files: list[_File], store: FileStore
+    handle: IO[bytes],
+    workspace_id: UUID,
+    files: list[_File],
+    store: FileStore,
+    keep_locations: bool,
 ) -> Iterator[bytes]:
     sink = _Sink()
+    unchanged: list[str] = []
     with handle, zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED) as archive:
         with archive.open(GEDCOM_MEMBER, "w") as member:
             while piece := handle.read(_PIECE):
@@ -124,12 +162,19 @@ def _zip(
             data = store.read(workspace_id, item.media_id, Variant.ORIGINAL)
             if data is None:
                 continue
+            if not keep_locations and item.content_type in _PHOTO_TYPES:
+                stripped = locations.strip(data, item.content_type)
+                if stripped is None:
+                    unchanged.append(item.path)
+                else:
+                    data = stripped
             info = zipfile.ZipInfo(item.path, _zip_time(item.created_at))
             stored = item.content_type.startswith(_STORED)
             info.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
             del data
             yield sink.drain()
+        archive.comment = summary(keep_locations, unchanged).encode("utf-8")
     yield sink.drain()
 
 
@@ -175,13 +220,14 @@ async def export_gedcom(
     workspace: OperationContext,
     db: AsyncSession,
     store: FileStore,
+    keep_locations: bool = False,
 ) -> ExportFile:
     stamp = datetime.now(UTC)
     handle, files = await _build(version, with_media, workspace.workspace_id, db, stamp)
     day = stamp.strftime("%Y-%m-%d")
     if not with_media:
         return ExportFile(f"familyinator-{day}.ged", GEDCOM_TYPE, _text(handle))
-    chunks = _zip(handle, workspace.workspace_id, files, store)
+    chunks = _zip(handle, workspace.workspace_id, files, store, keep_locations)
     if version == "7.0":
         return ExportFile(f"familyinator-{day}.gdz", GEDZIP_TYPE, chunks)
     return ExportFile(f"familyinator-{day}-gedcom-5.5.1.zip", ZIP_TYPE, chunks)
@@ -194,4 +240,5 @@ __all__ = [
     "ExportFile",
     "export_gedcom",
     "exporter_for",
+    "summary",
 ]

@@ -22,6 +22,7 @@ from app.application.media import decode
 from app.infrastructure.file_store import DiskFileStore, get_file_store
 from app.ports.files import FileLimits
 from app.transport.dependencies import get_file_limits
+from tests.app_http import app_request_raw
 from tests.family_support import Member, member, name
 from tests.media_support import (
     PDF,
@@ -153,7 +154,7 @@ async def test_a_photo_round_trips_upright_without_metadata(api_database, file_s
     assert headers["content-type"] == "image/jpeg"
     assert headers["x-content-type-options"] == "nosniff"
     assert headers["content-security-policy"] == "default-src 'none'; sandbox"
-    assert headers["cache-control"] == "private, max-age=3600"
+    assert headers["cache-control"] == "private, no-cache"
     assert headers["content-disposition"].startswith('inline; filename="IMG_0001.jpg"')
     _, headers, _ = await download(alice, photo["file_url"] + "?download=true")
     assert headers["content-disposition"].startswith("attachment;")
@@ -173,6 +174,39 @@ async def test_a_photo_round_trips_upright_without_metadata(api_database, file_s
         f"{UUID(photo['id']).hex}.{variant}" for variant in ("orig", "thumb", "preview")
     }
     assert all(path.parent.parent == file_store.root for path in files)
+
+
+async def test_a_cached_photo_is_asked_for_again_and_never_outlives_the_session(
+    api_database, file_store
+) -> None:
+    """A-P3-3: the browser revalidates every photo read (``no-cache``); with the
+    current ``ETag`` a signed-in client gets a bodiless 304, without credentials
+    401 whatever it holds."""
+
+    alice = await member(api_database, "alice")
+    photo = await _photo(alice, image_bytes("red", (64, 48), "JPEG"), "a.jpg")
+    for url in (photo["file_url"], photo["thumbnail_url"], photo["preview_url"]):
+        status, headers, body = await download(alice, url)
+        assert status == 200 and body
+        assert headers["cache-control"] == "private, no-cache"
+        etag = headers["etag"]
+
+        async def again(tag: str, token: str | None = alice.token, url: str = url):
+            auth = {"authorization": f"Bearer {token}"} if token else {}
+            status, raw, body = await app_request_raw(
+                "GET", url, headers={**auth, "if-none-match": tag}, client_host=alice.host
+            )
+            return status, {name.lower(): value for name, value in raw}, body
+
+        status, headers, body = await again(etag)
+        assert (status, body, headers["etag"]) == (304, b"", etag)
+        assert (await again(f'W/{etag}, "other"'))[0] == 304
+        assert (await again('"other"'))[0] == 200
+        assert (await again(etag, token=None))[0] == 401
+    # The attachment form is another representation (its own Content-Disposition).
+    _, inline, _ = await download(alice, photo["file_url"])
+    _, attached, _ = await download(alice, photo["file_url"] + "?download=true")
+    assert inline["etag"] != attached["etag"]
 
 
 async def test_several_files_in_one_upload_are_linked_in_order(api_database, file_store) -> None:
