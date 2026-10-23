@@ -156,6 +156,22 @@ describe('exporting the tree', () => {
     })
   }
 
+  // Misaka 19338: the «Photos» note says which state it describes (main showed the Off note
+  // while the switch was on).
+  it('starts the Photos note with «On:» or «Off:», as the switch stands', async () => {
+    await openExport()
+    const row = [...dialog()!.querySelectorAll<HTMLElement>('.inator-toggle-field')].find((field) =>
+      field.textContent?.includes('Photos'),
+    )!
+    const note = () => row.querySelector('.inator-toggle-field__description')!.textContent!.trim()
+    const toggle = row.querySelector<HTMLElement>('[role="switch"]')!
+    expect(toggle.getAttribute('aria-checked')).toBe('true')
+    expect(note()).toBe('On: each card shows its photo; a bigger file.')
+    toggle.click()
+    await flushPromises()
+    expect(note()).toBe('Off: a smaller file, with the placeholder in each card.')
+  })
+
   it('downloads an SVG of the drawn tree named after the focus', async () => {
     await openExport()
 

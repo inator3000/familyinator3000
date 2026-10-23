@@ -318,9 +318,17 @@ describe('the tree view settings', () => {
     await openView()
     const toggle = switchOf('Newer generations on top')
     expect(toggle.getAttribute('aria-checked')).toBe('true')
+    // Misaka 19338: a note that changes with the switch says which state it describes.
+    const note = () =>
+      toggle
+        .closest('.inator-toggle-field')!
+        .querySelector('.inator-toggle-field__description')!
+        .textContent!.trim()
+    expect(note()).toBe('On: children above, ancestors below.')
     toggle.click()
     await flushPromises()
     expect(patches()).toEqual([{ newer_on_top: false }])
+    expect(note()).toBe('Off: ancestors above, children below.')
     expect(topOf('Kateryna')).toBeLessThan(topOf('Mykola'))
     expect(topOf('Petro Mykolaiovych')).toBeGreaterThan(topOf('Mykola'))
     // The generation limits follow the drawing: ancestors first.
