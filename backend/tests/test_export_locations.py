@@ -117,6 +117,36 @@ def unreadable_location() -> bytes:
     return bytes(data)
 
 
+def test_hostile_xmp_is_refused_at_once_not_after_minutes():
+    """Rei r1 on #83: a location tag that never ends, or long runs of name
+    characters, must not make the scan quadratic (it holds the GIL)."""
+
+    import time
+
+    for xmp in (
+        b"<x:xmpmeta>" + b"<a:GPS>" * 60_000,
+        b'<rdf:Description a:GPS="' * 20_000,
+        b"<x:xmpmeta " + b"a" * 400_000 + b":GPSLatitude='1'/>",
+    ):
+        out = io.BytesIO()
+        Image.new("RGB", (16, 16), "teal").save(out, "WEBP", xmp=xmp)
+        started = time.perf_counter()
+        locations.strip(out.getvalue(), "image/webp")
+        assert time.perf_counter() - started < 2  # quadratic took 90 s at 512 KiB
+    huge = io.BytesIO()
+    Image.new("RGB", (16, 16), "teal").save(
+        huge, "WEBP", xmp=b"<a:GPS>1</a:GPS>" + b" " * (locations.MAX_XMP + 1)
+    )
+    assert locations.strip(huge.getvalue(), "image/webp") is None
+
+
+def test_bytes_after_a_png_end_stay():
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(out, "PNG")
+    data = out.getvalue() + b"trailer"
+    assert locations.strip(data, "image/png") == data
+
+
 def test_a_file_that_cannot_be_changed_safely_is_left_alone():
     assert locations.strip(unreadable_location(), "image/jpeg") is None
     assert locations.strip(b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00", "image/jpeg") is None
@@ -179,7 +209,9 @@ async def test_the_export_names_a_photo_it_could_not_strip(owner, stores):
     assert locations.strip(_member(archive, "garden.png"), "image/png") is not None
     assert not locations.names_place(_member(archive, "garden.png"), "image/png")
     assert archive.comment.decode().splitlines() == [
-        "Familyinator3000 export: photo locations removed, except from 1 file whose "
-        "metadata could not be changed safely:",
+        (
+            "Familyinator3000 export: photo locations removed, except from 1 file whose "
+            "metadata could not be changed safely:"
+        ),
         "media/odd.jpg",
     ]

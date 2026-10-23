@@ -34,30 +34,70 @@ _TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 
 _MAX_IFDS = 8
 
 # XMP properties that say where: any ``GPS…`` property (``exif:GPSLatitude``,
-# a drone's ``GpsLatitude``) and the IPTC location fields.
+# a drone's ``GpsLatitude``) and the IPTC location fields. A name only starts
+# where a run of name characters starts, so a long run is read once, not once
+# per character: every scan here is linear in the packet (it comes from an
+# untrusted file and is scanned on the export's request path).
 _NAME = (
-    rb"(?!xmlns:)(?:[A-Za-z_][\w.-]*:[Gg][Pp][Ss][\w.-]*"
+    rb"(?<![\w.:-])(?!xmlns:)(?:[A-Za-z_][\w.-]*+:[Gg][Pp][Ss][\w.-]*+"
     rb"|Iptc4xmpCore:(?:Location|CountryCode)|photoshop:(?:City|State|Country)"
     rb"|Iptc4xmpExt:Location(?:Created|Shown))(?![\w.-])"
 )
-_XMP_ELEMENT = re.compile(rb"<(" + _NAME + rb")\b[^<>]*?(?:/>|>.*?</\1\s*>)", re.DOTALL)
-_XMP_ATTRIBUTE = re.compile(rb"(?<=\s)" + _NAME + rb"\s*=\s*(?:\"[^\"]*\"|'[^']*')")
+_XMP_OPEN = re.compile(rb"<(" + _NAME + rb")")
+_XMP_ATTRIBUTE = re.compile(rb"(?<=\s)" + _NAME + rb"\s*+=\s*+([\"'])")
 _XMP_LEFT = re.compile(_NAME)
+# Far above any camera's packet (a JPEG segment holds 64 KiB); larger is not read.
+MAX_XMP = 4 * 1024 * 1024
 
 
 class Unsafe(Exception):
     """The metadata does not read the way its format says."""
 
 
-def _blank(match: re.Match[bytes]) -> bytes:
-    return b" " * (match.end() - match.start())
+def _end_tag(packet: bytes, name: bytes, start: int) -> int:
+    """Where ``</name>`` ends after ``start`` (not ``</nameRef>``); ``Unsafe`` without one."""
+
+    at = start
+    while (at := packet.find(b"</" + name, at)) >= 0:
+        after = at + 2 + len(name)
+        follow = packet[after : after + 1]
+        if follow == b">" or follow.isspace():
+            end = packet.find(b">", after)
+            if end < 0:
+                break
+            return end + 1
+        at = after
+    raise Unsafe("XMP element without its end")
 
 
 def scrub_xmp(packet: bytes) -> bytes:
-    """The XMP packet with every location property turned into spaces (same length)."""
+    """The XMP packet with every location property turned into spaces (same length).
 
-    packet = _XMP_ELEMENT.sub(_blank, packet)
-    return _XMP_ATTRIBUTE.sub(_blank, packet)
+    An element is blanked from its start tag to its end tag, an attribute with its
+    value; one that does not end is ``Unsafe`` at once."""
+
+    if len(packet) > MAX_XMP:
+        raise Unsafe("XMP packet too large")
+    out = bytearray(packet)
+    done = 0
+    for match in _XMP_OPEN.finditer(packet):
+        if match.start() < done:
+            continue  # inside an element already blanked
+        tag_end = packet.find(b">", match.end())
+        if tag_end < 0:
+            raise Unsafe("XMP tag without its end")
+        if packet[tag_end - 1 : tag_end] == b"/":
+            done = tag_end + 1
+        else:
+            done = _end_tag(packet, match.group(1), tag_end)
+        out[match.start() : done] = b" " * (done - match.start())
+    packet = bytes(out)
+    for match in _XMP_ATTRIBUTE.finditer(packet):
+        quote = packet.find(match.group(1), match.end())
+        if quote < 0:
+            raise Unsafe("XMP attribute without its end")
+        out[match.start() : quote + 1] = b" " * (quote + 1 - match.start())
+    return bytes(out)
 
 
 def _xmp_names_place(packet: bytes) -> bool:
@@ -218,7 +258,9 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
 _PNG = b"\x89PNG\r\n\x1a\n"
 
 
-def _png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
+def _png_chunks(data: bytes) -> tuple[list[tuple[bytes, bytes]], bytes]:
+    """The chunks, and whatever follows ``IEND`` (kept as it is)."""
+
     if not data.startswith(_PNG):
         raise Unsafe("not a PNG")
     chunks, at = [], len(_PNG)
@@ -234,7 +276,7 @@ def _png_chunks(data: bytes) -> list[tuple[bytes, bytes]]:
         at = end
         if kind == b"IEND":
             break
-    return chunks
+    return chunks, data[at:]
 
 
 def _png_chunk(kind: bytes, body: bytes) -> bytes:
@@ -295,7 +337,10 @@ def _raw_profile_text(name: bytes, data: bytes) -> bytes:
 def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
     out = [_PNG]
     named = False
-    for kind, body in _png_chunks(data):
+    chunks, tail = _png_chunks(data)
+    if b"Exif\x00\x00" in tail or _xmp_names_place(tail):
+        raise Unsafe("metadata after IEND")
+    for kind, body in chunks:
         if kind == b"eXIf":
             buf = bytearray(body)
             named = _exif(buf, 0, len(buf), apply) or named
@@ -319,6 +364,7 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
                     name = value.split(None, 1)[0]
                     body = write(_raw_profile_text(name, bytes(profile)))  # type: ignore[operator]
         out.append(_png_chunk(kind, body))
+    out.append(tail)
     return b"".join(out), named
 
 
