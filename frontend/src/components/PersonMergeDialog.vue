@@ -347,6 +347,14 @@ const title = computed(() =>
                 </ToneChip>
               </span>
             </div>
+            <InlineNotice
+              v-for="warning in preview.warnings"
+              :key="warning.family_id"
+              tone="warning"
+            >
+              After the merge: {{ warning.message }}, and the two are partners. The merge is allowed
+              all the same.
+            </InlineNotice>
             <InlineNotice tone="warning">
               A merge cannot be undone. {{ shortName(source!) }} is deleted; links to them open
               {{ shortName(target!) }}.

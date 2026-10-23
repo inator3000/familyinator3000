@@ -99,6 +99,47 @@ async def test_a_slip_made_through_a_parent_link_is_told_by_that_link(api_databa
     assert again["warnings"] == []
 
 
+async def test_a_merge_that_makes_the_slip_says_so_before_and_after(api_database):
+    """Rei r2 on #87: G and B are partners, G is M's parent, and B2 (a second Оксана
+    Ткач) is M's child. Merging B2 into B makes G B's grandfather: the preview, where
+    the member decides, and the merge's answer say so."""
+
+    alice = await member(api_database, "alice")
+
+    async def person(given, sex):
+        return (await alice.person({"type": "birth", "given": given, "surname": "Ткач"}, sex=sex))[
+            "id"
+        ]
+
+    g, b, m, b2 = (
+        await person("Григорій", "male"),
+        await person("Оксана", "female"),
+        await person("Марія", "female"),
+        await person("Оксана", "female"),
+    )
+    couple = await alice.ok("POST", "/api/families", {"partner1_id": g, "partner2_id": b})
+    await alice.ok("POST", f"/api/people/{m}/relatives", {"relation": "parent", "person_id": g})
+    await alice.ok("POST", f"/api/people/{b2}/relatives", {"relation": "parent", "person_id": m})
+    expected = [
+        {
+            "code": "family.partner_is_relative",
+            "message": "Григорій Ткач is Оксана Ткач’s grandfather",
+            "family_id": couple["id"],
+            "ancestor_id": g,
+            "descendant_id": b,
+        }
+    ]
+
+    preview = await alice.ok("POST", f"/api/people/{b2}/merge-preview", {"into": b})
+    assert preview["warnings"] == expected
+    merged = await alice.ok("POST", f"/api/people/{b2}/merge", {"into": b})
+    assert merged["warnings"] == expected
+    # A merge that makes no new slip says nothing.
+    other = await person("Іван", "male")
+    twin = await person("Іван", "male")
+    assert (await alice.ok("POST", f"/api/people/{twin}/merge", {"into": other}))["warnings"] == []
+
+
 async def test_an_unrelated_partner_has_no_warning(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko(alice)

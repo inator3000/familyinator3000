@@ -148,8 +148,8 @@ async function pickTheTwin() {
 
 beforeEach(() => {
   document.body.innerHTML = ''
-  previewReply = () => Response.json({ person: after(), moves: MOVES })
-  mergeReply = () => Response.json({ person: after(), moves: MOVES })
+  previewReply = () => Response.json({ person: after(), moves: MOVES, warnings: [] })
+  mergeReply = () => Response.json({ person: after(), moves: MOVES, warnings: [] })
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
     respond(input, init),
@@ -208,6 +208,29 @@ describe('merging a duplicate person', () => {
     expect(merges).toHaveLength(1)
     expect(await merges[0]!.json()).toEqual({ into: TWIN })
     expect(router.currentRoute.value.path).toBe(`/person/${TWIN}`)
+  })
+
+  it('says before the merge when it makes partners of an ancestor and a descendant', async () => {
+    const message = 'Петро Коваленко is Микола Коваленко’s grandfather'
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [
+          {
+            code: 'family.partner_is_relative',
+            message,
+            family_id: 'f',
+            ancestor_id: 'a',
+            descendant_id: TWIN,
+          },
+        ],
+      })
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain(
+      `After the merge: ${message}, and the two are partners. The merge is allowed all the same.`,
+    )
   })
 
   it('keeps the page’s person instead when asked: the preview and the merge go the other way', async () => {

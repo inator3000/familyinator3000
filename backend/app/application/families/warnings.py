@@ -8,7 +8,9 @@ each other, in the member's relation language, so whoever made it sees the slip
 A family's own answer always carries its warning. A write that gives children new
 parents (a parent, a child or a partner linked) can make a slip in another family:
 a descendant's partner who has just become their ancestor. Those new ones come on
-the same answer, so the sheet that made the link can say so.
+the same answer, so the sheet that made the link can say so. A merge of two
+people can too (a duplicate of an ancestor merged into a partner): its preview and
+its answer carry the new ones (``merge_warnings``).
 """
 
 from __future__ import annotations
@@ -66,15 +68,53 @@ async def family_warnings(
     if before is not None:
         old = _slips(before, set(slips) - {family_id})
         slips = {key: pair for key, pair in slips.items() if key == family_id or key not in old}
+    return await _described(db, workspace, rows, slips, first=family_id)
+
+
+async def merge_warnings(
+    db: AsyncSession, workspace: OperationContext, before: FamilyGraph, source: UUID, target: UUID
+) -> list[dict]:
+    """The slips a merge of ``source`` into ``target`` makes (the graph after it is in
+    ``db``): pairs that were not an ancestor and a descendant before, with ``source``
+    read as ``target``."""
+
+    rows = await store.load_graph(db, workspace.workspace_id)
+
+    def same(person_id: UUID) -> UUID:
+        return target if person_id == source else person_id
+
+    old = {
+        (same(ancestor), same(descendant))
+        for ancestor, descendant in _slips(before, set(before.families)).values()
+    }
+    slips = {
+        family_id: pair
+        for family_id, pair in _slips(rows.graph, set(rows.graph.families)).items()
+        if pair not in old
+    }
+    return await _described(db, workspace, rows, slips)
+
+
+async def _described(
+    db: AsyncSession,
+    workspace: OperationContext,
+    rows: store.GraphRows,
+    slips: dict[UUID, tuple[UUID, UUID]],
+    first: UUID | None = None,
+) -> list[dict]:
+    """Each slip as the answer's warning, worded in the member's relation language."""
+
     if not slips:
         return []
+    workspace_id = workspace.workspace_id
+    graph = rows.graph
     language = (await tree_settings(db, workspace)).relation_language
     namer = NAMERS[language]
     people = {person for pair in slips.values() for person in pair}
     names = await views.summaries(db, workspace_id, people)
     found = []
     for slip_family, (ancestor, descendant) in sorted(
-        slips.items(), key=lambda item: item[0] != family_id
+        slips.items(), key=lambda item: item[0] != first
     ):
         # Named without this partnership, or the nearest name would be "wife".
         without = FamilyGraph(f for f in graph.families.values() if f.id != slip_family)
@@ -101,4 +141,4 @@ async def family_warnings(
     return found
 
 
-__all__ = ["PARTNER_IS_RELATIVE", "family_warnings"]
+__all__ = ["PARTNER_IS_RELATIVE", "family_warnings", "merge_warnings"]

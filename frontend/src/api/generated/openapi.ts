@@ -3693,6 +3693,11 @@ export interface components {
             moves: components["schemas"]["PersonMergeMovesOut"];
             /** @description The person that stays, after the merge (the preview: as it would be) */
             person: components["schemas"]["PersonOut"];
+            /**
+             * Warnings
+             * @description Partners the merge makes one another's ancestor (saved all the same)
+             */
+            warnings: components["schemas"]["FamilyWarningOut"][];
         };
         /**
          * PersonMissingParentsOut

@@ -65,7 +65,7 @@ def _rule(connection, sqlite: bool, workspace, kind: str, name: str, son: str, d
 
 def test_the_seeded_archives_get_fomych_and_the_rest_keep_their_choice(engine):
     sqlite = engine.dialect.name == "sqlite"
-    made = [uuid4() for _ in range(4)]
+    made = [uuid4() for _ in range(5)]
     with engine.begin() as connection:
         for workspace in made:
             connection.execute(
@@ -80,7 +80,8 @@ def test_the_seeded_archives_get_fomych_and_the_rest_keep_their_choice(engine):
         # A member who made the very rule before 0016 (Rei r1 on #87): theirs to keep.
         _rule(connection, sqlite, made[3], "ending", "а", "ович", "івна")
         _rule(connection, sqlite, made[3], "exact", "Фома", "Фомич", "Фомівна")
-    seeded, own_foma, own_ending, own_fomych = (w.hex for w in made)
+        _rule(connection, sqlite, made[4], "ending", "а", "ович", "івна")
+    seeded, own_foma, own_ending, own_fomych, untouched = (w.hex for w in made)
     with engine.connect() as connection:
         before = _rules(connection)
 
@@ -92,11 +93,26 @@ def test_the_seeded_archives_get_fomych_and_the_rest_keep_their_choice(engine):
     assert after[own_foma] == before[own_foma]
     assert after[own_ending] == before[own_ending]
     assert after[own_fomych] == before[own_fomych]
+    assert after[untouched][0] == before[untouched][0] | {FOMYCH}
 
+    # A member then changes the written rule back (Rei r2 on #87): theirs to keep.
+    edited = made[0].hex if sqlite else made[0]
+    with engine.begin() as connection:
+        connection.execute(
+            sa.text(
+                "UPDATE patronymic_rules SET son = 'Фомович' WHERE workspace_id = :ws"
+                " AND kind = 'exact' AND name_key = 'фома'"
+            ),
+            {"ws": edited},
+        )
     with engine.begin() as connection:
         _alembic(connection, command.downgrade, BEFORE)
     with engine.connect() as connection:
-        assert _rules(connection) == before
+        rules = _rules(connection)
+    assert rules[seeded][0] == before[seeded][0] | {("exact", "Фома", "Фомович", "Фомівна")}
+    assert {key: value for key, value in rules.items() if key != seeded} == {
+        key: value for key, value in before.items() if key != seeded
+    }
 
 
 @pytest.mark.asyncio

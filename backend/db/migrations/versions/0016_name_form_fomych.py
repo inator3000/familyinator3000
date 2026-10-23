@@ -11,7 +11,8 @@ rule as seeded, gets the exact rule Фома → Фомич / Фомівна; th
 one it had, like Хомівна. An archive that changed either keeps what it chose. A new
 archive gets the rule from ``app/application/name_forms/default_rules.json``. The rows
 this migration writes have ids made from their archive's id (``_row_id``), so the
-downgrade removes those and never a member's own Фома rule.
+downgrade removes those, and only while they still say Фомич / Фомівна: never a
+member's own Фома rule, nor the written one once a member changed it.
 """
 
 from __future__ import annotations
@@ -87,9 +88,10 @@ def downgrade() -> None:
     sqlite = bind.dialect.name == "sqlite"
     rows = bind.execute(
         sa.text(
-            "SELECT id, workspace_id FROM patronymic_rules WHERE kind = 'exact' AND name_key = :key"
+            "SELECT id, workspace_id FROM patronymic_rules WHERE kind = 'exact'"
+            " AND name_key = :key AND son = :son AND daughter = :daughter"
         ),
-        {"key": NAME_KEY},
+        {"key": NAME_KEY, "son": SON, "daughter": DAUGHTER},
     ).all()
     for rule_id, workspace_id in rows:
         if _uuid(rule_id) == _row_id(_uuid(workspace_id)):

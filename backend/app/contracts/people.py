@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date as date_type
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from inator_backend_kit import (
@@ -592,8 +592,27 @@ class PersonMergeMovesOut(StrictResponseModel):
     home: int = Field(description="Members whose Home person the merged person was")
 
 
+class FamilyWarningOut(StrictResponseModel):
+    """Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal)."""
+
+    code: Literal["family.partner_is_relative"] = Field(
+        description="One partner is the other's ancestor (by birth or a legal link)"
+    )
+    message: str = Field(
+        description="In the member's relation language, e.g. 'X is Y's great-grandfather'"
+    )
+    family_id: UUID = Field(
+        description="The family it is about: this one, or another the change made odd"
+    )
+    ancestor_id: UUID
+    descendant_id: UUID
+
+
 class PersonMergeOut(StrictResponseModel):
     person: PersonOut = Field(
         description="The person that stays, after the merge (the preview: as it would be)"
     )
     moves: PersonMergeMovesOut
+    warnings: list[FamilyWarningOut] = Field(
+        description="Partners the merge makes one another's ancestor (saved all the same)"
+    )

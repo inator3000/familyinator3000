@@ -6084,11 +6084,20 @@
           "person": {
             "$ref": "#/components/schemas/PersonOut",
             "description": "The person that stays, after the merge (the preview: as it would be)"
+          },
+          "warnings": {
+            "description": "Partners the merge makes one another's ancestor (saved all the same)",
+            "items": {
+              "$ref": "#/components/schemas/FamilyWarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
           "person",
-          "moves"
+          "moves",
+          "warnings"
         ],
         "title": "PersonMergeOut",
         "type": "object"
