@@ -448,6 +448,14 @@ describe('research mode on the tree page', () => {
     expect(document.body.querySelector('.tree-legend')).toBeNull()
     expect(legendToggle().getAttribute('aria-expanded')).toBe('false')
 
+    // × during the mode closes it too, and the mode stays on.
+    await click(toggle())
+    expect(chips().length).toBeGreaterThan(0)
+    await click(document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!)
+    expect(document.body.querySelector('.tree-legend')).toBeNull()
+    expect(toggle().getAttribute('aria-pressed')).toBe('true')
+    await click(toggle())
+
     // The mode never stored «open»: a reload keeps the legend closed.
     wrapper!.unmount()
     wrapper = null
