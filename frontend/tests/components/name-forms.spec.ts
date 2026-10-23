@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
+import { ModalCard } from '@inator/ui-kit'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import NameFormsCard from '../../src/components/NameFormsCard.vue'
 import { useAuthStore } from '../../src/stores/auth'
@@ -62,7 +63,9 @@ function section(label: string): HTMLElement {
 }
 const rowTitles = (label: string) =>
   [...section(label).querySelectorAll('.fam-row-title')].map((row) => row.textContent?.trim())
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')
+// The rule form opens over the Name forms popup: the topmost dialog is the last one.
+const dialogs = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+const dialog = () => dialogs().at(-1) ?? null
 async function fill(label: string, value: string) {
   const input = document.body.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
   if (!input) throw new Error(`no ${label} field`)
@@ -105,10 +108,73 @@ describe('Settings → Name forms', () => {
     vi.useRealTimers()
   })
 
-  async function open() {
+  // The dialogs open now, by title (a closed one plays its leave transition on the page).
+  const shown = () =>
+    wrapper!
+      .findAllComponents(ModalCard)
+      .filter((card) => card.props('show'))
+      .map((card) => card.props('title'))
+
+  async function mountCard() {
     wrapper = mount(NameFormsCard, { attachTo: document.body })
     await flushPromises()
   }
+  async function open() {
+    await mountCard()
+    button(useAuthStore().canWrite ? 'Edit name forms' : 'Show name forms').click()
+    await flushPromises()
+  }
+
+  it('keeps Settings short: a count of the rules, and the rules themselves in a popup', async () => {
+    await mountCard()
+    expect(wrapper!.text()).toContain('3 patronymic rules · 1 surname rule')
+    expect(section('Patronymics')).toBeNull()
+    expect(document.body.querySelector('input[aria-label="Try a name"]')).toBeNull()
+
+    button('Edit name forms').click()
+    await flushPromises()
+    const popup = dialog()!
+    expect(popup.textContent).toContain('Name forms')
+    expect(popup.contains(section('Patronymics'))).toBe(true)
+    expect(rowTitles('Patronymics')).toEqual(['Микола', 'Ends with -ій', 'Any other name'])
+
+    button('Close', popup).click()
+    await flushPromises()
+    expect(shown()).toEqual([])
+  })
+
+  it('edits a rule inside the popup and the count in Settings follows', async () => {
+    replies['POST /name-forms/surnames'] = () =>
+      Response.json(
+        { id: 's2', masculine: 'цький', feminine: 'цька', updated_at: 'x' },
+        { status: 201 },
+      )
+    await open()
+    button('Add', section('Surnames')).click()
+    await flushPromises()
+    expect(shown()).toEqual(['Name forms', 'New surname rule'])
+    await fill('Masculine ending', 'цький')
+    await fill('Feminine ending', 'цька')
+    rules.surnames.push({ id: 's2', masculine: 'цький', feminine: 'цька', updated_at: 'x' })
+    button('Save', dialog()!).click()
+    await flushPromises()
+    expect(changes().map(route)).toEqual(['POST /name-forms/surnames'])
+    // The rule form closed; the popup stays open with the new rule in it.
+    expect(shown()).toEqual(['Name forms'])
+    expect(rowTitles('Surnames')).toEqual(['-ський ↔ -ська', '-цький ↔ -цька'])
+    expect(wrapper!.text()).toContain('3 patronymic rules · 2 surname rules')
+  })
+
+  it('tries a name in a field of the popup, like the popup’s other fields', async () => {
+    await open()
+    const field = document.body.querySelector<HTMLInputElement>('input[aria-label="Try a name"]')!
+    // In the kit's dialog, which styles its controls, not on the bare page card.
+    expect(dialog()!.contains(field)).toBe(true)
+    // Its visible label names it, as on every kit FormField.
+    expect([...(field.labels ?? [])].map((label) => label.textContent)).toEqual([
+      expect.stringContaining('Try a name'),
+    ])
+  })
 
   it('lists the patronymic and surname rules, and the search narrows both', async () => {
     await open()
@@ -201,7 +267,8 @@ describe('Settings → Name forms', () => {
     expect(() => button('Add', section('Patronymics'))).toThrow()
     ;(section('Patronymics').querySelectorAll('.fam-row-title')[0] as HTMLElement).click()
     await flushPromises()
-    expect(dialog()).toBeNull()
+    // Only the popup with the rules: no rule form opens over it.
+    expect(shown()).toEqual(['Name forms'])
   })
 
   it('tries a name and says what each rule makes of it', async () => {

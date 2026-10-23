@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { NIcon, NInput } from 'naive-ui'
-import { AddOutline, TrashOutline } from '@vicons/ionicons5'
+import { AddOutline, OptionsOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
   FormField,
@@ -26,7 +26,8 @@ import { errorAt, errorCode, fieldErrors } from '../lib/errors'
 import { useAuthStore } from '../stores/auth'
 
 /** Settings → Name forms: the rules the add form and the research list suggest patronymics
- * and surnames by. Every rule is the archive's data; nothing is filled in by them. */
+ * and surnames by. Every rule is the archive's data; nothing is filled in by them. Settings
+ * shows how many there are; the rules, «Try a name» and the rule forms live in a popup. */
 
 type Kind = 'exact' | 'ending'
 interface Draft {
@@ -47,6 +48,7 @@ const loadFailure = ref('')
 const query = ref('')
 const trying = ref('')
 const tried = ref<NameTry | null>(null)
+const editorOpen = ref(false)
 const draft = ref<Draft | null>(null)
 const problems = ref<Record<string, string>>({})
 const failure = ref('')
@@ -72,6 +74,30 @@ async function load() {
   }
 }
 onMounted(load)
+
+function openEditor() {
+  editorOpen.value = true
+  // The popup shows the rules as they are now, not as Settings found them.
+  if (!loading.value) void load()
+}
+function closeEditor() {
+  editorOpen.value = false
+  query.value = ''
+  trying.value = ''
+}
+
+function count(total: number, one: string, many: string) {
+  return `${total} ${total === 1 ? one : many}`
+}
+const summary = computed(() =>
+  rules.value
+    ? `${count(rules.value.patronymics?.length ?? 0, 'patronymic rule', 'patronymic rules')} · ${count(
+        rules.value.surnames?.length ?? 0,
+        'surname rule',
+        'surname rules',
+      )}`
+    : '',
+)
 
 const needle = computed(() => query.value.trim().toLocaleLowerCase())
 function matches(...parts: string[]) {
@@ -279,6 +305,27 @@ const busy = computed(() => saving.value || deleting.value)
       How the add form and the research list suggest a patronymic or a surname. Nothing is filled in
       until you tap a suggestion.
     </p>
+    <InlineNotice v-if="loadFailure && !editorOpen" tone="error" class="fam-names__notice">
+      {{ loadFailure }}
+      <template #action>
+        <SoftButton size="tiny" @click="load">Retry</SoftButton>
+      </template>
+    </InlineNotice>
+    <div class="fam-names__open">
+      <SoftButton @click="openEditor">
+        <template #icon><n-icon :component="OptionsOutline" /></template>
+        {{ auth.canWrite ? 'Edit name forms' : 'Show name forms' }}
+      </SoftButton>
+      <span v-if="summary" class="fam-names__count">{{ summary }}</span>
+    </div>
+  </PageCard>
+
+  <ModalCard
+    :show="editorOpen"
+    title="Name forms"
+    size="medium"
+    @update:show="(value: boolean) => !value && closeEditor()"
+  >
     <LoadingState v-if="loading && !rules" label="Loading the name forms…" />
     <InlineNotice v-else-if="loadFailure" tone="error">
       {{ loadFailure }}
@@ -287,7 +334,7 @@ const busy = computed(() => saving.value || deleting.value)
       </template>
     </InlineNotice>
     <template v-else-if="rules">
-      <FormStack class="fam-names__try">
+      <FormStack>
         <FormField label="Try a name" hint="What the rules make of it, before you rely on them">
           <n-input
             v-model:value="trying"
@@ -363,7 +410,12 @@ const busy = computed(() => saving.value || deleting.value)
         <p class="fam-names__empty">A surname no rule fits stays the same for both (Гаврилюк).</p>
       </section>
     </template>
-  </PageCard>
+    <template #footer>
+      <ModalFooter>
+        <SoftButton @click="closeEditor">Close</SoftButton>
+      </ModalFooter>
+    </template>
+  </ModalCard>
 
   <ModalCard
     :show="Boolean(draft)"
@@ -467,8 +519,19 @@ const busy = computed(() => saving.value || deleting.value)
   font-size: 13px;
   line-height: 1.5;
 }
-.fam-names__try {
+.fam-names__notice {
   margin-top: 12px;
+}
+.fam-names__open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+.fam-names__count {
+  color: var(--color-text-muted);
+  font-size: 13px;
 }
 .fam-names__tried {
   display: grid;
