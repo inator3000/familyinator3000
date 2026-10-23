@@ -1078,6 +1078,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{person_id}/not-duplicate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Duplicate
+         * @description Research's "Not a duplicate": the two are different people, and the pair is never
+         *     suggested again on either page. Answers the person's page without it.
+         */
+        post: operations["not_duplicate_api_people__person_id__not_duplicate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}/portrait": {
         parameters: {
             query?: never;
@@ -1840,6 +1861,11 @@ export interface components {
          * @enum {string}
          */
         DateQualifier: "exact" | "about" | "calculated" | "estimated" | "before" | "after" | "between" | "from_to" | "from" | "to";
+        /**
+         * DuplicateReason
+         * @enum {string}
+         */
+        DuplicateReason: "years" | "parents";
         /**
          * Encoding
          * @enum {string}
@@ -3090,6 +3116,15 @@ export interface components {
          * @enum {string}
          */
         NameType: "birth" | "married" | "also_known_as" | "religious" | "other";
+        /** NotDuplicateIn */
+        NotDuplicateIn: {
+            /**
+             * Other
+             * Format: uuid
+             * @description The person this one is not
+             */
+            other: string;
+        };
         /**
          * OldestLineOut
          * @description The strongest evidence this person passes to a new ancestor: the
@@ -3720,6 +3755,11 @@ export interface components {
              * @description The person's 256 px square portrait; null: show the placeholder
              */
             portrait_url: string | null;
+            /**
+             * Possible Duplicates
+             * @description Other records that may be this person: a name with the same given name and surname in any script (one Cyrillic-Latin transliteration, case and diacritics folded), and either a birth at most 2 years apart or the same parents with no birth years that say otherwise; a pair answered POST /people/{id}/not-duplicate is left out
+             */
+            possible_duplicates: components["schemas"]["PossibleDuplicateOut"][];
             relatives: components["schemas"]["RelativesOut"];
             sex: components["schemas"]["Sex"];
             /**
@@ -4476,6 +4516,29 @@ export interface components {
              * @description The rendered 256 px square (WebP)
              */
             portrait_url: string;
+        };
+        /**
+         * PossibleDuplicateOut
+         * @description Another record that may be the same person.
+         */
+        PossibleDuplicateOut: {
+            /**
+             * Birth Year
+             * @description The year of their preferred birth
+             */
+            birth_year: number | null;
+            /**
+             * Display Name
+             * @description Their primary name
+             */
+            display_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** @description years: born at most 2 years apart; parents: the same parents, and no birth years that say otherwise */
+            reason: components["schemas"]["DuplicateReason"];
         };
         /**
          * PreferredIn
@@ -16573,6 +16636,171 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "family.not_found" | "person.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    not_duplicate_api_people__person_id__not_duplicate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotDuplicateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

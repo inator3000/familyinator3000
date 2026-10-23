@@ -13,6 +13,7 @@ from app.application.families import commands as family_commands
 from app.application.people import commands, queries
 from app.contracts.families import RelativeIn, RelativeOut
 from app.contracts.people import (
+    NotDuplicateIn,
     PersonCreate,
     PersonDeletedOut,
     PersonMergeIn,
@@ -271,4 +272,27 @@ async def merge_person(
         db=db,
         uow_factory=mutation_uow_factory(db),
         file_store=store,
+    )
+
+
+@router.post(
+    "/people/{person_id}/not-duplicate",
+    response_model=PersonOut,
+    responses=_errors(errors.PERSON_NOT_FOUND),
+)
+async def not_duplicate(
+    person_id: UUID,
+    payload: NotDuplicateIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Research's "Not a duplicate": the two are different people, and the pair is never
+    suggested again on either page. Answers the person's page without it."""
+
+    return await commands.not_duplicate(
+        person_id=person_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
     )

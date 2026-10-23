@@ -491,6 +491,27 @@ class PersonNameSuggestionsOut(StrictResponseModel):
     surname: str | None
 
 
+class DuplicateReason(StrEnum):
+    YEARS = "years"
+    PARENTS = "parents"
+
+
+class PossibleDuplicateOut(StrictResponseModel):
+    """Another record that may be the same person."""
+
+    id: UUID
+    display_name: str = Field(description="Their primary name")
+    birth_year: int | None = Field(description="The year of their preferred birth")
+    reason: DuplicateReason = Field(
+        description="years: born at most 2 years apart; parents: the same parents, and no "
+        "birth years that say otherwise"
+    )
+
+
+class NotDuplicateIn(StrictRequestModel):
+    other: UUID = Field(description="The person this one is not")
+
+
 class PersonOut(PersonSummaryOut):
     """A person's page: names, events, relatives."""
 
@@ -510,6 +531,12 @@ class PersonOut(PersonSummaryOut):
     relatives: RelativesOut
     missing_parents: PersonMissingParentsOut
     name_suggestions: PersonNameSuggestionsOut
+    possible_duplicates: list[PossibleDuplicateOut] = Field(
+        description="Other records that may be this person: a name with the same given name "
+        "and surname in any script (one Cyrillic-Latin transliteration, case and diacritics "
+        "folded), and either a birth at most 2 years apart or the same parents with no birth "
+        "years that say otherwise; a pair answered POST /people/{id}/not-duplicate is left out"
+    )
     photo: PhotoGap | None = Field(description=PHOTO_RULE)
     places: list[PlaceRefOut] = Field(
         description="The places of the person's own events, each once, in order of the first; "

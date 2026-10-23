@@ -198,6 +198,9 @@ function follow(suggestion: Suggestion) {
   else if (action.kind === 'photos') {
     document.getElementById('person-photos')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     if (action.upload) photos.value?.upload()
+  } else if (action.kind === 'duplicate') {
+    mergeInto.value = action.personId
+    merging.value = true
   } else {
     // The competing records sit on the timeline with their "Make preferred".
     const card = document.getElementById('person-events')
@@ -271,9 +274,24 @@ const menu = [
   { label: 'Delete person', key: 'delete' },
 ]
 const merging = ref(false)
+/** A possible duplicate's comparison opens with that person picked. */
+const mergeInto = ref<string | null>(null)
 function onMenu(key: string | number) {
   if (key === 'delete') confirming.value = true
-  else if (key === 'merge') merging.value = true
+  else if (key === 'merge') {
+    mergeInto.value = null
+    merging.value = true
+  }
+}
+/** "Not a duplicate": the answer is the record without that suggestion. */
+async function dismiss(suggestion: Suggestion) {
+  const action = suggestion.action
+  if (action.kind !== 'duplicate' || !p.value) return
+  try {
+    person.value = await api.notDuplicate(p.value.id, action.personId)
+  } catch (error) {
+    failure.value = requestFailureMessage(error, 'The answer could not be saved')
+  }
 }
 function merged(survivor: string) {
   if (survivor === id.value) void load()
@@ -459,7 +477,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <div class="fam-stack">
           <PersonEvents ref="events" :person="p" :refresh="load" />
           <PageCard v-if="suggestions.length">
-            <ResearchSuggestions :suggestions="suggestions" :compact="isMobile" @follow="follow" />
+            <ResearchSuggestions
+              :suggestions="suggestions"
+              :compact="isMobile"
+              @follow="follow"
+              @dismiss="dismiss"
+            />
           </PageCard>
           <PageCard v-if="p.biography">
             <SectionHeader title="Biography" size="sm" />
@@ -738,7 +761,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       v-model:family-id="editedFamily"
       @changed="load"
     />
-    <PersonMergeDialog v-if="p" v-model:show="merging" :person="p" @merged="merged" />
+    <PersonMergeDialog
+      v-if="p"
+      v-model:show="merging"
+      :person="p"
+      :into="mergeInto"
+      @merged="merged"
+    />
     <ModalCard
       :show="confirming"
       :title="`Delete ${p?.display_name ?? 'person'}?`"

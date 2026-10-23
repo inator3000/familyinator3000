@@ -565,6 +565,19 @@ function follow(suggestion: Suggestion) {
   } else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
 }
 
+/** "Not a duplicate" from the panel: the answer is the record without that suggestion. */
+async function dismiss(suggestion: Suggestion) {
+  const record = detail.value
+  const action = suggestion.action
+  if (!record || action.kind !== 'duplicate') return
+  try {
+    const answer = await api.notDuplicate(record.id, action.personId)
+    if (detail.value?.id === answer.id) detail.value = answer
+  } catch {
+    detailFailed.value = true
+  }
+}
+
 /** The desktop panel's ×: the panel goes, and so does the selection ring. The tree takes the
  * freed width; a click on any card opens the panel again. */
 function closePanel() {
@@ -951,6 +964,7 @@ const focusLabel = computed(() =>
             :suggestions="suggestions"
             compact
             @follow="follow"
+            @dismiss="dismiss"
           />
           <p v-else-if="suggestions" class="tree-research-note">
             No research suggestions: this record has what the checks look for.

@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application.archive import duplicates as duplicate_reads
 from app.application.archive import store
 from app.application.archive.citations import (
     CitationRows,
@@ -480,6 +481,9 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "relatives": relatives,
         "missing_parents": snap.missing_parents(person_id),
         "name_suggestions": await _name_suggestions(db, workspace_id, graph, snap, person_id),
+        "possible_duplicates": await duplicate_reads.possible_duplicates(
+            db, workspace_id, person_id, graph
+        ),
         "photo": snap.photo_gap(
             person_id, await media_reads.photo_dates(db, workspace_id, {person_id})
         ),

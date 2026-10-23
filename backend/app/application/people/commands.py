@@ -14,6 +14,7 @@ from app.application.people import merge
 from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
 from app.contracts.people import (
+    NotDuplicateIn,
     PersonCreate,
     PersonDeletedOut,
     PersonMergeIn,
@@ -22,9 +23,19 @@ from app.contracts.people import (
     PersonPatch,
     VitalIn,
 )
+from app.domain import duplicates
 from app.ports.files import FileStore
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, EventParticipant, Family, FamilyChild, Person, PersonName, utc_now
+from db.models import (
+    DuplicateDismissal,
+    Event,
+    EventParticipant,
+    Family,
+    FamilyChild,
+    Person,
+    PersonName,
+    utc_now,
+)
 
 
 async def insert_event(
@@ -277,3 +288,31 @@ async def merge_person(
         await uow.commit()
     await remove_stored(file_store, workspace_id, counts.dropped_portraits)
     return result
+
+
+async def not_duplicate(
+    person_id: UUID,
+    payload: NotDuplicateIn,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PersonOut:
+    """The two are different people: the pair is never suggested again (once is enough)."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        await store.get_person(db, workspace_id, person_id)
+        await store.check_people(db, workspace_id, [(payload.other, "other")])
+        if payload.other != person_id:
+            first, second = duplicates.pair(person_id, payload.other)
+            if await db.get(DuplicateDismissal, (workspace_id, first, second)) is None:
+                db.add(
+                    DuplicateDismissal(
+                        workspace_id=workspace_id, person1_id=first, person2_id=second
+                    )
+                )
+                await db.flush()
+        result = PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
+        await uow.commit()
+        return result

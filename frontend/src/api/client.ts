@@ -174,6 +174,9 @@ export const api = {
       method: 'POST',
       json: { into },
     }),
+  /** Research's "Not a duplicate": the pair is never suggested again. */
+  notDuplicate: (id: string, other: string) =>
+    request<Person>(`/people/${id}/not-duplicate`, { method: 'POST', json: { other } }),
   mergePerson: (id: string, into: string) =>
     request<PersonMerge>(`/people/${id}/merge`, { method: 'POST', json: { into } }),
   addRelative: (id: string, data: RelativeInput) =>

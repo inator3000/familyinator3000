@@ -14,7 +14,7 @@ withDefaults(
   }>(),
   { compact: false },
 )
-const emit = defineEmits<{ follow: [suggestion: Suggestion] }>()
+const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestion: Suggestion] }>()
 </script>
 
 <template>
@@ -37,7 +37,18 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion] }>()
         <div class="fam-row-title">{{ item.title }}</div>
         <div class="fam-row-sub">{{ item.text }}</div>
         <template #trailing>
-          <SoftButton size="tiny" @click="emit('follow', item)">{{ item.button }}</SoftButton>
+          <span class="fam-suggest__actions">
+            <SoftButton size="tiny" @click="emit('follow', item)">{{ item.button }}</SoftButton>
+            <SoftButton
+              v-if="item.dismiss"
+              size="tiny"
+              variant="quiet"
+              @click="emit('dismiss', item)"
+              >{{
+                item.dismiss
+              }}</SoftButton
+            >
+          </span>
         </template>
       </InteractiveRow>
     </div>
@@ -47,6 +58,12 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion] }>()
 <style scoped>
 .fam-suggest__rows {
   margin: 6px -6px 0;
+}
+.fam-suggest__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
 }
 .fam-suggest__icon {
   color: var(--color-text-muted);

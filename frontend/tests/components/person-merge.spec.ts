@@ -244,6 +244,54 @@ describe('merging a duplicate person', () => {
     expect(sent('POST', `/people/${mykolaTree.focus_id}/merge`)).toHaveLength(0)
   })
 
+  it('offers a possible duplicate in Research: Compare opens the comparison straight away', async () => {
+    const withDuplicate = (): Person => ({
+      ...mykola(),
+      possible_duplicates: [
+        { id: TWIN, display_name: 'Микола Коваленко', birth_year: 1922, reason: 'years' },
+      ],
+    })
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
+      path(input) === `/people/${mykolaTree.focus_id}` && (init?.method ?? 'GET') === 'GET'
+        ? Response.json(withDuplicate())
+        : respond(input, init),
+    )
+    await open()
+    expect(document.body.textContent).toContain('Possible duplicate: Микола Коваленко (b. 1922)')
+    buttons('Compare')[0]!.click()
+    await flushPromises()
+    const text = modalText()
+    expect(text).toContain('What the merge does')
+    expect(text).toContain('Birth year 1922 or 1921')
+    const previews = sent('POST', `/people/${mykolaTree.focus_id}/merge-preview`)
+    expect(previews).toHaveLength(1)
+    expect(await previews[0]!.json()).toEqual({ into: TWIN })
+  })
+
+  it('hides a possible duplicate for good with Not a duplicate', async () => {
+    const withDuplicate = (): Person => ({
+      ...mykola(),
+      possible_duplicates: [
+        { id: TWIN, display_name: 'Микола Коваленко', birth_year: 1922, reason: 'years' },
+      ],
+    })
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const route = path(input)
+      if (route === `/people/${mykolaTree.focus_id}/not-duplicate`)
+        return Response.json({ ...mykola(), possible_duplicates: [] })
+      if (route === `/people/${mykolaTree.focus_id}`) return Response.json(withDuplicate())
+      return respond(input, init)
+    })
+    await open()
+    buttons('Not a duplicate')[0]!.click()
+    await flushPromises()
+    const answers = sent('POST', `/people/${mykolaTree.focus_id}/not-duplicate`)
+    expect(answers).toHaveLength(1)
+    expect(await answers[0]!.json()).toEqual({ other: TWIN })
+    expect(document.body.textContent).not.toContain('Possible duplicate')
+    expect(sent('POST', `/people/${mykolaTree.focus_id}/merge`)).toHaveLength(0)
+  })
+
   it('opens a merged person’s old link as the survivor, under the survivor’s address', async () => {
     const OLD = '01a1556d-2276-7528-824d-ed9b3df1de00'
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>

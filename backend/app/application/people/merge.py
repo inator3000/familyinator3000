@@ -22,9 +22,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store
+from app.domain import duplicates
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import (
     Citation,
+    DuplicateDismissal,
     Event,
     Family,
     FamilyChild,
@@ -788,6 +790,33 @@ class Merger:
         )
         await self.db.flush()
 
+    async def dismissals(self) -> None:
+        """A pair answered "Not a duplicate" with the source holds for the target too
+        (the pair of the two merged goes with the source)."""
+
+        source, target = self.source.id, self.target.id
+        rows = (
+            await self.db.execute(
+                select(DuplicateDismissal).where(
+                    DuplicateDismissal.workspace_id == self.workspace_id,
+                    (DuplicateDismissal.person1_id == source)
+                    | (DuplicateDismissal.person2_id == source),
+                )
+            )
+        ).scalars()
+        for row in list(rows):
+            other = row.person2_id if row.person1_id == source else row.person1_id
+            if other == target:
+                continue
+            first, second = duplicates.pair(target, other)
+            if await self.db.get(DuplicateDismissal, (self.workspace_id, first, second)) is None:
+                self.db.add(
+                    DuplicateDismissal(
+                        workspace_id=self.workspace_id, person1_id=first, person2_id=second
+                    )
+                )
+        await self.db.flush()
+
     async def person_fields(self) -> None:
         source, target = self.source, self.target
         if target.sex == "unknown":
@@ -832,6 +861,7 @@ class Merger:
             )
         ).rowcount or 0
         await self.person_fields()
+        await self.dismissals()
         await self.marks.write()
         await self.redirect("person", source, target)
         await db.execute(

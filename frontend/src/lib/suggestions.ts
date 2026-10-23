@@ -18,6 +18,8 @@ type SuggestionAction =
   | { kind: 'timeline' }
   /** The person's photos; `upload`: straight to adding one. */
   | { kind: 'photos'; upload: boolean }
+  /** The merge comparison with another record that may be the same person. */
+  | { kind: 'duplicate'; personId: string }
 
 export interface Suggestion {
   key: string
@@ -25,6 +27,8 @@ export interface Suggestion {
   text: string
   button: string
   action: SuggestionAction
+  /** A second answer that hides the suggestion for good ("Not a duplicate"). */
+  dismiss?: string
 }
 
 export interface MissingParents {
@@ -81,6 +85,21 @@ export function suggestionsFor(person: Person, missing: MissingParents): Suggest
       text: `${text}: the header, the tree and the lifespan follow the preferred one.`,
       button: 'Choose',
       action: { kind: 'claims' },
+    })
+  }
+  // Another record that may be this person (the server's check; "Not a duplicate" hides it).
+  for (const other of person.possible_duplicates ?? []) {
+    const born = other.birth_year === null ? '' : ` (b. ${other.birth_year})`
+    items.push({
+      key: `duplicate-${other.id}`,
+      title: `Possible duplicate: ${other.display_name}${born}`,
+      text:
+        other.reason === 'years'
+          ? 'The same name in another record, born within two years. Compare the two and merge them if they are one person.'
+          : 'The same name and the same parents in another record. Compare the two and merge them if they are one person.',
+      button: 'Compare',
+      action: { kind: 'duplicate', personId: other.id },
+      dismiss: 'Not a duplicate',
     })
   }
   const vitals = unsourcedVitals(person)

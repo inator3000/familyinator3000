@@ -762,6 +762,26 @@ class MergedRecord(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+class DuplicateDismissal(Base):
+    """Two people a member said are not the same person ("Not a duplicate"): the pair,
+    lower id first, never suggested again. Goes with either person."""
+
+    __tablename__ = "duplicate_dismissals"
+    __table_args__ = (
+        _person_key("person1_id", "duplicate_dismissals", cascade=True),
+        _person_key("person2_id", "duplicate_dismissals", cascade=True),
+        CheckConstraint("person1_id < person2_id", name="ck_duplicate_dismissals_order"),
+        Index("ix_duplicate_dismissals_workspace_person2", "workspace_id", "person2_id"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    person1_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    person2_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
 NAME_FORM_MATCHES = ("exact", "ending")
 
 
