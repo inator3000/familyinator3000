@@ -112,53 +112,47 @@ async def test_a_nul_in_any_text_field_is_refused_by_name(api_database, method, 
     assert stored == [], stored
 
 
-SINGLE_LINE = [
-    ("POST", "/api/people", {"names": [name("Іван\nПетро", "Коваль")]}, ("names", 0, "given")),
-    ("POST", "/api/people", {"names": [name("Іван", "Ко\tваль")]}, ("names", 0, "surname")),
-    (
-        "POST",
-        "/api/people",
-        {"names": [name("Іван", patronymic="Пет\rрович")]},
-        ("names", 0, "patronymic"),
-    ),
-    (
-        "POST",
-        "/api/people",
-        {"names": [name("Іван", nickname="Ва\x07ня")]},
-        ("names", 0, "nickname"),
-    ),
-    (
-        "POST",
-        "/api/people",
-        {
-            "names": [name("Ганна", "Бойко", type="married")],
-            "birth": {"place_text": "Полтава\nУкраїна"},
-        },
-        ("birth", "place_text"),
-    ),
-    ("POST", "/api/places", {"names": [{"name": "Полтава\nМісто"}]}, ("names", 0, "name")),
-    ("POST", "/api/sources", {"title": "Метрична книга"}, ("title",)),
-    ("POST", "/api/sources", {"title": "Книга", "author": "Кон\x7fсисторія"}, ("author",)),
-    ("POST", "/api/repositories", {"name": "ДАПО\nархів"}, ("name",)),
-    (
-        "POST",
-        "/api/events",
-        {"type": "custom", "custom_type": "Служ\nба", "participants": []},
-        ("custom_type",),
-    ),
-]
+# Kept with their line breaks: notes, the biography, descriptions, an address
+# and citation text; and dates, which their own parser reads.
+MULTI_LINE = {"note", "biography", "description", "address", "excerpt"}
+DATE_PARTS = {"text", "phrase"}
+# The kit trims a pasted invite code (and its line break) in the route; only a
+# NUL is refused by the schema.
+NUL_ONLY = {("POST", "/api/auth/register", ("invite_code",))}
 
 
-@pytest.mark.parametrize(("method", "path", "body", "field"), SINGLE_LINE)
-async def test_single_line_texts_refuse_line_breaks_and_controls(
-    api_database, method, path, body, field
-) -> None:
+def _keeps_lines(path: str, field: tuple) -> bool:
+    leaf = field[-1]
+    if path == "/api/invites":
+        return False  # the kit's invite note is one line
+    if leaf in MULTI_LINE:
+        return True
+    # A date, or a place name's or parent link's period of validity.
+    in_date = path == "/api/dates/preview" or (len(field) > 1 and field[-2] in ("date", "valid"))
+    return leaf in DATE_PARTS and in_date
+
+
+@pytest.mark.parametrize(("method", "path"), OPERATIONS, ids=[f"{m} {p}" for m, p in OPERATIONS])
+async def test_every_text_field_is_one_line_or_named_multi_line(api_database, method, path) -> None:
+    """Each text field takes a side: a line break is refused by name, or the
+    field is one that keeps line breaks."""
+
     anna = await member(api_database, "anna")
-    status, answer, _ = await anna.call(method, path, body)
-    assert status == 422, answer
-    assert [error["type"] for error in answer["detail"] if _names(error, field)] == [
-        "text_not_single_line"
-    ], answer
+    fields = [field for m, p, field in TEXT_FIELDS if (m, p) == (method, path)]
+    wrong = []
+    for field in fields:
+        status, body, _ = await anna.call(method, _url(path), _body(field, "Іван\nПетро"))
+        errors = body["detail"] if status == 422 and isinstance(body["detail"], list) else []
+        named = [error["type"] for error in errors if _names(error, field)]
+        if _keeps_lines(path, field) or (method, path, field) in NUL_ONLY:
+            if named:
+                wrong.append((field, "refused", named))
+        # Name forms keep their own stricter one-word rule.
+        elif not named or (
+            named != ["text_not_single_line"] and not path.startswith("/api/name-forms")
+        ):
+            wrong.append((field, "kept", status, str(body)[:160]))
+    assert wrong == [], wrong
 
 
 async def test_notes_biography_descriptions_and_addresses_keep_their_lines(api_database) -> None:
@@ -208,6 +202,26 @@ async def test_a_photo_title_with_a_nul_is_refused_by_name(api_database, stores)
     assert [error["loc"] for error in json.loads(raw)["detail"]] == [["body", "title"]]
 
 
+async def test_a_title_taken_from_the_file_name_is_one_line(api_database, stores) -> None:
+    anna = await member(api_database, "anna")
+    body, content_type = multipart([(photo(64, 64), "Ганна\u2028Бойко\x85\t1962.jpg")])
+    status, _headers, raw = await app_request_raw(
+        "POST",
+        "/api/media",
+        body=body,
+        content_type=content_type,
+        headers={"authorization": f"Bearer {anna.token}"},
+        client_host=anna.host,
+    )
+    assert status == 201, raw
+    (item,) = json.loads(raw)["items"]
+    # The title can be saved back unchanged.
+    status, answer, _ = await anna.call(
+        "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
+    )
+    assert status == 200, (item["title"], answer)
+
+
 @pytest.mark.parametrize(
     ("path", "body_limit"),
     [
@@ -248,6 +262,8 @@ async def test_import_makes_names_titles_and_places_one_line_and_counts_them(
         "2 DATE 1901",
         "2 PLAC Полтава,",
         "3 CONT Полтавська губернія",
+        "2 SOUR Ревізька казка",
+        "3 CONT 1850 року",
         "1 EVEN",
         "2 TYPE Служба",
         "3 CONT у війську",
@@ -297,6 +313,7 @@ async def test_import_makes_names_titles_and_places_one_line_and_counts_them(
     sources = (await owner.ok("GET", "/api/sources"))["items"]
     assert sorted(source["title"] for source in sources) == [
         "Метрична книга Покровської церкви",
+        "Ревізька казка 1850 року",
         "Сповідні відомості",
     ]
     book = next(source for source in sources if source["title"].startswith("Метрична"))
@@ -316,5 +333,6 @@ async def test_import_makes_names_titles_and_places_one_line_and_counts_them(
     assert missing["title"] == "Іван у Полтаві"
     warnings = {item["code"]: item["count"] for item in done["preview"]["warnings"]}
     # The NAME line itself was always read as one line; its parts are counted:
-    # NICK, PLAC, TYPE, PAGE, TITL, AUTH, WWW, CALN, ABBR, NAME, _ABBR, _URL, TITL.
-    assert warnings.get("line_joined") == 13, done["preview"]["warnings"]
+    # NICK, PLAC, an inline SOUR, TYPE, PAGE, TITL, AUTH, WWW, CALN, ABBR, NAME,
+    # _ABBR, _URL, TITL.
+    assert warnings.get("line_joined") == 14, done["preview"]["warnings"]

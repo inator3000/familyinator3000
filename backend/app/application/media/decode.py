@@ -336,7 +336,9 @@ def portrait(data: bytes, crop: Box) -> bytes:
             image.close()
 
 
-_UNSAFE_NAME = re.compile(r"[\x00-\x1f\x7f/\\]")
+# Controls (C0, DEL, C1), line and paragraph separators and path separators:
+# the name becomes a one-line title.
+_UNSAFE_NAME = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029/\\]")
 
 
 def clean_name(raw: str | None, fallback: str) -> str:
