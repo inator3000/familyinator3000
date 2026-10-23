@@ -654,27 +654,36 @@ watch(legend, (element) => {
 })
 onBeforeUnmount(() => legendObserver?.disconnect())
 const toolbarBottom = computed(() => (isMobile.value ? 10 : 12) + toolbarHeight.value)
-// The path's banner sits under the toolbar (and the cap notice), and is measured like it.
-const banner = ref<HTMLElement | null>(null)
-const bannerHeight = ref(0)
-let bannerObserver: ResizeObserver | null = null
-watch(banner, (element) => {
-  bannerObserver?.disconnect()
-  bannerHeight.value = 0
-  if (!element) return
-  // Its border box: the padding and border count, or what sits under it overlaps by them.
-  bannerObserver = new ResizeObserver(() => {
-    bannerHeight.value = element.getBoundingClientRect().height
+/** An element's border-box height, kept current: the padding and border count, or what sits
+ * under it overlaps by them. */
+function useBoxHeight(source: () => HTMLElement | null | undefined) {
+  const height = ref(0)
+  let observer: ResizeObserver | null = null
+  watch(source, (element) => {
+    observer?.disconnect()
+    height.value = 0
+    if (!element) return
+    observer = new ResizeObserver(() => {
+      height.value = element.getBoundingClientRect().height
+    })
+    observer.observe(element)
   })
-  bannerObserver.observe(element)
-})
-onBeforeUnmount(() => bannerObserver?.disconnect())
-const bannerTop = computed(() => toolbarBottom.value + 8 + (capped.value ? 48 : 0))
+  onBeforeUnmount(() => observer?.disconnect())
+  return height
+}
+// The cap notice and the path's banner sit under the toolbar, one under the other, each
+// measured (the notice wraps to two lines on a phone).
+const cappedNotice = ref<{ $el: HTMLElement } | null>(null)
+const cappedHeight = useBoxHeight(() => cappedNotice.value?.$el)
+const banner = ref<HTMLElement | null>(null)
+const bannerHeight = useBoxHeight(() => banner.value)
+const cappedRoom = computed(() => (capped.value ? cappedHeight.value + 8 : 0))
+const bannerTop = computed(() => toolbarBottom.value + 8 + cappedRoom.value)
 const coverTop = computed(
   () =>
     toolbarBottom.value +
     (isMobile.value ? 10 : 12) +
-    (capped.value ? 48 : 0) +
+    cappedRoom.value +
     (path.value ? bannerHeight.value + 8 : 0),
 )
 
@@ -875,6 +884,7 @@ const focusLabel = computed(() =>
       </div>
       <InlineNotice
         v-if="capped"
+        ref="cappedNotice"
         class="tree-capped"
         tone="info"
         :style="{ top: `${toolbarBottom + 8}px` }"

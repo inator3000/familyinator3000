@@ -289,4 +289,27 @@ describe('the desktop person panel’s ×', () => {
     await click(fit)
     expect(rightEdge()).toBeGreaterThan(900 - 100)
   })
+  // Misaka 19138, Rei #74 r1: on a phone the legend card opens below the path's banner, not under it.
+  it("opens a phone's legend below the path's banner", async () => {
+    const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
+      .happyDOM
+    try {
+      // A phone draws no shift-clicked path: draw it wide, then narrow the window to a phone.
+      await open()
+      await click(closeButton()!)
+      await click(cardOf(PETRO), { shiftKey: true })
+      happy.setViewport({ width: 390, height: 844 })
+      await flushPromises()
+      expect(banner()).toBeTruthy()
+      await click(
+        document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!,
+      )
+      const top = (element: Element | null) => Number.parseFloat((element as HTMLElement).style.top)
+      expect(top(document.body.querySelector('.tree-legend--mobile'))).toBeGreaterThan(
+        top(banner()),
+      )
+    } finally {
+      happy.setViewport({ width: 1024, height: 768 })
+    }
+  })
 })
