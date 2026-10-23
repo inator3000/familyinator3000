@@ -1066,7 +1066,7 @@ const focusLabel = computed(() =>
             :active="gapFilter"
             @pick="gapFilter = $event"
           />
-          <ProofLegend v-else compact lines :sides="sideEntries" />
+          <ProofLegend v-else compact lines small-labels :sides="sideEntries" />
         </div>
       </div>
       <LoadFailure

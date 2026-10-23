@@ -94,6 +94,12 @@
   border-style: dashed;
   color: var(--color-text-dim);
 }
+/* The phone tree's label, and the legend's sample of it there. */
+.fam-couple-years--small {
+  padding: 0 6px;
+  font-size: 9.5px;
+  line-height: 13px;
+}
 .fam-chip-row {
   display: flex;
   flex-wrap: wrap;

@@ -43,27 +43,44 @@ describe('non-blood lines', () => {
     expect(wrapper.text()).not.toContain('Non-blood')
   })
 
-  it('names the koseki lines in the legend: marriage, divorce with its year label, birth child, adopted / foster, non-blood', () => {
+  it('names the koseki lines in the legend: marriage, divorce, both year labels, then birth child, adopted / foster, non-blood', () => {
     wrapper = mount(ProofLegend, { props: { lines: true } })
-    expect(
+    const items = (label: string) =>
       wrapper
-        .find('[aria-label="Lines"]')
+        .find(`[aria-label="${label}"]`)
         .findAll('li')
-        .map((li) => li.text()),
-    ).toEqual([
+        .map((li) => li.text())
+    // Misaka 19348: a marriage's own label sample before the divorced one, and the lines to
+    // children on a row of their own, after the couple's.
+    expect(items('Couple lines')).toEqual([
       'Marriage',
       'Couple divorced / ended',
+      '1980 Married 1980',
       '1980 ÷ 1985 Married 1980, divorced 1985',
-      'Birth child',
-      'Adopted / foster',
-      'Non-blood',
+    ])
+    expect(items('Child lines')).toEqual(['Birth child', 'Adopted / foster', 'Non-blood'])
+    // The samples are the tree's own labels: a marriage's plain, an ended couple's dashed.
+    const samples = wrapper.findAll('.fam-couple-years')
+    expect(samples.map((s) => [s.text(), s.classes('fam-couple-years--ended')])).toEqual([
+      ['1980', false],
+      ['1980 ÷ 1985', true],
     ])
     // Two strands for a marriage and an adoption, one for a divorce and a birth child.
     const strokes = wrapper
-      .find('[aria-label="Lines"]')
-      .findAll('path')
+      .findAll('[aria-label$="lines"] path')
       .map((path) => (path.attributes('d')!.match(/[VH]/g) ?? []).length)
     expect(strokes.slice(0, 4)).toEqual([2, 1, 1, 3])
+  })
+
+  it('starts the lines to children on a row of their own, below the couple lines', () => {
+    wrapper = mount(ProofLegend, { props: { lines: true } })
+    // Each list of the legend starts a row (the groups stand in a column on both widths; the
+    // rows are measured in a browser on the PR's boards).
+    const lists = wrapper.findAll('ul')
+    const couple = lists.findIndex((ul) => ul.text().includes('Married 1980'))
+    const child = lists.findIndex((ul) => ul.text().includes('Birth child'))
+    expect(child).toBeGreaterThan(couple)
+    expect(lists[child]!.text()).not.toContain('Marriage')
   })
 
   it('draws a married couple with two strands on the canvas', () => {

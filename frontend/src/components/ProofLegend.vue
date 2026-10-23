@@ -5,24 +5,29 @@ import type { FamilySide } from '../lib/treeSides'
 import ProofMark from './ProofMark.vue'
 
 /** What the marks mean: confirmed, no source, conflict, living — one line, wrapping on phones.
- * With `lines`, the tree's lines too (koseki style): a marriage's double line, a birth child's
- * single drop, an adopted or foster child's double drop, and the dotted lines of families
- * joined by marriage, not by blood. With `sides`, the family sides' stripes
- * shown on the tree. */
+ * With `lines`, the tree's lines too (koseki style): a couple's lines with their year labels,
+ * then on a row of their own a birth child's single drop, an adopted or foster child's double
+ * drop, and the dotted lines of families joined by marriage, not by blood. With `sides`, the
+ * family sides' stripes shown on the tree. `smallLabels`: the tree is the phone's, whose
+ * couple labels are smaller, and so are the samples. */
 withDefaults(
   defineProps<{
     compact?: boolean
     lines?: boolean
     sides?: { side: FamilySide; label: string }[]
+    smallLabels?: boolean
   }>(),
   {
     compact: false,
     lines: false,
     sides: () => [],
+    smallLabels: false,
   },
 )
 
-/** The sample is the label itself, written by the tree's own rule for a couple that ended. */
+/** The samples are the labels themselves, written by the tree's own rule: a marriage, and a
+ * couple that ended. */
+const marriedSample = marriageText({ marriage: '1980', divorce: null })
 const divorcedSample = marriageText({ marriage: '1980', divorce: '1985' })
 </script>
 
@@ -51,7 +56,7 @@ const divorcedSample = marriageText({ marriage: '1980', divorce: '1985' })
       v-if="lines"
       class="fam-legend"
       :class="{ 'fam-legend--compact': compact }"
-      aria-label="Lines"
+      aria-label="Couple lines"
     >
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="20" height="10" viewBox="0 0 20 10" aria-hidden="true">
@@ -69,11 +74,34 @@ const divorcedSample = marriageText({ marriage: '1980', divorce: '1985' })
         Couple divorced / ended
       </li>
       <li class="fam-legend__item fam-legend__item--wide">
-        <span class="fam-couple-years fam-couple-years--ended" aria-hidden="true">{{
-          divorcedSample
-        }}</span>
+        <span
+          class="fam-couple-years"
+          :class="{ 'fam-couple-years--small': smallLabels }"
+          aria-hidden="true"
+          >{{
+            marriedSample
+          }}</span
+        >
+        Married 1980
+      </li>
+      <li class="fam-legend__item fam-legend__item--wide">
+        <span
+          class="fam-couple-years fam-couple-years--ended"
+          :class="{ 'fam-couple-years--small': smallLabels }"
+          aria-hidden="true"
+          >{{
+            divorcedSample
+          }}</span
+        >
         Married 1980, divorced 1985
       </li>
+    </ul>
+    <ul
+      v-if="lines"
+      class="fam-legend"
+      :class="{ 'fam-legend--compact': compact }"
+      aria-label="Child lines"
+    >
       <li class="fam-legend__item">
         <svg class="fam-legend__line" width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
           <path d="M5 1V11" />

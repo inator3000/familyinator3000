@@ -200,7 +200,9 @@ const litWires = computed(() =>
 )
 
 // Lines that only cross hop over each other; junctions stay plain.
-const wires = computed(() => wirePaths(layout.value, layout.value.options.jump, layout.value.options.bridge))
+const wires = computed(() =>
+  wirePaths(layout.value, layout.value.options.jump, layout.value.options.bridge),
+)
 const PAD = 2
 const box = computed(() => {
   const b = layout.value.bounds
@@ -950,6 +952,7 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
         class="fam-tree__marriage fam-couple-years"
         :class="{
           'fam-couple-years--ended': label.ended,
+          'fam-couple-years--small': compact,
           'fam-tree__marriage--above': label.above,
         }"
         :style="{ left: `${label.x}px`, top: `${label.y}px` }"
@@ -1683,11 +1686,6 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
   right: 5px;
   bottom: 5px;
   font-size: 11px;
-}
-.fam-tree--compact .fam-tree__marriage {
-  font-size: 9.5px;
-  line-height: 13px;
-  padding: 0 6px;
 }
 .fam-tree--tiny .fam-node {
   gap: 5px;
