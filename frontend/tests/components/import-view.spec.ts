@@ -221,6 +221,23 @@ describe('the import popup', () => {
     expect(sent('POST', `/imports/${READY}/start`)).toHaveLength(0)
   })
 
+  it('names the dates it read from a local form, with the examples', async () => {
+    const local = {
+      code: 'date_local_form',
+      count: 2,
+      examples: ['@I5@ BIRT: 07.07.2012 → 7 Jul 2012'],
+    }
+    list = [
+      job({ preview: { ...preview(), warnings: [...preview().warnings, local] } }),
+      finished(),
+    ]
+    await visit()
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('2 dates in a local form')
+    expect(text).toContain('@I5@ BIRT: 07.07.2012 → 7 Jul 2012')
+    expect(text).not.toContain('date local form')
+  })
+
   it('starts the import once however often it is clicked', async () => {
     await visit()
     const [button] = buttons(/^Import 214 people$/)

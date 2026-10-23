@@ -168,3 +168,38 @@ async def test_a_merge_keeps_the_merged_peoples_gedcom_lines_in_the_export(
     assert "1 _UID AAA111" in taras and "1 _UID BBB222" in taras
     (family,) = _records(text, "FAM")
     assert "1 _MSTAT one" in family and "1 _MSTAT two" in family
+
+
+LOCAL_DATES = {
+    "07.07.2012": ("7 Jul 2012", "INT 7 JUL 2012 (07.07.2012)"),
+    "07.2012": ("Jul 2012", "INT JUL 2012 (07.2012)"),
+    "2012-07-07": ("7 Jul 2012", "INT 7 JUL 2012 (2012-07-07)"),
+    "7 липня 2012 р.": ("7 Jul 2012", "INT 7 JUL 2012 (7 липня 2012 р.)"),
+    "5 июня 1901 года": ("5 Jun 1901", "INT 5 JUN 1901 (5 июня 1901 года)"),
+    "1912 р.": ("1912", "INT 1912 (1912 р.)"),
+}
+
+
+async def test_the_import_reads_local_date_forms_keeping_the_text(
+    owner, api_database, stores
+) -> None:
+    rows = []
+    for index, text in enumerate([*LOCAL_DATES, "1799/00", "15 MAY 1921"], start=1):
+        rows += [f"0 @I{index}@ INDI", f"1 NAME Особа{index} /Тестова/", "1 RESI", f"2 DATE {text}"]
+    job = await imported(owner, api_database, stores, lines(*rows).encode())
+    warnings = {item["code"]: item for item in job["preview"]["warnings"]}
+    assert warnings["date_local_form"]["count"] == len(LOCAL_DATES)
+    assert warnings["date_local_form"]["examples"][0] == "@I1@ RESI: 07.07.2012 → 7 Jul 2012"
+    assert warnings["date_as_phrase"]["count"] == 1
+    found = {}
+    for item in (await owner.ok("GET", "/api/people"))["items"]:
+        page = await owner.ok("GET", f"/api/people/{item['id']}")
+        (event,) = page["events"]
+        found[event["date"]["phrase"] or event["date"]["display"]] = event["date"]
+    for text, (display, gedcom) in LOCAL_DATES.items():
+        date = found[text]
+        assert (date["display"], date["gedcom"]) == (display, gedcom), text
+        assert date["earliest"] is not None, text
+    # A dual year stays words only; a GEDCOM date reads as before.
+    assert found["1799/00"]["start"] is None
+    assert (found["15 May 1921"]["phrase"], found["15 May 1921"]["gedcom"]) == (None, "15 MAY 1921")

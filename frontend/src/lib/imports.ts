@@ -110,6 +110,7 @@ export function isActive(job: Pick<ImportRecord, 'status'>): boolean {
 
 const WARNING_LABELS: Record<string, string> = {
   date_as_phrase: 'dates kept as written (not a GEDCOM date)',
+  date_local_form: 'dates in a local form (read, the original kept as the phrase)',
   broken_pointer: 'links to records that are not in the file',
   unknown_tag: 'standard tags kept as they are',
   value_cut: 'texts cut to the archive’s length',
@@ -148,7 +149,7 @@ export function warningLabel(code: string): string {
 
 /** The review rows that matter less than the ones the screen shows on its own. */
 export function otherWarnings(preview: ImportPreview) {
-  const shown = new Set(['date_as_phrase', 'broken_pointer', 'unknown_tag'])
+  const shown = new Set(['date_as_phrase', 'date_local_form', 'broken_pointer', 'unknown_tag'])
   return preview.warnings.filter((warning) => !shown.has(warning.code))
 }
 

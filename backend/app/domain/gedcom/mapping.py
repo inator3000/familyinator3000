@@ -527,10 +527,26 @@ class _Mapper:
                     self.cut(phrase_node.value, SHORT_TEXT, "date phrase"),
                 )  # fmt: skip
         except dates.DateError, ValueError, OverflowError:
-            self.report.warn("date_as_phrase", f"{where}: {text}")
             phrase = self.cut(text, SHORT_TEXT, "date") or text[:SHORT_TEXT]
-            value = dates.GenealogicalDate(phrase=phrase)
+            value = self._local_date(text, phrase, where)
         return value, text
+
+    def _local_date(self, text: str, phrase: str, where: str) -> dates.GenealogicalDate:
+        """Not a GEDCOM date: one the date field reads (``07.07.2012``, ``07.2012``,
+        ``2012-07-07``, ``7 липня 2012 р.``) is that date, the words as written its
+        phrase; anything else is the phrase alone."""
+
+        try:
+            read = dates.read(text)
+            dates.validate(read)
+        except dates.DateError, ValueError, OverflowError:
+            self.report.warn("date_as_phrase", f"{where}: {text}")
+            return dates.GenealogicalDate(phrase=phrase)
+        if read.start is None:
+            self.report.warn("date_as_phrase", f"{where}: {text}")
+            return dates.GenealogicalDate(phrase=phrase)
+        self.report.warn("date_local_form", f"{where}: {text} → {dates.display(read)}")
+        return dates.GenealogicalDate(read.qualifier, read.start, read.end, read.calendar, phrase)
 
     def place(self, node: Node | None) -> PlaceRef | None:
         if node is None or not node.value:

@@ -145,6 +145,17 @@ const items = computed<ReviewItem[]>(() => {
       examples: warningExamples(p, 'date_as_phrase'),
     })
   }
+  const local = warningCount(p, 'date_local_form')
+  if (local) {
+    found.push({
+      key: 'local-dates',
+      icon: TimeOutline,
+      tone: 'neutral',
+      title: n(local, 'date in a local form', 'dates in a local form'),
+      text: 'Written as people write them (07.07.2012, 7 липня 2012 р.), not as GEDCOM dates. Each is read as that date and keeps the original text as its phrase: check the examples.',
+      examples: warningExamples(p, 'date_local_form'),
+    })
+  }
   const broken = warningCount(p, 'broken_pointer')
   if (broken) {
     found.push({
