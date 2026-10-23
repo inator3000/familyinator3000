@@ -125,7 +125,7 @@ export function vitalText(vital: Vital | null | undefined): string {
 }
 
 /** "14 May 1921, Velyki Sorochyntsi": the date and the settlement, for a one-line list. */
-export function vitalShort(vital: Vital | null | undefined): string {
+function vitalShort(vital: Vital | null | undefined): string {
   if (!vital) return ''
   return [vital.date?.display, placeSettlement(vital.place, vital.place_text)]
     .filter(Boolean)
