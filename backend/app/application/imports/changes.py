@@ -55,16 +55,20 @@ from db.models import (
 KINDS = ("person", "family", "event", "place", "source", "repository", "media", "merged", "home")
 
 
-def made(job_id: UUID, kind: str) -> Select:
-    """The ids of the records of ``kind`` the import made (for places: created, not
-    only given coordinates; those rows carry ``part_id = import_id``)."""
+# ``gedcom_records``' part of a record's own row. Other parts: a place the import only
+# gave coordinates to (``part_id = import_id``), the lines of a person or family merged
+# into this one (``part_id`` = the merged id, ``people.merge.Merger.carry_kept``).
+NO_PART = UUID(int=0)
 
-    statement = select(GedcomRecord.record_id).where(
-        GedcomRecord.import_id == job_id, GedcomRecord.kind == kind
+
+def made(job_id: UUID, kind: str) -> Select:
+    """The ids of the records of ``kind`` the import made: its own rows only."""
+
+    return select(GedcomRecord.record_id).where(
+        GedcomRecord.import_id == job_id,
+        GedcomRecord.kind == kind,
+        GedcomRecord.part_id == NO_PART,
     )
-    if kind == "place":
-        statement = statement.where(GedcomRecord.part_id != GedcomRecord.import_id)
-    return statement
 
 
 def made_events(job_id: UUID) -> Select:

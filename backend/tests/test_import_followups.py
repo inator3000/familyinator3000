@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import pytest
 
+from app.application.imports.writer import Writer
 from tests.family_support import name, vital
 from tests.gedcom_roundtrip import export
-from tests.gedcom_support import imported, lines, upload
+from tests.gedcom_support import imported, lines, run_worker, upload
 
 pytestmark = pytest.mark.asyncio
 
@@ -128,9 +129,15 @@ def _couple(uid: str, tag: str) -> bytes:
         "0 @I2@ INDI",
         "1 NAME Ганна /Лисенко/",
         "1 SEX F",
+        "0 @I3@ INDI",
+        "1 NAME Остап /Дорошенко/",
+        "1 SEX M",
+        "1 FAMC @F1@",
+        f"2 _FAMCTAG {tag}",
         "0 @F1@ FAM",
         "1 HUSB @I1@",
         "1 WIFE @I2@",
+        "1 CHIL @I3@",
         f"1 _MSTAT {tag}",
     ).encode()
 
@@ -149,16 +156,23 @@ async def test_a_merge_keeps_the_merged_peoples_gedcom_lines_in_the_export(
     owner, api_database, stores
 ) -> None:
     mine = await owner.person(name("Тарас", "Дорошенко"), sex="male", birth=vital("1891"))
+    my_ostap = await owner.person(name("Остап", "Дорошенко"), sex="male")
     await imported(owner, api_database, stores, _couple("AAA111", "one"), name="first.ged")
     await imported(owner, api_database, stores, _couple("BBB222", "two"), name="second.ged")
     people = await _people(owner)
-    first, second = sorted(
-        (person for person in people["Тарас"] if person["id"] != mine["id"]),
-        key=lambda person: person["id"],
-    )
-    # Into the member's own Taras (no kept lines of its own), then the second file's
-    # Taras and Hanna into the first's: their two families join.
+
+    def theirs(given: str) -> list[dict]:
+        found = [p for p in people[given] if p["id"] not in (mine["id"], my_ostap["id"])]
+        return sorted(found, key=lambda person: person["id"])
+
+    first, second = theirs("Тарас")
+    ostap_one, _ostap_two = theirs("Остап")  # (by id: the first file's first)
+    # Into the member's own Taras (no kept lines of its own); the first file's Ostap into
+    # the member's own Ostap (his FAMC line follows him); then the second file's Taras and
+    # Hanna into the first's: their two families join (the second Ostap's FAMC line
+    # follows his link into the joined family).
     await owner.ok("POST", f"/api/people/{first['id']}/merge", {"into": mine["id"]})
+    await owner.ok("POST", f"/api/people/{ostap_one['id']}/merge", {"into": my_ostap["id"]})
     await owner.ok("POST", f"/api/people/{second['id']}/merge", {"into": mine["id"]})
     hanna_one, hanna_two = sorted(people["Ганна"], key=lambda person: person["id"])
     await owner.ok("POST", f"/api/people/{hanna_two['id']}/merge", {"into": hanna_one["id"]})
@@ -168,6 +182,38 @@ async def test_a_merge_keeps_the_merged_peoples_gedcom_lines_in_the_export(
     assert "1 _UID AAA111" in taras and "1 _UID BBB222" in taras
     (family,) = _records(text, "FAM")
     assert "1 _MSTAT one" in family and "1 _MSTAT two" in family
+    ostaps = [record for record in _records(text, "INDI") if "Остап" in record]
+    tags = sorted(
+        record.split("\n2 _FAMCTAG ")[1].split("\n")[0]
+        for record in ostaps
+        if "\n2 _FAMCTAG " in record
+    )
+    assert tags == ["one", "two"], ostaps
+    assert all("1 FAMC " + family.split(" ")[1] in record for record in ostaps)
+
+
+async def test_a_cancel_after_a_merge_leaves_the_survivor(
+    owner, api_database, stores, monkeypatch
+) -> None:
+    """A person the import wrote, merged into a member's own while the import still runs:
+    a cancel removes what the import wrote, never the member's person (Rei r1 on #93)."""
+
+    mine = await owner.person(name("Тарас", "Дорошенко"), sex="male", birth=vital("1891"))
+    status, job = await upload(owner, _couple("AAA111", "one"))
+    assert status == 201, job
+    await owner.ok("POST", f"/api/imports/{job['id']}/start")
+    original = Writer.run
+
+    async def run_merge_then_cancel(self, done):
+        await original(self, done)
+        (theirs,) = [p for p in (await _people(owner))["Тарас"] if p["id"] != mine["id"]]
+        await owner.ok("POST", f"/api/people/{theirs['id']}/merge", {"into": mine["id"]})
+        await owner.ok("POST", f"/api/imports/{job['id']}/cancel")
+
+    monkeypatch.setattr(Writer, "run", run_merge_then_cancel)
+    await run_worker(api_database, stores[1], stores[0])
+    assert (await owner.ok("GET", f"/api/imports/{job['id']}"))["status"] == "cancelled"
+    assert [p["id"] for p in (await owner.ok("GET", "/api/people"))["items"]] == [mine["id"]]
 
 
 LOCAL_DATES = {

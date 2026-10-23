@@ -573,9 +573,10 @@ class Merger:
 
     async def carry_kept(self, kind: str, old: UUID, new: UUID) -> None:
         """The GEDCOM lines kept on ``old`` (``gedcom_records``) pass to ``new``, so the
-        export still writes them, each row with the import its pointers read in: ``new``'s
-        own row stays its main one and ``old``'s joins it (``part_id = old``); without one,
-        ``old``'s becomes it. A child link's row follows the link, unless ``new`` has its
+        export still writes them, each row with the import its pointers read in. ``old``'s
+        row joins ``new``'s beside its own (``part_id = old``): it never becomes ``new``'s
+        own row, so ``new`` never reads as made by ``old``'s import (a cancel or an undo of
+        that import leaves it). A child link's row follows the link, unless ``new`` has its
         own for that family (the link was one)."""
 
         rows = list(
@@ -604,10 +605,7 @@ class Merger:
             if row.kind == kind:
                 if row.record_id != old:
                     continue
-                part = row.part_id
-                if part == NO_PART and (kind, new, NO_PART) in held:
-                    part = old
-                key = (kind, new, part)
+                key = (kind, new, old if row.part_id == NO_PART else row.part_id)
             elif kind == "person" and row.record_id == old:
                 key = ("child", new, row.part_id)
             elif kind == "family" and row.part_id == old:

@@ -326,12 +326,15 @@ def _batches(ids: list[UUID]) -> list[list[UUID]]:
 
 
 async def _ids(db: AsyncSession, job_id: UUID, kind: str, *, created: bool = False) -> list[UUID]:
-    """The records of ``kind`` the import made. Place rows also name places it
-    only gave coordinates to; ``created`` keeps the ones it made."""
+    """The records of ``kind`` the import made: its own rows (``changes.made``), not the
+    lines of something merged into one of them nor the places it only gave coordinates
+    to; ``created`` keeps the places marked created."""
 
     rows = await db.execute(
         select(GedcomRecord.record_id, GedcomRecord.data).where(
-            GedcomRecord.import_id == job_id, GedcomRecord.kind == kind
+            GedcomRecord.import_id == job_id,
+            GedcomRecord.kind == kind,
+            GedcomRecord.part_id == changes.NO_PART,
         )
     )
     found = [record_id for record_id, data in rows if not created or (data or {}).get("created")]
