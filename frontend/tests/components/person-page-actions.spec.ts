@@ -535,8 +535,12 @@ describe('the person page’s actions', () => {
     const patches: unknown[] = []
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
-      if (url.pathname === `/api/people/${record.id}` && init?.method === 'PATCH')
-        patches.push(JSON.parse(String(init.body)))
+      // Answered as the server does: the record with that sex and no hint.
+      if (url.pathname === `/api/people/${record.id}` && init?.method === 'PATCH') {
+        const body = JSON.parse(String(init.body))
+        patches.push(body)
+        record = { ...record, ...body, sex_hint: null }
+      }
       return respond(input)
     })
     await open('?suggest=sex', (person) => {
