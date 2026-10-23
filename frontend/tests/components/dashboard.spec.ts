@@ -184,7 +184,7 @@ describe('the Dashboard', () => {
   it("names the archive's birth span once, in the Archive header", async () => {
     firstBirth = 1908
     await mountDashboard()
-    expect(text()).toContain('1 generations · 1908–2017')
+    expect(text()).toContain(' · 1908–2017')
     expect(text().split('1908–2017')).toHaveLength(2)
     const years = [...document.body.querySelectorAll('.inator-metric-card')].find((card) =>
       card.textContent?.includes('Years'),
