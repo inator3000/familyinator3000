@@ -1,5 +1,5 @@
 """The city a tree card names: where the person lived, else where they were born
-(the rule is ``CITY_RULE`` in the tree contracts).
+(the rule is ``CITY_RULE`` in ``app.contracts.place_refs``).
 
 It reads only what the snapshot has loaded already (the person's principal events
 and their families'), so a window of any size costs no query per person."""

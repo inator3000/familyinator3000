@@ -124,6 +124,22 @@ async def test_same_name_settlements_get_the_place_above_that_tells_them_apart(a
     assert rows[in_h]["birth"]["place"]["settlement"] == "Олександрівка, Бериславський р-н"
     assert rows[in_k]["birth"]["place"]["settlement"] == "Олександрівка, Кіровоградська обл."
 
+    # A fourth in another raion of Kirovohrad oblast: the raion parts it from that one, the
+    # oblast from Donetsk's, so the Kirovohrad one needs both (Rei r1 on #76).
+    kirovohrad = places["kirovohrad"]
+    znamianka = await place(
+        alice, "Знам'янський р-н", type="district", parents=[inside(kirovohrad)]
+    )
+    fourth = await place(alice, "Олександрівка", parents=[inside(znamianka)])
+    in_z = await born_at(alice, "Тарас", "1954", fourth["id"])
+    rows = await people_rows(alice)
+    assert rows[in_k]["birth"]["place"]["settlement"] == (
+        "Олександрівка, Олександрівський р-н, Кіровоградська обл."
+    )
+    assert rows[in_d]["birth"]["place"]["settlement"] == "Олександрівка, Донецька обл."
+    assert rows[in_z]["birth"]["place"]["settlement"] == "Олександрівка, Знам'янський р-н"
+    assert rows[in_h]["birth"]["place"]["settlement"] == "Олександрівка, Бериславський р-н"
+
 
 async def test_a_place_above_settlement_level_or_in_none_keeps_its_own_name(api_database):
     alice = await member(api_database, "alice")

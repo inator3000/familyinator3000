@@ -3802,7 +3802,7 @@ export interface components {
             name_today: string;
             /**
              * Settlement
-             * @description What a one-line list shows: the settlement it lay in on the record's date, named then (a street or a church gives its village; a settlement itself; above settlement level or in none, its own name). When another settlement of the archive is or was called the same, the nearest place above it that none of them lies in follows: 'Oleksandrivka, Kirovohrad oblast'
+             * @description What a one-line list shows: the settlement it lay in on the record's date, named then (a street or a church gives its village; a settlement itself; above settlement level or in none, its own name). When other settlements of the archive are or were called the same, the fewest places above it that none of them lies in all of follow, nearer ones first ('Oleksandrivka, Kirovohrad oblast'; with another one in another raion of that oblast too, 'Oleksandrivka, Oleksandrivka raion, Kirovohrad oblast')
              */
             settlement: string;
             type: components["schemas"]["PlaceType"];

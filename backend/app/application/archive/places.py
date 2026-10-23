@@ -4,7 +4,9 @@ place as of a record's date (``place_at``) or today (``place_ref``)."""
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Iterable
 from datetime import date
+from itertools import combinations
 from uuid import UUID
 
 from sqlalchemy import select
@@ -104,9 +106,11 @@ class PlaceIndex:
 
     def settlement_name(self, place_id: UUID, day: date | None = None) -> str:
         """How a one-line list names a place: the settlement it lies in on ``day``
-        (``settlement_of``), named then. When another settlement of the archive is
-        or was called the same, with the nearest place above it that no such one
-        lies in ("Oleksandrivka, Kirovohrad oblast"); none tells them apart: bare."""
+        (``settlement_of``), named then. When other settlements of the archive are
+        or were called the same, with the fewest places above it that none of them
+        lies in all of, nearer ones first ("Oleksandrivka, Kirovohrad oblast"; with
+        another one in another raion of that oblast too, "Oleksandrivka, Oleksandrivka
+        raion, Kirovohrad oblast")."""
 
         day = day or self.today
         settlement = self.settlement_of(place_id, day)
@@ -116,16 +120,24 @@ class PlaceIndex:
         rivals = self._settlements_called(name) - {settlement}
         if not rivals:
             return name
-        taken = {
-            self.name(unit, day).casefold()
+        others = [
+            {self.name(unit, day).casefold() for unit in self.places.chain(rival, day)[1:]}
             for rival in rivals
-            for unit in self.places.chain(rival, day)[1:]
-        }
-        for unit in self.places.chain(settlement, day)[1:]:
-            unit_name = self.name(unit, day)
-            if unit_name.casefold() not in taken:
-                return f"{name}, {unit_name}"
-        return name
+        ]
+        above = [self.name(unit, day) for unit in self.places.chain(settlement, day)[1:]]
+
+        def parts(picked: Iterable[str]) -> int:
+            """How many of the others lie in every picked place too."""
+            keys = {text.casefold() for text in picked}
+            return sum(keys <= names for names in others)
+
+        # The fewest places that part it from all of them, the nearer ones first; when
+        # nothing does, every place that parts it from some.
+        for size in range(1, len(above) + 1):
+            for picked in combinations(above, size):
+                if parts(picked) == 0:
+                    return ", ".join([name, *picked])
+        return ", ".join([name, *(text for text in above if parts([text]) < len(others))])
 
     def _settlements_called(self, name: str) -> set[UUID]:
         if self._by_name is None:

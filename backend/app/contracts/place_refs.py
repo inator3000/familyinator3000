@@ -18,8 +18,10 @@ PLACE_NAMES_RULE = (
 
 
 SETTLEMENT_SUFFIX_RULE = (
-    "When another settlement of the archive is or was called the same, the nearest place"
-    " above it that none of them lies in follows: 'Oleksandrivka, Kirovohrad oblast'"
+    "When other settlements of the archive are or were called the same, the fewest places above"
+    " it that none of them lies in all of follow, nearer ones first ('Oleksandrivka, Kirovohrad"
+    " oblast'; with another one in another raion of that oblast too, 'Oleksandrivka,"
+    " Oleksandrivka raion, Kirovohrad oblast')"
 )
 
 
