@@ -132,7 +132,7 @@ const limits = computed(() => {
    Cards on the right once the window is wide enough; one column in that order on a phone. -->
   <div class="fam-tree-view">
     <div class="fam-tree-view__groups">
-      <div class="fam-tree-view__group fam-tree-view__group--relatives">
+      <div class="fam-tree-view__group fam-tree-view__group--relatives fam-group-frame">
         <FormField group label="Relatives">
           <p class="fam-tree-view__group-why">Who is on the tree and how many generations.</p>
           <FormStack>
@@ -165,7 +165,7 @@ const limits = computed(() => {
           </FormStack>
         </FormField>
       </div>
-      <div class="fam-tree-view__group fam-tree-view__group--cards">
+      <div class="fam-tree-view__group fam-tree-view__group--cards fam-group-frame">
         <FormField group label="Cards">
           <p class="fam-tree-view__group-why">What each card shows.</p>
           <FormStack>
@@ -222,7 +222,7 @@ const limits = computed(() => {
           </FormStack>
         </FormField>
       </div>
-      <div class="fam-tree-view__group fam-tree-view__group--canvas">
+      <div class="fam-tree-view__group fam-tree-view__group--canvas fam-group-frame">
         <FormField group label="Canvas">
           <p class="fam-tree-view__group-why">Helpers drawn over the tree.</p>
           <FormStack>
@@ -274,9 +274,6 @@ const limits = computed(() => {
 .fam-tree-view__group {
   min-width: 0;
   padding: 12px 12px 14px;
-  border: 1px solid var(--color-border);
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--color-surface-2) 55%, transparent);
 }
 .fam-tree-view__group > :deep(.inator-form-field--group > .inator-form-field__label) {
   padding-bottom: 2px;

@@ -662,8 +662,9 @@ watch(banner, (element) => {
   bannerObserver?.disconnect()
   bannerHeight.value = 0
   if (!element) return
-  bannerObserver = new ResizeObserver(([entry]) => {
-    if (entry) bannerHeight.value = entry.contentRect.height
+  // Its border box: the padding and border count, or what sits under it overlaps by them.
+  bannerObserver = new ResizeObserver(() => {
+    bannerHeight.value = element.getBoundingClientRect().height
   })
   bannerObserver.observe(element)
 })
@@ -959,10 +960,11 @@ const focusLabel = computed(() =>
         />
         <ProofLegend v-else compact lines :sides="sideEntries" />
       </div>
+      <!-- Under the capped notice and the path's banner, when they show. -->
       <div
         v-else-if="legendOpen"
         class="tree-legend tree-legend--mobile"
-        :style="{ top: `${toolbarBottom + 8}px` }"
+        :style="{ top: `${coverTop}px` }"
       >
         <div id="tree-legend" class="tree-legend__card inator-glass">
           <TreeResearchLegend
@@ -1017,7 +1019,7 @@ const focusLabel = computed(() =>
       :surface="page"
       :width="680"
     >
-      <div v-if="isMobile && narrowPhone" class="tree-view-export">
+      <div v-if="isMobile && narrowPhone" class="tree-view-export fam-group-frame">
         <InteractiveRow last @activate="openExport">
           <template #leading><n-icon :component="DownloadOutline" size="18" /></template>
           <span class="tree-view-export__text">
@@ -1230,6 +1232,11 @@ const focusLabel = computed(() =>
   top: 10px;
   gap: 6px;
   max-width: none;
+  /* The row spans the width; its empty stretch before the corner still pans the tree. */
+  pointer-events: none;
+}
+.tree-page--mobile .tree-toolbar > * {
+  pointer-events: auto;
 }
 /* The picker gives up its width first, so the corner buttons stay whole. */
 .tree-page--mobile .tree-toolbar :deep(.fam-picker) {
@@ -1266,9 +1273,6 @@ const focusLabel = computed(() =>
 .tree-view-export {
   margin-bottom: 14px;
   overflow: hidden;
-  border: 1px solid var(--color-border);
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--color-surface-2) 55%, transparent);
 }
 .tree-view-export__text {
   display: flex;
