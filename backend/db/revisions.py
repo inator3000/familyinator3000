@@ -2,16 +2,19 @@
 kept between requests (audit B-P2-1: People and Dashboard rebuilt every summary of
 a 4 000-person archive on each request).
 
-Every write goes through a SQLAlchemy session: a request's unit of work, the import
-worker, a merge. Its flushed rows name their workspace (``workspace_id``); a bulk
-``update``/``delete``/``insert`` or written SQL names none, so it counts for every
-archive. When the transaction commits, each named archive's revision goes up; a
+Every write goes through a SQLAlchemy session's ``execute`` or flush: a request's
+unit of work, the import worker, a merge. Its flushed rows name their workspace
+(``workspace_id``); an ORM bulk ``update``/``delete``/``insert``, or written SQL that
+does not start with ``SELECT``, names none, so it counts for every archive. Not
+seen, so not to be used for writes: a ``select()`` over a data-modifying CTE, and
+``session.connection().execute(...)``. When the transaction commits, each named archive's revision goes up; a
 rollback (a merge preview, a refused write) counts nothing. Rows without a
 ``workspace_id`` (users, sessions, tokens) are not archive data.
 
 The counters live in the process: one process serves the archives (the kit's
 starter runs one uvicorn worker, and the import worker runs inside it). A second
-process would need the revision in the database instead.
+process would need the revision in the database instead. ``db.session`` imports this
+module to register the hooks; the archive's snapshot reads ``revision``.
 """
 
 from __future__ import annotations
@@ -22,7 +25,7 @@ from sqlalchemy import event
 from sqlalchemy.orm import ORMExecuteState, Session
 
 _MARKS = "archive_revision_marks"
-_READS = ("SELECT", "WITH", "SHOW", "PRAGMA", "SAVEPOINT", "RELEASE", "ROLLBACK")
+_READS = ("SELECT", "SHOW", "PRAGMA", "SAVEPOINT", "RELEASE", "ROLLBACK")
 _every = 0
 _archives: dict[UUID, int] = {}
 

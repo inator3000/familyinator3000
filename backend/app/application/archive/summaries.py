@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import clock
-from app.application.archive import revisions, store
+from app.application.archive import store
 from app.application.archive.citations import CitedTargets, load_cited
 from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
@@ -28,6 +28,7 @@ from app.domain import names as name_rules
 from app.domain import people as people_rules
 from app.domain.dates import GenealogicalDate
 from app.domain.people import EventFact, RelativeBirth, RelativeBirths
+from db import revisions
 from db.models import Event, Person, PersonName, Portrait
 
 # A partial snapshot reads its people by id; past this many it reads the

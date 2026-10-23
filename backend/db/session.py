@@ -10,7 +10,8 @@ from inator_backend_kit import (
 )
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-import db.audit  # noqa: F401  # register workspace/actor audit hooks
+import db.audit  # register workspace/actor audit hooks
+import db.revisions  # noqa: F401  # register the archive revision hooks
 from app.config import DATABASE_URL, DB_ENGINE_DEFAULTS
 
 

@@ -534,6 +534,9 @@ async def test_preferred_of_another_workspace_is_like_one_never_made(api_databas
             "POST", f"/api/events/{mine_event['id']}/preferred", {"person_id": mine["id"]}
         )
     ) is not None
+    # B's claim stays as it was.
+    after = await bob.ok("GET", f"/api/events/{theirs_event['id']}")
+    assert after["participants"] == theirs_event["participants"]
 
 
 async def test_an_import_of_another_workspace_cannot_be_moved_on(api_database, stores):
