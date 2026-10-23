@@ -74,6 +74,24 @@ describe('tree export: the SVG', () => {
     expect(marriages.length).toBeGreaterThan(0)
   })
 
+  it("hops crossing lines with the page's roomier bridges, clear of the line they jump", () => {
+    const { doc } = build()
+    const d = Array.from(doc.querySelectorAll('g.wires path'))
+      .map((path) => path.getAttribute('d') ?? '')
+      .join('')
+    const arcs = [...d.matchAll(/A([\d.]+) ([\d.]+) 0 0 1/g)].map((m) => [
+      Number(m[1]),
+      Number(m[2]),
+    ])
+    expect(arcs.length).toBeGreaterThan(0)
+    // Each foot 8 px from the crossing (6.5 px clear of its 1.5 px stroke), as high as before.
+    for (const [rx, ry] of arcs) {
+      expect(rx).toBeGreaterThanOrEqual(DESKTOP_LAYOUT.jump)
+      expect(ry).toBe(DESKTOP_LAYOUT.jump)
+    }
+    expect(arcs.filter(([rx]) => rx - 1.5 >= 6).length).toBeGreaterThan(arcs.length / 2)
+  })
+
   it('leaves out the "Add parents" slots and the "+N" pills, and no wire leads to them', () => {
     const youngest = tree.people.reduce((a, b) => (b.generation > a.generation ? b : a))
     const crowded = { ...tree, more_down: [{ person_id: youngest.id, hidden: 3 }] }
