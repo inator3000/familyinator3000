@@ -7,6 +7,7 @@ import {
   familyChoices,
   lifeLine,
   parentLabel,
+  parentsHeading,
   siblingLabel,
 } from '../../src/lib/people'
 import type { TreeInput } from '../../src/lib/treeLayout'
@@ -75,6 +76,16 @@ describe('family wording', () => {
       through: [{ given: 'Kateryna', display_name: 'Kateryna Bondar' }],
     } as unknown as Sibling
     expect(siblingLabel(half)).toBe('Half-sister · via Kateryna')
+  })
+
+  // The person page's Relatives card heads each parents' family (Misaka 19357).
+  it('heads a parents’ family «Adoptive parents» only when every parent in it is adoptive', () => {
+    expect(parentsHeading([{ relation: 'adopted' }, { relation: 'adopted' }])).toBe(
+      'Adoptive parents',
+    )
+    expect(parentsHeading([{ relation: 'foster' }])).toBe('Foster parents')
+    expect(parentsHeading([{ relation: 'adopted' }, { relation: 'birth' }])).toBe('Parents')
+    expect(parentsHeading([{ relation: 'birth' }, { relation: 'birth' }])).toBe('Parents')
   })
 
   it('reads a lifespan line with places, and a living person without a death', () => {

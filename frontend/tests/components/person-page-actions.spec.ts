@@ -443,6 +443,39 @@ describe('the person page’s actions', () => {
     expect(siblings[1]!.textContent).toContain('Half-sister')
   })
 
+  it('keeps the Parents section for «Add father» and «Add mother» when no parent is recorded', async () => {
+    await open('', (person) => {
+      person.relatives.parents = []
+      person.missing_parents = { family_id: null, missing: 2, father: true, mother: true } as never
+    })
+    const parents = section('Parents')
+    expect(parents.head.querySelector('button')).toBeNull()
+    const adds = [...parents.element.querySelectorAll('button')].map((b) => b.textContent?.trim())
+    expect(adds).toEqual(['Add father', 'Add mother'])
+  })
+
+  it('tells a viewer of a person with no relatives just that, with no empty section', async () => {
+    useAuthStore().applyUser({
+      id: '019f0000-0000-7000-8000-00000000000b',
+      username: 'viewer',
+      email: null,
+      avatar_url: null,
+      locale: 'en',
+      is_admin: false,
+      workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role: 'viewer' }],
+      default_workspace_id: WORKSPACE,
+    } as unknown as User)
+    await open('', (person) => {
+      person.relatives.parents = []
+      person.relatives.families = []
+      person.missing_parents = { family_id: null, missing: 2, father: true, mother: true } as never
+    })
+    expect(sections()).toEqual([])
+    expect(relativesCard().querySelector('button')).toBeNull()
+    expect(relativesCard().textContent).toContain('No relatives recorded yet.')
+    expect(relativesCard().textContent).not.toContain('add ')
+  })
+
   it('shows a viewer the relatives without a "+", a pencil or "Add mother"', async () => {
     useAuthStore().applyUser({
       id: '019f0000-0000-7000-8000-00000000000b',
