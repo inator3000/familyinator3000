@@ -281,3 +281,35 @@ describe('Person timeline', () => {
     expect(document.body.textContent).toContain('The rings')
   })
 })
+
+describe('Person timeline order', () => {
+  // Misaka 19263: «abt. 1997 · Baptism» stood above «12 Dec 1997 · Birth». The server
+  // orders a person's events in a life's frame; the page keeps that order.
+  it("keeps the server's order instead of re-sorting by day", () => {
+    const dated = (id: string, type: string, label: string, sortKey: number, display: string) => ({
+      ...event(id, type, 1997, true),
+      label,
+      proof: 'unconfirmed',
+      date: { ...event(id, type, 1997, true).date, display, sort_key: sortKey },
+    })
+    const record = {
+      ...person,
+      conflicts: [],
+      events: [
+        dated(BIRTH_1921, 'birth', 'Birth', 7292350, '12 Dec 1997'),
+        dated(BAPTISM, 'baptism', 'Baptism', 7289380, 'abt. 1997'),
+      ],
+    } as unknown as Person
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/:any(.*)*', component: { template: '<p />' } }],
+    })
+    const mounted = mount(PersonEvents, {
+      props: { person: record, refresh: vi.fn(async () => {}) },
+      global: { plugins: [createPinia(), router] },
+    })
+    const titles = mounted.findAll('.timeline__type').map((title) => title.text())
+    mounted.unmount()
+    expect(titles).toEqual(['Birth', 'Baptism'])
+  })
+})

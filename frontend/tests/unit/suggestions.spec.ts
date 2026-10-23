@@ -170,6 +170,26 @@ describe('source suggestions', () => {
       'Add the surname',
     ])
   })
+  it("lists two marriages of one year in the server's order: the exact date before the approximate", () => {
+    const olena = { id: 'f2', partner_id: 'o', partner_name: 'Olena Bondar' }
+    // The server's order (19263): «5 Mar 1990» ahead of «abt. 1990», though the approximate
+    // one's day (1 Jan) comes first.
+    const exact = personEvent({
+      type: 'marriage',
+      family: olena,
+      date: { ...dateOf(1990, '5 Mar 1990'), sort_key: 7265520 },
+    })
+    const approximate = personEvent({
+      type: 'marriage',
+      family: hanna,
+      date: { ...dateOf(1990, 'abt. 1990'), qualifier: 'about', sort_key: 7264880 },
+    })
+    const items = suggestionsFor(person({ events: [exact, approximate] }), known)
+    expect(items.map((item) => item.action)).toEqual([
+      { kind: 'source', eventId: exact.id },
+      { kind: 'source', eventId: approximate.id },
+    ])
+  })
 })
 
 // The rest of the Dashboard's "without a source" (#43): the tree's research mode counts a

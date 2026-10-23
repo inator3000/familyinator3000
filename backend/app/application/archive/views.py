@@ -332,7 +332,12 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
                 }
             )
     by_id = {event.id: event for event in view.events.values()}
-    events.sort(key=lambda item: store.event_order(by_id[item["id"]]))
+    # A life's frame within each year: birth first, death and burial last.
+    events.sort(
+        key=lambda item: store.life_order(
+            by_id[item["id"]], own=item["role"] == "principal" and item["family"] is None
+        )
+    )
 
     own_facts = set(snap.fact_events(person_id))
     places: list[UUID] = []

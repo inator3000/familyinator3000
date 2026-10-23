@@ -59,8 +59,8 @@ function unsourcedVitals(person: Pick<Person, 'events'>): (PersonEvent & { type:
       event.proof === 'unconfirmed' &&
       (event.type === 'marriage' ? !!event.family : !event.family),
   )
-  const key = (event: PersonEvent) => event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
-  return vitals.sort((a, b) => VITALS.indexOf(a.type) - VITALS.indexOf(b.type) || key(a) - key(b))
+  // Within a kind, the server's order (the person's events in a life's frame).
+  return vitals.sort((a, b) => VITALS.indexOf(a.type) - VITALS.indexOf(b.type))
 }
 
 function recorded(event: PersonEvent & { type: Vital }): string {

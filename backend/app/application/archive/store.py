@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.application.errors import event_not_found, family_not_found, person_not_found
+from app.domain import event_order as event_rules
 from app.domain import names as name_rules
 from app.domain.dates import GenealogicalDate, PartialDate
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
@@ -326,13 +327,33 @@ async def load_participations(
 
 
 def event_order(item: Participation | Event) -> tuple:
+    """The order of a list that mixes people (``event_order.chronological``)."""
+
     event = item.event if isinstance(item, Participation) else item
     return (
-        event.date_sort_key is None,
-        event.date_sort_key or 0,
-        event.created_at,
-        str(event.id),
+        *event_rules.chronological(event_date(event), event.type, event.custom_type),
+        *_tie_break(event),
     )
+
+
+def life_order(item: Participation | Event, *, own: bool = True) -> tuple:
+    """The order of one person's events (``event_order.in_life``); ``own``: the
+    person's own part in it."""
+
+    event = item.event if isinstance(item, Participation) else item
+    return (
+        *event_rules.in_life(event_date(event), event.type, event.custom_type, own=own),
+        *_tie_break(event),
+    )
+
+
+def _tie_break(event: Event) -> tuple:
+    return (event.date_sort_key or 0, event.created_at, str(event.id))
+
+
+def _by_day(item: Participation) -> tuple:
+    event = item.event
+    return (event.date_sort_key is None, event.date_sort_key or 0, event.created_at, str(event.id))
 
 
 async def event_participants(
@@ -386,7 +407,9 @@ async def settle_preferred(
         groups[(target, *preference_group(item.event))].append(item)
     for (target, *_), group in groups.items():
         kept = [item for item in group if keep and (target, item.event.id) in keep]
-        chosen = (kept or [item for item in group if item.participant.preferred] or group)[0]
+        # "The earliest" by the stored day, not by the order lists show.
+        earliest = min(group, key=_by_day)
+        chosen = (kept or [item for item in group if item.participant.preferred] or [earliest])[0]
         for item in group:
             wanted = item is chosen
             if item.participant.preferred != wanted:

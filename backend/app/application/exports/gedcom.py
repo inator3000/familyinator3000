@@ -38,6 +38,7 @@ from app.application.archive.store import event_date
 from app.application.imports.places import place_type
 from app.application.media import decode
 from app.domain import dates
+from app.domain import event_order as event_rules
 from app.domain.gedcom import check, mapping
 from app.domain.gedcom.lines import POINTER
 from app.domain.gedcom.output import Line, clean, lines
@@ -600,9 +601,10 @@ class Exporter:
 
     # -- events ----------------------------------------------------------------------------
 
-    def _ordered(self, items: list[tuple[Event, bool]]) -> list[Event]:
+    def _ordered(self, items: list[tuple[Event, bool]], *, life: bool) -> list[Event]:
         """Claims of one kind together, the preferred one first; the kinds by
-        the date of their lead claim. Ties go by data, then by id."""
+        the order of their lead claim (a person's in a life's frame, ``life``; a
+        family's chronological). Ties go by data, then by id."""
 
         groups: dict[tuple, list[tuple[Event, bool]]] = defaultdict(list)
         for event, preferred in items:
@@ -611,14 +613,20 @@ class Exporter:
             )
 
         def key(event: Event) -> tuple:
-            return (event.date_sort_key is None, event.date_sort_key or 0, event.id)
+            order = event_rules.in_life if life else event_rules.chronological
+            value = event_date(event)
+            return (
+                *order(value, event.type, event.custom_type),
+                event.date_sort_key or 0,
+                event.id,
+            )
 
         ordered = []
         for group_key, members in groups.items():
             members.sort(key=lambda pair: key(pair[0]))
             lead = next((pair for pair in members if pair[1]), members[0])
             rest = [pair[0] for pair in members if pair is not lead]
-            ordered.append((key(lead[0])[:2], group_key[0], group_key[1] or "", [lead[0], *rest]))
+            ordered.append((key(lead[0])[:-1], group_key[0], group_key[1] or "", [lead[0], *rest]))
         ordered.sort(key=lambda entry: entry[:3])
         return [event for entry in ordered for event in entry[3]]
 
@@ -890,7 +898,7 @@ class Exporter:
         if person.living_override is not None:
             indi.add("_LIVING", "Y" if person.living_override else "N")
         claims = self.person_claims.get(person.id, [])
-        for event in self._ordered(claims):
+        for event in self._ordered(claims, life=True):
             self.event(indi, event, family=False, owner_id=person.id)
         for event, _preferred in claims:
             raw_found = self.orig(self._kept("event", event.id)).get("indi_asso") or {}
@@ -965,7 +973,7 @@ class Exporter:
                         if not _relation_line_holds(child, row):
                             continue
                         chil.children.append(self.raw(child, "PHRASED", import_id, chil.children))
-        events = self._ordered(self.family_claims.get(family.id, []))
+        events = self._ordered(self.family_claims.get(family.id, []), life=False)
         for event in events:
             self.event(line, event, family=True, owner_id=family.id)
         status = self._status(family, orig, events)

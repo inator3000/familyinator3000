@@ -19,12 +19,18 @@ from app.application.archive.summaries import snapshot
 from app.application.tree.queries import default_focus
 from app.contracts.events import EventType
 from app.contracts.timeline import TimelinePageOut, TimelinePeopleOut, TimelineScope
+from app.domain import event_order as event_rules
 from app.domain import names as name_rules
 from app.domain.graph import FamilyGraph
 from db.models import Person
 
+# Version 2: the order of ``event_order.chronological`` (exact days ahead of
+# approximate ones within a year); a version-1 cursor is refused.
 TIMELINE_CURSOR = CursorCodec(
-    namespace="familyinator.timeline", sort="date", key_types=(int, int, str, UUID)
+    namespace="familyinator.timeline",
+    sort="date",
+    version=2,
+    key_types=(int, int, int, int, int, int, str, UUID),
 )
 
 
@@ -75,7 +81,7 @@ def in_scope(graph: FamilyGraph, focus: UUID | None, scope: TimelineScope) -> se
 
 def _key(event) -> tuple:
     return (
-        int(event.date_sort_key is None),
+        *event_rules.chronological(store.event_date(event), event.type, event.custom_type),
         event.date_sort_key or 0,
         event.created_at.isoformat(),
         event.id,

@@ -64,8 +64,8 @@ const timeline = computed<TimelineItem[]>(() => {
           }))
     items.push({ event, others, claims: competing.value.get(event.id) ?? [] })
   }
-  const key = (item: TimelineItem) => item.event.date?.sort_key ?? Number.MAX_SAFE_INTEGER
-  return items.sort((a, b) => key(a) - key(b))
+  // In the server's order: a life's frame within each year (birth first, death last).
+  return items
 })
 // Only the person's own facts count as "without a source"; a godparent's part does not.
 const unsourcedOwn = (event: PersonEvent) => event.proof === 'unconfirmed' && isOwnFact(event)

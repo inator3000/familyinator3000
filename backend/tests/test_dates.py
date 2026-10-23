@@ -314,3 +314,25 @@ def test_gedcom_files_keep_to_the_gedcom_grammar(typed):
     # An import reads a non-standard DATE as a phrase, as before.
     with pytest.raises(DateError):
         parse(typed)
+
+
+@pytest.mark.parametrize(
+    ("text", "year"),
+    [
+        ("BEF 1998", 1997),
+        ("BEF 1 JAN 1998", 1997),
+        ("BEF 5 MAR 1998", 1998),
+        ("AFT 1920", 1920),
+        ("BET 1920 AND 1925", 1920),
+        ("FROM 1920 TO 1925", 1920),
+        ("TO 1920", 1920),
+        ("ABT 1920", 1920),
+    ],
+)
+def test_bounded_and_ranged_dates_fall_in_a_year_for_lists(text, year):
+    # Lists of events go by the year a date falls in (19263).
+    place = dates.chronology(dates.parse(text))
+    assert place is not None and place[0] == year
+    # Each of them is listed after the exact days, months and years of that year.
+    exact = dates.chronology(dates.parse(f"31 DEC {year}"))
+    assert exact is not None and exact[:2] < place[:2]
