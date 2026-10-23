@@ -32,8 +32,11 @@ _XMP_ID = b"http://ns.adobe.com/xap/1.0/\x00"
 _XMP_EXTENSION_ID = b"http://ns.adobe.com/xmp/extension/\x00"
 _TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
 _MAX_IFDS = 8
-_TIFF_HEADERS = (b"II*\x00", b"MM\x00*")
 _PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+_HIDDEN = (
+    _EXIF_ID, b"II*\x00", b"MM\x00*", _PNG_SIGNATURE, b"eXIf", b"iTXt", b"zTXt", b"tEXt",
+    b"\xff\xd8\xff", b"RIFF", b"ftyp",
+)  # fmt: skip
 
 # XMP properties that say where: any ``GPS…`` property (``exif:GPSLatitude``,
 # a drone's ``GpsLatitude``) and the IPTC location fields. A name only starts
@@ -223,55 +226,97 @@ def _xmp(buf: bytearray, start: int, end: int, apply: bool) -> bool:
 
 # -- JPEG -----------------------------------------------------------------------------------------
 
-_APP1 = re.compile(rb"\xff\xe1(..)(" + re.escape(_EXIF_ID) + rb"|" + re.escape(_XMP_ID) + rb"|"
-                   + re.escape(_XMP_EXTENSION_ID) + rb")", re.DOTALL)  # fmt: skip
+# An EXIF or XMP segment anywhere (a thumbnail's, inside another segment).
+_APP1 = re.compile(
+    rb"\xff\xe1..(?:" + re.escape(_EXIF_ID) + rb"|" + re.escape(_XMP_ID) + rb")", re.DOTALL
+)
+# A marker inside entropy-coded data: FF, then neither a stuffed 00 nor a restart.
+_SCAN_END = re.compile(rb"\xff[^\x00\xd0-\xd7]")
+_STANDALONE = frozenset({0x01, *range(0xD0, 0xD8)})
+
+
+def _jpeg_segments(data: bytes, at: int):
+    """(marker, payload start, payload end) of one picture's segments from its SOI;
+    the walk ends after EOI and gives the offset there as ``("end", at, at)``."""
+
+    if data[at : at + 2] != b"\xff\xd8":
+        raise Unsafe("JPEG start")
+    at += 2
+    while True:
+        if at + 2 > len(data) or data[at] != 0xFF:
+            raise Unsafe("JPEG marker")
+        marker = data[at + 1]
+        if marker == 0xFF:  # fill byte
+            at += 1
+            continue
+        if marker == 0xD9:  # EOI
+            yield "end", at + 2, at + 2
+            return
+        if marker in _STANDALONE:
+            at += 2
+            continue
+        if at + 4 > len(data):
+            raise Unsafe("JPEG segment")
+        (length,) = struct.unpack_from(">H", data, at + 2)
+        end = at + 2 + length
+        if length < 2 or end > len(data):
+            raise Unsafe("JPEG segment length")
+        yield marker, at + 4, end
+        at = end
+        if marker == 0xDA:  # SOS: entropy-coded data up to the next marker
+            found = _SCAN_END.search(data, at)
+            if found is None:
+                raise Unsafe("JPEG scan without an end")
+            at = found.start()
 
 
 def _jpeg(buf: bytearray, apply: bool) -> bool:
-    """Every APP1 EXIF / XMP segment of the file, a second picture's (MPO) too.
+    """Every picture in the file (a camera's MPO preview, a phone's HDR gain map
+    after the first), segment by segment: APP1 EXIF and XMP are stripped; an MPF
+    index (APP2, a TIFF structure of offsets) names no place. Bytes after the
+    last picture stay unless they may hide metadata."""
 
-    Inside entropy-coded data ``FF`` is followed only by ``00`` or a restart
-    marker, so an ``FF E1`` with an EXIF or XMP name is a segment."""
-
-    if not buf.startswith(b"\xff\xd8"):
-        raise Unsafe("not a JPEG")
+    data = bytes(buf)
     named = False
     extended: list[tuple[int, int]] = []
-    tiffs: set[int] = set()
-    for match in _APP1.finditer(bytes(buf)):
-        (length,) = struct.unpack(">H", match.group(1))
-        end = match.start() + 2 + length
-        if end > len(buf) or length < 2 + len(match.group(2)):
-            raise Unsafe("JPEG segment length")
-        body = match.end()
-        if match.group(2) == _EXIF_ID:
-            tiffs.add(body)
-            named = _exif(buf, body, end, apply) or named
-        elif match.group(2) == _XMP_ID:
-            named = _xmp(buf, body, end, apply) or named
-        else:
-            extended.append((body + 40, end))  # GUID (32) + full length (4) + offset (4)
-            named = _xmp(buf, body + 40, end, apply) or named
+    seen: set[int] = set()
+    at = 0
+    while True:
+        for marker, start, end in _jpeg_segments(data, at):
+            if marker == "end":
+                at = start
+                break
+            if marker != 0xE1:
+                continue
+            body = data[start:end]
+            seen.add(start - 4)
+            if body.startswith(_EXIF_ID):
+                named = _exif(buf, start + len(_EXIF_ID), end, apply) or named
+            elif body.startswith(_XMP_ID):
+                named = _xmp(buf, start + len(_XMP_ID), end, apply) or named
+            elif body.startswith(_XMP_EXTENSION_ID):
+                chunk = start + len(_XMP_EXTENSION_ID) + 40  # GUID, full length, offset
+                extended.append((chunk, end))
+                named = _xmp(buf, chunk, end, apply) or named
+        if data[at : at + 2] != b"\xff\xd8":
+            break  # no further picture
     if extended and _xmp_names_place(b"".join(bytes(buf[a:b]) for a, b in extended)):
         named = True  # a property split across two chunks
-    _no_hidden_metadata(bytes(buf), tiffs)
+    if any(found.start() not in seen for found in _APP1.finditer(data)):
+        raise Unsafe("EXIF or XMP inside another segment")
+    _check_tail(data[at:])
     return named
 
 
-def _no_hidden_metadata(data: bytes, tiffs: set[int]) -> None:
-    """``Unsafe`` when the file carries metadata no segment above accounts for: a TIFF
-    header outside its EXIF (a PNG ``eXIf`` has no ``Exif`` name) or a whole PNG
-    appended. Entropy-coded bytes match by chance about once in 700 files of 25 MiB;
-    such a file is packed as it is and named."""
+def _check_tail(tail: bytes) -> None:
+    """Bytes after the picture are kept as they are unless they may hold metadata:
+    EXIF (with or without its name), another PNG, a PNG text chunk (compressed XMP),
+    another WebP or ISO-BMFF file, or an XMP location."""
 
-    for header in _TIFF_HEADERS:
-        at = data.find(header)
-        while at >= 0:
-            if at not in tiffs:
-                raise Unsafe("TIFF data outside an EXIF segment")
-            at = data.find(header, at + 1)
-    if data.find(_PNG_SIGNATURE, 1) >= 0:
-        raise Unsafe("a PNG inside")
+    if not tail:
+        return
+    if any(marker in tail for marker in _HIDDEN) or _xmp_names_place(tail):
+        raise Unsafe("metadata after the picture")
 
 
 # -- PNG ------------------------------------------------------------------------------------------
@@ -359,11 +404,7 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
     out = [_PNG]
     named = False
     chunks, tail = _png_chunks(data)
-    # Kept as it is unless it may hold metadata: EXIF (with or without its name),
-    # a second PNG or a text chunk (compressed XMP), or an XMP location.
-    hidden = (_EXIF_ID, _PNG_SIGNATURE, b"eXIf", b"iTXt", b"zTXt", b"tEXt", *_TIFF_HEADERS)
-    if any(marker in tail for marker in hidden) or _xmp_names_place(tail):
-        raise Unsafe("metadata after IEND")
+    _check_tail(tail)
     for kind, body in chunks:
         if kind == b"eXIf":
             buf = bytearray(body)
@@ -399,12 +440,17 @@ def _webp(buf: bytearray, apply: bool) -> bool:
     if buf[:4] != b"RIFF" or buf[8:12] != b"WEBP":
         raise Unsafe("not a WebP")
     named = False
+    (riff,) = struct.unpack_from("<I", buf, 4)
+    stop = 8 + riff
+    if stop > len(buf):
+        raise Unsafe("RIFF size")
+    _check_tail(bytes(buf[stop:]))
     at = 12
-    while at + 8 <= len(buf):
+    while at + 8 <= stop:
         kind = bytes(buf[at : at + 4])
         (size,) = struct.unpack_from("<I", buf, at + 4)
         end = at + 8 + size
-        if end > len(buf):
+        if end > stop:
             raise Unsafe("WebP chunk size")
         if kind == b"EXIF":
             named = _exif(buf, at + 8, end, apply) or named
@@ -439,7 +485,13 @@ def _boxes(buf: bytearray, start: int, end: int):
 def _avif_items(buf: bytearray) -> list[tuple[str, int, int]]:
     """("exif" | "xmp", start, end) of each metadata item's bytes."""
 
-    meta = next(((s, e) for kind, s, e in _boxes(buf, 0, len(buf)) if kind == b"meta"), None)
+    top = list(_boxes(buf, 0, len(buf)))
+    if (
+        sum(kind == b"ftyp" for kind, _s, _e in top) > 1
+        or sum(kind == b"meta" for kind, _s, _e in top) > 1
+    ):
+        raise Unsafe("a second file after the first")
+    meta = next(((s, e) for kind, s, e in top if kind == b"meta"), None)
     if meta is None:
         return []
     kinds: dict[int, str] = {}

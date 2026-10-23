@@ -156,6 +156,37 @@ def test_bytes_after_a_picture_stay_unless_they_may_hide_a_location():
     assert locations.strip(located("JPEG", xmp=False) + second.getvalue(), "image/jpeg") is None
 
 
+def test_a_camera_mpo_or_hdr_jpeg_is_stripped_through_its_mp_index():
+    """Rei r3 on #83: the MPF index (APP2) is a TIFF structure of offsets, not hidden
+    metadata; cameras (preview frame) and phones (HDR gain map) write it."""
+
+    out = io.BytesIO()
+    Image.new("RGB", (64, 48), "navy").save(
+        out, "MPO", save_all=True, append_images=[Image.new("RGB", (32, 24), "gold")], exif=_exif()
+    )
+    data = out.getvalue()
+    assert locations.names_place(data, "image/jpeg")
+    stripped = locations.strip(data, "image/jpeg")
+    assert stripped is not None and len(stripped) == len(data)
+    with Image.open(io.BytesIO(stripped)) as image:
+        assert getattr(image, "n_frames", 1) == 2
+        for frame in range(2):
+            image.seek(frame)
+            image.load()
+            assert dict(image.getexif().get_ifd(GPS)) == {}
+
+
+@pytest.mark.parametrize("fmt", ["JPEG", "WEBP", "AVIF"])
+def test_a_second_located_file_after_the_picture_is_never_reported_removed(fmt):
+    """Rei r3 on #83: whatever follows the picture is kept as it is, so a second file
+    with its own GPS (or a bare TIFF) there makes the file Unsafe."""
+
+    # (A JPEG after a JPEG is a second picture and is stripped: see above.)
+    tails = [_exif().tobytes()] + ([] if fmt == "JPEG" else [located(fmt, xmp=False)])
+    for tail in tails:
+        assert locations.strip(located(fmt, xmp=False) + tail, TYPES[fmt]) is None
+
+
 def test_a_file_that_cannot_be_changed_safely_is_left_alone():
     assert locations.strip(unreadable_location(), "image/jpeg") is None
     assert locations.strip(b"\xff\xd8\xff\xe1\x00\x08Exif\x00\x00", "image/jpeg") is None
