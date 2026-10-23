@@ -134,6 +134,19 @@ async def test_a_merge_that_makes_the_slip_says_so_before_and_after(api_database
     assert preview["warnings"] == expected
     merged = await alice.ok("POST", f"/api/people/{b2}/merge", {"into": b})
     assert merged["warnings"] == expected
+    # A slip already on the merged person is not one the merge made (Rei r3 on #87):
+    # X is B3's grandfather and already her partner; B3 merged into an unrelated B4.
+    x, mid, b3, b4 = (
+        await person("Ярема", "male"),
+        await person("Ліна", "female"),
+        await person("Олеся", "female"),
+        await person("Олеся", "female"),
+    )
+    await alice.ok("POST", f"/api/people/{mid}/relatives", {"relation": "parent", "person_id": x})
+    await alice.ok("POST", f"/api/people/{b3}/relatives", {"relation": "parent", "person_id": mid})
+    await alice.ok("POST", "/api/families", {"partner1_id": x, "partner2_id": b3})
+    preview = await alice.ok("POST", f"/api/people/{b3}/merge-preview", {"into": b4})
+    assert preview["warnings"] == []
     # A merge that makes no new slip says nothing.
     other = await person("Іван", "male")
     twin = await person("Іван", "male")
