@@ -64,7 +64,11 @@ async def test_undo_removes_what_the_import_brought_to_a_person_it_was_merged_in
     await owner.ok(
         "POST",
         "/api/events",
-        {"type": "occupation", "date": {"text": "1910"}, "participants": [{"person_id": ivan["id"]}]},
+        {
+            "type": "occupation",
+            "date": {"text": "1910"},
+            "participants": [{"person_id": ivan["id"]}],
+        },
     )
     job = await imported(owner, api_database, stores, FILE)
     first, _second = sorted(await _imported_people(owner, "Ivan"), key=lambda p: p["lifespan"])
@@ -94,7 +98,11 @@ async def test_undo_keeps_an_imported_person_someone_was_merged_into(
     await owner.ok(
         "POST",
         "/api/events",
-        {"type": "occupation", "date": {"text": "1910"}, "participants": [{"person_id": ivan["id"]}]},
+        {
+            "type": "occupation",
+            "date": {"text": "1910"},
+            "participants": [{"person_id": ivan["id"]}],
+        },
     )
     await owner.ok("POST", f"/api/people/{ivan['id']}/merge", {"into": first["id"]})
 

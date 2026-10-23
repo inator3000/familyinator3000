@@ -295,7 +295,9 @@ async def test_the_merges_the_graph_cannot_take_are_refused(api_database, file_s
     page = await alice.ok("GET", f"/api/people/{father['id']}")
     assert page["id"] == father["id"]
     status, found, _params = await alice.refused(
-        "POST", f"/api/people/{father['id']}/merge", {"into": "00000000-0000-7000-8000-000000000000"}
+        "POST",
+        f"/api/people/{father['id']}/merge",
+        {"into": "00000000-0000-7000-8000-000000000000"},
     )
     assert (status, found) == (404, "person.not_found")
 
@@ -337,7 +339,5 @@ async def test_another_archives_people_cannot_be_merged(api_database, file_store
     one = await alice.person(name("Ярема"))
     two = await alice.person(name("Ярема"))
     stranger = await member(api_database, "bob")
-    status, *_ = await stranger.call(
-        "POST", f"/api/people/{two['id']}/merge", {"into": one["id"]}
-    )
+    status, *_ = await stranger.call("POST", f"/api/people/{two['id']}/merge", {"into": one["id"]})
     assert status == 404  # another archive's people do not exist for bob
