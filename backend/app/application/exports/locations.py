@@ -32,6 +32,8 @@ _XMP_ID = b"http://ns.adobe.com/xap/1.0/\x00"
 _XMP_EXTENSION_ID = b"http://ns.adobe.com/xmp/extension/\x00"
 _TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 13: 4}
 _MAX_IFDS = 8
+_TIFF_HEADERS = (b"II*\x00", b"MM\x00*")
+_PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 # XMP properties that say where: any ``GPS…`` property (``exif:GPSLatitude``,
 # a drone's ``GpsLatitude``) and the IPTC location fields. A name only starts
@@ -235,6 +237,7 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
         raise Unsafe("not a JPEG")
     named = False
     extended: list[tuple[int, int]] = []
+    tiffs: set[int] = set()
     for match in _APP1.finditer(bytes(buf)):
         (length,) = struct.unpack(">H", match.group(1))
         end = match.start() + 2 + length
@@ -242,6 +245,7 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
             raise Unsafe("JPEG segment length")
         body = match.end()
         if match.group(2) == _EXIF_ID:
+            tiffs.add(body)
             named = _exif(buf, body, end, apply) or named
         elif match.group(2) == _XMP_ID:
             named = _xmp(buf, body, end, apply) or named
@@ -250,12 +254,29 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
             named = _xmp(buf, body + 40, end, apply) or named
     if extended and _xmp_names_place(b"".join(bytes(buf[a:b]) for a, b in extended)):
         named = True  # a property split across two chunks
+    _no_hidden_metadata(bytes(buf), tiffs)
     return named
+
+
+def _no_hidden_metadata(data: bytes, tiffs: set[int]) -> None:
+    """``Unsafe`` when the file carries metadata no segment above accounts for: a TIFF
+    header outside its EXIF (a PNG ``eXIf`` has no ``Exif`` name) or a whole PNG
+    appended. Entropy-coded bytes match by chance about once in 700 files of 25 MiB;
+    such a file is packed as it is and named."""
+
+    for header in _TIFF_HEADERS:
+        at = data.find(header)
+        while at >= 0:
+            if at not in tiffs:
+                raise Unsafe("TIFF data outside an EXIF segment")
+            at = data.find(header, at + 1)
+    if data.find(_PNG_SIGNATURE, 1) >= 0:
+        raise Unsafe("a PNG inside")
 
 
 # -- PNG ------------------------------------------------------------------------------------------
 
-_PNG = b"\x89PNG\r\n\x1a\n"
+_PNG = _PNG_SIGNATURE
 
 
 def _png_chunks(data: bytes) -> tuple[list[tuple[bytes, bytes]], bytes]:
@@ -338,7 +359,10 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
     out = [_PNG]
     named = False
     chunks, tail = _png_chunks(data)
-    if b"Exif\x00\x00" in tail or _xmp_names_place(tail):
+    # Kept as it is unless it may hold metadata: EXIF (with or without its name),
+    # a second PNG or a text chunk (compressed XMP), or an XMP location.
+    hidden = (_EXIF_ID, _PNG_SIGNATURE, b"eXIf", b"iTXt", b"zTXt", b"tEXt", *_TIFF_HEADERS)
+    if any(marker in tail for marker in hidden) or _xmp_names_place(tail):
         raise Unsafe("metadata after IEND")
     for kind, body in chunks:
         if kind == b"eXIf":

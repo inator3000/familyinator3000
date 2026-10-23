@@ -127,6 +127,7 @@ def test_hostile_xmp_is_refused_at_once_not_after_minutes():
         b"<x:xmpmeta>" + b"<a:GPS>" * 60_000,
         b'<rdf:Description a:GPS="' * 20_000,
         b"<x:xmpmeta " + b"a" * 400_000 + b":GPSLatitude='1'/>",
+        b"<x:xmpmeta " + b"a" * 400_000 + b"/>",  # a run naming nothing (r2)
     ):
         out = io.BytesIO()
         Image.new("RGB", (16, 16), "teal").save(out, "WEBP", xmp=xmp)
@@ -140,11 +141,19 @@ def test_hostile_xmp_is_refused_at_once_not_after_minutes():
     assert locations.strip(huge.getvalue(), "image/webp") is None
 
 
-def test_bytes_after_a_png_end_stay():
+def test_bytes_after_a_picture_stay_unless_they_may_hide_a_location():
     out = io.BytesIO()
     Image.new("RGB", (8, 8), "teal").save(out, "PNG")
     data = out.getvalue() + b"trailer"
     assert locations.strip(data, "image/png") == data
+
+    # A second PNG with an eXIf GPS block (raw TIFF, no "Exif" name) after the first
+    # picture: Rei r2 on #83. Left as it is and named, never packed as "removed".
+    second = io.BytesIO()
+    Image.new("RGB", (8, 8), "teal").save(second, "PNG", exif=_exif())
+    assert b"eXIf" in second.getvalue()
+    assert locations.strip(out.getvalue() + second.getvalue(), "image/png") is None
+    assert locations.strip(located("JPEG", xmp=False) + second.getvalue(), "image/jpeg") is None
 
 
 def test_a_file_that_cannot_be_changed_safely_is_left_alone():
