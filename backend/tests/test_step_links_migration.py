@@ -23,7 +23,7 @@ from app.application.name_forms import rules as name_form_rules
 from db.base import Base
 from tests.databases import database_bundle_on
 from tests.family_support import member
-from tests.gedcom_support import imported, lines, run_worker
+from tests.gedcom_support import lines, run_worker, upload
 
 ALEMBIC_INI = Path(__file__).resolve().parents[1] / "alembic.ini"
 BEFORE = "0010_tree_cards"
@@ -419,9 +419,15 @@ async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     monkeypatch.setattr(name_form_rules, "seed_workspace", _no_rules)
     async with database_bundle_on(url) as bundle:
         owner = await member(bundle, "importer")
-        job = await imported(owner, bundle, stores, FTM.encode())
-        assert job["status"] == "done", job
+        # (Not read back through today's API: it reads tables of later revisions.)
+        status, job = await upload(owner, FTM.encode())
+        assert status == 201, job
+        await owner.ok("POST", f"/api/imports/{job['id']}/start")
+        await run_worker(bundle, stores[1], stores[0])
     with engine.connect() as connection:
+        assert (
+            connection.execute(sa.text("SELECT status FROM gedcom_imports")).scalar_one() == "done"
+        )
         stepped = [
             relations
             for found in _links(connection).values()
