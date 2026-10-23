@@ -39,6 +39,7 @@ import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
 import PersonEvents from '../../components/PersonEvents.vue'
 import PersonPhotos from '../../components/PersonPhotos.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
+import PersonMergeDialog from '../../components/PersonMergeDialog.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofChip from '../../components/ProofChip.vue'
 import ResearchSuggestions from '../../components/ResearchSuggestions.vue'
@@ -111,6 +112,11 @@ async function load() {
       treeSettings.ensure(),
     ])
     if (mine !== generation) return
+    if (record.id !== id.value) {
+      // A merged person's old link: the survivor's page, under its own address.
+      void router.replace({ path: `/person/${record.id}`, query: route.query })
+      return
+    }
     person.value = record
     tree.value = familyScope(window)
     homeId.value = home.person?.id ?? null
@@ -260,9 +266,18 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
     deleteFailure.value = requestFailureMessage(error, 'The person could not be deleted')
   }
 })
-const menu = [{ label: 'Delete person', key: 'delete' }]
+const menu = [
+  { label: 'Merge into another person…', key: 'merge' },
+  { label: 'Delete person', key: 'delete' },
+]
+const merging = ref(false)
 function onMenu(key: string | number) {
   if (key === 'delete') confirming.value = true
+  else if (key === 'merge') merging.value = true
+}
+function merged(survivor: string) {
+  if (survivor === id.value) void load()
+  else void router.push(`/person/${survivor}`)
 }
 function saved(added: PersonSummary) {
   void added
@@ -723,6 +738,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       v-model:family-id="editedFamily"
       @changed="load"
     />
+    <PersonMergeDialog v-if="p" v-model:show="merging" :person="p" @merged="merged" />
     <ModalCard
       :show="confirming"
       :title="`Delete ${p?.display_name ?? 'person'}?`"

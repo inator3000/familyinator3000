@@ -1,0 +1,257 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The family editor inside the page says what it did in a message (the app's provider).
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
+}))
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { ActionMenu } from '@inator/ui-kit'
+import { setTokensFromResponse } from '../../src/api/client'
+import type { Person, User } from '../../src/api/contracts'
+import { useAuthStore } from '../../src/stores/auth'
+import PersonView from '../../src/views/people/PersonView.vue'
+import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
+import { dateOf, personEvent, personName, personRecord, summary } from '../support/proofFixtures'
+import { path, requests } from '../support/sources'
+
+// Mykola entered twice (Misaka 19138 item 6): the page's record, born 1921, and a Latin
+// duplicate born 1922 that the person search finds.
+const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
+const TWIN = '01a1556d-2276-7528-824d-ed9b3df1de99'
+
+const mykola = (): Person =>
+  personRecord({
+    id: mykolaTree.focus_id,
+    events: [personEvent({ type: 'birth', date: dateOf(1921) })],
+  })
+const twin = (): Person =>
+  personRecord({
+    id: TWIN,
+    display_name: 'Микола Коваленко',
+    given: 'Микола',
+    surname: 'Коваленко',
+    lifespan: '1922 – 1998',
+    names: [personName({ display: 'Микола Коваленко', given: 'Микола', surname: 'Коваленко' })],
+    events: [personEvent({ type: 'birth', date: dateOf(1922) })],
+  })
+/** The twin after the merge: both births, a conflict. */
+const after = (): Person => {
+  const record = twin()
+  return {
+    ...record,
+    conflicts: ['birth'],
+    conflict: true,
+    events: [
+      personEvent({ type: 'birth', date: dateOf(1922) }),
+      personEvent({ type: 'birth', date: dateOf(1921), preferred: false }),
+    ],
+  }
+}
+const MOVES = {
+  names: 1,
+  names_same: 0,
+  events: 1,
+  events_same: 0,
+  families: 0,
+  families_joined: 0,
+  parents: 0,
+  citations: 0,
+  media: 0,
+  portrait: 'none',
+  home: 0,
+}
+
+let previewReply: () => Response
+let mergeReply: () => Response | Promise<Response>
+let wrapper: ReturnType<typeof mount> | null = null
+let router: ReturnType<typeof createRouter>
+
+function respond(input: unknown, init?: RequestInit): Response | Promise<Response> {
+  const route = path(input)
+  const method = init?.method ?? 'GET'
+  if (route === '/tree')
+    return Response.json({ ...mykolaTree, mode: 'family', total: mykolaTree.people.length })
+  if (route === '/me/tree-settings')
+    return Response.json({ mode: 'all', newer_on_top: true, family_sides: true })
+  if (route === '/me/home-person') return Response.json({ person: null })
+  if (route.endsWith('/merge-preview')) return previewReply()
+  if (route.endsWith('/merge')) return mergeReply()
+  if (route === `/people/${TWIN}`) return Response.json(twin())
+  if (route === `/people/${mykolaTree.focus_id}`) return Response.json(mykola())
+  if (route === '/people' && method === 'GET')
+    return Response.json({
+      items: [
+        summary({ id: mykolaTree.focus_id, display_name: 'Mykola Kovalenko' }),
+        summary({ id: TWIN, display_name: 'Микола Коваленко', lifespan: '1922 – 1998' }),
+      ],
+      total: 2,
+      has_more: false,
+      next_cursor: null,
+    })
+  return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+}
+
+const sent = (method: string, route: string) =>
+  requests(mocks.fetcher.mock.calls).filter(
+    (request) => request.method === method && path(request.url) === route,
+  )
+function buttons(label: string): HTMLButtonElement[] {
+  return [...document.body.querySelectorAll('button')].filter(
+    (b) => (b.getAttribute('aria-label') ?? b.textContent?.replace(/\s+/g, ' ').trim()) === label,
+  )
+}
+const modalText = () =>
+  [...document.body.querySelectorAll('.n-modal')].map((modal) => modal.textContent ?? '').join(' ')
+
+async function open(id: string = mykolaTree.focus_id) {
+  router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/person/:id', component: PersonView },
+      { path: '/:p(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push(`/person/${id}`)
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+}
+
+async function pickTheTwin() {
+  wrapper!.findComponent(ActionMenu).vm.$emit('select', 'merge')
+  await flushPromises()
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  await flushPromises()
+  const offered = [...document.body.querySelectorAll('.n-modal [aria-label$="1998"]')].map((row) =>
+    row.getAttribute('aria-label'),
+  )
+  // Never the person themself.
+  expect(offered).toEqual(['Микола Коваленко, 1922 – 1998'])
+  document.body
+    .querySelector<HTMLElement>('.n-modal [aria-label="Микола Коваленко, 1922 – 1998"]')!
+    .click()
+  await flushPromises()
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  previewReply = () => Response.json({ person: after(), moves: MOVES })
+  mergeReply = () => Response.json({ person: after(), moves: MOVES })
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
+    respond(input, init),
+  )
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  useAuthStore().applyUser({
+    id: '019f0000-0000-7000-8000-00000000000a',
+    username: 'editor',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role: 'editor' }],
+    default_workspace_id: WORKSPACE,
+  } as unknown as User)
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+describe('merging a duplicate person', () => {
+  it('picks the other person, compares them, shows the preview, then merges once', async () => {
+    let answer: (response: Response) => void = () => {}
+    mergeReply = () => new Promise<Response>((resolve) => (answer = resolve))
+    await open()
+    await pickTheTwin()
+
+    // Side by side: the page's person goes, the picked one stays.
+    const sides = [...document.body.querySelectorAll('.n-modal section[aria-label]')].map((side) =>
+      side.getAttribute('aria-label'),
+    )
+    expect(sides.slice(0, 2)).toEqual(['Merged and deleted', 'Stays'])
+    const text = modalText()
+    expect(text).toContain('Mykola Petrovych Kovalenko')
+    expect(text).toContain('Микола Коваленко')
+    // The preview: what moves, the conflict it creates, and that it is final.
+    expect(text).toContain('1 name becomes another name of Микола Коваленко')
+    expect(text).toContain('1 event moves to Микола Коваленко')
+    expect(text).toContain('Birth year 1922 or 1921')
+    expect(text).toContain('A merge cannot be undone.')
+    const previews = sent('POST', `/people/${mykolaTree.focus_id}/merge-preview`)
+    expect(previews).toHaveLength(1)
+    expect(await previews[0]!.json()).toEqual({ into: TWIN })
+    expect(sent('POST', `/people/${mykolaTree.focus_id}/merge`)).toHaveLength(0)
+
+    buttons('Merge').at(-1)!.click()
+    buttons('Merge').at(-1)!.click()
+    await flushPromises()
+    expect(buttons('Cancel').at(-1)!.disabled).toBe(true)
+    answer(Response.json({ person: after(), moves: MOVES }))
+    await flushPromises()
+
+    const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
+    expect(merges).toHaveLength(1)
+    expect(await merges[0]!.json()).toEqual({ into: TWIN })
+    expect(router.currentRoute.value.path).toBe(`/person/${TWIN}`)
+  })
+
+  it('keeps the page’s person instead when asked: the preview and the merge go the other way', async () => {
+    await open()
+    await pickTheTwin()
+    buttons('Keep Mykola Kovalenko instead').at(-1)!.click()
+    await flushPromises()
+    expect(sent('POST', `/people/${TWIN}/merge-preview`)).toHaveLength(1)
+    buttons('Merge').at(-1)!.click()
+    await flushPromises()
+    const merges = sent('POST', `/people/${TWIN}/merge`)
+    expect(merges).toHaveLength(1)
+    expect(await merges[0]!.json()).toEqual({ into: mykolaTree.focus_id })
+    expect(router.currentRoute.value.path).toBe(`/person/${mykolaTree.focus_id}`)
+  })
+
+  it('shows a refused merge and offers no Merge button that could send it', async () => {
+    previewReply = () =>
+      Response.json(
+        {
+          detail: {
+            code: 'person.merge_loop',
+            message:
+              "One of them is the other's ancestor: merged, the person would be their own ancestor",
+            params: { path: 'into' },
+          },
+        },
+        { status: 422 },
+      )
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain("One of them is the other's ancestor")
+    expect(buttons('Merge').at(-1)!.disabled).toBe(true)
+    expect(sent('POST', `/people/${mykolaTree.focus_id}/merge`)).toHaveLength(0)
+  })
+
+  it('opens a merged person’s old link as the survivor, under the survivor’s address', async () => {
+    const OLD = '01a1556d-2276-7528-824d-ed9b3df1de00'
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
+      path(input) === `/people/${OLD}` ? Response.json(twin()) : respond(input, init),
+    )
+    await open(OLD)
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/person/${TWIN}`)
+    expect(document.body.textContent).toContain('Микола Коваленко')
+  })
+})

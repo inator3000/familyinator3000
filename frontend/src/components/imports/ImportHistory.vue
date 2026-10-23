@@ -90,7 +90,14 @@ const undoText = computed(() => {
   )
     .filter(([value]) => value > 0)
     .map(([value, one, many]) => count(value, one, many))
-  return `This deletes ${parts.join(', ')} the import created, with any changes made to them since. Sources and places your own records use stay.`
+  // A person of the file someone's own record was merged into stays (a person merge).
+  const merged = c.merged
+    ? ` ${count(c.merged, 'person', 'people')} of the file you merged your own records into ${c.merged === 1 ? 'stays' : 'stay'}, without the names, events and sources the file gave them.`
+    : ''
+  const names = c.name
+    ? ` It also removes ${count(c.name, 'name', 'names')} the file brought to people who stay.`
+    : ''
+  return `This deletes ${parts.join(', ')} the import created, with any changes made to them since. Sources and places your own records use stay.${merged}${names}`
 })
 
 const { pending: undoing, run: undo } = useAsyncAction(async () => {

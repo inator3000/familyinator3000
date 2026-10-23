@@ -142,6 +142,8 @@ describe('the import popup', () => {
         place: 20,
         media: 35,
         missing_media: 61,
+        merged: 0,
+        name: 0,
       })
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
@@ -263,6 +265,31 @@ describe('the import popup', () => {
     buttons(/^Undo import$/)[0]?.click()
     await flushPromises()
     expect(sent('POST', `/imports/${DONE}/undo`)).toHaveLength(1)
+  })
+
+  it('says a person someone merged their own record into stays (a person merge)', async () => {
+    undoCounts = async () =>
+      Response.json({
+        person: 3,
+        family: 1,
+        event: 4,
+        source: 0,
+        repository: 0,
+        place: 0,
+        media: 0,
+        missing_media: 0,
+        merged: 1,
+        name: 2,
+      })
+    await visit()
+    buttons(/Undo this import/)[0]!.click()
+    await flushPromises()
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('This deletes 3 people, 1 family, 4 events the import created')
+    expect(text).toContain(
+      '1 person of the file you merged your own records into stays, without the names, events and sources the file gave them.',
+    )
+    expect(text).toContain('It also removes 2 names the file brought to people who stay.')
   })
 
   it('drops counts that arrive after the confirmation was closed', async () => {

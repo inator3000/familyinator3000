@@ -87,6 +87,8 @@ export type PersonInput = JsonRequest<'/api/people', 'post'>
 export type RelativeInput = JsonRequest<'/api/people/{person_id}/relatives', 'post'>
 export type RelativeAdded = SuccessJson<'/api/people/{person_id}/relatives', 'post'>
 export type PersonDeleted = SuccessJson<'/api/people/{person_id}', 'delete'>
+/** A person merge, done or previewed: the person that stays and what moved. */
+export type PersonMerge = SuccessJson<'/api/people/{person_id}/merge', 'post'>
 export type Tree = SuccessJson<'/api/tree', 'get'>
 export type TreePerson = Component<'TreePersonOut'>
 export type TreeQuery = Query<'/api/tree'>

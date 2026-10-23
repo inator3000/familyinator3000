@@ -44,6 +44,7 @@ import type {
   MissingMediaList,
   Person,
   PersonDeleted,
+  PersonMerge,
   PersonInput,
   PersonListQuery,
   PersonPage,
@@ -166,6 +167,15 @@ export const api = {
   updatePerson: (id: string, data: PersonPatch) =>
     request<Person>(`/people/${id}`, { method: 'PATCH', json: data }),
   deletePerson: (id: string) => request<PersonDeleted>(`/people/${id}`, { method: 'DELETE' }),
+  /** What merging `id` into `into` would do, changing nothing. */
+  previewPersonMerge: (id: string, into: string, init: ApiRequestOptions = {}) =>
+    request<PersonMerge>(`/people/${id}/merge-preview`, {
+      ...init,
+      method: 'POST',
+      json: { into },
+    }),
+  mergePerson: (id: string, into: string) =>
+    request<PersonMerge>(`/people/${id}/merge`, { method: 'POST', json: { into } }),
   addRelative: (id: string, data: RelativeInput) =>
     request<RelativeAdded>(`/people/${id}/relatives`, { method: 'POST', json: data }),
   tree: (query: TreeQuery, init: ApiRequestOptions = {}) =>
