@@ -339,8 +339,12 @@ def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozens
     for kind, body, box_end in top:
         if kind not in allowed:
             raise Unsafe("an unknown top-level box")
-        if kind == b"ftyp" and not _brands(bytes(buf[body:box_end])):
-            raise Unsafe("an ftyp that is not brands")
+        if kind == b"ftyp":
+            brands = bytes(buf[body:box_end])
+            if not _brands(brands) or _xmp_names_place(brands):
+                raise Unsafe("an ftyp that is not brands")
+            if any(marker in brands for marker in _ISO_LEFT):
+                raise Unsafe("a place in the ftyp box")
         if kind == b"uuid":
             if bytes(buf[body : body + 16]) != _XMP_UUID:
                 raise Unsafe("an unknown uuid box")
