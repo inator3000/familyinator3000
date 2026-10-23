@@ -8,7 +8,7 @@ generations down, partners and siblings) and which facts have a citation.
 
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import OrderedDict, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import clock
-from app.application.archive import store
+from app.application.archive import revisions, store
 from app.application.archive.citations import CitedTargets, load_cited
 from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
@@ -33,6 +33,11 @@ from db.models import Event, Person, PersonName, Portrait
 # A partial snapshot reads its people by id; past this many it reads the
 # whole workspace instead.
 PARTIAL_SNAPSHOT_LIMIT = 2000
+# Whole-archive snapshots kept between requests, by (workspace, revision, viewer's
+# day): People and Dashboard read every summary, and a kept snapshot keeps the
+# summaries it already worked out. A few, for a few archives and time zones.
+_KEPT: OrderedDict[tuple, Snapshot] = OrderedDict()
+KEPT_SNAPSHOTS = 4
 
 
 @dataclass
@@ -46,6 +51,8 @@ class Snapshot:
     cited: CitedTargets = field(default_factory=CitedTargets)
     places: PlaceIndex = field(default_factory=lambda: PlaceIndex({}, {}, {}, clock.today()))
     portraits: dict[UUID, Portrait] = field(default_factory=dict)
+    # Every principal participation read (the whole archive's, when it is whole).
+    principals: list = field(default_factory=list)
     _cache: dict[UUID, dict] = field(default_factory=dict)
     _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
 
@@ -336,8 +343,18 @@ async def snapshot(
     rows: store.GraphRows | None = None,
     today: date | None = None,
 ) -> Snapshot:
-    """What summaries of ``person_ids`` (everyone when None) need."""
+    """What summaries of ``person_ids`` (everyone when None) need.
 
+    The whole archive's (no ``person_ids``, no ``rows``) is kept until the archive
+    changes or the viewer's day does (``revisions``); its rows are read-only."""
+
+    key = None
+    if person_ids is None and rows is None:
+        # Taken before anything is read: a write committed meanwhile makes it stale.
+        key = (workspace_id, revisions.revision(workspace_id), today or clock.today())
+        if (kept := _KEPT.get(key)) is not None:
+            _KEPT.move_to_end(key)
+            return kept
     rows = rows or await store.load_graph(db, workspace_id)
     statement = select(Person).where(Person.workspace_id == workspace_id)
     needed: set[UUID] | None = None
@@ -375,7 +392,7 @@ async def snapshot(
         if item.participant.family_id is not None:
             family_events[item.participant.family_id].append(item.event)
     today = today or clock.today()
-    return Snapshot(
+    built = Snapshot(
         rows,
         people,
         names,
@@ -385,4 +402,10 @@ async def snapshot(
         cited=await load_cited(db, workspace_id),
         places=await load_places(db, workspace_id, today),
         portraits=await media_reads.portraits_by_person(db, workspace_id),
+        principals=participations,
     )
+    if key is not None:
+        _KEPT[key] = built
+        while len(_KEPT) > KEPT_SNAPSHOTS:
+            _KEPT.popitem(last=False)
+    return built

@@ -222,6 +222,11 @@ migrates an older database to its own head), then check `/api/ready`, sign in
 and open a few people with photos. Never point an older image at a database a
 newer one has migrated; restore the matching backup instead.
 
+One app process serves a database (the compose file runs one): People and the
+Dashboard keep the whole archive's summaries in that process and know from its
+own commits when the archive changed. A change made in the database by hand, or
+a restore, needs an app restart to show there.
+
 ## Managed releases
 
 The pinned `ci-kit` workflow builds and tests the exact commit against a

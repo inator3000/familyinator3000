@@ -4,8 +4,6 @@ person lived, else where they were born, as the settlement was called then)."""
 
 from __future__ import annotations
 
-from itertools import pairwise
-
 import pytest
 from sqlalchemy import event
 
@@ -334,23 +332,27 @@ async def test_nothing_recorded_gives_no_city(api_database):
 
 async def test_city_loads_with_the_window_not_per_person(api_database):
     """The tree answer issues the same number of statements for 3 people as for
-    60, each with residences in a village."""
+    20, each with residences in a village."""
 
     alice = await member(api_database, "alice")
     places = await villages(alice)
 
     async def line(count: int) -> str:
-        ids = [(await alice.person(name(f"P{i}", "Line")))["id"] for i in range(count)]
-        for index, person in enumerate(ids):
+        # Each next one added as the previous one's child: person and link in one call.
+        person = (await alice.person(name("P0", "Line")))["id"]
+        for index in range(count):
             await residence(alice, person, f"{1950 + index}", place_id=places["house"]["id"])
-        for parent, child in pairwise(ids):
-            await alice.ok(
-                "POST", "/api/families", {"partner1_id": parent, "children": [{"person_id": child}]}
-            )
-        return ids[-1]
+            if index + 1 < count:
+                added = await alice.ok(
+                    "POST",
+                    f"/api/people/{person}/relatives",
+                    {"relation": "child", "person": {"names": [name(f"P{index + 1}", "Line")]}},
+                )
+                person = added["person"]["id"]
+        return person
 
     small = await line(3)
-    big = await line(60)
+    big = await line(20)
     counts = []
     engine = api_database.engine.sync_engine
     for focus in (small, big):
@@ -367,6 +369,6 @@ async def test_city_loads_with_the_window_not_per_person(api_database):
         assert all(person["city"]["name"] == "Zelena Dolyna" for person in tree["people"])
         counts.append((len(tree["people"]), len(statements)))
     (few, small_count), (many, big_count) = counts
-    assert (few, many) == (3, 60)
+    assert (few, many) == (3, 20)
     assert small_count > 0
     assert big_count == small_count

@@ -479,9 +479,8 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
         }
 
     today = snap.today
-    principals = await store.load_participations(db, workspace_id, principal_only=True)
     on_this_day: dict[UUID, dict] = {}
-    for item in principals:
+    for item in snap.principals:
         event = item.event
         if event.type not in ("birth", "marriage") or event.date_qualifier != "exact":
             continue

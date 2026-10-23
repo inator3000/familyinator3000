@@ -1,0 +1,558 @@
+"""Every route against another workspace's ids (audit A-P2-1): backend-kit's
+cross-workspace probe calls each id-taking route as workspace A with workspace
+B's ids, and must get exactly what an id that never existed gets, with nothing of
+B's in any answer and nothing of B's changed; A's own ids must get through.
+
+Both workspaces hold a twin of every kind of row a route can name. A DELETE route
+and a route whose control would spoil another's (a merge, a start) get rows of
+their own (``route_ids``), since the controls all write to A. SQLite (FK on) and
+PostgreSQL alike.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+import pytest
+from inator_backend_kit.workspace_testing import (
+    BodyVariants,
+    ProbeRequest,
+    ProbeResponse,
+    RouteIds,
+    run_cross_workspace_probes,
+)
+
+from tests.app_http import app_request_raw
+from tests.family_support import PASSWORD, Member, member, name
+from tests.gedcom_support import ftb_bytes, imported
+from tests.gedcom_support import upload as upload_gedcom
+from tests.media_support import image_bytes, upload
+
+pytestmark = pytest.mark.asyncio
+
+
+def client(m: Member):
+    async def call(request: ProbeRequest) -> ProbeResponse:
+        body = json.dumps(request.json_body).encode() if request.json_body is not None else None
+        status, _headers, out = await app_request_raw(
+            request.method,
+            request.url,
+            body=body,
+            content_type="application/json" if body is not None else None,
+            headers={"authorization": f"Bearer {m.token}"},
+            client_host=m.host,
+        )
+        return ProbeResponse(status, out.decode("utf-8", "replace"))
+
+    return call
+
+
+async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
+    """A twin archive; every name and note carries ``tag`` (B's are the markers)."""
+
+    async def person(given: str, surname: str = f"Surname{tag}", **fields) -> str:
+        return (await m.person(name(f"{given}{tag}", surname), **fields))["id"]
+
+    async def family(**fields) -> str:
+        return (await m.ok("POST", "/api/families", fields))["id"]
+
+    async def place(text: str) -> str:
+        return (await m.ok("POST", "/api/places", {"names": [{"name": f"{text}{tag}"}]}))["id"]
+
+    async def photo(title: str) -> str:
+        status, body = await upload(m, image_bytes(size=(300, 300)), "p.png", title=f"{title}{tag}")
+        assert status == 201, body
+        return body["id"]
+
+    ids: dict[str, str] = {}
+    ids["person_id"] = await person("Given", sex="male")
+    ids["partner2_id"] = await person("Wife", sex="female")
+    ids["child_id"] = await person("Kid")
+    ids["family_id"] = await family(
+        partner1_id=ids["person_id"],
+        partner2_id=ids["partner2_id"],
+        kind="married",
+        children=[{"person_id": ids["child_id"]}],
+    )
+    ids["relative_id"] = await person("Lone")
+    ids["other_parent_id"] = await person("Other")
+    ids["new_child_id"] = await person("Linked")
+    ids["kid2_id"] = await person("Kid2")
+    ids["family2_id"] = await family(
+        partner1_id=await person("Parent2"), children=[{"person_id": ids["kid2_id"]}]
+    )
+    ids["merge_from"] = await person("Twin")
+    ids["merge_into"] = await person("Twin", f"Other{tag}")
+    ids["merged_from"] = await person("Double")
+    ids["merged_into"] = await person("Double", f"Other{tag}")
+    # Names the same entities as other routes do.
+    ids["partner1_id"], ids["from"], ids["to"] = (
+        ids["person_id"],
+        ids["person_id"],
+        ids["partner2_id"],
+    )
+    ids["person_name_id"] = (await m.ok("GET", f"/api/people/{ids['person_id']}"))["names"][0]["id"]
+    ids["place_id"] = await place("Town")
+    ids["into"] = await place("Village")
+    ids["place_merged"] = await place("Hamlet")
+    ids["parent_id"] = await place("Region")
+    ids["event_id"] = (
+        await m.ok(
+            "POST",
+            "/api/events",
+            {
+                "type": "marriage",
+                "participants": [
+                    {"family_id": ids["family_id"]},
+                    {"person_id": ids["person_id"], "role": "witness"},
+                ],
+                "place_id": ids["place_id"],
+                "note": f"Note{tag}",
+            },
+        )
+    )["id"]
+    ids["repository_id"] = (await m.ok("POST", "/api/repositories", {"name": f"Archive{tag}"}))[
+        "id"
+    ]
+    ids["source_id"] = (
+        await m.ok(
+            "POST", "/api/sources", {"title": f"Book{tag}", "repository_id": ids["repository_id"]}
+        )
+    )["id"]
+    ids["citation_id"] = (
+        await m.ok(
+            "POST",
+            "/api/citations",
+            {"source_id": ids["source_id"], "person_id": ids["person_id"], "page": f"Page{tag}"},
+        )
+    )["id"]
+    ids["media_id"] = await photo("Photo")
+    linked = await m.ok(
+        "POST", f"/api/media/{ids['media_id']}/links", {"person_id": ids["person_id"]}
+    )
+    ids["link_id"] = linked["links"][0]["id"]
+    ids["media2_id"] = await photo("Loose")
+    ids["media3_id"] = await photo("Unlinked")
+    unlinked = await m.ok(
+        "POST", f"/api/media/{ids['media3_id']}/links", {"person_id": ids["relative_id"]}
+    )
+    ids["link3_id"] = unlinked["links"][0]["id"]
+    portrait = await m.ok(
+        "PUT",
+        f"/api/people/{ids['person_id']}/portrait",
+        {"media_id": ids["media_id"], "crop": {"x": 0, "y": 0, "w": 0.5, "h": 0.5}},
+    )
+    ids["portrait_id"] = portrait["portrait_url"].rstrip("/").split("/")[-1].split("?")[0]
+    ids["pat_rule"] = (
+        await m.ok(
+            "POST",
+            "/api/name-forms/patronymics",
+            {
+                "kind": "exact",
+                "name": f"Ostap{tag}",
+                "son": f"Ostapovych{tag}",
+                "daughter": f"Ostapivna{tag}",
+            },
+        )
+    )["id"]
+    ids["sur_rule"] = (
+        await m.ok(
+            "POST",
+            "/api/name-forms/surnames",
+            {"masculine": f"Kov{tag}skyi", "feminine": f"Kov{tag}ska"},
+        )
+    )["id"]
+    token = await m.ok("POST", "/api/tokens", {"name": f"tok{tag}", "currentPassword": PASSWORD})
+    ids["token_id"] = token.get("id") or token["token"]["id"]
+    ids["code"] = (await m.ok("POST", "/api/invites", {"note": f"inv{tag}"}))["code"]
+
+    # Rows a DELETE control removes, one each, so it spoils no other control.
+    doomed_person = await person("Doomed")
+    ids["doomed_person"] = doomed_person
+    ids["doomed_family"] = await family(partner1_id=await person("Alone"))
+    ids["doomed_event"] = (
+        await m.ok(
+            "POST",
+            "/api/events",
+            {"type": "residence", "participants": [{"person_id": doomed_person}]},
+        )
+    )["id"]
+    ids["doomed_repository"] = (await m.ok("POST", "/api/repositories", {"name": f"Gone{tag}"}))[
+        "id"
+    ]
+    ids["doomed_source"] = (await m.ok("POST", "/api/sources", {"title": f"Gone{tag}"}))["id"]
+    ids["doomed_citation"] = (
+        await m.ok(
+            "POST", "/api/citations", {"source_id": ids["source_id"], "person_id": doomed_person}
+        )
+    )["id"]
+    ids["doomed_media"] = await photo("Gone")
+    ids["doomed_place"] = await place("Ruin")
+
+    # Imports: one finished (its undo and the missing file it left), one previewed
+    # for each route that moves an import on.
+    done = await imported(m, database, stores, ftb_bytes())
+    assert done["status"] == "done", done
+    ids["import_id"] = done["id"]
+    # One upload waits for review at a time.
+    status, job = await upload_gedcom(m, ftb_bytes(), "review.ged")
+    assert status == 201, job
+    ids["import_review"] = job["id"]
+    entries = (await m.ok("GET", "/api/missing-media"))["items"]
+    ids["entry_id"] = entries[0]["id"]
+    return ids
+
+
+# A route whose control would spoil another's, or that removes its row, gets its own.
+def _own(route: str, **names: str) -> tuple[str, dict[str, str]]:
+    return route, names
+
+
+SEPARATE = dict(
+    [
+        _own("POST /api/families/{family_id}/children", person_id="new_child_id"),
+        _own(
+            "PATCH /api/families/{family_id}/children/{person_id}",
+            family_id="family2_id",
+            person_id="kid2_id",
+        ),
+        _own(
+            "DELETE /api/families/{family_id}/children/{person_id}",
+            family_id="family2_id",
+            person_id="kid2_id",
+        ),
+        _own("POST /api/places/{place_id}/merge", place_id="place_merged"),
+        _own("POST /api/people/{person_id}/merge", person_id="merged_from", into="merged_into"),
+        _own(
+            "POST /api/people/{person_id}/merge-preview", person_id="merge_from", into="merge_into"
+        ),
+        _own("POST /api/people/{person_id}/not-duplicate", person_id="merge_from"),
+        _own("POST /api/media/{media_id}/links", media_id="media2_id"),
+        _own("DELETE /api/people/{person_id}", person_id="doomed_person"),
+        _own("DELETE /api/families/{family_id}", family_id="doomed_family"),
+        _own("DELETE /api/events/{event_id}", event_id="doomed_event"),
+        _own("DELETE /api/repositories/{repository_id}", repository_id="doomed_repository"),
+        _own("DELETE /api/sources/{source_id}", source_id="doomed_source"),
+        _own("DELETE /api/citations/{citation_id}", citation_id="doomed_citation"),
+        _own("DELETE /api/media/{media_id}", media_id="doomed_media"),
+        _own("DELETE /api/places/{place_id}", place_id="doomed_place"),
+        _own("POST /api/imports/{import_id}/encoding", import_id="import_review"),
+        _own("DELETE /api/imports/{import_id}", import_id="import_review"),
+        _own(
+            "DELETE /api/media/{media_id}/links/{link_id}", media_id="media3_id", link_id="link3_id"
+        ),
+        _own("PATCH /api/name-forms/patronymics/{rule_id}", rule_id="pat_rule"),
+        _own("DELETE /api/name-forms/patronymics/{rule_id}", rule_id="pat_rule"),
+        _own("PATCH /api/name-forms/surnames/{rule_id}", rule_id="sur_rule"),
+        _own("DELETE /api/name-forms/surnames/{rule_id}", rule_id="sur_rule"),
+    ]
+)
+# The export's HEAD names the moment it was written.
+_EXPORT_TIME = re.compile(r"\n1 DATE [^\n]*\n2 TIME [0-9:]+")
+
+
+async def test_no_route_tells_another_workspace_apart_from_nothing(api_database, stores):
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    a = await seed(alice, "Aaa", api_database, stores)
+    b = await seed(bob, "Bbb", api_database, stores)
+    from app.main import app
+
+    route_ids = {
+        route: RouteIds(
+            foreign={param: b[key] for param, key in names.items()},
+            own={param: a[key] for param, key in names.items()},
+        )
+        for route, names in SEPARATE.items()
+    }
+    report = await run_cross_workspace_probes(
+        app.openapi(),
+        client_a=client(alice),
+        client_b=client(bob),
+        foreign_ids=b,
+        own_ids=a,
+        foreign_markers=[
+            "GivenBbb",
+            "TownBbb",
+            "BookBbb",
+            "ArchiveBbb",
+            "PhotoBbb",
+            "OstapBbb",
+            "PageBbb",
+            "NoteBbb",
+        ],
+        shared_values={"name": "Ostap", "relation": "child"},
+        route_ids=route_ids,
+        normalize=lambda text: _EXPORT_TIME.sub("", text),
+        bodies={
+            "POST /api/people": lambda i: {
+                "names": [name("New")],
+                "birth": {"place_id": i["place_id"]},
+            },
+            "PATCH /api/people/{person_id}": BodyVariants(
+                {"biography": "x"},
+                lambda i: {
+                    "names": [
+                        {
+                            "type": "birth",
+                            "given": "X",
+                            "citations": [{"source_id": i["source_id"]}],
+                        }
+                    ]
+                },
+                lambda i: {
+                    "names": [
+                        {
+                            "type": "birth",
+                            "given": "X",
+                            "citations": [
+                                {
+                                    "source": {
+                                        "title": "t",
+                                        "repository_id": i["repository_id"],
+                                        "place_id": i["place_id"],
+                                    }
+                                }
+                            ],
+                        }
+                    ]
+                },
+            ),
+            "POST /api/people/{person_id}/relatives": BodyVariants(
+                lambda i: {"relation": "parent", "person_id": i["relative_id"]},
+                lambda i: {
+                    "relation": "child",
+                    "family_id": i["family_id"],
+                    "person": {"names": [name("X")], "birth": {"place_id": i["place_id"]}},
+                },
+                lambda i: {
+                    "relation": "child",
+                    "other_parent_id": i["other_parent_id"],
+                    "person": {"names": [name("Y")]},
+                },
+            ),
+            "POST /api/people/{person_id}/merge": lambda i: {"into": i["into"]},
+            "POST /api/people/{person_id}/merge-preview": lambda i: {"into": i["into"]},
+            "POST /api/people/{person_id}/not-duplicate": lambda i: {"other": i["merge_into"]},
+            "PUT /api/people/{person_id}/portrait": lambda i: {
+                "media_id": i["media_id"],
+                "crop": {"x": 0, "y": 0, "w": 0.5, "h": 0.5},
+            },
+            "PATCH /api/families/{family_id}": lambda i: {
+                "note": "x",
+                "partner1_id": i["partner1_id"],
+                "partner2_id": i["partner2_id"],
+            },
+            "POST /api/families": BodyVariants(
+                lambda i: {"partner1_id": i["partner1_id"]},
+                lambda i: {"partner2_id": i["partner2_id"]},
+                lambda i: {"children": [{"person_id": i["person_id"]}]},
+            ),
+            "POST /api/families/{family_id}/children": lambda i: {"person_id": i["person_id"]},
+            "PATCH /api/families/{family_id}/children/{person_id}": {"position": 0},
+            "POST /api/events": BodyVariants(
+                lambda i: {
+                    "type": "residence",
+                    "place_id": i["place_id"],
+                    "participants": [{"person_id": i["person_id"]}],
+                },
+                lambda i: {"type": "marriage", "participants": [{"family_id": i["family_id"]}]},
+                lambda i: {
+                    "type": "residence",
+                    "participants": [{"person_id": i["person_id"]}],
+                    "citations": [{"source_id": i["source_id"]}],
+                },
+                lambda i: {
+                    "type": "residence",
+                    "participants": [{"person_id": i["person_id"]}],
+                    "citations": [{"source": {"title": "t", "repository_id": i["repository_id"]}}],
+                },
+            ),
+            "PATCH /api/events/{event_id}": BodyVariants(
+                lambda i: {"note": "x", "place_id": i["place_id"]},
+                lambda i: {
+                    "participants": [
+                        {"family_id": i["family_id"]},
+                        {"person_id": i["person_id"], "role": "witness"},
+                    ]
+                },
+                lambda i: {"citations": [{"source_id": i["source_id"]}]},
+                lambda i: {
+                    "citations": [{"source": {"title": "t", "repository_id": i["repository_id"]}}]
+                },
+            ),
+            "POST /api/citations": BodyVariants(
+                lambda i: {"source_id": i["source_id"], "person_name_id": i["person_name_id"]},
+                lambda i: {"source_id": i["source_id"], "person_id": i["person_id"]},
+                lambda i: {"source_id": i["source_id"], "event_id": i["event_id"]},
+                lambda i: {"source_id": i["source_id"], "family_id": i["family_id"]},
+                lambda i: {
+                    "source_id": i["source_id"],
+                    "family_id": i["family_id"],
+                    "child_id": i["child_id"],
+                },
+                lambda i: {
+                    "source": {
+                        "title": "t",
+                        "repository_id": i["repository_id"],
+                        "place_id": i["place_id"],
+                    },
+                    "person_id": i["person_id"],
+                },
+            ),
+            "PATCH /api/citations/{citation_id}": lambda i: {
+                "page": "x",
+                "source_id": i["source_id"],
+            },
+            "PATCH /api/media/{media_id}": lambda i: {"title": "x", "place_id": i["place_id"]},
+            "POST /api/media/{media_id}/links": BodyVariants(
+                lambda i: {"person_id": i["person_id"]},
+                lambda i: {"event_id": i["event_id"]},
+                lambda i: {"family_id": i["family_id"]},
+                lambda i: {"source_id": i["source_id"]},
+            ),
+            "PATCH /api/media/{media_id}/links/{link_id}": {"position": 0},
+            "PATCH /api/places/{place_id}": lambda i: {
+                "note": "x",
+                "parents": [{"parent_id": i["parent_id"]}],
+            },
+            "POST /api/places": lambda i: {
+                "names": [{"name": "New"}],
+                "parents": [{"parent_id": i["parent_id"]}],
+            },
+            "POST /api/places/{place_id}/merge": lambda i: {"into": i["into"]},
+            "PATCH /api/repositories/{repository_id}": {"note": "x"},
+            "PATCH /api/sources/{source_id}": lambda i: {
+                "note": "x",
+                "repository_id": i["repository_id"],
+                "place_id": i["place_id"],
+            },
+            "POST /api/sources": lambda i: {
+                "title": "t",
+                "repository_id": i["repository_id"],
+                "place_id": i["place_id"],
+            },
+            "PUT /api/me/home-person": lambda i: {"person_id": i["person_id"]},
+            "PATCH /api/name-forms/patronymics/{rule_id}": {"son": "x"},
+            "PATCH /api/name-forms/surnames/{rule_id}": {"feminine": "x"},
+            "POST /api/imports/{import_id}/encoding": {"encoding": None},
+        },
+        excluded={
+            "POST /api/auth/login": "signs in by name, no workspace id",
+            "POST /api/auth/logout": "the caller's own session",
+            "POST /api/auth/refresh": "the caller's own session",
+            "POST /api/auth/register": "makes a new account and workspace",
+            "POST /api/auth/revoke-all": "the caller's own sessions",
+            "POST /api/auth/password": "the caller's own password",
+            "PATCH /api/auth/me": "the caller's own account",
+            "POST /api/imports/gedcom": "a raw upload; the kit probe sends JSON",
+            "POST /api/media": "multipart; the kit probe sends JSON",
+            "POST /api/missing-media/files": "multipart; the kit probe sends JSON",
+            "POST /api/missing-media/zip": "a raw ZIP; the kit probe sends JSON",
+            "POST /api/events/{event_id}/preferred": (
+                "a person or a family, each a principal of the event, and no event has both; "
+                "test_preferred_of_another_workspace_is_like_one_never_made"
+            ),
+            **{
+                route: (
+                    "moves an import to a running job, and one runs per archive at a time, so "
+                    "its control would block the other controls; "
+                    "test_an_import_of_another_workspace_cannot_be_moved_on"
+                )
+                for route in (
+                    "POST /api/imports/{import_id}/start",
+                    "POST /api/imports/{import_id}/cancel",
+                    "POST /api/imports/{import_id}/undo",
+                )
+            },
+        },
+    )
+    assert report.problems == (), "\n".join(report.problems)
+    assert len(report.probed) > 60, report.probed
+
+
+# Tables with a workspace_id that are not WorkspaceOwnedMixin models (A-P3-4): each
+# keyed by the workspace in its primary key, and every query names it by hand.
+NOT_OWNED_MODELS = {
+    "workspace_memberships": "backend-kit auth: who may open a workspace, read per user",
+    "api_tokens": "backend-kit auth: a user's API tokens, each bound to one workspace",
+    "source_counters": "one row per workspace (its primary key): the next source number",
+    "home_people": "a member's own Home person, keyed by (workspace, user)",
+    "tree_settings": "a member's own tree view settings, keyed by (workspace, user)",
+    "merged_records": "merged ids, keyed by (workspace, kind, from_id); read with the workspace",
+    "duplicate_dismissals": "dismissed pairs, keyed by (workspace, person1, person2)",
+}
+
+
+async def test_every_workspace_table_is_owned_or_says_why():
+    """A new table with a workspace_id must be a WorkspaceOwnedMixin model or be named
+    above with the reason it is safe; a stale entry fails too."""
+
+    from inator_backend_kit.workspace_testing import find_unscoped_workspace_tables
+
+    import db.models  # noqa: F401  # registers every table
+    from db.base import Base
+
+    assert find_unscoped_workspace_tables(Base, global_tables=NOT_OWNED_MODELS) == []
+
+
+async def test_preferred_of_another_workspace_is_like_one_never_made(api_database):
+    """``preferred`` by hand (see ``excluded``): B's event, person or family answers
+    A as an id never issued does, and B's claim stays as it was."""
+
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    absent = "01a1556d-0000-7000-8000-000000000000"
+    mine = await alice.person(name("Given"))
+    mine_event = await alice.ok(
+        "POST", "/api/events", {"type": "birth", "participants": [{"person_id": mine["id"]}]}
+    )
+    theirs = await bob.person(name("Given"))
+    theirs_event = await bob.ok(
+        "POST", "/api/events", {"type": "birth", "participants": [{"person_id": theirs["id"]}]}
+    )
+    for event_id, person_id in (
+        (theirs_event["id"], mine["id"]),
+        (mine_event["id"], theirs["id"]),
+    ):
+        foreign = await alice.call(
+            "POST", f"/api/events/{event_id}/preferred", {"person_id": person_id}
+        )
+        swapped = {theirs_event["id"]: absent, theirs["id"]: absent}
+        never = await alice.call(
+            "POST",
+            f"/api/events/{swapped.get(event_id, event_id)}/preferred",
+            {"person_id": swapped.get(person_id, person_id)},
+        )
+        assert foreign[0] == never[0] and foreign[0] in (404, 422), (foreign, never)
+        assert str(foreign[1]).replace(event_id, "?").replace(person_id, "?") == str(
+            never[1]
+        ).replace(absent, "?")
+    assert (
+        await alice.ok(
+            "POST", f"/api/events/{mine_event['id']}/preferred", {"person_id": mine["id"]}
+        )
+    ) is not None
+
+
+async def test_an_import_of_another_workspace_cannot_be_moved_on(api_database, stores):
+    """Start, cancel and undo by hand (see ``excluded``): B's import answers A like
+    one never made, and stays where it was."""
+
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    absent = "01a1556d-0000-7000-8000-000000000000"
+    done = await imported(bob, api_database, stores, ftb_bytes())
+    status, waiting = await upload_gedcom(bob, ftb_bytes(), "second.ged")
+    assert status == 201, waiting
+    for action, job in (("start", waiting), ("undo", done)):
+        theirs = await alice.call("POST", f"/api/imports/{job['id']}/{action}")
+        never = await alice.call("POST", f"/api/imports/{absent}/{action}")
+        assert (theirs[0], theirs[1]) == (never[0], never[1]) and theirs[0] == 404
+    await bob.ok("POST", f"/api/imports/{waiting['id']}/start")
+    theirs = await alice.call("POST", f"/api/imports/{waiting['id']}/cancel")
+    never = await alice.call("POST", f"/api/imports/{absent}/cancel")
+    assert (theirs[0], theirs[1]) == (never[0], never[1]) and theirs[0] == 404
+    assert (await bob.ok("GET", f"/api/imports/{waiting['id']}"))["status"] == "queued"
+    assert (await bob.ok("GET", f"/api/imports/{done['id']}"))["status"] == "done"
