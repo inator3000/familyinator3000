@@ -152,6 +152,8 @@ TYPED = [
     ("7.2012", "Jul 2012"),
     ("2012-07-07", "7 Jul 2012"),
     ("2012-07", "Jul 2012"),
+    ("2012-12", "Dec 2012"),
+    ("2001-01", "Jan 2001"),
     ("0988-07-15", "15 Jul 988"),
     # Ukrainian and Russian month names, any case, nominative and genitive
     ("7 липня 2012", "7 Jul 2012"),

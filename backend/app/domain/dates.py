@@ -626,7 +626,7 @@ def _iso(match: re.Match[str], years: bool) -> str:
     if day is None:
         if years:  # "1941-05 рр.": years, not a month
             return match.group(0)
-        if int(month) >= int(year[-2:]):
+        if int(month) > int(year[-2:]):
             end = int(year) // 100 * 100 + int(month)
             raise DateError(
                 f"{match.group(0)} can mean {MONTHS[int(month) - 1].title()} {year} or the "
