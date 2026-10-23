@@ -173,12 +173,14 @@ itself ([docs/gedcom-extensions.md](docs/gedcom-extensions.md)). A 5 000-person
 archive exports in about 1 s at 240 MiB.
 
 The ZIP leaves the archive, so the photos in it lose where they were taken: the
-EXIF GPS block and the XMP location properties (`exif:GPS…`, IPTC city / state /
-country / location) are taken out of each JPEG, PNG, WebP or AVIF copy without
-touching its pixels or its other metadata. `&keep_locations=true` (the export
+EXIF GPS block, the XMP location properties (`exif:GPS…`, IPTC city / state /
+country / location), the same IPTC fields in their older IIM form, and the place
+of a phone motion photo's video (`©xyz`, `loci`) are taken out of each JPEG, PNG,
+WebP or AVIF copy, in place, without touching its pixels or its other metadata. `&keep_locations=true` (the export
 dialog's "Keep photo locations", off by default) packs them as stored. The
 archive's originals never change. A photo whose metadata cannot be changed
-safely is packed as it is; the ZIP's comment says which way the export went and
+safely is packed as it is (so is anything unknown after the picture, such as a
+Samsung motion photo's trailer); the ZIP's comment says which way the export went and
 names such files, and the dialog says how many.
 
 The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`
