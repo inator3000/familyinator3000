@@ -9,6 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.archive import store, views
 from app.application.errors import name_not_found
 from app.application.families.warnings import merge_warnings
+from app.application.imports.preview import refuse_while_importing
 from app.application.media import reads as media_reads
 from app.application.media.cleanup import remove_stored
 from app.application.people import merge
@@ -263,6 +264,8 @@ async def merge_person(
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
+        # A running import (or undo) may still cancel what it wrote: a merge waits.
+        await refuse_while_importing(db, workspace_id)
         await store.get_person(db, workspace_id, person_id)
         await store.check_people(db, workspace_id, [(payload.into, "into")])
         before = (await store.load_graph(db, workspace_id)).graph

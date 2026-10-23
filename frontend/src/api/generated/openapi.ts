@@ -16469,6 +16469,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description Application error: import.in_progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -16626,6 +16644,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: import.in_progress */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

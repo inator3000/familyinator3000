@@ -212,6 +212,7 @@ MERGE_ERRORS = (
     errors.PERSON_MERGE_LOOP,
     errors.PERSON_MERGE_COUPLE,
     errors.PERSON_MERGE_PARENTS,
+    errors.IMPORT_IN_PROGRESS,
 )
 
 

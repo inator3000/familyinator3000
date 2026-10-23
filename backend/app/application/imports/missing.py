@@ -29,7 +29,7 @@ from app.application import errors
 from app.application.archive import store
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver
-from app.application.imports.preview import ACTIVE, is_active
+from app.application.imports.preview import refuse_while_importing
 from app.application.imports.writer import date_columns
 from app.application.media import decode, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
@@ -42,7 +42,6 @@ from db.models import (
     Event,
     EventParticipant,
     Family,
-    GedcomImport,
     GedcomRecord,
     Media,
     MediaLink,
@@ -270,7 +269,7 @@ async def _delete(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         # A running import still writes and updates its entries: not now.
-        await _refuse_while_importing(db, workspace_id)
+        await refuse_while_importing(db, workspace_id)
         statement = delete(MissingMedia).where(MissingMedia.workspace_id == workspace_id)
         if entry_id is not None:
             statement = statement.where(MissingMedia.id == entry_id)
@@ -280,21 +279,6 @@ async def _delete(
             raise errors.missing_media_not_found()
         await uow.commit()
     return {"deleted": deleted}
-
-
-async def _refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
-    """409 while an import or undo of the archive is active, by the same rule
-    as everywhere else (a job whose attempts ran out is not)."""
-
-    jobs = (
-        await db.execute(
-            select(GedcomImport).where(
-                GedcomImport.workspace_id == workspace_id, GedcomImport.status.in_(ACTIVE)
-            )
-        )
-    ).scalars()
-    if any(is_active(job) for job in jobs):
-        raise errors.import_in_progress()
 
 
 def _place(text: str | None) -> PlaceRef | None:
@@ -370,7 +354,7 @@ async def _attach(
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
             # A running import still writes the entries' links: not now.
-            await _refuse_while_importing(db, workspace_id)
+            await refuse_while_importing(db, workspace_id)
             if await reads.count_media(db, workspace_id) + len(prepared) > limits.media_max:
                 raise errors.media_limit(limits.media_max)
             attached = 0
@@ -562,7 +546,7 @@ async def attach_file(
 ) -> dict:
     """One uploaded file for the missing entries with its name."""
 
-    await _refuse_while_importing(db, workspace.workspace_id)
+    await refuse_while_importing(db, workspace.workspace_id)
     key = file_key(name)
     entries = [
         entry for entry in await _entries(db, workspace.workspace_id) if entry.file_key == key
@@ -598,7 +582,7 @@ async def attach_zip(
 ) -> dict:
     """A ZIP searched for every missing entry's path; one file per entry."""
 
-    await _refuse_while_importing(db, workspace.workspace_id)
+    await refuse_while_importing(db, workspace.workspace_id)
     entries = await _entries(db, workspace.workspace_id)
     await close_clean_read_transaction(db)
     try:

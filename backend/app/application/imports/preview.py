@@ -17,6 +17,7 @@ import anyio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.application import errors
 from app.application.archive import duplicates as duplicate_reads
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver, preview_places
@@ -46,6 +47,21 @@ def effective_status(job: GedcomImport) -> str:
 
 def is_active(job: GedcomImport) -> bool:
     return effective_status(job) in ACTIVE
+
+
+async def refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
+    """409 while an import or undo of the archive is active, by the same rule
+    as everywhere else (a job whose attempts ran out is not)."""
+
+    jobs = (
+        await db.execute(
+            select(GedcomImport).where(
+                GedcomImport.workspace_id == workspace_id, GedcomImport.status.in_(ACTIVE)
+            )
+        )
+    ).scalars()
+    if any(is_active(job) for job in jobs):
+        raise errors.import_in_progress()
 
 
 def _birth_year(person: mapping.PersonRec) -> int | None:
@@ -301,4 +317,11 @@ def import_out(job: GedcomImport, who: dict[UUID, str]) -> dict:
     }
 
 
-__all__ = ["actor_names", "effective_status", "import_out", "is_active", "measure"]
+__all__ = [
+    "actor_names",
+    "effective_status",
+    "import_out",
+    "is_active",
+    "measure",
+    "refuse_while_importing",
+]

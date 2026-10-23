@@ -192,28 +192,52 @@ async def test_a_merge_keeps_the_merged_peoples_gedcom_lines_in_the_export(
     assert all("1 FAMC " + family.split(" ")[1] in record for record in ostaps)
 
 
-async def test_a_cancel_after_a_merge_leaves_the_survivor(
-    owner, api_database, stores, monkeypatch
+@pytest.mark.parametrize("direction", ["theirs into mine", "mine into theirs"])
+async def test_a_merge_waits_while_the_import_runs(
+    owner, api_database, stores, monkeypatch, direction
 ) -> None:
-    """A person the import wrote, merged into a member's own while the import still runs:
-    a cancel removes what the import wrote, never the member's person (Rei r1 on #93)."""
+    """A running import may still be cancelled, and the cancel removes what it wrote: a
+    merge with one of its people then would take the member's person or what was merged
+    into it along. So a merge waits, as attaching missing files does (Rei r1, r2 on #93)."""
 
     mine = await owner.person(name("Тарас", "Дорошенко"), sex="male", birth=vital("1891"))
     status, job = await upload(owner, _couple("AAA111", "one"))
     assert status == 201, job
     await owner.ok("POST", f"/api/imports/{job['id']}/start")
     original = Writer.run
+    answers = []
 
     async def run_merge_then_cancel(self, done):
         await original(self, done)
         (theirs,) = [p for p in (await _people(owner))["Тарас"] if p["id"] != mine["id"]]
-        await owner.ok("POST", f"/api/people/{theirs['id']}/merge", {"into": mine["id"]})
+        source, into = (theirs, mine) if direction == "theirs into mine" else (mine, theirs)
+        for path in ("merge-preview", "merge"):
+            answers.append(
+                await owner.refused(
+                    "POST", f"/api/people/{source['id']}/{path}", {"into": into["id"]}
+                )
+            )
         await owner.ok("POST", f"/api/imports/{job['id']}/cancel")
 
     monkeypatch.setattr(Writer, "run", run_merge_then_cancel)
     await run_worker(api_database, stores[1], stores[0])
+    assert [(status, code) for status, code, _params in answers] == [
+        (409, "import.in_progress")
+    ] * 2
     assert (await owner.ok("GET", f"/api/imports/{job['id']}"))["status"] == "cancelled"
     assert [p["id"] for p in (await owner.ok("GET", "/api/people"))["items"]] == [mine["id"]]
+
+
+async def test_a_survivor_is_not_counted_as_the_merged_persons_import(
+    owner, api_database, stores
+) -> None:
+    mine = await owner.person(name("Тарас", "Дорошенко"), sex="male", birth=vital("1891"))
+    job = await imported(owner, api_database, stores, _couple("AAA111", "one"))
+    (theirs,) = [p for p in (await _people(owner))["Тарас"] if p["id"] != mine["id"]]
+    await owner.ok("POST", f"/api/people/{theirs['id']}/merge", {"into": mine["id"]})
+    state = await owner.ok("GET", f"/api/imports/{job['id']}/undo")
+    # Hanna and Ostap: not the member's Taras the imported one was merged into.
+    assert (state["available"], state["person"], state["event"]) == (False, 2, 0)
 
 
 LOCAL_DATES = {
