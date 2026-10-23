@@ -2150,6 +2150,14 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "warnings": {
+            "description": "What is odd about the family, saved all the same",
+            "items": {
+              "$ref": "#/components/schemas/FamilyWarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "required": [
@@ -2165,6 +2173,7 @@
           "events",
           "citations",
           "media",
+          "warnings",
           "created_at",
           "updated_at"
         ],
@@ -2234,6 +2243,41 @@
           }
         },
         "title": "FamilyPatch",
+        "type": "object"
+      },
+      "FamilyWarningOut": {
+        "additionalProperties": false,
+        "description": "Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal).",
+        "properties": {
+          "ancestor_id": {
+            "format": "uuid",
+            "title": "Ancestor Id",
+            "type": "string"
+          },
+          "code": {
+            "const": "family.partner_is_relative",
+            "description": "One partner is the other's ancestor (by birth or a legal link)",
+            "title": "Code",
+            "type": "string"
+          },
+          "descendant_id": {
+            "format": "uuid",
+            "title": "Descendant Id",
+            "type": "string"
+          },
+          "message": {
+            "description": "In the member's relation language, e.g. 'X is Y's great-grandfather'",
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message",
+          "ancestor_id",
+          "descendant_id"
+        ],
+        "title": "FamilyWarningOut",
         "type": "object"
       },
       "FatherTryOut": {

@@ -7,11 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, success: vi.fn() }
+  return { fetcher, success: vi.fn(), warning: vi.fn() }
 })
 vi.mock('naive-ui', async (original) => ({
   ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: mocks.success, error: vi.fn(), warning: vi.fn() }),
+  useMessage: () => ({ success: mocks.success, error: vi.fn(), warning: mocks.warning }),
 }))
 
 import { setTokensFromResponse } from '../../src/api/client'
@@ -99,6 +99,7 @@ function familyOut(overrides: Record<string, unknown> = {}) {
     divorce: null,
     ended: false,
     events: [event('Marriage', '12 Oct 1947'), event('Divorce', '1980')],
+    warnings: [],
     created_at: '2026-10-19T00:00:00Z',
     updated_at: '2026-10-19T00:00:00Z',
     ...overrides,
@@ -474,6 +475,20 @@ describe('Edit a family', () => {
     const changes = sent('PATCH')
     expect(changes.map(route)).toEqual([`PATCH /families/${FAMILY}`])
     expect(await changes[0]!.json()).toEqual({ partner2_id: NATALIA, children_relation: 'birth' })
+  })
+
+  it('says, while it is open, that a partner is the other’s own ancestor', async () => {
+    const warning = {
+      code: 'family.partner_is_relative',
+      message: 'Petro Kovalenko is Liudmyla Sydorenko’s grandfather',
+      ancestor_id: PETRO,
+      descendant_id: LIUDMYLA,
+    }
+    replies[`GET /families/${FAMILY}`] = () => Response.json(familyOut({ warnings: [warning] }))
+    await open()
+    expect(text()).toContain(
+      'Saved all the same: Petro Kovalenko is Liudmyla Sydorenko’s grandfather.',
+    )
   })
 
   it('makes a separate couple with the partner already there and leaves this family alone', async () => {

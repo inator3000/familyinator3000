@@ -82,6 +82,12 @@ const FAMILY_RULES: Record<string, string> = {
   'person.not_found': 'That person is no longer in the archive.',
 }
 
+/** A family the server kept although it is odd (a partner of their own ancestor, B-P3-2): its
+ * warning, worded by the server in the member's relation language. */
+export function familyWarningText(warning: { message: string }): string {
+  return `Saved all the same: ${warning.message}.`
+}
+
 /** The family-rule answer (409 / 422 / 404 with an application `code`), or null for anything else. */
 export function familyRule(error: unknown): FamilyRule | null {
   if (!isApiError(error)) return null

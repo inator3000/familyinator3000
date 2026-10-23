@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { NInput } from 'naive-ui'
+import { NInput, useMessage } from 'naive-ui'
 import {
   ActionButton,
   FormField,
@@ -31,7 +31,7 @@ import type {
   RelativeKind,
   Sex,
 } from '../api/contracts'
-import { errorAt, type FamilyRule, familyRule } from '../lib/errors'
+import { errorAt, type FamilyRule, familyRule, familyWarningText } from '../lib/errors'
 import { predictLiving } from '../lib/living'
 import { familyDates, givenName, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
@@ -61,6 +61,7 @@ const emit = defineEmits<{
   openFamily: [familyId: string]
 }>()
 
+const message = useMessage()
 const relation = ref<RelativeKind>('child')
 const who = ref<'new' | 'existing'>('new')
 const given = ref('')
@@ -482,6 +483,9 @@ async function submit() {
         ...(who.value === 'existing' ? { person_id: picked.value!.id } : { person: personInput() }),
       })
       saved = answer.person
+      // A partner of their own ancestor is saved; the drawer closes, the warning stays a while.
+      for (const warning of answer.family.warnings)
+        message.warning(familyWarningText(warning), { duration: 10_000 })
     } else {
       saved = await api.createPerson(personInput())
     }

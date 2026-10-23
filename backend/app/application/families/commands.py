@@ -3,7 +3,8 @@
 Every change runs under the archive lock and is checked against the whole
 graph: nobody becomes their own ancestor, nobody has more than two birth
 parents, a child is never a partner of its own family, and a pair of
-partners has one family.
+partners has one family. A partner who is the other's ancestor is kept with
+a warning in the answer (``warnings``).
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store, views
+from app.application.families.warnings import family_warnings
 from app.application.people.commands import insert_person
 from app.contracts.families import (
     ChildAdd,
@@ -99,11 +101,15 @@ async def _write_children(
 
 
 async def _finish(
-    db: AsyncSession, workspace_id: UUID, family_id: UUID, people: set[UUID | None]
+    db: AsyncSession, workspace: OperationContext, family_id: UUID, people: set[UUID | None]
 ) -> FamilyOut:
+    workspace_id = workspace.workspace_id
     await store.touch_people(db, workspace_id, {pid for pid in people if pid is not None})
     await store.touch_families(db, workspace_id, {family_id})
-    return FamilyOut.model_validate(await views.family_page(db, workspace_id, family_id))
+    page = await views.family_page(db, workspace_id, family_id)
+    return FamilyOut.model_validate(
+        {**page, "warnings": await family_warnings(db, workspace, family_id)}
+    )
 
 
 def _members(node: FamilyNode) -> set[UUID | None]:
@@ -167,7 +173,7 @@ async def create_family(
         db.add(family)
         await db.flush()
         await _write_children(db, workspace_id, rows, node)
-        result = await _finish(db, workspace_id, node.id, _members(node))
+        result = await _finish(db, workspace, node.id, _members(node))
         await uow.commit()
         return result
 
@@ -224,7 +230,7 @@ async def update_family(
         if "note" in patch:
             family.note = patch["note"]
         await db.flush()
-        result = await _finish(db, workspace_id, family_id, _members(before) | _members(node))
+        result = await _finish(db, workspace, family_id, _members(before) | _members(node))
         await uow.commit()
         return result
 
@@ -275,7 +281,7 @@ async def add_child(
         )
         check_rules(rows.graph.with_family(node), family_id, payload.person_id, "person_id")
         await _write_children(db, workspace_id, rows, node)
-        result = await _finish(db, workspace_id, family_id, _members(node))
+        result = await _finish(db, workspace, family_id, _members(node))
         await uow.commit()
         return result
 
@@ -307,7 +313,7 @@ async def update_child(
         path = "relation1" if payload.relation1 else "relation2"
         check_rules(rows.graph.with_family(node), family_id, person_id, path)
         await _write_children(db, workspace_id, rows, node)
-        result = await _finish(db, workspace_id, family_id, _members(node))
+        result = await _finish(db, workspace, family_id, _members(node))
         await uow.commit()
         return result
 
@@ -468,7 +474,7 @@ async def add_relative(
         await db.flush()
         await _write_children(db, workspace_id, rows, node)
         family_out = await _finish(
-            db, workspace_id, node.id, _members(node) | {person_id, relative_id}
+            db, workspace, node.id, _members(node) | {person_id, relative_id}
         )
         summary = (await views.summaries(db, workspace_id, [relative_id]))[relative_id]
         result = RelativeOut(person=PersonSummaryOut.model_validate(summary), family=family_out)

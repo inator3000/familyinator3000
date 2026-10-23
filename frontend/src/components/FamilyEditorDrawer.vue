@@ -50,7 +50,7 @@ import {
   pathProblems,
   singleCitationProblems,
 } from '../lib/citations'
-import { familyRule } from '../lib/errors'
+import { familyRule, familyWarningText } from '../lib/errors'
 import { count, familyDates, givenName, shortName } from '../lib/people'
 import AddPersonDrawer, { type AddTarget } from './AddPersonDrawer.vue'
 import CitationFields from './CitationFields.vue'
@@ -340,10 +340,11 @@ function pick(person: PersonSummary) {
   if (asksTheirsToo.value && theirsToo.value === 'no' && other) {
     // A couple of their own: a new family of the two, this one stays as it is.
     void run('link', async () => {
-      await api.addRelative(other.id, { relation: 'partner', person_id: person.id })
+      const added = await api.addRelative(other.id, { relation: 'partner', person_id: person.id })
       message.success(
         `${shortName(other)} and ${shortName(person)} are a couple in a new family; this family is unchanged.`,
       )
+      for (const warning of added.family.warnings) message.warning(familyWarningText(warning))
       return family.value!
     })
     return
@@ -568,6 +569,9 @@ const deleteText = computed(() => {
             {{ problemAt(entry.slot)!.message }}
           </p>
         </div>
+        <InlineNotice v-for="warning in family.warnings" :key="warning.code" tone="warning">
+          {{ familyWarningText(warning) }}
+        </InlineNotice>
       </FormField>
 
       <section v-if="linking" class="fam-family__link" :aria-label="linkTitle">

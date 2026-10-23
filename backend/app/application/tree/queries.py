@@ -83,7 +83,7 @@ async def tree(
     workspace_id = workspace.workspace_id
     window_up: int | None = up
     window_down: int | None = down
-    settings = await _tree_settings(db, workspace)
+    settings = await tree_settings(db, workspace)
     if mode is None or up is None or down is None:
         mode = mode or TreeScope(settings.mode.value)
         window_up = settings.ancestors if up is None else up
@@ -119,7 +119,7 @@ async def tree(
     window = graph.window(focus, window_up, window_down, mode.value, cap=WINDOW_CAP)
     kinship: dict[UUID, Kinship | None] = {}
     if home is not None:
-        engine = await _kinship_engine(db, workspace_id, rows)
+        engine = await kinship_engine(db, workspace_id, rows)
         language = relation_language or settings.relation_language
         kinship = engine.relations(home, window.generation, NAMERS[language])
     snap = await snapshot(db, workspace_id, window.generation, rows=rows)
@@ -198,9 +198,11 @@ async def tree(
 NAMERS: dict[RelationLanguage, Namer] = {RelationLanguage.EN: name_en, RelationLanguage.UK: name_uk}
 
 
-async def _kinship_engine(
-    db: AsyncSession, workspace_id: UUID, rows: store.GraphRows
+async def kinship_engine(
+    db: AsyncSession, workspace_id: UUID, rows: store.GraphRows, graph: FamilyGraph | None = None
 ) -> KinshipEngine:
+    """The archive's kinship, over ``graph`` when given (the archive's graph with a change)."""
+
     rows_sex = await db.execute(
         select(Person.id, Person.sex).where(Person.workspace_id == workspace_id)
     )
@@ -227,7 +229,7 @@ async def _kinship_engine(
         family_id: shown_kind(family.kind, family_id in married)
         for family_id, family in rows.families.items()
     }
-    return KinshipEngine(rows.graph, sex, kinds, ended)
+    return KinshipEngine(graph or rows.graph, sex, kinds, ended)
 
 
 def _kinship_out(kinship: Kinship | None) -> KinshipOut | None:
@@ -255,8 +257,8 @@ async def path(
     workspace_id = workspace.workspace_id
     await store.check_people(db, workspace_id, [(start, "from"), (end, "to")])
     rows = await store.load_graph(db, workspace_id)
-    engine = await _kinship_engine(db, workspace_id, rows)
-    language = relation_language or (await _tree_settings(db, workspace)).relation_language
+    engine = await kinship_engine(db, workspace_id, rows)
+    language = relation_language or (await tree_settings(db, workspace)).relation_language
     found = engine.path(start, end, NAMERS[language])
     return TreePathOut.model_validate(
         {
@@ -279,7 +281,7 @@ async def path(
 # -- tree settings ---------------------------------------------------------------
 
 
-async def _tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeSettingsOut:
+async def tree_settings(db: AsyncSession, workspace: OperationContext) -> TreeSettingsOut:
     row = await db.get(TreeSettings, (workspace.workspace_id, workspace.actor_id))
     if row is None:
         return TreeSettingsOut(
@@ -315,7 +317,7 @@ def _settings_out(row: TreeSettings) -> TreeSettingsOut:
 
 
 async def get_tree_settings(workspace: OperationContext, db: AsyncSession) -> TreeSettingsOut:
-    return await _tree_settings(db, workspace)
+    return await tree_settings(db, workspace)
 
 
 async def update_tree_settings(

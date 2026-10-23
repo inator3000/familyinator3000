@@ -6,8 +6,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher }
+  return { fetcher, warning: vi.fn() }
 })
+vi.mock('naive-ui', async (original) => ({
+  ...(await original<typeof import('naive-ui')>()),
+  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: mocks.warning }),
+}))
 
 import { setTokensFromResponse } from '../../src/api/client'
 import { FormSelect } from '@inator/ui-kit'
@@ -120,7 +124,7 @@ describe('Add a relative', () => {
       Response.json(
         {
           person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
-          family: {},
+          family: { warnings: [] },
         },
         { status: 201 },
       )
@@ -507,6 +511,36 @@ describe('Add a relative', () => {
     expect(document.body.textContent).not.toContain(hint)
   })
 
+  it('says, once saved, that the new partner is the person’s own ancestor', async () => {
+    const message = 'Mykola Kovalenko is Ivan Kovalenko’s great-grandfather'
+    relativeReply = () =>
+      Response.json(
+        {
+          person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
+          family: {
+            warnings: [
+              {
+                code: 'family.partner_is_relative',
+                message,
+                ancestor_id: MYKOLA,
+                descendant_id: 'x',
+              },
+            ],
+          },
+        },
+        { status: 201 },
+      )
+    mocks.warning.mockReset()
+    await open('partner')
+    await type('e.g. Mykola', 'Ivan')
+    button('Save').click()
+    await flushPromises()
+    expect(wrapper!.emitted('saved')).toHaveLength(1)
+    expect(mocks.warning).toHaveBeenCalledWith(`Saved all the same: ${message}.`, {
+      duration: 10_000,
+    })
+  })
+
   it('shows the server’s date message on the Born field and keeps the sheet open', async () => {
     relativeReply = () =>
       Response.json(
@@ -545,7 +579,7 @@ describe('Add a relative', () => {
       Response.json(
         {
           person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
-          family: {},
+          family: { warnings: [] },
         },
         { status: 201 },
       ),
@@ -571,7 +605,7 @@ describe('Add a relative', () => {
       Response.json(
         {
           person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
-          family: {},
+          family: { warnings: [] },
         },
         { status: 201 },
       ),
@@ -633,7 +667,7 @@ describe('Add a relative', () => {
       Response.json(
         {
           person: summary('01a1556d-0000-7000-8000-0000000000c1', 'Ivan', 'Kovalenko'),
-          family: {},
+          family: { warnings: [] },
         },
         { status: 201 },
       ),

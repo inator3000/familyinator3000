@@ -1,5 +1,6 @@
 """``0013_name_forms`` on SQLite and PostgreSQL: every archive that exists gets the default
-rules, the same set a new archive starts with (``default_rules.json``); the rules are
+rules, the set a new archive started with (``default_rules.json`` without what later
+migrations add: ``0016`` Фома → Фомич); the rules are
 unique per archive and name; the downgrade drops them and an upgrade brings them back.
 The migration chain has one head."""
 
@@ -90,8 +91,9 @@ def _rules(connection) -> dict[str, tuple[set, set]]:
     return found
 
 
+LATER = {("exact", "Фома", "Фомич", "Фомівна")}  # 0016_name_form_fomych
 EXPECTED = (
-    {(r["kind"], r["name"], r["son"], r["daughter"]) for r in DEFAULTS["patronymics"]},
+    {(r["kind"], r["name"], r["son"], r["daughter"]) for r in DEFAULTS["patronymics"]} - LATER,
     {(r["masculine"], r["feminine"]) for r in DEFAULTS["surnames"]},
 )
 

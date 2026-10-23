@@ -2204,6 +2204,11 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Warnings
+             * @description What is odd about the family, saved all the same
+             */
+            warnings: components["schemas"]["FamilyWarningOut"][];
         };
         /**
          * FamilyPatch
@@ -2219,6 +2224,33 @@ export interface components {
             partner1_id?: string | null;
             /** Partner2 Id */
             partner2_id?: string | null;
+        };
+        /**
+         * FamilyWarningOut
+         * @description Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal).
+         */
+        FamilyWarningOut: {
+            /**
+             * Ancestor Id
+             * Format: uuid
+             */
+            ancestor_id: string;
+            /**
+             * Code
+             * @description One partner is the other's ancestor (by birth or a legal link)
+             * @constant
+             */
+            code: "family.partner_is_relative";
+            /**
+             * Descendant Id
+             * Format: uuid
+             */
+            descendant_id: string;
+            /**
+             * Message
+             * @description In the member's relation language, e.g. 'X is Y's great-grandfather'
+             */
+            message: string;
         };
         /** FatherTryOut */
         FatherTryOut: {

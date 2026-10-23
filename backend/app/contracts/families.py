@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 from uuid import UUID
 
 from inator_backend_kit import StrictRequestModel, StrictResponseModel, bounded_collection
@@ -106,6 +106,19 @@ class FamilyMemberOut(StrictResponseModel):
     citations: list[CitationOut] = Field(description="Evidence for the child's link")
 
 
+class FamilyWarningOut(StrictResponseModel):
+    """Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal)."""
+
+    code: Literal["family.partner_is_relative"] = Field(
+        description="One partner is the other's ancestor (by birth or a legal link)"
+    )
+    message: str = Field(
+        description="In the member's relation language, e.g. 'X is Y's great-grandfather'"
+    )
+    ancestor_id: UUID
+    descendant_id: UUID
+
+
 class FamilyOut(StrictResponseModel):
     id: UUID
     partner1: PersonSummaryOut | None
@@ -119,6 +132,9 @@ class FamilyOut(StrictResponseModel):
     events: list[EventOut]
     citations: list[CitationOut] = Field(description="Cited for the family itself (GEDCOM FAM)")
     media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
+    warnings: list[FamilyWarningOut] = Field(
+        description="What is odd about the family, saved all the same"
+    )
     created_at: datetime
     updated_at: datetime
 

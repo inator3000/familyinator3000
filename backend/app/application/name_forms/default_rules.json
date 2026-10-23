@@ -110,6 +110,12 @@
   },
   {
    "kind": "exact",
+   "name": "Фома",
+   "son": "Фомич",
+   "daughter": "Фомівна"
+  },
+  {
+   "kind": "exact",
    "name": "Сава",
    "son": "Савович",
    "daughter": "Савівна"

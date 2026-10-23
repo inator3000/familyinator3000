@@ -129,7 +129,10 @@ function respond(input: unknown): Response {
   if (url.pathname === `/api/people/${record.id}`) return Response.json(record)
   if (url.pathname === `/api/people/${record.id}/relatives`)
     return Response.json(
-      { person: summary({ id: 'taras', display_name: 'Taras Kovalenko' }), family: {} },
+      {
+        person: summary({ id: 'taras', display_name: 'Taras Kovalenko' }),
+        family: { warnings: [] },
+      },
       { status: 201 },
     )
   if (url.pathname.startsWith('/api/families/'))
