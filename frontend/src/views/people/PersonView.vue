@@ -26,11 +26,9 @@ import {
   PageCard,
   PageShell,
   SectionHeader,
-  SegmentedPicker,
   SoftButton,
   ToneChip,
   useAsyncAction,
-  useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -47,8 +45,7 @@ import ProofChip from '../../components/ProofChip.vue'
 import ResearchSuggestions from '../../components/ResearchSuggestions.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
-import PhoneFamily from '../../components/PhoneFamily.vue'
-import TreeCanvas from '../../components/TreeCanvas.vue'
+import FamilyDiagram from '../../components/FamilyDiagram.vue'
 import {
   count,
   childLabel,
@@ -77,7 +74,7 @@ import {
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useAuthStore } from '../../stores/auth'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
-import { useIsMobile, usePhoneFamily } from '../../lib/viewport'
+import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
@@ -89,16 +86,10 @@ const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const person = shallowRef<Person | null>(null)
-/** A phone's family card shows the family (parents, grandparents and children in cards) or the
- * tree (the family's mini tree, as on a computer), remembered on this device (Misaka 19511). */
-const FAMILY_VIEWS = [
-  { value: 'family', label: 'Family' },
-  { value: 'tree', label: 'Tree' },
-] as const
-const familyView = useStoredChoice('familyinator.person.family', ['family', 'tree'], 'family')
-const phoneWidth = usePhoneFamily()
-/** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
+/** The family diagram: the family card's window, or on a phone parents, grandparents and children
+ * (or the family's mini tree, the phone's «Family / Tree» switch). */
 const {
+  view: familyView,
   tree,
   phone: phoneFamilyOn,
   failure: familyFailure,
@@ -106,7 +97,7 @@ const {
   retry: retryFamily,
   fetch: fetchFamily,
   use: showFamily,
-} = useFamilyDiagram(computed(() => familyView.value === 'family'))
+} = useFamilyDiagram()
 const homeId = ref<string | null>(null)
 const loading = ref(true)
 const failure = ref('')
@@ -384,12 +375,6 @@ function editFamily(familyId: string) {
   editedFamily.value = familyId
   editingFamily.value = true
 }
-function openPerson(personId: string) {
-  if (personId !== id.value) void router.push(`/people/${personId}`)
-}
-function onMiniExpand(request: { personId: string }) {
-  void router.push({ path: '/tree', query: { focus: request.personId } })
-}
 function miniAddParents(request: { childId: string; sex: 'male' | 'female' | null }) {
   if (request.childId === id.value) openAdd('parent', request.sex)
 }
@@ -550,35 +535,16 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           </div>
         </div>
         <div v-if="tree" class="person-mini">
-          <SegmentedPicker
-            v-if="phoneWidth"
-            v-model="familyView"
-            class="person-mini__switch"
-            :options="FAMILY_VIEWS"
-            aria-label="Show the family as"
-            size="small"
-            fit="content"
-          />
-          <LoadFailure
-            v-if="familyFailure"
-            class="person-mini__failure"
-            :message="familyFailure"
+          <FamilyDiagram
+            v-model:view="familyView"
+            :tree="tree"
+            :cards="phoneFamilyOn"
+            :person-id="p.id"
+            :self-link="false"
+            :failure="familyFailure"
             :retrying="familyRetrying"
             @retry="retryFamily"
-          />
-          <PhoneFamily v-if="phoneFamilyOn" :tree="tree" />
-          <TreeCanvas
-            v-else
-            :tree="tree"
-            mode="mini"
-            :compact="isMobile"
-            :selected="p.id"
-            :newer-on-top="treeSettings.newerOnTop"
-            :sides="treeSettings.familySides"
-            @select="openPerson"
-            @refocus="openPerson"
             @add-parents="miniAddParents"
-            @expand="onMiniExpand"
           />
           <div class="person-mini__foot">
             <span class="person-mini__legend">{{ familySummary }}</span>
@@ -1029,10 +995,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--color-divider);
-}
-.person-mini__switch,
-.person-mini__failure {
-  margin-bottom: 10px;
 }
 .person-mini__foot {
   margin-top: 8px;

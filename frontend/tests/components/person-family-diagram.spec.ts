@@ -174,9 +174,7 @@ describe('the family diagram on a phone (up to 600 px)', () => {
       down: '1',
       mode: 'direct',
     })
-    const cards = [
-      ...document.body.querySelectorAll<HTMLAnchorElement>('.person-mini a.fam-phone-card'),
-    ]
+    const cards = [...document.body.querySelectorAll<HTMLElement>('.person-mini .fam-phone-card')]
     expect(cards.map((card) => card.querySelector('.fam-phone-card__given')!.textContent)).toEqual([
       'Hryhorii',
       'Paraskeviia',
@@ -213,7 +211,7 @@ describe('the family diagram on a phone (up to 600 px)', () => {
 
     await pick('Tree')
     expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).toBeNull()
     expect(miniNode('Hanna')).toBeDefined()
     expect(Object.fromEntries(treeRequests().at(-1)!.searchParams)).toMatchObject({
       focus: mykolaTree.focus_id,
@@ -230,7 +228,7 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
 
     await pick('Family')
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
     expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
   })
 
@@ -251,10 +249,10 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     await flushPromises()
     // Waiting: the cards stay, and no tree is drawn from the cards' window.
     expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
     release()
     await flushPromises()
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).toBeNull()
     expect(miniNode('Hanna')).toBeDefined()
   })
 
@@ -266,9 +264,9 @@ describe('the family diagram on a phone (up to 600 px)', () => {
       .click()
     await flushPromises()
     // The cards stay, under the failure, until the tree arrives.
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
     await tryAgain()
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).toBeNull()
     expect(miniNode('Hanna')).toBeDefined()
   })
 
@@ -287,7 +285,7 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     expect(alert()).not.toBeNull()
     await pick('Family')
     expect(alert()).toBeNull()
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
 
     // Back to Family while the ask is out, and it fails after.
     const reply = mocks.fetcher.getMockImplementation()!
@@ -304,18 +302,39 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     fail()
     await flushPromises()
     expect(alert()).toBeNull()
-    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
   })
 
-  it('opens the full tree centred on whoever is tapped', async () => {
+  // Misaka 19570: «мб family лінки теж відразу на профіль робити?»
+  it('opens a relative’s page from their card; the page’s own card is no link', async () => {
     newerOnTop = true
     await open()
     const fedir = mykolaTree.people.find((person) => person.given === 'Fedir')!
     const card = [
-      ...document.body.querySelectorAll<HTMLAnchorElement>('.person-mini a.fam-phone-card'),
+      ...document.body.querySelectorAll<HTMLElement>('.person-mini .fam-phone-card'),
     ].find((link) => link.textContent?.includes('Fedir'))!
-    expect(card.getAttribute('href')).toBe(`/tree?focus=${fedir.id}`)
-    expect(card.getAttribute('aria-label')).toMatch(/^Fedir .*Open in the tree$/)
+    expect(card.tagName).toBe('A')
+    expect(card.getAttribute('href')).toBe(`/people/${fedir.id}`)
+    expect(card.getAttribute('aria-label')).not.toMatch(/tree/i)
+    const self = document.body.querySelector<HTMLElement>(
+      '.person-mini .fam-phone-card[aria-current="true"]',
+    )!
+    expect(self.textContent).toContain('Mykola')
+    expect(self.tagName).not.toBe('A')
+    expect(self.closest('a')).toBeNull()
+  })
+
+  it('keeps the full tree one tap away, centred on the page’s person, in Family and in Tree', async () => {
+    await open()
+    const expand = () =>
+      document.body.querySelector<HTMLAnchorElement>('.person-mini a[aria-label="Open in tree"]')
+    expect(expand()?.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
+      .find((button) => button.textContent?.trim() === 'Tree')!
+      .click()
+    await flushPromises()
+    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
+    expect(expand()?.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
   })
 })
 
@@ -345,7 +364,7 @@ describe('the family diagram across the phone breakpoint', () => {
     await flushPromises()
   }
   const modes = () => treeRequests().map((url) => url.searchParams.get('mode'))
-  const phoneCards = () => document.body.querySelectorAll('.person-mini a.fam-phone-card').length
+  const phoneCards = () => document.body.querySelectorAll('.person-mini .fam-phone-card').length
   const scaled = () => document.body.querySelector('.person-mini .fam-tree')
 
   it('asks for the other window when the width crosses 600 px, either way', async () => {
@@ -482,7 +501,7 @@ describe('the family diagram when the page moves to another person', () => {
   const heading = () => document.body.querySelector('h1')?.textContent?.trim()
   const diagram = () => document.body.querySelector('.person-mini')?.textContent ?? ''
   const self = () =>
-    document.body.querySelector('.person-mini a.fam-phone-card[aria-current="true"]')?.textContent
+    document.body.querySelector('.person-mini .fam-phone-card[aria-current="true"]')?.textContent
 
   it('keeps the diagram with the person it shows until the next person has loaded', async () => {
     await openAt(A)
@@ -606,6 +625,6 @@ describe('the family diagram when the page moves to another person', () => {
     // B could not be loaded: A stays, now in the phone's window.
     expect(asked()).toEqual(['A:family', 'B:family', 'A:direct'])
     expect(self()).toContain('Mykola')
-    expect(document.body.querySelectorAll('.person-mini a.fam-phone-card')).toHaveLength(10)
+    expect(document.body.querySelectorAll('.person-mini .fam-phone-card')).toHaveLength(10)
   })
 })

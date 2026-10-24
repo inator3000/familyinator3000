@@ -38,25 +38,32 @@ import type { Dashboard, PersonSummary } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
-import PhoneFamily from '../../components/PhoneFamily.vue'
-import TreeCanvas from '../../components/TreeCanvas.vue'
+import FamilyDiagram from '../../components/FamilyDiagram.vue'
 import { dayAndMonth, localDay } from '../../lib/dates'
 import { count, givenName, lifeLine, shortName } from '../../lib/people'
 import { placeSettlement } from '../../lib/places'
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
-import { useIsMobile } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 
 const router = useRouter()
 // The family diagram is drawn the way up the member's tree is.
 const treeSettings = useTreeSettingsStore()
 const auth = useAuthStore()
-const isMobile = useIsMobile()
 
 const board = shallowRef<Dashboard | null>(null)
 /** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
-const { tree, phone: phoneFamilyOn, fetch: fetchFamily, use: showFamily } = useFamilyDiagram()
+/** The home person's family diagram, with the person page's phone «Family / Tree» switch. */
+const {
+  view: familyView,
+  tree,
+  phone: phoneFamilyOn,
+  failure: familyFailure,
+  retrying: familyRetrying,
+  retry: retryFamily,
+  fetch: fetchFamily,
+  use: showFamily,
+} = useFamilyDiagram()
 const loading = ref(true)
 const failure = ref('')
 const adding = ref(false)
@@ -317,19 +324,15 @@ function saved(person: PersonSummary) {
               </div>
             </div>
             <div v-if="tree" class="home-tree">
-              <PhoneFamily v-if="phoneFamilyOn" :tree="tree" />
-              <TreeCanvas
-                v-else
+              <FamilyDiagram
+                v-model:view="familyView"
                 :tree="tree"
-                mode="mini"
-                :compact="isMobile"
-                :selected="home.person.id"
-                :newer-on-top="treeSettings.newerOnTop"
-                :sides="treeSettings.familySides"
-                @select="(id) => router.push(`/people/${id}`)"
-                @refocus="(id) => router.push(`/people/${id}`)"
+                :cards="phoneFamilyOn"
+                :person-id="home.person.id"
+                :failure="familyFailure"
+                :retrying="familyRetrying"
+                @retry="retryFamily"
                 @add-parents="router.push(`/people/${home.person.id}`)"
-                @expand="(r) => router.push({ path: '/tree', query: { focus: r.personId } })"
               />
             </div>
             <div class="home-counts">{{ counts }}</div>

@@ -1,6 +1,6 @@
 /**
  * The family diagram on a phone (Misaka 19176): only the person, their parents, grandparents
- * and children, each a card large enough to read; a tap opens the full tree on them.
+ * and children, each a card large enough to read; a tap opens their page.
  */
 import type { Tree, TreePerson } from '../api/contracts'
 

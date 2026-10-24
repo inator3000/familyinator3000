@@ -1,10 +1,24 @@
-import { computed, type Ref, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useStoredChoice } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Tree } from '../api/contracts'
 import { PHONE_FAMILY_WINDOW } from './phoneFamily'
 import { FAMILY_SCOPE_WINDOW, familyScope } from './treeScope'
 import { usePhoneFamily } from './viewport'
+
+/** A phone's family card shows the family (parents, grandparents and children in cards) or the
+ * tree (the family's mini tree, as on a computer): Misaka 19511, the Dashboard too 19570. */
+export const FAMILY_VIEWS = [
+  { value: 'family', label: 'Family' },
+  { value: 'tree', label: 'Tree' },
+] as const
+export type FamilyView = (typeof FAMILY_VIEWS)[number]['value']
+
+/** The switch's choice, remembered on this device: one for the person page and the Dashboard. */
+function useFamilyView() {
+  return useStoredChoice<FamilyView>('familyinator.person.family', ['family', 'tree'], 'family')
+}
 
 /** A person's family diagram as asked for: whose, which window, and the people in it. */
 export interface FamilyWindow {
@@ -19,11 +33,13 @@ export interface FamilyWindow {
  * The page asks with `fetch` alongside its own data and shows the answer with `use`, under its
  * own guard, so the diagram never belongs to another person than the page. The window drawn
  * then always matches the width: crossing the breakpoint asks again for the other one.
- * `cards` false keeps the family card's window on a phone too (the person page's «Tree»
- * switch); turning it asks again the same way.
+ * `view` is the phone's «Family / Tree» switch (FamilyDiagram): Tree keeps the family card's
+ * window on a phone too; turning it asks again the same way.
  */
-export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
+export function useFamilyDiagram() {
   const width = usePhoneFamily()
+  const view = useFamilyView()
+  const cards = computed(() => view.value === 'family')
   /** The window to ask for: the cards' on a phone, unless the page asks for the tree. */
   const wanted = computed(() => width.value && cards.value)
   const tree = shallowRef<Tree | null>(null)
@@ -85,5 +101,5 @@ export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
   }
   watch(wanted, () => void settle())
 
-  return { tree, phone, failure, retrying, retry: settle, fetch, use }
+  return { view, tree, phone, failure, retrying, retry: settle, fetch, use }
 }

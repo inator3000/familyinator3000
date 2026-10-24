@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RouterLink } from 'vue-router'
 import type { Tree, TreePerson } from '../api/contracts'
 import { givenName, nodeSurname, nodeYears, surnameUnknown } from '../lib/people'
 import { phoneFamily } from '../lib/phoneFamily'
 
 // The family diagram on a phone: the person, parents, grandparents and children only, in cards
-// whose names read at 11 px and more; a tap opens the full tree on that person. Two columns,
-// father's side left: each parent under their own two parents. The desktop keeps the scaled
-// tree (TreeCanvas mode="mini").
-const props = defineProps<{ tree: Pick<Tree, 'people' | 'families' | 'focus_id'> }>()
+// whose names read at 11 px and more; a tap opens that person's page, as in the mini tree
+// (Misaka 19570; FamilyDiagram's button opens the full tree). Two columns, father's side left:
+// each parent under their own two parents. The desktop keeps the scaled tree (TreeCanvas
+// mode="mini").
+const props = withDefaults(
+  defineProps<{
+    tree: Pick<Tree, 'people' | 'families' | 'focus_id'>
+    /** Whether the person in the middle is a link: not on their own page. */
+    selfLink?: boolean
+  }>(),
+  { selfLink: true },
+)
 
 const family = computed(() => phoneFamily(props.tree))
 const hasParents = computed(() => !!family.value?.parents.some((parent) => parent.person))
@@ -16,8 +25,8 @@ const hasGrandparents = computed(
   () => !!family.value?.parents.some((parent) => parent.parents.some(Boolean)),
 )
 
-const label = (person: TreePerson) => `${person.display_name}, ${person.lifespan}. Open in the tree`
-const to = (person: TreePerson) => ({ path: '/tree', query: { focus: person.id } })
+const label = (person: TreePerson) => `${person.display_name}, ${person.lifespan}`
+const to = (person: TreePerson) => `/people/${person.id}`
 </script>
 
 <template>
@@ -67,10 +76,10 @@ const to = (person: TreePerson) => ({ path: '/tree', query: { focus: person.id }
       </div>
     </template>
     <div class="fam-phone-family__row">
-      <RouterLink
+      <component
+        :is="selfLink ? RouterLink : 'div'"
         class="fam-phone-card fam-phone-card--self"
-        :to="to(family.person)"
-        :aria-label="label(family.person)"
+        v-bind="selfLink ? { to: to(family.person), 'aria-label': label(family.person) } : {}"
         aria-current="true"
       >
         <span class="fam-phone-card__given">{{ givenName(family.person) }}</span>
@@ -82,7 +91,7 @@ const to = (person: TreePerson) => ({ path: '/tree', query: { focus: person.id }
           }}</span
         >
         <span class="fam-phone-card__years">{{ nodeYears(family.person.lifespan) }}</span>
-      </RouterLink>
+      </component>
     </div>
     <template v-if="family.children.length">
       <div class="fam-phone-family__caption">Children</div>
