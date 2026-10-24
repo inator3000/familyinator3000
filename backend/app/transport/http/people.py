@@ -69,9 +69,12 @@ async def list_people(
     sort: PersonSort = Query(
         default=PersonSort.NAME,
         description=(
-            "kin: the caller's Home person first, then everyone by the steps between them in "
-            "the family graph (a step: parents, siblings, partners, children), unconnected "
-            "people last, ties by name; without a Home person the same as name. name: "
+            "kin: the caller's Home person first, then their partners and blood relatives "
+            "(half-siblings too) by the length of the line, then everyone joined only through "
+            "a marriage (in-laws, step relatives, relatives by marriage) by the steps between "
+            "them in the family graph (a step: parents, siblings, partners, children), "
+            "unconnected people last, ties by name; without a Home person the same as name. "
+            "A next-page cursor of the steps-only order is refused. name: "
             "surname, then given name; birth: oldest first; updated: newest first"
         ),
     ),

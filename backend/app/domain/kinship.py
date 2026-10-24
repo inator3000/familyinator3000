@@ -738,6 +738,25 @@ class KinshipEngine:
     def relation(self, home: UUID, other: UUID, namer: Namer = name_en) -> Kinship | None:
         return self.relations(home, [other], namer)[other]
 
+    def closeness(self, home: UUID) -> dict[UUID, tuple[int, int]]:
+        """``(group, distance)`` for everyone connected to ``home``, nearest first.
+
+        Group 0: ``home`` at 0, the relatives the names read as blood or legal
+        lines (half-siblings too) by the line's length, and ``home``'s own
+        partners at 1. Group 1: everyone else connected, whom the names read
+        through a marriage (step relatives, in-laws, relatives by marriage), by
+        ``FamilyGraph.kin_distances``. People not reached are left out.
+        """
+
+        found = {home: (0, 0)}
+        candidates = self._candidates(home)
+        for person_id, candidate in candidates.items():
+            if candidate.rank in (BLOOD, PARTNER):
+                found[person_id] = (0, candidate.length)
+        for person_id, steps in self.graph.kin_distances(home).items():
+            found.setdefault(person_id, (1, steps))
+        return found
+
     def path(self, start: UUID, end: UUID, namer: Namer = name_en) -> KinPath:
         if start == end:
             return KinPath(None, [start], [])

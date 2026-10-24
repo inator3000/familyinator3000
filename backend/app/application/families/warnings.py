@@ -21,7 +21,8 @@ from inator_backend_kit.context import OperationContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
-from app.application.tree.queries import NAMERS, kinship_engine, tree_settings
+from app.application.archive.kinship import kinship_engine
+from app.application.tree.queries import NAMERS, tree_settings
 from app.contracts.tree import RelationLanguage
 from app.domain.graph import FamilyGraph
 

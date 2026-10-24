@@ -10,6 +10,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
+from app.application.archive.kinship import kinship_engine
 from app.application.archive.suggestions import kinds, research_data
 from app.application.archive.summaries import kept_snapshot, snapshot
 from app.application.archive.views import FamilyDates
@@ -32,12 +33,11 @@ from app.contracts.tree import (
     TreeSettingsOut,
     TreeSettingsPatch,
 )
-from app.domain.graph import WINDOW_CAP, FamilyGraph, shown_kind
-from app.domain.kinship import Kinship, KinshipEngine, Namer, name_en
+from app.domain.graph import WINDOW_CAP, FamilyGraph
+from app.domain.kinship import Kinship, Namer, name_en
 from app.domain.kinship_uk import name_uk
-from app.domain.people import ENDING_TYPES
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, EventParticipant, HomePerson, Person, Source, TreeSettings
+from db.models import Event, HomePerson, Person, Source, TreeSettings
 
 ON_THIS_DAY = 5
 RECENT = 5
@@ -204,40 +204,6 @@ async def tree(
 
 # The member's `relation_language` → the words the relation names are built in.
 NAMERS: dict[RelationLanguage, Namer] = {RelationLanguage.EN: name_en, RelationLanguage.UK: name_uk}
-
-
-async def kinship_engine(
-    db: AsyncSession, workspace_id: UUID, rows: store.GraphRows, graph: FamilyGraph | None = None
-) -> KinshipEngine:
-    """The archive's kinship, over ``graph`` when given (the archive's graph with a change)."""
-
-    rows_sex = await db.execute(
-        select(Person.id, Person.sex).where(Person.workspace_id == workspace_id)
-    )
-    sex = {person_id: value for person_id, value in rows_sex}
-    family_events = (
-        await db.execute(
-            select(EventParticipant.family_id, Event.type)
-            .join(
-                Event,
-                (Event.id == EventParticipant.event_id)
-                & (Event.workspace_id == EventParticipant.workspace_id),
-            )
-            .where(
-                EventParticipant.workspace_id == workspace_id,
-                EventParticipant.family_id.is_not(None),
-                EventParticipant.role == "principal",
-                Event.type.in_((*ENDING_TYPES, "marriage")),
-            )
-        )
-    ).all()
-    ended = {family_id for family_id, kind in family_events if kind in ENDING_TYPES}
-    married = {family_id for family_id, kind in family_events if kind == "marriage"}
-    kinds = {
-        family_id: shown_kind(family.kind, family_id in married)
-        for family_id, family in rows.families.items()
-    }
-    return KinshipEngine(graph or rows.graph, sex, kinds, ended)
 
 
 def _kinship_out(kinship: Kinship | None) -> KinshipOut | None:

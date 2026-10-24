@@ -15822,7 +15822,7 @@ export interface operations {
                 missing_parents?: boolean | null;
                 /** @description Only people with a fact without a source (an own or family event, or a name, without a citation) */
                 unsourced?: boolean | null;
-                /** @description kin: the caller's Home person first, then everyone by the steps between them in the family graph (a step: parents, siblings, partners, children), unconnected people last, ties by name; without a Home person the same as name. name: surname, then given name; birth: oldest first; updated: newest first */
+                /** @description kin: the caller's Home person first, then their partners and blood relatives (half-siblings too) by the length of the line, then everyone joined only through a marriage (in-laws, step relatives, relatives by marriage) by the steps between them in the family graph (a step: parents, siblings, partners, children), unconnected people last, ties by name; without a Home person the same as name. A next-page cursor of the steps-only order is refused. name: surname, then given name; birth: oldest first; updated: newest first */
                 sort?: components["schemas"]["PersonSort"];
                 limit?: number;
                 cursor?: string | null;

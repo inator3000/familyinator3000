@@ -8,14 +8,21 @@ from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
+from app.application.archive.kinship import kinship_engine
 from app.application.archive.summaries import Snapshot, snapshot
 from app.application.tree.cities import city
 from app.contracts.people import PersonOut, PersonPageOut, PersonSort, Sex
 from app.domain import names as name_rules
 
 PERSON_CURSORS = {
+    # Version 2: blood relatives and Home's partners, then relatives through a
+    # marriage, then the unconnected (``KinshipEngine.closeness``); a version-1
+    # cursor is refused.
     PersonSort.KIN: CursorCodec(
-        namespace="familyinator.people", sort="kin", key_types=(int, str, str, UUID)
+        namespace="familyinator.people",
+        sort="kin",
+        version=2,
+        key_types=(int, int, str, str, UUID),
     ),
     PersonSort.NAME: CursorCodec(
         namespace="familyinator.people", sort="name", key_types=(str, str, UUID)
@@ -30,7 +37,7 @@ PERSON_CURSORS = {
 # People without a birth date sort after everyone with one.
 _NO_BIRTH = 2**62
 # People with no connection to the Home person sort after everyone connected.
-_UNCONNECTED = 2**31
+_UNCONNECTED = (2, 0)
 
 
 async def get_person(person_id: UUID, workspace: OperationContext, db: AsyncSession) -> PersonOut:
@@ -65,13 +72,13 @@ def _name_key(summary: dict, person_id: UUID) -> tuple:
 
 
 def _sort_key(
-    snap: Snapshot, person_id: UUID, sort: PersonSort, kin: dict[UUID, int] | None
+    snap: Snapshot, person_id: UUID, sort: PersonSort, kin: dict[UUID, tuple[int, int]] | None
 ) -> tuple:
     summary = snap.summary(person_id)
     if sort is PersonSort.KIN:
         # Without a Home person everyone is at 0: the name order.
-        distance = 0 if kin is None else kin.get(person_id, _UNCONNECTED)
-        return (distance, *_name_key(summary, person_id))
+        closeness = (0, 0) if kin is None else kin.get(person_id, _UNCONNECTED)
+        return (*closeness, *_name_key(summary, person_id))
     if sort is PersonSort.NAME:
         return _name_key(summary, person_id)
     if sort is PersonSort.BIRTH:
@@ -114,7 +121,8 @@ async def list_people(
     if sort is PersonSort.KIN:
         home = await store.home_person_id(db, workspace.workspace_id, workspace.actor_id)
         if home is not None:
-            kin = snap.graph.kin_distances(home)
+            engine = await kinship_engine(db, workspace.workspace_id, snap.rows)
+            kin = engine.closeness(home)
     words = [name_rules.search_forms(word) for word in (q or "").split()]
     words = [forms for forms in words if forms]
     selected = []
