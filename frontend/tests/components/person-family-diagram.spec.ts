@@ -233,6 +233,32 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     localStorage.clear()
   })
 
+  it('keeps drawing the shown view until the other window arrives', async () => {
+    localStorage.clear()
+    await open()
+    let release: () => void = () => {}
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const answer = respond(input)
+      if (new URL(String(input), 'https://x').pathname !== '/api/tree') return answer
+      await new Promise<void>((resolve) => {
+        release = resolve
+      })
+      return answer
+    })
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
+      .find((button) => button.textContent?.trim() === 'Tree')!
+      .click()
+    await flushPromises()
+    // Waiting: the cards stay, and no tree is drawn from the cards' window.
+    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    release()
+    await flushPromises()
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
+    expect(miniNode('Hanna')).toBeDefined()
+    localStorage.clear()
+  })
+
   it('opens the full tree centred on whoever is tapped', async () => {
     newerOnTop = true
     await open()
