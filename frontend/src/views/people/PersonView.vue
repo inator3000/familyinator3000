@@ -1021,7 +1021,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   border-top: 1px solid var(--color-divider);
 }
 .person-mini__switch {
-  margin: 0 0 10px auto;
+  margin-bottom: 10px;
 }
 .person-mini__foot {
   margin-top: 8px;
