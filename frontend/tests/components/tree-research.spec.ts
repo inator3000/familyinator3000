@@ -16,7 +16,7 @@ vi.mock('naive-ui', async (original) => ({
   useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
 }))
 
-import type { Tree } from '../../src/api/contracts'
+import type { ResearchItem, SuggestionKind, Tree, TreePerson } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
@@ -24,11 +24,12 @@ import archive from '../fixtures/research-hrytsenko.json'
 import { personEvent, personName, personRecord } from '../support/proofFixtures'
 import { signInAs } from '../support/signIn'
 
-// Research mode on the tree page (#43): complete cards dim, the others count their gaps, the
-// legend counts each gap and filters by it, everyone drawn with a parent missing gets an
-// "add parents" ghost, and the panel lists the person page's suggestions with their actions.
-// The fixture is a scratch archive's whole tree (tests/unit/research.spec.ts pins its counts
-// to the Dashboard's).
+// Research mode on the tree page (#43): complete cards dim, the others count their research
+// suggestions (Misaka 19468: every suggestion, not only the gaps), the legend counts groups of
+// them and filters by each, everyone drawn with a parent missing gets an "add parents" ghost,
+// and the panel lists the person page's suggestions with their actions. The fixture is a
+// scratch archive's whole tree; each person's `suggestions` is what the server lists for them
+// (the backend's tests hold the tree's kinds to the person page's list and the Dashboard).
 
 const ARCHIVE = archive.tree as unknown as Tree
 const idOf = (given: string) => ARCHIVE.people.find((p) => p.given === given)!.id
@@ -54,6 +55,43 @@ const SETTINGS = {
 
 /** What the server answers for /api/tree now (a save may change it). */
 let served: Tree
+
+// The server's order of the kinds (SUGGESTION_RULE).
+const ORDER: SuggestionKind[] = [
+  'conflict',
+  'duplicate',
+  'source',
+  'events_source',
+  'names_source',
+  'birth',
+  'death',
+  'parents',
+  'photo',
+  'sex',
+  'patronymic',
+  'surname',
+]
+/** The person with one more suggestion of `kind`, in the server's order. */
+function withKind<P extends Pick<TreePerson, 'suggestions'>>(person: P, kind: SuggestionKind): P {
+  const kinds = [...person.suggestions, kind].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))
+  return { ...person, suggestions: kinds }
+}
+/** The page's list for a drawn person, as the server gives it for their kinds. */
+function itemsOf(p: TreePerson): ResearchItem[] {
+  let conflict = 0
+  return p.suggestions.map((kind): ResearchItem => {
+    if (kind === 'conflict') {
+      const type = p.conflicts[conflict++] ?? 'birth'
+      return { key: `conflict-${type}`, kind, event_type: type }
+    }
+    if (kind === 'events_source') return { key: 'events-source', kind, count: p.unsourced_events }
+    if (kind === 'names_source') return { key: 'names-source', kind, count: p.unsourced_names }
+    if (kind === 'birth') return { key: 'birth', kind, event_id: p.birth?.event_id ?? null }
+    if (kind === 'photo') return { key: 'photo', kind, photo: p.photo }
+    if (kind === 'sex' || kind === 'surname') return { key: kind, kind, dismissable: true }
+    return { key: kind, kind }
+  })
+}
 
 function calls(path: string, method = 'GET') {
   return mocks.fetcher.mock.calls.filter(([input, init]) => {
@@ -92,6 +130,7 @@ function record(id: string) {
   return personRecord({
     ...(p as never),
     names: [personName({ given: p.given, surname: p.surname })],
+    suggestions: itemsOf(p),
     events,
     relatives: { step_parents: [], parents, families: [], siblings: [] } as never,
     missing_parents: {
@@ -251,28 +290,58 @@ describe('research mode on the tree page', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('true')
     expect(dimmed()).toEqual(COMPLETE)
     expect(cards()).toHaveLength(ARCHIVE.people.length)
-    // Olena: her father only, an uncited name. Khrystyna: no parents, a birth without a
-    // date, uncited facts. Hanna: two births and an uncited death.
+    // Each card counts its person's suggestions, all of them. Olena: an uncited name, her
+    // father only. Khrystyna: uncited events and names, a birth without a date, no parents.
+    // Hanna: two births, an uncited death and names.
     expect(badge(OLENA)).toBe('2')
-    expect(badge(idOf('Khrystyna'))).toBe('3')
-    expect(badge(HANNA)).toBe('2')
+    expect(badge(idOf('Khrystyna'))).toBe('4')
+    expect(badge(HANNA)).toBe('3')
     expect(badge(idOf('Mykhailo'))).toBeNull()
     expect(cardOf(OLENA).getAttribute('aria-label')).toContain(
-      '2 research gaps: one parent missing, unsourced',
+      '2 research suggestions: find a source, add a parent',
     )
+  })
+
+  it("counts on the card the panel's suggestions, and its hover lists them", async () => {
+    await open()
+    await click(toggle())
+    for (const id of [OLENA, idOf('Khrystyna'), HANNA, idOf('Iryna')]) {
+      await select(id)
+      expect(suggestionTitles()).toHaveLength(Number(badge(id)))
+    }
+    // The hover in short words, one a line; alike ones once, with how many.
+    const yakiv = ARCHIVE.people.find((p) => p.id === YAKIV)!
+    served = {
+      ...ARCHIVE,
+      people: ARCHIVE.people.map((p) =>
+        p.id === YAKIV ? withKind(withKind(yakiv, 'source'), 'sex') : p,
+      ),
+    }
+    wrapper!.unmount()
+    document.body.innerHTML = ''
+    await open()
+    await click(toggle())
+    const hover = cardOf(YAKIV).querySelector('.fam-node__gaps')!.getAttribute('title')
+    expect(hover).toBe(
+      ['6 research suggestions:', 'Find sources (3)', 'Add birth', 'Add parents', 'Set sex'].join(
+        '\n',
+      ),
+    )
+    expect(cardOf(YAKIV).getAttribute('title')).toBe(hover)
+    expect(cardOf(idOf('Mykhailo')).getAttribute('title')).toBeNull()
   })
 
   it('counts each gap in the legend, and each count filters', async () => {
     await open()
     expect(chips()).toEqual([])
     await click(toggle())
+    // A group nobody drawn has is left out (Photo, Duplicates, …).
     expect(chips()).toEqual([
       'No parents 8',
       'One parent missing 2',
       'No birth date 4',
       'Unsourced 14',
       'Conflicts 1',
-      'Photo 0',
     ])
 
     await click(chip('No birth date'))
@@ -343,11 +412,19 @@ describe('research mode on the tree page', () => {
         if (status !== 200) return Response.json({ detail: 'down' }, { status })
         dismissed = true
       }
-      if (url.pathname.startsWith(`/api/people/${OLENA}`))
+      if (url.pathname.startsWith(`/api/people/${OLENA}`)) {
+        const page = record(OLENA)
+        const duplicate: ResearchItem = {
+          key: `duplicate-${YAKIV}`,
+          kind: 'duplicate',
+          duplicate: twin as never,
+        }
         return Response.json({
-          ...record(OLENA),
+          ...page,
           possible_duplicates: dismissed ? [] : [twin],
+          suggestions: dismissed ? page.suggestions : [duplicate, ...page.suggestions],
         })
+      }
       return reply(input, init)
     })
     await open()
@@ -377,10 +454,14 @@ describe('research mode on the tree page', () => {
       ).toUpperCase()
       if (url.pathname === `/api/people/${OLENA}`) {
         if (method === 'PATCH') sex = JSON.parse(String(init?.body)).sex
+        const page = record(OLENA)
+        const hint = { sex: 'female', patronymic: 'Тарасівна' } as const
+        const ask: ResearchItem = { key: 'sex', kind: 'sex', sex_hint: hint, dismissable: true }
         return Response.json({
-          ...record(OLENA),
+          ...page,
           sex,
-          sex_hint: sex === 'unknown' ? { sex: 'female', patronymic: 'Тарасівна' } : null,
+          sex_hint: sex === 'unknown' ? hint : null,
+          suggestions: sex === 'unknown' ? [...page.suggestions, ask] : page.suggestions,
         })
       }
       return reply(input, init)
@@ -421,6 +502,11 @@ describe('research mode on the tree page', () => {
     served = {
       ...ARCHIVE,
       missing_parents: ARCHIVE.missing_parents.filter((entry) => entry.person_id !== OLENA),
+      people: ARCHIVE.people.map((p) =>
+        p.id === OLENA
+          ? { ...p, suggestions: p.suggestions.filter((kind) => kind !== 'parents') }
+          : p,
+      ),
       families: ARCHIVE.families.map((f) =>
         f.id === family ? { ...f, partner2_id: f.partner2_id ?? idOf('Motria') } : f,
       ),
@@ -545,7 +631,9 @@ describe('research mode on the tree page', () => {
     // Yakiv: no parents, and (here) a conflict.
     served = {
       ...ARCHIVE,
-      people: ARCHIVE.people.map((p) => (p.id === YAKIV ? { ...p, conflict: true } : p)),
+      people: ARCHIVE.people.map((p) =>
+        p.id === YAKIV ? withKind({ ...p, conflict: true, conflicts: ['death'] }, 'conflict') : p,
+      ),
     }
     await open()
     await click(toggle())
@@ -704,7 +792,9 @@ describe('research mode on the tree page', () => {
     }
     served = {
       ...ARCHIVE,
-      people: ARCHIVE.people.map((p) => ({ ...p, photo: photo[p.id] ?? null })),
+      people: ARCHIVE.people.map((p) =>
+        photo[p.id] ? withKind({ ...p, photo: photo[p.id]! }, 'photo') : p,
+      ),
     }
     await open()
     await click(toggle())
@@ -712,7 +802,7 @@ describe('research mode on the tree page', () => {
     // Petro was complete: the photo is his one gap now.
     expect(badge(idOf('Petro'))).toBe('1')
     expect(cardOf(idOf('Petro')).getAttribute('aria-label')).toContain(
-      '1 research gap: needs a photo',
+      '1 research suggestion: add a photo',
     )
     expect(badge(OLENA)).toBe('3')
 
@@ -729,5 +819,73 @@ describe('research mode on the tree page', () => {
     await click(button('Add photo')!)
     expect(router.currentRoute.value.path).toBe(`/person/${OLENA}`)
     expect(router.currentRoute.value.query).toEqual({ suggest: 'photo' })
+  })
+
+  // Misaka 19468: the badge counts every suggestion, so «Not needed» must take one off it.
+  it('takes a suggestion answered Not needed off the panel, the card and the chips', async () => {
+    let answered = false
+    const olena = ARCHIVE.people.find((p) => p.id === OLENA)!
+    const tree = (): Tree => ({
+      ...ARCHIVE,
+      people: ARCHIVE.people.map((p) => (p.id === OLENA && !answered ? withKind(p, 'surname') : p)),
+    })
+    served = tree()
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+      if (url.pathname === `/api/people/${OLENA}/not-needed`) {
+        expect(JSON.parse(String(init?.body))).toEqual({ kind: 'surname' })
+        answered = true
+        served = tree()
+        return Response.json(record(OLENA))
+      }
+      return reply(input, init)
+    })
+    await open()
+    await click(toggle())
+    expect(badge(OLENA)).toBe('3')
+    expect(chips()).toContain('Names 1')
+    await select(OLENA)
+    expect(suggestionTitles()).toContain('Add the surname')
+
+    await click(button('Not needed')!)
+    expect(calls(`/api/people/${OLENA}/not-needed`, 'POST')).toHaveLength(1)
+    expect(suggestionTitles()).not.toContain('Add the surname')
+    expect(badge(OLENA)).toBe(String(olena.suggestions.length))
+    expect(chips().some((label) => label.startsWith('Names'))).toBe(false)
+  })
+
+  it('counts and filters by the other suggestions too: death, duplicates, names, sex', async () => {
+    const kinds: Record<string, SuggestionKind[]> = {
+      [OLENA]: ['sex', 'patronymic'],
+      [YAKIV]: ['duplicate', 'death'],
+      [idOf('Petro')]: ['surname'],
+    }
+    served = {
+      ...ARCHIVE,
+      people: ARCHIVE.people.map((p) =>
+        (kinds[p.id] ?? []).reduce((person, kind) => withKind(person, kind), p),
+      ),
+    }
+    await open()
+    await click(toggle())
+    expect(chips()).toEqual([
+      'No parents 8',
+      'One parent missing 2',
+      'No birth date 4',
+      'No death date 1',
+      'Unsourced 14',
+      'Conflicts 1',
+      'Duplicates 1',
+      'Names 2',
+      'Sex unknown 1',
+    ])
+    await click(chip('Names'))
+    expect(lit()).toEqual(['Olena', 'Petro'])
+    await click(chip('Duplicates'))
+    expect(lit()).toEqual(['Yakiv'])
+    await click(chip('Sex unknown'))
+    expect(lit()).toEqual(['Olena'])
+    // Petro was complete: one suggestion, on his card too.
+    expect(badge(idOf('Petro'))).toBe('1')
   })
 })

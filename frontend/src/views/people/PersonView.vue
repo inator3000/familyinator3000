@@ -67,7 +67,12 @@ import {
 import { placePath } from '../../lib/places'
 import { citedSources, proofCounts } from '../../lib/proof'
 import { PROOF_LABELS, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
-import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
+import {
+  answerDismiss,
+  missingParentsOf,
+  type Suggestion,
+  suggestionsFor,
+} from '../../lib/suggestions'
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useAuthStore } from '../../stores/auth'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
@@ -155,7 +160,7 @@ const birthAlso = computed(() => {
 const missingParents = computed(() =>
   p.value ? missingParentsOf(p.value) : { father: false, mother: false },
 )
-const suggestions = computed(() => (p.value ? suggestionsFor(p.value, missingParents.value) : []))
+const suggestions = computed(() => (p.value ? suggestionsFor(p.value) : []))
 const proof = computed(() =>
   p.value ? proofCounts(p.value) : { confirmed: 0, unconfirmed: 0, conflicting: 0 },
 )
@@ -319,12 +324,12 @@ const { run: setSex } = useAsyncAction(async (sex: 'male' | 'female') => {
     failure.value = requestFailureMessage(error, 'The sex could not be saved')
   }
 })
-/** "Not a duplicate": the answer is the record without that suggestion. */
+/** "Not a duplicate", "Not needed", "Keep unknown": the answer is the record without that
+ * suggestion. */
 async function dismiss(suggestion: Suggestion) {
-  const action = suggestion.action
-  if (action.kind !== 'duplicate' || !p.value) return
+  if (!p.value) return
   try {
-    person.value = await api.notDuplicate(p.value.id, action.personId)
+    person.value = await answerDismiss(p.value.id, suggestion)
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The answer could not be saved')
   }

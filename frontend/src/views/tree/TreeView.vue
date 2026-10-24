@@ -44,8 +44,8 @@ import TreePathChain from '../../components/TreePathChain.vue'
 import TreeResearchLegend from '../../components/TreeResearchLegend.vue'
 import TreeViewFields from '../../components/TreeViewFields.vue'
 import { givenName, labelCase, shortName } from '../../lib/people'
-import { gapCounts, type GapKind, treeGaps } from '../../lib/research'
-import { missingParentsOf, type Suggestion, suggestionsFor } from '../../lib/suggestions'
+import { gapCounts, type GapKind, treeResearch } from '../../lib/research'
+import { answerDismiss, type Suggestion, suggestionsFor } from '../../lib/suggestions'
 import type { TreeEmphasis } from '../../lib/treeEmphasis'
 import {
   coupleLinks,
@@ -519,7 +519,10 @@ function toggleResearch() {
   if (isMobile.value) legendOpen.value = research.value
   researchLegend.value = research.value && desktopLegend.value === 'closed'
 }
-const gaps = computed(() => (research.value && tree.value ? treeGaps(tree.value) : null))
+/** Each drawn person's research suggestions (the card's count) and the legend's chips they
+ * make; null outside research mode. */
+const found = computed(() => (research.value && tree.value ? treeResearch(tree.value) : null))
+const gaps = computed(() => found.value?.gaps ?? null)
 const counts = computed(() => (gaps.value ? gapCounts(gaps.value) : null))
 const PARENT_GAPS: readonly GapKind[] = ['no-parents', 'one-parent']
 const researchEmphasis = computed<TreeEmphasis | null>(() => {
@@ -553,7 +556,7 @@ const canvasTree = computed(() => {
 const suggestions = computed<Suggestion[] | null>(() => {
   const record = detail.value
   if (!research.value || !record || record.id !== selected.value) return null
-  return suggestionsFor(record, missingParentsOf(record))
+  return suggestionsFor(record)
 })
 const eventDrawer = ref<InstanceType<typeof EventDrawer> | null>(null)
 /** The suggestion's action, as on the person page. The competing records and the other
@@ -578,8 +581,9 @@ function follow(suggestion: Suggestion) {
   else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
 }
 
-/** "Not a duplicate" from the panel: the answer is the record without that suggestion; a
- * failure says so above the suggestions, which stay. */
+/** "Not a duplicate", "Not needed" or "Keep unknown" from the panel: the answer is the record
+ * without that suggestion, and the tree refetches for the card's count; a failure says so above
+ * the suggestions, which stay. */
 const dismissFailure = ref('')
 watch(selected, () => (dismissFailure.value = ''))
 /** "Set sex" from the panel: one tap saves it; the card and the panel refetch as after an edit.
@@ -600,12 +604,10 @@ async function setSex(record: Person, sex: 'male' | 'female') {
 }
 async function dismiss(suggestion: Suggestion) {
   const record = detail.value
-  const action = suggestion.action
-  if (!record || action.kind !== 'duplicate') return
+  if (!record) return
   dismissFailure.value = ''
   try {
-    const answer = await api.notDuplicate(record.id, action.personId)
-    if (detail.value?.id === answer.id) detail.value = answer
+    edited(await answerDismiss(record.id, suggestion))
   } catch (error) {
     if (selected.value === record.id)
       dismissFailure.value = requestFailureMessage(error, 'The answer could not be saved')
@@ -806,7 +808,7 @@ const focusLabel = computed(() =>
         :generation-labels="settings.generationLabels"
         :home-id="tree.home_id"
         :emphasis="emphasis"
-        :gaps="gaps"
+        :suggestions="found?.suggestions ?? null"
         @select="selected = $event"
         @refocus="refocus"
         @add-parents="addParents"

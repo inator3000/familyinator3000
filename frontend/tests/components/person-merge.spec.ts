@@ -267,12 +267,17 @@ describe('merging a duplicate person', () => {
     expect(sent('POST', `/people/${mykolaTree.focus_id}/merge`)).toHaveLength(0)
   })
 
+  const TWIN_ROW = {
+    id: TWIN,
+    display_name: 'Микола Коваленко',
+    birth_year: 1922,
+    reason: 'years',
+  } as const
   it('offers a possible duplicate in Research: Compare opens the comparison straight away', async () => {
     const withDuplicate = (): Person => ({
       ...mykola(),
-      possible_duplicates: [
-        { id: TWIN, display_name: 'Микола Коваленко', birth_year: 1922, reason: 'years' },
-      ],
+      possible_duplicates: [TWIN_ROW],
+      suggestions: [{ key: `duplicate-${TWIN}`, kind: 'duplicate', duplicate: TWIN_ROW }],
     })
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
       path(input) === `/people/${mykolaTree.focus_id}` && (init?.method ?? 'GET') === 'GET'
@@ -294,14 +299,13 @@ describe('merging a duplicate person', () => {
   it('hides a possible duplicate for good with Not a duplicate', async () => {
     const withDuplicate = (): Person => ({
       ...mykola(),
-      possible_duplicates: [
-        { id: TWIN, display_name: 'Микола Коваленко', birth_year: 1922, reason: 'years' },
-      ],
+      possible_duplicates: [TWIN_ROW],
+      suggestions: [{ key: `duplicate-${TWIN}`, kind: 'duplicate', duplicate: TWIN_ROW }],
     })
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       const route = path(input)
       if (route === `/people/${mykolaTree.focus_id}/not-duplicate`)
-        return Response.json({ ...mykola(), possible_duplicates: [] })
+        return Response.json({ ...mykola(), possible_duplicates: [], suggestions: [] })
       if (route === `/people/${mykolaTree.focus_id}`) return Response.json(withDuplicate())
       return respond(input, init)
     })

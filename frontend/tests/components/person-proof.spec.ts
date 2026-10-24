@@ -231,6 +231,9 @@ describe('proof on the person page', () => {
       personRecord({
         events: [birth],
         birth: { event_id: birth.id, date: birth.date, place_text: null },
+        suggestions: [
+          { key: `source-${birth.id}`, kind: 'source', event_id: birth.id, event_type: 'birth' },
+        ],
       }),
     )
     const row = [...card('Research suggestions').querySelectorAll('.inator-interactive-row')].find(

@@ -571,6 +571,7 @@ describe('the person page’s actions', () => {
   it('follows the suggestion the tree sent (?suggest=) once, and drops it from the address', async () => {
     await open('?suggest=names-source', (person) => {
       person.unsourced_names = 1
+      person.suggestions = [{ key: 'names-source', kind: 'names_source', count: 1 }]
     })
     const sheet = wrapper!
       .findAllComponents(ModalCard)
@@ -592,6 +593,7 @@ describe('the person page’s actions', () => {
     })
     await open('?suggest=photo', (person) => {
       person.photo = 'old'
+      person.suggestions = [{ key: 'photo', kind: 'photo', photo: 'old' }]
     })
     const upload = wrapper!.findComponent(UploadDrawer)
     expect(upload.props('show')).toBe(true)
@@ -602,6 +604,7 @@ describe('the person page’s actions', () => {
     scrolled.length = 0
     await open('?suggest=photo', (person) => {
       person.photo = 'undated'
+      person.suggestions = [{ key: 'photo', kind: 'photo', photo: 'undated' }]
     })
     expect(wrapper!.findComponent(UploadDrawer).props('show')).toBe(false)
     expect(scrolled).toEqual(['person-photos'])
@@ -668,13 +671,21 @@ describe('the person page’s actions', () => {
       if (url.pathname === `/api/people/${record.id}` && init?.method === 'PATCH') {
         const body = JSON.parse(String(init.body))
         patches.push(body)
-        record = { ...record, ...body, sex_hint: null }
+        record = {
+          ...record,
+          ...body,
+          sex_hint: null,
+          suggestions: record.suggestions.filter((item) => item.kind !== 'sex'),
+        }
       }
       return respond(input)
     })
     await open('', (person) => {
       person.sex = 'unknown'
       person.sex_hint = { sex: 'male', patronymic: 'Іванович' }
+      person.suggestions = [
+        { key: 'sex', kind: 'sex', sex_hint: person.sex_hint, dismissable: true },
+      ]
     })
     const text = () => document.body.textContent ?? ''
     expect(text()).toContain('Male · from the patronymic Іванович.')
@@ -703,18 +714,51 @@ describe('the person page’s actions', () => {
       if (url.pathname === `/api/people/${record.id}` && init?.method === 'PATCH') {
         const body = JSON.parse(String(init.body))
         patches.push(body)
-        record = { ...record, ...body, sex_hint: null }
+        record = {
+          ...record,
+          ...body,
+          sex_hint: null,
+          suggestions: record.suggestions.filter((item) => item.kind !== 'sex'),
+        }
       }
       return respond(input)
     })
     await open('?suggest=sex', (person) => {
       person.sex = 'unknown'
       person.sex_hint = null
+      person.suggestions = [{ key: 'sex', kind: 'sex', sex_hint: null, dismissable: true }]
     })
     await flushPromises()
     expect(patches).toEqual([])
     expect(router.currentRoute.value.query).toEqual({})
     expect(document.body.textContent).toContain('Set sex')
+  })
+
+  // Misaka 19468: a suggestion that is true and still does not apply goes for good.
+  it('hides «Set sex» for good with Keep unknown, and never sets the sex', async () => {
+    const answers: unknown[] = []
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://x.test')
+      if (url.pathname === `/api/people/${record.id}/not-needed`) {
+        answers.push(JSON.parse(String(init?.body)))
+        record = { ...record, suggestions: [] }
+      }
+      return respond(input)
+    })
+    await open('', (person) => {
+      person.sex = 'unknown'
+      person.suggestions = [{ key: 'sex', kind: 'sex', sex_hint: null, dismissable: true }]
+    })
+    const keep = [...document.body.querySelectorAll<HTMLButtonElement>('.fam-suggest button')].find(
+      (b) => b.textContent?.trim() === 'Keep unknown',
+    )!
+    keep.click()
+    await flushPromises()
+    expect(answers).toEqual([{ kind: 'sex' }])
+    expect(document.body.textContent).not.toContain('Set sex')
+    expect(mocks.fetcher.mock.calls.filter(([, options]) => options?.method === 'PATCH')).toEqual(
+      [],
+    )
   })
 
   it('opens a birth recorded as a phrase alone for its date from "Add birth"', async () => {
@@ -728,6 +772,7 @@ describe('the person page’s actions', () => {
       const birth = person.events.find((event) => event.type === 'birth')!
       birth.date = phrase as never
       person.birth = { event_id: birth.id, date: phrase, place: null, place_text: null } as never
+      person.suggestions = [{ key: 'birth', kind: 'birth', event_id: birth.id }]
     })
     const add = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
       (b) => b.textContent?.trim() === 'Add birth',

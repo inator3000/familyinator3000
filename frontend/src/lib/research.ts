@@ -1,76 +1,112 @@
 /**
- * The research gaps of a person, as the Dashboard's research block counts them (backend
- * `application/tree/queries.py`): the tree's research mode counts and filters by these, and
- * the person page's suggestions read the birth rule from here too.
+ * The tree's research mode, from the server's research suggestions (each drawn person's
+ * `suggestions`, the kinds of the person page's list): a card counts its person's
+ * suggestions, and the legend's chips count and filter people by groups of them.
  */
-import type { PersonSummary, Tree, TreePerson } from '../api/contracts'
+import type { SuggestionKind, Tree, TreePerson } from '../api/contracts'
+import { count } from './people'
 
-export type GapKind = 'no-parents' | 'one-parent' | 'no-birth' | 'unsourced' | 'conflict' | 'photo'
+export type GapKind =
+  | 'no-parents'
+  | 'one-parent'
+  | 'no-birth'
+  | 'no-death'
+  | 'unsourced'
+  | 'conflict'
+  | 'duplicate'
+  | 'photo'
+  | 'names'
+  | 'sex'
 
-/** The legend's order and words; `phrase` reads in a card's list where the label alone would
- * not. */
-export const GAP_KINDS: readonly { kind: GapKind; label: string; phrase?: string }[] = [
-  { kind: 'no-parents', label: 'No parents' },
-  { kind: 'one-parent', label: 'One parent missing' },
-  { kind: 'no-birth', label: 'No birth date' },
-  { kind: 'unsourced', label: 'Unsourced' },
-  { kind: 'conflict', label: 'Conflicts' },
-  { kind: 'photo', label: 'Photo', phrase: 'Needs a photo' },
-]
+/** The legend's chips, in order, and the suggestions each one groups (the parents' two chips
+ * part by how many the birth family lacks). */
+export const GAP_KINDS: readonly { kind: GapKind; label: string; of: readonly SuggestionKind[] }[] =
+  [
+    { kind: 'no-parents', label: 'No parents', of: ['parents'] },
+    { kind: 'one-parent', label: 'One parent missing', of: ['parents'] },
+    { kind: 'no-birth', label: 'No birth date', of: ['birth'] },
+    { kind: 'no-death', label: 'No death date', of: ['death'] },
+    { kind: 'unsourced', label: 'Unsourced', of: ['source', 'events_source', 'names_source'] },
+    { kind: 'conflict', label: 'Conflicts', of: ['conflict'] },
+    { kind: 'duplicate', label: 'Duplicates', of: ['duplicate'] },
+    { kind: 'photo', label: 'Photo', of: ['photo'] },
+    { kind: 'names', label: 'Names', of: ['patronymic', 'surname'] },
+    { kind: 'sex', label: 'Sex unknown', of: ['sex'] },
+  ]
 
-/** A dated preferred birth: a phrase alone ("in the war") is no date. */
-export function hasBirthDate(person: Pick<PersonSummary, 'birth'>): boolean {
-  return !!person.birth?.date?.start
+/** One person's chips. `missing`: how many parents their birth family lacks (0–2). */
+export function gapsOf(kinds: readonly SuggestionKind[], missing: number): GapKind[] {
+  return GAP_KINDS.filter(
+    (entry) =>
+      entry.of.some((kind) => kinds.includes(kind)) &&
+      (entry.kind === 'no-parents' ? missing >= 2 : entry.kind !== 'one-parent' || missing < 2),
+  ).map((entry) => entry.kind)
 }
 
-/** A name or an own event without a citation (the Dashboard's "without a source"). */
-function isUnsourced(person: Pick<PersonSummary, 'unsourced_events' | 'unsourced_names'>): boolean {
-  return person.unsourced_events > 0 || person.unsourced_names > 0
+/** Everyone the tree draws, by person id: their suggestions' kinds (one per suggestion) and
+ * the chips those make. */
+export interface TreeResearch {
+  suggestions: Map<string, readonly SuggestionKind[]>
+  gaps: Map<string, GapKind[]>
 }
 
-/** One person's gaps. `missing`: how many parents their birth family lacks (0–2). `photo`: the
- * server's Photo gap (no photo, unless they lived before photography; for the living also only
- * old or only undated ones). */
-export function gapsOf(
-  person: Pick<TreePerson, 'birth' | 'unsourced_events' | 'unsourced_names' | 'conflict' | 'photo'>,
-  missing: number,
-): GapKind[] {
-  const gaps: GapKind[] = []
-  if (missing >= 2) gaps.push('no-parents')
-  else if (missing === 1) gaps.push('one-parent')
-  if (!hasBirthDate(person)) gaps.push('no-birth')
-  if (isUnsourced(person)) gaps.push('unsourced')
-  if (person.conflict) gaps.push('conflict')
-  if (person.photo) gaps.push('photo')
-  return gaps
-}
-
-/** The gaps of everyone the tree draws, by person id (an empty list: complete). */
-export function treeGaps(tree: Pick<Tree, 'people' | 'missing_parents'>): Map<string, GapKind[]> {
+export function treeResearch(
+  tree: Pick<Tree, 'missing_parents'> & { people: Pick<TreePerson, 'id' | 'suggestions'>[] },
+): TreeResearch {
   const missing = new Map(tree.missing_parents.map((entry) => [entry.person_id, entry.missing]))
-  return new Map(
-    tree.people.map((person) => [person.id, gapsOf(person, missing.get(person.id) ?? 0)]),
+  const suggestions = new Map(tree.people.map((person) => [person.id, person.suggestions ?? []]))
+  const gaps = new Map(
+    [...suggestions].map(([id, kinds]) => [id, gapsOf(kinds, missing.get(id) ?? 0)]),
   )
+  return { suggestions, gaps }
 }
 
-/** How many of the drawn people have each gap. */
+/** How many of the drawn people have each chip. */
 export function gapCounts(gaps: ReadonlyMap<string, readonly GapKind[]>): Record<GapKind, number> {
-  const counts: Record<GapKind, number> = {
-    'no-parents': 0,
-    'one-parent': 0,
-    'no-birth': 0,
-    unsourced: 0,
-    conflict: 0,
-    photo: 0,
-  }
+  const counts = Object.fromEntries(GAP_KINDS.map((entry) => [entry.kind, 0])) as Record<
+    GapKind,
+    number
+  >
   for (const list of gaps.values()) for (const kind of list) counts[kind]++
   return counts
 }
 
-/** "One parent missing, no birth date" for a card's label. */
-export function gapText(gaps: readonly GapKind[]): string {
-  const text = GAP_KINDS.filter((entry) => gaps.includes(entry.kind))
-    .map((entry) => (entry.phrase ?? entry.label).toLowerCase())
-    .join(', ')
-  return text.charAt(0).toUpperCase() + text.slice(1)
+/** A suggestion in short words for a card's list; the sources' three kinds read as one. */
+const SHORT: Record<SuggestionKind, [one: string, many: string]> = {
+  conflict: ['choose the preferred record', 'choose the preferred records'],
+  duplicate: ['possible duplicate', 'possible duplicates'],
+  source: ['find a source', 'find sources'],
+  events_source: ['find a source', 'find sources'],
+  names_source: ['find a source', 'find sources'],
+  birth: ['add birth', 'add birth'],
+  death: ['add death', 'add death'],
+  parents: ['add parents', 'add parents'],
+  photo: ['add a photo', 'add a photo'],
+  sex: ['set sex', 'set sex'],
+  patronymic: ['add patronymic', 'add patronymic'],
+  surname: ['add surname', 'add surname'],
+}
+
+/** The card's suggestions in short words, in their order, alike ones once with how many:
+ * ["choose the preferred record", "find sources (3)", "add birth"]. `missing` (0–2) reads
+ * "add parents" for one missing as "add a parent". */
+export function suggestionWords(kinds: readonly SuggestionKind[], missing = 2): string[] {
+  const groups = new Map<string, { kind: SuggestionKind; n: number }>()
+  for (const kind of kinds) {
+    const key = SHORT[kind][0]
+    const group = groups.get(key)
+    if (group) group.n++
+    else groups.set(key, { kind, n: 1 })
+  }
+  return [...groups.values()].map(({ kind, n }) => {
+    if (kind === 'parents' && missing === 1) return 'add a parent'
+    return n > 1 ? `${SHORT[kind][1]} (${n})` : SHORT[kind][0]
+  })
+}
+
+/** "3 research suggestions: find sources (2), add birth" for a card's label. */
+export function suggestionText(kinds: readonly SuggestionKind[], missing = 2): string {
+  if (!kinds.length) return ''
+  const words = suggestionWords(kinds, missing).join(', ')
+  return `${count(kinds.length, 'research suggestion', 'research suggestions')}: ${words}`
 }

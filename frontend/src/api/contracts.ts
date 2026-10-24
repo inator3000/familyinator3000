@@ -77,6 +77,10 @@ export type Name = Component<'NameOut'>
 export type NameType = Component<'NameType'>
 export type PersonPatch = JsonRequest<'/api/people/{person_id}', 'patch'>
 export type PersonEvent = Component<'PersonEventOut'>
+/** A research suggestion as the server finds it: what it is about (the words are ours). */
+export type ResearchItem = Component<'SuggestionOut'>
+export type SuggestionKind = Component<'SuggestionKind'>
+export type DismissableSuggestion = Component<'DismissableSuggestion'>
 export type PartnerFamily = Component<'PartnerFamilyOut'>
 export type Sibling = Component<'SiblingOut'>
 export type StepParent = Component<'StepParentOut'>

@@ -19,6 +19,7 @@ import type {
   Dashboard,
   DateRead,
   DateValue,
+  DismissableSuggestion,
   EventChanges,
   EventDeleted,
   EventInput,
@@ -177,6 +178,9 @@ export const api = {
   /** Research's "Not a duplicate": the pair is never suggested again. */
   notDuplicate: (id: string, other: string) =>
     request<Person>(`/people/${id}/not-duplicate`, { method: 'POST', json: { other } }),
+  /** "Not needed" ("Keep unknown"): the person's suggestion of that kind is never shown again. */
+  notNeeded: (id: string, kind: DismissableSuggestion) =>
+    request<Person>(`/people/${id}/not-needed`, { method: 'POST', json: { kind } }),
   mergePerson: (id: string, into: string) =>
     request<PersonMerge>(`/people/${id}/merge`, { method: 'POST', json: { into } }),
   addRelative: (id: string, data: RelativeInput) =>

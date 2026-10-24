@@ -2,10 +2,10 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
-import type { Tree, TreePerson } from '../api/contracts'
+import type { SuggestionKind, Tree, TreePerson } from '../api/contracts'
 import { localDay } from '../lib/dates'
 import { count, givenName, nodeSurname, nodeYears, surnameUnknown } from '../lib/people'
-import { type GapKind, gapText } from '../lib/research'
+import { suggestionText, suggestionWords } from '../lib/research'
 import {
   type CardField,
   type CardLine,
@@ -72,8 +72,9 @@ const props = withDefaults(
     /** Lit people (every other card dims) and the links drawn over the wires between them,
      * e.g. the path between two people. The tree page only. */
     emphasis?: TreeEmphasis | null
-    /** Research mode: each drawn person's gaps; a card with any shows how many. */
-    gaps?: ReadonlyMap<string, readonly GapKind[]> | null
+    /** Research mode: the kinds of each drawn person's research suggestions (one per
+     * suggestion); a card with any shows how many. */
+    suggestions?: ReadonlyMap<string, readonly SuggestionKind[]> | null
   }>(),
   {
     mode: 'canvas',
@@ -91,7 +92,7 @@ const props = withDefaults(
     generationLabels: false,
     homeId: null,
     emphasis: null,
-    gaps: null,
+    suggestions: null,
   },
 )
 
@@ -192,9 +193,22 @@ const emphasis = computed(() => (props.mode === 'canvas' ? props.emphasis : null
 const dim = (personId: string | null) => !!emphasis.value && !emphasis.value.lit.has(personId ?? '')
 const dimGhost = (personId: string | null) =>
   !!emphasis.value && !emphasis.value.ghosts?.has(personId ?? '')
-/** Research mode's gaps of a card's person (none outside it). */
-const gaps = (personId: string | null): readonly GapKind[] =>
-  (props.mode === 'canvas' && personId && props.gaps?.get(personId)) || []
+/** Research mode's suggestions of a card's person (none outside it). */
+const suggestionsOf = (personId: string | null): readonly SuggestionKind[] =>
+  (props.mode === 'canvas' && personId && props.suggestions?.get(personId)) || []
+/** How many parents the person's birth family lacks (the words for "add parents"). */
+const missingOf = computed(
+  () => new Map(props.tree.missing_parents.map((entry) => [entry.person_id, entry.missing])),
+)
+/** The badge's hover: the card's suggestions in short words, one a line. */
+function suggestionTitle(personId: string | null): string {
+  const list = suggestionsOf(personId)
+  const words = suggestionWords(list, missingOf.value.get(personId ?? '') ?? 2)
+  return [
+    `${count(list.length, 'research suggestion', 'research suggestions')}:`,
+    ...words.map((word) => word.charAt(0).toUpperCase() + word.slice(1)),
+  ].join('\n')
+}
 const litWires = computed(() =>
   emphasis.value?.links ? segmentPath(emphasisSegments(layout.value, emphasis.value.links)) : '',
 )
@@ -242,7 +256,7 @@ function fitYears() {
   if (!same) cutYears.value = new Set(cut)
 }
 const refit = () => void nextTick(fitYears)
-watch([layout, () => props.gaps], refit, { flush: 'post' })
+watch([layout, () => props.suggestions], refit, { flush: 'post' })
 // Inter arrives after the first paint: the widths are measured again in it.
 onMounted(() => {
   refit()
@@ -750,11 +764,9 @@ function nodeLabel(node: PlacedNode) {
   ]
   return [...lines, ...marks].filter(Boolean).join(', ')
 }
-/** "2 research gaps: one parent missing, no birth date". */
+/** "3 research suggestions: find sources (2), add birth". */
 function researchLabel(node: PlacedNode): string {
-  const list = gaps(node.personId)
-  if (!list.length) return ''
-  return `${count(list.length, 'research gap', 'research gaps')}: ${gapText(list).toLowerCase()}`
+  return suggestionText(suggestionsOf(node.personId), missingOf.value.get(node.personId ?? '') ?? 2)
 }
 /** Marks at the node's corner: no source (hollow ring), conflict, living. */
 function glyphCount(node: PlacedNode): number {
@@ -799,7 +811,7 @@ function selectRef(node: PlacedNode) {
  * (a sibling's or a descendant's partner, a cousin of a lone parent) gets a small "add" pill
  * on the card's edge towards the parents instead. */
 const addPills = computed(() => {
-  if (props.mode !== 'canvas' || !props.gaps) return []
+  if (props.mode !== 'canvas' || !props.suggestions) return []
   const ghosted = new Set(
     layout.value.nodes.filter((node) => node.kind === 'ghost').map((node) => node.personId),
   )
@@ -976,6 +988,7 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
           }"
           :style="place(node)"
           :aria-label="nodeLabel(node)"
+          :title="suggestionsOf(node.personId).length ? suggestionTitle(node.personId) : undefined"
           :aria-pressed="node.personId === selected"
           :data-person="node.personId"
           @click="onCard($event, node.personId!)"
@@ -989,15 +1002,16 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
           >
           <span v-if="isHome(node)" class="fam-node__you" aria-hidden="true">You</span>
           <span
-            v-if="gaps(node.personId).length"
+            v-if="suggestionsOf(node.personId).length"
             class="fam-node__gaps"
             :class="{
               'fam-node__gaps--top': layout.newerOnTop,
               'fam-node__gaps--after-you': layout.newerOnTop && isHome(node),
             }"
+            :title="suggestionTitle(node.personId)"
             aria-hidden="true"
             >{{
-              gaps(node.personId).length
+              suggestionsOf(node.personId).length
             }}</span
           >
           <Portrait
@@ -1488,7 +1502,8 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
   color: var(--color-brand-fg);
   background: var(--color-accent);
   border-radius: 999px;
-  pointer-events: none;
+  /* No pointer-events: none here: its hover lists the suggestions (so does the card's, where
+     no line has a hover of its own). */
 }
 .fam-node__gaps--top {
   top: 0;

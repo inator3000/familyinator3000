@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { type Component, computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -8,7 +8,10 @@ import {
   CalendarOutline,
   ImageOutline,
   ChevronForwardOutline,
+  CopyOutline,
+  CreateOutline,
   HeartOutline,
+  HelpOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
 import {
@@ -131,12 +134,31 @@ function dayText(item: Dashboard['on_this_day'][number]): string {
 }
 
 interface ResearchItem {
-  key: 'parents' | 'conflicts' | 'unsourced' | 'birth' | 'photo'
+  key:
+    | 'parents'
+    | 'conflicts'
+    | 'duplicates'
+    | 'unsourced'
+    | 'birth'
+    | 'death'
+    | 'photo'
+    | 'names'
+    | 'sex'
   count: number
   /** The bold part: "3 people", "12 facts". */
   lead: string
   text: string
   to: { path: string; query: Record<string, string> } | null
+}
+/** The rows without a list to open, by what they count. */
+const ICONS: Partial<Record<ResearchItem['key'], Component>> = {
+  conflicts: AlertCircleOutline,
+  duplicates: CopyOutline,
+  birth: CalendarOutline,
+  death: CalendarOutline,
+  photo: ImageOutline,
+  names: CreateOutline,
+  sex: HelpOutline,
 }
 const research = computed(() => {
   const r = board.value?.research
@@ -158,6 +180,13 @@ const research = computed(() => {
       to: { path: '/people', query: { conflicts: 'true' } },
     },
     {
+      key: 'duplicates',
+      count: r.possible_duplicates,
+      lead: people(r.possible_duplicates),
+      text: 'with a possible duplicate',
+      to: null,
+    },
+    {
       key: 'unsourced',
       count: r.unsourced_facts,
       lead: count(r.unsourced_facts, 'fact', 'facts'),
@@ -172,11 +201,32 @@ const research = computed(() => {
       to: null,
     },
     {
+      key: 'death',
+      count: r.without_death,
+      lead: people(r.without_death),
+      text: 'deceased, with no death recorded',
+      to: null,
+    },
+    {
       // The tree's research mode lists them (its Photo filter).
       key: 'photo',
       count: r.photo,
       lead: people(r.photo),
       text: 'without a photo or a recent one',
+      to: null,
+    },
+    {
+      key: 'names',
+      count: r.names_to_add,
+      lead: people(r.names_to_add),
+      text: 'with a patronymic or a surname to add',
+      to: null,
+    },
+    {
+      key: 'sex',
+      count: r.sex_unknown,
+      lead: people(r.sex_unknown),
+      text: 'whose sex is unknown',
       to: null,
     },
   ]
@@ -413,7 +463,7 @@ function saved(person: PersonSummary) {
                     >
                     <n-icon
                       v-else
-                      :component="item.key === 'conflicts' ? AlertCircleOutline : item.key === 'birth' ? CalendarOutline : item.key === 'photo' ? ImageOutline : PeopleOutline"
+                      :component="ICONS[item.key] ?? PeopleOutline"
                       size="18"
                       class="home-dim"
                     />

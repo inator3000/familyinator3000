@@ -54,7 +54,8 @@
         "updated_at": "2026-10-21T16:50:30.560652Z",
         "generation": 0,
         "city": null,
-        "kinship": null
+        "kinship": null,
+        "suggestions": []
       },
       {
         "id": "01a15f5f-187a-73a0-a2c5-8fa24c98e567",
@@ -107,7 +108,8 @@
           "name": "wife",
           "coefficient": null,
           "blood": false
-        }
+        },
+        "suggestions": ["events_source", "names_source", "parents"]
       },
       {
         "id": "01a15f5f-1896-759c-9839-8cf2fc37884c",
@@ -160,7 +162,8 @@
           "name": "daughter",
           "coefficient": "1/2",
           "blood": true
-        }
+        },
+        "suggestions": []
       },
       {
         "id": "01a15f5f-189f-774b-abb3-81e0e7e3c2cc",
@@ -213,7 +216,8 @@
           "name": "son",
           "coefficient": "1/2",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source"]
       },
       {
         "id": "01a15f5f-1850-75c0-94eb-307ea90774f5",
@@ -266,7 +270,8 @@
           "name": "father",
           "coefficient": "1/2",
           "blood": true
-        }
+        },
+        "suggestions": []
       },
       {
         "id": "01a15f5f-1858-70da-8911-1ee6059df8d4",
@@ -319,7 +324,8 @@
           "name": "mother",
           "coefficient": "1/2",
           "blood": true
-        }
+        },
+        "suggestions": ["names_source", "parents"]
       },
       {
         "id": "01a15f5f-1883-72c8-a2fb-52dd01e89008",
@@ -372,7 +378,8 @@
           "name": "sister",
           "coefficient": "1/2",
           "blood": true
-        }
+        },
+        "suggestions": []
       },
       {
         "id": "01a15f5f-182b-7128-8434-214198e56e0e",
@@ -445,7 +452,8 @@
           "name": "grandfather",
           "coefficient": "1/4",
           "blood": true
-        }
+        },
+        "suggestions": []
       },
       {
         "id": "01a15f5f-1834-70f5-a0e0-aa91dfce67bf",
@@ -518,7 +526,8 @@
           "name": "grandmother",
           "coefficient": "1/4",
           "blood": true
-        }
+        },
+        "suggestions": ["conflict", "events_source", "names_source"]
       },
       {
         "id": "01a15f5f-1861-73f4-a8cf-9d9535a8aa84",
@@ -551,7 +560,8 @@
           "name": "aunt",
           "coefficient": "1/4",
           "blood": true
-        }
+        },
+        "suggestions": ["names_source", "birth"]
       },
       {
         "id": "01a15f5f-1846-7334-b925-7ee9c526ba89",
@@ -624,7 +634,8 @@
           "name": "grandfather",
           "coefficient": "1/4",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source", "parents"]
       },
       {
         "id": "01a15f5f-188c-75cb-a0a1-79d7a066b075",
@@ -677,7 +688,8 @@
           "name": "brother-in-law",
           "coefficient": null,
           "blood": false
-        }
+        },
+        "suggestions": ["events_source", "names_source", "parents"]
       },
       {
         "id": "01a15f5f-17e4-754b-adeb-e8e0d30e7b65",
@@ -750,7 +762,8 @@
           "name": "great-grandfather",
           "coefficient": "1/8",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source", "parents"]
       },
       {
         "id": "01a15f5f-17ff-707b-8cdf-a19338584131",
@@ -823,7 +836,8 @@
           "name": "great-grandmother",
           "coefficient": "1/8",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source", "parents"]
       },
       {
         "id": "01a15f5f-1819-7726-850b-7086aedf8f67",
@@ -876,7 +890,8 @@
           "name": "great-grandfather",
           "coefficient": "1/8",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source", "birth", "parents"]
       },
       {
         "id": "01a15f5f-1821-74e3-8679-cd9bc42d3658",
@@ -945,7 +960,8 @@
           "name": "great-grandmother",
           "coefficient": "1/8",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source", "birth", "parents"]
       },
       {
         "id": "01a15f5f-180c-7379-a378-d1584cc90039",
@@ -1018,7 +1034,8 @@
           "name": "great-grandfather's wife",
           "coefficient": null,
           "blood": false
-        }
+        },
+        "suggestions": ["events_source", "names_source", "parents"]
       },
       {
         "id": "01a15f5f-183d-757e-a86e-ddfcba7bbe7f",
@@ -1091,7 +1108,8 @@
           "name": "half great-uncle",
           "coefficient": "1/16",
           "blood": true
-        }
+        },
+        "suggestions": ["events_source", "names_source"]
       },
       {
         "id": "01a15f5f-186a-7464-9a81-56bf0bae0f84",
@@ -1124,7 +1142,8 @@
           "name": "half first cousin once removed",
           "coefficient": "1/32",
           "blood": true
-        }
+        },
+        "suggestions": ["names_source", "birth", "parents"]
       }
     ],
     "families": [
@@ -1357,16 +1376,5 @@
     ],
     "more_up": [],
     "more_down": []
-  },
-  "research": {
-    "without_parents": 8,
-    "missing_parents": 10,
-    "without_birth_date": 4,
-    "with_conflicts": 1,
-    "unsourced_facts": 32,
-    "unsourced_events": 18,
-    "unsourced_names": 14,
-    "unsourced_people": 14,
-    "without_sources": 8
   }
 }

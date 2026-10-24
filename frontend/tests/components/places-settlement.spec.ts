@@ -64,8 +64,10 @@ describe('Research suggestions', () => {
       date: dateOf(1947, '12 Oct 1947'),
       place: at('c1', 'Свято-Покровська церква, Зелена Долина, Лубенський р-н', 'Зелена Долина'),
     })
-    const known = { father: false, mother: false }
-    const [item] = suggestionsFor(personRecord({ events: [marriage] }), known)
+    const source = { key: `source-${marriage.id}`, kind: 'source', event_id: marriage.id }
+    const [item] = suggestionsFor(
+      personRecord({ events: [marriage], suggestions: [{ ...source, event_type: 'marriage' }] }),
+    )
     expect(item!.text).toContain('(12 Oct 1947, Зелена Долина)')
     expect(item!.text).not.toContain('церква')
   })

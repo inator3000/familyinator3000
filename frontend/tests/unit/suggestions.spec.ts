@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { Person } from '../../src/api/contracts'
+import type { Person, ResearchItem } from '../../src/api/contracts'
 import { missingParentsOf, suggestionsFor } from '../../src/lib/suggestions'
-import { citation, dateOf, personEvent, sourceRef } from '../support/proofFixtures'
+import { dateOf, personEvent } from '../support/proofFixtures'
+
+// Which suggestions a record has is the server's rule (backend
+// tests/test_research_suggestions.py); the page and the tree's panel put each one in words
+// with its action, as these say.
 
 const date = (year: number) => ({
   qualifier: 'exact' as const,
@@ -49,14 +53,20 @@ function person(fields: Partial<Person> = {}): Person {
     death: null,
     conflicts: [],
     events: [],
+    missing_parents: { family_id: null, missing: 0, father: false, mother: false },
+    suggestions: [],
     ...fields,
   } as Person
 }
-const known = { father: false, mother: false }
+const item = (kind: ResearchItem['kind'], fields: Partial<ResearchItem> = {}): ResearchItem => ({
+  key: kind.replace('_', '-'),
+  kind,
+  ...fields,
+})
 
 describe('research suggestions', () => {
-  it('has nothing to say about a complete record', () => {
-    expect(suggestionsFor(person(), known)).toEqual([])
+  it('has nothing to say when the server lists nothing', () => {
+    expect(suggestionsFor(person())).toEqual([])
   })
 
   it('turns a sparse ancestor into actions: birth, death, parents, surname', () => {
@@ -73,9 +83,16 @@ describe('research suggestions', () => {
         relation: null,
         generations: 1,
       },
+      missing_parents: { family_id: null, missing: 2, father: true, mother: true },
+      suggestions: [
+        item('birth', { event_id: null }),
+        item('death'),
+        item('parents'),
+        item('surname', { name: null, dismissable: true }),
+      ],
     })
-    const items = suggestionsFor(paraskeviia, { father: true, mother: true })
-    expect(items.map((item) => [item.title, item.action])).toEqual([
+    const items = suggestionsFor(paraskeviia)
+    expect(items.map((entry) => [entry.title, entry.action])).toEqual([
       ['Add birth', { kind: 'event', type: 'birth' }],
       ['Add death', { kind: 'event', type: 'death' }],
       ['Add parents', { kind: 'parents', sex: null }],
@@ -87,53 +104,48 @@ describe('research suggestions', () => {
   })
 
   it('asks for the missing parent by sex when one is known', () => {
-    const [item] = suggestionsFor(person(), { father: false, mother: true })
-    expect(item).toMatchObject({ title: 'Add mother', action: { kind: 'parents', sex: 'female' } })
+    const [entry] = suggestionsFor(
+      person({
+        missing_parents: { family_id: 'f', missing: 1, father: false, mother: true },
+        suggestions: [item('parents')],
+      }),
+    )
+    expect(entry).toMatchObject({ title: 'Add mother', action: { kind: 'parents', sex: 'female' } })
   })
 
-  it('sends a conflict to the competing records first', () => {
+  it('sends a conflict to the competing records', () => {
     const mykola = person({
       conflicts: ['birth'],
       events: [birthEvent('b1', 1921), birthEvent('b2', 1923)],
+      suggestions: [item('conflict', { key: 'conflict-birth', event_type: 'birth' })],
     })
-    const [item] = suggestionsFor(mykola, known)
-    expect(item).toMatchObject({ title: 'Choose the preferred record', action: { kind: 'claims' } })
-    expect(item!.text).toContain('1921 or 1923')
-  })
-
-  it('does not ask for a death of the living', () => {
-    expect(suggestionsFor(person({ birth: null }), known).map((item) => item.key)).toEqual([
-      'birth',
-    ])
+    const [entry] = suggestionsFor(mykola)
+    expect(entry).toMatchObject({
+      key: 'conflict-birth',
+      title: 'Choose the preferred record',
+      action: { kind: 'claims' },
+    })
+    expect(entry!.text).toContain('1921 or 1923')
   })
 })
 
 describe('source suggestions', () => {
-  const s1 = sourceRef(1, 'Metric book, Transfiguration Church')
   const hanna = { id: 'f1', partner_id: 'h', partner_name: 'Hanna Shevchuk' }
-  const cases: [string, Parameters<typeof personEvent>[0], string | null][] = [
-    ['an unconfirmed birth', { type: 'birth', date: dateOf(1921) }, 'Find a source for the birth'],
-    [
-      'an unconfirmed marriage of a family',
-      { type: 'marriage', family: hanna, date: dateOf(1947, '12 Oct 1947') },
-      'Find a source for the marriage',
-    ],
-    ['an unconfirmed death', { type: 'death', date: dateOf(1998) }, 'Find a source for the death'],
-    ['a confirmed birth', { type: 'birth', citations: [citation(s1)] }, null],
-    ['a conflicting birth', { type: 'birth', proof: 'conflicting' }, null],
-    ['an unconfirmed birth that is not preferred', { type: 'birth', preferred: false }, null],
-    ['a birth the person only witnessed', { type: 'birth', role: 'witness' }, null],
-    ['an unconfirmed residence', { type: 'residence' }, null],
-  ]
-  it.each(cases)('%s', (_, fields, title) => {
-    const event = personEvent(fields)
-    const items = suggestionsFor(person({ events: [event] }), known)
-    const found = items.filter((item) => item.action.kind === 'source')
-    if (title === null) {
-      expect(found).toEqual([])
-      return
-    }
-    expect(found).toEqual([
+  const source = (event: ReturnType<typeof personEvent>) =>
+    item('source', { key: `source-${event.id}`, event_id: event.id, event_type: event.type })
+
+  it.each([
+    ['birth', 'Find a source for the birth'],
+    ['marriage', 'Find a source for the marriage'],
+    ['death', 'Find a source for the death'],
+  ] as const)('a %s without a source opens its sheet', (type, title) => {
+    const event = personEvent({
+      type,
+      date: dateOf(1947),
+      ...(type === 'marriage' && { family: hanna }),
+    })
+    const items = suggestionsFor(person({ events: [event], suggestions: [source(event)] }))
+    expect(items).toEqual([
       expect.objectContaining({ title, action: { kind: 'source', eventId: event.id } }),
     ])
   })
@@ -145,58 +157,34 @@ describe('source suggestions', () => {
       date: dateOf(1947, '12 Oct 1947'),
       place_text: 'Lubny',
     })
-    const [item] = suggestionsFor(person({ events: [marriage] }), known)
-    expect(item!.text).toBe(
+    const [entry] = suggestionsFor(person({ events: [marriage], suggestions: [source(marriage)] }))
+    expect(entry!.text).toBe(
       'The marriage with Hanna Shevchuk (12 Oct 1947, Lubny) has no source yet: cite a record, a certificate, a letter or an interview.',
     )
   })
 
-  it('comes after the conflict and before the missing facts: birth, marriage, death', () => {
+  it('keeps the server’s order', () => {
     const death = personEvent({ type: 'death', date: dateOf(1998) })
     const marriage = personEvent({ type: 'marriage', family: hanna, date: dateOf(1947) })
-    const births = [
-      personEvent({ id: 'b1', type: 'birth', date: dateOf(1921), proof: 'conflicting' }),
-      personEvent({ id: 'b2', type: 'birth', date: dateOf(1923), preferred: false }),
-    ]
     const items = suggestionsFor(
-      person({ conflicts: ['birth'], events: [death, marriage, ...births], surname: null }),
-      { father: true, mother: false },
+      person({
+        events: [death, marriage],
+        suggestions: [source(marriage), source(death), item('parents')],
+        missing_parents: { family_id: null, missing: 1, father: true, mother: false },
+      }),
     )
-    expect(items.map((item) => item.title)).toEqual([
-      'Choose the preferred record',
+    expect(items.map((entry) => entry.title)).toEqual([
       'Find a source for the marriage',
       'Find a source for the death',
       'Add father',
-      'Add the surname',
-    ])
-  })
-  it("lists two marriages of one year in the server's order: the exact date before the approximate", () => {
-    const olena = { id: 'f2', partner_id: 'o', partner_name: 'Olena Bondar' }
-    // The server's order (19263): «5 Mar 1990» ahead of «abt. 1990», though the approximate
-    // one's day (1 Jan) comes first.
-    const exact = personEvent({
-      type: 'marriage',
-      family: olena,
-      date: { ...dateOf(1990, '5 Mar 1990'), sort_key: 7265520 },
-    })
-    const approximate = personEvent({
-      type: 'marriage',
-      family: hanna,
-      date: { ...dateOf(1990, 'abt. 1990'), qualifier: 'about', sort_key: 7264880 },
-    })
-    const items = suggestionsFor(person({ events: [exact, approximate] }), known)
-    expect(items.map((item) => item.action)).toEqual([
-      { kind: 'source', eventId: exact.id },
-      { kind: 'source', eventId: approximate.id },
     ])
   })
 })
 
-// The rest of the Dashboard's "without a source" (#43): the tree's research mode counts a
-// person with an uncited name or event as unsourced, and its panel lists these suggestions.
+// The rest of the Dashboard's "without a source" (#43).
 describe('names and other events without a source', () => {
   it('asks for a source for the names, in the edit sheet', () => {
-    const items = suggestionsFor(person({ unsourced_names: 2, unsourced_events: 0 }), known)
+    const items = suggestionsFor(person({ suggestions: [item('names_source', { count: 2 })] }))
     expect(items).toEqual([
       expect.objectContaining({
         key: 'names-source',
@@ -207,35 +195,19 @@ describe('names and other events without a source', () => {
     ])
   })
 
-  it('sends the events beyond the birth, marriages and death to the timeline', () => {
-    const birth = personEvent({ type: 'birth', date: dateOf(1921) })
-    const items = suggestionsFor(
-      person({ events: [birth], unsourced_events: 3, unsourced_names: 0 }),
-      known,
-    )
-    expect(items.map((item) => [item.key, item.title, item.action])).toEqual([
-      [`source-${birth.id}`, 'Find a source for the birth', { kind: 'source', eventId: birth.id }],
+  it('sends the other events to the timeline', () => {
+    const items = suggestionsFor(person({ suggestions: [item('events_source', { count: 2 })] }))
+    expect(items.map((entry) => [entry.key, entry.title, entry.action])).toEqual([
       ['events-source', 'Find sources for 2 more events', { kind: 'timeline' }],
     ])
-  })
-
-  it('has nothing to add when every fact is cited', () => {
-    expect(suggestionsFor(person({ unsourced_names: 0, unsourced_events: 0 }), known)).toEqual([])
+    const [one] = suggestionsFor(person({ suggestions: [item('events_source', { count: 1 })] }))
+    expect(one!.title).toBe('Find a source for one more event')
   })
 })
 
 describe('a birth recorded as a phrase alone', () => {
-  it('asks for the date in that birth, as the Dashboard counts it undated', () => {
-    const phrase = {
-      ...date(1921),
-      start: null,
-      phrase: 'before the war',
-      display: '(before the war)',
-    }
-    const items = suggestionsFor(
-      person({ birth: { event_id: 'b1', date: phrase, place: null, place_text: null } } as never),
-      known,
-    )
+  it('asks for the date in that birth', () => {
+    const items = suggestionsFor(person({ suggestions: [item('birth', { event_id: 'b1' })] }))
     expect(items).toEqual([
       expect.objectContaining({
         key: 'birth',
@@ -274,12 +246,13 @@ describe('the missing parents, as the server counts them', () => {
     })
   })
 
-  it('asks the living for a photo by the server’s Photo gap, each with its action', () => {
-    const photo = (gap: Person['photo']) =>
-      suggestionsFor(person({ photo: gap }), known)
-        .filter((item) => item.key === 'photo')
-        .map((item) => [item.title, item.button, item.action])
-    expect(photo(null)).toEqual([])
+  it('asks for a photo by the server’s Photo gap, each with its action', () => {
+    const photo = (gap: NonNullable<Person['photo']>) =>
+      suggestionsFor(person({ suggestions: [item('photo', { photo: gap })] })).map((entry) => [
+        entry.title,
+        entry.button,
+        entry.action,
+      ])
     expect(photo('none')).toEqual([['Add a photo', 'Add photo', { kind: 'photos', upload: true }]])
     expect(photo('old')).toEqual([
       ['Add a recent photo', 'Add photo', { kind: 'photos', upload: true }],
@@ -294,62 +267,85 @@ describe('name suggestions from the father', () => {
   it('offers the patronymic and the surname the name forms give, opening the edit with them', () => {
     const items = suggestionsFor(
       person({
-        surname: null,
-        patronymic: null,
-        name_suggestions: { patronymic: 'Олександрович', surname: 'Гаврилюк' },
+        suggestions: [
+          item('patronymic', { name: 'Олександрович', dismissable: true }),
+          item('surname', { name: 'Гаврилюк', dismissable: true }),
+        ],
       }),
-      known,
     )
-    const patronymic = items.find((item) => item.key === 'patronymic')
-    const surname = items.find((item) => item.key === 'surname')
-    expect(patronymic).toMatchObject({
-      title: 'Add patronymic: Олександрович',
-      action: { kind: 'edit', prefill: { patronymic: 'Олександрович' } },
-    })
-    expect(surname).toMatchObject({
-      title: 'Add surname: Гаврилюк',
-      action: { kind: 'edit', prefill: { surname: 'Гаврилюк' } },
-    })
-    // One surname suggestion, the one with a value.
-    expect(items.filter((item) => item.key === 'surname')).toHaveLength(1)
+    expect(items).toMatchObject([
+      {
+        title: 'Add patronymic: Олександрович',
+        action: { kind: 'edit', prefill: { patronymic: 'Олександрович' } },
+      },
+      { title: 'Add surname: Гаврилюк', action: { kind: 'edit', prefill: { surname: 'Гаврилюк' } } },
+    ])
   })
 
-  it('keeps asking for an unknown surname when the name forms have nothing to offer', () => {
-    const items = suggestionsFor(
-      person({ surname: null, name_suggestions: { patronymic: null, surname: null } }),
-      known,
-    )
-    expect(items.map((item) => item.title)).toEqual(['Add the surname'])
+  it('asks for an unknown surname when the name forms have nothing to offer', () => {
+    const items = suggestionsFor(person({ suggestions: [item('surname', { name: null })] }))
+    expect(items.map((entry) => entry.title)).toEqual(['Add the surname'])
     expect(items[0]!.action).toEqual({ kind: 'edit' })
   })
 
   it('asks for an unknown sex with one tap each way, and never sets it', () => {
-    const [ask] = suggestionsFor(person({ sex: 'unknown', sex_hint: null }), known)
+    const [ask] = suggestionsFor(person({ suggestions: [item('sex', { sex_hint: null })] }))
     expect(ask).toMatchObject({
       key: 'sex',
       title: 'Set sex',
+      text: 'Sex unknown. Relation names (son or daughter) and name forms go by it.',
       button: 'Male',
       action: { kind: 'sex', sex: 'male' },
       second: { button: 'Female', action: { kind: 'sex', sex: 'female' } },
     })
-    // A known sex, or "other", is not asked for.
-    for (const sex of ['male', 'female', 'other'] as const)
-      expect(suggestionsFor(person({ sex }), known).map((item) => item.key)).not.toContain('sex')
   })
 
   it('offers what the patronymic tells first, and says so', () => {
-    const female = suggestionsFor(
-      person({ sex: 'unknown', sex_hint: { sex: 'female', patronymic: 'Тарасівна' } }),
-      known,
-    ).find((item) => item.key === 'sex')
-    expect(female?.text).toBe('Female · from the patronymic Тарасівна.')
-    expect([female?.button, female?.second?.button]).toEqual(['Female', 'Male'])
-    expect(female?.action).toEqual({ kind: 'sex', sex: 'female' })
-    const male = suggestionsFor(
-      person({ sex: 'unknown', sex_hint: { sex: 'male', patronymic: 'Тарасович' } }),
-      known,
-    ).find((item) => item.key === 'sex')
-    expect(male?.text).toBe('Male · from the patronymic Тарасович.')
-    expect([male?.button, male?.second?.button]).toEqual(['Male', 'Female'])
+    const ask = (hint: ResearchItem['sex_hint']) =>
+      suggestionsFor(person({ suggestions: [item('sex', { sex_hint: hint })] }))[0]!
+    const female = ask({ sex: 'female', patronymic: 'Тарасівна' })
+    expect(female.text).toBe('Female · from the patronymic Тарасівна.')
+    expect([female.button, female.second?.button]).toEqual(['Female', 'Male'])
+    expect(female.action).toEqual({ kind: 'sex', sex: 'female' })
+    const male = ask({ sex: 'male', patronymic: 'Тарасович' })
+    expect(male.text).toBe('Male · from the patronymic Тарасович.')
+    expect([male.button, male.second?.button]).toEqual(['Male', 'Female'])
+  })
+})
+
+// Misaka 19468: a suggestion that can be true and still not apply has a second answer that
+// hides it; a gap has none.
+describe('answers that hide a suggestion', () => {
+  it('says Keep unknown for the sex, Not needed for the names, Not a duplicate for a twin', () => {
+    const twin = { id: 'o', display_name: 'Olena', birth_year: null, reason: 'parents' } as const
+    const items = suggestionsFor(
+      person({
+        conflicts: ['birth'],
+        suggestions: [
+          item('conflict', { event_type: 'birth' }),
+          item('duplicate', { duplicate: twin }),
+          item('names_source', { count: 1 }),
+          item('birth'),
+          item('death'),
+          item('parents'),
+          item('photo', { photo: 'none' }),
+          item('sex', { dismissable: true }),
+          item('patronymic', { name: 'Петрович', dismissable: true }),
+          item('surname', { name: null, dismissable: true }),
+        ],
+      }),
+    )
+    expect(items.map((entry) => [entry.kind, entry.dismiss ?? null])).toEqual([
+      ['conflict', null],
+      ['duplicate', 'Not a duplicate'],
+      ['names_source', null],
+      ['birth', null],
+      ['death', null],
+      ['parents', null],
+      ['photo', null],
+      ['sex', 'Keep unknown'],
+      ['patronymic', 'Not needed'],
+      ['surname', 'Not needed'],
+    ])
   })
 })

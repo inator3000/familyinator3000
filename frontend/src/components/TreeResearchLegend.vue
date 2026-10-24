@@ -1,8 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { GAP_KINDS, type GapKind } from '../lib/research'
 
-/** Research mode's legend: how many drawn people have each gap, each count a filter. A chip
- * lights only the people with that gap; tapping it again goes back to all gaps. */
+/** Research mode's legend: how many drawn people have each group of research suggestions,
+ * each count a filter. A chip lights only the people with that group; tapping it again goes
+ * back to all of them. A group nobody drawn has is left out (the one in force stays). */
 const props = defineProps<{
   counts: Record<GapKind, number>
   /** The chip in force; null: every gap. */
@@ -10,6 +12,9 @@ const props = defineProps<{
   compact?: boolean
 }>()
 const emit = defineEmits<{ pick: [kind: GapKind | null] }>()
+const shown = computed(() =>
+  GAP_KINDS.filter((item) => props.counts[item.kind] > 0 || props.active === item.kind),
+)
 
 function toggle(kind: GapKind) {
   emit('pick', props.active === kind ? null : kind)
@@ -18,15 +23,14 @@ function toggle(kind: GapKind) {
 
 <template>
   <div class="fam-research" :class="{ 'fam-research--compact': compact }">
-    <div class="fam-research__title">Research gaps</div>
+    <div class="fam-research__title">Research suggestions</div>
     <div class="fam-research__chips" role="group" aria-label="Show only people with">
       <button
-        v-for="item in GAP_KINDS"
+        v-for="item in shown"
         :key="item.kind"
         type="button"
         class="fam-research__chip"
         :aria-pressed="active === item.kind"
-        :disabled="!counts[item.kind] && active !== item.kind"
         @click="toggle(item.kind)"
       >
         <span>{{ item.label }}</span>
@@ -69,18 +73,13 @@ function toggle(kind: GapKind) {
   border-radius: 999px;
   cursor: pointer;
 }
-.fam-research__chip:hover:not(:disabled) {
+.fam-research__chip:hover {
   border-color: var(--color-brand);
 }
 .fam-research__chip[aria-pressed='true'] {
   color: var(--color-brand-fg);
   background: var(--color-accent);
   border-color: var(--color-accent);
-}
-.fam-research__chip:disabled {
-  color: var(--color-text-muted);
-  cursor: default;
-  opacity: 0.6;
 }
 .fam-research__count {
   min-width: 20px;
