@@ -742,6 +742,7 @@ describe('the person page’s actions', () => {
       if (url.pathname === `/api/people/${record.id}/not-needed`) {
         answers.push(JSON.parse(String(init?.body)))
         record = { ...record, suggestions: [] }
+        return Response.json(record)
       }
       return respond(input)
     })
