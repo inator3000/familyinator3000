@@ -101,6 +101,9 @@ const phoneWidth = usePhoneFamily()
 const {
   tree,
   phone: phoneFamilyOn,
+  failure: familyFailure,
+  retrying: familyRetrying,
+  retry: retryFamily,
   fetch: fetchFamily,
   use: showFamily,
 } = useFamilyDiagram(computed(() => familyView.value === 'family'))
@@ -555,6 +558,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             aria-label="Show the family as"
             size="small"
             fit="content"
+          />
+          <LoadFailure
+            v-if="familyFailure"
+            class="person-mini__failure"
+            :message="familyFailure"
+            :retrying="familyRetrying"
+            @retry="retryFamily"
           />
           <PhoneFamily v-if="phoneFamilyOn" :tree="tree" />
           <TreeCanvas
@@ -1020,7 +1030,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   padding-top: 14px;
   border-top: 1px solid var(--color-divider);
 }
-.person-mini__switch {
+.person-mini__switch,
+.person-mini__failure {
   margin-bottom: 10px;
 }
 .person-mini__foot {

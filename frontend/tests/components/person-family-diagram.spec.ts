@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
 import PersonView from '../../src/views/people/PersonView.vue'
+import { failOnce, tryAgain } from '../support/loadRetry'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { personRecord } from '../support/proofFixtures'
 
@@ -253,6 +254,20 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
     release()
     await flushPromises()
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
+    expect(miniNode('Hanna')).toBeDefined()
+  })
+
+  it('says so when the tree could not be loaded after the tap, and loads it from «Try again»', async () => {
+    await open()
+    failOnce(mocks.fetcher, '/tree')
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
+      .find((button) => button.textContent?.trim() === 'Tree')!
+      .click()
+    await flushPromises()
+    // The cards stay, under the failure, until the tree arrives.
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    await tryAgain()
     expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
     expect(miniNode('Hanna')).toBeDefined()
   })

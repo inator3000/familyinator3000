@@ -1,4 +1,5 @@
 import { computed, type Ref, ref, shallowRef, watch } from 'vue'
+import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Tree } from '../api/contracts'
 import { PHONE_FAMILY_WINDOW } from './phoneFamily'
@@ -28,6 +29,9 @@ export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
   const tree = shallowRef<Tree | null>(null)
   /** Whether `tree` holds the cards' window: what the page draws, until the other one lands. */
   const phone = ref(false)
+  /** The other window could not be loaded: the page offers «Try again» (`retry`). */
+  const failure = ref('')
+  const retrying = ref(false)
   /** Whom `tree` is for and which window it holds: the person the page shows. */
   let held: { personId: string; phone: boolean } | null = null
   /** Bumps on every `use` and every ask of `settle`: an answer to anything older is dropped. */
@@ -50,6 +54,7 @@ export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
     tree.value = window?.tree ?? null
     held = window ? { personId: window.personId, phone: window.phone } : null
     phone.value = window?.phone ?? false
+    failure.value = ''
     void settle()
   }
 
@@ -59,6 +64,8 @@ export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
     const { personId } = held
     const onPhone = wanted.value
     const mine = ++token
+    failure.value = ''
+    retrying.value = true
     try {
       const answer = await ask(personId, onPhone)
       // The page showed another window since, or the width crossed back: nothing to change.
@@ -66,11 +73,16 @@ export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
       tree.value = answer
       held = { personId, phone: onPhone }
       phone.value = onPhone
-    } catch {
-      // The diagram keeps what it had; the next crossing or load asks again.
+    } catch (error) {
+      // The diagram keeps what it had and says so; «Try again», the next crossing or a load
+      // asks again.
+      if (mine === token && onPhone === wanted.value)
+        failure.value = requestFailureMessage(error, 'The family diagram could not be loaded')
+    } finally {
+      if (mine === token) retrying.value = false
     }
   }
   watch(wanted, () => void settle())
 
-  return { tree, phone, fetch, use }
+  return { tree, phone, failure, retrying, retry: settle, fetch, use }
 }
