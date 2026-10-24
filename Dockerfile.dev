@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
 
-FROM gitea.misaka.ai/inator3000/python-builder:3.14.8-uv0.12.23-r6@sha256:85ef255c11b907f767b5454b4e69aab3d0da8dcdf3c097fc901a8fa061ab65af AS backend-base
+FROM gitea.misaka.ai/inator3000/python-builder:3.14.8-uv0.13.4-r8@sha256:f48c178856c56db4aadde817cd74acd2383e957a656187ca38e1259d1c69859a AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN --mount=type=secret,id=registry_user,required=true \
@@ -19,12 +19,12 @@ COPY backend/db/ db/
 COPY backend/scripts/ scripts/
 RUN .venv/bin/python -m scripts.export_openapi --output /tmp/openapi.json
 
-FROM gitea.misaka.ai/inator3000/node-builder:22.23.2-npm12.0.2-r5@sha256:2490412bc1d510f026631022ba5f3634ef1bf3c931a7e1baa07eae1008378f86 AS frontend
+FROM gitea.misaka.ai/inator3000/node-builder:22.23.4-npm12.0.2-r7@sha256:cccd8a02b9d15689933be494d70ac46d40532c835f6782ae690ecee52a1fb3d5 AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=secret,id=registry_password,required=true \
     set -eu; \
-    test "$(node --version)" = "v22.23.2"; \
+    test "$(node --version)" = "v22.23.4"; \
     test "$(npm --version)" = "12.0.2"; \
     registry_password="$(cat /run/secrets/registry_password)"; \
     test -n "${registry_password}"; \
@@ -72,7 +72,7 @@ RUN uv run ruff check app db scripts tests \
  && uv run python -m compileall -q app db scripts tests \
  && touch /tmp/backend-checks-passed
 
-FROM gitea.misaka.ai/inator3000/python-runtime:3.14.8-r6@sha256:455caae5bb5460f3ab20fb9b1f6f89d381c77fd1362c073571f39b0101b72873 AS runtime
+FROM gitea.misaka.ai/inator3000/python-runtime:3.14.8-r8@sha256:479cc84f41baee5cd3d707c96ca746d851ff053ba69a620728b4597b8ea5fa7a AS runtime
 ARG APP_NAME=familyinator3000
 ARG APP_VERSION=0.0.0+local
 ARG APP_REVISION=unknown
@@ -81,8 +81,8 @@ LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_REVISION}" \
       org.opencontainers.image.ref.name="${APP_REF_NAME}" \
       ai.misaka.inator.app="${APP_NAME}" \
-      ai.misaka.inator.python.runtime.digest="sha256:455caae5bb5460f3ab20fb9b1f6f89d381c77fd1362c073571f39b0101b72873" \
-      ai.misaka.inator.python.runtime.revision="1b75580dcb52d68b830440f22f28152d623243ee"
+      ai.misaka.inator.python.runtime.digest="sha256:479cc84f41baee5cd3d707c96ca746d851ff053ba69a620728b4597b8ea5fa7a" \
+      ai.misaka.inator.python.runtime.revision="0408ab0debcf979fc868d5de61a8a398ca4301be"
 USER root
 WORKDIR /app/backend
 RUN echo "${APP_VERSION}" > /app/VERSION \
