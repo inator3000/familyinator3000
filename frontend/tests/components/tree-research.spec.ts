@@ -79,7 +79,13 @@ function withKind<P extends Pick<TreePerson, 'suggestions'>>(person: P, kind: Su
 /** The page's list for a drawn person, as the server gives it for their kinds. */
 function itemsOf(p: TreePerson): ResearchItem[] {
   let conflict = 0
+  let source = 0
   return p.suggestions.map((kind): ResearchItem => {
+    if (kind === 'source') {
+      // Uncited vitals in the server's order: the birth, then the death.
+      const type = source++ === 0 ? 'birth' : 'death'
+      return { key: `source-${p.id}-${type}`, kind, event_id: `${p.id}-${type}`, event_type: type }
+    }
     if (kind === 'conflict') {
       const type = p.conflicts[conflict++] ?? 'birth'
       return { key: `conflict-${type}`, kind, event_type: type }
@@ -314,7 +320,7 @@ describe('research mode on the tree page', () => {
     served = {
       ...ARCHIVE,
       people: ARCHIVE.people.map((p) =>
-        p.id === YAKIV ? withKind(withKind(yakiv, 'source'), 'sex') : p,
+        p.id === YAKIV ? withKind(withKind(withKind(yakiv, 'source'), 'source'), 'sex') : p,
       ),
     }
     wrapper!.unmount()
@@ -323,11 +329,15 @@ describe('research mode on the tree page', () => {
     await click(toggle())
     const hover = cardOf(YAKIV).querySelector('.fam-node__gaps')!.getAttribute('title')
     expect(hover).toBe(
-      ['6 research suggestions:', 'Find sources (3)', 'Add birth', 'Add parents', 'Set sex'].join(
+      ['7 research suggestions:', 'Find sources (4)', 'Add birth', 'Add parents', 'Set sex'].join(
         '\n',
       ),
     )
     expect(cardOf(YAKIV).getAttribute('title')).toBe(hover)
+    // Two of one kind (an uncited birth and death) count twice, as the panel lists them.
+    expect(badge(YAKIV)).toBe('7')
+    await select(YAKIV)
+    expect(suggestionTitles()).toHaveLength(7)
     expect(cardOf(idOf('Mykhailo')).getAttribute('title')).toBeNull()
   })
 

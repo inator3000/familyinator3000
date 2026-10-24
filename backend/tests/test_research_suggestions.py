@@ -107,6 +107,54 @@ async def test_sources_for_the_birth_marriages_and_death_one_by_one(api_database
     assert f"source-{death_id}" not in await keys(alice, taras)
 
 
+async def test_only_the_preferred_birth_and_marriage_are_asked_a_source(api_database):
+    """A second birth that agrees with the first (abt. 1921 beside 1921) and a family's second
+    marriage record are no conflict and not preferred: no source is asked for them one by one
+    (they are among "the other events")."""
+
+    alice = await member(api_database, "alice")
+    taras = await alice.person(name("Тарас", "Бойко"), sex="male", birth=vital("1921"))
+    hanna = await alice.person(name("Ганна", "Шевчук"), sex="female")
+    family = await alice.ok(
+        "POST", "/api/families", {"partner1_id": taras["id"], "partner2_id": hanna["id"]}
+    )
+    marriage = await event(alice, "marriage", "1947", [{"family_id": family["id"]}])
+    second_marriage = await event(alice, "marriage", "ABT 1947", [{"family_id": family["id"]}])
+    second_birth = await event(alice, "birth", "ABT 1921", [{"person_id": taras["id"]}])
+    await cite_all_names(alice, taras)
+    record = await page(alice, taras)
+    assert not record["conflicts"]
+    found = [item["key"] for item in record["suggestions"]]
+    assert found[:3] == [
+        f"source-{record['birth']['event_id']}",
+        f"source-{marriage['id']}",
+        "events-source",
+    ]
+    assert f"source-{second_birth['id']}" not in found
+    assert f"source-{second_marriage['id']}" not in found
+    assert record["suggestions"][2]["count"] == 2
+
+
+async def test_two_marriages_of_one_year_in_the_server_s_order(api_database):
+    """19263: «5 Mar 1990» ahead of «abt. 1990», though the approximate one's first day
+    (1 Jan) comes earlier."""
+
+    alice = await member(api_database, "alice")
+    petro = await alice.person(name("Петро", "Коваль"), sex="male", birth=vital("1960"))
+    marriages = {}
+    for text, partner in (("ABT 1990", "Ганна"), ("5 MAR 1990", "Олена")):
+        wife = await alice.person(name(partner, "Бондар"), sex="female")
+        family = await alice.ok(
+            "POST", "/api/families", {"partner1_id": petro["id"], "partner2_id": wife["id"]}
+        )
+        marriages[text] = await event(alice, "marriage", text, [{"family_id": family["id"]}])
+    found = [key for key in await keys(alice, petro) if key.startswith("source-")]
+    assert found[1:] == [
+        f"source-{marriages['5 MAR 1990']['id']}",
+        f"source-{marriages['ABT 1990']['id']}",
+    ]
+
+
 async def test_competing_births_ask_for_the_preferred_one_first_not_a_source(api_database):
     alice = await member(api_database, "alice")
     mykola = await alice.person(name("Микола", "Коваленко"), sex="male", birth=vital("1921"))
@@ -181,6 +229,47 @@ async def test_not_needed_takes_it_off_the_page_the_tree_and_the_counters(api_da
     # A gap is not answered away.
     status, _code, _params = await alice.refused("POST", path, {"kind": "birth"})
     assert status == 422
+
+
+async def test_not_needed_on_a_patronymic_counts_off_on_its_own(api_database):
+    alice = await member(api_database, "alice")
+    father = await alice.person(name("Олександр", "Гаврилюк", "Іванович"), sex="male")
+    # A surname of her own, no patronymic: the patronymic alone makes her a name to add.
+    daughter = await alice.person(name("Оксана", "Гаврилюк"), sex="female", birth=vital("1990"))
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": father["id"], "children": [{"person_id": daughter["id"]}]},
+    )
+    hers = {item["kind"]: item for item in (await page(alice, daughter))["suggestions"]}
+    assert hers["patronymic"]["name"] == "Олександрівна" and "surname" not in hers
+    assert (await alice.ok("GET", "/api/dashboard"))["research"]["names_to_add"] == 1
+
+    await alice.ok("POST", f"/api/people/{daughter['id']}/not-needed", {"kind": "patronymic"})
+    assert "patronymic" not in await keys(alice, daughter)
+    tree = await alice.ok("GET", "/api/tree", focus=daughter["id"], mode="all")
+    drawn = next(p for p in tree["people"] if p["id"] == daughter["id"])
+    assert "patronymic" not in drawn["suggestions"]
+    assert (await alice.ok("GET", "/api/dashboard"))["research"]["names_to_add"] == 0
+
+
+async def test_a_card_on_the_top_row_counts_the_hint_from_a_father_not_drawn(api_database):
+    """The window's top row: the birth father is outside it, and his name forms still give the
+    card the page's «Add patronymic» (badge == panel)."""
+
+    alice = await member(api_database, "alice")
+    father = await alice.person(name("Олександр", "Гаврилюк"), sex="male")
+    daughter = await alice.person(name("Оксана"), sex="female", birth=vital("1990"))
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": father["id"], "children": [{"person_id": daughter["id"]}]},
+    )
+    tree = await alice.ok("GET", "/api/tree", focus=daughter["id"], up=0, down=0, mode="all")
+    assert [p["id"] for p in tree["people"]] == [daughter["id"]]
+    listed = [item["kind"] for item in (await page(alice, daughter))["suggestions"]]
+    assert "patronymic" in listed
+    assert tree["people"][0]["suggestions"] == listed
 
 
 async def test_a_merge_keeps_the_merged_person_s_answers(api_database):
