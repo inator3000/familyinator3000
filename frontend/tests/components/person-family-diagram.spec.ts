@@ -272,6 +272,41 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     expect(miniNode('Hanna')).toBeDefined()
   })
 
+  it('drops the failure when Family is picked again, whether the ask failed before or after', async () => {
+    const pick = async (label: string) => {
+      ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
+        .find((button) => button.textContent?.trim() === label)!
+        .click()
+      await flushPromises()
+    }
+    const alert = () => document.body.querySelector('.person-mini [role="alert"]')
+    await open()
+    // Failed first, then back to Family.
+    failOnce(mocks.fetcher, '/tree')
+    await pick('Tree')
+    expect(alert()).not.toBeNull()
+    await pick('Family')
+    expect(alert()).toBeNull()
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+
+    // Back to Family while the ask is out, and it fails after.
+    const reply = mocks.fetcher.getMockImplementation()!
+    let fail: () => void = () => {}
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (new URL(String(input), 'https://x').pathname !== '/api/tree') return reply(input, init)
+      await new Promise<void>((_, reject) => {
+        fail = () => reject(new TypeError('Failed to fetch'))
+      })
+      return reply(input, init)
+    })
+    await pick('Tree')
+    await pick('Family')
+    fail()
+    await flushPromises()
+    expect(alert()).toBeNull()
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+  })
+
   it('opens the full tree centred on whoever is tapped', async () => {
     newerOnTop = true
     await open()

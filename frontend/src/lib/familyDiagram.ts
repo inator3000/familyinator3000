@@ -60,11 +60,12 @@ export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
 
   /** Asks again, for the person shown, when the window no longer matches the width. */
   async function settle() {
+    // A failure belongs to the ask that failed: going back to the shown window drops it too.
+    failure.value = ''
     if (!held || held.phone === wanted.value) return
     const { personId } = held
     const onPhone = wanted.value
     const mine = ++token
-    failure.value = ''
     retrying.value = true
     try {
       const answer = await ask(personId, onPhone)
