@@ -22,7 +22,7 @@ describe('a People row', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/people', component: { template: '<div />' } },
-        { path: '/person/:id', component: { template: '<div />' } },
+        { path: '/people/:id', component: { template: '<div />' } },
       ],
     })
     await router.push('/people')
@@ -36,7 +36,7 @@ describe('a People row', () => {
 
   it('is a link to the profile, named by the person', async () => {
     const { link } = await open()
-    expect(link.getAttribute('href')).toBe(`/person/${person.id}`)
+    expect(link.getAttribute('href')).toBe(`/people/${person.id}`)
     expect(link.getAttribute('aria-label')).toContain(person.display_name)
   })
 
@@ -44,7 +44,7 @@ describe('a People row', () => {
     const { router, link } = await open()
     link.click()
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe(`/person/${person.id}`)
+    expect(router.currentRoute.value.fullPath).toBe(`/people/${person.id}`)
   })
 
   it('leaves a Ctrl+click to the browser', async () => {

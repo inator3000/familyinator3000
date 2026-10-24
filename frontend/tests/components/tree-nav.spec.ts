@@ -216,7 +216,7 @@ describe('the tree page’s search, camera and new tabs', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/tree', component: TreeView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
       ],
     })
     await router.push(`/tree?focus=${focus}`)
@@ -448,7 +448,7 @@ describe('the tree page’s search, camera and new tabs', () => {
     it('opens the profile on a Ctrl+click and keeps the selection', async () => {
       await open()
       await click(cardOf(OLHA)!, { ctrlKey: true })
-      expect(opened).toHaveBeenCalledWith(`/person/${OLHA}`, '_blank', 'noopener')
+      expect(opened).toHaveBeenCalledWith(`/people/${OLHA}`, '_blank', 'noopener')
       expect(panelFor()).toBe(`Selected: ${record(MYKOLA).display_name}`)
     })
 
@@ -458,7 +458,7 @@ describe('the tree page’s search, camera and new tabs', () => {
         new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }),
       )
       await flushPromises()
-      expect(opened).toHaveBeenCalledWith(`/person/${OLHA}`, '_blank', 'noopener')
+      expect(opened).toHaveBeenCalledWith(`/people/${OLHA}`, '_blank', 'noopener')
     })
 
     it('on a Mac opens it on a Cmd+click and leaves Ctrl+click alone', async () => {
@@ -467,7 +467,7 @@ describe('the tree page’s search, camera and new tabs', () => {
       await click(cardOf(OLHA)!, { ctrlKey: true })
       expect(opened).not.toHaveBeenCalled()
       await click(cardOf(PETRO)!, { metaKey: true })
-      expect(opened).toHaveBeenCalledWith(`/person/${PETRO}`, '_blank', 'noopener')
+      expect(opened).toHaveBeenCalledWith(`/people/${PETRO}`, '_blank', 'noopener')
     })
 
     it('still selects on a plain click', async () => {
@@ -480,7 +480,7 @@ describe('the tree page’s search, camera and new tabs', () => {
     it('makes the panel’s relatives links that select on a plain click', async () => {
       await open()
       const link = document.body.querySelector<HTMLAnchorElement>(
-        `aside.fam-panel .inator-interactive-row a[href="/person/${FATHER}"]`,
+        `aside.fam-panel .inator-interactive-row a[href="/people/${FATHER}"]`,
       )!
       expect(link).toBeTruthy()
       // A Ctrl+click is the browser's (a new tab): the page and the selection stay.
@@ -500,7 +500,7 @@ describe('the tree page’s search, camera and new tabs', () => {
       const link = [...document.body.querySelectorAll<HTMLAnchorElement>('aside.fam-panel a')].find(
         (a) => a.textContent?.trim() === 'Open profile',
       )
-      expect(link?.getAttribute('href')).toBe(`/person/${MYKOLA}`)
+      expect(link?.getAttribute('href')).toBe(`/people/${MYKOLA}`)
     })
   })
 })

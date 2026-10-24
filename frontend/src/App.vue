@@ -30,7 +30,7 @@ const menuOptions = [
 // A person's page belongs to People; the tree owns the whole canvas.
 const menuValue = computed(() => {
   if (route.path.startsWith('/tree')) return '/tree'
-  if (route.path.startsWith('/people') || route.path.startsWith('/person')) return '/people'
+  if (route.path.startsWith('/people')) return '/people'
   if (route.path.startsWith('/sources')) return '/sources'
   if (route.path.startsWith('/places')) return '/places'
   return route.path

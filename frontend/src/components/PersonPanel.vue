@@ -186,7 +186,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           variant="quiet"
           icon-only
           aria-label="Open profile"
-          :to="`/person/${person.id}`"
+          :to="`/people/${person.id}`"
         >
           <template #icon><n-icon :component="OpenOutline" /></template>
         </SoftButton>
@@ -261,7 +261,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           v-for="(line, index) in relatives"
           :key="`${line.person.id}-${line.role}`"
           :last="index === relatives.length - 1"
-          :to="`/person/${line.person.id}`"
+          :to="`/people/${line.person.id}`"
           @activate="select($event, line.person.id)"
         >
           <template #leading
@@ -282,7 +282,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       </div>
       <div class="fam-panel__foot">
         <!-- Links: Cmd/Ctrl+click, a middle click or a long press open the profile in a new tab. -->
-        <ActionButton size="small" :to="`/person/${person.id}`">Open profile</ActionButton>
+        <ActionButton size="small" :to="`/people/${person.id}`">Open profile</ActionButton>
         <SoftButton size="small" @click="emit('centre')">
           <template #icon><n-icon :component="LocateOutline" /></template>
           {{ isFocus ? 'Centre' : 'Centre here' }}

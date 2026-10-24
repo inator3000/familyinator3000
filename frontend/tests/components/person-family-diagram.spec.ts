@@ -59,11 +59,11 @@ async function open() {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/person/:id', component: PersonView },
+      { path: '/people/:id', component: PersonView },
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
   })
-  await router.push(`/person/${record.id}`)
+  await router.push(`/people/${record.id}`)
   wrapper = mount(
     { template: '<router-view />' },
     { global: { plugins: [router] }, attachTo: document.body },
@@ -109,8 +109,8 @@ describe('the family diagram on a person’s page', () => {
     card.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
     await flushPromises()
     expect(open_.mock.calls).toEqual([
-      [`/person/${id}`, '_blank', 'noopener'],
-      [`/person/${id}`, '_blank', 'noopener'],
+      [`/people/${id}`, '_blank', 'noopener'],
+      [`/people/${id}`, '_blank', 'noopener'],
     ])
     // The page stays on its person.
     expect(document.body.querySelector('.person-mini')).not.toBeNull()
@@ -341,11 +341,11 @@ describe('the family diagram when the page moves to another person', () => {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/person/:id', component: PersonView },
+        { path: '/people/:id', component: PersonView },
         { path: '/:p(.*)*', component: { template: '<div />' } },
       ],
     })
-    await router.push(`/person/${id}`)
+    await router.push(`/people/${id}`)
     wrapper = mount(
       { template: '<router-view />' },
       { global: { plugins: [router] }, attachTo: document.body },
@@ -375,7 +375,7 @@ describe('the family diagram when the page moves to another person', () => {
     expect(diagram()).not.toContain('Fedir')
     hold(`person:${B}`)
     failing = B
-    void router.push(`/person/${B}`)
+    void router.push(`/people/${B}`)
     await flushPromises()
     // B's tree has answered, her person not yet: still A's page and A's diagram.
     expect(heading()).toContain('Mykola')
@@ -389,7 +389,7 @@ describe('the family diagram when the page moves to another person', () => {
   it('ends on the new person’s window when the width crosses while they load', async () => {
     await openAt(A)
     hold(`tree:${B}:family`)
-    void router.push(`/person/${B}`)
+    void router.push(`/people/${B}`)
     await flushPromises()
     await turn(true)
     held.get(`tree:${B}:family`)!.release()
@@ -403,9 +403,9 @@ describe('the family diagram when the page moves to another person', () => {
     await openAt(A)
     hold(`tree:${C}:family`)
     hold(`tree:${B}:family`)
-    void router.push(`/person/${C}`)
+    void router.push(`/people/${C}`)
     await flushPromises()
-    void router.push(`/person/${B}`)
+    void router.push(`/people/${B}`)
     await flushPromises()
     // C's answer comes back after B was asked for: the page drops it, and B is still out.
     held.get(`tree:${C}:family`)!.release()
@@ -421,7 +421,7 @@ describe('the family diagram when the page moves to another person', () => {
     await openAt(A)
     hold(`person:${B}`)
     hold(`tree:${A}:direct`)
-    void router.push(`/person/${B}`)
+    void router.push(`/people/${B}`)
     await flushPromises()
     // B's tree is in, her person not: the page still shows A, so a crossing re-asks for A.
     await turn(true)
@@ -439,7 +439,7 @@ describe('the family diagram when the page moves to another person', () => {
     await openAt(A)
     hold(`person:${B}`)
     hold(`tree:${A}:direct`)
-    void router.push(`/person/${B}`)
+    void router.push(`/people/${B}`)
     await flushPromises()
     await turn(true)
     held.get(`person:${B}`)!.release()
@@ -457,7 +457,7 @@ describe('the family diagram when the page moves to another person', () => {
     hold(`tree:${A}:direct`)
     await turn(true)
     // B is asked for and shown at the phone width while A's re-ask is still out.
-    await router.push(`/person/${B}`)
+    await router.push(`/people/${B}`)
     await flushPromises()
     held.get(`tree:${A}:direct`)!.release()
     await flushPromises()
@@ -482,7 +482,7 @@ describe('the family diagram when the page moves to another person', () => {
     await openAt(A)
     hold(`tree:${B}:family`)
     failing = B
-    void router.push(`/person/${B}`)
+    void router.push(`/people/${B}`)
     await flushPromises()
     await turn(true)
     held.get(`tree:${B}:family`)!.release()

@@ -262,10 +262,10 @@ describe('Event page', () => {
       role: row.querySelector('.event-person__role')?.textContent?.trim(),
     }))
     expect(rows).toEqual([
-      { name: 'Taras Melnyk', life: '1905–1979', href: `/person/${TARAS}`, role: 'Partner' },
-      { name: 'Olena Bondar', life: '1909–1990', href: `/person/${OLENA}`, role: 'Partner' },
-      { name: 'Ivan Hrytsenko', life: undefined, href: `/person/${WITNESS_1}`, role: 'Witness' },
-      { name: 'Marta Hrytsenko', life: undefined, href: `/person/${WITNESS_2}`, role: 'Witness' },
+      { name: 'Taras Melnyk', life: '1905–1979', href: `/people/${TARAS}`, role: 'Partner' },
+      { name: 'Olena Bondar', life: '1909–1990', href: `/people/${OLENA}`, role: 'Partner' },
+      { name: 'Ivan Hrytsenko', life: undefined, href: `/people/${WITNESS_1}`, role: 'Witness' },
+      { name: 'Marta Hrytsenko', life: undefined, href: `/people/${WITNESS_2}`, role: 'Witness' },
     ])
   })
 

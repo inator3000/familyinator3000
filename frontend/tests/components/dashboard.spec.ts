@@ -159,10 +159,10 @@ describe('the Dashboard', () => {
     const links = [
       ...document.body.querySelectorAll<HTMLAnchorElement>('a.inator-interactive-row__main'),
     ].filter((link) => link.textContent?.includes(zoriana.display_name))
-    expect(links.map((link) => link.getAttribute('href'))).toEqual([`/person/${zoriana.id}`])
+    expect(links.map((link) => link.getAttribute('href'))).toEqual([`/people/${zoriana.id}`])
     links[0]!.click()
     await flushPromises()
-    expect(router.currentRoute.value.fullPath).toBe(`/person/${zoriana.id}`)
+    expect(router.currentRoute.value.fullPath).toBe(`/people/${zoriana.id}`)
   })
 
   it('an empty archive offers Add person and points to the import on People', async () => {

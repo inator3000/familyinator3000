@@ -267,7 +267,7 @@ describe('research mode on the tree page', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/tree', component: TreeView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
         { path: '/', component: { template: '<p>dashboard</p>' } },
       ],
     })
@@ -497,7 +497,7 @@ describe('research mode on the tree page', () => {
     await select(HANNA)
     expect(suggestionTitles()[0]).toBe('Choose the preferred record')
     await click(button('Choose')!)
-    expect(router.currentRoute.value.path).toBe(`/person/${HANNA}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${HANNA}`)
     expect(router.currentRoute.value.query).toEqual({ suggest: 'conflict-birth' })
   })
 
@@ -827,7 +827,7 @@ describe('research mode on the tree page', () => {
     expect(suggestionTitles()).toContain('Add a photo')
     // The photos are on the person page: the suggestion opens it there.
     await click(button('Add photo')!)
-    expect(router.currentRoute.value.path).toBe(`/person/${OLENA}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${OLENA}`)
     expect(router.currentRoute.value.query).toEqual({ suggest: 'photo' })
   })
 

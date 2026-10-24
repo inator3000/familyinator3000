@@ -66,7 +66,7 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
                       <RouterLink
                         v-if="person.person_id"
                         class="tl-event__link"
-                        :to="`/person/${person.person_id}`"
+                        :to="`/people/${person.person_id}`"
                         >{{
                           person.display_name
                         }}</RouterLink

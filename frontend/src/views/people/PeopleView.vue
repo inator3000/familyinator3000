@@ -184,7 +184,7 @@ const subtitle = computed(() => {
 })
 
 function added(person: PersonSummary) {
-  void router.push(`/person/${person.id}`)
+  void router.push(`/people/${person.id}`)
 }
 
 // Whether the Home person was answered: a failed answer counts as none for now and is asked

@@ -247,7 +247,7 @@ async function chooseHome(person: PersonSummary) {
 }
 
 function saved(person: PersonSummary) {
-  void router.push(`/person/${person.id}`)
+  void router.push(`/people/${person.id}`)
 }
 </script>
 
@@ -309,7 +309,7 @@ function saved(person: PersonSummary) {
                 <Eyebrow>Home person · you</Eyebrow>
                 <RouterLink
                   class="home-person__name fam-ellipsis"
-                  :to="`/person/${home.person.id}`"
+                  :to="`/people/${home.person.id}`"
                 >
                   {{ home.person.display_name }}
                 </RouterLink>
@@ -326,9 +326,9 @@ function saved(person: PersonSummary) {
                 :selected="home.person.id"
                 :newer-on-top="treeSettings.newerOnTop"
                 :sides="treeSettings.familySides"
-                @select="(id) => router.push(`/person/${id}`)"
-                @refocus="(id) => router.push(`/person/${id}`)"
-                @add-parents="router.push(`/person/${home.person.id}`)"
+                @select="(id) => router.push(`/people/${id}`)"
+                @refocus="(id) => router.push(`/people/${id}`)"
+                @add-parents="router.push(`/people/${home.person.id}`)"
                 @expand="(r) => router.push({ path: '/tree', query: { focus: r.personId } })"
               />
             </div>
@@ -410,7 +410,7 @@ function saved(person: PersonSummary) {
                 v-for="(item, index) in board.on_this_day"
                 :key="item.event_id"
                 :last="index === board.on_this_day.length - 1"
-                :to="`/person/${item.people[0]!.id}`"
+                :to="`/people/${item.people[0]!.id}`"
               >
                 <template #leading>
                   <span class="home-day-icon">
@@ -480,7 +480,7 @@ function saved(person: PersonSummary) {
                 v-for="(item, index) in board.recent"
                 :key="item.person.id"
                 :last="index === board.recent.length - 1"
-                :to="`/person/${item.person.id}`"
+                :to="`/people/${item.person.id}`"
               >
                 <template #leading
                   ><Portrait

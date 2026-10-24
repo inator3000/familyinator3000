@@ -125,7 +125,7 @@ async function load() {
     if (mine !== generation) return
     if (record.id !== id.value) {
       // A merged person's old link: the survivor's page, under its own address.
-      void router.replace({ path: `/person/${record.id}`, query: route.query })
+      void router.replace({ path: `/people/${record.id}`, query: route.query })
       return
     }
     person.value = record
@@ -350,7 +350,7 @@ async function dismiss(suggestion: Suggestion) {
 }
 function merged(survivor: string) {
   if (survivor === id.value) void load()
-  else void router.push(`/person/${survivor}`)
+  else void router.push(`/people/${survivor}`)
 }
 function saved(added: PersonSummary) {
   void added
@@ -367,7 +367,7 @@ function editFamily(familyId: string) {
   editingFamily.value = true
 }
 function openPerson(personId: string) {
-  if (personId !== id.value) void router.push(`/person/${personId}`)
+  if (personId !== id.value) void router.push(`/people/${personId}`)
 }
 function onMiniExpand(request: { personId: string }) {
   void router.push({ path: '/tree', query: { focus: request.personId } })
@@ -607,7 +607,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <InteractiveRow
                     v-for="parent in family.parents"
                     :key="`${family.family_id}-${parent.person.id}`"
-                    :to="`/person/${parent.person.id}`"
+                    :to="`/people/${parent.person.id}`"
                   >
                     <template #leading
                       ><Portrait
@@ -653,7 +653,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 <InteractiveRow
                   v-for="step in p.relatives.step_parents"
                   :key="`step-${step.family_id}-${step.person.id}`"
-                  :to="`/person/${step.person.id}`"
+                  :to="`/people/${step.person.id}`"
                 >
                   <template #leading
                     ><Portrait
@@ -692,7 +692,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   />
                 </div>
                 <template v-if="family.partner">
-                  <InteractiveRow last :to="`/person/${family.partner.id}`">
+                  <InteractiveRow last :to="`/people/${family.partner.id}`">
                     <template #leading
                       ><Portrait
                         :id="family.partner.id"
@@ -721,7 +721,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   v-for="child in family.children"
                   :key="`${family.family_id}-${child.person.id}`"
                   :indent="family.partner ? 1 : 0"
-                  :to="`/person/${child.person.id}`"
+                  :to="`/people/${child.person.id}`"
                 >
                   <template #leading
                     ><Portrait
@@ -745,7 +745,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     v-for="child in family.stepchildren"
                     :key="`${family.family_id}-step-${child.person.id}`"
                     :indent="1"
-                    :to="`/person/${child.person.id}`"
+                    :to="`/people/${child.person.id}`"
                   >
                     <template #leading
                       ><Portrait
@@ -775,7 +775,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 <InteractiveRow
                   v-for="sibling in p.relatives.siblings"
                   :key="`s-${sibling.family_id}-${sibling.person.id}`"
-                  :to="`/person/${sibling.person.id}`"
+                  :to="`/people/${sibling.person.id}`"
                 >
                   <template #leading
                     ><Portrait

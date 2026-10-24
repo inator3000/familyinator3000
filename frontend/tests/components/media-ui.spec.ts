@@ -145,7 +145,7 @@ describe('the gallery', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/photos', component: PhotosView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
         { path: '/sources/:id', component: { template: '<p>source</p>' } },
       ],
     })

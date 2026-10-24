@@ -201,11 +201,11 @@ describe('places on the person page', () => {
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [
-        { path: '/person/:id', component: PersonView },
+        { path: '/people/:id', component: PersonView },
         { path: '/:p(.*)*', component: { template: '<div />' } },
       ],
     })
-    await router.push(`/person/${person.id}`)
+    await router.push(`/people/${person.id}`)
     wrapper = mount({ template: '<router-view />' }, { global: { plugins: [router] } })
     await flushPromises()
   }

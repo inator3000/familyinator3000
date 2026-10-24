@@ -56,7 +56,7 @@ async function photosCard(count: number) {
     history: createMemoryHistory(),
     routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }],
   })
-  await router.push(`/person/${PERSON}`)
+  await router.push(`/people/${PERSON}`)
   wrapper = mount(PersonPhotos, {
     props: {
       person: {
@@ -134,7 +134,7 @@ describe('the cover photo', () => {
       history: createMemoryHistory(),
       routes: [{ path: '/:p(.*)*', component: { template: '<div />' } }],
     })
-    await router.push(`/person/${PERSON}`)
+    await router.push(`/people/${PERSON}`)
     wrapper = mount(PersonPhotos, {
       props: {
         person: {

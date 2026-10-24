@@ -588,7 +588,7 @@ function onCardAux(event: MouseEvent, personId: string) {
 /** Cmd+click (Mac) / Ctrl+click or a middle click on a card, on the tree, the Dashboard and the
  * person page alike: their profile in a new tab. */
 function openTab(personId: string) {
-  window.open(`/person/${personId}`, '_blank', 'noopener')
+  window.open(`/people/${personId}`, '_blank', 'noopener')
 }
 /** A click that lands on the canvas itself, not on a card or a control. */
 function onBlank(event: MouseEvent) {

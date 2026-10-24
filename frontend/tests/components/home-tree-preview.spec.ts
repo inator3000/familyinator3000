@@ -119,8 +119,8 @@ describe('the tree preview on the dashboard', () => {
     card.dispatchEvent(new MouseEvent('auxclick', { bubbles: true, cancelable: true, button: 1 }))
     await flushPromises()
     expect(open.mock.calls).toEqual([
-      [`/person/${id}`, '_blank', 'noopener'],
-      [`/person/${id}`, '_blank', 'noopener'],
+      [`/people/${id}`, '_blank', 'noopener'],
+      [`/people/${id}`, '_blank', 'noopener'],
     ])
     // The dashboard itself stays.
     expect(document.body.querySelector('.home-person')).not.toBeNull()

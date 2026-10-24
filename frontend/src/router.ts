@@ -26,9 +26,15 @@ export const router = createRouter({
       meta: { title: 'People', requiresAuth: true },
     },
     {
-      path: '/person/:id([0-9a-fA-F-]{36})',
+      path: '/people/:id([0-9a-fA-F-]{36})',
       component: () => import('./views/people/PersonView.vue'),
       meta: { title: 'Person', requiresAuth: true },
+    },
+    {
+      // The person page's first address, kept for good: bookmarks, links in exports and old
+      // messages land on /people/<id> with their query and hash.
+      path: '/person/:id([0-9a-fA-F-]{36})',
+      redirect: (to) => ({ path: `/people/${to.params.id}`, query: to.query, hash: to.hash }),
     },
     {
       path: '/sources',

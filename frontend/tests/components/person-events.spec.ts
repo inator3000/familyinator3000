@@ -195,7 +195,7 @@ describe('Person timeline', () => {
     const link = people.querySelector('a')
     expect([link?.textContent?.trim(), link?.getAttribute('href')]).toEqual([
       'Hanna Shevchuk',
-      '/person/h',
+      '/people/h',
     ])
   })
 
@@ -227,7 +227,7 @@ describe('Person timeline', () => {
         link.textContent?.trim(),
         link.getAttribute('href'),
       ]),
-    ).toEqual([['Olena Bondar', '/person/olena']])
+    ).toEqual([['Olena Bondar', '/people/olena']])
   })
 
   it('shows one thumbnail for an event with photos, counting the rest', () => {

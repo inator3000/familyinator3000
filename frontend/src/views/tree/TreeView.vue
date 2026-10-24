@@ -578,7 +578,7 @@ function follow(suggestion: Suggestion) {
     editPrefill.value = action.prefill ?? null
     editing.value = true
   } else if (action.kind === 'sex') void setSex(record, action.sex)
-  else void router.push({ path: `/person/${record.id}`, query: { suggest: suggestion.key } })
+  else void router.push({ path: `/people/${record.id}`, query: { suggest: suggestion.key } })
 }
 
 /** "Not a duplicate", "Not needed" or "Keep unknown" from the panel: the answer is the record

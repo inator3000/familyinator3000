@@ -133,7 +133,7 @@ describe('Place page', () => {
       routes: [
         { path: '/places', component: { template: '<p>all places</p>' } },
         { path: '/places/:id', component: PlaceView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
         { path: '/sources/:id', component: { template: '<p>source</p>' } },
       ],
     })
@@ -428,8 +428,8 @@ describe('Place page', () => {
     const marriage = [...document.body.querySelectorAll('.place-events--dated .place-event')][1]!
     expect([...marriage.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
       '/events/e-marriage',
-      `/person/${MYKOLA_ID}`,
-      '/person/p-hanna',
+      `/people/${MYKOLA_ID}`,
+      '/people/p-hanna',
     ])
     // No by-person groups meanwhile.
     expect(document.body.querySelector('.place-person')).toBeNull()
@@ -457,7 +457,7 @@ describe('Place page', () => {
     const mykola = [...document.body.querySelectorAll('section')].find((section) =>
       section.querySelector('h2')?.textContent?.includes('Mykola Kovalenko'),
     )!
-    expect(mykola.querySelector('a')?.getAttribute('href')).toBe(`/person/${MYKOLA_ID}`)
+    expect(mykola.querySelector('a')?.getAttribute('href')).toBe(`/people/${MYKOLA_ID}`)
     expect(mykola.textContent).toContain('14 May 1921')
     expect(mykola.textContent).toContain('Velyki Sorochyntsi, Myrhorod raion, Poltava gubernia')
     expect(mykola.textContent).toContain('now: … Poltava oblast')

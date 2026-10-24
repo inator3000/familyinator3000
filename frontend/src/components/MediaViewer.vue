@@ -241,7 +241,7 @@ function onAction(key: string, item: PhotoViewerItem) {
 }
 
 function chipTo(link: MediaLink): string | null {
-  if (link.target.kind === 'person') return `/person/${link.target.id}`
+  if (link.target.kind === 'person') return `/people/${link.target.id}`
   if (link.target.kind === 'source') return `/sources/${link.target.id}`
   if (link.target.kind === 'event') return eventPath(link.target.id)
   return null

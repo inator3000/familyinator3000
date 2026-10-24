@@ -147,11 +147,11 @@ async function open(query = '', change: (person: Person) => void = () => {}) {
   router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/person/:id', component: PersonView },
+      { path: '/people/:id', component: PersonView },
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
   })
-  await router.push(`/person/${record.id}${query}`)
+  await router.push(`/people/${record.id}${query}`)
   wrapper = mount(
     { template: '<router-view />' },
     { global: { plugins: [router] }, attachTo: document.body },
@@ -301,7 +301,7 @@ describe('the person page’s actions', () => {
     })
     row('Lev Kovalenko').querySelector('a')!.click()
     await flushPromises()
-    expect(target).toBe('/person/lev')
+    expect(target).toBe('/people/lev')
   })
 
   it('makes each source’s row a link to the source', async () => {
@@ -326,7 +326,7 @@ describe('the person page’s actions', () => {
     for (const row of rows) {
       const links = row.querySelectorAll('a.inator-interactive-row__main')
       expect(links.length, row.textContent ?? '').toBe(1)
-      expect(links[0]!.getAttribute('href')).toMatch(/^\/person\/[\w-]+$/)
+      expect(links[0]!.getAttribute('href')).toMatch(/^\/people\/[\w-]+$/)
       expect(links[0]!.querySelector('button, a')).toBeNull()
     }
   })

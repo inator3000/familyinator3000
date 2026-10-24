@@ -192,7 +192,7 @@ function saved() {
 }
 function deleted() {
   const anchor = anchorId.value
-  void router.replace(anchor ? `/person/${anchor}` : '/timeline')
+  void router.replace(anchor ? `/people/${anchor}` : '/timeline')
 }
 </script>
 
@@ -221,7 +221,7 @@ function deleted() {
                 <router-link
                   v-if="someone.id"
                   class="fam-quiet-link"
-                  :to="`/person/${someone.id}`"
+                  :to="`/people/${someone.id}`"
                   >{{
                     someone.name
                   }}</router-link
@@ -287,7 +287,7 @@ function deleted() {
         <ul v-else class="event-people">
           <li v-for="someone in people" :key="someone.key" class="event-person">
             <span class="event-person__name">
-              <router-link v-if="someone.id" :to="`/person/${someone.id}`">{{
+              <router-link v-if="someone.id" :to="`/people/${someone.id}`">{{
                 someone.name
               }}</router-link>
               <span v-else>{{ someone.name }}</span>

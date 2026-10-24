@@ -154,7 +154,7 @@ async function open(focus = mykola.focus_id) {
     history: createMemoryHistory(),
     routes: [
       { path: '/tree', component: TreeView },
-      { path: '/person/:id', component: { template: '<p>person</p>' } },
+      { path: '/people/:id', component: { template: '<p>person</p>' } },
     ],
   })
   await router.push(`/tree?focus=${focus}`)

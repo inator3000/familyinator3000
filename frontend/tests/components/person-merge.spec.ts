@@ -118,11 +118,11 @@ async function open(id: string = mykolaTree.focus_id) {
   router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/person/:id', component: PersonView },
+      { path: '/people/:id', component: PersonView },
       { path: '/:p(.*)*', component: { template: '<div />' } },
     ],
   })
-  await router.push(`/person/${id}`)
+  await router.push(`/people/${id}`)
   wrapper = mount(
     { template: '<router-view />' },
     { global: { plugins: [router] }, attachTo: document.body },
@@ -207,7 +207,7 @@ describe('merging a duplicate person', () => {
     const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
     expect(merges).toHaveLength(1)
     expect(await merges[0]!.json()).toEqual({ into: TWIN })
-    expect(router.currentRoute.value.path).toBe(`/person/${TWIN}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${TWIN}`)
   })
 
   it('says before the merge when it makes partners of an ancestor and a descendant', async () => {
@@ -244,7 +244,7 @@ describe('merging a duplicate person', () => {
     const merges = sent('POST', `/people/${TWIN}/merge`)
     expect(merges).toHaveLength(1)
     expect(await merges[0]!.json()).toEqual({ into: mykolaTree.focus_id })
-    expect(router.currentRoute.value.path).toBe(`/person/${mykolaTree.focus_id}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${mykolaTree.focus_id}`)
   })
 
   it('shows a refused merge and offers no Merge button that could send it', async () => {
@@ -326,7 +326,7 @@ describe('merging a duplicate person', () => {
     )
     await open(OLD)
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/person/${TWIN}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${TWIN}`)
     expect(document.body.textContent).toContain('Микола Коваленко')
   })
 })

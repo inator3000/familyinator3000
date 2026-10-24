@@ -216,7 +216,7 @@ function saved(record: SourceRecord) {
         </p>
         <section v-for="person in s.shows" :key="person.person_id" class="source-person">
           <h2 class="source-person__name">
-            <router-link :to="`/person/${person.person_id}`">{{ person.display_name }}</router-link>
+            <router-link :to="`/people/${person.person_id}`">{{ person.display_name }}</router-link>
             <span class="fam-years source-person__life">{{ person.lifespan }}</span>
           </h2>
           <ul class="source-facts">

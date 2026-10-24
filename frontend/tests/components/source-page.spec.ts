@@ -52,7 +52,7 @@ describe('Source page', () => {
       routes: [
         { path: '/sources', component: { template: '<p>all sources</p>' } },
         { path: '/sources/:id', component: SourceView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
       ],
     })
   })
@@ -92,7 +92,7 @@ describe('Source page', () => {
     const mykola = [...document.body.querySelectorAll('section')].find((section) =>
       section.querySelector('h2')?.textContent?.includes('Mykola Kovalenko'),
     )!
-    expect(mykola.querySelector('a')?.getAttribute('href')).toBe(`/person/${MYKOLA}`)
+    expect(mykola.querySelector('a')?.getAttribute('href')).toBe(`/people/${MYKOLA}`)
     expect(mykola.textContent).toContain('Birth · 14 May 1921')
     expect(mykola.textContent).toContain('ark. 45 · Primary')
     expect(mykola.querySelector('blockquote')?.textContent).toContain('Born 14 May')

@@ -449,7 +449,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                         ><span class="place-event__sep">{{ index ? ' & ' : ' · ' }}</span
                         ><router-link
                           class="place-event__person fam-quiet-link"
-                          :to="`/person/${person.id}`"
+                          :to="`/people/${person.id}`"
                           >{{
                             person.display_name
                           }}</router-link
@@ -468,7 +468,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               <template v-else>
                 <section v-for="group in p.people_here" :key="group.person.id" class="place-person">
                   <h2 class="place-person__name">
-                    <router-link :to="`/person/${group.person.id}`">{{
+                    <router-link :to="`/people/${group.person.id}`">{{
                       group.person.display_name
                     }}</router-link>
                     <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
@@ -581,7 +581,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   <li v-for="person in group.people" :key="person.id">
                     <router-link
                       class="place-link"
-                      :to="`/person/${person.id}`"
+                      :to="`/people/${person.id}`"
                       :aria-label="personLine(person)"
                       >{{
                         person.display_name

@@ -205,7 +205,7 @@ describe('the import on People', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/people', component: PeopleView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
         { path: '/sources/:id', component: { template: '<p>source</p>' } },
       ],
     })
@@ -340,7 +340,7 @@ describe('the missing media files', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/people', component: PeopleView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
         { path: '/sources/:id', component: { template: '<p>source</p>' } },
       ],
     })
@@ -370,8 +370,8 @@ describe('the missing media files', () => {
       a.getAttribute('href'),
     ])
     expect(links).toEqual([
-      ['Taras Bilyk', `/person/${TARAS}`],
-      ['Birth · 1901 (Taras Bilyk)', `/person/${TARAS}`],
+      ['Taras Bilyk', `/people/${TARAS}`],
+      ['Birth · 1901 (Taras Bilyk)', `/people/${TARAS}`],
       ['S1 · Parish book of Zelenyi Hai', `/sources/${SOURCE}`],
     ])
   })

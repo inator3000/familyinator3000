@@ -170,7 +170,7 @@ function thumbLabel(event: PersonEvent): string {
               <span v-if="item.others.length" class="timeline__people fam-ellipsis">
                 <template v-for="(other, index) in item.others" :key="index"
                   ><template v-if="index"> · </template>{{ roleWord(other.role) }}
-                  <router-link v-if="other.id" class="fam-quiet-link" :to="`/person/${other.id}`">{{
+                  <router-link v-if="other.id" class="fam-quiet-link" :to="`/people/${other.id}`">{{
                     other.name
                   }}</router-link><template v-else>{{ other.name }}</template></template
                 >

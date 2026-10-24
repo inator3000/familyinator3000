@@ -283,7 +283,7 @@ describe('the path on the tree page', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/tree', component: TreeView },
-        { path: '/person/:id', component: { template: '<p>person</p>' } },
+        { path: '/people/:id', component: { template: '<p>person</p>' } },
         { path: '/', component: { template: '<p>dashboard</p>' } },
       ],
     })
@@ -559,7 +559,7 @@ describe('the path on the tree page', () => {
     )
     const away = document.body.querySelector<HTMLAnchorElement>('a.fam-path__name--away')!
     expect(away.textContent?.trim()).toBe('Hanna')
-    expect(away.getAttribute('href')).toBe(`/person/${HANNA}`)
+    expect(away.getAttribute('href')).toBe(`/people/${HANNA}`)
     // Mykola, the chain's top, is the focus already.
     expect(document.body.textContent).toContain('Part of the path is outside this view.')
     expect(lit()).toEqual(names(IRYNA, PETRO, MYKOLA, OLHA))
@@ -590,7 +590,7 @@ describe('the path on the tree page', () => {
     )
     const away = document.body.querySelector<HTMLAnchorElement>('a.fam-path__name--away')!
     expect(away.textContent?.trim()).toBe('You')
-    expect(away.getAttribute('href')).toBe(`/person/${ANDRII}`)
+    expect(away.getAttribute('href')).toBe(`/people/${ANDRII}`)
     expect(document.body.querySelectorAll('a.fam-path__name--away')).toHaveLength(1)
     expect(document.body.textContent).toContain('1 person on this path is not on the tree view.')
     expect(lit()).toEqual(names(PETRO, MYKOLA, OLD_PETRO, HRYHORII))

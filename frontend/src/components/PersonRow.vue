@@ -43,7 +43,7 @@ const label = computed(() =>
 </script>
 
 <template>
-  <InteractiveRow :last="last" :aria-label="label" :to="`/person/${person.id}`">
+  <InteractiveRow :last="last" :aria-label="label" :to="`/people/${person.id}`">
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>

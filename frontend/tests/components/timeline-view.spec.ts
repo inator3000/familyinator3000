@@ -90,7 +90,7 @@ describe('Timeline', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/timeline', component: TimelineView },
-        { path: '/person/:id', component: { template: '<p>person page</p>' } },
+        { path: '/people/:id', component: { template: '<p>person page</p>' } },
         { path: '/places/:id', component: { template: '<p>place page</p>' } },
         { path: '/tree', component: { template: '<p>tree</p>' } },
       ],
@@ -321,7 +321,7 @@ describe('Timeline', () => {
   it('does not reload when the page is left', async () => {
     await visit('/timeline?scope=everyone')
     const before = [sent('/timeline/people').length, sent('/timeline').length]
-    await router.push('/person/P1')
+    await router.push('/people/P1')
     await flushPromises()
     expect([sent('/timeline/people').length, sent('/timeline').length]).toEqual(before)
   })
@@ -333,7 +333,7 @@ describe('Timeline', () => {
     )!
     bar.click()
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/person/${mykola.person.id}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${mykola.person.id}`)
   })
 
   it('lists events by decade with linked people and places, then and now', async () => {
@@ -385,7 +385,7 @@ describe('Timeline', () => {
     expect(people).toEqual(['Mykola Kovalenko', 'godparent Ivan Shevchuk'])
     expect(first.querySelector('a.tl-event__type')?.textContent?.trim()).toBe('Birth')
     expect(first.querySelector('a.tl-event__type')?.getAttribute('href')).toMatch(/^\/events\/.+/)
-    expect(first.querySelector('a[href="/person/P-MYKOLA"]')).not.toBeNull()
+    expect(first.querySelector('a[href="/people/P-MYKOLA"]')).not.toBeNull()
     const placeLink = first.querySelector<HTMLAnchorElement>('a[href="/places/PL-VS"]')!
     expect(placeLink.textContent).toBe('Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia')
     expect(first.textContent).toContain('now: … Myrhorod raion, Poltava oblast')
@@ -422,10 +422,10 @@ describe('Timeline', () => {
     const open = [...document.body.querySelectorAll('a')].find((link) =>
       link.textContent?.includes('Open'),
     )!
-    expect(open.getAttribute('href')).toBe(`/person/${mykola.person.id}`)
+    expect(open.getAttribute('href')).toBe(`/people/${mykola.person.id}`)
     open.click()
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe(`/person/${mykola.person.id}`)
+    expect(router.currentRoute.value.path).toBe(`/people/${mykola.person.id}`)
   })
 
   it('says when no events match the filters', async () => {

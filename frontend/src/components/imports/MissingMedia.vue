@@ -60,7 +60,7 @@ function fileName(path: string): string {
 
 function targetTo(target: Target): string | null {
   if (target.kind === 'source') return `/sources/${target.id}`
-  return target.person_id ? `/person/${target.person_id}` : null
+  return target.person_id ? `/people/${target.person_id}` : null
 }
 
 function targetText(target: Target): string {

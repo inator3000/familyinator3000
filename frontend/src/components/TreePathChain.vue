@@ -56,7 +56,7 @@ const emit = defineEmits<{
           <RouterLink
             v-else
             class="fam-path__name fam-path__name--away"
-            :to="`/person/${who.id}`"
+            :to="`/people/${who.id}`"
             :title="`${who.full}: not on this tree view; opens their page`"
             >{{ who.name }}<n-icon :component="OpenOutline" size="11" /></RouterLink
           >
