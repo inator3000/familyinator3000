@@ -333,7 +333,7 @@ describe('the person page’s actions', () => {
 
   it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {
     await open()
-    const link = named('Open in tree') ?? head().querySelector('a[aria-label="Open in tree"]')
+    const link = head().querySelector('a[aria-label="Open in tree"]')
     expect(link?.getAttribute('href')).toBe(`/tree?focus=${record.id}`)
     expect(menuLabels()).not.toContain('Open in tree')
     expect(menuLabels()).toContain('Delete person')
