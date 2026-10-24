@@ -73,6 +73,8 @@ async function open() {
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  // The phone's Family / Tree choice is remembered on the device: every case starts on Family.
+  localStorage.clear()
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => respond(input))
   setActivePinia(createPinia())
@@ -193,7 +195,6 @@ describe('the family diagram on a phone (up to 600 px)', () => {
 
   // Misaka 19511: «поверни можливість включити tree на person page».
   it('switches to the family’s mini tree, partners and siblings too, and keeps it after a reload', async () => {
-    localStorage.clear()
     newerOnTop = true
     await open()
     const picked = () =>
@@ -230,11 +231,9 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     await pick('Family')
     expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
     expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
-    localStorage.clear()
   })
 
   it('keeps drawing the shown view until the other window arrives', async () => {
-    localStorage.clear()
     await open()
     let release: () => void = () => {}
     mocks.fetcher.mockImplementation(async (input: unknown) => {
@@ -256,7 +255,6 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     await flushPromises()
     expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
     expect(miniNode('Hanna')).toBeDefined()
-    localStorage.clear()
   })
 
   it('opens the full tree centred on whoever is tapped', async () => {
