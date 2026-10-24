@@ -184,7 +184,9 @@ async def test_kin_follows_each_members_own_home_person(api_database):
 # Misaka 19515: the family of a sister's husband sat among the blood relatives. Taras
 # (Home) with his wife, his parents, a sister whose husband brings his own parents and
 # brother, a half-brother by his father's second wife, that wife's son by her first
-# husband, a fourth cousin through his father's line and someone not connected at all.
+# husband, a fourth cousin through his father's line, the cousin's sister who married the
+# half-brother (blood, but her card reads sister-in-law: the nearer relationship) and
+# someone not connected at all.
 IN_LAW_PEOPLE = {
     "taras": ("Тарас", "Коваль", "male"),
     "nataliia": ("Наталія", "Литвин", "female"),
@@ -201,6 +203,7 @@ IN_LAW_PEOPLE = {
     "ivan": ("Іван", "Мельник", "male"),
     "petro": ("Петро", "Мельник", "male"),
     "roman": ("Роман", "Мельник", "male"),
+    "olha": ("Ольга", "Мельник", "female"),
     "vasyl": ("Василь", "Гуменюк", "male"),
     "mykola": ("Микола", "Гуменюк", "male"),
     "liudmyla": ("Людмила", "Гуменюк", "female"),
@@ -220,11 +223,12 @@ IN_LAW_FAMILIES = [
     ("mariia", None, ["olena"]),
     ("olena", None, ["ivan"]),
     ("ivan", None, ["petro"]),
-    ("petro", None, ["roman"]),
+    ("petro", None, ["roman", "olha"]),
     ("vasyl", "oksana", []),
     ("mykola", "liudmyla", ["vasyl", "stepan"]),
     ("ihor", "vira", ["denys"]),
     ("bohdan", "vira", ["kyrylo"]),
+    ("kyrylo", "olha", []),
 ]
 FROM_TARAS = [
     {"taras"},
@@ -243,8 +247,8 @@ FROM_TARAS = [
     {"roman"},
     # the stepbrother: one step away, yet not blood
     {"denys"},
-    # the sister's husband, the stepmother and her first husband
-    {"vasyl", "vira", "ihor"},
+    # the sister's husband, the half-brother's wife, the stepmother and her first husband
+    {"vasyl", "olha", "vira", "ihor"},
     # the sister's husband's parents and brother
     {"mykola", "liudmyla", "stepan"},
     {"zoia"},
