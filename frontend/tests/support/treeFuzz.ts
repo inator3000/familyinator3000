@@ -678,12 +678,26 @@ export function layoutViolations(
 ): string[] {
   const found: string[] = []
   const fail = (kind: string, detail: string) => found.push(`${kind}: ${detail}`)
-  const rowTop = (row: number) => row * (o.nodeH + o.gapY)
   // Newer generations on top: generation g in row -g, children above their parents.
   const flipped = layout.newerOnTop
   const rowOf = (generation: number) => (flipped ? -generation : generation)
   const visible = layout.nodes
   const near = (a: number, b: number) => Math.abs(a - b) < 0.005
+  // Rows of cards (pills are shorter): one top per row, in row order down the screen
+  // (mirrored when flipped), at least a card and a gap apart; a crowded gap may be taller.
+  const tops = new Map<number, number>()
+  for (const node of visible.filter((n) => n.h === o.nodeH)) {
+    const top = tops.get(node.row)
+    if (top === undefined) tops.set(node.row, node.y)
+    else if (top !== node.y) fail('generation rows', `${node.key} off its row's top`)
+  }
+  const rows = [...tops].sort((a, b) => a[0] - b[0])
+  for (let i = 1; i < rows.length; i++) {
+    const [[upper, a], [lower, b]] = [rows[i - 1]!, rows[i]!]
+    const apart = flipped ? a - b : b - a
+    if (apart < (o.nodeH + o.gapY) * (lower - upper) - 0.005)
+      fail('generation rows', `rows ${upper} and ${lower} ${apart} apart`)
+  }
 
   // No two boxes overlap, with at least the couple gap between neighbours in a row.
   const byRow = new Map<number, PlacedNode[]>()
@@ -706,7 +720,7 @@ export function layoutViolations(
   for (const person of tree.people) {
     const node = layout.personNode.get(person.id)
     if (!node) continue
-    if (node.row !== person.generation || node.y !== rowTop(rowOf(person.generation))) {
+    if (node.row !== person.generation) {
       fail('generation rows', `${node.key} in row ${node.row}, generation ${person.generation}`)
     }
     if (node.w !== o.nodeW || node.h !== o.nodeH) fail('node size', node.key)
@@ -770,10 +784,10 @@ export function layoutViolations(
     }
   }
 
-  // Bars stay inside their gap: between the parents' row and the children's.
+  // Bars stay inside a gap, clear of every row of cards (the parents' row may hold none: the
+  // room kept for ancestors).
   for (const { id, bar } of bars) {
-    const row = Math.floor(bar.y1 / (o.nodeH + o.gapY))
-    if (bar.y1 <= rowTop(row) + o.nodeH || bar.y1 >= rowTop(row + 1)) fail('bar inside its gap', id)
+    if (rows.some(([, y]) => bar.y1 >= y && bar.y1 <= y + o.nodeH)) fail('bar inside its gap', id)
   }
 
   // A ghost slot stands for missing parents: above its person, below when flipped.

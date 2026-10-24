@@ -3,6 +3,8 @@ import {
   COMPACT_LAYOUT,
   DESKTOP_LAYOUT,
   layoutTree,
+  MINI_DESKTOP_LAYOUT,
+  MINI_LAYOUT,
   marriageText,
   type PlacedNode,
   type TreeInput,
@@ -29,7 +31,7 @@ import lysenkoBlood from '../fixtures/lysenko-taras-blood-3-2.json'
 import lysenkoSiblings from '../fixtures/lysenko-taras-direct_siblings-3-2.json'
 import petro from '../fixtures/kovalenko-petro-2-1.json'
 import { fuzzWindow, ghostCrossings, layoutViolations, unconnectedCards } from '../support/treeFuzz'
-import { lineCrossings } from '../../src/lib/treeLines'
+import { lineCrossings, wirePaths } from '../../src/lib/treeLines'
 
 const fixtures: Record<string, TreeInput> = {
   mykola: mykola as TreeInput,
@@ -339,7 +341,7 @@ describe('tree layout', () => {
           lanes.set(gap, (lanes.get(gap) ?? new Set()).add(y))
         }
       }
-      // More lanes than fit at the normal spacing: they close up between the rows.
+      // More lanes than fit at the normal spacing: the gap grows (see the lanes' tests below).
       expect(Math.max(...[...lanes.values()].map((ys) => ys.size))).toBeGreaterThan(4)
       expectInvariants(fixtures.crowdedGaps!, layout, o)
     }
@@ -927,6 +929,122 @@ describe('tree layout', () => {
     expect(marriageText({ marriage: 'bef. 1921', divorce: null })).toBe('bef. 1921')
     expect(marriageText({ marriage: '1972', divorce: 'May 1980' })).toBe('1972 ÷ 1980')
     expect(marriageText({ marriage: null, divorce: null })).toBe('')
+  })
+})
+
+describe('parallel lanes between generations (Misaka 19474: a bridge nearly touched the lane above)', () => {
+  const LAYOUTS = [
+    ['desktop', DESKTOP_LAYOUT],
+    ['phone', COMPACT_LAYOUT],
+    ['family card', MINI_DESKTOP_LAYOUT],
+    ['phone family card', MINI_LAYOUT],
+  ] as const
+  // 4 px of clear air at zoom 1 on the desktop tree, proportionally less on smaller layouts;
+  // strokes up to 2 px wide (the quiet lines' dots).
+  const airOf = (o: TreeLayoutOptions) => (4 * o.gapY) / DESKTOP_LAYOUT.gapY
+  const stepOf = (o: TreeLayoutOptions) => o.jump + 2 + airOf(o)
+
+  /** The rows of cards, top down, and each gap's lanes (bars and links) between them. */
+  function gaps(layout: TreeLayout) {
+    const tops = [
+      ...new Set(layout.nodes.filter((n) => n.h === layout.options.nodeH).map((n) => n.y)),
+    ].sort((a, b) => a - b)
+    const lanes = new Map<number, Set<number>>()
+    for (const c of layout.connectors) {
+      for (const y of [...(c.bar ? [c.bar.y1] : []), ...c.links.map((l) => l.segments[0]!.y1)]) {
+        const above = tops.filter((top) => top < y).length - 1
+        lanes.set(above, (lanes.get(above) ?? new Set()).add(y))
+      }
+    }
+    return [...lanes].map(([i, ys]) => ({
+      top: tops[i]!,
+      next: tops[i + 1],
+      ys: [...ys].sort((a, b) => a - b),
+    }))
+  }
+
+  it('keeps adjacent lanes a bridge and its air apart, in every fixture, layout and orientation', () => {
+    let multi = 0
+    for (const [name, tree] of Object.entries(fixtures)) {
+      for (const [mode, o] of LAYOUTS) {
+        for (const newerOnTop of [false, true]) {
+          for (const { ys } of gaps(layoutTree(tree, o, { newerOnTop }))) {
+            if (ys.length > 1) multi++
+            for (let i = 1; i < ys.length; i++)
+              expect(ys[i]! - ys[i - 1]!, `${name} ${mode}`).toBeGreaterThanOrEqual(
+                stepOf(o) - 1e-6,
+              )
+          }
+        }
+      }
+    }
+    expect(multi).toBeGreaterThan(20)
+  })
+
+  it('keeps every bridge clear of the lane above it, on the drawn path', () => {
+    let checked = 0
+    for (const [name, tree] of Object.entries(fixtures)) {
+      for (const [mode, o] of LAYOUTS) {
+        for (const newerOnTop of [false, true]) {
+          const layout = layoutTree(tree, o, { newerOnTop })
+          const paths = Object.values(wirePaths(layout, o.jump, o.bridge)).join('')
+          // A bridge is two arcs: up to its top at the crossing, then down to the line.
+          const arcs = [...paths.matchAll(/A([\d.-]+) ([\d.-]+) 0 0 1 ([\d.-]+) ([\d.-]+)/g)].map(
+            (m) => m.slice(1).map(Number) as [number, number, number, number],
+          )
+          const lanes = layout.connectors.flatMap((c) => [
+            ...(c.bar ? [c.bar] : []),
+            ...c.links.map((l) => l.segments[0]!),
+          ])
+          for (let i = 0; i + 1 < arcs.length; i += 2) {
+            const [rx, , x0, top] = arcs[i]!
+            const [, , x1, base] = arcs[i + 1]!
+            for (const lane of lanes) {
+              const [l, r] = [Math.min(lane.x1, lane.x2), Math.max(lane.x1, lane.x2)]
+              // The lanes above it in its gap.
+              if (lane.y1 >= base - 0.5 || lane.y1 < base - o.gapY || l >= x1 || r <= x0 - rx)
+                continue
+              checked++
+              expect(top - 1 - (lane.y1 + 1), `${name} ${mode}`).toBeGreaterThanOrEqual(
+                airOf(o) - 1e-6,
+              )
+            }
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(100)
+  })
+
+  it('grows a gap with more lanes than fit, rather than squeezing them (fuzz window 1063)', () => {
+    for (const [, o] of LAYOUTS) {
+      const pitch = o.nodeH + o.gapY
+      const layout = layoutTree(fixtures.crowdedGaps!, o)
+      const crowded = gaps(layout).sort((a, b) => b.ys.length - a.ys.length)[0]!
+      expect(crowded.ys.length).toBeGreaterThan(4)
+      // The children's row moves down; the lanes keep their step and stay inside the gap.
+      expect(crowded.next! - crowded.top).toBeGreaterThan(pitch)
+      expect(crowded.ys[crowded.ys.length - 1]!).toBeLessThan(crowded.next!)
+      // The marriage labels keep their room above the highest lane, as before.
+      expect(crowded.ys[0]!).toBeGreaterThanOrEqual(
+        crowded.top + o.nodeH + Math.round(o.gapY * 0.36),
+      )
+    }
+  })
+
+  it('leaves a gap with one lane as it was: the lane in its middle, the gap no taller', () => {
+    let single = 0
+    for (const [name, tree] of Object.entries(fixtures)) {
+      for (const [mode, o] of LAYOUTS) {
+        for (const { top, next, ys } of gaps(layoutTree(tree, o))) {
+          if (ys.length !== 1) continue
+          single++
+          expect(ys[0], `${name} ${mode}`).toBe(top + o.nodeH + o.gapY / 2)
+          if (next !== undefined) expect(next - top, `${name} ${mode}`).toBe(o.nodeH + o.gapY)
+        }
+      }
+    }
+    expect(single).toBeGreaterThan(100)
   })
 })
 

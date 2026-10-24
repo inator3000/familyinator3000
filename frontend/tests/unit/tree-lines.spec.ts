@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  bridgeAir,
   COMPACT_LAYOUT,
   DESKTOP_LAYOUT,
   layoutTree,
@@ -97,9 +98,10 @@ describe('line jumps', () => {
     [MINI_LAYOUT, 3],
   ] as const
 
-  it('stands a bridge clear of the line it jumps, and no higher than the next lane above', () => {
+  it('stands a bridge clear of the line it jumps, and flatter under a lane packed close above', () => {
     for (const [options, air] of AIR) {
-      // A stem crossing the bar at x 120, and another family's bar one lane (7.5 px) above.
+      // A stem crossing the bar at x 120, and another family's bar only 7.5 px above (the
+      // layout keeps lanes further apart; a hand-made window here).
       const above = connector('u', { bar: h(92.5, 60, 200) })
       const { solid } = wirePaths(
         layoutOf([bar, through, above], options),
@@ -107,14 +109,16 @@ describe('line jumps', () => {
         options.bridge,
       )
       // The bar's own bridge (the bar above hops the stem too).
-      const hop = arcs(solid).filter((a) => a.y === 100 || a.y === 100 - options.jump)
+      const hop = arcs(solid).filter((a) => a.y > 95)
       expect(hop).toHaveLength(2)
       const [foot, end] = [hop[0]!.x - hop[0]!.rx, hop[1]!.x]
       // Clear air between each foot's stroke and the stem's.
       expect(120 - 0.75 - (foot + 0.75)).toBeGreaterThanOrEqual(air)
       expect(end - 0.75 - (120 + 0.75)).toBeGreaterThanOrEqual(air)
-      // The top keeps air under the line above.
-      expect(hop[0]!.y - 0.75 - (92.5 + 0.75)).toBeGreaterThanOrEqual(1)
+      // Misaka 19474: the top keeps the bridge air under the line above, even its 2 px dots.
+      expect(hop[0]!.y - 1 - (92.5 + 1)).toBeGreaterThanOrEqual(bridgeAir(options) - 1e-9)
+      expect(hop[0]!.ry).toBeLessThanOrEqual(options.jump)
+      expect(hop[0]!.ry).toBeGreaterThan(0)
     }
   })
 

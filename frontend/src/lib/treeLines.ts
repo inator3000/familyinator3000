@@ -4,7 +4,7 @@
  * horizontal line hops over it with a low arc bulging toward the top of the screen, so two
  * lines that only cross never read as joined. Pure geometry on a laid-out tree.
  */
-import type { Segment, TreeLayout } from './treeLayout'
+import { bridgeAir, type Segment, type TreeLayout, WIRE_WIDTH } from './treeLayout'
 
 /** How far from a line's ends and from each other two lines must be to count as crossing. */
 const EPS = 0.5
@@ -69,11 +69,18 @@ function grouped(xs: number[], radius: number): [number, number][] {
 /** One horizontal line left to right, hopping at `xs`: hops closer than two radii share one
  * bridge. A bridge is half an ellipse, `bridge` wide on each side of its crossing so the
  * arc's feet stand clear of the line it jumps, and only `jump` high: the gap between
- * generations holds parallel lines and marriage labels a few pixels above. A bridge needs its
- * radius of plain line on both sides (from the line's ends and from `junctions`, where other
- * lines meet it); near a junction it narrows (to `jump` at the least), and with less room
- * still the crossing is drawn plain, so a junction is never bent into a hook. */
-function hopping(h: Segment, xs: number[], { bridge, jump }: Radii, junctions: number[]): string {
+ * generations holds parallel lines and marriage labels above, and under a line or a card
+ * closer than the layout's lane step a bridge is flatter, keeping its `headroom`. A bridge
+ * needs its radius of plain line on both sides (from the line's ends and from `junctions`,
+ * where other lines meet it); near a junction it narrows (to `jump` at the least), and with
+ * less room still the crossing is drawn plain, so a junction is never bent into a hook. */
+function hopping(
+  h: Segment,
+  xs: number[],
+  { bridge, jump }: Radii,
+  junctions: number[],
+  headroom: (from: number, to: number, y: number) => number,
+): string {
   const [left, right] = [Math.min(h.x1, h.x2), Math.max(h.x1, h.x2)]
   const y = h.y1
   const stops = [left, right, ...junctions]
@@ -96,9 +103,11 @@ function hopping(h: Segment, xs: number[], { bridge, jump }: Radii, junctions: n
   if (!kept.length) return `M${left} ${y}H${right}`
   let d = `M${left} ${y}`
   for (const [from, to, rx] of kept) {
-    d += `H${from - rx}A${rx} ${jump} 0 0 1 ${from} ${y - jump}`
+    // Flatter where a line or a card above leaves less room than `jump` (Misaka 19474).
+    const ry = Math.max(1, Math.min(jump, headroom(from - rx, to + rx, y)))
+    d += `H${from - rx}A${rx} ${ry} 0 0 1 ${from} ${y - ry}`
     if (to > from) d += `H${to}`
-    d += `A${rx} ${jump} 0 0 1 ${to + rx} ${y}`
+    d += `A${rx} ${ry} 0 0 1 ${to + rx} ${y}`
   }
   return `${d}H${right}`
 }
@@ -138,15 +147,36 @@ export function wirePaths(
         (v) => isVertical(v) && (Math.abs(v.y1 - h.y1) < 0.01 || Math.abs(v.y2 - h.y1) < 0.01),
       )
       .map((v) => v.x1)
+  // What a bridge stays under, with `bridgeAir` between: every horizontal line (both strands
+  // of a double one) and every card's bottom edge.
+  const air = bridgeAir(layout.options)
+  const ceilings = [
+    ...all.filter(isHorizontal).flatMap((s) =>
+      (s.double ? [s.y1 - offset, s.y1 + offset] : [s.y1]).map((y) => ({
+        x1: Math.min(s.x1, s.x2),
+        x2: Math.max(s.x1, s.x2),
+        y: y + WIRE_WIDTH / 2,
+        line: s as Segment | null,
+      })),
+    ),
+    ...layout.nodes.map((n) => ({ x1: n.x, x2: n.x + n.w, y: n.y + n.h, line: null })),
+  ]
+  // A double line's strands are not each other's ceiling.
+  const headroom = (own: Segment) => (from: number, to: number, y: number) =>
+    Math.min(
+      ...ceilings
+        .filter((c) => c.line !== own && c.y < y - EPS && c.x1 < to && c.x2 > from)
+        .map((c) => y - WIRE_WIDTH / 2 - air - c.y),
+    )
   const paths = {
     solid: [] as string[],
     dashed: [] as string[],
     quiet: [] as string[],
     quietDashed: [] as string[],
   }
-  const draw = (s: Segment, xs: number[] | undefined, junctions: () => number[]) =>
+  const draw = (s: Segment, xs: number[] | undefined, junctions: () => number[], own = s) =>
     xs
-      ? hopping(s, xs, { bridge, jump: radius }, junctions())
+      ? hopping(s, xs, { bridge, jump: radius }, junctions(), headroom(own))
       : s.x1 === s.x2
         ? `M${s.x1} ${s.y1}V${s.y2}`
         : `M${s.x1} ${s.y1}H${s.x2}`
@@ -170,7 +200,7 @@ export function wirePaths(
   for (const s of all) {
     const xs = hops.get(s)
     let d: string
-    if (!s.double) d = draw(trimmed(s), xs, () => junctionsOn(s))
+    if (!s.double) d = draw(trimmed(s), xs, () => junctionsOn(s), s)
     else if (s.x1 === s.x2) {
       d =
         `M${s.x1 - offset} ${s.y1}H${s.x1 + offset}` +
@@ -178,8 +208,8 @@ export function wirePaths(
         draw({ ...s, x1: s.x1 + offset, x2: s.x1 + offset }, undefined, () => [])
     } else {
       d =
-        draw({ ...s, y1: s.y1 - offset, y2: s.y1 - offset }, xs, () => junctionsOn(s)) +
-        draw({ ...s, y1: s.y1 + offset, y2: s.y1 + offset }, xs, () => junctionsOn(s))
+        draw({ ...s, y1: s.y1 - offset, y2: s.y1 - offset }, xs, () => junctionsOn(s), s) +
+        draw({ ...s, y1: s.y1 + offset, y2: s.y1 + offset }, xs, () => junctionsOn(s), s)
     }
     paths[s.quiet ? (s.dashed ? 'quietDashed' : 'quiet') : s.dashed ? 'dashed' : 'solid'].push(d)
   }
