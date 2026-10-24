@@ -494,7 +494,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <!-- A desktop: the two everyday actions as icons, the rest in «…». A phone: only «…»,
                in the card's top-right corner. -->
           <div v-if="isMobile" class="person-head__corner">
-            <ActionMenu :options="menu" aria-label="More actions" @select="onMenu" />
+            <ActionMenu
+              :options="menu"
+              aria-label="More actions"
+              :disabled="homeBusy"
+              @select="onMenu"
+            />
           </div>
           <div v-else class="person-head__actions">
             <n-tooltip trigger="hover">
@@ -984,7 +989,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   right: 8px;
 }
 .person-head--corner .person-head__copy {
-  padding-right: 28px;
+  padding-right: 36px;
 }
 .person-mini {
   margin-top: 16px;
