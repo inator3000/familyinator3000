@@ -45,11 +45,11 @@ async def possible_duplicates_of(
         )
     ).all()
     keys: dict[UUID, set[tuple[str, str]]] = defaultdict(set)
-    primary: dict[UUID, tuple[int, str]] = {}
+    primary: dict[UUID, tuple] = {}
     for pid, position, given, patronymic, surname in rows:
         keys[pid] |= duplicates.name_keys([(given, surname)])
         if pid not in primary or position < primary[pid][0]:
-            primary[pid] = (position, name_rules.full_name(given, patronymic, surname))
+            primary[pid] = (position, given, patronymic, surname)
     focus = set(keys) if person_ids is None else {pid for pid in person_ids if keys.get(pid)}
     mine = {key for pid in focus for key in keys[pid]}
     namesakes = {pid for pid, found in keys.items() if found & mine}
@@ -84,7 +84,7 @@ async def possible_duplicates_of(
             (
                 {
                     "id": other,
-                    "display_name": primary[other][1],
+                    "display_name": name_rules.full_name(*primary[other][1:]),
                     "birth_year": years.get(other),
                     "reason": reason,
                 }

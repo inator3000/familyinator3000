@@ -19,6 +19,7 @@ import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
+from functools import lru_cache
 from uuid import UUID
 
 from app.domain import names as name_rules
@@ -32,8 +33,10 @@ _UNDECOMPOSED = str.maketrans(
 _DOUBLED = re.compile(r"(.)\1+")
 
 
+@lru_cache(maxsize=16384)
 def match_key(text: str | None) -> str:
-    """The form a given name or a surname is compared by ('' for none)."""
+    """The form a given name or a surname is compared by ('' for none). Kept per text: an
+    archive's names repeat, and the tree's cards check every name of it."""
 
     if not text:
         return ""

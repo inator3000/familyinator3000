@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
 from app.application.archive.suggestions import kinds, research_data
-from app.application.archive.summaries import snapshot
+from app.application.archive.summaries import kept_snapshot, snapshot
 from app.application.archive.views import FamilyDates
 from app.application.people.queries import has_unsourced, missing_parents
 from app.application.tree.cities import city
@@ -114,10 +114,10 @@ async def tree(
     }
     if focus is None:
         return TreeOut.model_validate(empty)
-    # The whole archive's snapshot, kept between requests: the cards' research suggestions
-    # read the birth fathers' names and the archive's namesakes, beyond the window.
-    snap = await snapshot(db, workspace_id)
-    rows = snap.rows
+    # A whole archive's snapshot already kept (People or the Dashboard read it since the last
+    # change) has the window's summaries and their research worked out; else the window's own.
+    kept = kept_snapshot(workspace_id)
+    rows = kept.rows if kept is not None else await store.load_graph(db, workspace_id)
     graph = rows.graph
     window = graph.window(focus, window_up, window_down, mode.value, cap=WINDOW_CAP)
     kinship: dict[UUID, Kinship | None] = {}
@@ -125,7 +125,12 @@ async def tree(
         engine = await kinship_engine(db, workspace_id, rows)
         language = relation_language or settings.relation_language
         kinship = engine.relations(home, window.generation, NAMERS[language])
-    research = await research_data(db, snap)
+    if kept is not None:
+        snap = kept
+        research = await research_data(db, snap)
+    else:
+        snap = await snapshot(db, workspace_id, window.generation, rows=rows)
+        research = await research_data(db, snap, set(window.generation))
     dates = FamilyDates(
         await store.load_participations(
             db, workspace_id, person_ids=(), family_ids=set(window.families), principal_only=True

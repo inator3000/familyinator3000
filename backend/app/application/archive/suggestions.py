@@ -13,12 +13,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import duplicates as duplicate_reads
 from app.application.archive import store
-from app.application.archive.summaries import Snapshot
+from app.application.archive.summaries import Snapshot, birth_surname
 from app.application.media import reads as media_reads
 from app.application.name_forms import rules as name_rules
 from app.domain import name_forms
 from app.domain.dates import GenealogicalDate
-from db.models import Event, SuggestionDismissal
+from db.models import Event, Person, PersonName, SuggestionDismissal
 
 # The facts a source is asked for one by one; the person's other events are one suggestion.
 VITALS = ("birth", "marriage", "death")
@@ -27,13 +27,15 @@ VITALS = ("birth", "marriage", "death")
 @dataclass
 class ResearchData:
     """What the rule reads beyond the snapshot, for its people: the name forms, possible
-    duplicates, photo dates and the "Not needed" answers."""
+    duplicates, photo dates, the "Not needed" answers and their birth fathers' names."""
 
     patronymics: list[name_forms.PatronymicRule]
     surnames: list[name_forms.SurnameRule]
     duplicates: dict[UUID, list[dict]]
     photos: dict[UUID, list[GenealogicalDate | None]]
     dismissed: set[tuple[UUID, str]]
+    # A birth parent's sex and names as a summary gives them (``father_fields``).
+    parents: dict[UUID, dict] = field(default_factory=dict)
     _lists: dict[UUID, list[dict]] = field(default_factory=dict)
 
 
@@ -53,6 +55,26 @@ async def research_data(
     )
     if person_ids is not None:
         dismissals = dismissals.where(SuggestionDismissal.person_id.in_(person_ids))
+    scope = set(snap.people) if person_ids is None else person_ids
+    parent_ids = {
+        parent.person_id
+        for pid in scope
+        for parent in snap.graph.parents(pid)
+        if parent.relation == "birth"
+    }
+    parents = {
+        pid: father_fields(snap.names.get(pid, []), snap.people[pid].sex)
+        for pid in parent_ids
+        if pid in snap.people
+    }
+    if outside := parent_ids - set(parents):
+        names = await store.load_names(db, workspace_id, outside)
+        for pid, sex in await db.execute(
+            select(Person.id, Person.sex).where(
+                Person.workspace_id == workspace_id, Person.id.in_(outside)
+            )
+        ):
+            parents[pid] = father_fields(names.get(pid, []), sex)
     data = ResearchData(
         patronymics=name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id)),
         surnames=name_rules.surname_rules(await name_rules.surname_rows(db, workspace_id)),
@@ -61,21 +83,34 @@ async def research_data(
         ),
         photos=await media_reads.photo_dates(db, workspace_id, person_ids),
         dismissed={(pid, kind) for pid, kind in await db.execute(dismissals)},
+        parents=parents,
     )
     if person_ids is None:
         snap.research = data
     return data
 
 
-def birth_father(snap: Snapshot, person_id: UUID) -> dict | None:
-    """The summary of the person's first male birth parent in the snapshot."""
+def father_fields(names: list[PersonName], sex: str) -> dict:
+    """What the name forms read of a father, as his summary has it: the primary name's parts,
+    the birth surname and the sex."""
+
+    primary = names[0] if names else None
+    return {
+        "given": primary.given if primary else None,
+        "patronymic": primary.patronymic if primary else None,
+        "surname": primary.surname if primary else None,
+        "birth_surname": birth_surname(names),
+        "sex": sex,
+    }
+
+
+def birth_father(snap: Snapshot, data: ResearchData, person_id: UUID) -> dict | None:
+    """The person's first male birth parent."""
 
     for parent in snap.graph.parents(person_id):
-        if parent.relation != "birth" or parent.person_id not in snap.people:
-            continue
-        summary = snap.summary(parent.person_id)
-        if summary["sex"] == "male":
-            return summary
+        found = data.parents.get(parent.person_id) if parent.relation == "birth" else None
+        if found is not None and found["sex"] == "male":
+            return found
     return None
 
 
@@ -83,7 +118,7 @@ def name_hints(snap: Snapshot, data: ResearchData, person_id: UUID) -> dict:
     """A missing patronymic or surname in the birth father's form."""
 
     summary = snap.summary(person_id)
-    father = birth_father(snap, person_id)
+    father = birth_father(snap, data, person_id)
     lacks = not summary["patronymic"] or name_rules.lacks_surname(summary)
     if father is None or not lacks:
         return {"patronymic": None, "surname": None}
@@ -182,8 +217,8 @@ def suggestions(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[dic
         )
     if not summary["living"] and summary["death"] is None:
         items.append({"key": "death", "kind": "death"})
-    missing = snap.missing_parents(person_id)
-    if missing["father"] or missing["mother"]:
+    # A parent is missing: then a father or a mother is offered (``Snapshot.missing_parents``).
+    if snap.graph.missing_parents(person_id)[1] > 0:
         items.append({"key": "parents", "kind": "parents"})
     photo = snap.photo_gap(person_id, data.photos)
     if photo is not None:

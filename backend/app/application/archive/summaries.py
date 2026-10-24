@@ -342,6 +342,13 @@ def facts_from(participations: Iterable[store.Participation]) -> dict[UUID, list
     return facts
 
 
+def kept_snapshot(workspace_id: UUID, today: date | None = None) -> Snapshot | None:
+    """The whole archive's snapshot if one is kept for its revision and the day; never
+    builds one."""
+
+    return _KEPT.get((workspace_id, revisions.revision(workspace_id), today or clock.today()))
+
+
 async def snapshot(
     db: AsyncSession,
     workspace_id: UUID,
