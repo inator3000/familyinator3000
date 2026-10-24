@@ -782,6 +782,32 @@ class DuplicateDismissal(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+# The research suggestions a member may answer "Not needed": true of the record and
+# still not wanted (a sex left unknown, no patronymic or surname to add).
+DISMISSABLE_SUGGESTIONS = ("sex", "patronymic", "surname")
+
+
+class SuggestionDismissal(Base):
+    """A research suggestion a member answered "Not needed" for one person ("Keep unknown"
+    for the sex): never suggested for them again. Goes with the person."""
+
+    __tablename__ = "suggestion_dismissals"
+    __table_args__ = (
+        _person_key("person_id", "suggestion_dismissals", cascade=True),
+        CheckConstraint(
+            "kind IN (" + ", ".join(f"'{kind}'" for kind in DISMISSABLE_SUGGESTIONS) + ")",
+            name="ck_suggestion_dismissals_kind",
+        ),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
 NAME_FORM_MATCHES = ("exact", "ending")
 
 

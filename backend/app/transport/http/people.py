@@ -14,6 +14,7 @@ from app.application.people import commands, queries
 from app.contracts.families import RelativeIn, RelativeOut
 from app.contracts.people import (
     NotDuplicateIn,
+    NotNeededIn,
     PersonCreate,
     PersonDeletedOut,
     PersonMergeIn,
@@ -291,6 +292,30 @@ async def not_duplicate(
     suggested again on either page. Answers the person's page without it."""
 
     return await commands.not_duplicate(
+        person_id=person_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+    )
+
+
+@router.post(
+    "/people/{person_id}/not-needed",
+    response_model=PersonOut,
+    responses=_errors(errors.PERSON_NOT_FOUND),
+)
+async def not_needed(
+    person_id: UUID,
+    payload: NotNeededIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Research's "Not needed" ("Keep unknown" for the sex): the person's suggestion of
+    that kind is true and still does not apply, and is never suggested for them again (the
+    page, the tree's count, the counters). Answers the person's page without it."""
+
+    return await commands.not_needed(
         person_id=person_id,
         payload=payload,
         workspace=workspace,

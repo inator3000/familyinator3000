@@ -12,6 +12,7 @@ from collections import OrderedDict, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import date
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
@@ -54,6 +55,11 @@ class Snapshot:
     portraits: dict[UUID, Portrait] = field(default_factory=dict)
     # Every principal participation read (the whole archive's, when it is whole).
     principals: list = field(default_factory=list)
+    # Those of the families (each family's events, with its participation).
+    family_parts: dict[UUID, list[store.Participation]] = field(default_factory=dict)
+    workspace_id: UUID | None = None
+    # Research's data for everyone in the snapshot (``suggestions.research_data``).
+    research: Any = None
     _cache: dict[UUID, dict] = field(default_factory=dict)
     _relatives: dict[UUID, RelativeBirths] = field(default_factory=dict)
 
@@ -389,9 +395,11 @@ async def snapshot(
         principal_only=True,
     )
     family_events: dict[UUID, list[Event]] = defaultdict(list)
+    family_parts: dict[UUID, list[store.Participation]] = defaultdict(list)
     for item in participations:
         if item.participant.family_id is not None:
             family_events[item.participant.family_id].append(item.event)
+            family_parts[item.participant.family_id].append(item)
     today = today or clock.today()
     built = Snapshot(
         rows,
@@ -404,6 +412,8 @@ async def snapshot(
         places=await load_places(db, workspace_id, today),
         portraits=await media_reads.portraits_by_person(db, workspace_id),
         principals=participations,
+        family_parts=family_parts,
+        workspace_id=workspace_id,
     )
     if key is not None:
         _KEPT[key] = built

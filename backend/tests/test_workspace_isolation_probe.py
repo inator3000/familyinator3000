@@ -228,6 +228,7 @@ SEPARATE = dict(
             "POST /api/people/{person_id}/merge-preview", person_id="merge_from", into="merge_into"
         ),
         _own("POST /api/people/{person_id}/not-duplicate", person_id="merge_from"),
+        _own("POST /api/people/{person_id}/not-needed", person_id="merge_from"),
         _own("POST /api/media/{media_id}/links", media_id="media2_id"),
         _own("DELETE /api/people/{person_id}", person_id="doomed_person"),
         _own("DELETE /api/families/{family_id}", family_id="doomed_family"),
@@ -335,6 +336,7 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             "POST /api/people/{person_id}/merge": lambda i: {"into": i["into"]},
             "POST /api/people/{person_id}/merge-preview": lambda i: {"into": i["into"]},
             "POST /api/people/{person_id}/not-duplicate": lambda i: {"other": i["merge_into"]},
+            "POST /api/people/{person_id}/not-needed": lambda _i: {"kind": "sex"},
             "PUT /api/people/{person_id}/portrait": lambda i: {
                 "media_id": i["media_id"],
                 "crop": {"x": 0, "y": 0, "w": 0.5, "h": 0.5},
@@ -482,6 +484,7 @@ NOT_OWNED_MODELS = {
     "tree_settings": "a member's own tree view settings, keyed by (workspace, user)",
     "merged_records": "merged ids, keyed by (workspace, kind, from_id); read with the workspace",
     "duplicate_dismissals": "dismissed pairs, keyed by (workspace, person1, person2)",
+    "suggestion_dismissals": "Not needed answers, keyed by (workspace, person, kind)",
 }
 
 

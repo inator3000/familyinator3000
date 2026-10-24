@@ -1165,6 +1165,16 @@
         "title": "DateQualifier",
         "type": "string"
       },
+      "DismissableSuggestion": {
+        "description": "The suggestions that can be true of a record and still not apply.",
+        "enum": [
+          "sex",
+          "patronymic",
+          "surname"
+        ],
+        "title": "DismissableSuggestion",
+        "type": "string"
+      },
       "DuplicateReason": {
         "enum": [
           "years",
@@ -4893,6 +4903,20 @@
         "title": "NotDuplicateIn",
         "type": "object"
       },
+      "NotNeededIn": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/DismissableSuggestion",
+            "description": "The suggestion that does not apply"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "NotNeededIn",
+        "type": "object"
+      },
       "OldestLineOut": {
         "additionalProperties": false,
         "description": "The strongest evidence this person passes to a new ancestor: the\nperson (generations 0, own birth) or a descendant g generations down\n(g ≤ 6) whose latest birth day, 15 years earlier per generation, is the\nearliest (ties: the nearer generation). A new parent of this person is\ndeceased when ``latest`` is more than 110 − 15·(generations + 1) years\nbefore today, compared by the day.",
@@ -6484,6 +6508,14 @@
             "title": "Sources",
             "type": "array"
           },
+          "suggestions": {
+            "description": "Next steps for the record, one rule for the person page, the tree's panel, the tree card's count and the research counters: conflict (one per event type with competing records), duplicate (one per possible duplicate), source (the preferred birth, each family's marriage and the death, without a citation and not in conflict), events_source (the other events without a citation), names_source (names without a citation), birth (no birth date), death (not living and no death recorded), parents (the birth family lacks a parent), photo (the Photo gap), sex (unknown), patronymic (none; the name forms give one from the birth father), surname (none: the name forms' form of the father's, else asked for as unknown). sex, patronymic and surname answered POST /people/{id}/not-needed are left out",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionOut"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
           "surname": {
             "anyOf": [
               {
@@ -6548,6 +6580,7 @@
           "sex_hint",
           "possible_duplicates",
           "photo",
+          "suggestions",
           "places",
           "citations",
           "sources",
@@ -8902,9 +8935,24 @@
             "title": "Missing Parents",
             "type": "integer"
           },
+          "names_to_add": {
+            "description": "People with a patronymic or a surname to add (a `patronymic` or `surname` suggestion)",
+            "title": "Names To Add",
+            "type": "integer"
+          },
           "photo": {
             "description": "People with a Photo gap (the person's `photo` is not null)",
             "title": "Photo",
+            "type": "integer"
+          },
+          "possible_duplicates": {
+            "description": "People with a possible duplicate (a `duplicate` suggestion)",
+            "title": "Possible Duplicates",
+            "type": "integer"
+          },
+          "sex_unknown": {
+            "description": "People whose sex is unknown and not answered Keep unknown (a `sex` suggestion)",
+            "title": "Sex Unknown",
             "type": "integer"
           },
           "unsourced_events": {
@@ -8935,6 +8983,11 @@
             "title": "Without Birth Date",
             "type": "integer"
           },
+          "without_death": {
+            "description": "People not living with no death recorded (a `death` suggestion)",
+            "title": "Without Death",
+            "type": "integer"
+          },
           "without_parents": {
             "description": "People with no parent recorded at all",
             "title": "Without Parents",
@@ -8956,7 +9009,11 @@
           "unsourced_names",
           "unsourced_people",
           "without_sources",
-          "photo"
+          "photo",
+          "possible_duplicates",
+          "without_death",
+          "sex_unknown",
+          "names_to_add"
         ],
         "title": "ResearchOut",
         "type": "object"
@@ -9891,6 +9948,132 @@
           "link_uk"
         ],
         "title": "StepParentOut",
+        "type": "object"
+      },
+      "SuggestionKind": {
+        "description": "Research suggestions, in the order a person's list gives them.",
+        "enum": [
+          "conflict",
+          "duplicate",
+          "source",
+          "events_source",
+          "names_source",
+          "birth",
+          "death",
+          "parents",
+          "photo",
+          "sex",
+          "patronymic",
+          "surname"
+        ],
+        "title": "SuggestionKind",
+        "type": "string"
+      },
+      "SuggestionOut": {
+        "additionalProperties": false,
+        "description": "One research suggestion: what it is about; the words and the action are the\nclient's.",
+        "properties": {
+          "count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "events_source: the other events without a source; names_source: the names without one",
+            "title": "Count"
+          },
+          "dismissable": {
+            "default": false,
+            "description": "POST /people/{id}/not-needed can hide it (sex, patronymic, surname)",
+            "title": "Dismissable",
+            "type": "boolean"
+          },
+          "duplicate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PossibleDuplicateOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "source: the event without a source; birth: the birth recorded without a date (null: none recorded)",
+            "title": "Event Id"
+          },
+          "event_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "conflict: the event type of the competing records; source: birth, marriage or death",
+            "title": "Event Type"
+          },
+          "key": {
+            "description": "Stable within the person: conflict-<event type>, duplicate-<person id>, source-<event id>, events-source, names-source, birth, death, parents, photo, sex, patronymic, surname",
+            "title": "Key",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/SuggestionKind"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "patronymic / surname: the form the name forms give; null for a surname they have nothing for (asked for as unknown)",
+            "title": "Name"
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PhotoGap"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "photo: the Photo gap"
+          },
+          "sex_hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SexHintOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "sex: what the patronymic tells, if anything"
+          }
+        },
+        "required": [
+          "key",
+          "kind"
+        ],
+        "title": "SuggestionOut",
         "type": "object"
       },
       "SuggestionRelation": {
@@ -10882,6 +11065,14 @@
             "title": "Sourced",
             "type": "boolean"
           },
+          "suggestions": {
+            "description": "The kind of each of the person's research suggestions, one per suggestion in their order (the person page's `suggestions`). Next steps for the record, one rule for the person page, the tree's panel, the tree card's count and the research counters: conflict (one per event type with competing records), duplicate (one per possible duplicate), source (the preferred birth, each family's marriage and the death, without a citation and not in conflict), events_source (the other events without a citation), names_source (names without a citation), birth (no birth date), death (not living and no death recorded), parents (the birth family lacks a parent), photo (the Photo gap), sex (unknown), patronymic (none; the name forms give one from the birth father), surname (none: the name forms' form of the father's, else asked for as unknown). sex, patronymic and surname answered POST /people/{id}/not-needed are left out",
+            "items": {
+              "$ref": "#/components/schemas/SuggestionKind"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          },
           "surname": {
             "anyOf": [
               {
@@ -10937,7 +11128,8 @@
           "generation",
           "city",
           "kinship",
-          "photo"
+          "photo",
+          "suggestions"
         ],
         "title": "TreePersonOut",
         "type": "object"
@@ -43996,6 +44188,493 @@
           }
         ],
         "summary": "Not Duplicate",
+        "tags": [
+          "people"
+        ]
+      }
+    },
+    "/api/people/{person_id}/not-needed": {
+      "post": {
+        "description": "Research's \"Not needed\" (\"Keep unknown\" for the sex): the person's suggestion of\nthat kind is true and still does not apply, and is never suggested for them again (the\npage, the tree's count, the counters). Answers the person's page without it.",
+        "operationId": "not_needed_api_people__person_id__not_needed_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "person_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Person Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Workspace-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotNeededIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PersonOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_id_invalid",
+                            "workspace_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "api_token_workspace_missing"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_mismatch",
+                            "workspace_read_only",
+                            "workspace_role_invalid",
+                            "workspace_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "person.not_found",
+                            "workspace_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found)"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_timeout"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body was not received in time"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_too_large"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body is larger than 1048576 bytes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Not Needed",
         "tags": [
           "people"
         ]

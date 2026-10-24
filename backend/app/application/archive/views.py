@@ -9,7 +9,6 @@ from uuid import UUID
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.archive import duplicates as duplicate_reads
 from app.application.archive import store
 from app.application.archive.citations import (
     CitationRows,
@@ -19,6 +18,12 @@ from app.application.archive.citations import (
 )
 from app.application.archive.places import PlaceIndex
 from app.application.archive.presenters import date_out, event_label, event_out
+from app.application.archive.suggestions import (
+    name_hints,
+    research_data,
+    sex_hint,
+    suggestions,
+)
 from app.application.archive.summaries import (
     Snapshot,
     name_display,
@@ -28,8 +33,7 @@ from app.application.archive.summaries import (
 from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
-from app.application.name_forms import rules as name_rules
-from app.domain import name_forms, relatives_uk
+from app.domain import relatives_uk
 from app.domain.graph import shown_kind
 from app.domain.people import ENDING_TYPES
 from db.models import Event, EventParticipant, Family
@@ -248,38 +252,6 @@ async def summaries(
     return {pid: snap.summary(pid) for pid in person_ids}
 
 
-async def _name_suggestions(db, workspace_id: UUID, graph, snap, person_id: UUID) -> dict:
-    """A missing patronymic or surname in the birth father's form, for the research list."""
-
-    summary = snap.summary(person_id)
-    fathers = [
-        snap.summary(parent.person_id)
-        for parent in graph.parents(person_id)
-        if parent.relation == "birth" and snap.summary(parent.person_id).get("sex") == "male"
-    ]
-    lacks = not summary.get("patronymic") or name_rules.lacks_surname(summary)
-    if not fathers or not lacks:
-        return {"patronymic": None, "surname": None}
-    return name_rules.person_hints(
-        name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id)),
-        name_rules.surname_rules(await name_rules.surname_rows(db, workspace_id)),
-        summary,
-        fathers[0],
-    )
-
-
-async def _sex_hint(db, workspace_id: UUID, summary: dict) -> dict | None:
-    """What the patronymic says of a person whose sex is unknown, for the research list's
-    "Set sex". Nothing is set by it."""
-
-    patronymic = summary.get("patronymic")
-    if summary.get("sex") != "unknown" or not patronymic:
-        return None
-    rules = name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id))
-    sex = name_forms.sex_from_patronymic(rules, patronymic)
-    return {"sex": sex, "patronymic": patronymic} if sex else None
-
-
 async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> dict:
     person = await store.get_person(db, workspace_id, person_id)
     rows = await store.load_graph(db, workspace_id)
@@ -315,6 +287,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
     )
     snap = view.snap
     summary = snap.summary(person_id)
+    research = await research_data(db, snap, {person_id})
 
     events = []
     for item in own:
@@ -497,14 +470,11 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "events": events,
         "relatives": relatives,
         "missing_parents": snap.missing_parents(person_id),
-        "name_suggestions": await _name_suggestions(db, workspace_id, graph, snap, person_id),
-        "sex_hint": await _sex_hint(db, workspace_id, snap.summary(person_id)),
-        "possible_duplicates": await duplicate_reads.possible_duplicates(
-            db, workspace_id, person_id, graph
-        ),
-        "photo": snap.photo_gap(
-            person_id, await media_reads.photo_dates(db, workspace_id, {person_id})
-        ),
+        "name_suggestions": name_hints(snap, research, person_id),
+        "sex_hint": sex_hint(research, summary),
+        "possible_duplicates": research.duplicates.get(person_id, []),
+        "photo": snap.photo_gap(person_id, research.photos),
+        "suggestions": suggestions(snap, research, person_id),
         "places": [snap.places.ref(place_id) for place_id in places],
         "citations": view.citations.person(person_id),
         "sources": person_sources(view, person_id, events, names, own_facts),

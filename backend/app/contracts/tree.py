@@ -12,10 +12,12 @@ from pydantic import AfterValidator, Field
 
 from app.contracts.people import (
     SHOWN_KIND,
+    SUGGESTION_RULE,
     ChildRelation,
     FamilyKind,
     PersonSummaryOut,
     PhotoGap,
+    SuggestionKind,
 )
 from app.contracts.place_refs import CITY_RULE, CityOut, PlaceAtOut
 from app.domain.graph import MAX_WINDOW, WINDOW_CAP
@@ -86,6 +88,10 @@ class TreePersonOut(PersonSummaryOut):
         " two are not connected"
     )
     photo: PhotoGap | None = Field(description=PHOTO_RULE)
+    suggestions: list[SuggestionKind] = Field(
+        description="The kind of each of the person's research suggestions, one per "
+        "suggestion in their order (the person page's `suggestions`). " + SUGGESTION_RULE
+    )
 
 
 class TreeChildOut(StrictResponseModel):
@@ -354,6 +360,19 @@ class ResearchOut(StrictResponseModel):
     )
     without_sources: int = Field(description="People with no citation at all (sourced false)")
     photo: int = Field(description="People with a Photo gap (the person's `photo` is not null)")
+    possible_duplicates: int = Field(
+        description="People with a possible duplicate (a `duplicate` suggestion)"
+    )
+    without_death: int = Field(
+        description="People not living with no death recorded (a `death` suggestion)"
+    )
+    sex_unknown: int = Field(
+        description="People whose sex is unknown and not answered Keep unknown (a `sex` suggestion)"
+    )
+    names_to_add: int = Field(
+        description="People with a patronymic or a surname to add (a `patronymic` or "
+        "`surname` suggestion)"
+    )
 
 
 class CoverageOut(StrictResponseModel):

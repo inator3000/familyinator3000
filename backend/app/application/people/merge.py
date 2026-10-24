@@ -34,6 +34,7 @@ from db.models import (
     MergedRecord,
     Person,
     Portrait,
+    SuggestionDismissal,
     pair_key,
     utc_now,
 )
@@ -620,7 +621,8 @@ class Merger:
 
     async def dismissals(self) -> None:
         """A pair answered "Not a duplicate" with the source holds for the target too
-        (the pair of the two merged goes with the source)."""
+        (the pair of the two merged goes with the source), and so does a suggestion
+        answered "Not needed" for the source."""
 
         source, target = self.source.id, self.target.id
         rows = (
@@ -642,6 +644,19 @@ class Merger:
                     DuplicateDismissal(
                         workspace_id=self.workspace_id, person1_id=first, person2_id=second
                     )
+                )
+        kinds = (
+            await self.db.execute(
+                select(SuggestionDismissal.kind).where(
+                    SuggestionDismissal.workspace_id == self.workspace_id,
+                    SuggestionDismissal.person_id == source,
+                )
+            )
+        ).scalars()
+        for kind in list(kinds):
+            if await self.db.get(SuggestionDismissal, (self.workspace_id, target, kind)) is None:
+                self.db.add(
+                    SuggestionDismissal(workspace_id=self.workspace_id, person_id=target, kind=kind)
                 )
         await self.db.flush()
 

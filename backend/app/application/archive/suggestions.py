@@ -1,0 +1,216 @@
+"""Research suggestions (``SUGGESTION_RULE``): one rule over a snapshot, for one person's
+list (the person page, the tree's panel) and for many people at once (the tree card's
+count, the legend's chips, the Dashboard's to-do). The words and the actions are the
+client's; a suggestion here says what it is about."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.application.archive import duplicates as duplicate_reads
+from app.application.archive import store
+from app.application.archive.summaries import Snapshot
+from app.application.media import reads as media_reads
+from app.application.name_forms import rules as name_rules
+from app.domain import name_forms
+from app.domain.dates import GenealogicalDate
+from db.models import Event, SuggestionDismissal
+
+# The facts a source is asked for one by one; the person's other events are one suggestion.
+VITALS = ("birth", "marriage", "death")
+
+
+@dataclass
+class ResearchData:
+    """What the rule reads beyond the snapshot, for its people: the name forms, possible
+    duplicates, photo dates and the "Not needed" answers."""
+
+    patronymics: list[name_forms.PatronymicRule]
+    surnames: list[name_forms.SurnameRule]
+    duplicates: dict[UUID, list[dict]]
+    photos: dict[UUID, list[GenealogicalDate | None]]
+    dismissed: set[tuple[UUID, str]]
+    _lists: dict[UUID, list[dict]] = field(default_factory=dict)
+
+
+async def research_data(
+    db: AsyncSession, snap: Snapshot, person_ids: set[UUID] | None = None
+) -> ResearchData:
+    """For ``person_ids`` (everyone in the snapshot when None). Everyone's is kept with the
+    snapshot: a whole archive's snapshot is kept until the archive changes, and every
+    write the rule reads (a dismissal, a name form, a photo) changes it."""
+
+    if person_ids is None and snap.research is not None:
+        return snap.research
+    workspace_id = snap.workspace_id
+    assert workspace_id is not None
+    dismissals = select(SuggestionDismissal.person_id, SuggestionDismissal.kind).where(
+        SuggestionDismissal.workspace_id == workspace_id
+    )
+    if person_ids is not None:
+        dismissals = dismissals.where(SuggestionDismissal.person_id.in_(person_ids))
+    data = ResearchData(
+        patronymics=name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id)),
+        surnames=name_rules.surname_rules(await name_rules.surname_rows(db, workspace_id)),
+        duplicates=await duplicate_reads.possible_duplicates_of(
+            db, workspace_id, person_ids, snap.graph
+        ),
+        photos=await media_reads.photo_dates(db, workspace_id, person_ids),
+        dismissed={(pid, kind) for pid, kind in await db.execute(dismissals)},
+    )
+    if person_ids is None:
+        snap.research = data
+    return data
+
+
+def birth_father(snap: Snapshot, person_id: UUID) -> dict | None:
+    """The summary of the person's first male birth parent in the snapshot."""
+
+    for parent in snap.graph.parents(person_id):
+        if parent.relation != "birth" or parent.person_id not in snap.people:
+            continue
+        summary = snap.summary(parent.person_id)
+        if summary["sex"] == "male":
+            return summary
+    return None
+
+
+def name_hints(snap: Snapshot, data: ResearchData, person_id: UUID) -> dict:
+    """A missing patronymic or surname in the birth father's form."""
+
+    summary = snap.summary(person_id)
+    father = birth_father(snap, person_id)
+    lacks = not summary["patronymic"] or name_rules.lacks_surname(summary)
+    if father is None or not lacks:
+        return {"patronymic": None, "surname": None}
+    return name_rules.person_hints(data.patronymics, data.surnames, summary, father)
+
+
+def sex_hint(data: ResearchData, summary: dict) -> dict | None:
+    """What the patronymic says of a person whose sex is unknown. Nothing is set by it."""
+
+    patronymic = summary["patronymic"]
+    if summary["sex"] != "unknown" or not patronymic:
+        return None
+    sex = name_forms.sex_from_patronymic(data.patronymics, patronymic)
+    return {"sex": sex, "patronymic": patronymic} if sex else None
+
+
+def _unsourced_vitals(snap: Snapshot, person_id: UUID) -> list[tuple[Event, bool]]:
+    """The preferred birth, each family's preferred marriage and the death without a
+    citation, each with whether it is the person's own (not a family's). A conflicting one
+    is left out: choosing the preferred record comes first."""
+
+    cited = snap.cited.events
+    conflicting = snap.conflicting_event_ids(person_id)
+    own_ids = set()
+    found: list[tuple[Event, bool]] = []
+    for fact in snap.facts.get(person_id, []):
+        event: Event = fact.ref  # type: ignore[assignment]
+        own_ids.add(event.id)
+        if (
+            fact.preferred
+            and event.type in ("birth", "death")
+            and event.id not in cited
+            and event.id not in conflicting
+        ):
+            found.append((event, True))
+    for item in (
+        part
+        for family in snap.graph.partner_families(person_id)
+        for part in snap.family_parts.get(family.id, [])
+    ):
+        event = item.event
+        if (
+            item.participant.preferred
+            and event.type == "marriage"
+            and event.id not in own_ids
+            and event.id not in cited
+        ):
+            own_ids.add(event.id)
+            found.append((event, False))
+    found.sort(key=lambda pair: store.life_order(pair[0], own=pair[1]))
+    found.sort(key=lambda pair: VITALS.index(pair[0].type))
+    return found
+
+
+def suggestions(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[dict]:
+    """The person's suggestions in order (``SuggestionOut``); kept with ``data``."""
+
+    if person_id in data._lists:
+        return data._lists[person_id]
+    summary = snap.summary(person_id)
+    dismissed = {kind for pid, kind in data.dismissed if pid == person_id}
+    items: list[dict] = [
+        {"key": f"conflict-{event_type}", "kind": "conflict", "event_type": event_type}
+        for event_type in summary["conflicts"]
+    ]
+    items += [
+        {"key": f"duplicate-{other['id']}", "kind": "duplicate", "duplicate": other}
+        for other in data.duplicates.get(person_id, [])
+    ]
+    vitals = _unsourced_vitals(snap, person_id)
+    items += [
+        {
+            "key": f"source-{event.id}",
+            "kind": "source",
+            "event_id": event.id,
+            "event_type": event.type,
+        }
+        for event, _own in vitals
+    ]
+    others = summary["unsourced_events"] - len(vitals)
+    if others > 0:
+        items.append({"key": "events-source", "kind": "events_source", "count": others})
+    if summary["unsourced_names"] > 0:
+        items.append(
+            {"key": "names-source", "kind": "names_source", "count": summary["unsourced_names"]}
+        )
+    birth = snap.birth_date(person_id)
+    if birth is None or birth.start is None:
+        recorded = summary["birth"]
+        items.append(
+            {
+                "key": "birth",
+                "kind": "birth",
+                "event_id": recorded["event_id"] if recorded else None,
+            }
+        )
+    if not summary["living"] and summary["death"] is None:
+        items.append({"key": "death", "kind": "death"})
+    missing = snap.missing_parents(person_id)
+    if missing["father"] or missing["mother"]:
+        items.append({"key": "parents", "kind": "parents"})
+    photo = snap.photo_gap(person_id, data.photos)
+    if photo is not None:
+        items.append({"key": "photo", "kind": "photo", "photo": photo})
+    if summary["sex"] == "unknown" and "sex" not in dismissed:
+        items.append(
+            {"key": "sex", "kind": "sex", "sex_hint": sex_hint(data, summary), "dismissable": True}
+        )
+    hints = name_hints(snap, data, person_id)
+    if hints["patronymic"] and "patronymic" not in dismissed:
+        items.append(
+            {
+                "key": "patronymic",
+                "kind": "patronymic",
+                "name": hints["patronymic"],
+                "dismissable": True,
+            }
+        )
+    if (hints["surname"] or not summary["surname"]) and "surname" not in dismissed:
+        items.append(
+            {"key": "surname", "kind": "surname", "name": hints["surname"], "dismissable": True}
+        )
+    data._lists[person_id] = items
+    return items
+
+
+def kinds(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[str]:
+    """The kinds of the person's suggestions, one per suggestion (the tree card's count)."""
+
+    return [item["kind"] for item in suggestions(snap, data, person_id)]

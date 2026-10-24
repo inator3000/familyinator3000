@@ -534,6 +534,90 @@ class NotDuplicateIn(StrictRequestModel):
     other: UUID = Field(description="The person this one is not")
 
 
+class SuggestionKind(StrEnum):
+    """Research suggestions, in the order a person's list gives them."""
+
+    CONFLICT = "conflict"
+    DUPLICATE = "duplicate"
+    SOURCE = "source"
+    EVENTS_SOURCE = "events_source"
+    NAMES_SOURCE = "names_source"
+    BIRTH = "birth"
+    DEATH = "death"
+    PARENTS = "parents"
+    PHOTO = "photo"
+    SEX = "sex"
+    PATRONYMIC = "patronymic"
+    SURNAME = "surname"
+
+
+class DismissableSuggestion(StrEnum):
+    """The suggestions that can be true of a record and still not apply."""
+
+    SEX = "sex"
+    PATRONYMIC = "patronymic"
+    SURNAME = "surname"
+
+
+SUGGESTION_RULE = (
+    "Next steps for the record, one rule for the person page, the tree's panel, the tree "
+    "card's count and the research counters: conflict (one per event type with competing "
+    "records), duplicate (one per possible duplicate), source (the preferred birth, each "
+    "family's marriage and the death, without a citation and not in conflict), events_source "
+    "(the other events without a citation), names_source (names without a citation), birth "
+    "(no birth date), death (not living and no death recorded), parents (the birth family "
+    "lacks a parent), photo (the Photo gap), sex (unknown), patronymic (none; the name forms "
+    "give one from the birth father), surname (none: the name forms' form of the father's, "
+    "else asked for as unknown). sex, patronymic and surname answered "
+    "POST /people/{id}/not-needed are left out"
+)
+
+
+class SuggestionOut(StrictResponseModel):
+    """One research suggestion: what it is about; the words and the action are the
+    client's."""
+
+    key: str = Field(
+        description="Stable within the person: conflict-<event type>, duplicate-<person id>, "
+        "source-<event id>, events-source, names-source, birth, death, parents, photo, sex, "
+        "patronymic, surname"
+    )
+    kind: SuggestionKind
+    event_id: UUID | None = Field(
+        default=None,
+        description="source: the event without a source; birth: the birth recorded without "
+        "a date (null: none recorded)",
+    )
+    event_type: str | None = Field(
+        default=None,
+        description="conflict: the event type of the competing records; source: birth, "
+        "marriage or death",
+    )
+    count: int | None = Field(
+        default=None,
+        description="events_source: the other events without a source; names_source: the "
+        "names without one",
+    )
+    duplicate: PossibleDuplicateOut | None = None
+    photo: PhotoGap | None = Field(default=None, description="photo: the Photo gap")
+    sex_hint: SexHintOut | None = Field(
+        default=None, description="sex: what the patronymic tells, if anything"
+    )
+    name: str | None = Field(
+        default=None,
+        description="patronymic / surname: the form the name forms give; null for a surname "
+        "they have nothing for (asked for as unknown)",
+    )
+    dismissable: bool = Field(
+        default=False,
+        description="POST /people/{id}/not-needed can hide it (sex, patronymic, surname)",
+    )
+
+
+class NotNeededIn(StrictRequestModel):
+    kind: DismissableSuggestion = Field(description="The suggestion that does not apply")
+
+
 class PersonOut(PersonSummaryOut):
     """A person's page: names, events, relatives."""
 
@@ -563,6 +647,7 @@ class PersonOut(PersonSummaryOut):
         "years that say otherwise; a pair answered POST /people/{id}/not-duplicate is left out"
     )
     photo: PhotoGap | None = Field(description=PHOTO_RULE)
+    suggestions: list[SuggestionOut] = Field(description=SUGGESTION_RULE)
     places: list[PlaceRefOut] = Field(
         description="The places of the person's own events, each once, in order of the first; "
         "a church, cemetery or building counts as the settlement it lies in "

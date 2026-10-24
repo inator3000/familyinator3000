@@ -351,11 +351,12 @@ async def test_city_loads_with_the_window_not_per_person(api_database):
                 person = added["person"]["id"]
         return person
 
-    small = await line(3)
-    big = await line(20)
     counts = []
     engine = api_database.engine.sync_engine
-    for focus in (small, big):
+    # Each line is drawn right after it is added: the archive changed, so neither answer
+    # comes from a kept snapshot.
+    for size in (3, 20):
+        focus = await line(size)
         statements: list[str] = []
 
         def count(*_args, statements=statements, **_kwargs):

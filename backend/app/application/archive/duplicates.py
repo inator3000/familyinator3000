@@ -23,6 +23,16 @@ async def possible_duplicates(
     """The person's possible duplicates: ``id``, ``display_name`` (the primary name),
     ``birth_year`` and ``reason`` (``years`` or ``parents``), by name."""
 
+    found = await possible_duplicates_of(db, workspace_id, {person_id}, graph)
+    return found.get(person_id, [])
+
+
+async def possible_duplicates_of(
+    db: AsyncSession, workspace_id: UUID, person_ids: set[UUID] | None, graph: FamilyGraph
+) -> dict[UUID, list[dict]]:
+    """``possible_duplicates`` of each of ``person_ids`` (everyone when None) that has
+    any."""
+
     rows = (
         await db.execute(
             select(
@@ -40,26 +50,22 @@ async def possible_duplicates(
         keys[pid] |= duplicates.name_keys([(given, surname)])
         if pid not in primary or position < primary[pid][0]:
             primary[pid] = (position, name_rules.full_name(given, patronymic, surname))
-    mine = keys.get(person_id, set())
-    if not mine:
-        return []
+    focus = set(keys) if person_ids is None else {pid for pid in person_ids if keys.get(pid)}
+    mine = {key for pid in focus for key in keys[pid]}
     namesakes = {pid for pid, found in keys.items() if found & mine}
-    if namesakes == {person_id}:
-        return []
-    years = await _birth_years(db, workspace_id, namesakes)
-    dismissed = {
-        (row.person1_id, row.person2_id)
-        for row in (
-            await db.execute(
-                select(DuplicateDismissal).where(
-                    DuplicateDismissal.workspace_id == workspace_id,
-                    or_(
-                        DuplicateDismissal.person1_id == person_id,
-                        DuplicateDismissal.person2_id == person_id,
-                    ),
-                )
+    if len(namesakes) < 2:
+        return {}
+    years = await _birth_years(db, workspace_id, None if person_ids is None else namesakes)
+    statement = select(DuplicateDismissal).where(DuplicateDismissal.workspace_id == workspace_id)
+    if person_ids is not None:
+        statement = statement.where(
+            or_(
+                DuplicateDismissal.person1_id.in_(focus),
+                DuplicateDismissal.person2_id.in_(focus),
             )
-        ).scalars()
+        )
+    dismissed = {
+        (row.person1_id, row.person2_id) for row in (await db.execute(statement)).scalars()
     }
     candidates = [
         duplicates.Candidate(
@@ -70,19 +76,23 @@ async def possible_duplicates(
         )
         for pid in namesakes
     ]
-    found = duplicates.find([person_id], candidates, dismissed).get(person_id, [])
-    out = [
-        {
-            "id": pid,
-            "display_name": primary[pid][1],
-            "birth_year": years.get(pid),
-            "reason": reason,
-        }
-        for pid, reason in found
-    ]
-    return sorted(
-        out, key=lambda item: (name_rules.sort_key(item["display_name"]), str(item["id"]))
-    )
+    out: dict[UUID, list[dict]] = {}
+    for pid, found in duplicates.find(focus, candidates, dismissed).items():
+        if not found:
+            continue
+        out[pid] = sorted(
+            (
+                {
+                    "id": other,
+                    "display_name": primary[other][1],
+                    "birth_year": years.get(other),
+                    "reason": reason,
+                }
+                for other, reason in found
+            ),
+            key=lambda item: (name_rules.sort_key(item["display_name"]), str(item["id"])),
+        )
+    return out
 
 
 async def archive_candidates(db: AsyncSession, workspace_id: UUID) -> list[duplicates.Candidate]:

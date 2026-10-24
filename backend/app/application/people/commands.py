@@ -17,6 +17,7 @@ from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
 from app.contracts.people import (
     NotDuplicateIn,
+    NotNeededIn,
     PersonCreate,
     PersonDeletedOut,
     PersonMergeIn,
@@ -36,6 +37,7 @@ from db.models import (
     FamilyChild,
     Person,
     PersonName,
+    SuggestionDismissal,
     utc_now,
 )
 
@@ -320,6 +322,33 @@ async def not_duplicate(
                     )
                 )
                 await db.flush()
+        result = PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
+        await uow.commit()
+        return result
+
+
+async def not_needed(
+    person_id: UUID,
+    payload: NotNeededIn,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> PersonOut:
+    """The suggestion does not apply to the person: never suggested for them again (once is
+    enough)."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        await store.get_person(db, workspace_id, person_id)
+        key = (workspace_id, person_id, payload.kind.value)
+        if await db.get(SuggestionDismissal, key) is None:
+            db.add(
+                SuggestionDismissal(
+                    workspace_id=workspace_id, person_id=person_id, kind=payload.kind.value
+                )
+            )
+            await db.flush()
         result = PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
         await uow.commit()
         return result

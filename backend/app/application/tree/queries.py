@@ -10,9 +10,9 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
+from app.application.archive.suggestions import kinds, research_data
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
-from app.application.media import reads as media_reads
 from app.application.people.queries import has_unsourced, missing_parents
 from app.application.tree.cities import city
 from app.contracts.tree import (
@@ -114,7 +114,10 @@ async def tree(
     }
     if focus is None:
         return TreeOut.model_validate(empty)
-    rows = await store.load_graph(db, workspace_id)
+    # The whole archive's snapshot, kept between requests: the cards' research suggestions
+    # read the birth fathers' names and the archive's namesakes, beyond the window.
+    snap = await snapshot(db, workspace_id)
+    rows = snap.rows
     graph = rows.graph
     window = graph.window(focus, window_up, window_down, mode.value, cap=WINDOW_CAP)
     kinship: dict[UUID, Kinship | None] = {}
@@ -122,7 +125,7 @@ async def tree(
         engine = await kinship_engine(db, workspace_id, rows)
         language = relation_language or settings.relation_language
         kinship = engine.relations(home, window.generation, NAMERS[language])
-    snap = await snapshot(db, workspace_id, window.generation, rows=rows)
+    research = await research_data(db, snap)
     dates = FamilyDates(
         await store.load_participations(
             db, workspace_id, person_ids=(), family_ids=set(window.families), principal_only=True
@@ -130,7 +133,6 @@ async def tree(
         snap.places,
     )
     in_window = window.generation
-    photos = await media_reads.photo_dates(db, workspace_id, in_window)
     missing = []
     for person_id in in_window:
         family, lacking = graph.missing_parents(person_id)
@@ -155,7 +157,8 @@ async def tree(
                     "generation": level,
                     "city": city(snap, person_id),
                     "kinship": _kinship_out(kinship.get(person_id)),
-                    "photo": snap.photo_gap(person_id, photos),
+                    "photo": snap.photo_gap(person_id, research.photos),
+                    "suggestions": kinds(snap, research, person_id),
                 }
                 for person_id, level in in_window.items()
             ],
@@ -461,7 +464,13 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
     unsourced_names = sum(
         1 for names in snap.names.values() for name in names if name.id not in snap.cited.names
     )
-    photos = await media_reads.photo_dates(db, workspace_id)
+    research = await research_data(db, snap)
+    photos = research.photos
+    found = {pid: set(kinds(snap, research, pid)) for pid in snap.people}
+
+    def having(*wanted: str) -> int:
+        return sum(1 for found_kinds in found.values() if found_kinds.intersection(wanted))
+
     birth_years = [
         birth.start.year
         for birth in (snap.birth_date(person_id) for person_id in snap.people)
@@ -557,6 +566,10 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                     1 for summary in summaries.values() if not summary["sourced"]
                 ),
                 "photo": sum(1 for pid in snap.people if snap.photo_gap(pid, photos) is not None),
+                "possible_duplicates": having("duplicate"),
+                "without_death": having("death"),
+                "sex_unknown": having("sex"),
+                "names_to_add": having("patronymic", "surname"),
             },
             "coverage": coverage(graph, home_id) if home is not None else [],
         }

@@ -181,6 +181,13 @@ async def test_dashboard_from_the_fixture(api_database):
         # No photos at all: everyone asks for one, the dead too (all of them lived after
         # photography came: the earliest, Hryhorii, died bef. 1920).
         "photo": 22,
+        # Research's other suggestions (one rule with the person page): nobody shares a
+        # name; Mariia and Paraskeviia died with no death recorded and have no surname;
+        # Danylo's sex is unknown.
+        "possible_duplicates": 0,
+        "without_death": 2,
+        "sex_unknown": 1,
+        "names_to_add": 2,
     }
     recent = [item["person"]["id"] for item in board["recent"]]
     assert len(recent) == 5

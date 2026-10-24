@@ -1100,6 +1100,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/people/{person_id}/not-needed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not Needed
+         * @description Research's "Not needed" ("Keep unknown" for the sex): the person's suggestion of
+         *     that kind is true and still does not apply, and is never suggested for them again (the
+         *     page, the tree's count, the counters). Answers the person's page without it.
+         */
+        post: operations["not_needed_api_people__person_id__not_needed_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/people/{person_id}/portrait": {
         parameters: {
             query?: never;
@@ -1862,6 +1884,12 @@ export interface components {
          * @enum {string}
          */
         DateQualifier: "exact" | "about" | "calculated" | "estimated" | "before" | "after" | "between" | "from_to" | "from" | "to";
+        /**
+         * DismissableSuggestion
+         * @description The suggestions that can be true of a record and still not apply.
+         * @enum {string}
+         */
+        DismissableSuggestion: "sex" | "patronymic" | "surname";
         /**
          * DuplicateReason
          * @enum {string}
@@ -3214,6 +3242,11 @@ export interface components {
              */
             other: string;
         };
+        /** NotNeededIn */
+        NotNeededIn: {
+            /** @description The suggestion that does not apply */
+            kind: components["schemas"]["DismissableSuggestion"];
+        };
         /**
          * OldestLineOut
          * @description The strongest evidence this person passes to a new ancestor: the
@@ -3868,6 +3901,11 @@ export interface components {
              * @description Every source cited for the person's own facts (the person, names, events where they are a principal and their families' events, families, their links as a child), in order of the first fact each supports; a witness or godparent part is left out, as it is from sourced
              */
             sources: components["schemas"]["PersonSourceOut"][];
+            /**
+             * Suggestions
+             * @description Next steps for the record, one rule for the person page, the tree's panel, the tree card's count and the research counters: conflict (one per event type with competing records), duplicate (one per possible duplicate), source (the preferred birth, each family's marriage and the death, without a citation and not in conflict), events_source (the other events without a citation), names_source (names without a citation), birth (no birth date), death (not living and no death recorded), parents (the birth family lacks a parent), photo (the Photo gap), sex (unknown), patronymic (none; the name forms give one from the birth father), surname (none: the name forms' form of the father's, else asked for as unknown). sex, patronymic and surname answered POST /people/{id}/not-needed are left out
+             */
+            suggestions: components["schemas"]["SuggestionOut"][];
             /** Surname */
             surname: string | null;
             /**
@@ -4861,10 +4899,25 @@ export interface components {
              */
             missing_parents: number;
             /**
+             * Names To Add
+             * @description People with a patronymic or a surname to add (a `patronymic` or `surname` suggestion)
+             */
+            names_to_add: number;
+            /**
              * Photo
              * @description People with a Photo gap (the person's `photo` is not null)
              */
             photo: number;
+            /**
+             * Possible Duplicates
+             * @description People with a possible duplicate (a `duplicate` suggestion)
+             */
+            possible_duplicates: number;
+            /**
+             * Sex Unknown
+             * @description People whose sex is unknown and not answered Keep unknown (a `sex` suggestion)
+             */
+            sex_unknown: number;
             /**
              * Unsourced Events
              * @description Events without a citation
@@ -4889,6 +4942,11 @@ export interface components {
             with_conflicts: number;
             /** Without Birth Date */
             without_birth_date: number;
+            /**
+             * Without Death
+             * @description People not living with no death recorded (a `death` suggestion)
+             */
+            without_death: number;
             /**
              * Without Parents
              * @description People with no parent recorded at all
@@ -5251,6 +5309,56 @@ export interface components {
              * @description In Ukrainian (the tree's Relation names = Українська): вітчим, мачуха
              */
             role_uk: string;
+        };
+        /**
+         * SuggestionKind
+         * @description Research suggestions, in the order a person's list gives them.
+         * @enum {string}
+         */
+        SuggestionKind: "conflict" | "duplicate" | "source" | "events_source" | "names_source" | "birth" | "death" | "parents" | "photo" | "sex" | "patronymic" | "surname";
+        /**
+         * SuggestionOut
+         * @description One research suggestion: what it is about; the words and the action are the
+         *     client's.
+         */
+        SuggestionOut: {
+            /**
+             * Count
+             * @description events_source: the other events without a source; names_source: the names without one
+             */
+            count?: number | null;
+            /**
+             * Dismissable
+             * @description POST /people/{id}/not-needed can hide it (sex, patronymic, surname)
+             * @default false
+             */
+            dismissable?: boolean;
+            duplicate?: components["schemas"]["PossibleDuplicateOut"] | null;
+            /**
+             * Event Id
+             * @description source: the event without a source; birth: the birth recorded without a date (null: none recorded)
+             */
+            event_id?: string | null;
+            /**
+             * Event Type
+             * @description conflict: the event type of the competing records; source: birth, marriage or death
+             */
+            event_type?: string | null;
+            /**
+             * Key
+             * @description Stable within the person: conflict-<event type>, duplicate-<person id>, source-<event id>, events-source, names-source, birth, death, parents, photo, sex, patronymic, surname
+             */
+            key: string;
+            kind: components["schemas"]["SuggestionKind"];
+            /**
+             * Name
+             * @description patronymic / surname: the form the name forms give; null for a surname they have nothing for (asked for as unknown)
+             */
+            name?: string | null;
+            /** @description photo: the Photo gap */
+            photo?: components["schemas"]["PhotoGap"] | null;
+            /** @description sex: what the patronymic tells, if anything */
+            sex_hint?: components["schemas"]["SexHintOut"] | null;
         };
         /**
          * SuggestionRelation
@@ -5643,6 +5751,11 @@ export interface components {
              * @description Some citation is on the person, a name, an own or family event, a family of theirs or their link as a child (the tree's 'no source' dot when false)
              */
             sourced: boolean;
+            /**
+             * Suggestions
+             * @description The kind of each of the person's research suggestions, one per suggestion in their order (the person page's `suggestions`). Next steps for the record, one rule for the person page, the tree's panel, the tree card's count and the research counters: conflict (one per event type with competing records), duplicate (one per possible duplicate), source (the preferred birth, each family's marriage and the death, without a citation and not in conflict), events_source (the other events without a citation), names_source (names without a citation), birth (no birth date), death (not living and no death recorded), parents (the birth family lacks a parent), photo (the Photo gap), sex (unknown), patronymic (none; the name forms give one from the birth father), surname (none: the name forms' form of the father's, else asked for as unknown). sex, patronymic and surname answered POST /people/{id}/not-needed are left out
+             */
+            suggestions: components["schemas"]["SuggestionKind"][];
             /** Surname */
             surname: string | null;
             /**
@@ -16921,6 +17034,171 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["NotDuplicateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: person.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "person.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    not_needed_api_people__person_id__not_needed_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                person_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotNeededIn"];
             };
         };
         responses: {
