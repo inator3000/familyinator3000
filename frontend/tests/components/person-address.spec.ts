@@ -1,5 +1,6 @@
+import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Misaka 19511: «у нас вкладка називається people, а в рядку person мб якось однаково назвати?»
 // The person page lives at /people/<id>, as the places, sources and events do under their
@@ -11,6 +12,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
+import App from '../../src/App.vue'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 
@@ -35,6 +37,12 @@ beforeEach(() => {
   } as unknown as User)
 })
 
+let wrapper: ReturnType<typeof mount> | null = null
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
 describe('the person page’s address', () => {
   it('is /people/<id>, the person page', async () => {
     const { router } = await import('../../src/router')
@@ -48,5 +56,21 @@ describe('the person page’s address', () => {
     await router.push(`/person/${ID}?suggest=birth#person-events`)
     expect(router.currentRoute.value.fullPath).toBe(`/people/${ID}?suggest=birth#person-events`)
     expect(router.currentRoute.value.meta.title).toBe('Person')
+  })
+
+  it('keeps People current in the main menu, also when an old link led there', async () => {
+    const { router } = await import('../../src/router')
+    for (const address of [`/people/${ID}`, `/person/${ID}`]) {
+      await router.push('/')
+      await router.push(address)
+      wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+      await flushPromises()
+      const current = [...document.body.querySelectorAll('.n-menu-item-content--selected')].map(
+        (item) => item.textContent?.trim(),
+      )
+      expect(current, address).toContain('People')
+      wrapper.unmount()
+      wrapper = null
+    }
   })
 })
