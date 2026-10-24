@@ -116,9 +116,24 @@ describe('line jumps', () => {
       expect(120 - 0.75 - (foot + 0.75)).toBeGreaterThanOrEqual(air)
       expect(end - 0.75 - (120 + 0.75)).toBeGreaterThanOrEqual(air)
       // Misaka 19474: the top keeps the bridge air under the line above, even its 2 px dots.
-      expect(hop[0]!.y - 1 - (92.5 + 1)).toBeGreaterThanOrEqual(bridgeAir(options) - 1e-9)
+      expect(hop[0]!.y - 1 - (92.5 + 1)).toBeGreaterThanOrEqual(bridgeAir(options) - 1e-5)
       expect(hop[0]!.ry).toBeLessThanOrEqual(options.jump)
       expect(hop[0]!.ry).toBeGreaterThan(0)
+    }
+  })
+
+  it('keeps a bridge its full height under a lane a whole lane step above', () => {
+    for (const [options] of AIR) {
+      // The layout's least lane step: the bridge, 2 px of strokes and the air.
+      const step = options.jump + 2 + bridgeAir(options)
+      const above = connector('u', { bar: h(100 - step, 60, 200) })
+      const { solid } = wirePaths(
+        layoutOf([bar, through, above], options),
+        options.jump,
+        options.bridge,
+      )
+      const hop = arcs(solid).filter((a) => a.y > 100 - step + 1)
+      expect(hop.map((a) => a.ry)).toEqual([options.jump, options.jump])
     }
   })
 

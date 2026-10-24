@@ -104,7 +104,7 @@ function hopping(
   let d = `M${left} ${y}`
   for (const [from, to, rx] of kept) {
     // Flatter where a line or a card above leaves less room than `jump` (Misaka 19474).
-    const ry = Math.max(1, Math.min(jump, headroom(from - rx, to + rx, y)))
+    const ry = Math.max(1, Math.min(jump, headroom(from - rx, to + rx, y) + 1e-6))
     d += `H${from - rx}A${rx} ${ry} 0 0 1 ${from} ${y - ry}`
     if (to > from) d += `H${to}`
     d += `A${rx} ${ry} 0 0 1 ${to + rx} ${y}`
