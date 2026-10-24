@@ -2119,17 +2119,28 @@ function finish(layout: Layout, core: Shape, tree: TreeInput, o: TreeLayoutOptio
       Math.max(...group.map((bar) => bar.x2)),
     ]
     groups.sort((a, b) => span(a)[0]! - span(b)[0]! || span(a)[1]! - span(b)[1]!)
-    const lanes = stackLanes(
-      groups.map((group) => laneShape(group, span(group) as [number, number])),
+    // A family whose one child stands straight under its stem draws no line across the gap:
+    // it takes no lane (-1), and its stem meets the drop below every drawn lane.
+    const drawn = (group: PendingBar[]) => group.some((bar) => bar.x2 - bar.x1 > 0.01)
+    const stacked = stackLanes(
+      groups.filter(drawn).map((group) => laneShape(group, span(group) as [number, number])),
     )
+    let next = 0
+    const lanes = groups.map((group) => (drawn(group) ? stacked[next++]! : -1))
     const count = Math.max(0, ...lanes) + 1
     const spread = count > 1 ? (lowest - highest) / (count - 1) : 0
-    const laneY = (lane: number) =>
+    // Whole pixels, so that cards keep sharp edges.
+    const grow = Math.ceil(Math.max(0, highest + (count - 1) * step - lowest) - 1e-6)
+    const drawnY = (lane: number) =>
       mid + (count - 1) * step <= lowest
         ? mid + lane * step
         : highest + lane * Math.max(step, spread)
-    // Whole pixels, so that cards keep sharp edges.
-    const grow = Math.ceil(Math.max(0, highest + (count - 1) * step - lowest) - 1e-6)
+    const laneY = (lane: number) =>
+      lane >= 0
+        ? drawnY(lane)
+        : stacked.length
+          ? (drawnY(count - 1) + o.nodeH + o.gapY + grow) / 2
+          : mid
     return { row, groups, lanes, laneY, grow }
   })
   const grown = gaps.filter((gap) => gap.grow > 0)

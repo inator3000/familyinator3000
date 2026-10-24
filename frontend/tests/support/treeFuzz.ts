@@ -784,6 +784,26 @@ export function layoutViolations(
     }
   }
 
+  // A gap is no taller than its drawn lanes need (Misaka 19474): the highest lane under the
+  // marriage labels (0.36 of the gap), lanes a bridge, 2 px of strokes and the air apart, and
+  // the lowest one a bridge and the air above the next row.
+  const air = o.gapY / 14
+  const room =
+    o.gapY - Math.round(o.gapY * 0.36) - Math.max(5, Math.round(o.gapY / 9), o.jump + 1 + air)
+  const laneYs = layout.connectors.flatMap((c) => [
+    ...(c.bar ? [c.bar.y1] : []),
+    ...c.links.map((l) => l.segments[0]!.y1),
+  ])
+  for (let i = 1; i < rows.length; i++) {
+    const [[upper, a], [lower, b]] = [rows[i - 1]!, rows[i]!]
+    if (lower !== upper + 1) continue
+    const [from, to] = [Math.min(a, b) + o.nodeH, Math.max(a, b)]
+    const n = new Set(laneYs.filter((y) => y > from && y < to)).size
+    const need = Math.max(0, Math.ceil((n - 1) * (o.jump + 2 + air) - room - 1e-6))
+    if (to - from > o.gapY + need + 0.005)
+      fail('gap no taller than its lanes', `rows ${upper} and ${lower}: ${n} lanes, ${to - from}`)
+  }
+
   // Bars stay inside a gap, clear of every row of cards (the parents' row may hold none: the
   // room kept for ancestors).
   for (const { id, bar } of bars) {
