@@ -26,9 +26,11 @@ import {
   PageCard,
   PageShell,
   SectionHeader,
+  SegmentedPicker,
   SoftButton,
   ToneChip,
   useAsyncAction,
+  useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -75,7 +77,7 @@ import {
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useAuthStore } from '../../stores/auth'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
-import { useIsMobile } from '../../lib/viewport'
+import { useIsMobile, usePhoneFamily } from '../../lib/viewport'
 
 const route = useRoute()
 const router = useRouter()
@@ -87,8 +89,21 @@ const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const person = shallowRef<Person | null>(null)
+/** A phone's family card shows the family (parents, grandparents and children in cards) or the
+ * tree (the family's mini tree, as on a computer), remembered on this device (Misaka 19511). */
+const FAMILY_VIEWS = [
+  { value: 'family', label: 'Family' },
+  { value: 'tree', label: 'Tree' },
+] as const
+const familyView = useStoredChoice('familyinator.person.family', ['family', 'tree'], 'family')
+const phoneWidth = usePhoneFamily()
 /** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
-const { tree, phone: phoneFamilyOn, fetch: fetchFamily, use: showFamily } = useFamilyDiagram()
+const {
+  tree,
+  phone: phoneFamilyOn,
+  fetch: fetchFamily,
+  use: showFamily,
+} = useFamilyDiagram(computed(() => familyView.value === 'family'))
 const homeId = ref<string | null>(null)
 const loading = ref(true)
 const failure = ref('')
@@ -532,6 +547,15 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           </div>
         </div>
         <div v-if="tree" class="person-mini">
+          <SegmentedPicker
+            v-if="phoneWidth"
+            v-model="familyView"
+            class="person-mini__switch"
+            :options="FAMILY_VIEWS"
+            aria-label="Show the family as"
+            size="small"
+            fit="content"
+          />
           <PhoneFamily v-if="phoneFamilyOn" :tree="tree" />
           <TreeCanvas
             v-else
@@ -995,6 +1019,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin-top: 16px;
   padding-top: 14px;
   border-top: 1px solid var(--color-divider);
+}
+.person-mini__switch {
+  margin: 0 0 10px auto;
 }
 .person-mini__foot {
   margin-top: 8px;

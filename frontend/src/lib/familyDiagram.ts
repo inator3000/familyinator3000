@@ -1,4 +1,4 @@
-import { shallowRef, watch } from 'vue'
+import { computed, type Ref, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
 import type { Tree } from '../api/contracts'
 import { PHONE_FAMILY_WINDOW } from './phoneFamily'
@@ -18,9 +18,13 @@ export interface FamilyWindow {
  * The page asks with `fetch` alongside its own data and shows the answer with `use`, under its
  * own guard, so the diagram never belongs to another person than the page. The window drawn
  * then always matches the width: crossing the breakpoint asks again for the other one.
+ * `cards` false keeps the family card's window on a phone too (the person page's «Tree»
+ * switch); turning it asks again the same way.
  */
-export function useFamilyDiagram() {
-  const phone = usePhoneFamily()
+export function useFamilyDiagram(cards: Ref<boolean> = ref(true)) {
+  const width = usePhoneFamily()
+  /** Parents, grandparents and children in cards: a phone, unless the page asks for the tree. */
+  const phone = computed(() => width.value && cards.value)
   const tree = shallowRef<Tree | null>(null)
   /** Whom `tree` is for and which window it holds: the person the page shows. */
   let held: { personId: string; phone: boolean } | null = null

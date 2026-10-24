@@ -191,6 +191,48 @@ describe('the family diagram on a phone (up to 600 px)', () => {
     expect(document.body.querySelector('.person-mini')!.textContent).not.toContain('Hanna')
   })
 
+  // Misaka 19511: «поверни можливість включити tree на person page».
+  it('switches to the family’s mini tree, partners and siblings too, and keeps it after a reload', async () => {
+    localStorage.clear()
+    newerOnTop = true
+    await open()
+    const picked = () =>
+      document.body
+        .querySelector('.person-mini [role="radiogroup"] [aria-checked="true"]')
+        ?.textContent?.trim()
+    const pick = async (label: string) => {
+      ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
+        .find((button) => button.textContent?.trim() === label)!
+        .click()
+      await flushPromises()
+    }
+    expect(picked()).toBe('Family')
+    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
+
+    await pick('Tree')
+    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).toBeNull()
+    expect(miniNode('Hanna')).toBeDefined()
+    expect(Object.fromEntries(treeRequests().at(-1)!.searchParams)).toMatchObject({
+      focus: mykolaTree.focus_id,
+      mode: 'family',
+    })
+
+    // A reload: the page asks for the tree's window straight away.
+    wrapper!.unmount()
+    mocks.fetcher.mockClear()
+    await open()
+    expect(picked()).toBe('Tree')
+    expect(treeRequests()).toHaveLength(1)
+    expect(treeRequests()[0]!.searchParams.get('mode')).toBe('family')
+    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
+
+    await pick('Family')
+    expect(document.body.querySelector('.person-mini a.fam-phone-card')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
+    localStorage.clear()
+  })
+
   it('opens the full tree centred on whoever is tapped', async () => {
     newerOnTop = true
     await open()
