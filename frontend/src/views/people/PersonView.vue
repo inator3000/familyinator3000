@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import {
   AddOutline,
   AlertCircle,
   CreateOutline,
   GitNetworkOutline,
   HomeOutline,
-  PersonAddOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
 import {
@@ -299,15 +298,30 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
     deleteFailure.value = requestFailureMessage(error, 'The person could not be deleted')
   }
 })
-const menu = [
-  { label: 'Merge into another person…', key: 'merge' },
-  { label: 'Delete person', key: 'delete' },
-]
+/** The header's «…»: on a desktop the rare actions, on a phone every action (the header has
+ * no buttons there, Misaka 19511). A viewer gets what a viewer may do: open the tree and set
+ * their own home person. */
+const menu = computed(() => {
+  const items: { label: string; key: string }[] = []
+  if (isMobile.value) items.push({ label: 'Open in tree', key: 'tree' })
+  if (isMobile.value && auth.canWrite) items.push({ label: 'Edit', key: 'edit' })
+  if (p.value && homeId.value !== p.value.id)
+    items.push({ label: 'Set as home person', key: 'home' })
+  if (auth.canWrite)
+    items.push(
+      { label: 'Merge into another person…', key: 'merge' },
+      { label: 'Delete person', key: 'delete' },
+    )
+  return items
+})
 const merging = ref(false)
 /** A possible duplicate's comparison opens with that person picked. */
 const mergeInto = ref<string | null>(null)
 function onMenu(key: string | number) {
-  if (key === 'delete') confirming.value = true
+  if (key === 'tree' && p.value) void router.push({ path: '/tree', query: { focus: p.value.id } })
+  else if (key === 'edit') editing.value = true
+  else if (key === 'home') void setHome()
+  else if (key === 'delete') confirming.value = true
   else if (key === 'merge') {
     mergeInto.value = null
     merging.value = true
@@ -374,7 +388,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
     <LoadFailure v-else-if="failure && !p" :message="failure" :retrying="loading" @retry="load" />
 
     <template v-else-if="p">
-      <PageCard class="person-head">
+      <PageCard class="person-head" :class="{ 'person-head--corner': isMobile }">
         <div class="person-head__row">
           <Portrait :id="p.id" :url="p.portrait_url" :size="isMobile ? 72 : 96" shape="rounded" />
           <div class="person-head__copy">
@@ -477,20 +491,39 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
             </div>
           </div>
-          <div class="person-head__actions">
-            <SoftButton size="small" :to="{ path: '/tree', query: { focus: p.id } }">
-              <template #icon><n-icon :component="GitNetworkOutline" /></template>Open in tree
-            </SoftButton>
-            <SoftButton size="small" @click="editing = true">
-              <template #icon><n-icon :component="CreateOutline" /></template>Edit
-            </SoftButton>
-            <ActionButton size="small" @click="addRelative">
-              <template #icon><n-icon :component="PersonAddOutline" /></template>Add relative
-            </ActionButton>
-            <SoftButton v-if="homeId !== p.id" size="small" :loading="homeBusy" @click="setHome">
-              <template #icon><n-icon :component="HomeOutline" /></template>Set as home person
-            </SoftButton>
+          <!-- A desktop: the two everyday actions as icons, the rest in «…». A phone: only «…»,
+               in the card's top-right corner. -->
+          <div v-if="isMobile" class="person-head__corner">
             <ActionMenu :options="menu" aria-label="More actions" @select="onMenu" />
+          </div>
+          <div v-else class="person-head__actions">
+            <n-tooltip trigger="hover">
+              <template #trigger>
+                <SoftButton
+                  icon-only
+                  aria-label="Open in tree"
+                  :to="{ path: '/tree', query: { focus: p.id } }"
+                >
+                  <template #icon><n-icon :component="GitNetworkOutline" /></template>
+                </SoftButton>
+              </template>
+              Open in tree
+            </n-tooltip>
+            <n-tooltip v-if="auth.canWrite" trigger="hover">
+              <template #trigger>
+                <SoftButton icon-only aria-label="Edit" @click="editing = true">
+                  <template #icon><n-icon :component="CreateOutline" /></template>
+                </SoftButton>
+              </template>
+              Edit
+            </n-tooltip>
+            <ActionMenu
+              v-if="menu.length"
+              :options="menu"
+              aria-label="More actions"
+              :disabled="homeBusy"
+              @select="onMenu"
+            />
           </div>
         </div>
         <div v-if="tree" class="person-mini">
@@ -938,11 +971,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-head__actions {
   display: flex;
   flex: 0 0 auto;
-  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  justify-content: flex-end;
-  max-width: 46%;
+}
+/* A phone: «…» alone, in the card's top-right corner; the name keeps clear of it. */
+.person-head--corner {
+  position: relative;
+}
+.person-head__corner {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+.person-head--corner .person-head__copy {
+  padding-right: 28px;
 }
 .person-mini {
   margin-top: 16px;
@@ -1078,11 +1120,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   }
   .person-head__name {
     font-size: 19px;
-  }
-  .person-head__actions {
-    justify-content: flex-start;
-    max-width: none;
-    width: 100%;
   }
 }
 </style>

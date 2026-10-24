@@ -22,6 +22,7 @@ import type { MediaRef, Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
 import FamilyEditorDrawer from '../../src/components/FamilyEditorDrawer.vue'
 import UploadDrawer from '../../src/components/UploadDrawer.vue'
+import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { failOnce, tryAgain } from '../support/loadRetry'
@@ -189,6 +190,47 @@ function section(title: string) {
 
 const named = (name: string) =>
   document.body.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)
+/** The header's actions: the desktop's row, or the phone's corner. */
+const head = () =>
+  document.body.querySelector<HTMLElement>('.person-head__actions, .person-head__corner')!
+const headMenu = () => {
+  const menus = wrapper!
+    .findAllComponents(ActionMenu)
+    .filter((menu) => menu.props('ariaLabel') === 'More actions')
+  expect(menus).toHaveLength(1)
+  return menus[0]!
+}
+const menuLabels = () =>
+  (headMenu().props('options') as { label: string }[]).map((option) => option.label)
+/** Picks an action from the header's "..." menu. */
+const choose = (key: string) => {
+  const option = (headMenu().props('options') as { key: string }[]).find((item) => item.key === key)
+  expect(option, key).toBeDefined()
+  headMenu().vm.$emit('select', key, option)
+}
+/** A phone: every kit and app media query for a narrow screen matches. */
+function phone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: /max-width/.test(query),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }))
+}
+function asViewer() {
+  useAuthStore().applyUser({
+    id: '019f0000-0000-7000-8000-00000000000b',
+    username: 'viewer',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role: 'viewer' }],
+    default_workspace_id: WORKSPACE,
+  } as unknown as User)
+}
 /** The open event form's title, or null while none is open. */
 const eventSheet = () =>
   wrapper!
@@ -218,6 +260,7 @@ afterEach(() => {
   wrapper?.unmount()
   wrapper = null
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
 })
 
 describe('the person page’s actions', () => {
@@ -290,16 +333,97 @@ describe('the person page’s actions', () => {
 
   it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {
     await open()
-    const head = document.body.querySelector('.person-head__actions')!
-    const link = [...head.querySelectorAll('a')].find((a) =>
-      a.textContent?.includes('Open in tree'),
-    )
+    const link = named('Open in tree') ?? head().querySelector('a[aria-label="Open in tree"]')
     expect(link?.getAttribute('href')).toBe(`/tree?focus=${record.id}`)
+    expect(menuLabels()).not.toContain('Open in tree')
+    expect(menuLabels()).toContain('Delete person')
+  })
 
-    const menu = wrapper!.findComponent(ActionMenu)
-    const labels = (menu.props('options') as { label: string }[]).map((option) => option.label)
-    expect(labels).not.toContain('Open in tree')
-    expect(labels).toContain('Delete person')
+  // Misaka 19511: «add relative в профілі в топі прибери, open in tree і edit зроби просто
+  // іконками»; «на мобільному ці кнопки сховай в ... і ... перенеси в кут карточки».
+  it('heads a desktop page with two icons, Open in tree and Edit, and no Add relative', async () => {
+    await open()
+    const icons = [...head().querySelectorAll<HTMLElement>('a, button')].map((element) => ({
+      name: element.getAttribute('aria-label'),
+      text: element.textContent?.trim(),
+    }))
+    expect(icons).toEqual([
+      { name: 'Open in tree', text: '' },
+      { name: 'Edit', text: '' },
+      { name: 'More actions', text: '' },
+    ])
+    expect(head().textContent).not.toContain('Add relative')
+    named('Edit')!.click()
+    await flushPromises()
+    expect(wrapper!.findComponent(EditPersonDrawer).props('show')).toBe(true)
+  })
+
+  it('sets the home person from the "..." menu, which then offers it no more', async () => {
+    await open()
+    expect(head().textContent).not.toContain('Set as home person')
+    expect(menuLabels()).toEqual([
+      'Set as home person',
+      'Merge into another person…',
+      'Delete person',
+    ])
+    const put = vi.fn()
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const request = input instanceof Request ? input : null
+      const method = request?.method ?? init?.method ?? 'GET'
+      if (String(request?.url ?? input).endsWith('/api/me/home-person') && method === 'PUT') {
+        put(await (request ? request.json() : JSON.parse(String(init?.body))))
+        return Response.json({ person: summary({ id: record.id }) })
+      }
+      return respond(input)
+    })
+    choose('home')
+    await flushPromises()
+    expect(put).toHaveBeenCalledWith({ person_id: record.id })
+    expect(head().closest('.person-head')!.textContent).toContain('Home person')
+    expect(menuLabels()).not.toContain('Set as home person')
+  })
+
+  it('keeps every action in the "..." menu in the card’s corner on a phone', async () => {
+    phone()
+    await open()
+    const card = document.body.querySelector<HTMLElement>('.person-head')!
+    // Every control in the header but the place links under the dates.
+    const buttons = [
+      ...card.querySelectorAll<HTMLElement>('.person-head__row a, .person-head__row button'),
+    ].filter((element) => !element.closest('.person-head__places'))
+    expect(buttons.map((element) => element.getAttribute('aria-label'))).toEqual(['More actions'])
+    expect(card.textContent).not.toContain('Add relative')
+    expect(menuLabels()).toEqual([
+      'Open in tree',
+      'Edit',
+      'Set as home person',
+      'Merge into another person…',
+      'Delete person',
+    ])
+    let target = ''
+    router.beforeEach((to) => {
+      target = to.fullPath
+      return false
+    })
+    choose('tree')
+    await flushPromises()
+    expect(target).toBe(`/tree?focus=${record.id}`)
+    choose('edit')
+    await flushPromises()
+    expect(wrapper!.findComponent(EditPersonDrawer).props('show')).toBe(true)
+  })
+
+  it('offers a viewer only the tree and their own home person, on a desktop and a phone', async () => {
+    asViewer()
+    await open()
+    expect(
+      [...head().querySelectorAll('a, button')].map((x) => x.getAttribute('aria-label')),
+    ).toEqual(['Open in tree', 'More actions'])
+    expect(menuLabels()).toEqual(['Set as home person'])
+    wrapper!.unmount()
+    phone()
+    await open()
+    expect(menuLabels()).toEqual(['Open in tree', 'Set as home person'])
   })
 
   it('adds from each card header with a "+" that names what it adds', async () => {
