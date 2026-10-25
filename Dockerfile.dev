@@ -94,7 +94,6 @@ COPY --link=true \
     backend/scripts/__init__.py \
     backend/scripts/entrypoint.py \
     backend/scripts/runtime_launcher.py \
-    backend/scripts/storage_probe.py \
     scripts/
 COPY --link=true backend/alembic.ini ./
 COPY --link=true --from=backend-test /tmp/backend-checks-passed /tmp/backend-checks-passed

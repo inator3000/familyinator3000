@@ -44,14 +44,13 @@ services:
       - /tmp:rw,noexec,nosuid,nodev,size=16m,uid=10001,gid=10001,mode=0700
     volumes:
       - release-family-files:/app/family-files
-    environment:
-      # The probe imports the application's settings; it opens no database.
-      DATABASE_URL: postgresql+asyncpg://unused:unused@127.0.0.1:1/unused
     network_mode: none
     command:
       - /app/backend/.venv/bin/python
       - -m
-      - scripts.storage_probe
+      - inator_backend_kit.storage_probe
+      - --root
+      - /app/family-files
       - --hold-ready-file
       - /tmp/storage-probe.ready
     healthcheck:
