@@ -74,8 +74,6 @@ async function open() {
 
 beforeEach(() => {
   document.body.innerHTML = ''
-  // The phone's Family / Tree choice is remembered on the device: every case starts on Family.
-  localStorage.clear()
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => respond(input))
   setActivePinia(createPinia())
@@ -151,7 +149,7 @@ describe('the family diagram on a person’s page', () => {
   })
 })
 
-describe('the family diagram on a phone (up to 600 px)', () => {
+describe('the family diagram on a phone (390 px)', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: /max-width/.test(query),
@@ -164,247 +162,55 @@ describe('the family diagram on a phone (up to 600 px)', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('asks for two generations up and one down, and shows only parents, grandparents and children', async () => {
+  // Misaka 19673: «мб просто зробити зону зі скролом для mini tree … Тоді не треба цей костиль з family».
+  it('draws the family’s mini tree from the one window a computer asks for, with no Family / Tree switch', async () => {
     newerOnTop = true
     await open()
-    const [request] = treeRequests()
-    expect(Object.fromEntries(request!.searchParams)).toEqual({
-      focus: mykolaTree.focus_id,
-      up: '2',
-      down: '1',
-      mode: 'direct',
-    })
-    const cards = [...document.body.querySelectorAll<HTMLElement>('.person-mini .fam-phone-card')]
-    expect(cards.map((card) => card.querySelector('.fam-phone-card__given')!.textContent)).toEqual([
-      'Hryhorii',
-      'Paraskeviia',
-      'Fedir',
-      'Mariia',
-      'Petro',
-      'Kateryna',
-      'Mykola',
-      'Petro',
-      'Olha',
-      'Ivan',
+    expect(treeRequests().map((url) => Object.fromEntries(url.searchParams))).toEqual([
+      { focus: mykolaTree.focus_id, up: '1', down: '1', mode: 'family' },
     ])
-    // No scaled tree, and no partner (Hanna) or half-sibling.
-    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
-    expect(document.body.querySelector('.person-mini')!.textContent).not.toContain('Hanna')
+    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini [role="radiogroup"]')).toBeNull()
+    // Partners and half-siblings too, as on a computer.
+    expect(miniNode('Hanna')).toBeTruthy()
   })
 
-  // Misaka 19511: «поверни можливість включити tree на person page».
-  it('switches to the family’s mini tree, partners and siblings too, and keeps it after a reload', async () => {
+  it('opens a relative’s page from their card; the page’s own card stays put', async () => {
     newerOnTop = true
     await open()
-    const picked = () =>
-      document.body
-        .querySelector('.person-mini [role="radiogroup"] [aria-checked="true"]')
-        ?.textContent?.trim()
-    const pick = async (label: string) => {
-      ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
-        .find((button) => button.textContent?.trim() === label)!
-        .click()
-      await flushPromises()
-    }
-    expect(picked()).toBe('Family')
-    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
-
-    await pick('Tree')
-    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).toBeNull()
-    expect(miniNode('Hanna')).toBeDefined()
-    expect(Object.fromEntries(treeRequests().at(-1)!.searchParams)).toMatchObject({
-      focus: mykolaTree.focus_id,
-      mode: 'family',
-    })
-
-    // A reload: the page asks for the tree's window straight away.
-    wrapper!.unmount()
-    mocks.fetcher.mockClear()
-    await open()
-    expect(picked()).toBe('Tree')
-    expect(treeRequests()).toHaveLength(1)
-    expect(treeRequests()[0]!.searchParams.get('mode')).toBe('family')
-    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
-
-    await pick('Family')
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
-    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
+    const fedir = mykolaTree.people.find((person) => person.given === 'Kateryna')!
+    const router = (wrapper!.vm as unknown as { $router: ReturnType<typeof createRouter> }).$router
+    miniNode('Mykola').click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/people/${mykolaTree.focus_id}`)
+    miniNode('Kateryna').click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/people/${fedir.id}`)
   })
 
-  it('keeps drawing the shown view until the other window arrives', async () => {
+  it('keeps the full tree one tap away at the end of the summary line, centred on the page’s person', async () => {
     await open()
-    let release: () => void = () => {}
-    mocks.fetcher.mockImplementation(async (input: unknown) => {
-      const answer = respond(input)
-      if (new URL(String(input), 'https://x').pathname !== '/api/tree') return answer
-      await new Promise<void>((resolve) => {
-        release = resolve
-      })
-      return answer
-    })
-    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
-      .find((button) => button.textContent?.trim() === 'Tree')!
-      .click()
-    await flushPromises()
-    // Waiting: the cards stay, and no tree is drawn from the cards' window.
-    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
-    release()
-    await flushPromises()
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).toBeNull()
-    expect(miniNode('Hanna')).toBeDefined()
+    const expand = document.body.querySelector('.person-mini a[aria-label="Open in tree"]')!
+    expect(expand.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
+    // Under the diagram, on the summary's own line.
+    const diagram = document.body.querySelector('.person-mini .fam-tree')!
+    expect(diagram.compareDocumentPosition(expand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const line = document.body.querySelector('.person-mini__foot')!.parentElement!.parentElement!
+    expect(line.contains(expand)).toBe(true)
+    expect(line.textContent).toContain('Parents unknown')
   })
 
-  it('says so when the tree could not be loaded after the tap, and loads it from «Try again»', async () => {
-    await open()
+  it('says so on the family card when the tree could not be loaded, and loads it from «Try again»', async () => {
     failOnce(mocks.fetcher, '/tree')
-    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
-      .find((button) => button.textContent?.trim() === 'Tree')!
-      .click()
-    await flushPromises()
-    // The cards stay, under the failure, until the tree arrives.
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
+    await open()
+    // The page itself stands; only the diagram is missing.
+    expect(document.body.querySelector('h1')?.textContent).toContain('Mykola')
+    expect(document.body.querySelector('.person-mini [role="alert"]')).not.toBeNull()
+    expect(document.body.querySelector('.person-mini .fam-tree')).toBeNull()
     await tryAgain()
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).toBeNull()
-    expect(miniNode('Hanna')).toBeDefined()
-  })
-
-  it('drops the failure when Family is picked again, whether the ask failed before or after', async () => {
-    const pick = async (label: string) => {
-      ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
-        .find((button) => button.textContent?.trim() === label)!
-        .click()
-      await flushPromises()
-    }
-    const alert = () => document.body.querySelector('.person-mini [role="alert"]')
-    await open()
-    // Failed first, then back to Family.
-    failOnce(mocks.fetcher, '/tree')
-    await pick('Tree')
-    expect(alert()).not.toBeNull()
-    await pick('Family')
-    expect(alert()).toBeNull()
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
-
-    // Back to Family while the ask is out, and it fails after.
-    const reply = mocks.fetcher.getMockImplementation()!
-    let fail: () => void = () => {}
-    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
-      if (new URL(String(input), 'https://x').pathname !== '/api/tree') return reply(input, init)
-      await new Promise<void>((_, reject) => {
-        fail = () => reject(new TypeError('Failed to fetch'))
-      })
-      return reply(input, init)
-    })
-    await pick('Tree')
-    await pick('Family')
-    fail()
-    await flushPromises()
-    expect(alert()).toBeNull()
-    expect(document.body.querySelector('.person-mini .fam-phone-card')).not.toBeNull()
-  })
-
-  // Misaka 19570: «мб family лінки теж відразу на профіль робити?»
-  it('opens a relative’s page from their card; the page’s own card is no link', async () => {
-    newerOnTop = true
-    await open()
-    const fedir = mykolaTree.people.find((person) => person.given === 'Fedir')!
-    const card = [
-      ...document.body.querySelectorAll<HTMLElement>('.person-mini .fam-phone-card'),
-    ].find((link) => link.textContent?.includes('Fedir'))!
-    expect(card.tagName).toBe('A')
-    expect(card.getAttribute('href')).toBe(`/people/${fedir.id}`)
-    expect(card.getAttribute('aria-label')).not.toMatch(/tree/i)
-    const self = document.body.querySelector<HTMLElement>(
-      '.person-mini .fam-phone-card[aria-current="true"]',
-    )!
-    expect(self.textContent).toContain('Mykola')
-    expect(self.tagName).not.toBe('A')
-    expect(self.closest('a')).toBeNull()
-  })
-
-  it('keeps the full tree one tap away, centred on the page’s person, in Family and in Tree', async () => {
-    await open()
-    const expand = () =>
-      document.body.querySelector<HTMLAnchorElement>('.person-mini a[aria-label="Open in tree"]')
-    expect(expand()?.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
-    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
-      .find((button) => button.textContent?.trim() === 'Tree')!
-      .click()
-    await flushPromises()
+    expect(document.body.querySelector('.person-mini [role="alert"]')).toBeNull()
     expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
-    expect(expand()?.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
   })
-})
-
-describe('the family diagram across the phone breakpoint', () => {
-  let phone = false
-  const listeners = new Set<(event: { matches: boolean }) => void>()
-  beforeEach(() => {
-    phone = false
-    listeners.clear()
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      get matches() {
-        return /max-width/.test(query) ? phone : false
-      },
-      media: query,
-      addEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
-        /max-width/.test(query) && listeners.add(listener),
-      removeEventListener: (_: string, listener: (event: { matches: boolean }) => void) =>
-        listeners.delete(listener),
-      addListener() {},
-      removeListener() {},
-    }))
-  })
-  afterEach(() => vi.unstubAllGlobals())
-  const turn = async (next: boolean) => {
-    phone = next
-    for (const listener of listeners) listener({ matches: next })
-    await flushPromises()
-  }
-  const modes = () => treeRequests().map((url) => url.searchParams.get('mode'))
-  const phoneCards = () => document.body.querySelectorAll('.person-mini .fam-phone-card').length
-  const scaled = () => document.body.querySelector('.person-mini .fam-tree')
-
-  it('asks for the other window when the width crosses 600 px, either way', async () => {
-    newerOnTop = true
-    await open()
-    expect(modes()).toEqual(['family'])
-    expect(scaled()).not.toBeNull()
-    await turn(true)
-    expect(modes()).toEqual(['family', 'direct'])
-    expect(phoneCards()).toBe(10)
-    await turn(false)
-    expect(modes()).toEqual(['family', 'direct', 'family'])
-    expect(scaled()).not.toBeNull()
-    expect(phoneCards()).toBe(0)
-  })
-
-  it.each(['person', 'tree'] as const)(
-    'asks again when the width crosses while the page is loading (the %s answer held)',
-    async (held) => {
-      newerOnTop = true
-      let release: () => void = () => {}
-      const gate = new Promise<void>((resolve) => (release = resolve))
-      mocks.fetcher.mockImplementation(async (input: unknown) => {
-        const url = new URL(String(input instanceof Request ? input.url : input), 'https://x')
-        const first = held === 'tree' ? url.pathname === '/api/tree' && modes().length === 1 : true
-        if (
-          first &&
-          url.pathname === (held === 'person' ? `/api/people/${record.id}` : '/api/tree')
-        )
-          await gate
-        return respond(input)
-      })
-      await open()
-      await turn(true)
-      release()
-      await flushPromises()
-      expect(modes()).toEqual(['family', 'direct'])
-      expect(phoneCards()).toBe(10)
-    },
-  )
 })
 
 describe('the family diagram when the page moves to another person', () => {
@@ -455,6 +261,8 @@ describe('the family diagram when the page moves to another person', () => {
           : ''
       const wait = held.get(key)
       if (wait) await wait.gate
+      if (focus && failing === `tree:${focus}`)
+        return Response.json({ detail: 'down' }, { status: 500 })
       if (focus)
         return Response.json({
           ...mykolaTree,
@@ -500,8 +308,6 @@ describe('the family diagram when the page moves to another person', () => {
     })
   const heading = () => document.body.querySelector('h1')?.textContent?.trim()
   const diagram = () => document.body.querySelector('.person-mini')?.textContent ?? ''
-  const self = () =>
-    document.body.querySelector('.person-mini .fam-phone-card[aria-current="true"]')?.textContent
 
   it('keeps the diagram with the person it shows until the next person has loaded', async () => {
     await openAt(A)
@@ -521,110 +327,35 @@ describe('the family diagram when the page moves to another person', () => {
     expect(diagram()).not.toContain('Fedir')
   })
 
-  it('ends on the new person’s window when the width crosses while they load', async () => {
-    await openAt(A)
-    hold(`tree:${B}:family`)
-    void router.push(`/people/${B}`)
-    await flushPromises()
-    await turn(true)
-    held.get(`tree:${B}:family`)!.release()
-    await flushPromises()
-    // A is still shown when the width crosses, so A is asked again; B's own phone window follows.
-    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct', 'B:direct'])
-    expect(self()).toContain('Kateryna')
-  })
+  const selected = () =>
+    document.body
+      .querySelector('.person-mini button.fam-node[aria-pressed="true"]')
+      ?.getAttribute('aria-label')
 
-  it('lets a superseded answer change nothing when the width crosses after it', async () => {
+  it('asks nothing again when the width crosses the phone’s, either way', async () => {
     await openAt(A)
-    hold(`tree:${C}:family`)
-    hold(`tree:${B}:family`)
-    void router.push(`/people/${C}`)
-    await flushPromises()
-    void router.push(`/people/${B}`)
-    await flushPromises()
-    // C's answer comes back after B was asked for: the page drops it, and B is still out.
-    held.get(`tree:${C}:family`)!.release()
-    await flushPromises()
-    await turn(true)
-    held.get(`tree:${B}:family`)!.release()
-    await flushPromises()
-    expect(asked()).toEqual(['A:family', 'C:family', 'B:family', 'A:direct', 'B:direct'])
-    expect(self()).toContain('Kateryna')
-  })
-
-  it('drops a re-ask for the person the page has left', async () => {
-    await openAt(A)
-    hold(`person:${B}`)
-    hold(`tree:${A}:direct`)
-    void router.push(`/people/${B}`)
-    await flushPromises()
-    // B's tree is in, her person not: the page still shows A, so a crossing re-asks for A.
     await turn(true)
     await turn(false)
-    held.get(`person:${B}`)!.release()
-    await flushPromises()
-    held.get(`tree:${A}:direct`)!.release()
-    await flushPromises()
-    expect(heading()).toContain('Kateryna')
-    expect(diagram()).toContain('Fedir')
-    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct'])
+    expect(asked()).toEqual(['A:family'])
   })
 
-  it('drops a re-ask for the person the page has left, on the phone too', async () => {
+  it('drops a «Try again» answer for the person the page has left', async () => {
+    failing = `tree:${A}`
     await openAt(A)
-    hold(`person:${B}`)
-    hold(`tree:${A}:direct`)
-    void router.push(`/people/${B}`)
+    expect(document.body.querySelector('.person-mini [role="alert"]')).not.toBeNull()
+    failing = null
+    hold(`tree:${A}:family`)
+    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini button')]
+      .find((button) => button.textContent?.trim() === 'Try again')!
+      .click()
     await flushPromises()
-    await turn(true)
-    held.get(`person:${B}`)!.release()
-    await flushPromises()
-    // B is shown and asked again at the phone width; A's late answer must not replace her.
-    held.get(`tree:${A}:direct`)!.release()
-    await flushPromises()
-    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct', 'B:direct'])
-    expect(heading()).toContain('Kateryna')
-    expect(self()).toContain('Kateryna')
-  })
-
-  it('drops a re-ask still out when the page has moved on at the same width', async () => {
-    await openAt(A)
-    hold(`tree:${A}:direct`)
-    await turn(true)
-    // B is asked for and shown at the phone width while A's re-ask is still out.
     await router.push(`/people/${B}`)
     await flushPromises()
-    held.get(`tree:${A}:direct`)!.release()
+    held.get(`tree:${A}:family`)!.release()
     await flushPromises()
-    expect(asked()).toEqual(['A:family', 'A:direct', 'B:direct'])
-    expect(self()).toContain('Kateryna')
-  })
-
-  it('drops a re-ask whose answer comes after the width crossed back', async () => {
-    await openAt(A)
-    hold(`tree:${A}:direct`)
-    await turn(true)
-    await turn(false)
-    held.get(`tree:${A}:direct`)!.release()
-    await flushPromises()
-    // Still the family card's window: no grandparents (Hryhorii) on the desktop diagram.
-    expect(diagram()).not.toContain('Hryhorii')
-    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
-    expect(asked()).toEqual(['A:family', 'A:direct'])
-  })
-
-  it('matches the width after a navigation that failed', async () => {
-    await openAt(A)
-    hold(`tree:${B}:family`)
-    failing = B
-    void router.push(`/people/${B}`)
-    await flushPromises()
-    await turn(true)
-    held.get(`tree:${B}:family`)!.release()
-    await flushPromises()
-    // B could not be loaded: A stays, now in the phone's window.
-    expect(asked()).toEqual(['A:family', 'B:family', 'A:direct'])
-    expect(self()).toContain('Mykola')
-    expect(document.body.querySelectorAll('.person-mini .fam-phone-card')).toHaveLength(10)
+    expect(heading()).toContain('Kateryna')
+    expect(selected()).toMatch(/^Kateryna/)
+    expect(document.body.querySelector('.person-mini [role="alert"]')).toBeNull()
+    expect(asked()).toEqual(['A:family', 'A:family', 'B:family'])
   })
 })

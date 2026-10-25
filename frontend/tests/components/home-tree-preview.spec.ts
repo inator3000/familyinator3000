@@ -77,8 +77,6 @@ function respond(input: unknown): Response {
 let wrapper: ReturnType<typeof mount> | null = null
 beforeEach(() => {
   document.body.innerHTML = ''
-  // The phone's Family / Tree choice is remembered on the device: every case starts on Family.
-  localStorage.clear()
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => respond(input))
   setActivePinia(createPinia())
@@ -163,7 +161,7 @@ describe('the tree preview on the dashboard', () => {
   })
 })
 
-describe('the tree preview on a phone (up to 600 px)', () => {
+describe('the tree preview on a phone (390 px)', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches: /max-width/.test(query),
@@ -180,99 +178,43 @@ describe('the tree preview on a phone (up to 600 px)', () => {
     mocks.fetcher.mock.calls
       .map(([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x'))
       .filter((url) => url.pathname === '/api/tree')
-  const cards = (scope = '.home-tree') => [
-    ...document.body.querySelectorAll<HTMLElement>(`${scope} .fam-phone-card`),
-  ]
-  const picked = (scope = '.home-tree') =>
-    document.body
-      .querySelector(`${scope} [role="radiogroup"] [aria-checked="true"]`)
-      ?.textContent?.trim()
-  const pick = async (label: string) => {
-    ;[...document.body.querySelectorAll<HTMLButtonElement>('.home-tree [role="radio"]')]
-      .find((button) => button.textContent?.trim() === label)!
-      .click()
-    await flushPromises()
-  }
-  const reopen = async (path = '/') => {
-    wrapper!.unmount()
-    document.body.innerHTML = ''
-    mocks.fetcher.mockClear()
-    setActivePinia(createPinia())
-    await openHome(path)
-  }
 
-  it('shows the home person’s parents, grandparents and children, each a link to their page', async () => {
+  // Misaka 19673: «мб просто зробити зону зі скролом для mini tree … Тоді не треба цей костиль з family».
+  it('draws the family’s mini tree from the one window a computer asks for, with no Family / Tree switch', async () => {
     await openHome()
-    expect(Object.fromEntries(treeRequests()[0]!.searchParams)).toMatchObject({
-      up: '2',
-      down: '1',
-      mode: 'direct',
-    })
-    expect(cards()).toHaveLength(10)
-    const kateryna = mykolaTree.people.find((person) => person.given === 'Kateryna')!
-    const card = cards().find((card) => card.textContent?.includes('Kateryna'))!
-    expect(card.getAttribute('href')).toBe(`/people/${kateryna.id}`)
-    expect(card.getAttribute('aria-label')).not.toMatch(/tree/i)
-    // The home person's own card opens their page too.
-    const self = document.body.querySelector('.home-tree .fam-phone-card[aria-current="true"]')!
-    expect(self.getAttribute('href')).toBe(`/people/${mykolaTree.focus_id}`)
-    expect(document.body.querySelector('.home-tree .fam-tree')).toBeNull()
-  })
-
-  it('keeps the full tree one tap away, centred on the home person', async () => {
-    await openHome()
-    const expand = document.body.querySelector('.home-tree a[aria-label="Open in tree"]')
-    expect(expand?.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
-  })
-
-  // Misaka 19570: «Зроби ще на dashboard так само».
-  it('switches to the family’s mini tree as the person page does, and keeps it after a reload', async () => {
-    await openHome()
-    expect(picked()).toBe('Family')
-    await pick('Tree')
+    expect(treeRequests().map((url) => Object.fromEntries(url.searchParams))).toEqual([
+      { focus: mykolaTree.focus_id, up: '1', down: '1', mode: 'family' },
+    ])
     expect(document.body.querySelector('.home-tree .fam-tree')).not.toBeNull()
-    expect(cards()).toHaveLength(0)
+    expect(document.body.querySelector('.home-tree [role="radiogroup"]')).toBeNull()
     expect(
       [...document.body.querySelectorAll('.home-tree button.fam-node')].some((node) =>
         node.getAttribute('aria-label')?.startsWith('Hanna'),
       ),
     ).toBe(true)
-    expect(Object.fromEntries(treeRequests().at(-1)!.searchParams)).toMatchObject({
-      focus: mykolaTree.focus_id,
-      mode: 'family',
-    })
-
-    await reopen()
-    expect(picked()).toBe('Tree')
-    expect(treeRequests().map((url) => url.searchParams.get('mode'))).toEqual(['family'])
-    expect(document.body.querySelector('.home-tree .fam-tree')).not.toBeNull()
   })
 
-  it('shares the choice with the person page, either way', async () => {
+  it('keeps the full tree one tap away at the end of the counts line, centred on the home person', async () => {
     await openHome()
-    await pick('Tree')
-    await reopen(`/people/${mykolaTree.focus_id}`)
-    expect(picked('.person-mini')).toBe('Tree')
-    expect(document.body.querySelector('.person-mini .fam-tree')).not.toBeNull()
-
-    ;[...document.body.querySelectorAll<HTMLButtonElement>('.person-mini [role="radio"]')]
-      .find((button) => button.textContent?.trim() === 'Family')!
-      .click()
-    await flushPromises()
-    await reopen()
-    expect(picked()).toBe('Family')
-    expect(cards()).toHaveLength(10)
+    const expand = document.body.querySelector('.home-tree a[aria-label="Open in tree"]')!
+    expect(expand.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
+    // Under the diagram, on the counts' own line.
+    const diagram = document.body.querySelector('.home-tree .fam-tree')!
+    expect(diagram.compareDocumentPosition(expand) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const line =
+      document.body.querySelector('.home-tree .home-counts')!.parentElement!.parentElement!
+    expect(line.contains(expand)).toBe(true)
+    expect(line.textContent).toContain('2 parents')
   })
 
-  it('says so when the tree could not be loaded after the tap, and loads it from «Try again»', async () => {
-    await openHome()
+  it('says so on the home card when the tree could not be loaded, and loads it from «Try again»', async () => {
     failOnce(mocks.fetcher, '/tree')
-    await pick('Tree')
-    // The cards stay, under the failure, until the tree arrives.
+    await openHome()
+    // The dashboard itself stands; only the diagram is missing.
+    expect(document.body.querySelector('.home-person')?.textContent).toContain('Home person')
     expect(document.body.querySelector('.home-tree [role="alert"]')).not.toBeNull()
-    expect(cards()).not.toHaveLength(0)
+    expect(document.body.querySelector('.home-tree .fam-tree')).toBeNull()
     await tryAgain()
-    expect(cards()).toHaveLength(0)
     expect(document.body.querySelector('.home-tree .fam-tree')).not.toBeNull()
   })
 })
