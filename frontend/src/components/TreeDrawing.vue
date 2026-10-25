@@ -92,7 +92,7 @@ function patronymic(p: TreePerson): string {
 function years(p: TreePerson): string {
   const age = shows('age') ? cardAge(p, today) : ''
   let text = nodeYears(p.lifespan)
-  if (props.yearsLines === 2) text = text.replaceAll(' ', ' ').replace('–', '–​')
+  if (props.yearsLines === 2) text = text.replaceAll(' ', '\u00a0').replace('–', '–\u200b')
   return age ? `${text} (${age})` : text
 }
 /** The lifespan as the server writes it, for a card whose years are cut. */

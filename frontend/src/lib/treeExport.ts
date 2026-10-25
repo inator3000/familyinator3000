@@ -125,7 +125,7 @@ export function exportLayout(
   })
 }
 
-// -- typography: the tree page's CSS (TreeCanvas.vue), desktop and phone -----------------
+// -- typography: the tree page's CSS (TreeDrawing.vue), desktop and phone -----------------
 
 type Line = 'given' | 'patronymic' | 'surname' | 'kin' | 'years' | 'city'
 type Tone = 'text' | 'muted' | 'dim'

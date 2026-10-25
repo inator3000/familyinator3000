@@ -90,7 +90,7 @@ describe('line jumps', () => {
   })
 
   // Misaka 19348: the bridge hugged the line it jumps, so the two read as one. Stroke widths
-  // as drawn: 1.5 px on the canvas (TreeCanvas `.fam-tree__wires`) and in the export.
+  // as drawn: 1.5 px on the canvas (TreeDrawing `.fam-tree__wires`) and in the export.
   const AIR = [
     [DESKTOP_LAYOUT, 6],
     [COMPACT_LAYOUT, 4.5],
@@ -273,7 +273,7 @@ describe('line jumps', () => {
   })
 
   it("keeps a double line's strands visibly apart: 4 px clear on the main tree, 3.5 px in the phone's mini diagram", () => {
-    // Stroke widths as drawn: 1.5 px on the canvas (TreeCanvas `.fam-tree__wires`).
+    // Stroke widths as drawn: 1.5 px on the canvas (TreeDrawing `.fam-tree__wires`).
     const stroke = 1.5
     for (const [options, clear] of [
       [DESKTOP_LAYOUT, 4],
