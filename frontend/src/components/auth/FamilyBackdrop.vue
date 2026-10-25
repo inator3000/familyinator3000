@@ -21,10 +21,11 @@ const glyphs = [
 ]
 
 // 30 cells: 6 × 5 on a computer, 4 × 8 on a phone. The order puts no glyph
-// next to or straight under itself in either grid.
+// next to or straight under itself in either grid, and every kind in every
+// column.
 const cells = Array.from(
   { length: 30 },
-  (_, cell) => glyphs[(cell + Math.floor(cell / 6) + 2 * Math.floor(cell / 4)) % glyphs.length],
+  (_, cell) => glyphs[(2 * cell + Math.floor(cell / 4)) % glyphs.length],
 )
 </script>
 
