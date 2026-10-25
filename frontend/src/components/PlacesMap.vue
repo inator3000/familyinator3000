@@ -197,7 +197,8 @@ function reveal(place: MapPlace) {
   const size = map.getSize()
   const at = map.latLngToContainerPoint([place.latitude, place.longitude])
   if (size.x > 640) {
-    const target = Math.max(60, (size.x - 380) / 2 - 60)
+    // Left of the centred 380 px sheet, with room for the pin's name label.
+    const target = Math.max(40, (size.x - 380) / 2 - 150)
     if (at.x > target) map.panBy([at.x - target, 0])
   } else {
     const target = size.y * 0.22
