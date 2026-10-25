@@ -489,6 +489,111 @@ describe('Add a relative', () => {
       expect(chips()).toEqual([])
     })
 
+    describe('Sex from a patronymic chip', () => {
+      const fatherHints = () => ({
+        given: [],
+        patronymic: [
+          hint('Миколайович', 'male'),
+          hint('Миколаївна', 'female'),
+          hint('Бойко', null),
+        ],
+        surname: [],
+      })
+      const shownSex = () =>
+        document.body
+          .querySelector('[role="radiogroup"][aria-label="Sex"] [aria-checked="true"]')
+          ?.textContent?.trim()
+      const note = () =>
+        [...document.body.querySelectorAll('.fam-add__empty')]
+          .map((p) => p.textContent?.trim())
+          .find((text) => text?.includes('from the patronymic')) ?? ''
+      async function pick(label: string) {
+        button(label).click()
+        await flushPromises()
+      }
+
+      it('sets an Unknown Sex to the chip’s sex, says why, follows the other variant and saves it', async () => {
+        nameHints = fatherHints()
+        await open()
+        expect(shownSex()).toBe('Unknown')
+
+        await pick('Миколаївна')
+        expect(shownSex()).toBe('Female')
+        expect(note()).toBe('Female · from the patronymic Миколаївна.')
+
+        // The other variant stays on offer and takes Sex with it.
+        expect(chips()[0]).toBe('Миколайович / Бойко · from father')
+        await pick('Миколайович')
+        expect(input('e.g. Petrovych').value).toBe('Миколайович')
+        expect(shownSex()).toBe('Male')
+        expect(note()).toBe('Male · from the patronymic Миколайович.')
+
+        const body = await saveIvan()
+        expect(body.person.sex).toBe('male')
+        expect(body.person.names[0].patronymic).toBe('Миколайович')
+      })
+
+      it('puts Sex back to Unknown when that patronymic is cleared or typed over', async () => {
+        nameHints = fatherHints()
+        await open()
+        await pick('Миколаївна')
+        await type('e.g. Petrovych', 'Миколаївн')
+        expect(shownSex()).toBe('Unknown')
+        expect(note()).toBe('')
+
+        await pick('Миколаївна')
+        expect(shownSex()).toBe('Female')
+        await type('e.g. Petrovych', '')
+        expect(shownSex()).toBe('Unknown')
+        expect(note()).toBe('')
+      })
+
+      it('never changes a Sex the user chose, even Unknown or the chip’s own', async () => {
+        nameHints = fatherHints()
+        await open()
+        await pick('Unknown')
+        await pick('Миколаївна')
+        expect(shownSex()).toBe('Unknown')
+        expect(note()).toBe('')
+
+        // Chosen after a chip set it: no chip moves it again.
+        await pick('Миколайович')
+        expect(shownSex()).toBe('Unknown')
+        await type('e.g. Petrovych', '')
+        await pick('Female')
+        await pick('Миколаївна')
+        await type('e.g. Petrovych', '')
+        expect(shownSex()).toBe('Female')
+
+        const body = await saveIvan()
+        expect(body.person.sex).toBe('female')
+      })
+
+      it('keeps Sex for a chip without a sex and for a patronymic typed by hand', async () => {
+        nameHints = fatherHints()
+        await open()
+        await pick('Бойко')
+        expect(input('e.g. Petrovych').value).toBe('Бойко')
+        expect(shownSex()).toBe('Unknown')
+        await type('e.g. Petrovych', 'Миколаївна')
+        expect(shownSex()).toBe('Unknown')
+        expect(note()).toBe('')
+
+        const body = await saveIvan()
+        expect(body.person.sex).toBe('unknown')
+      })
+
+      it('leaves Sex to the user once they change it after a chip set it', async () => {
+        nameHints = fatherHints()
+        await open()
+        await pick('Миколаївна')
+        await pick('Male')
+        expect(note()).toBe('')
+        await type('e.g. Petrovych', '')
+        expect(shownSex()).toBe('Male')
+      })
+    })
+
     it('asks nothing for a partner', async () => {
       await open('partner')
       expect(hintQueries).toEqual([])
