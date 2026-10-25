@@ -35,9 +35,9 @@ from app.application.media import reads as media_reads
 from app.application.media.presenters import portrait_out
 from app.application.media.reads import MediaRefs
 from app.domain import relatives_uk
-from app.domain.graph import shown_kind
+from app.domain.graph import FamilyNode, Sibling, shown_kind
 from app.domain.people import ENDING_TYPES
-from db.models import Event, EventParticipant, Family
+from db.models import Event, EventParticipant, Family, PersonName
 
 
 class FamilyDates:
@@ -264,6 +264,66 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
     stepchildren = {
         family.id: graph.stepchildren(person_id, family.id) for family in partner_families
     }
+    view = await _page_view(
+        db, workspace_id, person_id, rows, own, siblings, step_parents, stepchildren
+    )
+    snap = view.snap
+    summary = snap.summary(person_id)
+    research = await research_data(db, snap, {person_id})
+    events = _page_events(view, person_id, own, partner_families)
+    own_facts = set(snap.fact_events(person_id))
+    places = _page_places(view, events, own_facts)
+    names = snap.names.get(person_id, [])
+    relatives = {
+        "parents": _parents(view, rows, person_id),
+        "step_parents": _step_parents(view, rows, step_parents),
+        "families": _partner_families(view, rows, person_id, partner_families, stepchildren),
+        "siblings": _siblings(view, siblings),
+    }
+    return {
+        **summary,
+        "names": [_name_out(view, name) for name in names],
+        "living_override": person.living_override,
+        "living_derived": snap.living_derived(person_id),
+        "oldest_line": snap.oldest_line(person_id),
+        "biography": person.biography,
+        "events": events,
+        "relatives": relatives,
+        "missing_parents": snap.missing_parents(person_id),
+        "name_suggestions": name_hints(snap, research, person_id),
+        "sex_hint": sex_hint(research, summary),
+        "possible_duplicates": research.duplicates.get(person_id, []),
+        "photo": photo_gap(snap, research, person_id),
+        "suggestions": suggestions(snap, research, person_id),
+        "places": [snap.places.ref(place_id) for place_id in places],
+        "citations": view.citations.person(person_id),
+        "sources": person_sources(view, person_id, events, names, own_facts),
+        "media": view.media.of("person", person_id),
+        "portrait": (
+            portrait_out(snap.portraits[person_id]) if person_id in snap.portraits else None
+        ),
+        "created_at": person.created_at,
+    }
+
+
+# -- the person page's parts, in the order ``person_page`` builds them ---------------------
+
+
+async def _page_view(
+    db: AsyncSession,
+    workspace_id: UUID,
+    person_id: UUID,
+    rows: store.GraphRows,
+    own: list[store.Participation],
+    siblings: list[Sibling],
+    step_parents: list[tuple[UUID, UUID, UUID]],
+    stepchildren: dict[UUID, list[tuple[UUID, UUID]]],
+) -> View:
+    """Everything the page shows, loaded once: the person, the parents, siblings (and
+    the parents they share), step-parents and stepchildren, the families around them."""
+
+    graph = rows.graph
+    partner_families = graph.partner_families(person_id)
     shown = {
         person_id,
         *(parent.person_id for parent in graph.parents(person_id)),
@@ -273,7 +333,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         *(child for found in stepchildren.values() for child, _family in found),
     }
     own_names = (await store.load_names(db, workspace_id, {person_id})).get(person_id, [])
-    view = await load_view(
+    return await load_view(
         db,
         workspace_id,
         person_ids=shown,
@@ -286,10 +346,17 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         cited_people={person_id},
         media_people={person_id},
     )
-    snap = view.snap
-    summary = snap.summary(person_id)
-    research = await research_data(db, snap, {person_id})
 
+
+def _page_events(
+    view: View,
+    person_id: UUID,
+    own: list[store.Participation],
+    partner_families: list[FamilyNode],
+) -> list[dict]:
+    """The person's own events, then their families' (each once), in a life's order."""
+
+    snap = view.snap
     events = []
     for item in own:
         events.append(
@@ -324,8 +391,14 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
             by_id[item["id"]], own=item["role"] == "principal" and item["family"] is None
         )
     )
+    return events
 
-    own_facts = set(snap.fact_events(person_id))
+
+def _page_places(view: View, events: list[dict], own_facts: set[UUID]) -> list[UUID]:
+    """The settlements of the person's own facts, in the events' order, each once."""
+
+    snap = view.snap
+    by_id = {event.id: event for event in view.events.values()}
     places: list[UUID] = []
     for event in events:
         place_id = by_id[event["id"]].place_id
@@ -334,156 +407,158 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         settlement = snap.places.settlement_of(place_id)
         if settlement not in places:
             places.append(settlement)
+    return places
 
-    names = snap.names.get(person_id, [])
 
-    def sex(pid: UUID | None) -> str | None:
-        return snap.people[pid].sex if pid is not None and pid in snap.people else None
+def _sex(view: View, pid: UUID | None) -> str | None:
+    snap = view.snap
+    return snap.people[pid].sex if pid is not None and pid in snap.people else None
 
-    def kind_of(family_id: UUID) -> str:
-        """The kind the family is shown as: the English row's and the Ukrainian words' one."""
-        return view.family_dates.kind(family_id, rows.families[family_id].kind)
 
-    relatives = {
-        "parents": [
-            {
-                "family_id": family.id,
-                "kind": kind_of(family.id),
-                "parents": [
-                    {
-                        "person": snap.summary(partner_id),
-                        "relation": family.link(person_id).relation_to(slot),  # type: ignore[union-attr]
-                        "role_uk": relatives_uk.parent(
-                            sex(partner_id),
-                            family.link(person_id).relation_to(slot),  # type: ignore[union-attr]
-                        ),
-                    }
-                    for slot, partner_id in ((1, family.partner1_id), (2, family.partner2_id))
-                    if partner_id is not None
-                ],
-                "citations": view.citations.link(family.id, person_id),
-            }
-            for family in graph.child_families(person_id)
-        ],
-        "step_parents": [
-            {
-                "person": snap.summary(step_parent),
-                "parent": snap.summary(parent_id),
-                "family_id": family_id,
-                "kind": kind_of(family_id),
-                "ended": view.family_dates.ended(family_id),
-                "role_uk": relatives_uk.step_parent(sex(step_parent)),
-                "link_uk": relatives_uk.step_parent_link(
-                    sex(step_parent),
-                    sex(parent_id),
-                    kind_of(family_id),
-                    view.family_dates.ended(family_id),
-                ),
-            }
-            for step_parent, parent_id, family_id in step_parents
-        ],
-        "families": [
-            {
-                "family_id": family.id,
-                "kind": kind_of(family.id),
-                "partner": view.summary(family.other_partner(person_id)),
-                "partner_role_uk": relatives_uk.partner(
-                    sex(family.other_partner(person_id)), kind_of(family.id)
-                )
-                if family.other_partner(person_id) is not None
-                else None,
-                "marriage": view.family_dates.date(family.id, "marriage"),
-                "divorce": view.family_dates.date(family.id, "divorce"),
-                "ended": view.family_dates.ended(family.id),
-                "children": [
-                    {
-                        "person": snap.summary(link.child_id),
-                        "relation": link.relation_to(family.slot_of(person_id) or 1),
-                        "role_uk": relatives_uk.child(
-                            sex(link.child_id), link.relation_to(family.slot_of(person_id) or 1)
-                        ),
-                        "other_relation": link.relation_to(3 - (family.slot_of(person_id) or 1))
-                        if family.other_partner(person_id) is not None
-                        else None,
-                        "position": link.position,
-                        "citations": view.citations.link(family.id, link.child_id),
-                    }
-                    for link in family.children
-                ],
-                "stepchildren": [
-                    {
-                        "person": snap.summary(child_id),
-                        "family_id": child_family,
-                        "role_uk": relatives_uk.stepchild(sex(child_id)),
-                        "link_uk": relatives_uk.stepchild_link(
-                            sex(child_id),
-                            sex(family.other_partner(person_id)),
-                            kind_of(family.id),
-                            view.family_dates.ended(family.id),
-                        ),
-                    }
-                    for child_id, child_family in stepchildren[family.id]
-                ],
-                "citations": view.citations.family(family.id),
-            }
-            for family in partner_families
-        ],
-        "siblings": [
-            {
-                "person": snap.summary(sibling.person_id),
-                "kind": sibling.kind,
-                "family_id": sibling.family_id,
-                "through": [snap.summary(pid) for pid in sibling.through],
-                "role_uk": relatives_uk.sibling(
-                    sex(sibling.person_id), sibling.kind, [sex(pid) for pid in sibling.through]
-                ),
-            }
-            for sibling in siblings
-        ],
-    }
+def _kind_of(view: View, rows: store.GraphRows, family_id: UUID) -> str:
+    """The kind the family is shown as: the English row's and the Ukrainian words' one."""
+    return view.family_dates.kind(family_id, rows.families[family_id].kind)
+
+
+def _parents(view: View, rows: store.GraphRows, person_id: UUID) -> list[dict]:
+    snap = view.snap
+    return [
+        {
+            "family_id": family.id,
+            "kind": _kind_of(view, rows, family.id),
+            "parents": [
+                {
+                    "person": snap.summary(partner_id),
+                    "relation": family.link(person_id).relation_to(slot),  # type: ignore[union-attr]
+                    "role_uk": relatives_uk.parent(
+                        _sex(view, partner_id),
+                        family.link(person_id).relation_to(slot),  # type: ignore[union-attr]
+                    ),
+                }
+                for slot, partner_id in ((1, family.partner1_id), (2, family.partner2_id))
+                if partner_id is not None
+            ],
+            "citations": view.citations.link(family.id, person_id),
+        }
+        for family in rows.graph.child_families(person_id)
+    ]
+
+
+def _step_parents(
+    view: View, rows: store.GraphRows, step_parents: list[tuple[UUID, UUID, UUID]]
+) -> list[dict]:
+    snap = view.snap
+    return [
+        {
+            "person": snap.summary(step_parent),
+            "parent": snap.summary(parent_id),
+            "family_id": family_id,
+            "kind": _kind_of(view, rows, family_id),
+            "ended": view.family_dates.ended(family_id),
+            "role_uk": relatives_uk.step_parent(_sex(view, step_parent)),
+            "link_uk": relatives_uk.step_parent_link(
+                _sex(view, step_parent),
+                _sex(view, parent_id),
+                _kind_of(view, rows, family_id),
+                view.family_dates.ended(family_id),
+            ),
+        }
+        for step_parent, parent_id, family_id in step_parents
+    ]
+
+
+def _partner_families(
+    view: View,
+    rows: store.GraphRows,
+    person_id: UUID,
+    partner_families: list[FamilyNode],
+    stepchildren: dict[UUID, list[tuple[UUID, UUID]]],
+) -> list[dict]:
+    snap = view.snap
+    return [
+        {
+            "family_id": family.id,
+            "kind": _kind_of(view, rows, family.id),
+            "partner": view.summary(family.other_partner(person_id)),
+            "partner_role_uk": relatives_uk.partner(
+                _sex(view, family.other_partner(person_id)), _kind_of(view, rows, family.id)
+            )
+            if family.other_partner(person_id) is not None
+            else None,
+            "marriage": view.family_dates.date(family.id, "marriage"),
+            "divorce": view.family_dates.date(family.id, "divorce"),
+            "ended": view.family_dates.ended(family.id),
+            "children": [
+                {
+                    "person": snap.summary(link.child_id),
+                    "relation": link.relation_to(family.slot_of(person_id) or 1),
+                    "role_uk": relatives_uk.child(
+                        _sex(view, link.child_id), link.relation_to(family.slot_of(person_id) or 1)
+                    ),
+                    "other_relation": link.relation_to(3 - (family.slot_of(person_id) or 1))
+                    if family.other_partner(person_id) is not None
+                    else None,
+                    "position": link.position,
+                    "citations": view.citations.link(family.id, link.child_id),
+                }
+                for link in family.children
+            ],
+            "stepchildren": [
+                {
+                    "person": snap.summary(child_id),
+                    "family_id": child_family,
+                    "role_uk": relatives_uk.stepchild(_sex(view, child_id)),
+                    "link_uk": relatives_uk.stepchild_link(
+                        _sex(view, child_id),
+                        _sex(view, family.other_partner(person_id)),
+                        _kind_of(view, rows, family.id),
+                        view.family_dates.ended(family.id),
+                    ),
+                }
+                for child_id, child_family in stepchildren[family.id]
+            ],
+            "citations": view.citations.family(family.id),
+        }
+        for family in partner_families
+    ]
+
+
+def _siblings(view: View, siblings: list[Sibling]) -> list[dict]:
+    snap = view.snap
+    return [
+        {
+            "person": snap.summary(sibling.person_id),
+            "kind": sibling.kind,
+            "family_id": sibling.family_id,
+            "through": [snap.summary(pid) for pid in sibling.through],
+            "role_uk": relatives_uk.sibling(
+                _sex(view, sibling.person_id),
+                sibling.kind,
+                [_sex(view, pid) for pid in sibling.through],
+            ),
+        }
+        for sibling in siblings
+    ]
+
+
+def _name_out(view: View, name: PersonName) -> dict:
     return {
-        **summary,
-        "names": [
-            {
-                "id": name.id,
-                "position": name.position,
-                "type": name.type,
-                "given": name.given,
-                "patronymic": name.patronymic,
-                "surname": name.surname,
-                "prefix": name.prefix,
-                "suffix": name.suffix,
-                "nickname": name.nickname,
-                "note": name.note,
-                "script": name_script(name),
-                "display": name_display(name),
-                "citations": view.citations.name(name.id),
-                "proof": proof_state(
-                    conflicting=False, cited=bool(view.citations.rows_for("name", name.id))
-                ),
-            }
-            for name in names
-        ],
-        "living_override": person.living_override,
-        "living_derived": snap.living_derived(person_id),
-        "oldest_line": snap.oldest_line(person_id),
-        "biography": person.biography,
-        "events": events,
-        "relatives": relatives,
-        "missing_parents": snap.missing_parents(person_id),
-        "name_suggestions": name_hints(snap, research, person_id),
-        "sex_hint": sex_hint(research, summary),
-        "possible_duplicates": research.duplicates.get(person_id, []),
-        "photo": photo_gap(snap, research, person_id),
-        "suggestions": suggestions(snap, research, person_id),
-        "places": [snap.places.ref(place_id) for place_id in places],
-        "citations": view.citations.person(person_id),
-        "sources": person_sources(view, person_id, events, names, own_facts),
-        "media": view.media.of("person", person_id),
-        "portrait": (
-            portrait_out(snap.portraits[person_id]) if person_id in snap.portraits else None
+        "id": name.id,
+        "position": name.position,
+        "type": name.type,
+        "given": name.given,
+        "patronymic": name.patronymic,
+        "surname": name.surname,
+        "prefix": name.prefix,
+        "suffix": name.suffix,
+        "nickname": name.nickname,
+        "note": name.note,
+        "script": name_script(name),
+        "display": name_display(name),
+        "citations": view.citations.name(name.id),
+        "proof": proof_state(
+            conflicting=False, cited=bool(view.citations.rows_for("name", name.id))
         ),
-        "created_at": person.created_at,
     }
 
 
