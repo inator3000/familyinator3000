@@ -11,7 +11,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
 from app.application.archive.kinship import kinship_engine
-from app.application.archive.suggestions import kinds, research_data
+from app.application.archive.suggestions import (
+    counters,
+    groups_off,
+    kinds,
+    photo_gap,
+    research_data,
+)
 from app.application.archive.summaries import kept_snapshot, snapshot
 from app.application.archive.views import FamilyDates
 from app.application.people.queries import has_unsourced, missing_parents
@@ -111,9 +117,12 @@ async def tree(
         "missing_parents": [],
         "more_up": [],
         "more_down": [],
+        "suggestions_off": [],
     }
     if focus is None:
-        return TreeOut.model_validate(empty)
+        return TreeOut.model_validate(
+            {**empty, "suggestions_off": await groups_off(db, workspace_id)}
+        )
     # A whole archive's snapshot already kept (People or the Dashboard read it since the last
     # change) has the window's summaries and their research worked out; else the window's own.
     kept = kept_snapshot(workspace_id)
@@ -141,7 +150,8 @@ async def tree(
     missing = []
     for person_id in in_window:
         family, lacking = graph.missing_parents(person_id)
-        if lacking:
+        # The research mode's "add parents" slots are the parents suggestion's.
+        if lacking and "parents" not in research.off:
             missing.append(
                 {
                     "person_id": person_id,
@@ -162,7 +172,7 @@ async def tree(
                     "generation": level,
                     "city": city(snap, person_id),
                     "kinship": _kinship_out(kinship.get(person_id)),
-                    "photo": snap.photo_gap(person_id, research.photos),
+                    "photo": photo_gap(snap, research, person_id),
                     "suggestions": kinds(snap, research, person_id),
                 }
                 for person_id, level in in_window.items()
@@ -196,6 +206,7 @@ async def tree(
             "more_down": [
                 {"person_id": pid, "hidden": count} for pid, count in window.more_down.items()
             ],
+            "suggestions_off": research.off,
         }
     )
 
@@ -518,30 +529,37 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                 {"person": summary, "updated_at": summary["updated_at"]}
                 for summary in recent[:RECENT]
             ],
-            "research": {
-                "without_parents": sum(1 for pid in snap.people if not graph.parent_ids(pid)),
-                "missing_parents": sum(1 for pid in snap.people if missing_parents(snap, pid)),
-                "without_birth_date": sum(
-                    1
-                    for pid in snap.people
-                    if (birth := snap.birth_date(pid)) is None or birth.start is None
-                ),
-                "with_conflicts": sum(1 for summary in summaries.values() if summary["conflict"]),
-                "unsourced_facts": unsourced_events + unsourced_names,
-                "unsourced_events": unsourced_events,
-                "unsourced_names": unsourced_names,
-                "unsourced_people": sum(
-                    1 for summary in summaries.values() if has_unsourced(summary)
-                ),
-                "without_sources": sum(
-                    1 for summary in summaries.values() if not summary["sourced"]
-                ),
-                "photo": sum(1 for pid in snap.people if snap.photo_gap(pid, photos) is not None),
-                "possible_duplicates": having("duplicate"),
-                "without_death": having("death"),
-                "sex_unknown": having("sex"),
-                "names_to_add": having("patronymic", "surname"),
-            },
+            "research": counters(
+                research,
+                {
+                    "without_parents": sum(1 for pid in snap.people if not graph.parent_ids(pid)),
+                    "missing_parents": sum(1 for pid in snap.people if missing_parents(snap, pid)),
+                    "without_birth_date": sum(
+                        1
+                        for pid in snap.people
+                        if (birth := snap.birth_date(pid)) is None or birth.start is None
+                    ),
+                    "with_conflicts": sum(
+                        1 for summary in summaries.values() if summary["conflict"]
+                    ),
+                    "unsourced_facts": unsourced_events + unsourced_names,
+                    "unsourced_events": unsourced_events,
+                    "unsourced_names": unsourced_names,
+                    "unsourced_people": sum(
+                        1 for summary in summaries.values() if has_unsourced(summary)
+                    ),
+                    "without_sources": sum(
+                        1 for summary in summaries.values() if not summary["sourced"]
+                    ),
+                    "photo": sum(
+                        1 for pid in snap.people if snap.photo_gap(pid, photos) is not None
+                    ),
+                    "possible_duplicates": having("duplicate"),
+                    "without_death": having("death"),
+                    "sex_unknown": having("sex"),
+                    "names_to_add": having("patronymic", "surname"),
+                },
+            ),
             "coverage": coverage(graph, home_id) if home is not None else [],
         }
     )

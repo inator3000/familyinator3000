@@ -1,7 +1,9 @@
 """Research suggestions (``SUGGESTION_RULE``): one rule over a snapshot, for one person's
 list (the person page, the tree's panel) and for many people at once (the tree card's
 count, the legend's chips, the Dashboard's to-do). The words and the actions are the
-client's; a suggestion here says what it is about."""
+client's; a suggestion here says what it is about. A group the archive turned off
+(``SUGGESTION_GROUPS``, Settings → Research suggestions) is left out here, so it leaves
+every one of them at once."""
 
 from __future__ import annotations
 
@@ -18,10 +20,57 @@ from app.application.media import reads as media_reads
 from app.application.name_forms import rules as name_rules
 from app.domain import name_forms
 from app.domain.dates import GenealogicalDate
-from db.models import Event, Person, PersonName, SuggestionDismissal
+from db.models import Event, Person, PersonName, SuggestionDismissal, SuggestionGroupOff
 
 # The facts a source is asked for one by one; the person's other events are one suggestion.
 VITALS = ("birth", "marriage", "death")
+
+# Settings' switches (``SuggestionGroup``): the suggestion kinds each one makes.
+SUGGESTION_GROUPS: dict[str, tuple[str, ...]] = {
+    "parents": ("parents",),
+    "birth": ("birth",),
+    "death": ("death",),
+    "sources": ("source", "events_source", "names_source"),
+    "conflicts": ("conflict",),
+    "duplicates": ("duplicate",),
+    "photo": ("photo",),
+    "names": ("patronymic", "surname"),
+    "sex": ("sex",),
+}
+
+# The Dashboard's research counters (``ResearchOut``) by the group whose suggestions they
+# count; a group turned off counts 0, so its to-do row goes too.
+COUNTER_GROUPS: dict[str, str] = {
+    "without_parents": "parents",
+    "missing_parents": "parents",
+    "without_birth_date": "birth",
+    "with_conflicts": "conflicts",
+    "unsourced_facts": "sources",
+    "unsourced_events": "sources",
+    "unsourced_names": "sources",
+    "unsourced_people": "sources",
+    "without_sources": "sources",
+    "photo": "photo",
+    "possible_duplicates": "duplicates",
+    "without_death": "death",
+    "sex_unknown": "sex",
+    "names_to_add": "names",
+}
+
+
+async def groups_off(db: AsyncSession, workspace_id: UUID) -> list[str]:
+    """The groups the archive turned off, in the switches' order."""
+
+    rows = set(
+        (
+            await db.execute(
+                select(SuggestionGroupOff.suggestion_group).where(
+                    SuggestionGroupOff.workspace_id == workspace_id
+                )
+            )
+        ).scalars()
+    )
+    return [group for group in SUGGESTION_GROUPS if group in rows]
 
 
 @dataclass
@@ -34,6 +83,8 @@ class ResearchData:
     duplicates: dict[UUID, list[dict]]
     photos: dict[UUID, list[GenealogicalDate | None]]
     dismissed: set[tuple[UUID, str]]
+    # The groups the archive turned off (``groups_off``).
+    off: list[str] = field(default_factory=list)
     # A birth parent's sex and names as a summary gives them (``father_fields``).
     parents: dict[UUID, dict] = field(default_factory=dict)
     _lists: dict[UUID, list[dict]] = field(default_factory=dict)
@@ -84,6 +135,7 @@ async def research_data(
         photos=await media_reads.photo_dates(db, workspace_id, person_ids),
         dismissed={(pid, kind) for pid, kind in await db.execute(dismissals)},
         parents=parents,
+        off=await groups_off(db, workspace_id),
     )
     if person_ids is None:
         snap.research = data
@@ -220,7 +272,7 @@ def suggestions(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[dic
     # A parent is missing: then a father or a mother is offered (``Snapshot.missing_parents``).
     if snap.graph.missing_parents(person_id)[1] > 0:
         items.append({"key": "parents", "kind": "parents"})
-    photo = snap.photo_gap(person_id, data.photos)
+    photo = photo_gap(snap, data, person_id)
     if photo is not None:
         items.append({"key": "photo", "kind": "photo", "photo": photo})
     if summary["sex"] == "unknown" and "sex" not in dismissed:
@@ -241,8 +293,22 @@ def suggestions(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[dic
         items.append(
             {"key": "surname", "kind": "surname", "name": hints["surname"], "dismissable": True}
         )
+    off = {kind for group in data.off for kind in SUGGESTION_GROUPS[group]}
+    items = [item for item in items if item["kind"] not in off]
     data._lists[person_id] = items
     return items
+
+
+def photo_gap(snap: Snapshot, data: ResearchData, person_id: UUID) -> str | None:
+    """The person's Photo gap; none while the archive has photo suggestions off."""
+
+    return None if "photo" in data.off else snap.photo_gap(person_id, data.photos)
+
+
+def counters(data: ResearchData, research: dict[str, int]) -> dict[str, int]:
+    """The Dashboard's research counters with the groups turned off at 0."""
+
+    return {key: 0 if COUNTER_GROUPS[key] in data.off else value for key, value in research.items()}
 
 
 def kinds(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[str]:

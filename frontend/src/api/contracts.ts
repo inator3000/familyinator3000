@@ -80,6 +80,9 @@ export type PersonEvent = Component<'PersonEventOut'>
 /** A research suggestion as the server finds it: what it is about (the words are ours). */
 export type ResearchItem = Component<'SuggestionOut'>
 export type SuggestionKind = Component<'SuggestionKind'>
+export type SuggestionGroup = Component<'SuggestionGroup'>
+export type ResearchSettings = SuccessJson<'/api/research-settings', 'get'>
+export type ResearchSettingIn = JsonRequest<'/api/research-settings', 'patch'>
 export type DismissableSuggestion = Component<'DismissableSuggestion'>
 export type PartnerFamily = Component<'PartnerFamilyOut'>
 export type Sibling = Component<'SiblingOut'>

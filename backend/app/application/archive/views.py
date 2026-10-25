@@ -20,6 +20,7 @@ from app.application.archive.places import PlaceIndex
 from app.application.archive.presenters import date_out, event_label, event_out
 from app.application.archive.suggestions import (
     name_hints,
+    photo_gap,
     research_data,
     sex_hint,
     suggestions,
@@ -473,7 +474,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         "name_suggestions": name_hints(snap, research, person_id),
         "sex_hint": sex_hint(research, summary),
         "possible_duplicates": research.duplicates.get(person_id, []),
-        "photo": snap.photo_gap(person_id, research.photos),
+        "photo": photo_gap(snap, research, person_id),
         "suggestions": suggestions(snap, research, person_id),
         "places": [snap.places.ref(place_id) for place_id in places],
         "citations": view.citations.person(person_id),

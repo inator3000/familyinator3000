@@ -20,6 +20,7 @@ from app.contracts.people import (
     SuggestionKind,
 )
 from app.contracts.place_refs import CITY_RULE, CityOut, PlaceAtOut
+from app.contracts.research import SuggestionGroup
 from app.domain.graph import MAX_WINDOW, WINDOW_CAP
 from app.domain.people import PHOTO_RULE
 
@@ -149,9 +150,16 @@ class TreeOut(StrictResponseModel):
     )
     people: list[TreePersonOut]
     families: list[TreeFamilyOut]
-    missing_parents: list[MissingParentsOut]
+    missing_parents: list[MissingParentsOut] = Field(
+        description="Empty while the archive has parents suggestions off"
+    )
     more_up: list[HiddenRelativesOut]
     more_down: list[HiddenRelativesOut]
+    suggestions_off: list[SuggestionGroup] = Field(
+        description="The research suggestion groups the archive turned off (`GET "
+        "/api/research-settings`): none of their suggestions is in `people`, so the legend "
+        "leaves out their chips"
+    )
 
 
 class CardField(StrEnum):
@@ -342,6 +350,12 @@ class RecentPersonOut(StrictResponseModel):
 
 
 class ResearchOut(StrictResponseModel):
+    """Each counter is 0 while the archive has its research suggestion group off (`GET
+    /api/research-settings`): parents (without_parents, missing_parents), birth
+    (without_birth_date), death (without_death), sources (the unsourced_* counters,
+    without_sources), conflicts (with_conflicts), duplicates (possible_duplicates), photo,
+    names (names_to_add), sex (sex_unknown)."""
+
     without_parents: int = Field(description="People with no parent recorded at all")
     missing_parents: int = Field(
         description="People whose birth family lacks a parent: the count of "

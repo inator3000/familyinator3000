@@ -808,6 +808,41 @@ class SuggestionDismissal(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+# The Research suggestions switches in Settings, one per group of the tree legend's chips
+# (``app.application.archive.suggestions.SUGGESTION_GROUPS``).
+SUGGESTION_GROUPS = (
+    "parents",
+    "birth",
+    "death",
+    "sources",
+    "conflicts",
+    "duplicates",
+    "photo",
+    "names",
+    "sex",
+)
+
+
+class SuggestionGroupOff(Base):
+    """A group of research suggestions an owner or editor turned off for the whole archive:
+    none of its suggestions is made for anyone, every member sees the same. A group with no
+    row is on."""
+
+    __tablename__ = "suggestion_groups_off"
+    __table_args__ = (
+        CheckConstraint(
+            "suggestion_group IN (" + ", ".join(f"'{group}'" for group in SUGGESTION_GROUPS) + ")",
+            name="ck_suggestion_groups_off_group",
+        ),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    suggestion_group: Mapped[str] = mapped_column(String(16), primary_key=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
 NAME_FORM_MATCHES = ("exact", "ending")
 
 

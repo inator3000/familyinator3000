@@ -1288,6 +1288,30 @@ export interface paths {
         patch: operations["update_repository_api_repositories__repository_id__patch"];
         trace?: never;
     };
+    "/api/research-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Research Settings
+         * @description The archive's research suggestion groups that are off; every member reads them.
+         */
+        get: operations["get_research_settings_api_research_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Research Settings
+         * @description Turn one group on or off for the whole archive (owners and editors).
+         */
+        patch: operations["update_research_settings_api_research_settings_patch"];
+        trace?: never;
+    };
     "/api/sources": {
         parameters: {
             query?: never;
@@ -4891,7 +4915,14 @@ export interface components {
             /** Short Name */
             short_name: string | null;
         };
-        /** ResearchOut */
+        /**
+         * ResearchOut
+         * @description Each counter is 0 while the archive has its research suggestion group off (`GET
+         *     /api/research-settings`): parents (without_parents, missing_parents), birth
+         *     (without_birth_date), death (without_death), sources (the unsourced_* counters,
+         *     without_sources), conflicts (with_conflicts), duplicates (possible_duplicates), photo,
+         *     names (names_to_add), sex (sex_unknown).
+         */
         ResearchOut: {
             /**
              * Missing Parents
@@ -4957,6 +4988,23 @@ export interface components {
              * @description People with no citation at all (sourced false)
              */
             without_sources: number;
+        };
+        /** ResearchSettingIn */
+        ResearchSettingIn: {
+            group: components["schemas"]["SuggestionGroup"];
+            /**
+             * On
+             * @description false turns the group off for every member of the archive
+             */
+            on: boolean;
+        };
+        /** ResearchSettingsOut */
+        ResearchSettingsOut: {
+            /**
+             * Off
+             * @description The groups turned off for the whole archive, in the legend's order; every other group is on (all are on in a new archive). The suggestion kinds each group makes: parents (parents), birth (birth), death (death), sources (source, events_source, names_source), conflicts (conflict), duplicates (duplicate), photo (photo), names (patronymic, surname), sex (sex). A group turned off makes none of them for anyone in the archive: the person page's and the tree panel's lists, the tree cards' counts and 'add parents' slots, and the Dashboard's research counters
+             */
+            off: components["schemas"]["SuggestionGroup"][];
         };
         /**
          * Sex
@@ -5311,6 +5359,13 @@ export interface components {
             role_uk: string;
         };
         /**
+         * SuggestionGroup
+         * @description One switch, one group of the tree legend's chips ("No parents" and "One parent
+         *     missing" are both `parents`), in the legend's order.
+         * @enum {string}
+         */
+        SuggestionGroup: "parents" | "birth" | "death" | "sources" | "conflicts" | "duplicates" | "photo" | "names" | "sex";
+        /**
          * SuggestionKind
          * @description Research suggestions, in the order a person's list gives them.
          * @enum {string}
@@ -5603,7 +5658,10 @@ export interface components {
              * @description Your Home person in this archive, whether the window holds them or not; null when you have none
              */
             home_id: string | null;
-            /** Missing Parents */
+            /**
+             * Missing Parents
+             * @description Empty while the archive has parents suggestions off
+             */
             missing_parents: components["schemas"]["MissingParentsOut"][];
             /** @description direct: the focus with partners, ancestors and descendants (co-parents only so every child hangs from its couple); direct_siblings: plus the brothers and sisters (full and half) of the focus and of each ancestor; blood: plus everyone descending from an ancestor in the window, with co-parents; all: everyone linked to the focus through any family inside the window (in-laws, step relatives), the nearest 600 people at most (the other modes drop whole outer generations to stay within it); family (not a tree setting): a person's family card, their families and their parents with every family of each parent, siblings' own families left out; at most one generation each way, the answer's `up` / `down` say how far it went */
             mode: components["schemas"]["TreeScope"];
@@ -5613,6 +5671,11 @@ export interface components {
             more_up: components["schemas"]["HiddenRelativesOut"][];
             /** People */
             people: components["schemas"]["TreePersonOut"][];
+            /**
+             * Suggestions Off
+             * @description The research suggestion groups the archive turned off (`GET /api/research-settings`): none of their suggestions is in `people`, so the legend leaves out their chips
+             */
+            suggestions_off: components["schemas"]["SuggestionGroup"][];
             /**
              * Total
              * @description People this mode reaches inside the generations asked for; more than `people` when the window stopped at its cap (fewer generations show everyone)
@@ -19491,6 +19554,292 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "repository.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_research_settings_api_research_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_research_settings_api_research_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResearchSettingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResearchSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

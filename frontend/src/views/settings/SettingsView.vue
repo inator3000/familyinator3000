@@ -29,6 +29,7 @@ import {
 import { kit, transport } from '../../api/client'
 import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
 import NameFormsCard from '../../components/NameFormsCard.vue'
+import ResearchSettingsCard from '../../components/ResearchSettingsCard.vue'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
@@ -202,6 +203,7 @@ onMounted(() => {
     </InlineNotice>
 
     <NameFormsCard />
+    <ResearchSettingsCard />
 
     <!-- The import lives on People; the tree's view settings on the tree page. -->
     <PageCard>

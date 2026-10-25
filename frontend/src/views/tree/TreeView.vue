@@ -525,6 +525,8 @@ const found = computed(() => (research.value && tree.value ? treeResearch(tree.v
 const gaps = computed(() => found.value?.gaps ?? null)
 const counts = computed(() => (gaps.value ? gapCounts(gaps.value) : null))
 const PARENT_GAPS: readonly GapKind[] = ['no-parents', 'one-parent']
+/** The research groups Settings turned off: the server leaves their suggestions out. */
+const suggestionsOff = computed(() => tree.value?.suggestions_off ?? [])
 const researchEmphasis = computed<TreeEmphasis | null>(() => {
   if (!gaps.value) return null
   const kind = gapFilter.value
@@ -1024,7 +1026,9 @@ const focusLabel = computed(() =>
             @dismiss="dismiss"
           />
           <p v-else-if="suggestions" class="tree-research-note">
-            No research suggestions: this record has what the checks look for.
+            No research suggestions: this record has what the checks look for{{
+              suggestionsOff.length ? ' (some checks are off in Settings)' : ''
+            }}.
           </p>
           <p v-else-if="detailFailed" class="tree-research-note">
             The suggestions could not be loaded.
@@ -1042,6 +1046,7 @@ const focusLabel = computed(() =>
           v-if="counts"
           :counts="counts"
           :active="gapFilter"
+          :off="suggestionsOff"
           @pick="gapFilter = $event"
         />
         <ProofLegend v-else compact lines :sides="sideEntries" />
@@ -1066,6 +1071,7 @@ const focusLabel = computed(() =>
             compact
             :counts="counts"
             :active="gapFilter"
+            :off="suggestionsOff"
             @pick="gapFilter = $event"
           />
           <ProofLegend v-else compact lines small-labels :sides="sideEntries" />

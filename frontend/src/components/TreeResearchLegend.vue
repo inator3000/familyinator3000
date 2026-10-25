@@ -1,19 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { GAP_KINDS, type GapKind } from '../lib/research'
+import type { SuggestionGroup } from '../api/contracts'
+import { GAP_KINDS, type GapKind, SUGGESTION_SWITCHES } from '../lib/research'
 
 /** Research mode's legend: how many drawn people have each group of research suggestions,
  * each count a filter. A chip lights only the people with that group; tapping it again goes
- * back to all of them. A group nobody drawn has is left out (the one in force stays). */
+ * back to all of them. A group nobody drawn has is left out (the one in force stays); so is a
+ * group the archive turned off in Settings, which the legend names under its chips. */
 const props = defineProps<{
   counts: Record<GapKind, number>
   /** The chip in force; null: every gap. */
   active: GapKind | null
   compact?: boolean
+  /** The groups Settings turned off (the tree's `suggestions_off`). */
+  off?: readonly SuggestionGroup[]
 }>()
 const emit = defineEmits<{ pick: [kind: GapKind | null] }>()
 const shown = computed(() =>
   GAP_KINDS.filter((item) => props.counts[item.kind] > 0 || props.active === item.kind),
+)
+
+const offLabels = computed(() =>
+  SUGGESTION_SWITCHES.filter((item) => props.off?.includes(item.group)).map((item) => item.label),
 )
 
 function toggle(kind: GapKind) {
@@ -37,6 +45,9 @@ function toggle(kind: GapKind) {
         <span class="fam-research__count">{{ counts[item.kind] }}</span>
       </button>
     </div>
+    <p v-if="offLabels.length" class="fam-research__off">
+      Off in Settings: {{ offLabels.join(', ') }}.
+    </p>
   </div>
 </template>
 
@@ -52,6 +63,12 @@ function toggle(kind: GapKind) {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  color: var(--color-text-muted);
+}
+.fam-research__off {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.4;
   color: var(--color-text-muted);
 }
 .fam-research__chips {

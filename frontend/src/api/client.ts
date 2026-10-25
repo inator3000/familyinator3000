@@ -64,6 +64,8 @@ import type {
   RelativeAdded,
   RelativeInput,
   RepositoryList,
+  ResearchSettingIn,
+  ResearchSettings,
   SourceChanges,
   SourceDeleted,
   SourceInput,
@@ -227,6 +229,10 @@ export const api = {
   removeChild: (id: string, personId: string) =>
     request<ChildRemoved>(`/families/${id}/children/${personId}`, { method: 'DELETE' }),
   nameForms: (init: ApiRequestOptions = {}) => request<NameForms>('/name-forms', init),
+  researchSettings: (init: ApiRequestOptions = {}) =>
+    request<ResearchSettings>('/research-settings', init),
+  updateResearchSettings: (data: ResearchSettingIn) =>
+    request<ResearchSettings>('/research-settings', { method: 'PATCH', json: data }),
   createPatronymicRule: (data: PatronymicRuleInput) =>
     request<PatronymicRule>('/name-forms/patronymics', { method: 'POST', json: data }),
   updatePatronymicRule: (id: string, data: Partial<PatronymicRuleInput>) =>

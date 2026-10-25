@@ -485,6 +485,7 @@ NOT_OWNED_MODELS = {
     "merged_records": "merged ids, keyed by (workspace, kind, from_id); read with the workspace",
     "duplicate_dismissals": "dismissed pairs, keyed by (workspace, person1, person2)",
     "suggestion_dismissals": "Not needed answers, keyed by (workspace, person, kind)",
+    "suggestion_groups_off": "the archive's Research suggestions switches, keyed by (workspace, group)",
 }
 
 
