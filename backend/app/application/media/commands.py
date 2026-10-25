@@ -143,6 +143,7 @@ async def upload_media(
                     sha256=decode.sha256(upload.data),
                     width=picture.width if picture else None,
                     height=picture.height if picture else None,
+                    **decode.location_columns(stored),
                     place_id=meta.place_id,
                     created_by_id=workspace.actor_id,
                     updated_by_id=workspace.actor_id,

@@ -47,6 +47,7 @@ No version is tagged yet, so this section describes the whole app as a self-host
 - **Photos and scans.** Photos, document scans (also PDF) and other documents (UTF-8 text) are stored in a plain directory next to the compose file (`./family-files`), judged by their bytes (JPEG, PNG, WebP, AVIF), up to 25 MB each (a larger one answers 413) and a free-space reserve (507 when the disk is short); the archive keeps the original and makes a thumbnail and a preview without metadata. Each has a title, kind, date, place and description and links to people (with an optional region on the photo), events, sources and families. `/photos` is a gallery with filters (kind, person, place, decade, unlinked, words) and uploads with per-file progress; a person's Photos card shows a "+N" tile and "Set as portrait" with a square crop editor; the portrait shows wherever the placeholder was.
 - **The viewer.** Everywhere photos open they open in one full-screen viewer: on a computer the photo in a frame over a blurred copy, a glass bar with zoom, the details in a side panel and a filmstrip; on a phone pinch, double-tap and swipe. Delete names what goes with the file; Download is on phones too.
 - **Privacy.** Photo, preview, thumbnail and portrait reads are `private, no-cache` with an `ETag`, so a signed-out browser cannot show them from its cache. The export strips location from photos (see Import & export).
+- **Where a photo was taken.** Upload and import read a photo's own EXIF GPS once into the archive, for the map; the photos stored before are read once in the background after the upgrade (counts in the log, an unreadable file is tried again at the next start). The API shows it nowhere else, and the export rule ("Keep photo locations", off by default) is unchanged.
 
 ### Import & export
 
@@ -75,9 +76,9 @@ No version is tagged yet, so this section describes the whole app as a self-host
 - **Deploys and performance.** The app migrates at start, or in a one-shot migrate step with `AUTO_MIGRATE=0` in the managed deploy, which runs a read-only preflight first and refuses a changed migration history. People and the Dashboard keep the archive's summaries between requests until the archive or the viewer's day changes (a 4 000-person archive: People 0.8 s → 30 ms, Dashboard 1.1 s → 55 ms once warm), so a change made in the database by hand or a restore needs an app restart. The post-deploy smoke opens every page and checks the read endpoints. The first page loads only the icons it draws.
 - **Keyboard and failures.** The main menu works by keyboard (Tab, Enter; Ctrl / Cmd or middle click opens a page in a new tab; the current page is announced); a server that could not be reached says "Couldn’t reach the service. Check the connection and try again." and every page whose load can fail offers "Try again"; Back and Forward return a page to where it was scrolled, and a newly opened page starts at the top; a screen reader names each name chip in full («Patronymic: Миколаївна (from father)», not just «Миколаївна») and the place picker's Change button by its field («Change birth place»). The app runs on ui-kit 1.14.1 and backend-kit 1.1.0.
 
-### Migrations 0001–0018
+### Migrations 0001–0019
 
-They run in order at the app's start (or by the managed deploy's migrate step). Fourteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013 and 0016 also write data**, and **only 0011 changes or deletes values that already existed**; 0004 only fills its new `place_id` on existing rows.
+They run in order at the app's start (or by the managed deploy's migrate step). Fourteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013, 0016 and 0019 also write data**, and **only 0011 changes or deletes values that already existed**; 0004 and 0019 only fill their new columns on existing rows.
 
 - `0001_initial_schema` — adds users, browser sessions, invite codes, workspaces, memberships and API tokens.
 - `0002_people` — adds people, names, families and their children, events with participants, and the Home person.
@@ -97,3 +98,4 @@ They run in order at the app's start (or by the managed deploy's migrate step). 
 - `0016_name_form_fomych` — **writes data:** gives Фома → Фомич / Фомівна to every archive whose rules still give the seeded answer; an archive that changed the rule keeps its own.
 - `0017_suggestion_dismissals` — adds the "Not needed" / "Keep unknown" answers.
 - `0018_suggestion_groups_off` — adds the archive's Research suggestions switches (every group on).
+- `0019_media_location` — **writes data:** adds where a photo was taken (`media.latitude` / `longitude`) and whether its GPS has been read; PDFs and texts are marked read, photos are read by the app after the start.

@@ -406,6 +406,7 @@ async def _attach(
                         sha256=decode.sha256(data),
                         width=picture.width if picture else None,
                         height=picture.height if picture else None,
+                        **decode.location_columns(stored),
                         created_by_id=workspace.actor_id,
                         updated_by_id=workspace.actor_id,
                         # One time for both: unedited until someone edits it

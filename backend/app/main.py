@@ -19,6 +19,7 @@ from inator_backend_kit.http_errors import install_application_error_handler
 
 from app import config
 from app.application.imports import runner as import_runner
+from app.application.media import gps as media_gps
 from app.infrastructure.file_store import get_file_store
 from app.infrastructure.import_archives import get_import_archives
 from app.transport.dependencies import (
@@ -61,6 +62,18 @@ async def import_worker() -> None:
             await asyncio.sleep(IMPORT_POLL_SECONDS)
 
 
+async def photo_location_worker() -> None:
+    """Read the GPS of the photos stored before the archive kept it, once,
+    then idle (a supervised worker that returned would be restarted). A
+    failure is logged and retried at the next start."""
+
+    try:
+        await media_gps.backfill(get_session(), get_file_store())
+    except Exception:
+        logging.getLogger(__name__).warning("Could not read photo locations", exc_info=True)
+    await asyncio.Event().wait()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     # Compose mounts the directory; a local run gets it created. A failure
@@ -69,7 +82,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         get_file_store().ensure_root()
     except OSError:
         pass
-    await workers.start({"imports": import_worker})
+    await workers.start({"imports": import_worker, "photo-locations": photo_location_worker})
     try:
         yield
     finally:

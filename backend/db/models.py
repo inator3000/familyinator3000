@@ -920,6 +920,14 @@ class Media(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7Acto
         CheckConstraint(_one_of("kind", MEDIA_KINDS), name="ck_media_kind"),
         CheckConstraint("size_bytes >= 0", name="ck_media_size"),
         CheckConstraint("(width IS NULL) = (height IS NULL)", name="ck_media_dimensions_pair"),
+        CheckConstraint("(latitude IS NULL) = (longitude IS NULL)", name="ck_media_location_pair"),
+        CheckConstraint(
+            "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)", name="ck_media_latitude"
+        ),
+        CheckConstraint(
+            "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)",
+            name="ck_media_longitude",
+        ),
         *_date_columns_checks("media"),
         Index("ix_media_workspace_sort", "workspace_id", "date_sort_key"),
         Index("ix_media_workspace_created", "workspace_id", "created_at"),
@@ -938,6 +946,14 @@ class Media(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7Acto
     # The upright image's size; NULL for a PDF or a text document.
     width: Mapped[int | None] = mapped_column(Integer, nullable=True)
     height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # Where the photo was taken, from the original's EXIF GPS
+    # (``application.media.gps``); shown only on the map.
+    latitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+    longitude: Mapped[float | None] = mapped_column(Double, nullable=True)
+    # Whether the original's GPS has been read. Upload and import read it
+    # as they decode the image and say so; any other row (one stored before
+    # the columns existed) is read once by the backfill at startup.
+    gps_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 

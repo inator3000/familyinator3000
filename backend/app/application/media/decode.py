@@ -27,6 +27,7 @@ from io import BytesIO
 from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
 from app.application.errors import unsupported_file
+from app.application.media.gps import Location, location
 from app.domain.text import one_line
 
 # Pillow format name -> the media type the file is served with. HEIC is not
@@ -73,13 +74,15 @@ EXTENSIONS = {
 
 @dataclass(frozen=True)
 class Picture:
-    """A decoded image: its upright size and its two stored variants."""
+    """A decoded image: its upright size, its two stored variants and where
+    it was taken (its EXIF GPS, if any)."""
 
     content_type: str
     width: int
     height: int
     thumbnail: bytes
     preview: bytes
+    location: Location | None = None
 
 
 @dataclass(frozen=True)
@@ -199,7 +202,8 @@ def picture(data: bytes) -> Picture:
 
     No full-size copy is ever made: the image is reduced in place. Both
     variants are written without any metadata (no EXIF, no GPS); the original
-    is kept byte for byte as uploaded.
+    is kept byte for byte as uploaded. Its GPS position is read here, from
+    the EXIF the decode has already parsed.
     """
 
     with _DECODE_SLOT:
@@ -213,6 +217,7 @@ def picture(data: bytes) -> Picture:
                 raise unsupported_file()
             if _orientation(image) in {5, 6, 7, 8}:
                 width, height = height, width
+            where = location(image.getexif())
             image.thumbnail((PREVIEW_EDGE, PREVIEW_EDGE), Image.Resampling.LANCZOS)
             upright = ImageOps.exif_transpose(image)
             preview = _webp(upright, 82)
@@ -222,7 +227,19 @@ def picture(data: bytes) -> Picture:
             raise unsupported_file() from error
         finally:
             image.close()
-    return Picture(content_type, width, height, thumbnail, preview)
+    return Picture(content_type, width, height, thumbnail, preview, where)
+
+
+def location_columns(stored: Stored) -> dict[str, object]:
+    """The media row's location columns for a decoded upload: its GPS
+    position (none for a PDF, a text or a photo without one), read."""
+
+    where = stored.picture.location if stored.picture else None
+    return {
+        "latitude": where.latitude if where else None,
+        "longitude": where.longitude if where else None,
+        "gps_read": True,
+    }
 
 
 def classify(data: bytes, kind: str) -> Stored:

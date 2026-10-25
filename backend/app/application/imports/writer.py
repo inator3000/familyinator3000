@@ -840,6 +840,7 @@ class Writer:
                             "sha256": decode.sha256(data),
                             "width": picture.width if picture else None,
                             "height": picture.height if picture else None,
+                            **decode.location_columns(stored),
                             "place_id": place_id,
                             **date_columns(item.date),
                             **self._audit(),
