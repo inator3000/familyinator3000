@@ -51,7 +51,7 @@ export function whenText(item: Pick<Upcoming, 'on' | 'in_days'>): string {
 export const TIMELINE_RANGES: readonly { label: string; value: string }[] = [
   ...CARD_RANGES,
   { label: 'Next 3 months', value: '92' },
-  { label: 'Next year', value: '365' },
+  { label: 'Next year', value: '366' },
 ]
 export const TIMELINE_RANGE_VALUES: readonly string[] = TIMELINE_RANGES.map((range) => range.value)
 

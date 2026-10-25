@@ -169,10 +169,15 @@ describe('the Timeline’s Upcoming order', () => {
         .props('options')
         .map((o: { label: string }) => o.label),
     ).toEqual(['Next 7 days', 'Next 14 days', 'Next 30 days', 'Next 3 months', 'Next year'])
-    rangeChip().vm.$emit('update:modelValue', '365')
+    // «Next year» is 366 days: with a 29 February inside, 365 would end a day short and
+    // drop the day before today (Rei r1 on #131).
+    const year = rangeChip()
+      .props('options')
+      .find((o: { label: string }) => o.label === 'Next year') as { value: string }
+    rangeChip().vm.$emit('update:modelValue', year.value)
     await flushPromises()
-    expect(router.currentRoute.value.query.upcoming).toBe('365')
-    expect(sent('/upcoming').at(-1)!.get('days')).toBe('365')
+    expect(router.currentRoute.value.query.upcoming).toBe('366')
+    expect(sent('/upcoming').at(-1)!.get('days')).toBe('366')
   })
 
   it('narrows to births, weddings or deaths by the event-type filter', async () => {

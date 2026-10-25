@@ -119,6 +119,21 @@ async def test_29_february_falls_on_28_february_in_a_common_year(api_database, i
     assert rows(later) == [("birthday", "2028-02-29", 365, 28, [leap["id"]])]
 
 
+async def test_a_year_of_366_days_reaches_the_day_before_today_across_a_29_february(
+    api_database, instant
+):
+    """Rei r1 on #131: the Timeline's «Next year» asks for 366 days; with a 29 February in
+    the window, 365 would stop a day short of yesterday's date next year."""
+
+    alice = await member(api_database, "alice")
+    may = await alice.person(name("Марія", "Гриценко"), sex="female", birth=vital("31 MAY 1990"))
+    instant[0] = datetime(2027, 6, 1, 12, 0, tzinfo=UTC)
+    short = await alice.ok("GET", "/api/upcoming", days=365)
+    assert rows(short) == []
+    year = await alice.ok("GET", "/api/upcoming", days=366)
+    assert rows(year) == [("birthday", "2028-05-31", 365, 38, [may["id"]])]
+
+
 async def test_only_exact_single_days_of_past_years_count(api_database, instant):
     alice = await member(api_database, "alice")
     for text in ("ABT 28 DEC 1950", "DEC 1950", "1950", "BET 27 DEC 1950 AND 29 DEC 1950"):
