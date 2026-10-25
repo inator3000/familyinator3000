@@ -111,7 +111,15 @@ describe('Settings → Research suggestions', () => {
     const found = switches()
     expect(found).toHaveLength(9)
     expect(found.every((item) => item.on && !item.disabled)).toBe(true)
-    for (const label of ['Missing parents', 'Birth date', 'Sources', 'Photo', 'Names', 'Sex'])
+    for (const label of [
+      'Missing parents',
+      'Birth date',
+      'Death date',
+      'Sources',
+      'Photo',
+      'Names',
+      'Sex',
+    ])
       expect(found.some((item) => item.text.includes(label))).toBe(true)
     expect(found.every((item) => /On: /.test(item.text))).toBe(true)
   })
@@ -124,7 +132,7 @@ describe('Settings → Research suggestions', () => {
     expect(await changes()[0].json()).toEqual({ group: 'photo', on: false })
     const photo = () => switches().find((item) => item.text.includes('Photo'))!
     expect(photo().on).toBe(false)
-    expect(photo().text).toContain('Off: no one is asked for a photo.')
+    expect(photo().text).toContain('Off: no photo suggestions.')
     // The others stay on.
     expect(switches().filter((item) => !item.on)).toHaveLength(1)
 
@@ -133,6 +141,21 @@ describe('Settings → Research suggestions', () => {
     expect(await changes()[1].json()).toEqual({ group: 'photo', on: true })
     expect(photo().on).toBe(true)
     expect(photo().text).toContain('On: ')
+  })
+
+  // Misaka 19853: «Death — Off: no one is asked for a death.» read as if the people in the tree
+  // were asked to die; the notes say what the app suggests to the user.
+  it('says what the app suggests, in both states, never that people are asked', async () => {
+    await mountCard()
+    const death = () => switches().find((item) => item.text.includes('Death date'))!
+    expect(death().text).toContain(
+      'On: suggests a death date for people who have died without one.',
+    )
+    switchOf('Death date').click()
+    await flushPromises()
+    expect(death().on).toBe(false)
+    expect(death().text).toContain('Off: no death-date suggestions.')
+    for (const item of switches()) expect(item.text).not.toMatch(/no one is|are asked|is asked/)
   })
 
   it('shows what the server has: a group another member turned off reads off', async () => {

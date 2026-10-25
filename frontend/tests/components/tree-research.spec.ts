@@ -370,11 +370,11 @@ describe('research mode on the tree page', () => {
   // Misaka 19471: Settings turned groups off for the archive; the server leaves their
   // suggestions and the parents' slots out, and the legend says which are off.
   it('leaves out the groups Settings turned off and names them under the chips', async () => {
-    const gone: SuggestionKind[] = ['source', 'events_source', 'names_source', 'parents']
+    const gone: SuggestionKind[] = ['source', 'events_source', 'names_source', 'parents', 'death']
     served = {
       ...ARCHIVE,
       missing_parents: [],
-      suggestions_off: ['parents', 'sources'],
+      suggestions_off: ['parents', 'death', 'sources'],
       people: ARCHIVE.people.map((p) => ({
         ...p,
         suggestions: p.suggestions.filter((kind) => !gone.includes(kind)),
@@ -384,7 +384,7 @@ describe('research mode on the tree page', () => {
     await click(toggle())
     expect(chips()).toEqual(['No birth date 4', 'Conflicts 1'])
     expect(document.body.querySelector('.fam-research__off')?.textContent?.trim()).toBe(
-      'Off in Settings: Missing parents, Sources.',
+      'Off in Settings: Missing parents, Death date, Sources.',
     )
     expect(ghostsFor()).toEqual([])
     expect(pillsFor()).toEqual([])
