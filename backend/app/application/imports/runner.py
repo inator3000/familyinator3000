@@ -438,181 +438,20 @@ async def _undo(
         coordinates = await _coordinates(db, job_id)
         media = await _ids(db, job_id, "media")
         kept: dict[str, int] = {}
-
-        def opts():
-            return {"synchronize_session": False}
-
-        # Families: the import's own, then the imported partners leave others'.
-        for batch in _batches(families):
-            await store.delete_families(db, workspace_id, batch)
-        touched: set[UUID] = set()
-        for batch in _batches(people):
-            for slot in ("partner1_id", "partner2_id"):
-                column = getattr(Family, slot)
-                found = list(
-                    (
-                        await db.execute(
-                            select(Family.id).where(
-                                Family.workspace_id == workspace_id, column.in_(batch)
-                            )
-                        )
-                    ).scalars()
-                )
-                touched.update(found)
-                if found:
-                    await db.execute(
-                        update(Family)
-                        .where(Family.id.in_(found))
-                        .values({slot: None, "pair_key": None}),
-                        execution_options=opts(),
-                    )
-        await store.delete_empty_families(db, workspace_id, touched)
-        # People: their names, links, citations and portraits go with them;
-        # events they were the only principal of go too.
-        portrait_ids: list[UUID] = []
-        for batch in _batches(people):
-            portrait_ids += list(
-                (
-                    await db.execute(select(Portrait.id).where(Portrait.person_id.in_(batch)))
-                ).scalars()
-            )
-            principal_events = set(
-                (
-                    await db.execute(
-                        select(EventParticipant.event_id).where(
-                            EventParticipant.workspace_id == workspace_id,
-                            EventParticipant.person_id.in_(batch),
-                        )
-                    )
-                ).scalars()
-            )
-            await db.execute(
-                delete(EventParticipant).where(
-                    EventParticipant.workspace_id == workspace_id,
-                    EventParticipant.person_id.in_(batch),
-                ),
-                execution_options=opts(),
-            )
-            await store.delete_orphan_events(db, workspace_id, principal_events)
-            await db.execute(
-                delete(Person).where(Person.workspace_id == workspace_id, Person.id.in_(batch)),
-                execution_options=opts(),
-            )
+        await _undo_families(db, workspace_id, families, people)
+        portrait_ids = await _undo_people(db, workspace_id, people)
         for batch in _batches(events):
             await store.delete_orphan_events(db, workspace_id, batch)
-        # Media: every file the import brought.
-        for batch in _batches(media):
-            portrait_ids += list(
-                (
-                    await db.execute(select(Portrait.id).where(Portrait.media_id.in_(batch)))
-                ).scalars()
-            )
-            await db.execute(
-                delete(Media).where(Media.workspace_id == workspace_id, Media.id.in_(batch)),
-                execution_options=opts(),
-            )
-        # Sources someone still cites, or shows media of their own on (the
-        # import's media are gone by now), stay; then repositories nobody's
-        # source uses.
-        for batch in _batches(sources):
-            cited = set(
-                (
-                    await db.execute(
-                        select(Citation.source_id).where(
-                            Citation.workspace_id == workspace_id, Citation.source_id.in_(batch)
-                        )
-                    )
-                ).scalars()
-            )
-            cited.update(
-                (
-                    await db.execute(
-                        select(MediaLink.source_id).where(
-                            MediaLink.workspace_id == workspace_id, MediaLink.source_id.in_(batch)
-                        )
-                    )
-                ).scalars()
-            )
-            kept["sources"] = kept.get("sources", 0) + len(cited)
-            gone = [source_id for source_id in batch if source_id not in cited]
-            if gone:
-                await db.execute(
-                    delete(Source).where(Source.workspace_id == workspace_id, Source.id.in_(gone)),
-                    execution_options=opts(),
-                )
-        for batch in _batches(repositories):
-            used = set(
-                (
-                    await db.execute(
-                        select(Source.repository_id).where(
-                            Source.workspace_id == workspace_id, Source.repository_id.in_(batch)
-                        )
-                    )
-                ).scalars()
-            )
-            kept["repositories"] = kept.get("repositories", 0) + len(used)
-            gone = [repo_id for repo_id in batch if repo_id not in used]
-            if gone:
-                await db.execute(
-                    delete(Repository).where(
-                        Repository.workspace_id == workspace_id, Repository.id.in_(gone)
-                    ),
-                    execution_options=opts(),
-                )
-        # Places: those nothing else uses, the smallest first.
-        remaining = set(places)
-        while remaining:
-            removable = []
-            for batch in _batches(sorted(remaining, key=str)):
-                in_use = set()
-                for model in (Event, Source, Media):
-                    in_use.update(
-                        (
-                            await db.execute(
-                                select(model.place_id).where(
-                                    model.workspace_id == workspace_id, model.place_id.in_(batch)
-                                )
-                            )
-                        ).scalars()
-                    )
-                in_use.update(
-                    (
-                        await db.execute(
-                            select(PlaceParent.parent_id).where(
-                                PlaceParent.workspace_id == workspace_id,
-                                PlaceParent.parent_id.in_(batch),
-                            )
-                        )
-                    ).scalars()
-                )
-                removable += [place_id for place_id in batch if place_id not in in_use]
-            if not removable:
-                break
-            for batch in _batches(removable):
-                await db.execute(
-                    delete(Place).where(Place.workspace_id == workspace_id, Place.id.in_(batch)),
-                    execution_options=opts(),
-                )
-            remaining -= set(removable)
-        kept["places"] = len(remaining)
-        # Coordinates it gave to places of the archive go, unless changed since.
-        for place_id, latitude, longitude in coordinates:
-            await db.execute(
-                update(Place)
-                .where(
-                    Place.workspace_id == workspace_id,
-                    Place.id == place_id,
-                    Place.latitude == latitude,
-                    Place.longitude == longitude,
-                )
-                .values(latitude=None, longitude=None, updated_at=Place.updated_at),
-                execution_options=opts(),
-            )
+        portrait_ids += await _undo_media(db, workspace_id, media)
+        await _undo_sources(db, workspace_id, sources, kept)
+        await _undo_repositories(db, workspace_id, repositories, kept)
+        kept["places"] = await _undo_places(db, workspace_id, places)
+        await _undo_coordinates(db, workspace_id, coordinates)
         await db.execute(
-            delete(MissingMedia).where(MissingMedia.import_id == job_id), execution_options=opts()
+            delete(MissingMedia).where(MissingMedia.import_id == job_id), execution_options=_opts()
         )
         await db.execute(
-            delete(GedcomRecord).where(GedcomRecord.import_id == job_id), execution_options=opts()
+            delete(GedcomRecord).where(GedcomRecord.import_id == job_id), execution_options=_opts()
         )
         result = dict(job.result or {})
         result["undo"] = {"deleted": counts, "kept": kept}
@@ -624,6 +463,212 @@ async def _undo(
             raise LeaseLost
         await db.commit()
     await remove_stored(store_, workspace_id, media + portrait_ids)
+
+
+# -- the undo's steps, in the order ``_undo`` runs them (one transaction) ---------------
+
+
+def _opts():
+    return {"synchronize_session": False}
+
+
+async def _undo_families(
+    db: AsyncSession, workspace_id: UUID, families: list[UUID], people: list[UUID]
+) -> None:
+    """Families: the import's own, then the imported partners leave others'."""
+
+    for batch in _batches(families):
+        await store.delete_families(db, workspace_id, batch)
+    touched: set[UUID] = set()
+    for batch in _batches(people):
+        for slot in ("partner1_id", "partner2_id"):
+            column = getattr(Family, slot)
+            found = list(
+                (
+                    await db.execute(
+                        select(Family.id).where(
+                            Family.workspace_id == workspace_id, column.in_(batch)
+                        )
+                    )
+                ).scalars()
+            )
+            touched.update(found)
+            if found:
+                await db.execute(
+                    update(Family)
+                    .where(Family.id.in_(found))
+                    .values({slot: None, "pair_key": None}),
+                    execution_options=_opts(),
+                )
+    await store.delete_empty_families(db, workspace_id, touched)
+
+
+async def _undo_people(db: AsyncSession, workspace_id: UUID, people: list[UUID]) -> list[UUID]:
+    """People: their names, links, citations and portraits go with them; events they
+    were the only principal of go too. The ids of their portraits (files to remove)."""
+
+    portrait_ids: list[UUID] = []
+    for batch in _batches(people):
+        portrait_ids += list(
+            (await db.execute(select(Portrait.id).where(Portrait.person_id.in_(batch)))).scalars()
+        )
+        principal_events = set(
+            (
+                await db.execute(
+                    select(EventParticipant.event_id).where(
+                        EventParticipant.workspace_id == workspace_id,
+                        EventParticipant.person_id.in_(batch),
+                    )
+                )
+            ).scalars()
+        )
+        await db.execute(
+            delete(EventParticipant).where(
+                EventParticipant.workspace_id == workspace_id,
+                EventParticipant.person_id.in_(batch),
+            ),
+            execution_options=_opts(),
+        )
+        await store.delete_orphan_events(db, workspace_id, principal_events)
+        await db.execute(
+            delete(Person).where(Person.workspace_id == workspace_id, Person.id.in_(batch)),
+            execution_options=_opts(),
+        )
+    return portrait_ids
+
+
+async def _undo_media(db: AsyncSession, workspace_id: UUID, media: list[UUID]) -> list[UUID]:
+    """Media: every file the import brought. The ids of the portraits cut from them."""
+
+    portrait_ids: list[UUID] = []
+    for batch in _batches(media):
+        portrait_ids += list(
+            (await db.execute(select(Portrait.id).where(Portrait.media_id.in_(batch)))).scalars()
+        )
+        await db.execute(
+            delete(Media).where(Media.workspace_id == workspace_id, Media.id.in_(batch)),
+            execution_options=_opts(),
+        )
+    return portrait_ids
+
+
+async def _undo_sources(
+    db: AsyncSession, workspace_id: UUID, sources: list[UUID], kept: dict[str, int]
+) -> None:
+    """Sources someone still cites, or shows media of their own on (the import's media
+    are gone by now), stay, counted in ``kept``."""
+
+    for batch in _batches(sources):
+        cited = set(
+            (
+                await db.execute(
+                    select(Citation.source_id).where(
+                        Citation.workspace_id == workspace_id, Citation.source_id.in_(batch)
+                    )
+                )
+            ).scalars()
+        )
+        cited.update(
+            (
+                await db.execute(
+                    select(MediaLink.source_id).where(
+                        MediaLink.workspace_id == workspace_id, MediaLink.source_id.in_(batch)
+                    )
+                )
+            ).scalars()
+        )
+        kept["sources"] = kept.get("sources", 0) + len(cited)
+        gone = [source_id for source_id in batch if source_id not in cited]
+        if gone:
+            await db.execute(
+                delete(Source).where(Source.workspace_id == workspace_id, Source.id.in_(gone)),
+                execution_options=_opts(),
+            )
+
+
+async def _undo_repositories(
+    db: AsyncSession, workspace_id: UUID, repositories: list[UUID], kept: dict[str, int]
+) -> None:
+    """Repositories nobody's source uses go; the others stay, counted in ``kept``."""
+
+    for batch in _batches(repositories):
+        used = set(
+            (
+                await db.execute(
+                    select(Source.repository_id).where(
+                        Source.workspace_id == workspace_id, Source.repository_id.in_(batch)
+                    )
+                )
+            ).scalars()
+        )
+        kept["repositories"] = kept.get("repositories", 0) + len(used)
+        gone = [repo_id for repo_id in batch if repo_id not in used]
+        if gone:
+            await db.execute(
+                delete(Repository).where(
+                    Repository.workspace_id == workspace_id, Repository.id.in_(gone)
+                ),
+                execution_options=_opts(),
+            )
+
+
+async def _undo_places(db: AsyncSession, workspace_id: UUID, places: list[UUID]) -> int:
+    """Places: those nothing else uses, the smallest first. How many stay."""
+
+    remaining = set(places)
+    while remaining:
+        removable = []
+        for batch in _batches(sorted(remaining, key=str)):
+            in_use = set()
+            for model in (Event, Source, Media):
+                in_use.update(
+                    (
+                        await db.execute(
+                            select(model.place_id).where(
+                                model.workspace_id == workspace_id, model.place_id.in_(batch)
+                            )
+                        )
+                    ).scalars()
+                )
+            in_use.update(
+                (
+                    await db.execute(
+                        select(PlaceParent.parent_id).where(
+                            PlaceParent.workspace_id == workspace_id,
+                            PlaceParent.parent_id.in_(batch),
+                        )
+                    )
+                ).scalars()
+            )
+            removable += [place_id for place_id in batch if place_id not in in_use]
+        if not removable:
+            break
+        for batch in _batches(removable):
+            await db.execute(
+                delete(Place).where(Place.workspace_id == workspace_id, Place.id.in_(batch)),
+                execution_options=_opts(),
+            )
+        remaining -= set(removable)
+    return len(remaining)
+
+
+async def _undo_coordinates(
+    db: AsyncSession, workspace_id: UUID, coordinates: list[tuple[UUID, float, float]]
+) -> None:
+    """Coordinates the import gave to places of the archive go, unless changed since."""
+
+    for place_id, latitude, longitude in coordinates:
+        await db.execute(
+            update(Place)
+            .where(
+                Place.workspace_id == workspace_id,
+                Place.id == place_id,
+                Place.latitude == latitude,
+                Place.longitude == longitude,
+            )
+            .values(latitude=None, longitude=None, updated_at=Place.updated_at),
+            execution_options=_opts(),
+        )
 
 
 # An upload or a received part this old with no import that needs it is a
