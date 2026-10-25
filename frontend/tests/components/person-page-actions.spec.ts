@@ -570,7 +570,7 @@ describe('the person page’s actions', () => {
     const families = sections().slice(1)
     expect(families.map((item) => [item.title, item.rows[0] && rowName(item.rows[0])])).toEqual([
       ['Wife', 'Hanna Kovalenko'],
-      ['Partner', 'Olha Kovalenko'], // married, sex unknown
+      ['Spouse', 'Olha Kovalenko'], // married, sex unknown
       ['Husband', 'Roman Kovalenko'],
       ['Partner', 'Iryna Kovalenko'], // not married
       ['Partner', 'Taras Kovalenko'], // union unknown

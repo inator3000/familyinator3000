@@ -55,7 +55,6 @@ import {
   otherNameLabel,
   parentLabel,
   parentsHeading,
-  partnerHeading,
   partnerLabel,
   shortName,
   siblingLabel,
@@ -203,7 +202,7 @@ const parentsShown = computed(() => {
 })
 /** A family's section on the Relatives card is headed by the partner's role («Wife»). */
 function familyHeading(family: PartnerFamily): string {
-  if (family.partner) return partnerHeading(family.partner.sex, family.kind)
+  if (family.partner) return partnerLabel(family.partner.sex, family.kind)
   return family.children.length ? 'Children' : 'Family'
 }
 
