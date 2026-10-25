@@ -173,8 +173,10 @@ async def backfill(
                         )
                     )
                 await db.commit()
+    # A warning, because the app's log shows nothing below one: this line appears at
+    # most once per start, and only while photos are left to read.
     if counts.read or counts.missing or counts.failed:
-        _logger.info(
+        _logger.warning(
             "Photo locations read: %d files, %d with GPS, %d missing, %d unreadable",
             counts.read,
             counts.found,
