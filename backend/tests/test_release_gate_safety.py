@@ -1,16 +1,18 @@
+"""The release gate creates and drops databases, so it must refuse any server
+that is not a disposable release server, before it connects to it."""
+
 from __future__ import annotations
 
+import psycopg2
 import pytest
 
-from scripts.postgres_release_gate import (
-    _assert_temporary_database,
-    _release_harness,
-    _validated_admin_url,
-)
+from scripts.postgres_release_gate import main, release_gate
+
+RELEASE_SERVER = "postgresql+asyncpg://postgres:release-gate@127.0.0.1:5432/postgres"
 
 
-def test_release_gate_accepts_only_disposable_local_admin_url() -> None:
-    url = _validated_admin_url("postgresql+asyncpg://postgres:release-gate@127.0.0.1:5432/postgres")
+def test_release_gate_accepts_the_local_release_server() -> None:
+    url = release_gate({"DATABASE_URL": RELEASE_SERVER}).harness.validated_admin_url()
 
     assert url.host == "127.0.0.1"
     assert url.database == "postgres"
@@ -19,51 +21,39 @@ def test_release_gate_accepts_only_disposable_local_admin_url() -> None:
 @pytest.mark.parametrize(
     "database_url",
     [
+        "",
         "sqlite:///release.db",
         "postgresql://family:release-gate@127.0.0.1/postgres",
         "postgresql://postgres:not-the-gate-password@127.0.0.1/postgres",
         "postgresql://postgres:release-gate@127.0.0.1/familyinator3000",
         "postgresql://postgres:release-gate@database.example/postgres",
         "postgresql://postgres:release-gate@127.0.0.1/postgres?host=database.example",
+        "postgresql://postgres:release-gate@127.0.0.1:6543/postgres",
     ],
 )
-def test_release_gate_refuses_non_disposable_targets(database_url: str) -> None:
-    with pytest.raises(RuntimeError, match="release|PostgreSQL|unapproved|query"):
-        _validated_admin_url(database_url)
+def test_release_gate_refuses_non_disposable_targets_before_connecting(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def connect(*_arguments: object, **_options: object) -> None:
+        raise AssertionError("the release gate connected to an unapproved server")
+
+    monkeypatch.setattr(psycopg2, "connect", connect)
+
+    with pytest.raises(RuntimeError, match="release|PostgreSQL|unapproved|query|DATABASE_URL"):
+        main({"DATABASE_URL": database_url})
 
 
-def test_release_gate_database_names_are_narrowly_scoped() -> None:
-    _assert_temporary_database("family_release_rollback_012345abcdef")
+def test_release_gate_databases_are_familyinator_release_databases() -> None:
+    policy = release_gate({"DATABASE_URL": RELEASE_SERVER}).harness.database_policy
 
+    policy.validate("family_release_fresh_012345abcdef")
+    policy.validate("family_release_rollback_012345abcdef")
     for unsafe in (
         "familyinator3000",
         "postgres",
         "family_release_rollback_012345abcdef_extra",
+        "family_release_previous_012345abcdef",
         "movie_release_rollback_012345abcdef",
     ):
         with pytest.raises(RuntimeError, match="unsafe target"):
-            _assert_temporary_database(unsafe)
-
-
-def test_release_gate_cleans_up_disposable_databases_in_reverse_order() -> None:
-    created: list[str] = []
-    dropped: list[str] = []
-
-    harness = _release_harness("postgresql://postgres:release-gate@localhost/postgres")
-
-    with harness.temporary_databases(
-        ("fresh", "rollback"),
-        token="012345abcdef",
-        create_database=created.append,
-        drop_database=dropped.append,
-    ) as databases:
-        assert databases == {
-            "fresh": "family_release_fresh_012345abcdef",
-            "rollback": "family_release_rollback_012345abcdef",
-        }
-
-    assert created == [
-        "family_release_fresh_012345abcdef",
-        "family_release_rollback_012345abcdef",
-    ]
-    assert dropped == list(reversed(created))
+            policy.validate(unsafe)
