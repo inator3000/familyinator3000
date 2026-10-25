@@ -20,10 +20,11 @@ const glyphs = [
   'M8 36a12 12 0 1 0 24 0a12 12 0 1 0-24 0 M28 36a12 12 0 1 0 24 0a12 12 0 1 0-24 0 M24 12l4-6 4 6-4 6z',
 ]
 
-// 6 × 5 cells; each row starts one glyph later, so no column repeats.
+// 30 cells: 6 × 5 on a computer, 4 × 8 on a phone. The order puts no glyph
+// next to or straight under itself in either grid.
 const cells = Array.from(
   { length: 30 },
-  (_, cell) => glyphs[(cell + Math.floor(cell / 6)) % glyphs.length],
+  (_, cell) => glyphs[(cell + Math.floor(cell / 6) + 2 * Math.floor(cell / 4)) % glyphs.length],
 )
 </script>
 
@@ -61,6 +62,7 @@ const cells = Array.from(
 @media (max-width: 640px) {
   .family-backdrop {
     grid-template-columns: repeat(4, 1fr);
+    grid-template-rows: repeat(8, 1fr);
   }
 }
 </style>
