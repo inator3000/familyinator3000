@@ -66,8 +66,15 @@ async function scrollTo(left: number) {
 }
 const fades = () =>
   ['start', 'end'].filter((edge) => host().classList.contains(`fam-tree--fade-${edge}`))
-const pointer = (type: string, clientX: number) =>
-  new PointerEvent(type, { bubbles: true, pointerId: 1, pointerType: 'mouse', button: 0, clientX })
+const pointer = (type: string, clientX: number, buttons = type === 'pointerup' ? 0 : 1) =>
+  new PointerEvent(type, {
+    bubbles: true,
+    pointerId: 1,
+    pointerType: 'mouse',
+    button: 0,
+    buttons,
+    clientX,
+  })
 
 describe('the mini tree wider than its card (a phone, 390 px)', () => {
   const taras = wide.focus_id
@@ -112,6 +119,19 @@ describe('the mini tree wider than its card (a phone, 390 px)', () => {
     card.click()
     expect(wrapper!.emitted('select')).toEqual([[taras]])
     expect(host().scrollLeft).toBe(start + 60)
+  })
+
+  it('stops panning when the button is no longer held, though the release went elsewhere', async () => {
+    await draw(wide, taras)
+    const start = host().scrollLeft
+    const card = cardOf(taras)
+    card.dispatchEvent(pointer('pointerdown', 200))
+    // Released outside the card (or into a Mac Ctrl+click's menu): no pointerup here.
+    card.dispatchEvent(pointer('pointermove', 140, 0))
+    card.dispatchEvent(pointer('pointermove', 100, 0))
+    await flushPromises()
+    expect(host().scrollLeft).toBe(start)
+    expect(host().classList).not.toContain('fam-tree--dragging')
   })
 
   it('brings a card the keyboard reaches out from under the edge', async () => {

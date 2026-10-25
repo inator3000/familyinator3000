@@ -526,6 +526,12 @@ function onPointerDown(event: PointerEvent) {
 
 function onPointerMove(event: PointerEvent) {
   if (drag && event.pointerId === drag.id) {
+    // The release went elsewhere (outside the card, a Mac Ctrl+click's menu): the drag is over.
+    if (!(event.buttons & 1)) {
+      drag = null
+      dragging.value = false
+      return
+    }
     const dx = event.clientX - drag.x
     if (!drag.moved && Math.abs(dx) < 5) return
     if (!drag.moved) host.value?.setPointerCapture(event.pointerId)
