@@ -35,7 +35,8 @@ export const GAP_KINDS: readonly { kind: GapKind; label: string; of: readonly Su
   ]
 
 /** Settings' switches, one per group of the legend's chips (the parents' two chips are one
- * switch), in the legend's order; each note says which state it describes (Misaka 19338). */
+ * switch), in the legend's order; a note per state, which ToggleField starts with «On:» / «Off:»
+ * (Misaka 19338). */
 export const SUGGESTION_SWITCHES: readonly {
   group: SuggestionGroup
   label: string
@@ -45,56 +46,56 @@ export const SUGGESTION_SWITCHES: readonly {
   {
     group: 'parents',
     label: 'Missing parents',
-    on: 'On: people missing a father or a mother are asked to add them.',
-    off: 'Off: no one is asked to add parents.',
+    on: 'people missing a father or a mother are asked to add them.',
+    off: 'no one is asked to add parents.',
   },
   {
     group: 'birth',
     label: 'Birth date',
-    on: 'On: people without a birth date are asked for one.',
-    off: 'Off: no one is asked for a birth date.',
+    on: 'people without a birth date are asked for one.',
+    off: 'no one is asked for a birth date.',
   },
   {
     group: 'death',
     label: 'Death',
-    on: 'On: people who have died with no death recorded are asked for it.',
-    off: 'Off: no one is asked for a death.',
+    on: 'people who have died with no death recorded are asked for it.',
+    off: 'no one is asked for a death.',
   },
   {
     group: 'sources',
     label: 'Sources',
-    on: 'On: facts and names without a source are asked for one.',
-    off: 'Off: no one is asked for sources.',
+    on: 'facts and names without a source are asked for one.',
+    off: 'no one is asked for sources.',
   },
   {
     group: 'conflicts',
     label: 'Conflicts',
-    on: 'On: competing records ask which one is preferred.',
-    off: 'Off: competing records are not pointed out.',
+    on: 'competing records ask which one is preferred.',
+    off: 'competing records are not pointed out.',
   },
   {
     group: 'duplicates',
     label: 'Duplicates',
-    on: 'On: people who may be the same person are pointed out.',
-    off: 'Off: possible duplicates are not pointed out.',
+    on: 'people who may be the same person are pointed out.',
+    off: 'possible duplicates are not pointed out.',
   },
   {
     group: 'photo',
     label: 'Photo',
-    on: 'On: people without a photo, or without a recent one, are asked for one.',
-    off: 'Off: no one is asked for a photo.',
+    on: 'people without a photo, or without a recent one, are asked for one.',
+    off: 'no one is asked for a photo.',
   },
   {
     group: 'names',
     label: 'Names',
-    on: 'On: a missing patronymic or surname is asked for, from the name forms.',
-    off: 'Off: no one is asked for a patronymic or a surname.',
+    on: 'a missing patronymic or surname is asked for, from the name forms.',
+    off: 'no one is asked for a patronymic or a surname.',
   },
   {
     group: 'sex',
     label: 'Sex',
-    on: 'On: people whose sex is unknown are asked to set it.',
-    off: 'Off: no one is asked to set a sex.',
+    on: 'people whose sex is unknown are asked to set it.',
+    off: 'no one is asked to set a sex.',
   },
 ]
 

@@ -81,7 +81,8 @@ onMounted(load)
           :key="item.group"
           :model-value="!off.includes(item.group)"
           :label="item.label"
-          :description="off.includes(item.group) ? item.off : item.on"
+          :on-description="item.on"
+          :off-description="item.off"
           :disabled="!auth.canWrite || saving !== null"
           @update:model-value="toggle(item.group, $event)"
         />
