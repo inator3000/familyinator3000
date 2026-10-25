@@ -444,7 +444,7 @@ def _sef_video(buf: bytearray, start: int, end: int, apply: bool) -> bool:
         return False
 
 
-def _samsung(buf: bytearray, start: int, apply: bool) -> bool:
+def _samsung(buf: bytearray, start: int, apply: bool, pointers: bool = True) -> bool:
     """A Samsung trailer: the motion photo's MP4 loses its places like Google's; a
     block that cannot be shown to name no place (any but the MP4, a time and a
     version number) goes, with its directory entry, and so do bytes no block holds.
@@ -465,6 +465,8 @@ def _samsung(buf: bytearray, start: int, apply: bool) -> bool:
         if known != _SEF_VIDEO:
             continue
         if len(data) == 12 and data.startswith(b"mpv2"):
+            if not pointers:
+                continue
             at, length = struct.unpack_from(">II", data, 4)
             inside = start <= at and at + length <= directory
             apart = all(at + length <= a or b <= at for a, b in held)
@@ -689,7 +691,17 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
     out = [_PNG]
     named = False
     chunks, tail = _png_chunks(data)
-    _check_tail(tail)
+    if tail.endswith(b"SEFT"):
+        # Samsung's trailer after IEND (ExifTool reads it there too). Its offsets count
+        # from its own directory, so it moves with the file; an ``mpv2`` pointer counts
+        # from the file's start, which a rewritten chunk may move, so here it goes.
+        buf = bytearray(tail)
+        named = _samsung(buf, 0, apply, pointers=False)
+        tail = bytes(buf)
+    elif b"SEFH" in tail or b"SEFT" in tail:
+        raise Unsafe("a Samsung trailer that does not end the file")
+    else:
+        _check_tail(tail)
     for kind, body in chunks:
         if kind == b"eXIf":
             buf = bytearray(body)

@@ -403,6 +403,30 @@ def test_a_samsung_mpv2_block_points_at_its_video():
     assert out is not None and read_sef(out) == [(b"MotionPhoto_Data", twice)]
 
 
+def test_a_samsung_trailer_after_a_png_loses_what_may_name_a_place():
+    """Rei r2: ExifTool reads the same trailer after a PNG's IEND. Its blocks go by the
+    same rule; a pointer (``mpv2``) is not followed there, as a rewritten chunk may move
+    what it points at; a trailer that does not read is named."""
+
+    out = io.BytesIO()
+    Image.new("RGB", (16, 16), "teal").save(out, "PNG", exif=_exif())
+    png = out.getvalue()
+    data = png + _sef((b"Image_UTC_Data", b"17"), (b"MCC_Data", b"255"))
+    assert locations.names_place(data, "image/png")
+    stripped = locations.strip(data, "image/png")
+    assert stripped is not None and not locations.names_place(stripped, "image/png")
+    assert read_sef(stripped) == [(b"Image_UTC_Data", b"17")] and b"MCC_Data" not in stripped
+    with Image.open(io.BytesIO(stripped)) as image:
+        assert dict(image.getexif().get_ifd(GPS)) == {}
+    for at in (len(png), 0):  # from the file's start, or from the trailer's
+        pointer = _pointer(at, len(_mp4()))
+        trailer = _sef((b"MotionPhoto_Data", pointer), before=_mp4())
+        stripped = locations.strip(png + trailer, "image/png")
+        assert stripped is not None and read_sef(stripped) == [] and b"ftyp" not in stripped
+    junk = png + _sef((b"Image_UTC_Data", b"17")) + b"\x00\x00junk"
+    assert locations.strip(junk, "image/png") is None
+
+
 def test_a_samsung_trailer_that_does_not_read_is_named():
     """Rei r1: a trailer that holds a SEF directory but does not read the way ExifTool
     reads it (offsets outside it, blocks on top of each other, heads that differ, more
