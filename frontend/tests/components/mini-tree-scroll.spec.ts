@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Tree } from '../../src/api/contracts'
-import TreeCanvas from '../../src/components/TreeCanvas.vue'
+import MiniDiagram from '../../src/components/MiniDiagram.vue'
 import wide from '../fixtures/lysenko-taras-all-3-2.json'
 import small from '../fixtures/stress-single-parent.json'
 
@@ -35,8 +35,8 @@ afterEach(() => {
 })
 
 async function draw(tree: unknown, selected: string, compact = true) {
-  wrapper = mount(TreeCanvas, {
-    props: { tree: tree as Tree, mode: 'mini', compact, selected },
+  wrapper = mount(MiniDiagram, {
+    props: { tree: tree as Tree, compact, selected },
     attachTo: document.body,
   })
   await flushPromises()

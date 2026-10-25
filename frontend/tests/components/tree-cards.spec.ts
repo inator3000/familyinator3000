@@ -17,6 +17,7 @@ vi.mock('naive-ui', async (original) => ({
 
 import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
+import MiniDiagram from '../../src/components/MiniDiagram.vue'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import { MINI_DESKTOP_LAYOUT, MINI_LAYOUT } from '../../src/lib/treeLayout'
 import TreeView from '../../src/views/tree/TreeView.vue'
@@ -266,10 +267,9 @@ describe('the mini family diagram', () => {
   })
 
   it.each([false, true])('keeps its plain card, without the chip (phone: %s)', (compact) => {
-    wrapper = mount(TreeCanvas, {
+    wrapper = mount(MiniDiagram, {
       props: {
         tree: tree(),
-        mode: 'mini',
         compact,
         cards: { fields: ['patronymic', 'age', 'city'], avatar: 'large', style: 'top' },
       },

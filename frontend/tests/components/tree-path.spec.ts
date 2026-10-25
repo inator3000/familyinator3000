@@ -17,6 +17,7 @@ vi.mock('naive-ui', async (original) => ({
 
 import type { Tree, TreePath } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
+import MiniDiagram from '../../src/components/MiniDiagram.vue'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
@@ -662,7 +663,11 @@ describe('the canvas’s shift+click', () => {
     expect(lit()).toEqual(names(IRYNA, PETRO))
     await wrapper.setProps({ emphasis: null })
     expect(document.body.querySelector('.fam-node--dim')).toBeNull()
-    await wrapper.setProps({ mode: 'mini', emphasis })
+    wrapper.unmount()
+    wrapper = mount(MiniDiagram, {
+      props: { tree: base(), cards: look, emphasis },
+      attachTo: document.body,
+    })
     expect(document.body.querySelector('.fam-node--dim')).toBeNull()
   })
 })

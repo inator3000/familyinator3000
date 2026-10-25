@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import type { Person, PersonSummary, Tree, TreePerson } from '../../src/api/contracts'
 import PersonPanel from '../../src/components/PersonPanel.vue'
 import PersonRow from '../../src/components/PersonRow.vue'
+import MiniDiagram from '../../src/components/MiniDiagram.vue'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 
@@ -43,11 +44,11 @@ afterEach(() => {
 
 describe('a married woman whose married name is listed first', () => {
   it.each([
-    ['the big tree', {}],
-    ['a mini tree', { mode: 'mini' }],
-    ['a compact mini tree', { mode: 'mini', compact: true }],
-  ])('is shown by her married surname in %s', (_, extra) => {
-    wrapper = mount(TreeCanvas, { props: { tree, ...extra } })
+    ['the big tree', TreeCanvas, {}],
+    ['a mini tree', MiniDiagram, {}],
+    ['a compact mini tree', MiniDiagram, { compact: true }],
+  ])('is shown by her married surname in %s', (_, component, extra) => {
+    wrapper = mount(component, { props: { tree, ...extra } })
     const node = wrapper
       .findAll('button.fam-node')
       .find((button) => button.attributes('aria-label')?.startsWith('Hanna'))!

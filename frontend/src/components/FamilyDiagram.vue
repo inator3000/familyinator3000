@@ -6,7 +6,7 @@ import { LoadFailure, SoftButton } from '@inator/ui-kit'
 import type { Tree } from '../api/contracts'
 import { useIsMobile } from '../lib/viewport'
 import { useTreeSettingsStore } from '../stores/treeSettings'
-import TreeCanvas from './TreeCanvas.vue'
+import MiniDiagram from './MiniDiagram.vue'
 
 // The family diagram on a person's family card and the Dashboard's home card, from
 // useFamilyDiagram: the family's mini tree, readable on every width (it swipes sideways where it
@@ -51,10 +51,9 @@ function openTree(request: { personId: string }) {
       :retrying="retrying"
       @retry="emit('retry')"
     />
-    <TreeCanvas
+    <MiniDiagram
       v-if="tree"
       :tree="tree"
-      mode="mini"
       :compact="isMobile"
       :selected="personId"
       :newer-on-top="treeSettings.newerOnTop"

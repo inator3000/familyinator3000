@@ -118,6 +118,18 @@ function hopping(
  * bridges have their own radius (`bridge`), so a roomier hop never widens this gap. */
 export const doubleOffset = (radius: number) => Math.max(2.5, radius * 0.7)
 
+const BOX_PAD = 2
+/** The wires' SVG box: the layout's bounds and a 2 px margin (where the drawing starts). */
+export function wireBox(layout: TreeLayout): { x: number; y: number; w: number; h: number } {
+  const b = layout.bounds
+  return {
+    x: b.minX - BOX_PAD,
+    y: b.minY - BOX_PAD,
+    w: b.maxX - b.minX + BOX_PAD * 2,
+    h: b.maxY - b.minY + BOX_PAD * 2,
+  }
+}
+
 /** A layout's lines as SVG path data, double lines spaced by `radius` (the layout's `jump`),
  * bridges `bridge` wide on each side and `radius` high, one path per style: solid and
  * dashed blood lines, and the quiet ones (not a blood line of the focus) plain or dashed.
