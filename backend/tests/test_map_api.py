@@ -5,8 +5,8 @@ server from the settings, and who may read it. SQLite and PostgreSQL."""
 
 from __future__ import annotations
 
+import asyncio
 import os
-import subprocess
 import sys
 from pathlib import Path
 from uuid import UUID
@@ -65,7 +65,9 @@ async def archive(alice: Member) -> dict:
     verbivka = await place(alice, "Verbivka", parent=region, at=(49.61, 34.21))
     cemetery = await place(alice, "Verbivka cemetery", "cemetery", parent=verbivka)
     kyiv = await place(alice, "Kyiv", at=(50.45, 30.5235))
-    church = await place(alice, "St Andrew's Church", "building", parent=kyiv, at=(50.4590, 30.5175))
+    church = await place(
+        alice, "St Andrew's Church", "building", parent=kyiv, at=(50.4590, 30.5175)
+    )
     lviv = await place(alice, "Lviv")
     olena = await alice.person(name("Олена", "Гриценко"))
     stepan = await alice.person(name("Степан", "Гриценко"))
@@ -156,16 +158,18 @@ async def test_a_tile_url_the_map_cannot_use_stops_the_start(url):
         "DATABASE_URL": "sqlite+aiosqlite:///unused.db",
         "MAP_TILE_URL": url,
     }
-    result = subprocess.run(
-        [sys.executable, "-c", "import app.config"],
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-c",
+        "import app.config",
         cwd=BACKEND,
         env=env,
-        capture_output=True,
-        text=True,
-        check=False,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.PIPE,
     )
-    assert result.returncode != 0
-    assert "MAP_TILE_URL must be an https:// URL template with {z}, {x} and {y}" in result.stderr
+    _out, err = await process.communicate()
+    assert process.returncode != 0
+    assert "MAP_TILE_URL must be an https:// URL template with {z}, {x} and {y}" in err.decode()
 
 
 async def test_viewers_read_it_and_other_archives_never_see_it(owner, api_database, stores):
