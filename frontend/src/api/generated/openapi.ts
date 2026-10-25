@@ -5957,6 +5957,11 @@ export interface components {
              */
             date: string;
             /**
+             * Ended
+             * @description An anniversary of a marriage that ended in a divorce, annulment or separation
+             */
+            ended: boolean;
+            /**
              * Event Id
              * Format: uuid
              */

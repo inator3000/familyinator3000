@@ -35,7 +35,7 @@ def rows(page: dict) -> list[tuple]:
     ]
 
 
-async def married(alice: Member, one: dict, two: dict, text: str) -> None:
+async def married(alice: Member, one: dict, two: dict, text: str) -> str:
     family = await alice.ok(
         "POST", "/api/families", {"partner1_id": one["id"], "partner2_id": two["id"]}
     )
@@ -48,6 +48,7 @@ async def married(alice: Member, one: dict, two: dict, text: str) -> None:
             "participants": [{"family_id": family["id"]}],
         },
     )
+    return family["id"]
 
 
 async def test_the_range_runs_over_new_year(api_database, instant):
@@ -78,6 +79,26 @@ async def test_the_range_runs_over_new_year(api_database, instant):
     year = rows(await alice.ok("GET", "/api/upcoming", days=366))
     assert year[-1] == ("birthday", "2027-12-20", 358, 37, [taras["id"]])
     assert [row[4] for row in year].count([sofiia["id"]]) == 1
+
+
+async def test_an_ended_marriage_says_so(api_database, instant):
+    """Rei r1 on #128: both partners living is not «N years married» after a divorce."""
+
+    alice = await member(api_database, "alice")
+    mykola = await alice.person(name("Микола", "Гриценко"), sex="male", birth=vital("1950"))
+    liudmyla = await alice.person(name("Людмила", "Гриценко"), sex="female", birth=vital("1952"))
+    taras = await alice.person(name("Тарас", "Гриценко"), sex="male", birth=vital("1951"))
+    olha = await alice.person(name("Ольга", "Савчук"), sex="female", birth=vital("1953"))
+    family_id = await married(alice, mykola, liudmyla, "31 DEC 1980")
+    await married(alice, taras, olha, "29 DEC 1979")
+    await alice.ok(
+        "POST",
+        "/api/events",
+        {"type": "divorce", "date": {"text": "1990"}, "participants": [{"family_id": family_id}]},
+    )
+
+    page = await alice.ok("GET", "/api/upcoming", days=7)
+    assert [(item["years"], item["ended"]) for item in page["items"]] == [(47, False), (46, True)]
 
 
 async def test_29_february_falls_on_28_february_in_a_common_year(api_database, instant):

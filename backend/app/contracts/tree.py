@@ -349,6 +349,9 @@ class UpcomingOut(StrictResponseModel):
     place_text: str | None
     years: int = Field(description="Years from the event to `on`")
     people: list[PersonSummaryOut] = Field(description="The person, or a marriage's partners")
+    ended: bool = Field(
+        description="An anniversary of a marriage that ended in a divorce, annulment or separation"
+    )
 
 
 class UpcomingPageOut(StrictResponseModel):

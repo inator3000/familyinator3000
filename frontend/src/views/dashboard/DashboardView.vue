@@ -432,7 +432,7 @@ function saved(person: PersonSummary) {
                 />
               </template>
             </SectionHeader>
-            <p v-if="upcomingFailure" class="home-note">{{ upcomingFailure }}</p>
+            <LoadFailure v-if="upcomingFailure" :message="upcomingFailure" @retry="loadUpcoming" />
             <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
               >No birthdays or anniversaries in the next {{ upcoming.days }} days.</p
             >

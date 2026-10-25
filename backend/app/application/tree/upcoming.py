@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
 from app.application.archive.summaries import snapshot
+from app.application.archive.views import FamilyDates
 from app.contracts.tree import UpcomingKind, UpcomingPageOut
 
 RECURRING = ("birth", "marriage", "death")
@@ -39,6 +40,7 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
     snap = await snapshot(db, workspace.workspace_id)
     graph = snap.graph
     summaries = {person_id: snap.summary(person_id) for person_id in snap.people}
+    families = FamilyDates(snap.principals, snap.places)
     today = snap.today
     last = today + timedelta(days=days - 1)
     found: dict[UUID, dict] = {}
@@ -64,6 +66,7 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
                 "place_text": event.place_text,
                 "years": years,
                 "people": [],
+                "ended": False,
                 "kind": UpcomingKind.ANNIVERSARY,
             },
         )
@@ -72,6 +75,7 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
                 continue
             family = graph.families.get(item.participant.family_id)
             entry["people"] += [summaries[pid] for pid in family.partners] if family else []
+            entry["ended"] = families.ended(item.participant.family_id)
         elif event.type != "marriage" and item.participant.person_id in summaries:
             summary = summaries[item.participant.person_id]
             entry["people"].append(summary)

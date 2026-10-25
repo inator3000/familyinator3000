@@ -11449,6 +11449,11 @@
             "title": "Date",
             "type": "string"
           },
+          "ended": {
+            "description": "An anniversary of a marriage that ended in a divorce, annulment or separation",
+            "title": "Ended",
+            "type": "boolean"
+          },
           "event_id": {
             "format": "uuid",
             "title": "Event Id",
@@ -11513,7 +11518,8 @@
           "place",
           "place_text",
           "years",
-          "people"
+          "people",
+          "ended"
         ],
         "title": "UpcomingOut",
         "type": "object"

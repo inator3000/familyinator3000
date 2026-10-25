@@ -18,13 +18,14 @@ function years(n: number): string {
 }
 
 /** «Sofiia Hrytsenko turns 39», «Stepan … would be 100», «Hnat … died 65 years ago»,
- *  «Mykola and Liudmyla: 46 years married» (both living), «… married 99 years ago». */
+ *  «Mykola and Liudmyla: 46 years married» (both living, still married), else «… married
+ *  99 years ago». */
 export function upcomingText(item: Upcoming): string {
   const [first, second] = item.people
   if (!first) return ''
   if (item.kind === 'anniversary') {
     const pair = second ? `${givenName(first)} and ${givenName(second)}` : givenName(first)
-    return item.people.every((person) => person.living)
+    return !item.ended && item.people.every((person) => person.living)
       ? `${pair}: ${years(item.years)} married`
       : `${pair} married ${years(item.years)} ago`
   }

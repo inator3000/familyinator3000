@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
+import { failOnce, tryAgain } from '../support/loadRetry'
 
 const urlOf = (input: unknown) =>
   new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
@@ -95,7 +96,14 @@ const oryna = summary({
 })
 
 let id = 0
-function item(kind: string, people: unknown[], years: number, inDays: number, on: string) {
+function item(
+  kind: string,
+  people: unknown[],
+  years: number,
+  inDays: number,
+  on: string,
+  ended = false,
+) {
   id += 1
   return {
     kind,
@@ -107,6 +115,7 @@ function item(kind: string, people: unknown[], years: number, inDays: number, on
     place_text: null,
     years,
     people,
+    ended,
   }
 }
 const ITEMS = [
@@ -212,6 +221,22 @@ describe('the Upcoming card (Misaka 19771)', () => {
     await flushPromises()
     expect(rowTexts()).toHaveLength(8)
     expect(rowTexts()).toContain('Stepan Hrytsenko died 1 year ago')
+  })
+
+  it('words an ended marriage as one in the past, though both partners live', async () => {
+    // Rei r1 on #128: divorced since, so not «12 years married».
+    items = [item('anniversary', [sofiia, mykola], 12, 7, '2026-11-01', true)]
+    await mountHome()
+    expect(rowTexts()).toEqual(['Sofiia and Mykola married 12 years ago'])
+  })
+
+  it('offers «Try again» when the dates could not be loaded, and loads them again', async () => {
+    // Rei r1 nit on #128: the card loads on its own, so it fails on its own.
+    failOnce(mocks.fetcher, '/upcoming')
+    await mountHome()
+    expect(rowTexts()).toEqual([])
+    await tryAgain()
+    expect(rowTexts()).toHaveLength(6)
   })
 
   it('says so when nothing comes round in the range', async () => {
