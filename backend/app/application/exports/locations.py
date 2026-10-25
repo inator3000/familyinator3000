@@ -389,14 +389,17 @@ def _motion_photo(buf: bytearray, start: int, apply: bool) -> bool:
 # bytes and the block's type, its distance back from ``SEFH``, its size), the
 # directory's length and ``SEFT``, all little-endian. A block starts with the same
 # four bytes as its entry, then the length of its name and the name; its data
-# follows. A motion photo's MP4 is the data of ``MotionPhoto_Data``, or that data
-# is ``mpv2`` and where the MP4 stands in the file (as ExifTool reads it).
-_SEF_VIDEO = b"MotionPhoto_Data"
-_SEF_NUMBERS = frozenset({b"Image_UTC_Data", b"MotionPhoto_Version"})  # a time, a version
+# follows. A reader knows a block by its type; the name only labels it, so a block
+# is known by both. A motion photo's MP4 is the data of ``MotionPhoto_Data``, or that
+# data is ``mpv2`` and where the MP4 stands in the file (as ExifTool reads it).
+_SEF_VIDEO = (0x0A30, b"MotionPhoto_Data")
+_SEF_NUMBERS = frozenset({(0x0A01, b"Image_UTC_Data"), (0x0A31, b"MotionPhoto_Version")})
 
 
-def _sef_blocks(buf: bytearray, start: int) -> tuple[int, list[tuple[int, int, int, bytes]]]:
-    """The directory's offset and (entry, block start, block end, name) of each block,
+def _sef_blocks(
+    buf: bytearray, start: int
+) -> tuple[int, list[tuple[int, int, int, tuple[int, bytes]]]]:
+    """The directory's offset and (entry, block start, block end, (type, name)) of each block,
     in file order; ``Unsafe`` unless every block lies between ``start`` and the
     directory, apart from the others."""
 
@@ -419,7 +422,9 @@ def _sef_blocks(buf: bytearray, start: int) -> tuple[int, list[tuple[int, int, i
         (name,) = struct.unpack_from("<I", buf, block + 4)
         if buf[block : block + 4] != buf[entry : entry + 4] or 8 + name > length:
             raise Unsafe("SEF block")
-        blocks.append((entry, block, block + length, bytes(buf[block + 8 : block + 8 + name])))
+        (kind,) = struct.unpack_from("<H", buf, entry + 2)
+        label = bytes(buf[block + 8 : block + 8 + name])
+        blocks.append((entry, block, block + length, (kind, label)))
     blocks.sort(key=lambda found: found[1])
     if any(after[1] < before[2] for before, after in pairwise(blocks)):
         raise Unsafe("SEF blocks overlap")
@@ -444,39 +449,35 @@ def _samsung(buf: bytearray, start: int, apply: bool) -> bool:
     block that cannot be shown to name no place (any but the MP4, a time and a
     version number) goes, with its directory entry, and so do bytes no block holds.
     The file keeps its length: the shorter directory moves up to the end, so every
-    kept block stays where it was and its entry points at it again."""
+    kept block stays where it was and its entry points at it again. A directory that
+    does not read the way ExifTool reads it is ``Unsafe``."""
 
-    try:
-        directory, blocks = _sef_blocks(buf, start)
-    except Unsafe:
-        _check_tail(bytes(buf[start:]))  # no trailer this reads: bytes like any others
-        return False
-    held = [(block, end) for _entry, block, end, _name in blocks]
-    kept: list[tuple[int, int, int, bytes]] = []
+    directory, blocks = _sef_blocks(buf, start)
+    held = [(block, end) for _entry, block, end, _known in blocks]
+    kept: list[tuple[int, int, int, tuple[int, bytes]]] = []
     loose: list[tuple[int, int]] = []  # an MP4 that a ``mpv2`` block points at
-    for entry, block, end, name in blocks:
-        data = bytes(buf[block + 8 + len(name) : end])
-        if name in _SEF_NUMBERS:
+    for entry, block, end, known in blocks:
+        data = bytes(buf[block + 8 + len(known[1]) : end])
+        if known in _SEF_NUMBERS:
             if 0 < len(data) <= 20 and data.isdigit():
-                kept.append((entry, block, end, name))
+                kept.append((entry, block, end, known))
             continue
-        if name != _SEF_VIDEO:
+        if known != _SEF_VIDEO:
             continue
         if len(data) == 12 and data.startswith(b"mpv2"):
             at, length = struct.unpack_from(">II", data, 4)
             inside = start <= at and at + length <= directory
             apart = all(at + length <= a or b <= at for a, b in held)
             if inside and apart and _sef_video(buf, at, at + length, apply):
-                kept.append((entry, block, end, name))
+                kept.append((entry, block, end, known))
                 loose.append((at, at + length))
-        elif _sef_video(buf, block + 8 + len(name), end, apply):
-            kept.append((entry, block, end, name))
+                held.append((at, at + length))  # a second pointer to it goes
+        elif _sef_video(buf, block + 8 + len(known[1]), end, apply):
+            kept.append((entry, block, end, known))
     # What no kept block or MP4 holds may say anything: it goes (zeros).
-    spans = sorted([(block, end) for _entry, block, end, _name in kept] + loose)
+    spans = sorted([(block, end) for _entry, block, end, _known in kept] + loose)
     gaps, at = [], start
     for a, b in spans:
-        if a < at:
-            raise Unsafe("one MP4 for two blocks")
         gaps.append((at, a))
         at = b
     gaps.append((at, directory))
@@ -489,7 +490,7 @@ def _samsung(buf: bytearray, start: int, apply: bool) -> bool:
         version = bytes(buf[directory + 4 : directory + 8])
         entries = b"".join(
             bytes(buf[entry : entry + 4]) + struct.pack("<II", moved - block, end - block)
-            for entry, block, end, _name in sorted(kept)
+            for entry, block, end, _known in sorted(kept)
         )
         tail = b"SEFH" + version + struct.pack("<I", len(kept)) + entries
         buf[directory:] = bytes(moved - directory) + tail + struct.pack("<I", len(tail)) + b"SEFT"
@@ -584,6 +585,9 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
         named = _samsung(buf, at, apply) or named
     elif data[at + 4 : at + 8] == b"ftyp":
         named = _motion_photo(buf, at, apply) or named
+    elif b"SEFH" in data[at:] or b"SEFT" in data[at:]:
+        # Samsung's trailer with more after it (Sound & Shot's QDIO, the Gallery's junk).
+        raise Unsafe("a Samsung trailer that does not end the file")
     else:
         _check_tail(data[at:])
     return named
