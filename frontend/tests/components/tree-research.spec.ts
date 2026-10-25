@@ -367,6 +367,40 @@ describe('research mode on the tree page', () => {
     expect(dimmed()).toEqual(COMPLETE)
   })
 
+  // Misaka 19471: Settings turned groups off for the archive; the server leaves their
+  // suggestions and the parents' slots out, and the legend says which are off.
+  it('leaves out the groups Settings turned off and names them under the chips', async () => {
+    const gone: SuggestionKind[] = ['source', 'events_source', 'names_source', 'parents']
+    served = {
+      ...ARCHIVE,
+      missing_parents: [],
+      suggestions_off: ['parents', 'sources'],
+      people: ARCHIVE.people.map((p) => ({
+        ...p,
+        suggestions: p.suggestions.filter((kind) => !gone.includes(kind)),
+      })),
+    }
+    await open()
+    await click(toggle())
+    expect(chips()).toEqual(['No birth date 4', 'Conflicts 1'])
+    expect(document.body.querySelector('.fam-research__off')?.textContent?.trim()).toBe(
+      'Off in Settings: Missing parents, Sources.',
+    )
+    expect(ghostsFor()).toEqual([])
+    expect(pillsFor()).toEqual([])
+    // Yakiv's sources and parents are gone from his count; his birth stays.
+    const kept = served.people.find((p) => p.id === YAKIV)!.suggestions
+    expect(kept).toContain('birth')
+    expect(badge(YAKIV)).toBe(String(kept.length))
+  })
+
+  it('names no group under the chips while every group is on', async () => {
+    await open()
+    await click(toggle())
+    expect(chips().length).toBeGreaterThan(0)
+    expect(document.body.querySelector('.fam-research__off')).toBeNull()
+  })
+
   it('offers "add parents" on everyone drawn with a parent missing, in research mode only', async () => {
     await open()
     const missing = ARCHIVE.missing_parents

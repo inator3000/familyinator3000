@@ -60,10 +60,11 @@ No version is tagged yet, so this section describes the whole app as a self-host
 - **Suggestions.** A person's page and the tree panel list what is worth looking at: missing parents, an unsourced fact, no birth date, no death of someone deceased, a conflict, a possible duplicate, a missing photo, a missing sex, a patronymic or surname to add. One rule on the server gives the list, the tree card's count, the legend's chips and the Dashboard's Research to-do. "Set sex", "Add patronymic" and "Add surname" can be true and still not apply: "Keep unknown" / "Not needed" hides them for that person for good (also after a merge). "Set sex" offers Male / Female and puts first the one the patronymic tells (the archive's name forms first, then the ending), never setting it by itself. The Photo gap asks for a photo of anyone without one or with an old one, except people who lived before photography (a death before 1850, or with no death a birth before 1750).
 - **Possible duplicates.** "Possible duplicate: <name> (b. 1890)" for another record with the same given name and surname in any script and a birth at most two years apart (or the same parents); Compare opens the merge comparison and "Not a duplicate" hides the pair for good, also after either is merged.
 - **The Dashboard's Research to-do** counts the same suggestions (also possible duplicates, no death recorded, names to add, sex unknown), lists only the checks with something to do and is left out when every one is at 0.
+- **Research suggestions in Settings.** One switch per group of the legend's chips (Missing parents, Birth date, Death, Sources, Conflicts, Duplicates, Photo, Names, Sex), all on in a new archive and the same for every member: a group turned off makes none of its suggestions for anyone — the person page and the tree panel, the cards' counts and "add parents" slots, the legend's chips (the legend names what is off) and the Dashboard's to-do. Owners and editors switch them; viewers see them.
 
 ### Settings
 
-- **Settings.** The account, API tokens, invites, the tree view settings above, Name forms and Data (the GEDCOM / GEDZIP export). Switch notes that change with the switch start with "On:" / "Off:".
+- **Settings.** The account, API tokens, invites, the tree view settings above, Name forms, Research suggestions and Data (the GEDCOM / GEDZIP export). Switch notes that change with the switch start with "On:" / "Off:".
 - **Name forms.** The patronymic and surname rules the add form and Research read are data, not code: Settings → Name forms shows how many rules there are and "Edit name forms" opens them in a dialog with "Try a name", a search and the rule forms (a viewer can look). Every archive starts with a Ukrainian default set (Олександр → Олександрович / Олександрівна, Микола → Миколайович, Ілля → Ілліч, Фома → Фомич, …, and masculine / feminine surname endings) that members edit.
 
 ### Security & operations
@@ -74,9 +75,9 @@ No version is tagged yet, so this section describes the whole app as a self-host
 - **Deploys and performance.** The app migrates at start, or in a one-shot migrate step with `AUTO_MIGRATE=0` in the managed deploy, which runs a read-only preflight first and refuses a changed migration history. People and the Dashboard keep the archive's summaries between requests until the archive or the viewer's day changes (a 4 000-person archive: People 0.8 s → 30 ms, Dashboard 1.1 s → 55 ms once warm), so a change made in the database by hand or a restore needs an app restart. The post-deploy smoke opens every page and checks the read endpoints. The first page loads only the icons it draws.
 - **Keyboard and failures.** The main menu works by keyboard (Tab, Enter; Ctrl / Cmd or middle click opens a page in a new tab; the current page is announced); a server that could not be reached says "Couldn’t reach the service. Check the connection and try again." and every page whose load can fail offers "Try again"; Back and Forward return a page to where it was scrolled, and a newly opened page starts at the top; a screen reader names each name chip in full («Patronymic: Миколаївна (from father)», not just «Миколаївна») and the place picker's Change button by its field («Change birth place»). The app runs on ui-kit 1.14.1 and backend-kit 1.1.0.
 
-### Migrations 0001–0017
+### Migrations 0001–0018
 
-They run in order at the app's start (or by the managed deploy's migrate step). Thirteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013 and 0016 also write data**, and **only 0011 changes or deletes values that already existed**; 0004 only fills its new `place_id` on existing rows.
+They run in order at the app's start (or by the managed deploy's migrate step). Fourteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013 and 0016 also write data**, and **only 0011 changes or deletes values that already existed**; 0004 only fills its new `place_id` on existing rows.
 
 - `0001_initial_schema` — adds users, browser sessions, invite codes, workspaces, memberships and API tokens.
 - `0002_people` — adds people, names, families and their children, events with participants, and the Home person.
@@ -95,3 +96,4 @@ They run in order at the app's start (or by the managed deploy's migrate step). 
 - `0015_duplicate_dismissals` — adds the "Not a duplicate" answers.
 - `0016_name_form_fomych` — **writes data:** gives Фома → Фомич / Фомівна to every archive whose rules still give the seeded answer; an archive that changed the rule keeps its own.
 - `0017_suggestion_dismissals` — adds the "Not needed" / "Keep unknown" answers.
+- `0018_suggestion_groups_off` — adds the archive's Research suggestions switches (every group on).
