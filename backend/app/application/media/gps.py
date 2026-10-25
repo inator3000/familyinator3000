@@ -125,9 +125,12 @@ async def backfill(
     """Read the location of every photo stored before ``media.gps_read``
     existed, once: each row is marked read with what was found. Safe to run
     again and alongside another process (a row already read is skipped; two
-    runs write the same values). A file that cannot be read is counted and
-    left unmarked for the next start; it never stops the others. Logs counts
-    only, never a location or a file name."""
+    runs write the same values). A file that cannot be read, or is not on
+    disk, is counted and left unmarked for the next start; it never stops the
+    others. Every row's original is written before the row, so a missing one
+    means the store is not where the app looks (an unmounted or late-restored
+    directory): its photos are read once it is back, and until then each start
+    logs them as missing. Logs counts only, never a location or a file name."""
 
     counts = BackfillCounts()
     after: UUID | None = None
@@ -151,7 +154,6 @@ async def backfill(
                 continue
             if data is None:
                 counts.missing += 1
-                found[media_id] = None
                 continue
             place = await anyio.to_thread.run_sync(reader, data)
             counts.read += 1

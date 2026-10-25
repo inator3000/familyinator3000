@@ -198,11 +198,12 @@ async def test_the_backfill_reads_old_photos_once_and_skips_bad_files(
     assert (rows[ids["south"]].latitude, rows[ids["south"]].longitude) == pytest.approx(
         (-50.45, -30.5235), abs=1e-6
     )
-    for label in ("kyiv", "south", "plain", "gone"):
+    for label in ("kyiv", "south", "plain"):
         assert rows[ids[label]].gps_read is True, label
-    assert (rows[ids["plain"]].latitude, rows[ids["gone"]].latitude) == (None, None)
-    # The unreadable file waits for the next start; the PDF was never an image to read.
-    assert rows[ids["broken"]].gps_read is False
+    assert rows[ids["plain"]].latitude is None
+    # The unreadable file and the one not on disk (the store not where the app looks)
+    # wait for the next start; the PDF was never an image to read.
+    assert (rows[ids["broken"]].gps_read, rows[ids["gone"]].gps_read) == (False, False)
     assert rows[UUID(letter["id"])].gps_read is True
     # Reading is no edit: nothing looks changed by a person.
     assert {media_id: row.updated_at for media_id, row in rows.items()} == edited
@@ -211,9 +212,10 @@ async def test_the_backfill_reads_old_photos_once_and_skips_bad_files(
     assert "3 files, 2 with GPS, 1 missing, 1 unreadable" in text
     assert "50.45" not in text and "30.52" not in text and ".jpg" not in text
 
-    # Run again: only the file that failed is read, and now it reads.
+    # Run again with the store back: only the two left are read, and now they read.
     flaky.failing.clear()
+    gone.write_bytes(gps_jpeg())
     again = await gps.backfill(api_database.session_factory, flaky)
-    assert (again.read, again.found, again.missing, again.failed) == (1, 1, 0, 0)
+    assert (again.read, again.found, again.missing, again.failed) == (2, 2, 0, 0)
     third = await gps.backfill(api_database.session_factory, flaky)
     assert (third.read, third.missing, third.failed) == (0, 0, 0)
