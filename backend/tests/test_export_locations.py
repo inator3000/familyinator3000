@@ -423,8 +423,14 @@ def test_a_samsung_trailer_after_a_png_loses_what_may_name_a_place():
         trailer = _sef((b"MotionPhoto_Data", pointer), before=_mp4())
         stripped = locations.strip(png + trailer, "image/png")
         assert stripped is not None and read_sef(stripped) == [] and b"ftyp" not in stripped
-    junk = png + _sef((b"Image_UTC_Data", b"17")) + b"\x00\x00junk"
-    assert locations.strip(junk, "image/png") is None
+    # Rei r3: a clean MP4 in a block stays; a directory that does not add up is named.
+    stripped = locations.strip(png + _sef((b"MotionPhoto_Data", _mp4())), "image/png")
+    assert stripped is not None and read_sef(stripped) == [(b"MotionPhoto_Data", _mp4())]
+    broken = bytearray(_sef((b"Image_UTC_Data", b"17"), (b"MCC_Data", b"255")))
+    struct.pack_into("<I", broken, broken.rfind(b"SEFH") + 8, 3)
+    junk = _sef((b"Image_UTC_Data", b"17")) + b"\x00\x00junk"
+    for trailer in (bytes(broken), junk):
+        assert locations.strip(png + trailer, "image/png") is None
 
 
 def test_a_samsung_trailer_that_does_not_read_is_named():
@@ -438,10 +444,10 @@ def test_a_samsung_trailer_that_does_not_read_is_named():
     directory = good.rfind(b"SEFH")
     too_far = bytearray(good)
     struct.pack_into("<I", too_far, directory + 16, len(jpeg) + directory + 1)
-    overlapping = bytearray(good)
-    struct.pack_into(
-        "<I", overlapping, directory + 28, struct.unpack_from("<I", good, directory + 16)[0]
-    )
+    # Two entries of one type on one block: only the overlap check refuses it (Rei r3).
+    overlapping = bytearray(_sef((b"Image_UTC_Data", b"17"), (b"Image_UTC_Data", b"18")))
+    at = overlapping.rfind(b"SEFH")
+    struct.pack_into("<I", overlapping, at + 28, struct.unpack_from("<I", overlapping, at + 16)[0])
     marked = bytearray(good)  # entry and block alike, but not "00 00"
     marked[0] = marked[directory + 12] = 1
     unlike = bytearray(good)  # the block's head is not its entry's
@@ -457,6 +463,8 @@ def test_a_samsung_trailer_that_does_not_read_is_named():
         good + b"\x00\x00junk",
     ):
         assert locations.strip(jpeg + trailer, "image/jpeg") is None, trailer[-12:]
+        with pytest.raises(locations.Unsafe):  # not "names no place"
+            locations.names_place(jpeg + trailer, "image/jpeg")
 
 
 def test_an_avif_xmp_box_loses_its_place():
