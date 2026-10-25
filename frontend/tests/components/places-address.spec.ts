@@ -80,14 +80,17 @@ describe('Places and the address', () => {
   })
 
   it('follows the address when it changes under the page (back, the menu)', async () => {
-    await visit('/places?type=cemetery&sort=people')
+    // The Map's note opens Places without coordinates; «Places» in the menu then lists them all.
+    await visit('/places?type=cemetery&sort=people&coordinates=without')
     expect(listRequests().at(-1)?.searchParams.get('type')).toBe('cemetery')
+    expect(listRequests().at(-1)?.searchParams.get('coordinates')).toBe('without')
 
     await router.push('/places')
     await flushPromises()
 
     const sentQuery = listRequests().at(-1)!.searchParams
     expect(sentQuery.has('type')).toBe(false)
+    expect(sentQuery.has('coordinates')).toBe(false)
     expect(sentQuery.get('sort')).toBe('name')
   })
 

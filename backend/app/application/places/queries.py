@@ -23,7 +23,7 @@ from app.contracts.places import PlaceCoordinates, PlaceOut, PlacePageOut, Place
 from app.domain import names as name_rules
 from app.domain import places as place_rules
 from app.domain.graph import FamilyGraph
-from db.models import Event, EventParticipant, Repository, Source
+from db.models import Event, EventParticipant, Place, Repository, Source
 
 PLACE_CURSORS = {
     PlaceSort.NAME: CursorCodec(
@@ -115,6 +115,13 @@ def _comparable(key: tuple) -> tuple:
     return tuple(str(part) if isinstance(part, UUID) else part for part in key)
 
 
+def has_coordinates(place: Place) -> bool:
+    """Whether the place has its own position, both halves of it (the Map's pins and its
+    «N places have no coordinates» use the same rule)."""
+
+    return place.latitude is not None and place.longitude is not None
+
+
 async def list_places(
     *,
     q: str | None,
@@ -146,7 +153,7 @@ async def list_places(
     for place_id, place in index.rows.items():
         if type is not None and place.type != type.value:
             continue
-        if coordinates is not None and (place.latitude is not None) != (
+        if coordinates is not None and has_coordinates(place) != (
             coordinates is PlaceCoordinates.WITH
         ):
             continue

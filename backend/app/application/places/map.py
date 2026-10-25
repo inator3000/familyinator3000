@@ -22,7 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import clock
 from app.application.archive import store
 from app.application.archive.places import PlaceIndex, load_places
-from app.application.places.queries import load_usage
+from app.application.places.queries import has_coordinates, load_usage
 from app.contracts.map import MapOut
 from db.models import Media
 
@@ -39,11 +39,7 @@ def _owners(index: PlaceIndex) -> dict[UUID, UUID]:
     """Each place's pin: itself when it has coordinates, else the smallest
     place with coordinates it lies or lay in (fewest places inside wins)."""
 
-    pinned = [
-        place_id
-        for place_id, row in index.rows.items()
-        if row.latitude is not None and row.longitude is not None
-    ]
+    pinned = [place_id for place_id, row in index.rows.items() if has_coordinates(row)]
     inside = {place_id: index.within(place_id) for place_id in pinned}
     owner: dict[UUID, UUID] = {}
     for place_id in sorted(pinned, key=lambda p: (-len(inside[p]), str(p))):
@@ -111,7 +107,7 @@ async def map_places(workspace: OperationContext, db: AsyncSession, tiles: MapTi
             }
         )
     places.sort(key=lambda item: (item["name"].casefold(), str(item["id"])))
-    without = sum(1 for row in index.rows.values() if row.latitude is None or row.longitude is None)
+    without = sum(1 for row in index.rows.values() if not has_coordinates(row))
     return MapOut.model_validate(
         {
             "tiles": {"url": tiles.url, "attribution": tiles.attribution},
