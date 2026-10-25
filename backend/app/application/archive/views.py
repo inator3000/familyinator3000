@@ -265,14 +265,23 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
         family.id: graph.stepchildren(person_id, family.id) for family in partner_families
     }
     view = await _page_view(
-        db, workspace_id, person_id, rows, own, siblings, step_parents, stepchildren
+        db,
+        workspace_id,
+        person_id,
+        rows,
+        own,
+        partner_families,
+        siblings,
+        step_parents,
+        stepchildren,
     )
     snap = view.snap
     summary = snap.summary(person_id)
     research = await research_data(db, snap, {person_id})
-    events = _page_events(view, person_id, own, partner_families)
+    by_id = {event.id: event for event in view.events.values()}
+    events = _page_events(view, by_id, person_id, own, partner_families)
     own_facts = set(snap.fact_events(person_id))
-    places = _page_places(view, events, own_facts)
+    places = _page_places(view, by_id, events, own_facts)
     names = snap.names.get(person_id, [])
     relatives = {
         "parents": _parents(view, rows, person_id),
@@ -315,6 +324,7 @@ async def _page_view(
     person_id: UUID,
     rows: store.GraphRows,
     own: list[store.Participation],
+    partner_families: list[FamilyNode],
     siblings: list[Sibling],
     step_parents: list[tuple[UUID, UUID, UUID]],
     stepchildren: dict[UUID, list[tuple[UUID, UUID]]],
@@ -323,7 +333,6 @@ async def _page_view(
     the parents they share), step-parents and stepchildren, the families around them."""
 
     graph = rows.graph
-    partner_families = graph.partner_families(person_id)
     shown = {
         person_id,
         *(parent.person_id for parent in graph.parents(person_id)),
@@ -350,6 +359,7 @@ async def _page_view(
 
 def _page_events(
     view: View,
+    by_id: dict[UUID, Event],
     person_id: UUID,
     own: list[store.Participation],
     partner_families: list[FamilyNode],
@@ -384,7 +394,6 @@ def _page_events(
                     },
                 }
             )
-    by_id = {event.id: event for event in view.events.values()}
     # A life's frame within each year: birth first, death and burial last.
     events.sort(
         key=lambda item: store.life_order(
@@ -394,11 +403,12 @@ def _page_events(
     return events
 
 
-def _page_places(view: View, events: list[dict], own_facts: set[UUID]) -> list[UUID]:
+def _page_places(
+    view: View, by_id: dict[UUID, Event], events: list[dict], own_facts: set[UUID]
+) -> list[UUID]:
     """The settlements of the person's own facts, in the events' order, each once."""
 
     snap = view.snap
-    by_id = {event.id: event for event in view.events.values()}
     places: list[UUID] = []
     for event in events:
         place_id = by_id[event["id"]].place_id
