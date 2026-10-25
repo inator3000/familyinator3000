@@ -415,6 +415,24 @@ describe('Add a relative', () => {
     const input = (placeholder: string) =>
       document.body.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)!
 
+    it('names each chip by its field, value and source, not by the value alone', async () => {
+      nameHints = {
+        given: [],
+        patronymic: [hint('Миколайович', 'male'), hint('Миколаївна', 'female')],
+        surname: [hint('Коваленко', 'male')],
+      }
+      await open()
+      const names = [...document.body.querySelectorAll('.fam-chips button')].map((b) => [
+        b.textContent?.trim(),
+        b.getAttribute('aria-label'),
+      ])
+      expect(names).toEqual([
+        ['Миколайович', 'Patronymic: Миколайович (from father)'],
+        ['Миколаївна', 'Patronymic: Миколаївна (from father)'],
+        ['Коваленко', 'Birth surname: Коваленко (from father)'],
+      ])
+    })
+
     it('offers a child’s patronymic and surname from the father, filling nothing until a tap', async () => {
       nameHints = {
         given: [],
