@@ -77,9 +77,9 @@ No version is tagged yet, so this section describes the whole app as a self-host
 - **Deploys and performance.** The app migrates at start, or in a one-shot migrate step with `AUTO_MIGRATE=0` in the managed deploy, which runs a read-only preflight first and refuses a changed migration history. People and the Dashboard keep the archive's summaries between requests until the archive or the viewer's day changes (a 4 000-person archive: People 0.8 s → 30 ms, Dashboard 1.1 s → 55 ms once warm), so a change made in the database by hand or a restore needs an app restart. The post-deploy smoke opens every page and checks the read endpoints. The first page loads only the icons it draws.
 - **Keyboard and failures.** The main menu works by keyboard (Tab, Enter; Ctrl / Cmd or middle click opens a page in a new tab; the current page is announced); a server that could not be reached says "Couldn’t reach the service. Check the connection and try again." and every page whose load can fail offers "Try again"; Back and Forward return a page to where it was scrolled, and a newly opened page starts at the top; a screen reader names each name chip in full («Patronymic: Миколаївна (from father)», not just «Миколаївна») and the place picker's Change button by its field («Change birth place»). The app runs on ui-kit 1.14.1 and backend-kit 1.1.0.
 
-### Migrations 0001–0019
+### Migrations 0001–0020
 
-They run in order at the app's start (or by the managed deploy's migrate step). Fourteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013, 0016 and 0019 also write data**, and **only 0011 changes or deletes values that already existed**; 0004 and 0019 only fill their new columns on existing rows.
+They run in order at the app's start (or by the managed deploy's migrate step). Fourteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013, 0016, 0019 and 0020 also write data**, and **only 0011 and 0020 change values that already existed** (0011 also deletes); 0004 and 0019 only fill their new columns on existing rows.
 
 - `0001_initial_schema` — adds users, browser sessions, invite codes, workspaces, memberships and API tokens.
 - `0002_people` — adds people, names, families and their children, events with participants, and the Home person.
@@ -100,3 +100,4 @@ They run in order at the app's start (or by the managed deploy's migrate step). 
 - `0017_suggestion_dismissals` — adds the "Not needed" / "Keep unknown" answers.
 - `0018_suggestion_groups_off` — adds the archive's Research suggestions switches (every group on).
 - `0019_media_location` — **writes data:** adds where a photo was taken (`media.latitude` / `longitude`) and whether its GPS has been read; PDFs and texts are marked read, photos are read by the app after the start.
+- `0020_single_line_values` — **changes existing values:** a name part, place name, source title / author / call number / place / URL, citation page, repository name / short name / URL, custom event type or photo title saved before the one-line rule that still holds Enter, Tab or a control character is made one line as the import does it (a space; control characters dropped), so its form saves again; a required one left blank stays empty for you to fill; it logs counts per column, never values. The downgrade changes nothing.
