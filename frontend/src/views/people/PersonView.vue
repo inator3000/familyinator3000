@@ -55,6 +55,7 @@ import {
   otherNameLabel,
   parentLabel,
   parentsHeading,
+  partnerHeading,
   partnerLabel,
   shortName,
   siblingLabel,
@@ -200,9 +201,9 @@ const parentsShown = computed(() => {
   const ghosts = auth.canWrite && (missingParents.value.father || missingParents.value.mother)
   return Boolean(r.parents.length || r.step_parents.length || ghosts)
 })
-/** A family's section on the Relatives card is headed by the partner. */
+/** A family's section on the Relatives card is headed by the partner's role («Wife»). */
 function familyHeading(family: PartnerFamily): string {
-  if (family.partner) return `Family with ${shortName(family.partner)}`
+  if (family.partner) return partnerHeading(family.partner.sex, family.kind)
   return family.children.length ? 'Children' : 'Family'
 }
 

@@ -230,6 +230,14 @@ export function childLabel(sex: Sex, relation: ChildRelation): string {
   return mark ? `${labelCase(mark)} ${base.toLowerCase()}` : base
 }
 
+/** A family's section on the Relatives card is headed by the partner's role, as the parents'
+ *  section is by theirs: Husband or Wife in a marriage, Partner otherwise or when the sex is
+ *  unknown. */
+export function partnerHeading(sex: Sex, kind: string): string {
+  if (kind !== 'married') return 'Partner'
+  return sex === 'male' ? 'Husband' : sex === 'female' ? 'Wife' : 'Partner'
+}
+
 export function partnerLabel(sex: Sex, kind: string): string {
   if (kind !== 'married') return 'Partner'
   return sex === 'male' ? 'Husband' : sex === 'female' ? 'Wife' : 'Spouse'

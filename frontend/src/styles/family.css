@@ -39,9 +39,9 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-/* A link inside a record (an event's place): it reads as the record's text and shows it is a
-   link only where a pointer hovers it or the keyboard focuses it. A tapped link on a phone keeps
-   :hover until the next tap, so the underline waits for a device that really hovers. */
+/* A link inside a record (an event's place): it reads as the record's text. Where a pointer
+   hovers, it shows it is a link when hovered or focused by the keyboard. A tapped link on a phone
+   keeps :hover until the next tap, so the hover underline waits for a device that really hovers. */
 .fam-quiet-link {
   color: inherit;
   text-decoration: none;
@@ -50,6 +50,16 @@
   .fam-quiet-link:hover {
     color: var(--color-text-strong);
     text-decoration: underline;
+  }
+}
+/* Without hover (a phone, a tablet) nothing would tell the text is a link: a faint dotted
+   underline does, always. */
+@media (hover: none) {
+  .fam-quiet-link {
+    text-decoration-line: underline;
+    text-decoration-style: dotted;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 3px;
   }
 }
 .fam-quiet-link:focus-visible {

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -79,7 +81,12 @@ function mykola(): Person {
   const family = (family_id: string, partner: string, married: boolean) => ({
     family_id,
     kind: 'married',
-    partner: summary({ id: `p-${family_id}`, display_name: partner, given: partner }),
+    partner: summary({
+      id: `p-${family_id}`,
+      display_name: partner,
+      given: partner,
+      sex: 'female',
+    }),
     marriage: married
       ? { event_id: marriage.id, date: marriage.date, place: sorochyntsiAt(), place_text: null }
       : null,
@@ -185,6 +192,12 @@ function sections() {
 function section(title: string) {
   const found = sections().find((item) => item.title === title)
   expect(found, title).toBeDefined()
+  return found!
+}
+/** The section of the family with ``partner``: the one whose first row is theirs. */
+function familyOf(partner: string) {
+  const found = sections().find((item) => item.rows[0] && rowName(item.rows[0]) === partner)
+  expect(found, partner).toBeDefined()
   return found!
 }
 
@@ -472,7 +485,7 @@ describe('the person page’s actions', () => {
       target = to.fullPath
       return false
     })
-    const olha = section('Family with Olha Kovalenko')
+    const olha = familyOf('Olha Kovalenko')
     expect(olha.rows.map(rowName)).toEqual(['Olha Kovalenko', 'Ivan Kovalenko'])
     const pencil = named('Edit family with Olha Kovalenko')!
     expect(olha.head.contains(pencil)).toBe(true)
@@ -518,12 +531,81 @@ describe('the person page’s actions', () => {
     ])
     // Each shares its line with the section's name: a pencil never stands alone.
     const headings = pencils.map((button) => button.parentElement!.textContent?.trim())
-    expect(headings).toEqual([
-      'Parents',
-      'Family with Hanna Kovalenko',
-      'Family with Olha Kovalenko',
-      'Family',
+    expect(headings).toEqual(['Parents', 'Wife', 'Wife', 'Family'])
+  })
+
+  // Misaka 19771 on #99 («тут можеш зробити як думаєш буде краще»): a family's section is
+  // headed by the partner's role, as the parents' is («Parents»); the partner's row names them.
+  it('heads each family with the partner’s role, and the partner’s row with the name', async () => {
+    await open('', (person) => {
+      const [hanna, olha] = person.relatives.families as unknown as {
+        kind: string
+        partner: { sex: string; display_name: string }
+        children: unknown[]
+      }[]
+      olha!.partner.sex = 'unknown'
+      const again = (id: string, name: string, sex: string, kind: string) => ({
+        ...structuredClone(hanna!),
+        family_id: id,
+        kind,
+        marriage: null,
+        partner: summary({ id: `p-${id}`, display_name: name, given: name, sex: sex as never }),
+      })
+      person.relatives.families.push(
+        again('f-roman', 'Roman', 'male', 'married') as never,
+        again('f-iryna', 'Iryna', 'female', 'partners') as never,
+        again('f-taras', 'Taras', 'male', 'unknown') as never,
+        {
+          ...again('f-alone', 'x', 'male', 'unknown'),
+          partner: null,
+          children: [
+            {
+              person: summary({ id: 'daryna', display_name: 'Daryna', given: 'Daryna' }),
+              relation: 'birth',
+            },
+          ],
+        } as never,
+      )
+    })
+    const families = sections().slice(1)
+    expect(families.map((item) => [item.title, item.rows[0] && rowName(item.rows[0])])).toEqual([
+      ['Wife', 'Hanna Kovalenko'],
+      ['Partner', 'Olha Kovalenko'], // married, sex unknown
+      ['Husband', 'Roman Kovalenko'],
+      ['Partner', 'Iryna Kovalenko'], // not married
+      ['Partner', 'Taras Kovalenko'], // union unknown
+      ['Children', 'Daryna Kovalenko'],
     ])
+    expect(relativesCard().textContent).not.toContain('Family with')
+  })
+
+  // Misaka 19771 on #99: on a phone nothing hovers, so a quiet link (the marriage line, an
+  // event's place) shows a faint dotted underline; where a pointer hovers, none until hovered.
+  it('dots the quiet links’ underline where nothing hovers, and only there', async () => {
+    await open()
+    const style = document.createElement('style')
+    style.textContent = readFileSync(
+      resolve(import.meta.dirname, '../../src/styles/family.css'),
+      'utf8',
+    )
+    document.head.append(style)
+    const decoration = (link: Element) => {
+      const computed = getComputedStyle(link)
+      return `${computed.textDecorationLine || 'none'} ${computed.textDecorationStyle || 'solid'}`
+    }
+    const links = () => [
+      familyOf('Hanna Kovalenko').element.querySelector('a[href^="/events/"]')!,
+      ...document.body.querySelectorAll('a.fam-quiet-link[href^="/places/"]'),
+    ]
+    try {
+      expect(links()).toHaveLength(4)
+      for (const link of links()) expect(decoration(link)).toBe('none solid')
+      vi.spyOn(navigator, 'maxTouchPoints', 'get').mockReturnValue(5) // a touch screen
+      document.head.append(style) // the computed styles are cached until the sheets change
+      for (const link of links()) expect(decoration(link)).toBe('underline dotted')
+    } finally {
+      style.remove()
+    }
   })
 
   // Misaka 19357: «розділити Children і brothers/sisters».
@@ -663,14 +745,13 @@ describe('the person page’s actions', () => {
       'No marriage recorded',
     ])
     const marriage = record.events.find((event) => event.type === 'marriage')!
-    const link = section('Family with Hanna Kovalenko').element.querySelector<HTMLAnchorElement>(
-      'a[href^="/events/"]',
-    )!
+    const link =
+      familyOf('Hanna Kovalenko').element.querySelector<HTMLAnchorElement>('a[href^="/events/"]')!
     expect(link.textContent?.replace(/\s+/g, ' ').trim()).toBe('Married 12 Jun 1947')
     expect(link.getAttribute('href')).toBe(`/events/${marriage.id}`)
     // No button edits the marriage from here: its page does.
-    expect(section('Family with Hanna Kovalenko').element.querySelector('button')).toBe(
-      section('Family with Hanna Kovalenko').head.querySelector('button'),
+    expect(familyOf('Hanna Kovalenko').element.querySelector('button')).toBe(
+      familyOf('Hanna Kovalenko').head.querySelector('button'),
     )
   })
 
