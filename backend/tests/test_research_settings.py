@@ -29,6 +29,24 @@ GROUPS = {
     "names": ("patronymic", "surname"),
     "sex": ("sex",),
 }
+# The Dashboard's research counters each group's suggestions make.
+COUNTERS = {
+    "parents": ("without_parents", "missing_parents"),
+    "birth": ("without_birth_date",),
+    "death": ("without_death",),
+    "sources": (
+        "unsourced_facts",
+        "unsourced_events",
+        "unsourced_names",
+        "unsourced_people",
+        "without_sources",
+    ),
+    "conflicts": ("with_conflicts",),
+    "duplicates": ("possible_duplicates",),
+    "photo": ("photo",),
+    "names": ("names_to_add",),
+    "sex": ("sex_unknown",),
+}
 
 
 async def tree(alice: Member, focus: str) -> dict:
@@ -93,9 +111,12 @@ async def test_each_group_off_leaves_every_surface_and_on_restores_it(api_databa
             assert all(p["photo"] is None for p in drawn["people"])
             for pid in having[:2]:
                 assert (await alice.ok("GET", f"/api/people/{pid}"))["photo"] is None
-        counted = await board(alice)
-        changed = {key for key, value in counted.items() if value != before_board[key]}
-        assert all(counted[key] == 0 for key in changed), (group, counted)
+        # Exactly the group's own counters read 0; every other one is as it was.
+        assert any(before_board[key] for key in COUNTERS[group]), group
+        assert await board(alice) == {
+            **before_board,
+            **dict.fromkeys(COUNTERS[group], 0),
+        }, group
 
         assert await alice.ok("PATCH", SETTINGS, {"group": group, "on": True}) == {"off": []}
         assert await lists(alice, focus) == before_lists, group
