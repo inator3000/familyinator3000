@@ -6,7 +6,7 @@ application is a FastAPI backend with a Vue 3 SPA.
 
 What works today: people with their names in any script, families, events
 with genealogical dates, and the screens around them — Home (the home person,
-totals, on this day, research to-do), the Tree (a pan / zoom canvas laid out
+totals, upcoming dates, research to-do), the Tree (a pan / zoom canvas laid out
 automatically around a focus person, with a panel to add relatives in place),
 People (search across scripts, filters) and each person's page (family
 diagram, relatives, events with competing claims). Editing people and events,

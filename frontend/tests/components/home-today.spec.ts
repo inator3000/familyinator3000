@@ -47,19 +47,28 @@ const board = {
   },
   home: null,
   coverage: [],
-  on_this_day: [
+  recent: [],
+}
+// The server counts from its today (the browser's zone): the birthday is today there.
+const upcoming = {
+  today: '2026-10-21',
+  days: 14,
+  items: [
     {
       kind: 'birthday',
       event_id: 'e-birth',
       date: '21 Oct 2017',
-      place: null,
+      on: '2026-10-21',
+      in_days: 0,
+      place: null as unknown,
       place_text: null,
       years: 9,
       people: [zoriana],
     },
   ],
-  recent: [],
 }
+const upcomingCalls = () =>
+  mocks.fetcher.mock.calls.filter(([input]) => urlOf(input).pathname === '/api/upcoming')
 
 let wrapper: ReturnType<typeof mount> | null = null
 let visibility: DocumentVisibilityState = 'visible'
@@ -71,6 +80,7 @@ beforeEach(() => {
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => {
     if (urlOf(input).pathname === '/api/dashboard') return Response.json(board)
+    if (urlOf(input).pathname === '/api/upcoming') return Response.json(upcoming)
     return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
   })
   setActivePinia(createPinia())
@@ -99,10 +109,10 @@ async function mountHome() {
   await flushPromises()
 }
 
-const onThisDay = () =>
+const upcomingCard = () =>
   [...document.body.querySelectorAll('.inator-section-header')].find((header) =>
-    header.textContent?.includes('On this day'),
-  )!
+    header.textContent?.includes('Upcoming'),
+  )!.parentElement!
 
 describe('the floating Add person button', () => {
   // Scrolled on a phone it shrinks to its icon alone; without one it was an empty square (Misaka 18591).
@@ -127,25 +137,32 @@ describe('today on the dashboard', () => {
     expect(new Headers(init.headers).get('X-Timezone')).toBe('Europe/Kyiv')
   })
 
-  it('On this day is headed with the day the server matched, not the browser’s', async () => {
-    // A viewer west of UTC, whose browser says 19 October: the list is for the 21st, and
-    // the day must not slip back a day on the way to the header.
+  it('Upcoming says Today for the day the server counted from, not the browser’s', async () => {
+    // A viewer west of UTC, whose browser says 19 October: the server's today is the 21st,
+    // and its weekday must not slip back a day on the way to the row.
     const zone = process.env.TZ
     process.env.TZ = 'America/New_York'
+    const [item] = upcoming.items
     try {
       vi.setSystemTime(new Date('2026-10-19T12:00:00Z'))
       await mountHome()
-      expect(onThisDay().textContent).toContain('21 October')
-      expect(onThisDay().textContent).not.toMatch(/(19|20) October/)
-      expect(document.body.textContent).toContain('turns 9 today')
+      expect(upcomingCard().textContent).toContain('turns 9')
+      expect(upcomingCard().textContent).toContain('Today')
+      item!.in_days = 2
+      item!.on = '2026-10-23'
+      wrapper!.unmount()
+      await mountHome()
+      expect(upcomingCard().textContent).toContain('Fri 23 Oct')
     } finally {
+      item!.in_days = 0
+      item!.on = '2026-10-21'
       if (zone === undefined) delete process.env.TZ
       else process.env.TZ = zone
     }
   })
 
   it('names the settlement of a birth in a street, not the street (Misaka 19138)', async () => {
-    const [day] = board.on_this_day
+    const [day] = upcoming.items
     day!.place = {
       id: 'pl-street',
       type: 'building',
@@ -157,7 +174,7 @@ describe('today on the dashboard', () => {
     } as never
     try {
       await mountHome()
-      const row = onThisDay().parentElement!.textContent!
+      const row = upcomingCard().textContent!
       expect(row).toContain('21 Oct 2017 · Зелена Долина')
       expect(row).not.toContain('Садова')
     } finally {
@@ -166,7 +183,7 @@ describe('today on the dashboard', () => {
   })
 
   it('names a married woman by her display name, not her birth surname', async () => {
-    const [day] = board.on_this_day
+    const [day] = upcoming.items
     const saved = day!.people
     day!.people = [
       summary({
@@ -180,7 +197,7 @@ describe('today on the dashboard', () => {
     ]
     try {
       await mountHome()
-      expect(document.body.textContent).toContain('Hanna Kovalenko turns 9 today')
+      expect(document.body.textContent).toContain('Hanna Kovalenko turns 9')
       expect(document.body.textContent).not.toContain('Shevchuk')
     } finally {
       day!.people = saved
@@ -207,5 +224,6 @@ describe('today on the dashboard', () => {
     document.dispatchEvent(new Event('visibilitychange'))
     await flushPromises()
     expect(dashboardCalls()).toHaveLength(2)
+    expect(upcomingCalls()).toHaveLength(2) // the dates ahead move with the day
   })
 })

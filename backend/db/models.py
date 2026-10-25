@@ -390,7 +390,7 @@ class Event(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, B
     """Something that happened to people or a family, with a genealogical date.
 
     The date is stored as its parts plus the derived proleptic-Gregorian
-    bounds and sort key (``app.domain.dates``), so timelines and "on this day"
+    bounds and sort key (``app.domain.dates``), so timelines and upcoming dates
     query columns. No date at all: every ``date_*`` column is NULL.
     ``place_id`` is the place; ``place_text`` the place as the record wrote it.
     """

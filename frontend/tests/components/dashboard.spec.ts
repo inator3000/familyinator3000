@@ -50,7 +50,6 @@ const board = (people: number) => ({
   },
   home: null,
   coverage: [],
-  on_this_day: [],
   recent: people ? [{ person: zoriana, updated_at: '2026-10-20T10:00:00Z' }] : [],
 })
 let people = 1

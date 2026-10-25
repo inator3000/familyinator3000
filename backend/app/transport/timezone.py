@@ -1,7 +1,7 @@
 """The viewer's time zone for one request, from the ``X-Timezone`` header.
 
 The browser sends its IANA zone (``Intl.DateTimeFormat().resolvedOptions()
-.timeZone``) on every API call, so "today" (On this day, ages, years, living,
+.timeZone``) on every API call, so "today" (upcoming dates, ages, years, living,
 today's place names) is the viewer's calendar date, not the server's. Only a
 zone is taken from the client, never a date; a missing or unknown one is UTC.
 """

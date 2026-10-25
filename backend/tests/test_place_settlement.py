@@ -1,4 +1,4 @@
-"""The settlement a one-line list shows for a place (the tree panel, People, On this day,
+"""The settlement a one-line list shows for a place (the tree panel, People, Upcoming,
 Research suggestions, claim chips): the village a street or a church lies in, as named on the
 record's date, with the place above it when another settlement has the same name; and the
 People row's city, the tree card's."""
@@ -90,15 +90,15 @@ async def test_a_street_shows_its_village_as_named_on_the_event_s_date(api_datab
     assert panel[old]["birth"]["place"]["settlement"] == "Красносілля"
 
 
-async def test_on_this_day_shows_the_settlement(api_database):
+async def test_upcoming_shows_the_settlement(api_database):
     alice = await member(api_database, "alice")
     places = await archive(alice)
     today = datetime.now(UTC).date()
     day = f"{today.day} {MONTHS[today.month - 1]} {today.year - 30}"
     person = await born_at(alice, "Олена", day, places["church"]["id"])
 
-    board = await alice.ok("GET", "/api/dashboard")
-    ours = [item for item in board["on_this_day"] if person in {p["id"] for p in item["people"]}]
+    page = await alice.ok("GET", "/api/upcoming", days=1)
+    ours = [item for item in page["items"] if person in {p["id"] for p in item["people"]}]
     assert [item["place"]["settlement"] for item in ours] == ["Зелена Долина"]
 
 

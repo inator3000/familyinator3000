@@ -1,0 +1,225 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SelectChip } from '@inator/ui-kit'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import DashboardView from '../../src/views/dashboard/DashboardView.vue'
+import { summary } from '../support/proofFixtures'
+
+const urlOf = (input: unknown) =>
+  new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
+const askedDays = () =>
+  mocks.fetcher.mock.calls
+    .map(([input]) => urlOf(input))
+    .filter((url) => url.pathname === '/api/upcoming')
+    .map((url) => url.searchParams.get('days'))
+
+const board = {
+  today: '2026-10-25',
+  totals: {
+    people: 9,
+    families: 2,
+    events: 9,
+    living: 4,
+    generations: 3,
+    sources: 0,
+    first_birth_year: 1900,
+    last_birth_year: 1987,
+  },
+  research: {
+    missing_parents: 0,
+    with_conflicts: 0,
+    without_birth_date: 0,
+    without_parents: 0,
+    without_sources: 0,
+    unsourced_events: 0,
+    unsourced_names: 0,
+    unsourced_facts: 0,
+    unsourced_people: 0,
+  },
+  home: null,
+  coverage: [],
+  recent: [],
+}
+
+const sofiia = summary({
+  display_name: 'Sofiia Hrytsenko',
+  given: 'Sofiia',
+  surname: 'Hrytsenko',
+  living: true,
+})
+const stepan = summary({
+  display_name: 'Stepan Hrytsenko',
+  given: 'Stepan',
+  surname: 'Hrytsenko',
+  living: false,
+})
+const hnat = summary({
+  display_name: 'Hnat Hrytsenko',
+  given: 'Hnat',
+  surname: 'Hrytsenko',
+  living: false,
+})
+const mykola = summary({
+  display_name: 'Mykola Hrytsenko',
+  given: 'Mykola',
+  surname: 'Hrytsenko',
+  living: true,
+})
+const liudmyla = summary({
+  display_name: 'Liudmyla Hrytsenko',
+  given: 'Liudmyla',
+  surname: 'Hrytsenko',
+  living: true,
+})
+const musii = summary({
+  display_name: 'Musii Hrytsenko',
+  given: 'Musii',
+  surname: 'Hrytsenko',
+  living: false,
+})
+const oryna = summary({
+  display_name: 'Oryna Hrytsenko',
+  given: 'Oryna',
+  surname: 'Hrytsenko',
+  living: true,
+})
+
+let id = 0
+function item(kind: string, people: unknown[], years: number, inDays: number, on: string) {
+  id += 1
+  return {
+    kind,
+    event_id: `e-${id}`,
+    date: '1 Jan 1900',
+    on,
+    in_days: inDays,
+    place: null,
+    place_text: null,
+    years,
+    people,
+  }
+}
+const ITEMS = [
+  item('birthday', [sofiia], 39, 0, '2026-10-25'),
+  item('birth', [stepan], 100, 1, '2026-10-26'),
+  item('death', [hnat], 65, 3, '2026-10-28'),
+  item('anniversary', [mykola, liudmyla], 46, 4, '2026-10-29'),
+  item('anniversary', [musii, oryna], 99, 5, '2026-10-30'),
+  item('anniversary', [mykola, liudmyla], 1, 6, '2026-10-31'),
+  item('death', [stepan], 1, 9, '2026-11-03'),
+  item('birthday', [oryna], 70, 12, '2026-11-06'),
+]
+let items = ITEMS
+
+let wrapper: ReturnType<typeof mount> | null = null
+beforeEach(() => {
+  localStorage.clear()
+  items = ITEMS
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown) => {
+    const url = urlOf(input)
+    if (url.pathname === '/api/dashboard') return Response.json(board)
+    if (url.pathname === '/api/upcoming') {
+      const days = Number(url.searchParams.get('days'))
+      return Response.json({ today: '2026-10-25', days, items })
+    }
+    return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+  })
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+  document.body.innerHTML = ''
+  vi.restoreAllMocks()
+})
+
+async function mountHome() {
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/', component: DashboardView },
+      { path: '/:p(.*)*', component: { template: '<div />' } },
+    ],
+  })
+  await router.push('/')
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+}
+
+const card = () =>
+  [...document.body.querySelectorAll('.inator-section-header')].find((header) =>
+    header.textContent?.includes('Upcoming'),
+  )!.parentElement!
+const rowTexts = () =>
+  [...card().querySelectorAll('.fam-row-title')].map((title) => title.textContent!.trim())
+
+describe('the Upcoming card (Misaka 19771)', () => {
+  it('asks for the next 14 days unless this device chose another range', async () => {
+    await mountHome()
+    expect(askedDays()).toEqual(['14'])
+
+    wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', '7')
+    await flushPromises()
+    expect(askedDays()).toEqual(['14', '7'])
+
+    // The choice outlives the page.
+    wrapper!.unmount()
+    mocks.fetcher.mockClear()
+    await mountHome()
+    expect(askedDays()).toEqual(['7'])
+  })
+
+  it('names births, weddings and deaths in his words, with when they come round', async () => {
+    await mountHome()
+    expect(rowTexts()).toEqual([
+      'Sofiia Hrytsenko turns 39',
+      'Stepan Hrytsenko would be 100',
+      'Hnat Hrytsenko died 65 years ago',
+      'Mykola and Liudmyla: 46 years married',
+      // A partner is dead: the marriage is counted back, not as years married.
+      'Musii and Oryna married 99 years ago',
+      'Mykola and Liudmyla: 1 year married',
+    ])
+    const text = card().textContent!
+    expect(text).toContain('Today')
+    expect(text).toContain('Tomorrow')
+    expect(text).toContain('Wed 28 Oct')
+  })
+
+  it('shows six rows, then all of them behind See all N', async () => {
+    await mountHome()
+    expect(rowTexts()).toHaveLength(6)
+    const seeAll = [...card().querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('See all'),
+    )!
+    expect(seeAll.textContent!.trim()).toBe('See all 8')
+    seeAll.click()
+    await flushPromises()
+    expect(rowTexts()).toHaveLength(8)
+    expect(rowTexts()).toContain('Stepan Hrytsenko died 1 year ago')
+  })
+
+  it('says so when nothing comes round in the range', async () => {
+    items = []
+    await mountHome()
+    expect(card().textContent).toContain('No birthdays or anniversaries in the next 14 days.')
+    expect(
+      [...card().querySelectorAll('button')].some((b) => b.textContent?.includes('See all')),
+    ).toBe(false)
+  })
+})

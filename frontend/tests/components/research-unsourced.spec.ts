@@ -48,7 +48,6 @@ const dashboard = {
   },
   home: null,
   coverage: [],
-  on_this_day: [],
   recent: [],
 }
 

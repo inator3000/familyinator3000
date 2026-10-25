@@ -937,13 +937,6 @@
               }
             ]
           },
-          "on_this_day": {
-            "items": {
-              "$ref": "#/components/schemas/OnThisDayOut"
-            },
-            "title": "On This Day",
-            "type": "array"
-          },
           "recent": {
             "items": {
               "$ref": "#/components/schemas/RecentPersonOut"
@@ -955,7 +948,7 @@
             "$ref": "#/components/schemas/ResearchOut"
           },
           "today": {
-            "description": "The day On this day matched and ages count to: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one",
+            "description": "The day ages count to: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one",
             "format": "date",
             "title": "Today",
             "type": "string"
@@ -968,7 +961,6 @@
           "today",
           "totals",
           "home",
-          "on_this_day",
           "recent",
           "research",
           "coverage"
@@ -4954,76 +4946,6 @@
           "latest"
         ],
         "title": "OldestLineOut",
-        "type": "object"
-      },
-      "OnThisDayKind": {
-        "enum": [
-          "birth",
-          "birthday",
-          "anniversary"
-        ],
-        "title": "OnThisDayKind",
-        "type": "string"
-      },
-      "OnThisDayOut": {
-        "additionalProperties": false,
-        "properties": {
-          "date": {
-            "title": "Date",
-            "type": "string"
-          },
-          "event_id": {
-            "format": "uuid",
-            "title": "Event Id",
-            "type": "string"
-          },
-          "kind": {
-            "$ref": "#/components/schemas/OnThisDayKind",
-            "description": "birth: would be N today (the dead); birthday: turns N (the living); anniversary: a marriage N years ago"
-          },
-          "people": {
-            "items": {
-              "$ref": "#/components/schemas/PersonSummaryOut"
-            },
-            "title": "People",
-            "type": "array"
-          },
-          "place": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/PlaceAtOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "place_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Place Text"
-          },
-          "years": {
-            "title": "Years",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "kind",
-          "event_id",
-          "date",
-          "place",
-          "place_text",
-          "years",
-          "people"
-        ],
-        "title": "OnThisDayOut",
         "type": "object"
       },
       "OperationOkOut": {
@@ -11507,6 +11429,124 @@
           "missing_media"
         ],
         "title": "UndoCountsOut",
+        "type": "object"
+      },
+      "UpcomingKind": {
+        "enum": [
+          "birthday",
+          "birth",
+          "anniversary",
+          "death"
+        ],
+        "title": "UpcomingKind",
+        "type": "string"
+      },
+      "UpcomingOut": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "description": "The event's own date, as written",
+            "title": "Date",
+            "type": "string"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "in_days": {
+            "description": "Days from today to `on`: 0 today, 1 tomorrow",
+            "title": "In Days",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/UpcomingKind",
+            "description": "birthday: the living turn N; birth: the dead would be N; anniversary: a marriage N years ago; death: died N years ago"
+          },
+          "on": {
+            "description": "The day it comes round",
+            "format": "date",
+            "title": "On",
+            "type": "string"
+          },
+          "people": {
+            "description": "The person, or a marriage's partners",
+            "items": {
+              "$ref": "#/components/schemas/PersonSummaryOut"
+            },
+            "title": "People",
+            "type": "array"
+          },
+          "place": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlaceAtOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "place_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Place Text"
+          },
+          "years": {
+            "description": "Years from the event to `on`",
+            "title": "Years",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "event_id",
+          "date",
+          "on",
+          "in_days",
+          "place",
+          "place_text",
+          "years",
+          "people"
+        ],
+        "title": "UpcomingOut",
+        "type": "object"
+      },
+      "UpcomingPageOut": {
+        "additionalProperties": false,
+        "properties": {
+          "days": {
+            "description": "The range asked for: today and the days after it",
+            "title": "Days",
+            "type": "integer"
+          },
+          "items": {
+            "description": "Each date once, at its next time. Soonest first; on one day living birthdays first, then the oldest dates",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "today": {
+            "description": "The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one",
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "days",
+          "items"
+        ],
+        "title": "UpcomingPageOut",
         "type": "object"
       },
       "UpdateMeIn": {
@@ -57286,6 +57326,372 @@
           }
         ],
         "summary": "Get Tree Path",
+        "tags": [
+          "tree"
+        ]
+      }
+    },
+    "/api/upcoming": {
+      "get": {
+        "operationId": "get_upcoming_api_upcoming_get",
+        "parameters": [
+          {
+            "description": "Today and the days after it: 7 is a week",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 14,
+              "description": "Today and the days after it: 7 is a week",
+              "maximum": 366,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Workspace-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpcomingPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_id_invalid",
+                            "workspace_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "api_token_workspace_missing"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_mismatch",
+                            "workspace_role_invalid",
+                            "workspace_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace does not exist or the user is not a member of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Upcoming",
         "tags": [
           "tree"
         ]

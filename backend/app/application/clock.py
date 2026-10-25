@@ -6,7 +6,7 @@ puts it in ``viewer_zone`` for the request (app/transport/timezone.py).
 Without one (a missing or unknown zone, jobs, the CLI) today is the UTC date.
 
 An ambient request value, on purpose and as an exception: the viewer's day
-reaches every summary (ages, living, On this day) and every "today" place
+reaches every summary (ages, living, upcoming dates) and every "today" place
 name through ``snapshot`` and ``load_places``, so one function here replaces
 threading a zone through each query's signature. Nothing written depends on
 it: place commands use the day only for the names in their answer (cycle

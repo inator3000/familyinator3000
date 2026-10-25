@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type Component, computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue'
+import { type Component, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { NIcon } from 'naive-ui'
 import {
@@ -10,7 +10,6 @@ import {
   ChevronForwardOutline,
   CopyOutline,
   CreateOutline,
-  HeartOutline,
   HelpOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
@@ -29,19 +28,23 @@ import {
   PageShell,
   ResponsivePageAction,
   SectionHeader,
+  SelectChip,
   SoftButton,
   TimeAgo,
+  useRequestGate,
+  useStoredChoice,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { Dashboard, PersonSummary } from '../../api/contracts'
+import type { Dashboard, PersonSummary, UpcomingPage } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import FamilyDiagram from '../../components/FamilyDiagram.vue'
-import { dayAndMonth, localDay } from '../../lib/dates'
-import { count, givenName, lifeLine, shortName } from '../../lib/people'
-import { placeSettlement } from '../../lib/places'
+import UpcomingRows from '../../components/UpcomingRows.vue'
+import { localDay } from '../../lib/dates'
+import { count, lifeLine } from '../../lib/people'
+import { CARD_RANGE_KEY, CARD_RANGES, CARD_ROWS, DEFAULT_CARD_RANGE } from '../../lib/upcoming'
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useAuthStore } from '../../stores/auth'
@@ -76,6 +79,7 @@ async function load() {
   try {
     const [answer] = await Promise.all([api.dashboard(), treeSettings.ensure()])
     board.value = answer
+    void loadUpcoming()
     showFamily(answer.home ? await fetchFamily(answer.home.person.id) : null)
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The dashboard could not be loaded')
@@ -84,6 +88,37 @@ async function load() {
   }
 }
 onMounted(load)
+
+// Upcoming dates in the range kept on this device (Misaka 19771: it replaces On this day).
+const upcomingDays = useStoredChoice(
+  CARD_RANGE_KEY,
+  CARD_RANGES.map((range) => range.value),
+  DEFAULT_CARD_RANGE,
+)
+const upcoming = shallowRef<UpcomingPage | null>(null)
+const upcomingFailure = ref('')
+const showAllUpcoming = ref(false)
+const upcomingGate = useRequestGate()
+async function loadUpcoming() {
+  const request = upcomingGate.start()
+  upcomingFailure.value = ''
+  try {
+    const answer = await api.upcoming(Number(upcomingDays.value))
+    if (request.isCurrent()) upcoming.value = answer
+  } catch (error) {
+    if (!request.isCurrent()) return
+    upcoming.value = null
+    upcomingFailure.value = requestFailureMessage(error, 'Upcoming dates could not be loaded')
+  }
+}
+watch(upcomingDays, () => {
+  showAllUpcoming.value = false
+  void loadUpcoming()
+})
+const upcomingRows = computed(() => {
+  const items = upcoming.value?.items ?? []
+  return showAllUpcoming.value ? items : items.slice(0, CARD_ROWS)
+})
 
 // A page left open past midnight asks again when it is looked at.
 function onVisible() {
@@ -122,21 +157,6 @@ const counts = computed(() => {
     count(h.children, 'child', 'children'),
   ].join(' · ')
 })
-// The day the server matched On this day to, so the header and the list agree.
-const today = computed(() => (board.value ? dayAndMonth(board.value.today) : ''))
-
-function dayText(item: Dashboard['on_this_day'][number]): string {
-  const [first, second] = item.people
-  if (!first) return ''
-  if (item.kind === 'anniversary') {
-    return second
-      ? `${givenName(first)} and ${givenName(second)} married ${item.years} years ago`
-      : `${givenName(first)} married ${item.years} years ago`
-  }
-  if (item.kind === 'birthday') return `${shortName(first)} turns ${item.years} today`
-  return `${shortName(first)} was born ${item.years} years ago`
-}
-
 interface ResearchItem {
   key:
     | 'parents'
@@ -403,33 +423,24 @@ function saved(person: PersonSummary) {
 
         <div class="fam-stack">
           <PageCard>
-            <SectionHeader title="On this day" :hint="today" size="sm" />
-            <p v-if="!board.on_this_day.length" class="home-note"
-              >Nobody was born or married on this day.</p
+            <SectionHeader title="Upcoming" size="sm">
+              <template #actions>
+                <SelectChip
+                  v-model="upcomingDays"
+                  :options="CARD_RANGES"
+                  aria-label="How far ahead"
+                />
+              </template>
+            </SectionHeader>
+            <p v-if="upcomingFailure" class="home-note">{{ upcomingFailure }}</p>
+            <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
+              >No birthdays or anniversaries in the next {{ upcoming.days }} days.</p
             >
-            <div v-else class="fam-rows home-rows">
-              <InteractiveRow
-                v-for="(item, index) in board.on_this_day"
-                :key="item.event_id"
-                :last="index === board.on_this_day.length - 1"
-                :to="`/people/${item.people[0]!.id}`"
-              >
-                <template #leading>
-                  <span class="home-day-icon">
-                    <n-icon
-                      :component="item.kind === 'anniversary' ? HeartOutline : CalendarOutline"
-                      size="16"
-                    />
-                  </span>
-                </template>
-                <span class="fam-row-title">{{ dayText(item) }}</span>
-                <span class="fam-row-sub fam-ellipsis">
-                  {{ item.date
-                  }}<template v-if="placeSettlement(item.place, item.place_text)">
-                    · {{ placeSettlement(item.place, item.place_text) }}</template
-                  >
-                </span>
-              </InteractiveRow>
+            <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcomingRows" />
+            <div v-if="upcoming && upcoming.items.length > CARD_ROWS" class="home-see-all">
+              <SoftButton size="small" variant="quiet" @click="showAllUpcoming = !showAllUpcoming">
+                {{ showAllUpcoming ? 'Show fewer' : `See all ${upcoming.items.length}` }}
+              </SoftButton>
             </div>
           </PageCard>
 
@@ -607,15 +618,10 @@ function saved(person: PersonSummary) {
   color: var(--color-text-dim);
   white-space: nowrap;
 }
-.home-day-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  color: var(--color-brand);
-  background: var(--color-brand-soft);
-  border-radius: 50%;
+.home-see-all {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
 }
 .home-conflict {
   color: var(--fam-conflict);

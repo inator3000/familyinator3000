@@ -31,27 +31,33 @@ async def born_21_october(alice: Member) -> dict:
     return await alice.person(name("Zoriana", "Testenko"), sex="female", birth=vital("21 OCT 2017"))
 
 
-def days(board: dict) -> list[tuple]:
+def days(page: dict) -> list[tuple]:
     return [
-        (day["kind"], day["years"], [person["id"] for person in day["people"]])
-        for day in board["on_this_day"]
+        (day["kind"], day["years"], day["in_days"], [person["id"] for person in day["people"]])
+        for day in page["items"]
     ]
 
 
-async def test_on_this_day_is_the_viewers_date(api_database, instant):
+async def test_upcoming_counts_from_the_viewers_date(api_database, instant):
     alice = await member(api_database, "alice")
     zoriana = await born_21_october(alice)
 
-    kyiv = await replace(alice, zone="Europe/Kyiv").ok("GET", "/api/dashboard")
+    kyiv = await replace(alice, zone="Europe/Kyiv").ok("GET", "/api/upcoming", days=1)
     assert kyiv["today"] == "2026-10-21"
-    assert days(kyiv) == [("birthday", 9, [zoriana["id"]])]
+    assert days(kyiv) == [("birthday", 9, 0, [zoriana["id"]])]
+    assert (await replace(alice, zone="Europe/Kyiv").ok("GET", "/api/dashboard"))[
+        "today"
+    ] == "2026-10-21"
     # Chromium names Kyiv by its older alias.
-    kiev = await replace(alice, zone="Europe/Kiev").ok("GET", "/api/dashboard")
+    kiev = await replace(alice, zone="Europe/Kiev").ok("GET", "/api/upcoming", days=1)
     assert (kiev["today"], days(kiev)) == ("2026-10-21", days(kyiv))
 
-    new_york = await replace(alice, zone="America/New_York").ok("GET", "/api/dashboard")
-    assert new_york["today"] == "2026-10-20"
-    assert days(new_york) == []
+    new_york = replace(alice, zone="America/New_York")
+    assert days(await new_york.ok("GET", "/api/upcoming", days=1)) == []
+    # Still the 20th in New York: Zoriana's birthday is tomorrow there.
+    two = await new_york.ok("GET", "/api/upcoming", days=2)
+    assert two["today"] == "2026-10-20"
+    assert days(two) == [("birthday", 9, 1, [zoriana["id"]])]
 
 
 async def test_a_missing_or_unknown_zone_is_utc(api_database, instant):
@@ -59,8 +65,10 @@ async def test_a_missing_or_unknown_zone_is_utc(api_database, instant):
     await born_21_october(alice)
 
     for zone in (None, "", "Mars/Olympus_Mons", "Europe/", "../etc/passwd", "A" * 5000):
+        page = await replace(alice, zone=zone).ok("GET", "/api/upcoming", days=1)
+        assert (page["today"], days(page)) == ("2026-10-20", []), zone
         board = await replace(alice, zone=zone).ok("GET", "/api/dashboard")
-        assert (board["today"], days(board)) == ("2026-10-20", []), zone
+        assert board["today"] == "2026-10-20", zone
 
 
 async def test_the_age_turns_at_the_viewers_midnight(api_database, instant):

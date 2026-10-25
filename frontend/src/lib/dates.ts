@@ -99,16 +99,6 @@ export function localDay(now: Date = new Date()): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-/** "2026-10-21" → "21 October": the day as given, whatever the browser's zone. */
-export function dayAndMonth(day: string): string {
-  const [year, month, date] = day.split('-').map(Number)
-  return new Date(Date.UTC(year!, month! - 1, date!)).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'long',
-    timeZone: 'UTC',
-  })
-}
-
 // One date of a display text: its qualifier (or the "and" of a range), day, month and year,
 // after the "b." / "d." / "m." / "div." a lifespan or a family line puts before it.
 const ONE_DATE =

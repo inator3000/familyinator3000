@@ -152,17 +152,19 @@ async def test_dashboard_from_the_fixture(api_database):
         (4, 4, 16),
         (5, 0, 32),
     ]
-    # The fixture's own dates may fall on today too (Hanna, 19 Oct 1926).
+    # Today's dates are Upcoming's first day. The fixture's own dates may fall on today
+    # too (Hanna, 19 Oct 1926).
     ours = {centenarian["id"], birthday["id"]}
+    today_only = await alice.ok("GET", "/api/upcoming", days=1)
     days = [
         (item["kind"], item["years"], {p["id"] for p in item["people"]})
-        for item in board["on_this_day"]
+        for item in today_only["items"]
         if ours & {p["id"] for p in item["people"]}
     ]
     assert days == [
+        ("birthday", 30, {birthday["id"]}),
         ("birth", 100, {centenarian["id"]}),
         ("anniversary", 50, {centenarian["id"], family["hryhorii"]}),
-        ("birthday", 30, {birthday["id"]}),
     ]
 
     assert board["research"] == {

@@ -1466,6 +1466,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/upcoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Upcoming */
+        get: operations["get_upcoming_api_upcoming_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/version": {
         parameters: {
             query?: never;
@@ -1832,15 +1849,13 @@ export interface components {
              */
             coverage: components["schemas"]["CoverageOut"][];
             home: components["schemas"]["HomeSummaryOut"] | null;
-            /** On This Day */
-            on_this_day: components["schemas"]["OnThisDayOut"][];
             /** Recent */
             recent: components["schemas"]["RecentPersonOut"][];
             research: components["schemas"]["ResearchOut"];
             /**
              * Today
              * Format: date
-             * @description The day On this day matched and ages count to: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
+             * @description The day ages count to: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
              */
             today: string;
             totals: components["schemas"]["TotalsOut"];
@@ -3303,30 +3318,6 @@ export interface components {
              * @description Birth year (the latest year an approximate date can mean)
              */
             year: number;
-        };
-        /**
-         * OnThisDayKind
-         * @enum {string}
-         */
-        OnThisDayKind: "birth" | "birthday" | "anniversary";
-        /** OnThisDayOut */
-        OnThisDayOut: {
-            /** Date */
-            date: string;
-            /**
-             * Event Id
-             * Format: uuid
-             */
-            event_id: string;
-            /** @description birth: would be N today (the dead); birthday: turns N (the living); anniversary: a marriage N years ago */
-            kind: components["schemas"]["OnThisDayKind"];
-            /** People */
-            people: components["schemas"]["PersonSummaryOut"][];
-            place: components["schemas"]["PlaceAtOut"] | null;
-            /** Place Text */
-            place_text: string | null;
-            /** Years */
-            years: number;
         };
         /** OperationOkOut */
         OperationOkOut: {
@@ -5952,6 +5943,69 @@ export interface components {
             repository: number;
             /** Source */
             source: number;
+        };
+        /**
+         * UpcomingKind
+         * @enum {string}
+         */
+        UpcomingKind: "birthday" | "birth" | "anniversary" | "death";
+        /** UpcomingOut */
+        UpcomingOut: {
+            /**
+             * Date
+             * @description The event's own date, as written
+             */
+            date: string;
+            /**
+             * Event Id
+             * Format: uuid
+             */
+            event_id: string;
+            /**
+             * In Days
+             * @description Days from today to `on`: 0 today, 1 tomorrow
+             */
+            in_days: number;
+            /** @description birthday: the living turn N; birth: the dead would be N; anniversary: a marriage N years ago; death: died N years ago */
+            kind: components["schemas"]["UpcomingKind"];
+            /**
+             * On
+             * Format: date
+             * @description The day it comes round
+             */
+            on: string;
+            /**
+             * People
+             * @description The person, or a marriage's partners
+             */
+            people: components["schemas"]["PersonSummaryOut"][];
+            place: components["schemas"]["PlaceAtOut"] | null;
+            /** Place Text */
+            place_text: string | null;
+            /**
+             * Years
+             * @description Years from the event to `on`
+             */
+            years: number;
+        };
+        /** UpcomingPageOut */
+        UpcomingPageOut: {
+            /**
+             * Days
+             * @description The range asked for: today and the days after it
+             */
+            days: number;
+            /**
+             * Items
+             * @description Each date once, at its next time. Soonest first; on one day living birthdays first, then the oldest dates
+             */
+            items: components["schemas"]["UpcomingOut"][];
+            /**
+             * Today
+             * Format: date
+             * @description The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
+             */
+            today: string;
         };
         /** UpdateMeIn */
         UpdateMeIn: {
@@ -21569,6 +21623,132 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "person.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_upcoming_api_upcoming_get: {
+        parameters: {
+            query?: {
+                /** @description Today and the days after it: 7 is a week */
+                days?: number;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingPageOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

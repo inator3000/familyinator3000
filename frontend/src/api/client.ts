@@ -82,6 +82,7 @@ import type {
   TreeQuery,
   TreePath,
   TreePathQuery,
+  UpcomingPage,
   User,
 } from './contracts'
 
@@ -103,7 +104,7 @@ function viewerZone(): string {
 const apiContext = createInatorApiContext({
   baseUrl: BASE,
   storageNamespace: 'familyinator',
-  // "Today" on the server (On this day, ages, living, today's place names) is
+  // "Today" on the server (upcoming dates, ages, living, today's place names) is
   // the date in this zone; read per request, so a changed zone counts at once.
   defaultHeaders: (): Record<string, string> => {
     const zone = viewerZone()
@@ -199,6 +200,9 @@ export const api = {
   updateTreeSettings: (data: TreeSettingsPatch) =>
     request<TreeSettings>('/me/tree-settings', { method: 'PATCH', json: data }),
   dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
+  /** Birthdays, wedding and death anniversaries from today through the next `days` - 1 days. */
+  upcoming: (days: number, init: ApiRequestOptions = {}) =>
+    request<UpcomingPage>('/upcoming', { ...init, query: { days } }),
   /** The family's events by date; the person defaults to the home person, scope to ancestors. */
   timeline: (query: TimelineQuery, init: ApiRequestOptions = {}) =>
     request<TimelinePage>('/timeline', { ...init, query }),

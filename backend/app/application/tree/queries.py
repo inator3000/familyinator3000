@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import date
 from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
@@ -45,7 +44,6 @@ from app.domain.kinship_uk import name_uk
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import Event, HomePerson, Person, Source, TreeSettings
 
-ON_THIS_DAY = 5
 RECENT = 5
 COVERAGE_GENERATIONS = 5
 
@@ -414,10 +412,6 @@ async def clear_home_person(
 # -- dashboard -------------------------------------------------------------------
 
 
-def _years(then: date, today: date) -> int:
-    return today.year - then.year
-
-
 def coverage(graph: FamilyGraph, home: UUID) -> list[dict]:
     """Known birth ancestors of ``home`` per generation, out of 2^n."""
 
@@ -469,50 +463,10 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
             "children": len(graph.children_ids(home_id)),
         }
 
-    today = snap.today
-    on_this_day: dict[UUID, dict] = {}
-    for item in snap.principals:
-        event = item.event
-        if event.type not in ("birth", "marriage") or event.date_qualifier != "exact":
-            continue
-        day = event.date_earliest
-        if (
-            day is None
-            or day != event.date_latest
-            or (day.month, day.day) != (today.month, today.day)
-        ):
-            continue
-        years = _years(day, today)
-        if years <= 0:
-            continue
-        entry = on_this_day.setdefault(
-            event.id,
-            {
-                "event_id": event.id,
-                "date": store.event_date(event).display,  # type: ignore[union-attr]
-                "place": snap.places.of(event),
-                "place_text": event.place_text,
-                "years": years,
-                "people": [],
-                "kind": "anniversary",
-            },
-        )
-        if item.participant.family_id is not None:
-            if event.type != "marriage":
-                continue
-            family = graph.families.get(item.participant.family_id)
-            entry["people"] += [summaries[pid] for pid in family.partners] if family else []
-        elif event.type == "birth" and item.participant.person_id in summaries:
-            summary = summaries[item.participant.person_id]
-            entry["people"].append(summary)
-            entry["kind"] = "birthday" if summary["living"] else "birth"
-    days = [entry for entry in on_this_day.values() if entry["people"]]
-    days.sort(key=lambda entry: (-entry["years"], str(entry["event_id"])))
-
     recent = sorted(summaries.values(), key=lambda s: (s["updated_at"], str(s["id"])), reverse=True)
     return DashboardOut.model_validate(
         {
-            "today": today,
+            "today": snap.today,
             "totals": {
                 "people": len(snap.people),
                 "families": len(graph.families),
@@ -524,7 +478,6 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                 "last_birth_year": max(birth_years, default=None),
             },
             "home": home,
-            "on_this_day": days[:ON_THIS_DAY],
             "recent": [
                 {"person": summary, "updated_at": summary["updated_at"]}
                 for summary in recent[:RECENT]

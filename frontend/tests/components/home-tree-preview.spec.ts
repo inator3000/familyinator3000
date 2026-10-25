@@ -54,7 +54,6 @@ const dashboard = {
     children: 0,
   },
   coverage: [],
-  on_this_day: [],
   recent: [],
 }
 

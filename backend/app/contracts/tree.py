@@ -325,23 +325,42 @@ class HomeSummaryOut(StrictResponseModel):
     children: int
 
 
-class OnThisDayKind(StrEnum):
-    BIRTH = "birth"
+# ``date`` is also a field name on UpcomingOut, which shadows the type in its body.
+Day = date
+
+
+class UpcomingKind(StrEnum):
     BIRTHDAY = "birthday"
+    BIRTH = "birth"
     ANNIVERSARY = "anniversary"
+    DEATH = "death"
 
 
-class OnThisDayOut(StrictResponseModel):
-    kind: OnThisDayKind = Field(
-        description="birth: would be N today (the dead); birthday: turns N (the living); "
-        "anniversary: a marriage N years ago"
+class UpcomingOut(StrictResponseModel):
+    kind: UpcomingKind = Field(
+        description="birthday: the living turn N; birth: the dead would be N; "
+        "anniversary: a marriage N years ago; death: died N years ago"
     )
     event_id: UUID
-    date: str
+    date: str = Field(description="The event's own date, as written")
+    on: Day = Field(description="The day it comes round")
+    in_days: int = Field(description="Days from today to `on`: 0 today, 1 tomorrow")
     place: PlaceAtOut | None
     place_text: str | None
-    years: int
-    people: list[PersonSummaryOut]
+    years: int = Field(description="Years from the event to `on`")
+    people: list[PersonSummaryOut] = Field(description="The person, or a marriage's partners")
+
+
+class UpcomingPageOut(StrictResponseModel):
+    today: date = Field(
+        description="The day the list counts from: today in the time zone the X-Timezone "
+        "header names (an IANA name such as Europe/Kyiv), UTC without one"
+    )
+    days: int = Field(description="The range asked for: today and the days after it")
+    items: list[UpcomingOut] = Field(
+        description="Each date once, at its next time. Soonest first; on one day living "
+        "birthdays first, then the oldest dates"
+    )
 
 
 class RecentPersonOut(StrictResponseModel):
@@ -397,12 +416,11 @@ class CoverageOut(StrictResponseModel):
 
 class DashboardOut(StrictResponseModel):
     today: date = Field(
-        description="The day On this day matched and ages count to: today in the time zone "
+        description="The day ages count to: today in the time zone "
         "the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one"
     )
     totals: TotalsOut
     home: HomeSummaryOut | None
-    on_this_day: list[OnThisDayOut]
     recent: list[RecentPersonOut]
     research: ResearchOut
     coverage: list[CoverageOut] = Field(description="Known ancestors of the home person")

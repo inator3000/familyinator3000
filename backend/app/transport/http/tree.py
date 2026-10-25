@@ -8,7 +8,7 @@ from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.tree import queries
+from app.application.tree import queries, upcoming
 from app.contracts.tree import (
     TREE_MODE_DESCRIPTION,
     DashboardOut,
@@ -20,6 +20,7 @@ from app.contracts.tree import (
     TreeScope,
     TreeSettingsOut,
     TreeSettingsPatch,
+    UpcomingPageOut,
 )
 from app.domain.graph import MAX_WINDOW
 from app.transport.dependencies import (
@@ -169,3 +170,14 @@ async def get_dashboard(
     db: AsyncSession = Depends(get_db),
 ):
     return await queries.dashboard(workspace=workspace, db=db)
+
+
+@router.get("/upcoming", response_model=UpcomingPageOut)
+async def get_upcoming(
+    days: int = Query(
+        default=14, ge=1, le=366, description="Today and the days after it: 7 is a week"
+    ),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await upcoming.upcoming(days=days, workspace=workspace, db=db)
