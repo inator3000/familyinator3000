@@ -33,7 +33,7 @@ import type {
 } from '../api/contracts'
 import { errorAt, type FamilyRule, familyRule, familyWarningText } from '../lib/errors'
 import { predictLiving } from '../lib/living'
-import { familyDates, givenName, SEX_OPTIONS, shortName } from '../lib/people'
+import { familyDates, givenName, patronymicSexText, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
 import LivingControl from './LivingControl.vue'
 import NameChips from './NameChips.vue'
@@ -69,6 +69,10 @@ const given = ref('')
 const patronymic = ref('')
 const surname = ref('')
 const sex = ref<Sex>('unknown')
+/** Sex was read off a picked patronymic chip, which says so: that chip's sex and value. */
+const sexFrom = ref<{ sex: 'male' | 'female'; patronymic: string } | null>(null)
+/** The user chose Sex themselves: chips leave it alone from then on. */
+const sexChosen = ref(false)
 const birthDate = ref('')
 const birthPlace = ref<PlaceRef | null>(null)
 const deathDate = ref('')
@@ -205,6 +209,8 @@ function reset() {
   patronymic.value = ''
   surname.value = ''
   sex.value = props.target.sex ?? 'unknown'
+  sexFrom.value = null
+  sexChosen.value = false
   birthDate.value = ''
   birthPlace.value = null
   deathDate.value = ''
@@ -373,9 +379,9 @@ const SOURCE: Record<NameHint['source'], string> = {
   sibling: 'from sibling',
 }
 function chipsFor(field: 'given' | 'patronymic' | 'surname') {
-  const found = (hints.value?.[field] ?? []).filter(
-    (hint) => !hint.sex || hintSexes.value.includes(hint.sex),
-  )
+  // A sex read off a patronymic chip keeps the other sex's patronymic on offer, to switch.
+  const sexes = field === 'patronymic' && sexFrom.value ? ['male', 'female'] : hintSexes.value
+  const found = (hints.value?.[field] ?? []).filter((hint) => !hint.sex || sexes.includes(hint.sex))
   const values = [...new Set(found.map((hint) => hint.value))]
   const source = found[0]?.source
   let label = source ? SOURCE[source] : ''
@@ -385,6 +391,36 @@ function chipsFor(field: 'given' | 'patronymic' | 'surname') {
 const givenChips = computed(() => chipsFor('given'))
 const patronymicChips = computed(() => chipsFor('patronymic'))
 const surnameChips = computed(() => chipsFor('surname'))
+
+/** A patronymic chip for one sex sets an Unknown Sex to it, and a sex it set follows the
+ * next chip; never once the user has chosen Sex, nor for a parent (a father's chips only). */
+function pickPatronymic(value: string) {
+  const sexes = new Set(
+    (hints.value?.patronymic ?? []).filter((hint) => hint.value === value).map((hint) => hint.sex),
+  )
+  const [only] = sexes
+  const free = !sexChosen.value && relation.value !== 'parent'
+  if (free && (sex.value === 'unknown' || sexFrom.value) && sexes.size === 1 && only) {
+    sex.value = only
+    sexFrom.value = { sex: only, patronymic: value }
+  }
+  patronymic.value = value
+}
+// The patronymic a sex came from is cleared or typed over: the sex goes back to Unknown.
+watch(patronymic, (value) => {
+  if (sexFrom.value && value.trim() !== sexFrom.value.patronymic) {
+    sexFrom.value = null
+    sex.value = 'unknown'
+  }
+})
+function chooseSex(value: Sex) {
+  sex.value = value
+  sexChosen.value = true
+  sexFrom.value = null
+}
+const sexNote = computed(() =>
+  sexFrom.value ? patronymicSexText(sexFrom.value.sex, sexFrom.value.patronymic) : '',
+)
 
 // What Auto will say: a typed death or birth first, else what the anchor passes on.
 const predicted = computed(() =>
@@ -612,7 +648,7 @@ async function submit() {
                 :values="patronymicChips.values"
                 :source="patronymicChips.source"
                 :current="patronymic"
-                @pick="(value) => (patronymic = value)"
+                @pick="pickPatronymic"
               />
             </div>
           </div>
@@ -634,12 +670,14 @@ async function submit() {
           </div>
           <FormField group label="Sex">
             <SegmentedPicker
-              v-model="sex"
+              :model-value="sex"
               :options="SEX_OPTIONS"
               aria-label="Sex"
               size="small"
               fit="content"
+              @update:model-value="chooseSex"
             />
+            <p v-if="sexNote" class="fam-add__empty">{{ sexNote }}</p>
           </FormField>
           <FormField label="Born" optional :error="errorAt(errors, 'birth', 'date')">
             <n-input

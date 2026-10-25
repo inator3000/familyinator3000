@@ -40,6 +40,11 @@ export const SEX_OPTIONS: { label: string; value: Sex }[] = [
   { label: 'Unknown', value: 'unknown' },
 ]
 
+/** Why a sex was read off a patronymic: «Female · from the patronymic Петрівна.» */
+export function patronymicSexText(sex: 'male' | 'female', patronymic: string): string {
+  return `${sex === 'female' ? 'Female' : 'Male'} · from the patronymic ${patronymic}.`
+}
+
 /** The first name a node shows; a person known only by surname shows that. */
 export function givenName(person: Pick<PersonLike, 'given' | 'display_name'>): string {
   return person.given || person.display_name || 'Unnamed'

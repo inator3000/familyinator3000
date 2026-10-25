@@ -1,7 +1,7 @@
 import { api } from '../api/client'
 import type { Person, PersonEvent, ResearchItem, SuggestionKind } from '../api/contracts'
 import { livingText } from './living'
-import { conflictTexts, count } from './people'
+import { conflictTexts, count, patronymicSexText } from './people'
 import { placeSettlement } from './places'
 
 /** What a suggestion opens: the event sheet (new, or an existing event's edit sheet with
@@ -202,7 +202,7 @@ function present(person: Person, item: ResearchItem): Suggestion {
         ...base,
         title: 'Set sex',
         text: hint
-          ? `${hint.sex === 'female' ? 'Female' : 'Male'} · from the patronymic ${hint.patronymic}.`
+          ? patronymicSexText(hint.sex, hint.patronymic)
           : 'Sex unknown. Relation names (son or daughter) and name forms go by it.',
         button: first.button,
         action: first.action,
