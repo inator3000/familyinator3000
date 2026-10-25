@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { SignUpPage } from '@inator/ui-kit'
+import FamilyBackdrop from '../../components/auth/FamilyBackdrop.vue'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
@@ -20,5 +21,7 @@ const auth = useAuthStore()
     "
     :session-error="auth.sessionError"
     invite-hint="Paste the invite code from this instance admin."
-  />
+  >
+    <template #background><FamilyBackdrop /></template>
+  </SignUpPage>
 </template>
