@@ -105,7 +105,9 @@ def _archive(engine) -> dict[str, object]:
             workspace_id=ws, kind="photo", title="\x07", file_name="a.jpg",
             content_type="image/jpeg", size_bytes=1, sha256="0" * 64,
         )  # fmt: skip
-        session.add_all([source, event_row, media])
+        # Rei r1 (must): a custom event's type is required by a CHECK; blank stays "".
+        blank_type = Event(workspace_id=ws, type="custom", custom_type="\x01\r\n")
+        session.add_all([source, event_row, blank_type, media])
         session.flush()
         citation = Citation(
             workspace_id=ws, source_id=source.id, event_id=event_row.id, page="арк. 45\x0c"
@@ -115,6 +117,7 @@ def _archive(engine) -> dict[str, object]:
         return {
             "dirty": dirty.id, "clean": clean.id, "place_name": place_name.id,
             "repository": repository.id, "source": source.id, "event": event_row.id,
+            "blank_type": blank_type.id,
             "media": media.id, "citation": citation.id,
         }  # fmt: skip
 
@@ -127,6 +130,7 @@ def _state(engine, ids) -> dict[str, tuple]:
         repository = session.get(Repository, ids["repository"])
         source = session.get(Source, ids["source"])
         event_row = session.get(Event, ids["event"])
+        blank_type = session.get(Event, ids["blank_type"])
         media = session.get(Media, ids["media"])
         citation = session.get(Citation, ids["citation"])
         name_fields = ("given", "patronymic", "surname", "prefix", "nickname", "note", "search_key")
@@ -137,6 +141,7 @@ def _state(engine, ids) -> dict[str, tuple]:
             "repository": (repository.name, repository.short_name, repository.url),
             "source": (source.title, source.author, source.call_number, source.place_text, source.url, source.note),
             "event": (event_row.custom_type, event_row.place_text, event_row.description),
+            "blank_type": (blank_type.type, blank_type.custom_type),
             "media": (media.title,),
             "citation": (citation.page,),
         }  # fmt: skip
@@ -168,6 +173,7 @@ def test_old_values_become_one_line_and_nothing_else_changes(engine, caplog, mon
         "Великі Сорочинці", "https://example.org/a b", "Нотатка\nз рядками",
     )  # fmt: skip
     assert after["event"] == ("Хрещення", "Полтава", "Опис\nу два рядки")
+    assert after["blank_type"] == ("custom", "")  # required: left empty, never NULL
     assert after["media"] == ("",)  # required: left empty for the member to name
     assert after["citation"] == ("арк. 45",)
 

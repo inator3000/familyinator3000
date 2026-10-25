@@ -7,24 +7,28 @@ Create Date: 2026-10-25 14:30:00.000000
 Since backend-kit 1.1.0 (#90) a name, a place, a title, a page, a URL or a custom event
 type is one line: Enter, Tab or a control character in it answers 422. A value saved
 before could still hold one, so the field looked clean and saving it answered 422
-(Misaka 19771: «90 - окей»). Every such column is run once through ``one_line``, the
-function the GEDCOM import joins lines with (line breaks and tabs → one space, other
-control characters go), then trimmed; an optional value left blank becomes NULL. A
-value that is already one line is not written, so a second run changes nothing. A
-changed name gets its search key again, as a saved one does. Only counts per column
-are logged, never a value. The downgrade changes nothing: the old values are gone.
+(Misaka 19771: «90 - окей»). Every such column is run once through ``_one_line``, a
+copy of ``app.domain.text.one_line`` as the GEDCOM import joins lines with it today
+(line breaks and tabs → one space, other control characters go; a copy, so that this
+revision does what it did whatever that function becomes), then trimmed. An optional
+value left blank becomes NULL; a required one (a place name, a title, a repository
+name, a custom event's type) is left empty for a member to fill. A value that is
+already one line is not written, so a second run changes nothing. A changed name gets
+its search key again from ``app.domain.names.search_key``, imported when the upgrade
+runs: the key is a cache the running app reads, so it must be the app's own (a change
+to that module must keep this import working). Only counts per column are logged,
+never a value. The downgrade changes nothing: the old values are gone.
 """
 
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from typing import Sequence, Union
 
 import sqlalchemy as sa
 from alembic import op
-
-from app.domain.names import search_key
-from app.domain.text import one_line
 
 # revision identifiers, used by Alembic.
 revision: str = "0020_single_line_values"
@@ -51,19 +55,31 @@ REQUIRED = {
     ("sources", "title"),
     ("repositories", "name"),
     ("media", "title"),
+    ("events", "custom_type"),  # ck_events_custom_type: set exactly on a custom event
 }
 NAME_KEY = ("given", "patronymic", "surname", "nickname")  # what ``search_key`` reads
 
 
+# ``app.domain.text`` as of this revision.
+_BREAK_RUN = re.compile(r"\s*[\t\n\v\f\r\x85\u2028\u2029]\s*")
+
+
+def _one_line(text: str) -> str:
+    joined = _BREAK_RUN.sub(" ", text)
+    return "".join(char for char in joined if unicodedata.category(char) != "Cc")
+
+
 def _clean(table: str, column: str, value: str | None) -> str | None:
-    if value is None or one_line(value) == value:
+    if value is None or _one_line(value) == value:
         return value
-    single = one_line(value).strip()
+    single = _one_line(value).strip()
     return single if single or (table, column) in REQUIRED else None
 
 
 def upgrade() -> None:
     """Upgrade schema."""
+    from app.domain.names import search_key
+
     bind = op.get_bind()
     for table, columns in COLUMNS.items():
         keyed = table == "person_names"
