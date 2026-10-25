@@ -22,6 +22,7 @@ import re
 import struct
 import zlib
 from io import BytesIO
+from itertools import pairwise
 
 from PIL import Image
 
@@ -383,6 +384,118 @@ def _motion_photo(buf: bytearray, start: int, apply: bool) -> bool:
     return _iso_top(buf, start, len(buf), apply, _MOTION_TOP)
 
 
+# Samsung's trailer (SEF) after the last picture: data blocks, then a directory
+# that ends the file: ``SEFH``, a version, a count, 12 bytes per block (two zero
+# bytes and the block's type, its distance back from ``SEFH``, its size), the
+# directory's length and ``SEFT``, all little-endian. A block starts with the same
+# four bytes as its entry, then the length of its name and the name; its data
+# follows. A motion photo's MP4 is the data of ``MotionPhoto_Data``, or that data
+# is ``mpv2`` and where the MP4 stands in the file (as ExifTool reads it).
+_SEF_VIDEO = b"MotionPhoto_Data"
+_SEF_NUMBERS = frozenset({b"Image_UTC_Data", b"MotionPhoto_Version"})  # a time, a version
+
+
+def _sef_blocks(buf: bytearray, start: int) -> tuple[int, list[tuple[int, int, int, bytes]]]:
+    """The directory's offset and (entry, block start, block end, name) of each block,
+    in file order; ``Unsafe`` unless every block lies between ``start`` and the
+    directory, apart from the others."""
+
+    end = len(buf)
+    if end - start < 20 or bytes(buf[end - 4 :]) != b"SEFT":
+        raise Unsafe("SEF end")
+    (size,) = struct.unpack_from("<I", buf, end - 8)
+    directory = end - 8 - size
+    if size < 12 or directory < start or bytes(buf[directory : directory + 4]) != b"SEFH":
+        raise Unsafe("SEF directory")
+    (count,) = struct.unpack_from("<I", buf, directory + 8)
+    if 12 + 12 * count != size:
+        raise Unsafe("SEF directory length")
+    blocks = []
+    for entry in range(directory + 12, directory + size, 12):
+        back, length = struct.unpack_from("<II", buf, entry + 4)
+        block = directory - back
+        if buf[entry : entry + 2] != b"\x00\x00" or not 8 <= length <= back or block < start:
+            raise Unsafe("SEF entry")
+        (name,) = struct.unpack_from("<I", buf, block + 4)
+        if buf[block : block + 4] != buf[entry : entry + 4] or 8 + name > length:
+            raise Unsafe("SEF block")
+        blocks.append((entry, block, block + length, bytes(buf[block + 8 : block + 8 + name])))
+    blocks.sort(key=lambda found: found[1])
+    if any(after[1] < before[2] for before, after in pairwise(blocks)):
+        raise Unsafe("SEF blocks overlap")
+    return directory, blocks
+
+
+def _sef_video(buf: bytearray, start: int, end: int, apply: bool) -> bool:
+    """Whether an MP4 is free of a place (after its places went, when ``apply``)."""
+
+    try:
+        if bytes(buf[start + 4 : start + 8]) != b"ftyp":
+            return False
+        if apply:
+            _iso_top(buf, start, end, True, _MOTION_TOP)
+        return not _iso_top(buf, start, end, False, _MOTION_TOP)
+    except Unsafe, struct.error, IndexError, ValueError:
+        return False
+
+
+def _samsung(buf: bytearray, start: int, apply: bool) -> bool:
+    """A Samsung trailer: the motion photo's MP4 loses its places like Google's; a
+    block that cannot be shown to name no place (any but the MP4, a time and a
+    version number) goes, with its directory entry, and so do bytes no block holds.
+    The file keeps its length: the shorter directory moves up to the end, so every
+    kept block stays where it was and its entry points at it again."""
+
+    try:
+        directory, blocks = _sef_blocks(buf, start)
+    except Unsafe:
+        _check_tail(bytes(buf[start:]))  # no trailer this reads: bytes like any others
+        return False
+    held = [(block, end) for _entry, block, end, _name in blocks]
+    kept: list[tuple[int, int, int, bytes]] = []
+    loose: list[tuple[int, int]] = []  # an MP4 that a ``mpv2`` block points at
+    for entry, block, end, name in blocks:
+        data = bytes(buf[block + 8 + len(name) : end])
+        if name in _SEF_NUMBERS:
+            if 0 < len(data) <= 20 and data.isdigit():
+                kept.append((entry, block, end, name))
+            continue
+        if name != _SEF_VIDEO:
+            continue
+        if len(data) == 12 and data.startswith(b"mpv2"):
+            at, length = struct.unpack_from(">II", data, 4)
+            inside = start <= at and at + length <= directory
+            apart = all(at + length <= a or b <= at for a, b in held)
+            if inside and apart and _sef_video(buf, at, at + length, apply):
+                kept.append((entry, block, end, name))
+                loose.append((at, at + length))
+        elif _sef_video(buf, block + 8 + len(name), end, apply):
+            kept.append((entry, block, end, name))
+    # What no kept block or MP4 holds may say anything: it goes (zeros).
+    spans = sorted([(block, end) for _entry, block, end, _name in kept] + loose)
+    gaps, at = [], start
+    for a, b in spans:
+        if a < at:
+            raise Unsafe("one MP4 for two blocks")
+        gaps.append((at, a))
+        at = b
+    gaps.append((at, directory))
+    if not apply:
+        return len(kept) < len(blocks) or any(any(buf[a:b]) for a, b in gaps)
+    for a, b in gaps:
+        buf[a:b] = bytes(b - a)
+    if len(kept) < len(blocks):
+        moved = directory + 12 * (len(blocks) - len(kept))
+        version = bytes(buf[directory + 4 : directory + 8])
+        entries = b"".join(
+            bytes(buf[entry : entry + 4]) + struct.pack("<II", moved - block, end - block)
+            for entry, block, end, _name in sorted(kept)
+        )
+        tail = b"SEFH" + version + struct.pack("<I", len(kept)) + entries
+        buf[directory:] = bytes(moved - directory) + tail + struct.pack("<I", len(tail)) + b"SEFT"
+    return False
+
+
 # -- JPEG -----------------------------------------------------------------------------------------
 
 # An EXIF or XMP segment anywhere (a thumbnail's, inside another segment).
@@ -432,8 +545,9 @@ def _jpeg_segments(data: bytes, at: int):
 def _jpeg(buf: bytearray, apply: bool) -> bool:
     """Every picture in the file (a camera's MPO preview, a phone's HDR gain map
     after the first), segment by segment: APP1 EXIF and XMP are stripped; an MPF
-    index (APP2, a TIFF structure of offsets) names no place. Bytes after the
-    last picture stay unless they may hide metadata."""
+    index (APP2, a TIFF structure of offsets) names no place. After the last
+    picture, a motion photo's MP4 (Google's) or Samsung's trailer is read box by
+    box or block by block; other bytes there stay unless they may hide metadata."""
 
     data = bytes(buf)
     named = False
@@ -466,7 +580,9 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
         named = True  # a property split across two chunks
     if any(found.start() not in seen for found in _APP1.finditer(data)):
         raise Unsafe("EXIF or XMP inside another segment")
-    if data[at + 4 : at + 8] == b"ftyp":
+    if data.endswith(b"SEFT"):
+        named = _samsung(buf, at, apply) or named
+    elif data[at + 4 : at + 8] == b"ftyp":
         named = _motion_photo(buf, at, apply) or named
     else:
         _check_tail(data[at:])

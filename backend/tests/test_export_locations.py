@@ -248,6 +248,149 @@ def test_a_motion_photo_keeps_its_video_without_a_place():
             assert dict(image.getexif().get_ifd(GPS)) == {}
 
 
+# Samsung's SEF trailer, built here: blocks, then the directory that ends the file.
+SEF_TYPES = {b"MotionPhoto_Data": 0x0A30, b"Image_UTC_Data": 0x0A01, b"MCC_Data": 0x0AA1}
+
+
+def _sef(*blocks: tuple[bytes, bytes], before: bytes = b"") -> bytes:
+    """``before`` (an MP4 a ``mpv2`` block points at), the blocks, the directory."""
+
+    body, entries = before, []
+    for name, data in blocks:
+        head = struct.pack("<HH", 0, SEF_TYPES.get(name, 0x0BA1))
+        entries.append((head, len(body), 8 + len(name) + len(data)))
+        body += head + struct.pack("<I", len(name)) + name + data
+    directory = (
+        b"SEFH"
+        + struct.pack("<II", 107, len(entries))
+        + b"".join(head + struct.pack("<II", len(body) - at, size) for head, at, size in entries)
+    )
+    return body + directory + struct.pack("<I", len(directory)) + b"SEFT"
+
+
+def read_sef(data: bytes) -> dict[bytes, bytes]:
+    """Name → data of every block, found the way a SEF reader (ExifTool) finds them:
+    from the end, through the directory's offsets."""
+
+    assert data.endswith(b"SEFT")
+    (size,) = struct.unpack_from("<I", data, len(data) - 8)
+    directory = len(data) - 8 - size
+    assert data[directory : directory + 4] == b"SEFH"
+    (count,) = struct.unpack_from("<I", data, directory + 8)
+    found = {}
+    for index in range(count):
+        entry = directory + 12 + 12 * index
+        back, length = struct.unpack_from("<II", data, entry + 4)
+        block = data[directory - back : directory - back + length]
+        assert block[:4] == data[entry : entry + 4]
+        (name,) = struct.unpack_from("<I", block, 4)
+        found[block[8 : 8 + name]] = block[8 + name :]
+    return found
+
+
+def test_a_samsung_motion_photo_keeps_its_video_without_a_place():
+    """#83 ⚑1 (Misaka 19771): a Samsung motion photo keeps its MP4 in a SEF trailer.
+    The EXIF GPS and the MP4's place go like Google's; the video stays where every
+    SEF offset still finds it; a block that may name a place (MCC_Data: the network's
+    country) goes with its entry, never the place."""
+
+    xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
+    mp4 = _mp4(xyz)
+    stamp = b"1700000000000"
+    data = located("JPEG", xmp=False) + _sef(
+        (b"MotionPhoto_Data", mp4), (b"Image_UTC_Data", stamp), (b"MCC_Data", b"255")
+    )
+    assert locations.names_place(data, "image/jpeg")
+
+    stripped = locations.strip(data, "image/jpeg")
+
+    assert stripped is not None and len(stripped) == len(data)
+    assert not locations.names_place(stripped, "image/jpeg")
+    with Image.open(io.BytesIO(stripped)) as image:
+        assert dict(image.getexif().get_ifd(GPS)) == {}
+        assert image.getexif()[MAKE] == "Fictional Camera"
+    blocks = read_sef(stripped)
+    assert set(blocks) == {b"MotionPhoto_Data", b"Image_UTC_Data"}
+    video = blocks[b"MotionPhoto_Data"]
+    assert video == mp4.replace(xyz, struct.pack(">I", len(xyz)) + b"free" + bytes(len(xyz) - 8))
+    assert b"+50.45" not in stripped and b"MCC_Data" not in stripped
+    assert blocks[b"Image_UTC_Data"] == stamp
+    # Without a place anywhere, the trailer comes back as it was.
+    clean = located("JPEG", xmp=False) + _sef(
+        (b"MotionPhoto_Data", _mp4()), (b"Image_UTC_Data", stamp)
+    )
+    out = locations.strip(clean, "image/jpeg")
+    jpeg = len(located("JPEG", xmp=False))
+    assert out is not None and out[jpeg:] == clean[jpeg:]
+
+
+def test_a_samsung_block_that_may_name_a_place_goes_never_the_place():
+    """Whatever cannot be read as free of a place goes: an unknown block, an MP4 whose
+    place is where it is not known, a time that is not a number, bytes no block holds.
+    The photo is still packed without its location; nothing is named."""
+
+    xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
+    in_ilst = _box(b"meta", b"\x00" * 4 + _box(b"hdlr", b"\x00" * 24) + _box(b"ilst", xyz))
+    jpeg = located("JPEG", xmp=False)
+    for blocks, left in (
+        (((b"MotionPhoto_Data", _mp4()), (b"Food_Info", _exif().tobytes())), {b"MotionPhoto_Data"}),
+        (((b"MotionPhoto_Data", _mp4(in_ilst)), (b"Image_UTC_Data", b"17")), {b"Image_UTC_Data"}),
+        (((b"MotionPhoto_Data", _mp4(after=_box(b"wxyz", b""))),), set()),
+        (((b"Image_UTC_Data", b"+50.45+030.52"),), set()),
+    ):
+        data = jpeg + _sef(*blocks)
+        assert locations.names_place(data, "image/jpeg")
+        out = locations.strip(data, "image/jpeg")
+        assert out is not None and len(out) == len(data)
+        assert set(read_sef(out)) == left
+        assert b"+50.45" not in out and b"Exif\x00\x00" not in out[len(jpeg) :]
+        assert not locations.names_place(out, "image/jpeg")
+    # Bytes between the picture and the first block that no entry names.
+    data = jpeg + _sef((b"Image_UTC_Data", b"17"), before=b"loci+50.45")
+    assert locations.names_place(data, "image/jpeg")
+    out = locations.strip(data, "image/jpeg")
+    assert out is not None and b"+50.45" not in out and read_sef(out) == {b"Image_UTC_Data": b"17"}
+
+
+def test_a_samsung_mpv2_block_points_at_its_video():
+    """Some Samsung files keep the MP4 right after the picture and a 12-byte
+    ``MotionPhoto_Data`` (``mpv2``, its offset and size) in the trailer."""
+
+    xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
+    jpeg = located("JPEG", xmp=False)
+    mp4 = _mp4(xyz)
+    pointer = b"mpv2" + struct.pack(">II", len(jpeg), len(mp4))
+    data = jpeg + _sef((b"MotionPhoto_Data", pointer), before=mp4)
+    assert locations.names_place(data, "image/jpeg")
+    out = locations.strip(data, "image/jpeg")
+    assert out is not None and len(out) == len(data)
+    assert read_sef(out) == {b"MotionPhoto_Data": pointer}
+    assert out[len(jpeg) + 4 : len(jpeg) + 8] == b"ftyp" and b"+50.45" not in out
+    # A pointer outside the trailer is not followed: the block and the MP4 go.
+    wrong = b"mpv2" + struct.pack(">II", 0, len(mp4))
+    out = locations.strip(jpeg + _sef((b"MotionPhoto_Data", wrong), before=mp4), "image/jpeg")
+    assert out is not None and read_sef(out) == {} and b"ftyp" not in out[len(jpeg) :]
+
+
+def test_a_samsung_directory_that_does_not_read_is_like_any_bytes_after_the_picture():
+    """A guard (green on main too): a trailer whose directory does not add up is not
+    read as SEF; as before, it stays only when nothing in it may be metadata."""
+
+    jpeg = located("JPEG", xmp=False)
+    good = _sef((b"MotionPhoto_Data", _mp4()))
+    directory = good.rfind(b"SEFH")
+    too_far = bytearray(good)
+    struct.pack_into("<I", too_far, directory + 16, len(jpeg) + directory + 1)
+    short = good[:-8] + struct.pack("<I", 7) + b"SEFT"
+    for trailer in (bytes(too_far), short):  # an MP4 (ftyp) in bytes nothing reads
+        assert locations.strip(jpeg + trailer, "image/jpeg") is None
+    overlapping = bytearray(_sef((b"Image_UTC_Data", b"17"), (b"Image_UTC_Data", b"18")))
+    at = overlapping.rfind(b"SEFH")
+    struct.pack_into("<I", overlapping, at + 28, struct.unpack_from("<I", overlapping, at + 16)[0])
+    out = locations.strip(jpeg + overlapping, "image/jpeg")
+    assert out is not None and out[len(jpeg) :] == overlapping
+
+
 def test_an_avif_xmp_box_loses_its_place():
     """Rei r5 on #83: XMP may sit in a top-level ``uuid`` box; any other unknown
     top-level box makes the file Unsafe."""
@@ -439,3 +582,23 @@ async def test_the_export_names_a_photo_it_could_not_strip(owner, stores):
         ),
         "media/odd.jpg",
     ]
+
+
+@pytest.mark.asyncio
+async def test_the_export_no_longer_names_a_samsung_motion_photo(owner, stores):
+    """#83 ⚑1: before, its trailer was unknown, so the photo went out with its
+    location and only the summary named it."""
+
+    xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
+    original = located("JPEG", xmp=False) + _sef((b"MotionPhoto_Data", _mp4(xyz)))
+    status, _ = await upload(owner, original, "20240601_120000.jpg")
+    assert status == 201
+
+    archive = await _export(owner, keep=False)
+
+    packed = _member(archive, "20240601_120000.jpg")
+    assert archive.comment.decode() == files.SUMMARY_REMOVED
+    with Image.open(io.BytesIO(packed)) as image:
+        assert dict(image.getexif().get_ifd(GPS)) == {}
+    assert read_sef(packed)[b"MotionPhoto_Data"][4:8] == b"ftyp"
+    assert b"+50.45" not in packed
