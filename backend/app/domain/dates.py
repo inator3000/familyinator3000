@@ -716,6 +716,7 @@ def read(text: str) -> GenealogicalDate:
 
 __all__ = [
     "APPROXIMATE",
+    "APPROXIMATE_PREFIX",
     "CALENDARS",
     "QUALIFIERS",
     "DateError",
