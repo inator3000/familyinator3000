@@ -3421,6 +3421,184 @@
         "title": "LivingRelation",
         "type": "string"
       },
+      "MapOut": {
+        "additionalProperties": false,
+        "properties": {
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/MapPhotoOut"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "places": {
+            "description": "By name",
+            "items": {
+              "$ref": "#/components/schemas/MapPlaceOut"
+            },
+            "title": "Places",
+            "type": "array"
+          },
+          "tiles": {
+            "$ref": "#/components/schemas/MapTilesOut"
+          },
+          "without_coordinates": {
+            "description": "How many places have no coordinates of their own",
+            "title": "Without Coordinates",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tiles",
+          "places",
+          "photos",
+          "without_coordinates"
+        ],
+        "title": "MapOut",
+        "type": "object"
+      },
+      "MapPhotoOut": {
+        "additionalProperties": false,
+        "description": "A photo the map can show: where its own GPS says, else at its place's pin.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "place_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pin its place stands at, whose sheet it opens; null when its place is on no pin (or it has none)",
+            "title": "Place Id"
+          },
+          "source": {
+            "description": "gps: from the photo's own EXIF; place: its place's pin",
+            "enum": [
+              "gps",
+              "place"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "title": "Thumbnail Url",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "thumbnail_url",
+          "latitude",
+          "longitude",
+          "source",
+          "place_id"
+        ],
+        "title": "MapPhotoOut",
+        "type": "object"
+      },
+      "MapPlaceOut": {
+        "additionalProperties": false,
+        "description": "A pin: a place with coordinates, counting what happened at it and at the places\ninside it that have no coordinates of their own.",
+        "properties": {
+          "events": {
+            "description": "Events at it (and its inner places without coordinates)",
+            "title": "Events",
+            "type": "integer"
+          },
+          "full_name": {
+            "description": "With the places it lies in today",
+            "title": "Full Name",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "latitude": {
+            "title": "Latitude",
+            "type": "number"
+          },
+          "longitude": {
+            "title": "Longitude",
+            "type": "number"
+          },
+          "name": {
+            "description": "Its own name today",
+            "title": "Name",
+            "type": "string"
+          },
+          "people": {
+            "description": "People with such an event, each once",
+            "title": "People",
+            "type": "integer"
+          },
+          "photos": {
+            "description": "Photos linked to it or to those inner places",
+            "title": "Photos",
+            "type": "integer"
+          },
+          "type": {
+            "$ref": "#/components/schemas/PlaceType"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "name",
+          "full_name",
+          "latitude",
+          "longitude",
+          "events",
+          "people",
+          "photos"
+        ],
+        "title": "MapPlaceOut",
+        "type": "object"
+      },
+      "MapTilesOut": {
+        "additionalProperties": false,
+        "description": "The raster tile server, from the deployment's settings.",
+        "properties": {
+          "attribution": {
+            "description": "The credit the map always shows, plain text (MAP_TILE_ATTRIBUTION)",
+            "title": "Attribution",
+            "type": "string"
+          },
+          "url": {
+            "description": "An https URL template with {z}, {x} and {y} (MAP_TILE_URL; OpenStreetMap's standard tiles by default)",
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "attribution"
+        ],
+        "title": "MapTilesOut",
+        "type": "object"
+      },
       "MediaDeletedOut": {
         "additionalProperties": false,
         "properties": {
@@ -27044,6 +27222,359 @@
         "summary": "Revoke Invite",
         "tags": [
           "invites"
+        ]
+      }
+    },
+    "/api/map/places": {
+      "get": {
+        "description": "The places with coordinates, with their counts; the photos the map can show (by\ntheir own GPS or their place); how many places have no coordinates; the tile server.",
+        "operationId": "map_places_api_map_places_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-Workspace-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MapOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_id_invalid",
+                            "workspace_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "api_token_workspace_missing"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_mismatch",
+                            "workspace_role_invalid",
+                            "workspace_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace does not exist or the user is not a member of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Map Places",
+        "tags": [
+          "map"
         ]
       }
     },

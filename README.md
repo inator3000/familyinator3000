@@ -191,6 +191,31 @@ space is enough to recover. Deleting media, a portrait or a person removes the
 files once the database change has committed; an upload whose database write
 fails removes the files it had written.
 
+### The map
+
+The Map page draws the places that have coordinates (from the place's Edit or
+a GEDCOM import's `MAP`) on raster map tiles the members' browsers load
+straight from a tile server: OpenStreetMap's standard tiles by default, used
+under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/tiles/)
+(a family archive viewing its own places is light use; the credit and a
+"Report a map issue" link always show on the map, the tiles are never
+prefetched). Two settings change it, read at the start:
+
+- `MAP_TILE_URL` — an `https://` URL template with `{z}`, `{x}` and `{y}`
+  (`{s}` works too); `https://tile.openstreetmap.org/{z}/{x}/{y}.png` by
+  default. Point it at your own tile server or a commercial one; a key in the
+  URL reaches every member's browser. The app refuses to start with a URL it
+  cannot use (http, or a placeholder missing): the app's Content Security
+  Policy loads images from `https:` only.
+- `MAP_TILE_ATTRIBUTION` — the credit shown on the map, as plain text
+  (`© OpenStreetMap contributors` by default); its "OpenStreetMap" links to the
+  OSM copyright page. Keep the OSM credit for any tiles made from OSM data.
+
+A photo's own EXIF GPS is read once into the archive (at upload and import;
+the photos stored before are read once in the background after the upgrade)
+and shown only on the map, as its photos layer; the export rule above is
+unchanged.
+
 ## Backup and restore
 
 Familyinator does not create, schedule, keep or restore backups: like the other

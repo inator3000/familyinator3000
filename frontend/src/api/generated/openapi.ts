@@ -566,6 +566,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/map/places": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Map Places
+         * @description The places with coordinates, with their counts; the photos the map can show (by
+         *     their own GPS or their place); how many places have no coordinates; the tile server.
+         */
+        get: operations["map_places_api_map_places_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me/home-person": {
         parameters: {
             query?: never;
@@ -2762,6 +2783,110 @@ export interface components {
          * @enum {string}
          */
         LivingRelation: "partner" | "sibling";
+        /** MapOut */
+        MapOut: {
+            /** Photos */
+            photos: components["schemas"]["MapPhotoOut"][];
+            /**
+             * Places
+             * @description By name
+             */
+            places: components["schemas"]["MapPlaceOut"][];
+            tiles: components["schemas"]["MapTilesOut"];
+            /**
+             * Without Coordinates
+             * @description How many places have no coordinates of their own
+             */
+            without_coordinates: number;
+        };
+        /**
+         * MapPhotoOut
+         * @description A photo the map can show: where its own GPS says, else at its place's pin.
+         */
+        MapPhotoOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Place Id
+             * @description The pin its place stands at, whose sheet it opens; null when its place is on no pin (or it has none)
+             */
+            place_id: string | null;
+            /**
+             * Source
+             * @description gps: from the photo's own EXIF; place: its place's pin
+             * @enum {string}
+             */
+            source: "gps" | "place";
+            /** Thumbnail Url */
+            thumbnail_url: string;
+            /** Title */
+            title: string;
+        };
+        /**
+         * MapPlaceOut
+         * @description A pin: a place with coordinates, counting what happened at it and at the places
+         *     inside it that have no coordinates of their own.
+         */
+        MapPlaceOut: {
+            /**
+             * Events
+             * @description Events at it (and its inner places without coordinates)
+             */
+            events: number;
+            /**
+             * Full Name
+             * @description With the places it lies in today
+             */
+            full_name: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /**
+             * Name
+             * @description Its own name today
+             */
+            name: string;
+            /**
+             * People
+             * @description People with such an event, each once
+             */
+            people: number;
+            /**
+             * Photos
+             * @description Photos linked to it or to those inner places
+             */
+            photos: number;
+            type: components["schemas"]["PlaceType"];
+        };
+        /**
+         * MapTilesOut
+         * @description The raster tile server, from the deployment's settings.
+         */
+        MapTilesOut: {
+            /**
+             * Attribution
+             * @description The credit the map always shows, plain text (MAP_TILE_ATTRIBUTION)
+             */
+            attribution: string;
+            /**
+             * Url
+             * @description An https URL template with {z}, {x} and {y} (MAP_TILE_URL; OpenStreetMap's standard tiles by default)
+             */
+            url: string;
+        };
         /** MediaDeletedOut */
         MediaDeletedOut: {
             /**
@@ -11462,6 +11587,129 @@ export interface operations {
                 content: {
                     "application/json": {
                         detail: string;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    map_places_api_map_places_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
                     };
                 };
             };

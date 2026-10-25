@@ -56,6 +56,13 @@ export default defineConfig({
             initialGroup('icons', /node_modules[\\/]@vicons[\\/]/, 40),
             { name: 'dates', test: /node_modules[\\/]date-fns[\\/]/, priority: 40 },
             { name: 'lodash', test: /node_modules[\\/]lodash-es[\\/]/, priority: 40 },
+            // Leaflet and its clustering load only with the Map page: without this group
+            // the catch-all `vendor` below pulled them into the initial load.
+            {
+              name: 'leaflet',
+              test: /node_modules[\\/]leaflet(\.markercluster)?[\\/]/,
+              priority: 45,
+            },
             // naive-ui, the UI kit and the icons stay out of `vendor`: grouped there, every
             // naive component a lazy view imports joined the initial load; the
             // shell groups above take only what the first page loads statically.

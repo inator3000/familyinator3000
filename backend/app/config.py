@@ -21,6 +21,25 @@ FAMILY_FILE_MAX_BYTES = int(os.getenv("FAMILY_FILE_MAX_BYTES", str(25 * MiB)))
 FAMILY_MEDIA_MAX = int(os.getenv("FAMILY_MEDIA_MAX", "20000"))
 FAMILY_UPLOAD_FILES_MAX = int(os.getenv("FAMILY_UPLOAD_FILES_MAX", "10"))
 
+# The Map page's raster tiles. OpenStreetMap's standard tiles by default (its tile
+# usage policy: this exact URL, its credit always visible); a self-hoster may point
+# them at their own tile server or a commercial one. The browser loads them, so the
+# URL must be https (the app's CSP allows images from https: only) and hold {z},
+# {x} and {y}; a key in it reaches every member's browser.
+MAP_TILE_URL = (
+    os.getenv("MAP_TILE_URL", "").strip() or "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+)
+MAP_TILE_ATTRIBUTION = (
+    os.getenv("MAP_TILE_ATTRIBUTION", "").strip() or "© OpenStreetMap contributors"
+)
+if not MAP_TILE_URL.startswith("https://") or not all(
+    part in MAP_TILE_URL for part in ("{z}", "{x}", "{y}")
+):
+    raise RuntimeError(
+        "MAP_TILE_URL must be an https:// URL template with {z}, {x} and {y}, e.g."
+        " https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+    )
+
 # GEDCOM imports: the upload (a .ged, or a ZIP with its media) waits under
 # FAMILY_FILES_DIR/.imports until its import ends. The GEDCOM text, the ZIP's
 # entries and the file's lines and records are bounded on their own.

@@ -7,44 +7,17 @@ PostgreSQL."""
 from __future__ import annotations
 
 import logging
-from io import BytesIO
 from uuid import UUID
 
 import pytest
-from PIL import Image, TiffImagePlugin
+from PIL import TiffImagePlugin
 from sqlalchemy import select, update
 
 from app.application.media import gps
 from db.models import Media
-from tests.media_support import PDF, image_bytes, upload
+from tests.media_support import PDF, gps_jpeg, image_bytes, upload
 
 pytestmark = pytest.mark.asyncio
-
-KYIV = ((50.0, 27.0, 0.0), "N", (30.0, 31.0, 24.6), "E")
-
-
-def gps_jpeg(
-    latitude=(50.0, 27.0, 0.0),
-    latitude_ref="N",
-    longitude=(30.0, 31.0, 24.6),
-    longitude_ref="E",
-    status: str | None = None,
-    fmt: str = "JPEG",
-) -> bytes:
-    """A small generated image with an EXIF GPS block (refs left out when None)."""
-
-    block: dict[int, object] = {2: latitude, 4: longitude}
-    if latitude_ref is not None:
-        block[1] = latitude_ref
-    if longitude_ref is not None:
-        block[3] = longitude_ref
-    if status is not None:
-        block[9] = status
-    exif = Image.Exif()
-    exif[0x8825] = block
-    out = BytesIO()
-    Image.new("RGB", (64, 48), "teal").save(out, fmt, exif=exif)
-    return out.getvalue()
 
 
 @pytest.mark.parametrize(

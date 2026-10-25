@@ -34,6 +34,7 @@ import type {
   ImportList,
   ImportRecord,
   LoginInput,
+  MapData,
   MediaChanges,
   MediaDeleted,
   MediaLinkChanges,
@@ -278,6 +279,8 @@ export const api = {
   places: (query: PlaceListQuery, init: ApiRequestOptions = {}) =>
     request<PlacePage>('/places', { ...init, query }),
   place: (id: string, init: ApiRequestOptions = {}) => request<PlaceRecord>(`/places/${id}`, init),
+  /** The Map page: pins, the photos it can show, places without coordinates, the tiles. */
+  mapPlaces: (init: ApiRequestOptions = {}) => request<MapData>('/map/places', init),
   createPlace: (data: PlaceInput) =>
     request<PlaceRecord>('/places', { method: 'POST', json: data }),
   updatePlace: (id: string, data: PlaceChanges) =>

@@ -32,6 +32,30 @@ def image_bytes(
     return out.getvalue()
 
 
+def gps_jpeg(
+    latitude=(50.0, 27.0, 0.0),
+    latitude_ref="N",
+    longitude=(30.0, 31.0, 24.6),
+    longitude_ref="E",
+    status: str | None = None,
+    fmt: str = "JPEG",
+) -> bytes:
+    """A small generated image with an EXIF GPS block (refs left out when None)."""
+
+    block: dict[int, object] = {2: latitude, 4: longitude}
+    if latitude_ref is not None:
+        block[1] = latitude_ref
+    if longitude_ref is not None:
+        block[3] = longitude_ref
+    if status is not None:
+        block[9] = status
+    exif = Image.Exif()
+    exif[0x8825] = block
+    out = BytesIO()
+    Image.new("RGB", (64, 48), "teal").save(out, fmt, exif=exif)
+    return out.getvalue()
+
+
 def multiscan_jpeg(width: int, height: int) -> bytes:
     """A valid baseline (SOF0) grey JPEG with one scan per component, which
     Pillow cannot write: three components at 1x1 sampling, all-ones

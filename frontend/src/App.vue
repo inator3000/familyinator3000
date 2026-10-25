@@ -6,6 +6,7 @@ import {
   GitNetworkOutline,
   ImagesOutline,
   LocationOutline,
+  MapOutline,
   PeopleOutline,
   TimeOutline,
 } from '@vicons/ionicons5'
@@ -24,10 +25,11 @@ const menuOptions = [
   menuItem('Timeline', '/timeline', TimeOutline),
   menuItem('People', '/people', PeopleOutline),
   menuItem('Places', '/places', LocationOutline),
+  menuItem('Map', '/map', MapOutline),
   menuItem('Photos', '/photos', ImagesOutline),
   menuItem('Sources', '/sources', ArchiveOutline),
 ]
-// A person's page belongs to People; the tree owns the whole canvas.
+// A person's page belongs to People; the tree and the map own the whole canvas.
 const menuValue = computed(() => {
   if (route.path.startsWith('/tree')) return '/tree'
   if (route.path.startsWith('/people')) return '/people'
@@ -35,7 +37,9 @@ const menuValue = computed(() => {
   if (route.path.startsWith('/places')) return '/places'
   return route.path
 })
-const contentMode = computed(() => (route.path === '/tree' ? 'surface' : 'page'))
+const contentMode = computed(() =>
+  route.path === '/tree' || route.path === '/map' ? 'surface' : 'page',
+)
 const bottomMenuOptions = [
   menuItem('Settings', '/settings', navIcons.settings),
   menuItem('Sign out', '__logout', navIcons.logout),

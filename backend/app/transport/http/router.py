@@ -7,6 +7,7 @@ from app.transport.http import (
     families,
     import_uploads,
     imports,
+    maps,
     media,
     media_uploads,
     name_forms,
@@ -28,6 +29,7 @@ router.include_router(tree.router, prefix="/api")
 router.include_router(dates.router, prefix="/api")
 router.include_router(sources.router, prefix="/api")
 router.include_router(places.router, prefix="/api")
+router.include_router(maps.router, prefix="/api")
 router.include_router(timeline.router, prefix="/api")
 router.include_router(media_uploads.router, prefix="/api")
 router.include_router(media.router, prefix="/api")
