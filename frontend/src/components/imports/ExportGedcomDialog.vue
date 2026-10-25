@@ -46,19 +46,12 @@ const leftNote = computed(() => {
   )
 })
 
-// A switch's note that changes with it says which state it describes (Misaka 19338).
-const locationNote = computed(() =>
-  keepLocations.value
-    ? 'On: photos in the ZIP keep where they were taken (GPS).'
-    : "Off: photos in the ZIP don't say where they were taken (GPS).",
+// The switches' notes change with them; ToggleField says which state each describes («On:» / «Off:»).
+const withMediaNote = computed(() =>
+  version.value === '7.0'
+    ? 'a GEDZIP (.gdz), the GEDCOM 7 file with the photos and scans.'
+    : 'a ZIP with the .ged file and a media folder, the way older programs pack it.',
 )
-
-const fileNote = computed(() => {
-  if (!withMedia.value) return 'Off: one .ged file (UTF-8), without the photos and scans.'
-  return version.value === '7.0'
-    ? 'On: a GEDZIP (.gdz), the GEDCOM 7 file with the photos and scans.'
-    : 'On: a ZIP with the .ged file and a media folder, the way older programs pack it.'
-})
 
 watch(
   () => props.show,
@@ -114,7 +107,8 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
       <ToggleField
         v-model="withMedia"
         label="Include photos and scans"
-        :description="fileNote"
+        :on-description="withMediaNote"
+        off-description="one .ged file (UTF-8), without the photos and scans."
         size="small"
         :disabled="downloading"
       />
@@ -122,7 +116,8 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
         v-if="withMedia"
         v-model="keepLocations"
         label="Keep photo locations"
-        :description="locationNote"
+        on-description="photos in the ZIP keep where they were taken (GPS)."
+        off-description="photos in the ZIP don't say where they were taken (GPS)."
         size="small"
         :disabled="downloading"
       />

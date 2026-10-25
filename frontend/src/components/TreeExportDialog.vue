@@ -133,11 +133,8 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
       <ToggleField
         v-model="photos"
         label="Photos"
-        :description="
-          photos
-            ? 'On: each card shows its photo; a bigger file.'
-            : 'Off: a smaller file, with the placeholder in each card.'
-        "
+        on-description="each card shows its photo; a bigger file."
+        off-description="a smaller file, with the placeholder in each card."
       />
       <FormField group label="Colours">
         <SegmentedPicker

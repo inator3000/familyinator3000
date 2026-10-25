@@ -64,7 +64,7 @@ No version is tagged yet, so this section describes the whole app as a self-host
 
 ### Settings
 
-- **Settings.** The account, API tokens, invites, the tree view settings above, Name forms, Research suggestions and Data (the GEDCOM / GEDZIP export). Switch notes that change with the switch start with "On:" / "Off:".
+- **Settings.** The account, API tokens, invites, the tree view settings above, Name forms, Research suggestions and Data (the GEDCOM / GEDZIP export). Switch notes that change with the switch start with "On:" / "Off:", added by ui-kit 1.15.0's `ToggleField` (a note per state); a switch with one note shows it as is.
 - **Name forms.** The patronymic and surname rules the add form and Research read are data, not code: Settings → Name forms shows how many rules there are and "Edit name forms" opens them in a dialog with "Try a name", a search and the rule forms (a viewer can look). Every archive starts with a Ukrainian default set (Олександр → Олександрович / Олександрівна, Микола → Миколайович, Ілля → Ілліч, Фома → Фомич, …, and masculine / feminine surname endings) that members edit.
 
 ### Security & operations
