@@ -76,6 +76,8 @@ _DISPLAY_PREFIX = {
     "from": "from",
     "to": "to",
 }
+# The mark an approximate date shows before itself: «abt.», «calc.», «est.».
+APPROXIMATE_PREFIX = {qualifier: _DISPLAY_PREFIX[qualifier] for qualifier in APPROXIMATE}
 _GEDCOM_PREFIX = {
     "about": "ABT",
     "calculated": "CAL",

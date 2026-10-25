@@ -101,7 +101,9 @@ export function dayTitle(
   today: string,
 ): string {
   const when = whenText(item)
-  const year = item.in_days > 0 && item.on.slice(0, 4) !== today.slice(0, 4)
+  // «Tomorrow» needs no year; a month this year has none either.
+  const later = item.month_only ? item.in_days > 0 : item.in_days > 1
+  const year = later && item.on.slice(0, 4) !== today.slice(0, 4)
   const title = year ? `${when} ${item.on.slice(0, 4)}` : when
   return item.month_only ? `${title}, day unknown` : title
 }

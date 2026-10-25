@@ -37,8 +37,6 @@ from app.ports.persistence import UnitOfWorkFactory
 from db.models import ArchiveSwitch, Event
 
 RECURRING = ("birth", "marriage", "death")
-# As ``dates.display`` writes an approximate date.
-APPROX_PREFIX = {"about": "abt.", "estimated": "est.", "calculated": "calc."}
 
 
 @dataclass(frozen=True)
@@ -50,10 +48,12 @@ class UpcomingSettings:
 
 
 async def load_settings(db: AsyncSession, workspace_id: UUID) -> UpcomingSettings:
+    # Only Upcoming's own switches: the table holds the archive's other switches too.
+    own = [item.name for item in fields(UpcomingSettings)]
     rows = (
         await db.execute(
             select(ArchiveSwitch.switch, ArchiveSwitch.enabled).where(
-                ArchiveSwitch.workspace_id == workspace_id
+                ArchiveSwitch.workspace_id == workspace_id, ArchiveSwitch.switch.in_(own)
             )
         )
     ).all()
@@ -122,7 +122,7 @@ def _recurring(event: Event, inexact: bool) -> _Recurring | None:
             return _Recurring(day, False, None)
     if not inexact or event.date_end_year is not None:
         return None
-    approx = APPROX_PREFIX.get(event.date_qualifier or "")
+    approx = dates.APPROXIMATE_PREFIX.get(event.date_qualifier or "")
     if event.date_qualifier != "exact" and approx is None:
         return None  # before / after / a range: no day or month of its own
     value = store.event_date(event)
@@ -207,8 +207,6 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
                 entry["kind"] = UpcomingKind.BIRTHDAY
             else:
                 entry["kind"] = UpcomingKind.BIRTH
-                if not settings.dead_ages:
-                    entry["years"] = None
     items = [entry for entry in found.values() if entry["people"]]
     # Days soonest first, then the months without a day; on one day the living's birthdays
     # lead, then the oldest dates.
@@ -217,8 +215,13 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
             entry["month_only"],
             entry["in_days"],
             entry["kind"] != UpcomingKind.BIRTHDAY,
-            -(entry["years"] or 0),
+            -entry["years"],
             str(entry["event_id"]),
         )
     )
+    # Ages of the dead off: their birthdays lose the age, not their place in the list.
+    if not settings.dead_ages:
+        for entry in items:
+            if entry["kind"] == UpcomingKind.BIRTH:
+                entry["years"] = None
     return UpcomingPageOut.model_validate({"today": today, "days": days, "items": items})

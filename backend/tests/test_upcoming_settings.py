@@ -7,9 +7,10 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 import pytest
+from sqlalchemy import text
 
 from app.application import clock
-from db.models import WorkspaceMembership
+from db.models import ArchiveSwitch, WorkspaceMembership
 from tests.app_http import app_request
 from tests.family_support import member, name, vital
 
@@ -71,8 +72,8 @@ async def test_approximate_and_month_only_dates_count_only_when_on(api_database)
         "between": "BET 27 DEC 1950 AND 29 DEC 1950",
         "this_december": "DEC 2026",  # not a year old yet
     }
-    for text in texts.values():
-        await alice.person(name("Іван", "Гриценко"), sex="male", birth=vital(text))
+    for written in texts.values():
+        await alice.person(name("Іван", "Гриценко"), sex="male", birth=vital(written))
     assert (await alice.ok("GET", "/api/upcoming", days=7))["items"] == []
 
     assert (await alice.ok("PATCH", SETTINGS, {"inexact_dates": True}))["inexact_dates"]
@@ -118,3 +119,40 @@ async def test_viewers_read_the_switches_and_cannot_change_them(api_database):
     assert await alice.ok("GET", SETTINGS) == {"dead_ages": True, "inexact_dates": True}
     status, _code, _params = await alice.refused("PATCH", SETTINGS, {"ages": False})
     assert status == 422
+
+
+async def test_a_dead_birthday_keeps_its_place_without_its_age(api_database):
+    """Rei r1 on #134: switching the age off must not reorder the day."""
+
+    alice = await member(api_database, "alice")
+    await alice.person(
+        name("Гнат", "Гриценко"), sex="male", birth=vital("28 DEC 1890"), death=vital("1961")
+    )
+    await alice.person(
+        name("Петро", "Гриценко"), sex="male", birth=vital("1950"), death=vital("28 DEC 2000")
+    )
+    on = rows(await alice.ok("GET", "/api/upcoming", days=3))
+    assert [(kind, years) for kind, _on, years, *_ in on] == [("birth", 136), ("death", 26)]
+    await alice.ok("PATCH", SETTINGS, {"dead_ages": False})
+    off = rows(await alice.ok("GET", "/api/upcoming", days=3))
+    assert [(kind, years) for kind, _on, years, *_ in off] == [("birth", None), ("death", 26)]
+
+
+async def test_the_archive_s_other_switches_do_not_reach_upcoming(api_database):
+    """Rei r1 on #134: ``archive_switches`` holds every archive switch; a later one (here
+    written past the CHECK, which knows only today's two) must not break Upcoming."""
+
+    alice = await member(api_database, "alice")
+    await alice.ok("PATCH", SETTINGS, {"dead_ages": False})
+    space = UUID((await alice.ok("GET", "/api/auth/me"))["default_workspace_id"])
+    async with api_database.session_factory() as db:
+        if db.bind.dialect.name == "sqlite":
+            await db.execute(text("PRAGMA ignore_check_constraints = ON"))
+        else:
+            await db.execute(
+                text("ALTER TABLE archive_switches DROP CONSTRAINT ck_archive_switches_switch")
+            )
+        db.add(ArchiveSwitch(workspace_id=space, switch="research_x", enabled=True))
+        await db.commit()
+    assert await alice.ok("GET", SETTINGS) == {"dead_ages": False, "inexact_dates": False}
+    assert (await alice.ok("GET", "/api/upcoming", days=7))["days"] == 7
