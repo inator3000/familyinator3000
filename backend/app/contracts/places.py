@@ -28,6 +28,13 @@ class PlaceSort(StrEnum):
     PEOPLE = "people"
 
 
+class PlaceCoordinates(StrEnum):
+    """With or without its own latitude and longitude (the Map shows those with them)."""
+
+    WITH = "with"
+    WITHOUT = "without"
+
+
 def _blank_to_none(value: object) -> object:
     return normalize_optional_string(value) if isinstance(value, str) else value
 

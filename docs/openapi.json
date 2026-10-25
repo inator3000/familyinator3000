@@ -7150,6 +7150,15 @@
         "title": "PlaceChildOut",
         "type": "object"
       },
+      "PlaceCoordinates": {
+        "description": "With or without its own latitude and longitude (the Map shows those with them).",
+        "enum": [
+          "with",
+          "without"
+        ],
+        "title": "PlaceCoordinates",
+        "type": "string"
+      },
       "PlaceCreate": {
         "additionalProperties": false,
         "properties": {
@@ -46813,6 +46822,24 @@
                 }
               ],
               "title": "Type"
+            }
+          },
+          {
+            "description": "with / without its own latitude and longitude (the Map's «N places have no coordinates»)",
+            "in": "query",
+            "name": "coordinates",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/PlaceCoordinates"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "with / without its own latitude and longitude (the Map's «N places have no coordinates»)",
+              "title": "Coordinates"
             }
           },
           {

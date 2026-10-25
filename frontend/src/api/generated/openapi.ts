@@ -4258,6 +4258,12 @@ export interface components {
             place: components["schemas"]["PlaceRefOut"];
             valid: components["schemas"]["DateOut"] | null;
         };
+        /**
+         * PlaceCoordinates
+         * @description With or without its own latitude and longitude (the Map shows those with them).
+         * @enum {string}
+         */
+        PlaceCoordinates: "with" | "without";
         /** PlaceCreate */
         PlaceCreate: {
             /** Latitude */
@@ -18217,6 +18223,8 @@ export interface operations {
                 /** @description Words found in any of a place's names, of any time, any case, accents and script */
                 q?: string | null;
                 type?: components["schemas"]["PlaceType"] | null;
+                /** @description with / without its own latitude and longitude (the Map's «N places have no coordinates») */
+                coordinates?: components["schemas"]["PlaceCoordinates"] | null;
                 /** @description name (today's); people: most people with an event here (or inside) first */
                 sort?: components["schemas"]["PlaceSort"];
                 limit?: number;

@@ -12,6 +12,7 @@ from app.application import errors
 from app.application.places import commands, queries
 from app.contracts.place_refs import PlaceType
 from app.contracts.places import (
+    PlaceCoordinates,
     PlaceCreate,
     PlaceDeletedOut,
     PlaceMergedOut,
@@ -40,6 +41,11 @@ async def list_places(
         "and script",
     ),
     type: PlaceType | None = None,
+    coordinates: PlaceCoordinates | None = Query(
+        default=None,
+        description="with / without its own latitude and longitude (the Map's «N places have no"
+        " coordinates»)",
+    ),
     sort: PlaceSort = Query(
         default=PlaceSort.NAME,
         description="name (today's); people: most people with an event here (or inside) first",
@@ -50,7 +56,14 @@ async def list_places(
     db: AsyncSession = Depends(get_db),
 ):
     return await queries.list_places(
-        q=q, type=type, sort=sort, limit=limit, cursor=cursor, workspace=workspace, db=db
+        q=q,
+        type=type,
+        coordinates=coordinates,
+        sort=sort,
+        limit=limit,
+        cursor=cursor,
+        workspace=workspace,
+        db=db,
     )
 
 

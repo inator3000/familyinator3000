@@ -145,7 +145,11 @@ describe('the Map page', () => {
       ]),
     )
     expect(text()).toContain('3 places')
-    expect(text()).toContain('4 places have no coordinates')
+    // «Тільки нотатка і фільтр»: the note opens Places filtered to them.
+    const note = [...document.body.querySelectorAll('a')].find((link) =>
+      link.textContent?.includes('4 places have no coordinates'),
+    )
+    expect(note?.getAttribute('href')).toBe('/places?coordinates=without')
     // The credit is always on the map, with a way to report a mistake in it.
     const credit = document.body.querySelector('.leaflet-control-attribution')!
     expect(credit.textContent).toContain('© OpenStreetMap contributors')

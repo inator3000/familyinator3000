@@ -19,7 +19,7 @@ from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
 from app.application.places import writes
 from app.contracts.place_refs import PlaceType
-from app.contracts.places import PlaceOut, PlacePageOut, PlaceSort
+from app.contracts.places import PlaceCoordinates, PlaceOut, PlacePageOut, PlaceSort
 from app.domain import names as name_rules
 from app.domain import places as place_rules
 from app.domain.graph import FamilyGraph
@@ -124,13 +124,18 @@ async def list_places(
     cursor: str | None,
     workspace: OperationContext,
     db: AsyncSession,
+    coordinates: PlaceCoordinates | None = None,
 ) -> PlacePageOut:
     """Search over every name a place ever had, in any script; pages in
     Python like the sources list (a cursor holds the last row's sort key)."""
 
     workspace_id = workspace.workspace_id
     codec = PLACE_CURSORS[sort]
-    query = {"q": q, "type": type.value if type else None}
+    query = {
+        "q": q,
+        "type": type.value if type else None,
+        "coordinates": coordinates.value if coordinates else None,
+    }
     after = codec.decode(cursor, query=query) if cursor else None
     index = await load_places(db, workspace_id, clock.today())
     usage = await load_usage(db, workspace_id)
@@ -140,6 +145,10 @@ async def list_places(
     selected = []
     for place_id, place in index.rows.items():
         if type is not None and place.type != type.value:
+            continue
+        if coordinates is not None and (place.latitude is not None) != (
+            coordinates is PlaceCoordinates.WITH
+        ):
             continue
         if words:
             key = name_rules.search_key(name.name for name in index.name_rows.get(place_id, []))

@@ -22,7 +22,13 @@ import {
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { PlaceRecord, PlaceSort, PlaceSummary, PlaceType } from '../../api/contracts'
+import type {
+  PlaceCoordinates,
+  PlaceRecord,
+  PlaceSort,
+  PlaceSummary,
+  PlaceType,
+} from '../../api/contracts'
 import PlaceDrawer from '../../components/PlaceDrawer.vue'
 import { count } from '../../lib/people'
 import {
@@ -38,6 +44,7 @@ const router = useRouter()
 
 const SORTS: readonly string[] = ['name', 'people']
 const TYPES: readonly string[] = PLACE_TYPES.map((type) => type.value)
+const COORDINATES: readonly string[] = ['with', 'without']
 const pick = <T extends string>(
   value: string | null | undefined,
   allowed: readonly string[],
@@ -48,11 +55,18 @@ const pick = <T extends string>(
 const fromAddress = () => ({
   q: firstQueryValue(route.query.q) ?? '',
   type: pick<'' | PlaceType>(firstQueryValue(route.query.type), TYPES, ''),
+  // The Map's «N places have no coordinates» links here with `coordinates=without`.
+  coordinates: pick<'' | PlaceCoordinates>(
+    firstQueryValue(route.query.coordinates),
+    COORDINATES,
+    '',
+  ),
   sort: pick<PlaceSort>(firstQueryValue(route.query.sort), SORTS, 'name'),
 })
 const initial = fromAddress()
 const query = ref(initial.q)
 const type = ref(initial.type)
+const coordinates = ref(initial.coordinates)
 const sort = ref(initial.sort)
 const filtersOpen = ref(false)
 const adding = ref(false)
@@ -61,12 +75,17 @@ const typeOptions = [
   { value: '', label: 'Any type' },
   ...PLACE_TYPES.map((item) => ({ value: item.value, label: item.label })),
 ]
+const coordinateOptions = [
+  { value: '', label: 'With or without' },
+  { value: 'without', label: 'Without coordinates' },
+  { value: 'with', label: 'With coordinates' },
+]
 const sortOptions: { value: PlaceSort; label: string }[] = [
   { value: 'name', label: 'Name' },
   { value: 'people', label: 'Most people' },
 ]
 
-const activeFilters = computed(() => (type.value ? 1 : 0))
+const activeFilters = computed(() => (type.value ? 1 : 0) + (coordinates.value ? 1 : 0))
 const filtered = computed(() => !!query.value.trim() || activeFilters.value > 0)
 
 const pager = useCursorPager<PlaceSummary>({
@@ -75,6 +94,7 @@ const pager = useCursorPager<PlaceSummary>({
       {
         q: query.value.trim() || undefined,
         type: type.value || undefined,
+        coordinates: coordinates.value || undefined,
         sort: sort.value,
         limit: 50,
         cursor: cursor ?? undefined,
@@ -94,6 +114,7 @@ function reload() {
     query: {
       q: query.value.trim() || undefined,
       type: type.value || undefined,
+      coordinates: coordinates.value || undefined,
       sort: sort.value === 'name' ? undefined : sort.value,
     },
   })
@@ -105,7 +126,7 @@ watch(query, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(reload, 250)
 })
-watch([type, sort], reload)
+watch([type, coordinates, sort], reload)
 // The address can change under the page (the menu, back / forward): follow it. Values
 // equal to the current ones change nothing, so this view's own replace does not loop.
 watch(
@@ -114,6 +135,7 @@ watch(
     const next = fromAddress()
     if (next.q.trim() !== query.value.trim()) query.value = next.q
     type.value = next.type
+    coordinates.value = next.coordinates
     sort.value = next.sort
   },
 )
@@ -139,6 +161,11 @@ function rowLabel(place: PlaceSummary): string {
   ]
     .filter(Boolean)
     .join(', ')
+}
+
+function resetFilters() {
+  type.value = ''
+  coordinates.value = ''
 }
 
 function added(place: PlaceRecord) {
@@ -172,10 +199,13 @@ onMounted(() => void pager.reset())
           search-aria-label="Search places"
           :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
           :active-count="activeFilters"
-          @reset="type = ''"
+          @reset="resetFilters"
         >
           <FilterField label="Type">
             <n-select v-model:value="type" :options="typeOptions" />
+          </FilterField>
+          <FilterField label="Coordinates">
+            <n-select v-model:value="coordinates" :options="coordinateOptions" />
           </FilterField>
           <template #trailing>
             <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort places" />
@@ -194,7 +224,7 @@ onMounted(() => void pager.reset())
         <EmptyState
           v-if="filtered"
           title="No places match"
-          description="Try another spelling, an older name or another script, or clear the type."
+          description="Try another spelling, an older name or another script, or clear the filters."
           size="compact"
         />
         <EmptyState

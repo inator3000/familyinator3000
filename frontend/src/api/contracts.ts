@@ -152,6 +152,7 @@ export type PlaceSummary = Component<'PlaceSummaryOut'>
 export type PlacePage = SuccessJson<'/api/places', 'get'>
 export type PlaceListQuery = Query<'/api/places'>
 export type PlaceSort = Component<'PlaceSort'>
+export type PlaceCoordinates = Component<'PlaceCoordinates'>
 export type PlaceRecord = SuccessJson<'/api/places/{place_id}', 'get'>
 export type MapData = SuccessJson<'/api/map/places', 'get'>
 export type MapPlace = Component<'MapPlaceOut'>

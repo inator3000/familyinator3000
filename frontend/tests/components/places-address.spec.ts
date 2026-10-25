@@ -119,6 +119,30 @@ describe('Places and the address', () => {
     expect(listRequests().at(-1)!.searchParams.get('q')).toBe('Сорочинці')
   })
 
+  // Misaka 19816 «Тільки нотатка і фільтр»: the Map's «N places have no coordinates» opens this.
+  it('lists the places without coordinates the Map links to, and clears it with the other filters', async () => {
+    await visit('/places?coordinates=without')
+    expect(listRequests().at(-1)!.searchParams.get('coordinates')).toBe('without')
+    expect(wrapper!.findComponent(FilterToolbar).props('activeCount')).toBe(1)
+    expect(document.body.textContent).toContain('matches')
+
+    wrapper!.findComponent(FilterToolbar).vm.$emit('reset')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({})
+    expect(listRequests().at(-1)!.searchParams.has('coordinates')).toBe(false)
+  })
+
+  it('writes the coordinates filter into the address', async () => {
+    await visit('/places')
+    wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
+    await flushPromises()
+    const [, byCoordinates] = wrapper!.findAllComponents(NSelect)
+    byCoordinates!.vm.$emit('update:value', 'with')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ coordinates: 'with' })
+    expect(listRequests().at(-1)!.searchParams.get('coordinates')).toBe('with')
+  })
+
   it('shows today’s name, where it lies, its other names and its people, and opens it', async () => {
     await visit('/places')
     const row = document.body.querySelector<HTMLElement>('[aria-label^="Velyki Sorochyntsi,"]')

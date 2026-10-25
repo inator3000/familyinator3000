@@ -127,9 +127,13 @@ function openPhoto(photo: MapPhoto) {
             Fit all places
           </n-tooltip>
         </div>
-        <p v-if="data.without_coordinates" class="map-page__note inator-glass">
+        <router-link
+          v-if="data.without_coordinates"
+          class="map-page__note inator-glass"
+          to="/places?coordinates=without"
+        >
           {{ withoutCoordinatesNote(data.without_coordinates) }}
-        </p>
+        </router-link>
         <InlineNotice v-if="tilesFailed" tone="warning" class="map-page__tiles">
           Map tiles did not load — offline or blocked; places still work.
         </InlineNotice>
@@ -207,11 +211,18 @@ function openPhoto(photo: MapPhoto) {
   cursor: pointer;
 }
 .map-page__note {
-  margin: 0;
-  padding: 10px 12px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
   border-radius: var(--inator-page-card-radius);
-  color: var(--color-text-muted);
+  color: var(--color-text);
   font-size: 12.5px;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.map-page__note:hover {
+  color: var(--color-text-strong);
 }
 .map-page__tiles {
   flex-basis: 100%;

@@ -81,6 +81,7 @@ async def archive(alice: Member) -> dict:
     await event(alice, "residence", lviv, stepan)
     photos = {
         "cemetery": await photo(alice, image_bytes(fmt="JPEG"), cemetery),
+        "church": await photo(alice, image_bytes(fmt="JPEG"), church),
         "kyiv_gps": await photo(alice, gps_jpeg(latitude=(50.0, 26.0, 0.0)), kyiv),
         "gps_only": await photo(alice, gps_jpeg(latitude_ref="S")),
         "lviv": await photo(alice, image_bytes(fmt="JPEG"), lviv),
@@ -106,8 +107,8 @@ async def test_pins_count_their_inner_places_and_photos_stand_where_they_were_ta
     # residence even though the church has a pin of its own. The region and Lviv are on no pin.
     verbivka, kyiv, church = pins[ids["verbivka"]], pins[ids["kyiv"]], pins[ids["church"]]
     assert (verbivka["events"], verbivka["people"], verbivka["photos"]) == (3, 2, 1)
-    assert (kyiv["events"], kyiv["people"], kyiv["photos"]) == (2, 2, 1)
-    assert (church["events"], church["people"], church["photos"]) == (1, 1, 0)
+    assert (kyiv["events"], kyiv["people"], kyiv["photos"]) == (2, 2, 2)
+    assert (church["events"], church["people"], church["photos"]) == (1, 1, 1)
     # The sheet a pin opens is its place page: the same numbers there.
     for pin in pins.values():
         page = await owner.ok("GET", f"/api/places/{pin['id']}")
@@ -125,7 +126,11 @@ async def test_pins_count_their_inner_places_and_photos_stand_where_they_were_ta
 
     photos = {UUID(item["id"]): item for item in body["photos"]}
     # Photos only (no scan, no document); one linked to no pin and without GPS stays off.
-    assert set(photos) == {UUID(photo_ids[k]) for k in ("cemetery", "kyiv_gps", "gps_only")}
+    assert set(photos) == {
+        UUID(photo_ids[k]) for k in ("cemetery", "church", "kyiv_gps", "gps_only")
+    }
+    at_church = photos[UUID(photo_ids["church"])]
+    assert (at_church["source"], at_church["place_id"]) == ("place", ids["church"])
     at_cemetery = photos[UUID(photo_ids["cemetery"])]
     assert (at_cemetery["source"], at_cemetery["place_id"]) == ("place", ids["verbivka"])
     assert (at_cemetery["latitude"], at_cemetery["longitude"]) == (49.61, 34.21)
