@@ -9,7 +9,7 @@ const auth = useAuthStore()
 <template>
   <SignInPage
     logo-name="Family"
-    tagline="Your family's story, kept together."
+    tagline="Your family tree is waiting."
     :login="(credentials) => auth.login(credentials.username, credentials.password)"
     :retry-session="auth.retrySession"
     :session-error="auth.sessionError"
