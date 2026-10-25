@@ -343,15 +343,46 @@ class UpcomingOut(StrictResponseModel):
     )
     event_id: UUID
     date: str = Field(description="The event's own date, as written")
-    on: Day = Field(description="The day it comes round")
-    in_days: int = Field(description="Days from today to `on`: 0 today, 1 tomorrow")
+    on: Day = Field(
+        description="The day it comes round; for a month-only date the first of its month"
+    )
+    in_days: int = Field(
+        description="Days from today to `on`: 0 today (and a month-only date this month), "
+        "1 tomorrow"
+    )
+    month_only: bool = Field(
+        description="A date with a month but no day (Approximate and month-only dates on): "
+        "it comes round in `on`'s month, listed after the days"
+    )
+    approx: str | None = Field(
+        description="abt. / est. / calc. for an approximate date (Approximate and month-only "
+        "dates on); null for an exact one"
+    )
     place: PlaceAtOut | None
     place_text: str | None
-    years: int = Field(description="Years from the event to `on`")
+    years: int | None = Field(
+        description="Years from the event to `on`; null on a dead person's birthday while "
+        "Ages of the dead is off"
+    )
     people: list[PersonSummaryOut] = Field(description="The person, or a marriage's partners")
     ended: bool = Field(
         description="An anniversary of a marriage that ended in a divorce, annulment or separation"
     )
+
+
+class UpcomingSettingsOut(StrictResponseModel):
+    dead_ages: bool = Field(
+        description="A dead person's birthday says how old they would be (on by default)"
+    )
+    inexact_dates: bool = Field(
+        description="Approximate days count like exact ones and month-only dates by their "
+        "month (off by default: exact days only); a year alone never counts"
+    )
+
+
+class UpcomingSettingsPatch(StrictRequestModel):
+    dead_ages: bool | None = None
+    inexact_dates: bool | None = None
 
 
 class UpcomingPageOut(StrictResponseModel):
@@ -361,8 +392,8 @@ class UpcomingPageOut(StrictResponseModel):
     )
     days: int = Field(description="The range asked for: today and the days after it")
     items: list[UpcomingOut] = Field(
-        description="Each date once, at its next time. Soonest first; on one day living "
-        "birthdays first, then the oldest dates"
+        description="Each date once, at its next time. Soonest first, month-only dates after "
+        "the days; on one day living birthdays first, then the oldest dates"
     )
 
 

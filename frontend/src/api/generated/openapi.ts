@@ -1504,6 +1504,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/upcoming-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Upcoming Settings
+         * @description The archive's Upcoming dates switches; every member reads them.
+         */
+        get: operations["get_upcoming_settings_api_upcoming_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Upcoming Settings
+         * @description Set the switches the payload names for the whole archive (owners and editors).
+         */
+        patch: operations["update_upcoming_settings_api_upcoming_settings_patch"];
+        trace?: never;
+    };
     "/api/version": {
         parameters: {
             query?: never;
@@ -6083,6 +6107,11 @@ export interface components {
         /** UpcomingOut */
         UpcomingOut: {
             /**
+             * Approx
+             * @description abt. / est. / calc. for an approximate date (Approximate and month-only dates on); null for an exact one
+             */
+            approx: string | null;
+            /**
              * Date
              * @description The event's own date, as written
              */
@@ -6099,15 +6128,20 @@ export interface components {
             event_id: string;
             /**
              * In Days
-             * @description Days from today to `on`: 0 today, 1 tomorrow
+             * @description Days from today to `on`: 0 today (and a month-only date this month), 1 tomorrow
              */
             in_days: number;
             /** @description birthday: the living turn N; birth: the dead would be N; anniversary: a marriage N years ago; death: died N years ago */
             kind: components["schemas"]["UpcomingKind"];
             /**
+             * Month Only
+             * @description A date with a month but no day (Approximate and month-only dates on): it comes round in `on`'s month, listed after the days
+             */
+            month_only: boolean;
+            /**
              * On
              * Format: date
-             * @description The day it comes round
+             * @description The day it comes round; for a month-only date the first of its month
              */
             on: string;
             /**
@@ -6120,9 +6154,9 @@ export interface components {
             place_text: string | null;
             /**
              * Years
-             * @description Years from the event to `on`
+             * @description Years from the event to `on`; null on a dead person's birthday while Ages of the dead is off
              */
-            years: number;
+            years: number | null;
         };
         /** UpcomingPageOut */
         UpcomingPageOut: {
@@ -6133,7 +6167,7 @@ export interface components {
             days: number;
             /**
              * Items
-             * @description Each date once, at its next time. Soonest first; on one day living birthdays first, then the oldest dates
+             * @description Each date once, at its next time. Soonest first, month-only dates after the days; on one day living birthdays first, then the oldest dates
              */
             items: components["schemas"]["UpcomingOut"][];
             /**
@@ -6142,6 +6176,26 @@ export interface components {
              * @description The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
              */
             today: string;
+        };
+        /** UpcomingSettingsOut */
+        UpcomingSettingsOut: {
+            /**
+             * Dead Ages
+             * @description A dead person's birthday says how old they would be (on by default)
+             */
+            dead_ages: boolean;
+            /**
+             * Inexact Dates
+             * @description Approximate days count like exact ones and month-only dates by their month (off by default: exact days only); a year alone never counts
+             */
+            inexact_dates: boolean;
+        };
+        /** UpcomingSettingsPatch */
+        UpcomingSettingsPatch: {
+            /** Dead Ages */
+            dead_ages?: boolean | null;
+            /** Inexact Dates */
+            inexact_dates?: boolean | null;
         };
         /** UpdateMeIn */
         UpdateMeIn: {
@@ -22010,6 +22064,292 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_upcoming_settings_api_upcoming_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_upcoming_settings_api_upcoming_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpcomingSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpcomingSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

@@ -13,35 +13,60 @@ export const DEFAULT_CARD_RANGE = '14'
 /** Rows the card shows before «See all N». */
 export const CARD_ROWS = 6
 
-function years(n: number): string {
-  return n === 1 ? '1 year' : `${n} years`
+/** «46», or «abt. 46» for an approximate date. */
+function count(item: Upcoming): string {
+  return item.approx ? `${item.approx} ${item.years}` : String(item.years)
+}
+function years(item: Upcoming): string {
+  return `${count(item)} ${item.years === 1 ? 'year' : 'years'}`
 }
 
-/** «Sofiia Hrytsenko turns 39», «Stepan … would be 100», «Hnat … died 65 years ago»,
- *  «Mykola and Liudmyla: 46 years married» (both living, still married), else «… married
- *  99 years ago». */
+/** «Sofiia Hrytsenko turns 39», «Stepan … would be 100» (or «Stepan …’s birthday» with
+ *  Ages of the dead off), «Hnat … died 65 years ago», «Mykola and Liudmyla: 46 years
+ *  married» (both living, still married), else «… married 99 years ago»; an approximate
+ *  date says «abt.» / «est.» / «calc.» before the number. */
 export function upcomingText(item: Upcoming): string {
   const [first, second] = item.people
   if (!first) return ''
   if (item.kind === 'anniversary') {
     const pair = second ? `${givenName(first)} and ${givenName(second)}` : givenName(first)
     return !item.ended && item.people.every((person) => person.living)
-      ? `${pair}: ${years(item.years)} married`
-      : `${pair} married ${years(item.years)} ago`
+      ? `${pair}: ${years(item)} married`
+      : `${pair} married ${years(item)} ago`
   }
-  if (item.kind === 'birthday') return `${shortName(first)} turns ${item.years}`
-  if (item.kind === 'birth') return `${shortName(first)} would be ${item.years}`
-  return `${shortName(first)} died ${years(item.years)} ago`
+  if (item.kind === 'birthday') return `${shortName(first)} turns ${count(item)}`
+  if (item.kind === 'birth')
+    return item.years === null
+      ? `${shortName(first)}’s birthday`
+      : `${shortName(first)} would be ${count(item)}`
+  return `${shortName(first)} died ${years(item)} ago`
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** «Today», «Tomorrow», else «Wed 28 Oct»: the day the date comes round. */
-export function whenText(item: Pick<Upcoming, 'on' | 'in_days'>): string {
+const FULL_MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+]
+
+/** «Today», «Tomorrow», else «Wed 28 Oct»: the day the date comes round; a month-only
+ *  date's month: «This month», «November». */
+export function whenText(item: Pick<Upcoming, 'on' | 'in_days' | 'month_only'>): string {
+  const [y, m, d] = item.on.split('-').map(Number) as [number, number, number]
+  if (item.month_only) return item.in_days === 0 ? 'This month' : FULL_MONTHS[m - 1]!
   if (item.in_days === 0) return 'Today'
   if (item.in_days === 1) return 'Tomorrow'
-  const [y, m, d] = item.on.split('-').map(Number) as [number, number, number]
   // A calendar date, not an instant: its weekday is the same in every zone.
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
   return `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]}`
@@ -69,10 +94,14 @@ export function ofTypes(items: Upcoming[], types: readonly string[]): Upcoming[]
   return types.length ? items.filter((item) => types.includes(TYPE_OF[item.kind])) : items
 }
 
-/** A day group's title: «Today», «Tomorrow», «Wed 28 Oct», with the year once it is not this one. */
-export function dayTitle(item: Pick<Upcoming, 'on' | 'in_days'>, today: string): string {
+/** A day group's title: «Today», «Tomorrow», «Wed 28 Oct», with the year once it is not
+ *  this one; the month-only dates' «This month, day unknown», «January 2027, day unknown». */
+export function dayTitle(
+  item: Pick<Upcoming, 'on' | 'in_days' | 'month_only'>,
+  today: string,
+): string {
   const when = whenText(item)
-  return item.in_days > 1 && item.on.slice(0, 4) !== today.slice(0, 4)
-    ? `${when} ${item.on.slice(0, 4)}`
-    : when
+  const year = item.in_days > 0 && item.on.slice(0, 4) !== today.slice(0, 4)
+  const title = year ? `${when} ${item.on.slice(0, 4)}` : when
+  return item.month_only ? `${title}, day unknown` : title
 }

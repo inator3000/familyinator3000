@@ -843,6 +843,32 @@ class SuggestionGroupOff(Base):
     created_at: Mapped[datetime] = _created_at()
 
 
+# Archive-wide switches with their defaults in code (``app.application.tree.upcoming``):
+# Upcoming's «Ages of the dead» (on by default) and «Approximate and month-only dates»
+# (off by default).
+ARCHIVE_SWITCHES = ("dead_ages", "inexact_dates")
+
+
+class ArchiveSwitch(Base):
+    """A Settings switch an owner or editor set for the whole archive; every member sees the
+    same. A switch with no row is at its default."""
+
+    __tablename__ = "archive_switches"
+    __table_args__ = (
+        CheckConstraint(
+            "switch IN (" + ", ".join(f"'{name}'" for name in ARCHIVE_SWITCHES) + ")",
+            name="ck_archive_switches_switch",
+        ),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    switch: Mapped[str] = mapped_column(String(32), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = _updated_at()
+
+
 NAME_FORM_MATCHES = ("exact", "ending")
 
 

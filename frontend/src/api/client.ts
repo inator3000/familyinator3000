@@ -84,6 +84,8 @@ import type {
   TreePath,
   TreePathQuery,
   UpcomingPage,
+  UpcomingSettings,
+  UpcomingSettingsPatch,
   User,
 } from './contracts'
 
@@ -238,6 +240,10 @@ export const api = {
     request<ResearchSettings>('/research-settings', init),
   updateResearchSettings: (data: ResearchSettingIn) =>
     request<ResearchSettings>('/research-settings', { method: 'PATCH', json: data }),
+  upcomingSettings: (init: ApiRequestOptions = {}) =>
+    request<UpcomingSettings>('/upcoming-settings', init),
+  updateUpcomingSettings: (data: UpcomingSettingsPatch) =>
+    request<UpcomingSettings>('/upcoming-settings', { method: 'PATCH', json: data }),
   createPatronymicRule: (data: PatronymicRuleInput) =>
     request<PatronymicRule>('/name-forms/patronymics', { method: 'POST', json: data }),
   updatePatronymicRule: (id: string, data: Partial<PatronymicRuleInput>) =>

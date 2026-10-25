@@ -1,0 +1,127 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse, type User } from '../../src/api/client'
+import UpcomingSettingsCard from '../../src/components/UpcomingSettingsCard.vue'
+import { useAuthStore } from '../../src/stores/auth'
+
+const WORKSPACE = '019f71aa-0000-7000-8000-0000000000w1'
+const user = (role: string) =>
+  ({
+    id: '019f71aa-0000-7000-8000-000000000001',
+    username: 'misaka',
+    email: null,
+    avatar_url: null,
+    locale: 'en',
+    is_admin: false,
+    workspaces: [{ id: WORKSPACE, kind: 'personal', name: 'Personal', role }],
+    default_workspace_id: WORKSPACE,
+  }) as unknown as User
+
+// The archive's switches as the server keeps them.
+let settings: { dead_ages: boolean; inexact_dates: boolean }
+
+function sent(): Request[] {
+  return mocks.fetcher.mock.calls.map(
+    ([input, init]) =>
+      new Request(
+        new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
+        init,
+      ),
+  )
+}
+const changes = () => sent().filter((request) => request.method !== 'GET')
+
+async function reply(input: unknown, init?: RequestInit): Promise<Response> {
+  const request = new Request(
+    new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
+    init,
+  )
+  if (new URL(request.url).pathname !== '/api/upcoming-settings')
+    return Response.json({ detail: 'not here' }, { status: 404 })
+  if (request.method === 'PATCH') settings = { ...settings, ...(await request.json()) }
+  return Response.json(settings)
+}
+
+const switchOf = (label: string) => {
+  const control = [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].find((item) =>
+    item.closest('.inator-toggle-field')!.textContent?.includes(label),
+  )!
+  return {
+    control,
+    on: control.getAttribute('aria-checked') === 'true',
+    text: control.closest('.inator-toggle-field')!.textContent ?? '',
+    disabled: control.classList.contains('n-switch--disabled'),
+  }
+}
+
+// Misaka 19816: «would be N» for all «(+ мб налаштування)»; approximate and month-only
+// dates «через налаштування».
+describe('Settings → Upcoming dates', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    settings = { dead_ages: true, inexact_dates: false }
+    mocks.fetcher.mockReset()
+    mocks.fetcher.mockImplementation(reply)
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function mountCard(role = 'owner') {
+    useAuthStore().applyUser(user(role))
+    wrapper = mount(UpcomingSettingsCard, { attachTo: document.body })
+    await flushPromises()
+  }
+
+  it('starts with the ages of the dead on and only exact days, each note by its state', async () => {
+    await mountCard()
+    const ages = switchOf('Ages of the dead')
+    expect(ages.on).toBe(true)
+    expect(ages.text).toContain('On: a dead person’s birthday says how old they would be')
+    const inexact = switchOf('Approximate and month-only dates')
+    expect(inexact.on).toBe(false)
+    expect(inexact.text).toContain('Off: only exact days count.')
+  })
+
+  it('sets one switch for the archive at a time, the note following it', async () => {
+    await mountCard()
+    switchOf('Approximate and month-only dates').control.click()
+    await flushPromises()
+    expect(changes()).toHaveLength(1)
+    expect(await changes()[0]!.json()).toEqual({ inexact_dates: true })
+    const inexact = switchOf('Approximate and month-only dates')
+    expect(inexact.on).toBe(true)
+    expect(inexact.text).toContain('On: an approximate day counts like an exact one')
+
+    switchOf('Ages of the dead').control.click()
+    await flushPromises()
+    expect(await changes()[1]!.json()).toEqual({ dead_ages: false })
+    expect(switchOf('Ages of the dead').text).toContain('Off: a dead person’s birthday shows')
+  })
+
+  it('shows a viewer the archive’s switches without letting them change', async () => {
+    settings = { dead_ages: false, inexact_dates: true }
+    await mountCard('viewer')
+    expect(document.body.textContent).toContain('Only owners and editors can change them.')
+    for (const label of ['Ages of the dead', 'Approximate and month-only dates'])
+      expect(switchOf(label).disabled).toBe(true)
+    expect(switchOf('Ages of the dead').on).toBe(false)
+    switchOf('Ages of the dead').control.click()
+    await flushPromises()
+    expect(changes()).toEqual([])
+  })
+})

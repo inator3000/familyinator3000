@@ -19,15 +19,18 @@ const ICONS = {
   death: FlowerOutline,
 }
 const groups = computed(() => {
-  const found: { on: string; title: string; inDays: number; items: Upcoming[] }[] = []
+  // A month without a day is a group of its own, after the days (Approximate and
+  // month-only dates on).
+  const found: { key: string; title: string; meta: string; items: Upcoming[] }[] = []
   for (const item of props.items) {
+    const key = `${item.month_only ? 'month' : 'day'}-${item.on}`
     const last = found[found.length - 1]
-    if (last?.on === item.on) last.items.push(item)
+    if (last?.key === key) last.items.push(item)
     else
       found.push({
-        on: item.on,
+        key,
         title: dayTitle(item, props.today ?? item.on),
-        inDays: item.in_days,
+        meta: !item.month_only && item.in_days > 1 ? `in ${item.in_days} days` : '',
         items: [item],
       })
   }
@@ -40,9 +43,9 @@ function sub(item: Upcoming): string {
 
 <template>
   <div v-if="grouped" class="upcoming-groups">
-    <section v-for="group in groups" :key="group.on">
+    <section v-for="group in groups" :key="group.key">
       <DateGroupHeader :title="group.title">
-        <template v-if="group.inDays > 1" #meta>in {{ group.inDays }} days</template>
+        <template v-if="group.meta" #meta>{{ group.meta }}</template>
       </DateGroupHeader>
       <div class="fam-rows">
         <InteractiveRow
@@ -77,7 +80,9 @@ function sub(item: Upcoming): string {
       <span class="fam-row-title">{{ upcomingText(item) }}</span>
       <span class="fam-row-sub fam-ellipsis">{{ sub(item) }}</span>
       <template #trailing>
-        <ToneChip v-if="item.in_days === 0" tone="brand" compact>Today</ToneChip>
+        <ToneChip v-if="item.in_days === 0 && !item.month_only" tone="brand" compact
+          >Today</ToneChip
+        >
         <span v-else class="upcoming-when">{{ whenText(item) }}</span>
       </template>
     </InteractiveRow>

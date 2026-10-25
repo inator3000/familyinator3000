@@ -21,6 +21,8 @@ from app.contracts.tree import (
     TreeSettingsOut,
     TreeSettingsPatch,
     UpcomingPageOut,
+    UpcomingSettingsOut,
+    UpcomingSettingsPatch,
 )
 from app.domain.graph import MAX_WINDOW
 from app.transport.dependencies import (
@@ -181,3 +183,26 @@ async def get_upcoming(
     db: AsyncSession = Depends(get_db),
 ):
     return await upcoming.upcoming(days=days, workspace=workspace, db=db)
+
+
+@router.get("/upcoming-settings", response_model=UpcomingSettingsOut)
+async def get_upcoming_settings(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """The archive's Upcoming dates switches; every member reads them."""
+
+    return await upcoming.get_settings(workspace=workspace, db=db)
+
+
+@router.patch("/upcoming-settings", response_model=UpcomingSettingsOut)
+async def update_upcoming_settings(
+    payload: UpcomingSettingsPatch,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set the switches the payload names for the whole archive (owners and editors)."""
+
+    return await upcoming.set_settings(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )

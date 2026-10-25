@@ -47,6 +47,9 @@ function date(kind: string, people: unknown[], years: number, inDays: number, on
     place_text: null,
     years,
     people,
+    ended: false,
+    approx: null as string | null,
+    month_only: false,
   }
 }
 const DATES = [
@@ -159,6 +162,23 @@ describe('the Timeline’s Upcoming order', () => {
       expect(scrolled).toHaveLength(1)
     } finally {
       delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('ends with the months whose day is unknown (Approximate and month-only dates on)', async () => {
+    const days = DATES.slice()
+    DATES.push(
+      { ...date('birthday', [sofiia], 50, 0, '2026-12-01'), month_only: true },
+      { ...date('birth', [stepan], 90, 2, '2027-01-01'), month_only: true, approx: 'abt.' },
+    )
+    try {
+      await visit('/timeline?scope=everyone&upcoming=14')
+      expect(groups().slice(-2)).toEqual([
+        { day: 'This month, day unknown', rows: ['Sofiia Hrytsenko turns 50'] },
+        { day: 'January 2027, day unknown', rows: ['Stepan Hrytsenko would be abt. 90'] },
+      ])
+    } finally {
+      DATES.splice(0, DATES.length, ...days)
     }
   })
 

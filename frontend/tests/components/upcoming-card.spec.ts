@@ -116,6 +116,8 @@ function item(
     years,
     people,
     ended,
+    approx: null as string | null,
+    month_only: false,
   }
 }
 const ITEMS = [
@@ -237,6 +239,38 @@ describe('the Upcoming card (Misaka 19771)', () => {
     expect(rowTexts()).toEqual([])
     await tryAgain()
     expect(rowTexts()).toHaveLength(6)
+  })
+
+  it('says abt. / est. / calc., leaves the dead’s age out, names a month without a day', async () => {
+    // Settings → Upcoming dates (PR 3): the server marks what the switches let in.
+    items = [
+      { ...item('birthday', [sofiia], 39, 0, '2026-10-25'), approx: 'abt.' },
+      { ...item('birth', [stepan], 100, 1, '2026-10-26'), years: null },
+      { ...item('death', [hnat], 65, 3, '2026-10-28'), approx: 'est.' },
+      { ...item('anniversary', [musii, oryna], 99, 5, '2026-10-30'), approx: 'calc.' },
+      { ...item('birthday', [oryna], 70, 0, '2026-10-01'), month_only: true },
+      { ...item('birthday', [mykola], 71, 7, '2026-11-01'), month_only: true },
+    ] as never
+    await mountHome()
+    expect(rowTexts()).toEqual([
+      'Sofiia Hrytsenko turns abt. 39',
+      'Stepan Hrytsenko’s birthday',
+      'Hnat Hrytsenko died est. 65 years ago',
+      'Musii and Oryna married calc. 99 years ago',
+      'Oryna Hrytsenko turns 70',
+      'Mykola Hrytsenko turns 71',
+    ])
+    const trailing = [...card().querySelectorAll('.upcoming-when, .inator-tone-chip')].map((el) =>
+      el.textContent!.trim(),
+    )
+    expect(trailing).toEqual([
+      'Today',
+      'Tomorrow',
+      'Wed 28 Oct',
+      'Fri 30 Oct',
+      'This month',
+      'November',
+    ])
   })
 
   it('says so when nothing comes round in the range', async () => {

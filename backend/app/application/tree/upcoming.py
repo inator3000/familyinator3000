@@ -2,25 +2,95 @@
 
 The Dashboard card and the Timeline's Upcoming order read the same list. Days
 count from the viewer's today (``clock.today``: the browser's zone), today
-included. Only an exact single-day date recurs; a 29 February falls on
-28 February in a common year. An event in its own year (0 years) is not an
-anniversary yet.
+included. An exact single-day date recurs; a 29 February falls on 28 February in
+a common year. An event in its own year (0 years) is not an anniversary yet.
+
+Two archive switches (Settings → Upcoming dates, ``archive_switches``) change
+it: «Ages of the dead» (on by default) gives a dead person's birthday its age;
+«Approximate and month-only dates» (off by default) also counts an approximate
+day («abt.», «est.», «calc.») like an exact one, and a date with a month but no
+day in the month it comes round, after the days. Year-only dates and ranges
+never count.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, fields, replace
 from datetime import date, timedelta
 from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
 from app.application.archive.summaries import snapshot
 from app.application.archive.views import FamilyDates
-from app.contracts.tree import UpcomingKind, UpcomingPageOut
+from app.contracts.tree import (
+    UpcomingKind,
+    UpcomingPageOut,
+    UpcomingSettingsOut,
+    UpcomingSettingsPatch,
+)
+from app.domain import dates
+from app.ports.persistence import UnitOfWorkFactory
+from db.models import ArchiveSwitch, Event
 
 RECURRING = ("birth", "marriage", "death")
+# As ``dates.display`` writes an approximate date.
+APPROX_PREFIX = {"about": "abt.", "estimated": "est.", "calculated": "calc."}
+
+
+@dataclass(frozen=True)
+class UpcomingSettings:
+    """The archive's switches; a switch nobody set is at the default here."""
+
+    dead_ages: bool = True
+    inexact_dates: bool = False
+
+
+async def load_settings(db: AsyncSession, workspace_id: UUID) -> UpcomingSettings:
+    rows = (
+        await db.execute(
+            select(ArchiveSwitch.switch, ArchiveSwitch.enabled).where(
+                ArchiveSwitch.workspace_id == workspace_id
+            )
+        )
+    ).all()
+    return replace(UpcomingSettings(), **{switch: on for switch, on in rows})
+
+
+async def get_settings(workspace: OperationContext, db: AsyncSession) -> UpcomingSettingsOut:
+    settings = await load_settings(db, workspace.workspace_id)
+    return UpcomingSettingsOut.model_validate(settings, from_attributes=True)
+
+
+async def set_settings(
+    payload: UpcomingSettingsPatch,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+) -> UpcomingSettingsOut:
+    """Set the switches the payload names; the others stay as they are."""
+
+    workspace_id = workspace.workspace_id
+    async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
+        for item in fields(UpcomingSettings):
+            value = getattr(payload, item.name)
+            if value is None:
+                continue
+            row = await db.get(ArchiveSwitch, (workspace_id, item.name))
+            if row is None:
+                db.add(ArchiveSwitch(workspace_id=workspace_id, switch=item.name, enabled=value))
+            else:
+                row.enabled = value
+        await db.flush()
+        result = UpcomingSettingsOut.model_validate(
+            await load_settings(db, workspace_id), from_attributes=True
+        )
+        await uow.commit()
+        return result
 
 
 def on_or_after(day: date, today: date) -> date:
@@ -36,24 +106,74 @@ def on_or_after(day: date, today: date) -> date:
     return found if found >= today else in_year(today.year + 1)
 
 
+@dataclass(frozen=True)
+class _Recurring:
+    """What of an event's date comes round: a day, or (``month_only``) a month."""
+
+    day: date
+    month_only: bool
+    approx: str | None
+
+
+def _recurring(event: Event, inexact: bool) -> _Recurring | None:
+    if event.date_qualifier == "exact":
+        day = event.date_earliest
+        if day is not None and day == event.date_latest:
+            return _Recurring(day, False, None)
+    if not inexact or event.date_end_year is not None:
+        return None
+    approx = APPROX_PREFIX.get(event.date_qualifier or "")
+    if event.date_qualifier != "exact" and approx is None:
+        return None  # before / after / a range: no day or month of its own
+    value = store.event_date(event)
+    if value is None or value.start is None or value.start.month is None:
+        return None  # a year alone never counts
+    if value.start.day is None:
+        return _Recurring(date(value.start.year, value.start.month, 1), True, approx)
+    # The day an approximate date states (its bounds widen it by years).
+    stated = dates.stated_end(value)
+    return _Recurring(stated, False, approx) if stated is not None else None
+
+
+def _months(today: date, last: date) -> dict[int, date]:
+    """Each month the range touches, by month number: its first day in the range's year
+    (the earliest when a year's range touches a month twice)."""
+
+    found: dict[int, date] = {}
+    year, month = today.year, today.month
+    while (year, month) <= (last.year, last.month):
+        found.setdefault(month, date(year, month, 1))
+        year, month = (year + 1, 1) if month == 12 else (year, month + 1)
+    return found
+
+
 async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) -> UpcomingPageOut:
     snap = await snapshot(db, workspace.workspace_id)
+    settings = await load_settings(db, workspace.workspace_id)
     graph = snap.graph
     summaries = {person_id: snap.summary(person_id) for person_id in snap.people}
     families = FamilyDates(snap.principals, snap.places)
     today = snap.today
     last = today + timedelta(days=days - 1)
+    months = _months(today, last)
     found: dict[UUID, dict] = {}
     for item in snap.principals:
         event = item.event
-        if event.type not in RECURRING or event.date_qualifier != "exact":
+        if event.type not in RECURRING:
             continue
-        day = event.date_earliest
-        if day is None or day != event.date_latest:
+        recurring = _recurring(event, settings.inexact_dates)
+        if recurring is None:
             continue
-        when = on_or_after(day, today)
-        years = when.year - day.year
-        if when > last or years <= 0:
+        if recurring.month_only:
+            if recurring.day.month not in months:
+                continue
+            when = months[recurring.day.month]
+        else:
+            when = on_or_after(recurring.day, today)
+            if when > last:
+                continue
+        years = when.year - recurring.day.year
+        if years <= 0:
             continue
         entry = found.setdefault(
             event.id,
@@ -61,7 +181,9 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
                 "event_id": event.id,
                 "date": store.event_date(event).display,  # type: ignore[union-attr]
                 "on": when,
-                "in_days": (when - today).days,
+                "in_days": max((when - today).days, 0),
+                "month_only": recurring.month_only,
+                "approx": recurring.approx,
                 "place": snap.places.of(event),
                 "place_text": event.place_text,
                 "years": years,
@@ -81,15 +203,21 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
             entry["people"].append(summary)
             if event.type == "death":
                 entry["kind"] = UpcomingKind.DEATH
+            elif summary["living"]:
+                entry["kind"] = UpcomingKind.BIRTHDAY
             else:
-                entry["kind"] = UpcomingKind.BIRTHDAY if summary["living"] else UpcomingKind.BIRTH
+                entry["kind"] = UpcomingKind.BIRTH
+                if not settings.dead_ages:
+                    entry["years"] = None
     items = [entry for entry in found.values() if entry["people"]]
-    # Soonest first; on one day the living's birthdays lead, then the oldest dates.
+    # Days soonest first, then the months without a day; on one day the living's birthdays
+    # lead, then the oldest dates.
     items.sort(
         key=lambda entry: (
+            entry["month_only"],
             entry["in_days"],
             entry["kind"] != UpcomingKind.BIRTHDAY,
-            -entry["years"],
+            -(entry["years"] or 0),
             str(entry["event_id"]),
         )
     )
