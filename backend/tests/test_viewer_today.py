@@ -64,7 +64,18 @@ async def test_a_missing_or_unknown_zone_is_utc(api_database, instant):
     alice = await member(api_database, "alice")
     await born_21_october(alice)
 
-    for zone in (None, "", "Mars/Olympus_Mons", "Europe/", "../etc/passwd", "A" * 5000):
+    for zone in (
+        None,
+        "",
+        "Mars/Olympus_Mons",
+        "Europe/",
+        "../etc/passwd",
+        "A" * 5000,
+        # A header is Latin-1; as a file name these are 400 bytes.
+        "Europe/" + "é" * 200,
+        "localtime",
+        "Factory",
+    ):
         page = await replace(alice, zone=zone).ok("GET", "/api/upcoming", days=1)
         assert (page["today"], days(page)) == ("2026-10-20", []), zone
         board = await replace(alice, zone=zone).ok("GET", "/api/dashboard")
@@ -96,3 +107,16 @@ async def test_no_request_is_the_utc_date(instant):
     finally:
         clock.viewer_zone.reset(token)
     assert clock.today().isoformat() == "2026-10-20"
+
+
+async def test_a_zone_is_an_iana_location_and_its_old_names_still_work():
+    # Browsers on older tzdata still send the pre-2022 name of Kyiv.
+    assert clock.zone_named("Europe/Kiev") == clock.zone_named("Europe/Kyiv")
+    assert clock.zone_named("Europe/Kyiv") is not None
+    # Files of the server's own zone database that name no place: a header
+    # with one of them would otherwise pick the server's or a placeholder
+    # zone for the viewer.
+    for not_a_place in ("localtime", "posixrules", "Factory", "posix/Europe/Kyiv"):
+        assert clock.zone_named(not_a_place) is None, not_a_place
+    # Longer than a file name may be: no zone, not an error.
+    assert clock.zone_named("Europe/" + "Ж" * 200) is None
