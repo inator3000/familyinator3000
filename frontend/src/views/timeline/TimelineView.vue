@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { type LocationQuery, useRoute, useRouter } from 'vue-router'
 import { NSelect } from 'naive-ui'
 import {
@@ -25,8 +25,15 @@ import {
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { EventType, PersonSummary, TimelinePeople, TimelineScope } from '../../api/contracts'
+import type {
+  EventType,
+  PersonSummary,
+  TimelinePeople,
+  TimelineScope,
+  UpcomingPage,
+} from '../../api/contracts'
 import Portrait from '../../components/Portrait.vue'
+import UpcomingRows from '../../components/UpcomingRows.vue'
 import LifespanChart from '../../components/timeline/LifespanChart.vue'
 import TimelineEvents from '../../components/timeline/TimelineEvents.vue'
 import TimelinePlaceFilter from '../../components/timeline/TimelinePlaceFilter.vue'
@@ -41,6 +48,7 @@ import {
   TIMELINE_TYPES,
   type TimelineEvent,
 } from '../../lib/timeline'
+import { ofTypes, TIMELINE_RANGE_VALUES, TIMELINE_RANGES, UPCOMING_TYPES } from '../../lib/upcoming'
 import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
@@ -55,16 +63,21 @@ function queryList(value: LocationQuery[string] | undefined): string[] {
   return list.filter((item): item is string => !!item)
 }
 
-/** Person, scope, types and place live in the address: back / forward and links keep them. */
+/** Person, scope, types, place and the Upcoming range live in the address: back / forward
+ *  and links keep them. */
 interface Filters {
   person: string | null
   scope: TimelineScope
   types: EventType[]
   place: string | null
+  /** Days ahead while the list shows Upcoming dates (the third order), else null. */
+  upcoming: string | null
 }
 const filters = computed<Filters>(() => {
   const scope = firstQueryValue(route.query.scope)
+  const upcoming = firstQueryValue(route.query.upcoming)
   return {
+    upcoming: upcoming && TIMELINE_RANGE_VALUES.includes(upcoming) ? upcoming : null,
     person: firstQueryValue(route.query.person) || null,
     scope: scope && SCOPE_VALUES.includes(scope) ? (scope as TimelineScope) : DEFAULT_SCOPE,
     types: [...new Set(queryList(route.query.type))].filter((type): type is EventType =>
@@ -82,6 +95,7 @@ function go(patch: Partial<Filters>) {
       scope: next.scope === DEFAULT_SCOPE ? undefined : next.scope,
       type: next.types.length ? next.types : undefined,
       place: next.place ?? undefined,
+      upcoming: next.upcoming ?? undefined,
     },
   })
 }
@@ -94,11 +108,25 @@ const types = computed({
   get: () => filters.value.types,
   set: (value: EventType[]) => go({ types: value }),
 })
+// Upcoming lists everyone's dates that come round: births, weddings and deaths. Of the
+// filters only the types narrow it; the others wait for Newest / Oldest.
+const UPCOMING_TYPE_OPTIONS = TIMELINE_TYPES.filter((type) =>
+  (UPCOMING_TYPES as readonly string[]).includes(type.value),
+)
+const upcomingTypes = computed({
+  get: () =>
+    filters.value.types.filter((type) => UPCOMING_TYPE_OPTIONS.some((o) => o.value === type)),
+  set: (value: EventType[]) => go({ types: value }),
+})
 const place = computed({
   get: () => filters.value.place,
   set: (value: string | null) => go({ place: value }),
 })
-const activeFilters = computed(() => filters.value.types.length + (filters.value.place ? 1 : 0))
+const activeFilters = computed(() =>
+  filters.value.upcoming
+    ? upcomingTypes.value.length
+    : filters.value.types.length + (filters.value.place ? 1 : 0),
+)
 const filtersOpen = ref(false)
 
 // The chart: the lifespans of the people in scope. The newest filter's answer wins.
@@ -174,13 +202,70 @@ watch(
       return JSON.stringify([person, scope])
     }
     if (before !== undefined && scope(before) !== scope(now)) pager.clear()
-    void pager.reset()
+    if (!filters.value.upcoming) void pager.reset()
   },
   { immediate: true },
 )
 
 // The other direction is the same rows: they stay until the new first page replaces them.
-watch(order, () => void pager.reset())
+watch(order, () => {
+  if (!filters.value.upcoming) void pager.reset()
+})
+
+// The list's order: newest or oldest first (kept on this device), or Upcoming dates, which
+// live in the address only, so the menu's Timeline still opens on the events.
+const LIST_ORDERS = [...ORDERS, { value: 'upcoming', label: 'Upcoming' }]
+const listOrder = computed({
+  get: () => (filters.value.upcoming ? 'upcoming' : order.value),
+  set: (value: string) => {
+    if (value === 'upcoming') {
+      go({ upcoming: '14', scope: 'everyone', person: null, place: null })
+      return
+    }
+    order.value = value as typeof order.value
+    if (filters.value.upcoming) go({ upcoming: null })
+  },
+})
+const upcomingDays = computed({
+  get: () => filters.value.upcoming ?? '14',
+  set: (value: string) => go({ upcoming: value }),
+})
+const upcoming = shallowRef<UpcomingPage | null>(null)
+const upcomingLoading = ref(false)
+const upcomingError = ref('')
+const upcomingGate = useRequestGate()
+const listCard = useTemplateRef<{ $el?: HTMLElement }>('listCard')
+async function loadUpcoming() {
+  const days = filters.value.upcoming
+  if (!days) return
+  const request = upcomingGate.start()
+  upcomingLoading.value = true
+  upcomingError.value = ''
+  try {
+    const answer = await api.upcoming(Number(days))
+    if (!request.isCurrent()) return
+    const first = !upcoming.value
+    upcoming.value = answer
+    // Opened on Upcoming (the Dashboard's «See all», Back from a person): the list, not the
+    // lifespans above it, is what was asked for.
+    if (first) await nextTick(() => listCard.value?.$el?.scrollIntoView?.({ block: 'start' }))
+  } catch (error) {
+    if (!request.isCurrent()) return
+    upcoming.value = null
+    upcomingError.value = requestFailureMessage(error, 'Upcoming dates could not be loaded')
+  } finally {
+    if (request.isCurrent()) upcomingLoading.value = false
+  }
+}
+watch(
+  () => filters.value.upcoming,
+  () => void loadUpcoming(),
+  { immediate: true },
+)
+const upcomingItems = computed(() => ofTypes(upcoming.value?.items ?? [], upcomingTypes.value))
+const upcomingHint = computed(() =>
+  upcoming.value ? count(upcomingItems.value.length, 'date', 'dates') : '',
+)
 
 const focus = computed<PersonSummary | null>(() => chart.value?.focus ?? null)
 const noPeople = computed(() => !!chart.value && !chart.value.focus && !chart.value.people.length)
@@ -245,13 +330,21 @@ function pickPerson(person: PersonSummary) {
 function resetFilters() {
   go({ types: [], place: null })
 }
+/** What the person search says while Upcoming has no use for it. */
+const OFF_IN_UPCOMING =
+  'Upcoming lists everyone: the person, Whose relatives and Place apply to Newest / Oldest.'
 </script>
 
 <template>
   <PageShell :padding-bottom="96">
     <PageHeader title="Timeline" :subtitle="subtitle">
       <template #mobile-actions>
-        <SelectChip v-model="scope" :options="SCOPES" aria-label="Whose relatives" />
+        <SelectChip
+          v-model="scope"
+          :options="SCOPES"
+          :disabled="!!filters.upcoming"
+          aria-label="Whose relatives"
+        />
       </template>
     </PageHeader>
 
@@ -260,7 +353,8 @@ function resetFilters() {
         <FilterToolbar
           v-model:search="personQuery"
           v-model:show-filters="filtersOpen"
-          search-placeholder="Whose timeline?"
+          :search-placeholder="filters.upcoming ? 'Everyone’s dates' : 'Whose timeline?'"
+          :search-disabled="!!filters.upcoming"
           search-aria-label="Search people for the timeline"
           :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
           :active-count="activeFilters"
@@ -268,6 +362,17 @@ function resetFilters() {
         >
           <FilterField label="Event types">
             <n-select
+              v-if="filters.upcoming"
+              v-model:value="upcomingTypes"
+              :options="UPCOMING_TYPE_OPTIONS"
+              multiple
+              clearable
+              max-tag-count="responsive"
+              placeholder="Births, marriages and deaths"
+              :input-props="{ 'aria-label': 'Event types' }"
+            />
+            <n-select
+              v-else
               v-model:value="types"
               :options="TIMELINE_TYPES"
               multiple
@@ -278,10 +383,16 @@ function resetFilters() {
             />
           </FilterField>
           <FilterField label="Place">
-            <TimelinePlaceFilter v-model="place" />
+            <p v-if="filters.upcoming" class="tl-off">{{ OFF_IN_UPCOMING }}</p>
+            <TimelinePlaceFilter v-else v-model="place" />
           </FilterField>
           <template #trailing>
-            <SelectChip v-model="scope" :options="SCOPES" aria-label="Whose relatives" />
+            <SelectChip
+              v-model="scope"
+              :options="SCOPES"
+              :disabled="!!filters.upcoming"
+              aria-label="Whose relatives"
+            />
           </template>
         </FilterToolbar>
         <div v-if="personQuery.trim()" class="tl-pick">
@@ -351,12 +462,16 @@ function resetFilters() {
           </div>
         </PageCard>
 
-        <PageCard>
-          <SectionHeader title="Events" :hint="eventsHint" size="sm">
+        <PageCard ref="listCard">
+          <SectionHeader
+            :title="filters.upcoming ? 'Upcoming' : 'Events'"
+            :hint="filters.upcoming ? upcomingHint : eventsHint"
+            size="sm"
+          >
             <template v-if="!isMobile" #actions>
               <SegmentedPicker
-                v-model="order"
-                :options="ORDERS"
+                v-model="listOrder"
+                :options="LIST_ORDERS"
                 aria-label="Order of the events"
                 size="small"
                 fit="content"
@@ -366,14 +481,45 @@ function resetFilters() {
           <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
           <SegmentedPicker
             v-if="isMobile"
-            v-model="order"
+            v-model="listOrder"
             class="tl-order"
-            :options="ORDERS"
+            :options="LIST_ORDERS"
             aria-label="Order of the events"
             size="small"
             fit="content"
           />
-          <div class="tl-card-body">
+          <div v-if="filters.upcoming" class="tl-card-body">
+            <SelectChip
+              v-model="upcomingDays"
+              :options="TIMELINE_RANGES"
+              aria-label="How far ahead"
+            />
+            <LoadFailure
+              v-if="upcomingError"
+              :message="upcomingError"
+              :retrying="upcomingLoading"
+              @retry="loadUpcoming"
+            />
+            <LoadingState v-else-if="!upcoming" label="Loading dates…" />
+            <EmptyState
+              v-else-if="!upcomingItems.length"
+              :title="activeFilters ? 'No dates match' : 'Nothing comes round'"
+              :description="`No ${activeFilters ? 'such ' : ''}birthdays or anniversaries in the next ${upcoming.days} days.`"
+              size="compact"
+            >
+              <template v-if="activeFilters" #actions
+                ><ActionButton @click="resetFilters">Clear the filters</ActionButton></template
+              >
+            </EmptyState>
+            <UpcomingRows
+              v-else
+              class="tl-upcoming"
+              :items="upcomingItems"
+              :today="upcoming.today"
+              grouped
+            />
+          </div>
+          <div v-else class="tl-card-body">
             <LoadFailure
               v-if="eventsError"
               :message="eventsError"
@@ -398,7 +544,7 @@ function resetFilters() {
             <TimelineEvents v-else-if="events.length" :events="events" />
           </div>
         </PageCard>
-        <AutoLoadMore :pager="pager" />
+        <AutoLoadMore v-if="!filters.upcoming" :pager="pager" />
       </template>
     </div>
   </PageShell>
@@ -410,6 +556,14 @@ function resetFilters() {
 }
 .tl-order {
   margin-top: 10px;
+}
+.tl-upcoming {
+  margin-top: 8px;
+}
+.tl-off {
+  margin: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
 }
 .tl-pick {
   margin-top: 10px;

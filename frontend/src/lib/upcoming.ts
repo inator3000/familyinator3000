@@ -46,3 +46,33 @@ export function whenText(item: Pick<Upcoming, 'on' | 'in_days'>): string {
   const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay()
   return `${WEEKDAYS[weekday]} ${d} ${MONTHS[m - 1]}`
 }
+
+/** The Timeline's Upcoming ranges (`/timeline?upcoming=<days>`): a week to a year. */
+export const TIMELINE_RANGES: readonly { label: string; value: string }[] = [
+  ...CARD_RANGES,
+  { label: 'Next 3 months', value: '92' },
+  { label: 'Next year', value: '365' },
+]
+export const TIMELINE_RANGE_VALUES: readonly string[] = TIMELINE_RANGES.map((range) => range.value)
+
+/** The event types that come round, and the rows each one keeps. */
+export const UPCOMING_TYPES = ['birth', 'marriage', 'death'] as const
+type UpcomingType = (typeof UPCOMING_TYPES)[number]
+const TYPE_OF: Record<Upcoming['kind'], UpcomingType> = {
+  birthday: 'birth',
+  birth: 'birth',
+  anniversary: 'marriage',
+  death: 'death',
+}
+/** The items of these types; none chosen keeps them all. */
+export function ofTypes(items: Upcoming[], types: readonly string[]): Upcoming[] {
+  return types.length ? items.filter((item) => types.includes(TYPE_OF[item.kind])) : items
+}
+
+/** A day group's title: «Today», «Tomorrow», «Wed 28 Oct», with the year once it is not this one. */
+export function dayTitle(item: Pick<Upcoming, 'on' | 'in_days'>, today: string): string {
+  const when = whenText(item)
+  return item.in_days > 1 && item.on.slice(0, 4) !== today.slice(0, 4)
+    ? `${when} ${item.on.slice(0, 4)}`
+    : when
+}

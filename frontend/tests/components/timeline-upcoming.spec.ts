@@ -1,0 +1,243 @@
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit'
+import { NSelect } from 'naive-ui'
+import { setTokensFromResponse } from '../../src/api/client'
+import TimelinePlaceFilter from '../../src/components/timeline/TimelinePlaceFilter.vue'
+import TimelineView from '../../src/views/timeline/TimelineView.vue'
+import { summary } from '../support/proofFixtures'
+import { path, requests } from '../support/sources'
+import { lifespan, timelineEvent } from '../support/timelineFixtures'
+
+// Misaka 19816: Dashboard «See all» → «T давай»: the Timeline's third order, Upcoming.
+const mykola = lifespan('Mykola', 0, { year: 1921 }, { year: 1998 })
+const everyone = { focus: mykola.person, people: [mykola] }
+const page = (items: unknown[] = []) => ({
+  items,
+  total: items.length,
+  has_more: false,
+  next_cursor: null,
+})
+
+const sofiia = summary({ given: 'Sofiia', surname: 'Hrytsenko', living: true })
+const stepan = summary({ given: 'Stepan', surname: 'Hrytsenko', living: false })
+const hnat = summary({ given: 'Hnat', surname: 'Hrytsenko', living: false })
+const mykolaP = summary({ given: 'Mykola', surname: 'Hrytsenko', living: true })
+const liudmyla = summary({ given: 'Liudmyla', surname: 'Hrytsenko', living: true })
+let n = 0
+function date(kind: string, people: unknown[], years: number, inDays: number, on: string) {
+  n += 1
+  return {
+    kind,
+    event_id: `e-${n}`,
+    date: '1 Jan 1900',
+    on,
+    in_days: inDays,
+    place: null,
+    place_text: null,
+    years,
+    people,
+  }
+}
+const DATES = [
+  date('birthday', [sofiia], 39, 0, '2026-12-30'),
+  date('anniversary', [mykolaP, liudmyla], 46, 0, '2026-12-30'),
+  date('birth', [stepan], 100, 1, '2026-12-31'),
+  date('death', [hnat], 65, 3, '2027-01-02'),
+]
+
+const sent = (route: string) =>
+  requests(mocks.fetcher.mock.calls)
+    .filter((request) => path(request.url) === route)
+    .map((request) => new URL(request.url).searchParams)
+
+describe('the Timeline’s Upcoming order', () => {
+  let wrapper: ReturnType<typeof mount> | null = null
+  let router: ReturnType<typeof createRouter>
+
+  beforeEach(() => {
+    document.body.innerHTML = ''
+    localStorage.clear()
+    mocks.fetcher.mockReset()
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+      const route = path(url.href)
+      if (route === '/upcoming')
+        return Response.json({
+          today: '2026-12-30',
+          days: Number(url.searchParams.get('days')),
+          items: DATES,
+        })
+      if (route === '/timeline/people') return Response.json(everyone)
+      if (route === '/timeline') return Response.json(page([timelineEvent(1921)]))
+      return Response.json(page([]))
+    })
+    setActivePinia(createPinia())
+    setTokensFromResponse({ access_token: 'this-tab-access-token' })
+    router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/timeline', component: TimelineView },
+        { path: '/people/:id', component: { template: '<p>person page</p>' } },
+      ],
+    })
+  })
+  afterEach(() => {
+    wrapper?.unmount()
+    wrapper = null
+  })
+
+  async function visit(address: string) {
+    await router.push(address)
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+  }
+  const orderSwitch = () =>
+    wrapper!
+      .findAllComponents(SegmentedPicker)
+      .find((picker) => picker.attributes('aria-label') === 'Order of the events')!
+  const rangeChip = () =>
+    wrapper!
+      .findAllComponents(SelectChip)
+      .find((chip) => chip.props('ariaLabel') === 'How far ahead')!
+  const groups = () =>
+    [...document.body.querySelectorAll('.upcoming-groups section')].map((section) => ({
+      day: section.querySelector('.inator-date-group-header, header, h3')?.textContent?.trim(),
+      rows: [...section.querySelectorAll('.fam-row-title')].map((row) => row.textContent!.trim()),
+    }))
+  const rows = () => groups().flatMap((group) => group.rows)
+  async function openFilters() {
+    wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
+    await flushPromises()
+  }
+
+  it('lists the dates ahead grouped by day, from the address, without decades', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(sent('/upcoming').map((query) => query.get('days'))).toEqual(['14'])
+    expect(sent('/timeline')).toEqual([]) // the events list is not asked for
+    expect(orderSwitch().props('modelValue')).toBe('upcoming')
+    expect(document.body.querySelector('.tl-decade')).toBeNull()
+    const found = groups()
+    expect(found.map((group) => group.rows)).toEqual([
+      ['Sofiia Hrytsenko turns 39', 'Mykola and Liudmyla: 46 years married'],
+      ['Stepan Hrytsenko would be 100'],
+      ['Hnat Hrytsenko died 65 years ago'],
+    ])
+    const text = document.body.textContent!
+    expect(text).toContain('Today')
+    expect(text).toContain('Tomorrow')
+    // A day in the next year names its year.
+    expect(text).toContain('Sat 2 Jan 2027')
+    expect(text).toContain('in 3 days')
+  })
+
+  it('opens scrolled to the list, past the lifespans above it', async () => {
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this)
+    }
+    try {
+      await visit('/timeline?scope=everyone&upcoming=14')
+      expect(scrolled).toHaveLength(1)
+      expect(scrolled[0]!.querySelector('.upcoming-groups')).not.toBeNull()
+      // Another range is the same list: it stays where it is.
+      rangeChip().vm.$emit('update:modelValue', '30')
+      await flushPromises()
+      expect(scrolled).toHaveLength(1)
+    } finally {
+      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+    }
+  })
+
+  it('takes a range from a week to a year, kept in the address', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(
+      rangeChip()
+        .props('options')
+        .map((o: { label: string }) => o.label),
+    ).toEqual(['Next 7 days', 'Next 14 days', 'Next 30 days', 'Next 3 months', 'Next year'])
+    rangeChip().vm.$emit('update:modelValue', '365')
+    await flushPromises()
+    expect(router.currentRoute.value.query.upcoming).toBe('365')
+    expect(sent('/upcoming').at(-1)!.get('days')).toBe('365')
+  })
+
+  it('narrows to births, weddings or deaths by the event-type filter', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    await openFilters()
+    const typeSelect = wrapper!.findComponent(NSelect)
+    expect(typeSelect.props('options').map((o: { value: string }) => o.value)).toEqual([
+      'birth',
+      'death',
+      'marriage',
+    ])
+    typeSelect.vm.$emit('update:value', ['birth'])
+    await flushPromises()
+    expect(router.currentRoute.value.query.type).toEqual(['birth'])
+    expect(rows()).toEqual(['Sofiia Hrytsenko turns 39', 'Stepan Hrytsenko would be 100'])
+    // Narrowing the list asks the server nothing new.
+    expect(sent('/upcoming')).toHaveLength(1)
+  })
+
+  it('turns off the filters it cannot use, and says why', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14&place=pl-1&type=burial')
+    const scopes = wrapper!
+      .findAllComponents(SelectChip)
+      .filter((chip) => chip.props('ariaLabel') === 'Whose relatives')
+    expect(scopes.length).toBeGreaterThan(0)
+    for (const chip of scopes) expect(chip.props('disabled')).toBe(true)
+    await openFilters()
+    expect(wrapper!.findComponent(FilterToolbar).props('searchDisabled')).toBe(true)
+    expect(wrapper!.findComponent(TimelinePlaceFilter).exists()).toBe(false)
+    expect(document.body.textContent).toContain('Upcoming lists everyone')
+    // A type that never comes round is no filter here.
+    expect(wrapper!.findComponent(FilterToolbar).props('activeCount')).toBe(0)
+    expect(rows()).toHaveLength(4)
+  })
+
+  it('switches between the events and Upcoming on the order switch', async () => {
+    await visit('/timeline')
+    orderSwitch().vm.$emit('update:modelValue', 'upcoming')
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({ scope: 'everyone', upcoming: '14' })
+    expect(rows()).toHaveLength(4)
+
+    orderSwitch().vm.$emit('update:modelValue', 'oldest')
+    await flushPromises()
+    expect(router.currentRoute.value.query.upcoming).toBeUndefined()
+    expect(sent('/timeline').at(-1)!.get('order')).toBe('oldest')
+    expect(document.body.querySelector('.tl-decade')).not.toBeNull()
+    // Upcoming is not remembered as the order: the menu's Timeline opens on the events.
+    expect(localStorage.getItem('familyinator.timeline.order')).toBe('oldest')
+  })
+
+  it('comes back to the same list from a person', async () => {
+    await visit('/timeline?scope=everyone&upcoming=30&type=death')
+    document.body.querySelector<HTMLAnchorElement>('.upcoming-groups a')!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.path).toBe(`/people/${hnat.id}`)
+    router.back()
+    await flushPromises()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    await flushPromises()
+    expect(router.currentRoute.value.query).toEqual({
+      scope: 'everyone',
+      upcoming: '30',
+      type: 'death',
+    })
+    expect(rows()).toEqual(['Hnat Hrytsenko died 65 years ago'])
+  })
+})

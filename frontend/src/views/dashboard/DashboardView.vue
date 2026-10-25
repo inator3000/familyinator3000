@@ -97,7 +97,6 @@ const upcomingDays = useStoredChoice(
 )
 const upcoming = shallowRef<UpcomingPage | null>(null)
 const upcomingFailure = ref('')
-const showAllUpcoming = ref(false)
 const upcomingGate = useRequestGate()
 async function loadUpcoming() {
   const request = upcomingGate.start()
@@ -111,14 +110,13 @@ async function loadUpcoming() {
     upcomingFailure.value = requestFailureMessage(error, 'Upcoming dates could not be loaded')
   }
 }
-watch(upcomingDays, () => {
-  showAllUpcoming.value = false
-  void loadUpcoming()
-})
-const upcomingRows = computed(() => {
-  const items = upcoming.value?.items ?? []
-  return showAllUpcoming.value ? items : items.slice(0, CARD_ROWS)
-})
+watch(upcomingDays, () => void loadUpcoming())
+const upcomingRows = computed(() => (upcoming.value?.items ?? []).slice(0, CARD_ROWS))
+// «See all» opens the Timeline's Upcoming order on the same range (Misaka 19816: «T»).
+const seeAllUpcoming = computed(() => ({
+  path: '/timeline',
+  query: { scope: 'everyone', upcoming: upcomingDays.value },
+}))
 
 // A page left open past midnight asks again when it is looked at.
 function onVisible() {
@@ -438,8 +436,8 @@ function saved(person: PersonSummary) {
             >
             <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcomingRows" />
             <div v-if="upcoming && upcoming.items.length > CARD_ROWS" class="home-see-all">
-              <SoftButton size="small" variant="quiet" @click="showAllUpcoming = !showAllUpcoming">
-                {{ showAllUpcoming ? 'Show fewer' : `See all ${upcoming.items.length}` }}
+              <SoftButton size="small" variant="quiet" :to="seeAllUpcoming">
+                See all {{ upcoming.items.length }}
               </SoftButton>
             </div>
           </PageCard>

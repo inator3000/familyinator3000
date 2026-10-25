@@ -210,17 +210,17 @@ describe('the Upcoming card (Misaka 19771)', () => {
     expect(text).toContain('Wed 28 Oct')
   })
 
-  it('shows six rows, then all of them behind See all N', async () => {
+  it('shows six rows, then See all N opens the Timeline on the same range (Misaka 19816)', async () => {
+    localStorage.setItem('familyinator.upcoming.days', '30')
     await mountHome()
     expect(rowTexts()).toHaveLength(6)
-    const seeAll = [...card().querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('See all'),
+    const seeAll = [...card().querySelectorAll('a')].find((link) =>
+      link.textContent?.includes('See all'),
     )!
     expect(seeAll.textContent!.trim()).toBe('See all 8')
-    seeAll.click()
-    await flushPromises()
-    expect(rowTexts()).toHaveLength(8)
-    expect(rowTexts()).toContain('Stepan Hrytsenko died 1 year ago')
+    const target = new URL(seeAll.getAttribute('href')!, 'https://family.example.test')
+    expect(target.pathname).toBe('/timeline')
+    expect(Object.fromEntries(target.searchParams)).toEqual({ scope: 'everyone', upcoming: '30' })
   })
 
   it('words an ended marriage as one in the past, though both partners live', async () => {
@@ -243,8 +243,6 @@ describe('the Upcoming card (Misaka 19771)', () => {
     items = []
     await mountHome()
     expect(card().textContent).toContain('No birthdays or anniversaries in the next 14 days.')
-    expect(
-      [...card().querySelectorAll('button')].some((b) => b.textContent?.includes('See all')),
-    ).toBe(false)
+    expect(card().textContent).not.toContain('See all')
   })
 })
