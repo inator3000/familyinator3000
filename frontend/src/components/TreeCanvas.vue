@@ -507,13 +507,33 @@ function startGesture() {
   }
 }
 
+/** The mini diagram: a mouse drags it sideways (touch, trackpads and shift+wheel scroll it
+ * natively). */
+let drag: { id: number; x: number; left: number; moved: boolean } | null = null
+const dragging = ref(false)
+
 function onPointerDown(event: PointerEvent) {
-  if (props.mode !== 'canvas' || event.button > 0) return
+  if (props.mode === 'mini') {
+    suppressClick = false
+    if (event.pointerType !== 'mouse' || event.button !== 0 || !scrolls.value || !host.value) return
+    drag = { id: event.pointerId, x: event.clientX, left: host.value.scrollLeft, moved: false }
+    return
+  }
+  if (event.button > 0) return
   pointers.set(event.pointerId, localPoint(event))
   startGesture()
 }
 
 function onPointerMove(event: PointerEvent) {
+  if (drag && event.pointerId === drag.id) {
+    const dx = event.clientX - drag.x
+    if (!drag.moved && Math.abs(dx) < 5) return
+    if (!drag.moved) host.value?.setPointerCapture(event.pointerId)
+    drag.moved = true
+    dragging.value = true
+    scrollMini(drag.left - dx)
+    return
+  }
   if (!gesture || !pointers.has(event.pointerId)) return
   pointers.set(event.pointerId, localPoint(event))
   const now = [...pointers.values()]
@@ -543,6 +563,13 @@ function onPointerMove(event: PointerEvent) {
 }
 
 function onPointerUp(event: PointerEvent) {
+  if (drag && event.pointerId === drag.id) {
+    // A drag's closing click opens nothing; a click without one opens the card.
+    if (drag.moved) suppressClick = true
+    drag = null
+    dragging.value = false
+    return
+  }
   if (!pointers.has(event.pointerId)) return
   pointers.delete(event.pointerId)
   if (gesture?.moved) suppressClick = true
@@ -708,18 +735,83 @@ function sleepSoon() {
 }
 onBeforeUnmount(() => clearTimeout(sleepTimer))
 
-// -- mini: scale the whole diagram to the card --------------------------------
+// -- mini: the whole diagram, readable, swiping sideways where the card is too narrow ------
 
+/** A card's name is never smaller than this on screen (Misaka 19673). */
+const MINI_NAME_PX = 11
+/** The fade at an edge with more of the diagram behind it, and the room a focused card keeps. */
+const MINI_FADE = 24
+/** The cards' given name as drawn (the phone's is smaller), 0 until measured. */
+const namePx = ref(0)
+function measureName() {
+  if (props.mode !== 'mini' || !host.value) return
+  const name = host.value.querySelector<HTMLElement>('.fam-node__given')
+  const px = name ? Number.parseFloat(getComputedStyle(name).fontSize) : Number.NaN
+  namePx.value = Number.isFinite(px) && px > 0 ? px : 0
+}
+watch([() => props.compact, () => layout.value.nodes.length], () => measureName(), {
+  flush: 'post',
+})
+onMounted(measureName)
+
+/** The card's width when it fits at readable names (centred, as before), else the readable
+ * scale itself, and the diagram swipes sideways. */
 const miniScale = computed(() => {
   if (props.mode !== 'mini' || !size.value.w) return 1
-  return Math.min(1, size.value.w / box.value.w)
+  const floor = namePx.value ? MINI_NAME_PX / namePx.value : 1
+  return Math.max(floor, Math.min(1, size.value.w / box.value.w))
 })
+const miniWidth = computed(() => box.value.w * miniScale.value)
+const scrolls = computed(
+  () => props.mode === 'mini' && !!size.value.w && miniWidth.value > size.value.w + 0.5,
+)
+/** How far the diagram is scrolled, as the card last said. */
+const scrollX = ref(0)
+const fadeStart = computed(() => scrolls.value && scrollX.value > 1)
+const fadeEnd = computed(() => scrolls.value && scrollX.value + size.value.w < miniWidth.value - 1)
+function scrollMini(left: number) {
+  if (!host.value) return
+  const max = Math.max(0, miniWidth.value - size.value.w)
+  host.value.scrollLeft = Math.min(max, Math.max(0, left))
+  scrollX.value = host.value.scrollLeft
+}
+function onScroll() {
+  if (props.mode === 'mini' && host.value) scrollX.value = host.value.scrollLeft
+}
+/** It opens on the page's person: their card in the middle, as far as the edges let it. */
+function centreMini() {
+  if (!scrolls.value) {
+    if (props.mode === 'mini') scrollMini(0)
+    return
+  }
+  const node = layout.value.personNode.get(props.selected ?? props.tree.focus_id ?? '')
+  const s = miniScale.value
+  scrollMini(node ? (node.x + node.w / 2 - box.value.x) * s - size.value.w / 2 : 0)
+}
+watch([layout, miniScale, () => props.selected], centreMini, { flush: 'post' })
+/** A card the keyboard reaches comes out from under the fade. */
+function onFocusIn(event: FocusEvent) {
+  if (!scrolls.value || !host.value) return
+  const item = (event.target as HTMLElement | null)?.closest<HTMLElement>(
+    '.fam-tree__layer > [style]',
+  )
+  const x = Number.parseFloat(item?.style.left ?? '')
+  if (!Number.isFinite(x)) return
+  const s = miniScale.value
+  const from = (x - box.value.x) * s
+  const to = from + (Number.parseFloat(item!.style.width) || 0) * s
+  const left = host.value.scrollLeft
+  const room = MINI_FADE + 8
+  if (from < left + room) scrollMini(from - room)
+  else if (to > left + size.value.w - room) scrollMini(to - size.value.w + room)
+}
 
 const layerStyle = computed(() => {
   if (props.mode === 'mini') {
     const s = miniScale.value
+    const left = scrolls.value ? 0 : (size.value.w - box.value.w * s) / 2
     return {
-      transform: `translate(${(size.value.w - box.value.w * s) / 2 - box.value.x * s}px, ${-box.value.y * s}px) scale(${s})`,
+      transform: `translate(${left - box.value.x * s}px, ${-box.value.y * s}px) scale(${s})`,
     }
   }
   const { x, y, k } = view.value
@@ -905,8 +997,21 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
   <div
     ref="host"
     class="fam-tree"
-    :class="[`fam-tree--${mode}`, { 'fam-tree--compact': compact, 'fam-tree--tiny': tiny }]"
+    :class="[
+      `fam-tree--${mode}`,
+      {
+        'fam-tree--compact': compact,
+        'fam-tree--tiny': tiny,
+        'fam-tree--scrolls': scrolls,
+        'fam-tree--dragging': dragging,
+        'fam-tree--fade-start': fadeStart,
+        'fam-tree--fade-end': fadeEnd,
+      },
+    ]"
     :style="hostStyle"
+    @scroll="onScroll"
+    @focusin="onFocusIn"
+    @dragstart="mode === 'mini' && $event.preventDefault()"
     @pointerdown="onPointerDown"
     @pointermove="onPointerMove"
     @pointerup="onPointerUp"
@@ -915,6 +1020,13 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
     @click="onBlank"
     @wheel="onWheel"
   >
+    <!-- The mini diagram's drawn width: what the card scrolls over. -->
+    <div
+      v-if="scrolls"
+      class="fam-tree__extent"
+      :style="{ width: `${Math.ceil(miniWidth)}px` }"
+      aria-hidden="true"
+    />
     <div
       class="fam-tree__layer"
       :class="{
@@ -1209,6 +1321,44 @@ defineExpose({ fit, centreOn, reveal, frame, zoomBy, zoomPercent, focusCard, kee
 }
 .fam-tree--canvas:active {
   cursor: grabbing;
+}
+/* The mini diagram wider than its card: a sideways swipe with no scrollbar; a vertical swipe
+   still scrolls the page. */
+.fam-tree--scrolls {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  cursor: grab;
+}
+.fam-tree--scrolls::-webkit-scrollbar {
+  display: none;
+}
+.fam-tree--dragging {
+  cursor: grabbing;
+}
+.fam-tree__extent {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+}
+/* A soft fade where more of the diagram is hidden; none at an edge it has reached. */
+.fam-tree--fade-start {
+  mask-image: linear-gradient(to right, transparent, #000 24px);
+}
+.fam-tree--fade-end {
+  mask-image: linear-gradient(to left, transparent, #000 24px);
+}
+.fam-tree--fade-start.fam-tree--fade-end {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 24px,
+    #000 calc(100% - 24px),
+    transparent
+  );
 }
 .fam-tree__layer {
   position: absolute;

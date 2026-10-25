@@ -1,105 +1,74 @@
-import { computed, ref, shallowRef, watch } from 'vue'
-import { useStoredChoice } from '@inator/ui-kit'
+import { ref, shallowRef } from 'vue'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Tree } from '../api/contracts'
-import { PHONE_FAMILY_WINDOW } from './phoneFamily'
 import { FAMILY_SCOPE_WINDOW, familyScope } from './treeScope'
-import { usePhoneFamily } from './viewport'
 
-/** A phone's family card shows the family (parents, grandparents and children in cards) or the
- * tree (the family's mini tree, as on a computer): Misaka 19511, the Dashboard too 19570. */
-export const FAMILY_VIEWS = [
-  { value: 'family', label: 'Family' },
-  { value: 'tree', label: 'Tree' },
-] as const
-export type FamilyView = (typeof FAMILY_VIEWS)[number]['value']
-
-/** The switch's choice, remembered on this device: one for the person page and the Dashboard. */
-function useFamilyView() {
-  return useStoredChoice<FamilyView>('familyinator.person.family', ['family', 'tree'], 'family')
-}
-
-/** A person's family diagram as asked for: whose, which window, and the people in it. */
+/** A person's family diagram as asked for: whose, and the people in it, or why it is missing. */
 export interface FamilyWindow {
   personId: string
-  phone: boolean
-  tree: Tree
+  tree: Tree | null
+  failure: string
 }
+
+const FAILURE = 'The family diagram could not be loaded'
 
 /**
  * The family diagram's people for one person (the person page, the Dashboard): the family
- * card's window, or on a phone (≤ 600 px) parents, grandparents and children (PhoneFamily).
- * The page asks with `fetch` alongside its own data and shows the answer with `use`, under its
- * own guard, so the diagram never belongs to another person than the page. The window drawn
- * then always matches the width: crossing the breakpoint asks again for the other one.
- * `view` is the phone's «Family / Tree» switch (FamilyDiagram): Tree keeps the family card's
- * window on a phone too; turning it asks again the same way.
+ * card's window, the same on every width (the mini tree scrolls sideways where it is wide,
+ * Misaka 19673). The page asks with `fetch` alongside its own data and shows the answer with
+ * `use`, under its own guard, so the diagram never belongs to another person than the page. A
+ * failed ask leaves the page standing: the family card says so, and `retry` asks again.
  */
 export function useFamilyDiagram() {
-  const width = usePhoneFamily()
-  const view = useFamilyView()
-  const cards = computed(() => view.value === 'family')
-  /** The window to ask for: the cards' on a phone, unless the page asks for the tree. */
-  const wanted = computed(() => width.value && cards.value)
   const tree = shallowRef<Tree | null>(null)
-  /** Whether `tree` holds the cards' window: what the page draws, until the other one lands. */
-  const phone = ref(false)
-  /** The other window could not be loaded: the page offers «Try again» (`retry`). */
   const failure = ref('')
   const retrying = ref(false)
-  /** Whom `tree` is for and which window it holds: the person the page shows. */
-  let held: { personId: string; phone: boolean } | null = null
-  /** Bumps on every `use` and every ask of `settle`: an answer to anything older is dropped. */
+  /** Whom the card is for: the person the page shows. */
+  let held: string | null = null
+  /** Bumps on every `use` and every `retry`: an answer to anything older is dropped. */
   let token = 0
 
-  async function ask(personId: string, onPhone: boolean): Promise<Tree> {
-    if (onPhone) return api.tree({ focus: personId, ...PHONE_FAMILY_WINDOW })
+  async function ask(personId: string): Promise<Tree> {
     return familyScope(await api.tree({ focus: personId, ...FAMILY_SCOPE_WINDOW }))
   }
 
-  /** The window for `personId` at the current width; nothing is shown until `use`. */
+  /** The window for `personId`; it never fails, a failure is part of the answer. Nothing is
+   * shown until `use`. */
   async function fetch(personId: string): Promise<FamilyWindow> {
-    const onPhone = wanted.value
-    return { personId, phone: onPhone, tree: await ask(personId, onPhone) }
+    try {
+      return { personId, tree: await ask(personId), failure: '' }
+    } catch (error) {
+      return { personId, tree: null, failure: requestFailureMessage(error, FAILURE) }
+    }
   }
 
-  /** Shows a fetched window (null: none), then checks it against the width. */
+  /** Shows a fetched window (null: none). */
   function use(window: FamilyWindow | null) {
     token++
+    held = window?.personId ?? null
     tree.value = window?.tree ?? null
-    held = window ? { personId: window.personId, phone: window.phone } : null
-    phone.value = window?.phone ?? false
-    failure.value = ''
-    void settle()
+    failure.value = window?.failure ?? ''
+    retrying.value = false
   }
 
-  /** Asks again, for the person shown, when the window no longer matches the width. */
-  async function settle() {
-    // A failure belongs to the ask that failed: going back to the shown window drops it too.
-    failure.value = ''
-    if (!held || held.phone === wanted.value) return
-    const { personId } = held
-    const onPhone = wanted.value
+  /** «Try again»: asks once more for the person shown. */
+  async function retry() {
+    if (!held) return
+    const personId = held
     const mine = ++token
     retrying.value = true
     try {
-      const answer = await ask(personId, onPhone)
-      // The page showed another window since, or the width crossed back: nothing to change.
-      if (mine !== token || onPhone !== wanted.value) return
+      const answer = await ask(personId)
+      if (mine !== token) return
       tree.value = answer
-      held = { personId, phone: onPhone }
-      phone.value = onPhone
+      failure.value = ''
     } catch (error) {
-      // The diagram keeps what it had and says so; «Try again», the next crossing or a load
-      // asks again.
-      if (mine === token && onPhone === wanted.value)
-        failure.value = requestFailureMessage(error, 'The family diagram could not be loaded')
+      if (mine === token) failure.value = requestFailureMessage(error, FAILURE)
     } finally {
       if (mine === token) retrying.value = false
     }
   }
-  watch(wanted, () => void settle())
 
-  return { view, tree, phone, failure, retrying, retry: settle, fetch, use }
+  return { tree, failure, retrying, retry, fetch, use }
 }

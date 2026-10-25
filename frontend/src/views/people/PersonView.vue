@@ -86,12 +86,9 @@ const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const person = shallowRef<Person | null>(null)
-/** The family diagram: the family card's window, or on a phone parents, grandparents and children
- * (or the family's mini tree, the phone's «Family / Tree» switch). */
+/** The family diagram: the family card's window, on every width. */
 const {
-  view: familyView,
   tree,
-  phone: phoneFamilyOn,
   failure: familyFailure,
   retrying: familyRetrying,
   retry: retryFamily,
@@ -534,21 +531,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             />
           </div>
         </div>
-        <div v-if="tree" class="person-mini">
+        <div v-if="tree || familyFailure" class="person-mini">
           <FamilyDiagram
-            v-model:view="familyView"
             :tree="tree"
-            :cards="phoneFamilyOn"
             :person-id="p.id"
             :self-link="false"
             :failure="familyFailure"
             :retrying="familyRetrying"
             @retry="retryFamily"
             @add-parents="miniAddParents"
-          />
-          <div class="person-mini__foot">
-            <span class="person-mini__legend">{{ familySummary }}</span>
-          </div>
+          >
+            <template #line>
+              <div class="person-mini__foot">{{ familySummary }}</div>
+            </template>
+          </FamilyDiagram>
         </div>
       </PageCard>
 
@@ -997,7 +993,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   border-top: 1px solid var(--color-divider);
 }
 .person-mini__foot {
-  margin-top: 8px;
   font-size: 12px;
   color: var(--color-text-dim);
 }

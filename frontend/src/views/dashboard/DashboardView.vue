@@ -52,12 +52,9 @@ const treeSettings = useTreeSettingsStore()
 const auth = useAuthStore()
 
 const board = shallowRef<Dashboard | null>(null)
-/** The family diagram: the family card's window, or on a phone parents, grandparents and children. */
-/** The home person's family diagram, with the person page's phone «Family / Tree» switch. */
+/** The home person's family diagram, as on the person page. */
 const {
-  view: familyView,
   tree,
-  phone: phoneFamilyOn,
   failure: familyFailure,
   retrying: familyRetrying,
   retry: retryFamily,
@@ -323,19 +320,21 @@ function saved(person: PersonSummary) {
                 <div class="fam-row-sub home-person__life">{{ lifeLine(home.person) }}</div>
               </div>
             </div>
-            <div v-if="tree" class="home-tree">
+            <div v-if="tree || familyFailure" class="home-tree">
               <FamilyDiagram
-                v-model:view="familyView"
                 :tree="tree"
-                :cards="phoneFamilyOn"
                 :person-id="home.person.id"
                 :failure="familyFailure"
                 :retrying="familyRetrying"
                 @retry="retryFamily"
                 @add-parents="router.push(`/people/${home.person.id}`)"
-              />
+              >
+                <template #line>
+                  <div class="home-counts">{{ counts }}</div>
+                </template>
+              </FamilyDiagram>
             </div>
-            <div class="home-counts">{{ counts }}</div>
+            <div v-else class="home-counts">{{ counts }}</div>
             <div
               v-if="coverage.length"
               class="coverage"
@@ -533,6 +532,7 @@ function saved(person: PersonSummary) {
   overflow-wrap: anywhere;
 }
 .home-tree {
+  --fam-diagram-line-gap: 10px;
   margin-top: 14px;
   padding-top: 14px;
   border-top: 1px solid var(--color-divider);
@@ -541,6 +541,9 @@ function saved(person: PersonSummary) {
   margin-top: 10px;
   font-size: 12px;
   color: var(--color-text-dim);
+}
+.home-tree .home-counts {
+  margin-top: 0;
 }
 .coverage {
   display: grid;
