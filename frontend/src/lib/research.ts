@@ -59,7 +59,7 @@ export const SUGGESTION_SWITCHES: readonly {
   {
     group: 'death',
     label: 'Death date',
-    on: 'suggests a death date for people who have died without one.',
+    on: 'suggests adding a death for people who have died with none recorded.',
     off: 'no death-date suggestions.',
   },
   {

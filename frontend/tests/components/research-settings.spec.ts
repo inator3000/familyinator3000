@@ -149,7 +149,7 @@ describe('Settings → Research suggestions', () => {
     await mountCard()
     const death = () => switches().find((item) => item.text.includes('Death date'))!
     expect(death().text).toContain(
-      'On: suggests a death date for people who have died without one.',
+      'On: suggests adding a death for people who have died with none recorded.',
     )
     switchOf('Death date').click()
     await flushPromises()
