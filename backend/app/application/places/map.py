@@ -1,29 +1,38 @@
 """The Map page: the places that have coordinates, what happened at each, and
 the photos that can stand on the map.
 
-A place with coordinates is a pin. A place without its own stands at the
-smallest pinned place it lies in (a cemetery at its village), so its events,
-people and photos count there and nowhere else; one that lies in no pinned
-place is not on the map and only counted (``without_coordinates``). A photo
-stands where its own EXIF GPS says (``media.latitude``), else at its place's
-pin; it opens that pin's place.
+A place with coordinates is a pin. Its counts are its place page's: itself
+and every place inside it (a village counts its cemetery, a city its
+church, even when the church has a pin of its own), so the pin and the sheet
+it opens agree. A place without coordinates is drawn at the smallest pinned
+place it lies in; one that lies in none is not on the map and only counted
+(``without_coordinates``). A photo stands where its own EXIF GPS says
+(``media.latitude``), else at its place's pin; it opens that pin's place.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app import config
 from app.application import clock
 from app.application.archive import store
 from app.application.archive.places import PlaceIndex, load_places
 from app.application.places.queries import load_usage
 from app.contracts.map import MapOut
 from db.models import Media
+
+
+@dataclass(frozen=True, slots=True)
+class MapTiles:
+    """The raster tile server the browsers load, from the deployment's settings."""
+
+    url: str
+    attribution: str
 
 
 def _owners(index: PlaceIndex) -> dict[UUID, UUID]:
@@ -45,16 +54,15 @@ def _owners(index: PlaceIndex) -> dict[UUID, UUID]:
     return owner
 
 
-async def map_places(workspace: OperationContext, db: AsyncSession) -> MapOut:
+async def map_places(workspace: OperationContext, db: AsyncSession, tiles: MapTiles) -> MapOut:
     workspace_id = workspace.workspace_id
     index = await load_places(db, workspace_id, clock.today())
     usage = await load_usage(db, workspace_id)
     graph = (await store.load_graph(db, workspace_id)).graph
     owner = _owners(index)
-    members: dict[UUID, set[UUID]] = {pin: set() for pin in set(owner.values())}
-    for place_id, pin in owner.items():
-        members[pin].add(place_id)
-    photos_at: dict[UUID, int] = dict.fromkeys(members, 0)
+    pins = sorted(set(owner.values()), key=str)
+    inside = {pin: index.within(pin) for pin in pins}
+    linked: dict[UUID, int] = {}
     photos = []
     rows = await db.execute(
         select(Media.id, Media.title, Media.place_id, Media.latitude, Media.longitude)
@@ -67,9 +75,9 @@ async def map_places(workspace: OperationContext, db: AsyncSession) -> MapOut:
         .order_by(Media.id)
     )
     for media_id, title, place_id, latitude, longitude in rows:
+        if place_id is not None:
+            linked[place_id] = linked.get(place_id, 0) + 1
         pin = owner.get(place_id) if place_id is not None else None
-        if pin is not None:
-            photos_at[pin] += 1
         if latitude is not None and longitude is not None:
             point, source = (latitude, longitude), "gps"
         elif pin is not None:
@@ -89,8 +97,8 @@ async def map_places(workspace: OperationContext, db: AsyncSession) -> MapOut:
             }
         )
     places = []
-    for pin, inner in members.items():
-        events, people = usage.counts(inner, graph)
+    for pin in pins:
+        events, people = usage.counts(inside[pin], graph)
         row = index.rows[pin]
         places.append(
             {
@@ -99,14 +107,14 @@ async def map_places(workspace: OperationContext, db: AsyncSession) -> MapOut:
                 "longitude": row.longitude,
                 "events": events,
                 "people": people,
-                "photos": photos_at[pin],
+                "photos": sum(linked.get(place_id, 0) for place_id in inside[pin]),
             }
         )
     places.sort(key=lambda item: (item["name"].casefold(), str(item["id"])))
     without = sum(1 for row in index.rows.values() if row.latitude is None or row.longitude is None)
     return MapOut.model_validate(
         {
-            "tiles": {"url": config.MAP_TILE_URL, "attribution": config.MAP_TILE_ATTRIBUTION},
+            "tiles": {"url": tiles.url, "attribution": tiles.attribution},
             "places": places,
             "photos": photos,
             "without_coordinates": without,

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
 from app.application.name_forms import rules as name_form_rules
+from app.application.places.map import MapTiles
 from app.ports.files import FileLimits
 from app.ports.imports import ImportLimits
 from app.ports.persistence import UnitOfWorkFactory
@@ -92,6 +93,14 @@ def get_file_limits() -> FileLimits:
         media_max=config.FAMILY_MEDIA_MAX,
         upload_files_max=config.FAMILY_UPLOAD_FILES_MAX,
     )
+
+
+@lru_cache(maxsize=1)
+def get_map_tiles() -> MapTiles:
+    """The Map page's tile server (MAP_TILE_URL / MAP_TILE_ATTRIBUTION, checked at the
+    start by ``config``), read once (tests may override)."""
+
+    return MapTiles(url=config.MAP_TILE_URL, attribution=config.MAP_TILE_ATTRIBUTION)
 
 
 @lru_cache(maxsize=1)

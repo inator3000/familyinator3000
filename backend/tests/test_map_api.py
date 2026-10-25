@@ -102,12 +102,23 @@ async def test_pins_count_their_inner_places_and_photos_stand_where_they_were_ta
     pins = {item["id"]: item for item in body["places"]}
     assert set(pins) == {ids["verbivka"], ids["kyiv"], ids["church"]}
     assert [item["name"] for item in body["places"]] == ["Kyiv", "St Andrew's Church", "Verbivka"]
-    # The cemetery has no coordinates: its burial counts at Verbivka. The church has its own,
-    # so its residence is not Kyiv's. The region and Lviv are on no pin.
+    # A pin counts as its place page does: Verbivka its cemetery's burial, Kyiv its church's
+    # residence even though the church has a pin of its own. The region and Lviv are on no pin.
     verbivka, kyiv, church = pins[ids["verbivka"]], pins[ids["kyiv"]], pins[ids["church"]]
     assert (verbivka["events"], verbivka["people"], verbivka["photos"]) == (3, 2, 1)
-    assert (kyiv["events"], kyiv["people"], kyiv["photos"]) == (1, 1, 1)
+    assert (kyiv["events"], kyiv["people"], kyiv["photos"]) == (2, 2, 1)
     assert (church["events"], church["people"], church["photos"]) == (1, 1, 0)
+    # The sheet a pin opens is its place page: the same numbers there.
+    for pin in pins.values():
+        page = await owner.ok("GET", f"/api/places/{pin['id']}")
+        assert (len(page["events_here"]), len(page["people_here"])) == (
+            pin["events"],
+            pin["people"],
+        )
+        photos_there = await owner.ok(
+            "GET", "/api/media", place_id=pin["id"], place_inside="true", kind="photo"
+        )
+        assert photos_there["total"] == pin["photos"], pin["name"]
     assert (verbivka["latitude"], verbivka["longitude"]) == (49.61, 34.21)
     assert verbivka["full_name"] == "Verbivka, Poltava oblast"
     assert body["without_coordinates"] == 3  # the region, the cemetery, Lviv
@@ -127,7 +138,7 @@ async def test_pins_count_their_inner_places_and_photos_stand_where_they_were_ta
     assert gps_only["thumbnail_url"] == f"/api/media/{photo_ids['gps_only']}/thumbnail"
 
 
-async def test_the_tiles_come_from_the_settings(owner, api_database, monkeypatch):
+async def test_the_tiles_come_from_the_settings(owner, api_database):
     body = await owner.ok("GET", "/api/map/places")
     assert body["tiles"] == {
         "url": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -135,11 +146,18 @@ async def test_the_tiles_come_from_the_settings(owner, api_database, monkeypatch
     }
     assert (body["places"], body["photos"], body["without_coordinates"]) == ([], [], 0)
 
-    from app import config
+    from app.application.places.map import MapTiles
+    from app.main import app
+    from app.transport.dependencies import get_map_tiles
 
-    monkeypatch.setattr(config, "MAP_TILE_URL", "https://tiles.example.org/{z}/{x}/{y}.png?key=k")
-    monkeypatch.setattr(config, "MAP_TILE_ATTRIBUTION", "© Example, © OpenStreetMap contributors")
-    body = await owner.ok("GET", "/api/map/places")
+    app.dependency_overrides[get_map_tiles] = lambda: MapTiles(
+        url="https://tiles.example.org/{z}/{x}/{y}.png?key=k",
+        attribution="© Example, © OpenStreetMap contributors",
+    )
+    try:
+        body = await owner.ok("GET", "/api/map/places")
+    finally:
+        app.dependency_overrides.pop(get_map_tiles, None)
     assert body["tiles"]["url"] == "https://tiles.example.org/{z}/{x}/{y}.png?key=k"
     assert body["tiles"]["attribution"] == "© Example, © OpenStreetMap contributors"
 

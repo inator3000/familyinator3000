@@ -3519,10 +3519,10 @@
       },
       "MapPlaceOut": {
         "additionalProperties": false,
-        "description": "A pin: a place with coordinates, counting what happened at it and at the places\ninside it that have no coordinates of their own.",
+        "description": "A pin: a place with coordinates, counting what happened at it and at every place\ninside it, as its place page does.",
         "properties": {
           "events": {
-            "description": "Events at it (and its inner places without coordinates)",
+            "description": "Events at it or at a place inside it",
             "title": "Events",
             "type": "integer"
           },
@@ -3555,7 +3555,7 @@
             "type": "integer"
           },
           "photos": {
-            "description": "Photos linked to it or to those inner places",
+            "description": "Photos taken at it or at a place inside it",
             "title": "Photos",
             "type": "integer"
           },

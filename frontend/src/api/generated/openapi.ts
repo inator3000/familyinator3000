@@ -2831,13 +2831,13 @@ export interface components {
         };
         /**
          * MapPlaceOut
-         * @description A pin: a place with coordinates, counting what happened at it and at the places
-         *     inside it that have no coordinates of their own.
+         * @description A pin: a place with coordinates, counting what happened at it and at every place
+         *     inside it, as its place page does.
          */
         MapPlaceOut: {
             /**
              * Events
-             * @description Events at it (and its inner places without coordinates)
+             * @description Events at it or at a place inside it
              */
             events: number;
             /**
@@ -2866,7 +2866,7 @@ export interface components {
             people: number;
             /**
              * Photos
-             * @description Photos linked to it or to those inner places
+             * @description Photos taken at it or at a place inside it
              */
             photos: number;
             type: components["schemas"]["PlaceType"];

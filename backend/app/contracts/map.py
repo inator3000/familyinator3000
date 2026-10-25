@@ -25,14 +25,14 @@ class MapTilesOut(StrictResponseModel):
 
 
 class MapPlaceOut(PlaceRefOut):
-    """A pin: a place with coordinates, counting what happened at it and at the places
-    inside it that have no coordinates of their own."""
+    """A pin: a place with coordinates, counting what happened at it and at every place
+    inside it, as its place page does."""
 
     latitude: float
     longitude: float
-    events: int = Field(description="Events at it (and its inner places without coordinates)")
+    events: int = Field(description="Events at it or at a place inside it")
     people: int = Field(description="People with such an event, each once")
-    photos: int = Field(description="Photos linked to it or to those inner places")
+    photos: int = Field(description="Photos taken at it or at a place inside it")
 
 
 class MapPhotoOut(StrictResponseModel):
