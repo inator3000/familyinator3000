@@ -116,9 +116,18 @@ class Resolver:
         if ref is None or not ref.parts:
             return None
         chain = tuple(key(part) for part in ref.parts)
-        known = self._chains.get(chain)
-        if known is not None:
-            return known
+        # The chain names the place once (its identity); coordinates fill in whenever a
+        # mention brings them, an earlier one without MAP or not (audit 2 B-P2-2).
+        place_id = self._chains.get(chain)
+        if place_id is None:
+            place_id = await self._walk(db, ref)
+            self._chains[chain] = place_id
+        await self._fill_coordinates(db, place_id, ref)
+        return place_id
+
+    async def _walk(self, db: AsyncSession, ref: PlaceRef) -> UUID:
+        """The place of the chain: each part found under the one above it, or created."""
+
         parent: UUID | None = None
         total = len(ref.parts)
         place_id: UUID | None = None
@@ -131,6 +140,9 @@ class Resolver:
                 self.matched.add(found)
             parent = place_id = found
         assert place_id is not None
+        return place_id
+
+    async def _fill_coordinates(self, db: AsyncSession, place_id: UUID, ref: PlaceRef) -> None:
         if ref.latitude is not None and place_id not in self.coordinates:
             # Only a place without coordinates gets the file's.
             await db.execute(
@@ -152,8 +164,6 @@ class Resolver:
             self.coordinates.add(place_id)
             if place_id not in self.created:
                 self.coordinated.append((place_id, ref.latitude, ref.longitude))
-        self._chains[chain] = place_id
-        return place_id
 
     async def _create(self, db: AsyncSession, name: str, parent: UUID | None, kind: str) -> UUID:
         place_id = uuid7()
