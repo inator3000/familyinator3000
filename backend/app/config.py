@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import os
+import re
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 
@@ -24,19 +26,50 @@ FAMILY_UPLOAD_FILES_MAX = int(os.getenv("FAMILY_UPLOAD_FILES_MAX", "10"))
 # The Map page's raster tiles. OpenStreetMap's standard tiles by default (its tile
 # usage policy: this exact URL, its credit always visible); a self-hoster may point
 # them at their own tile server or a commercial one. The browser loads them, so the
-# URL must be https (the app's CSP allows images from https: only) and hold {z},
-# {x} and {y}; a key in it reaches every member's browser.
+# URL must be https (the app's CSP allows images from https: only) with a host, and
+# hold {z}, {x} and {y}; {s} and {r} are allowed too and no other field: one
+# Leaflet cannot fill (a provider's unreplaced {token}) stops the map from
+# drawing, so anything else refuses the start. A key in it reaches every
+# member's browser.
 MAP_TILE_URL = (
     os.getenv("MAP_TILE_URL", "").strip() or "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 )
 MAP_TILE_ATTRIBUTION = (
     os.getenv("MAP_TILE_ATTRIBUTION", "").strip() or "© OpenStreetMap contributors"
 )
-if not MAP_TILE_URL.startswith("https://") or not all(
-    part in MAP_TILE_URL for part in ("{z}", "{x}", "{y}")
-):
+MAP_TILE_FIELDS = {"{s}": "a", "{z}": "1", "{x}": "1", "{y}": "1", "{r}": ""}
+
+
+def _tile_url_problem(url: str) -> str | None:
+    """Why Leaflet's map cannot use ``url`` as its tile template, or ``None``."""
+
+    filled = url
+    for field, sample in MAP_TILE_FIELDS.items():
+        filled = filled.replace(field, sample)
+    unknown = re.findall(r"\{[^{}]*\}?|\}", filled)
+    if unknown:
+        return f"it holds {unknown[0]!r}, which is not a template field the map fills"
+    missing = [field for field in ("{z}", "{x}", "{y}") if field not in url]
+    if missing:
+        return f"{', '.join(missing)} missing"
+    try:
+        parts = urlsplit(filled)
+        parts.port  # noqa: B018 - a malformed port raises here
+    except ValueError as error:
+        return f"it is not a URL ({error})"
+    if parts.scheme != "https":
+        return "it is not https:// (the app's Content Security Policy loads https: images only)"
+    if parts.username is not None or parts.password is not None:
+        return "it holds a user name or password (browsers refuse them in image URLs)"
+    if not parts.hostname or not re.fullmatch(r"[a-z0-9._-]+|[0-9a-f:.]+", parts.hostname):
+        return "it names no host"
+    return None
+
+
+if (_problem := _tile_url_problem(MAP_TILE_URL)) is not None:
     raise RuntimeError(
-        "MAP_TILE_URL must be an https:// URL template with {z}, {x} and {y}, e.g."
+        f"MAP_TILE_URL is unusable: {_problem}. It must be an https:// URL template with a"
+        " host and {z}, {x} and {y} ({s} and {r} work too, no other field), e.g."
         " https://tile.openstreetmap.org/{z}/{x}/{y}.png"
     )
 

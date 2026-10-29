@@ -201,12 +201,16 @@ under the [OSM tile usage policy](https://operations.osmfoundation.org/policies/
 "Report a map issue" link always show on the map, the tiles are never
 prefetched). Two settings change it, read at the start:
 
-- `MAP_TILE_URL` — an `https://` URL template with `{z}`, `{x}` and `{y}`
-  (`{s}` works too); `https://tile.openstreetmap.org/{z}/{x}/{y}.png` by
-  default. Point it at your own tile server or a commercial one; a key in the
-  URL reaches every member's browser. The app refuses to start with a URL it
-  cannot use (http, or a placeholder missing): the app's Content Security
-  Policy loads images from `https:` only.
+- `MAP_TILE_URL` — an `https://` URL template with a host and `{z}`, `{x}`
+  and `{y}`; `{s}` (subdomain) and `{r}` (`@2x` on a high-density screen)
+  work too, and no other field; `https://tile.openstreetmap.org/{z}/{x}/{y}.png`
+  by default. Point it at your own tile server or a commercial one; a key in
+  the URL (`?key=…`, written out) reaches every member's browser. The app
+  refuses to start, naming `MAP_TILE_URL` and why, with a URL the map cannot
+  use: http (the app's Content Security Policy loads images from `https:`
+  only), no host, a user name or password in it, `{z}`, `{x}` or `{y}`
+  missing, or any other `{field}` (a provider's `{token}` or `{apikey}`
+  left unreplaced), which would stop the map from drawing.
 - `MAP_TILE_ATTRIBUTION` — the credit shown on the map, as plain text
   (`© OpenStreetMap contributors` by default); its "OpenStreetMap" links to the
   OSM copyright page. Keep the OSM credit for any tiles made from OSM data.

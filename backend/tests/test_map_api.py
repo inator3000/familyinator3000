@@ -167,15 +167,9 @@ async def test_the_tiles_come_from_the_settings(owner, api_database):
     assert body["tiles"]["attribution"] == "© Example, © OpenStreetMap contributors"
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://tile.example.org/{z}/{x}/{y}.png",  # the CSP loads https: images only
-        "https://tile.example.org/{z}/{x}.png",
-        "tile.openstreetmap.org/{z}/{x}/{y}.png",
-    ],
-)
-async def test_a_tile_url_the_map_cannot_use_stops_the_start(url):
+async def _start(url: str) -> tuple[int, str]:
+    """Import the config as the app's start does, with this MAP_TILE_URL."""
+
     env = {
         **os.environ,
         "DATABASE_URL": "sqlite+aiosqlite:///unused.db",
@@ -191,8 +185,46 @@ async def test_a_tile_url_the_map_cannot_use_stops_the_start(url):
         stderr=asyncio.subprocess.PIPE,
     )
     _out, err = await process.communicate()
-    assert process.returncode != 0
-    assert "MAP_TILE_URL must be an https:// URL template with {z}, {x} and {y}" in err.decode()
+    return process.returncode, err.decode()
+
+
+@pytest.mark.parametrize(
+    ("url", "reason"),
+    [
+        # The CSP loads https: images only.
+        ("http://tile.example.org/{z}/{x}/{y}.png", "it is not https://"),
+        ("tile.openstreetmap.org/{z}/{x}/{y}.png", "it is not https://"),
+        ("https://tile.example.org/{z}/{x}.png", "{y} missing"),
+        # A field Leaflet cannot fill throws while the map draws (audit D-P2-1).
+        ("https://tiles.example.test/{z}/{x}/{y}/{token}.png", "'{token}'"),
+        ("https://tiles.example.test/{z}/{x}/{y}.png?v={ver", "'{ver'"),
+        ("https://tiles.example.test/{z}/{x}/{y}}.png", "'}'"),
+        # Only the five fields: Leaflet's TMS {-y} is refused too.
+        ("https://tiles.example.test/{z}/{x}/{-y}.png", "'{-y}'"),
+        ("https:///{z}/{x}/{y}.png", "it names no host"),
+        ("https://tiles example.test/{z}/{x}/{y}.png", "it names no host"),
+        ("https://tiles.example.test:99999/{z}/{x}/{y}.png", "it is not a URL"),
+        ("https://me:secret@tiles.example.test/{z}/{x}/{y}.png", "user name or password"),
+    ],
+)
+async def test_a_tile_url_the_map_cannot_use_stops_the_start(url, reason):
+    code, err = await _start(url)
+    assert code != 0
+    assert "MAP_TILE_URL is unusable: " in err
+    assert reason in err
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        "https://{s}.tile.example.org/{z}/{x}/{y}{r}.png",
+        "https://tiles.example.org:8443/styles/basic/{z}/{x}/{y}.png?key=k&lang=uk",
+        "https://[2001:db8::1]/{z}/{x}/{y}.png",
+    ],
+)
+async def test_a_tile_url_the_map_can_use_starts(url):
+    assert await _start(url) == (0, "")
 
 
 async def test_viewers_read_it_and_other_archives_never_see_it(owner, api_database, stores):
