@@ -8,6 +8,7 @@ from uuid import UUID
 
 import anyio
 from inator_backend_kit.context import OperationContext
+from inator_backend_kit.file_storage import StoredObject
 from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -34,9 +35,13 @@ _UNDATED = 2**31
 
 @dataclass(frozen=True)
 class StoredFile:
-    data: bytes
+    """A stored variant opened for its download (the response closes it);
+    ``version`` names its bytes: they never change while it stays the same."""
+
+    stored: StoredObject
     content_type: str
     file_name: str
+    version: str
 
 
 async def media_pages(db: AsyncSession, workspace_id: UUID, rows: list[Media]) -> list[dict]:
@@ -197,15 +202,20 @@ async def read_file(
     media = await reads.get_media(db, workspace_id, media_id)
     if variant is not Variant.ORIGINAL and not is_image(media):
         raise errors.media_file_not_found()
-    data = await anyio.to_thread.run_sync(store.read, workspace_id, media.id, variant)
-    if data is None:
+    stored = await anyio.to_thread.run_sync(store.open, workspace_id, media.id, variant)
+    if stored is None:
         raise errors.media_file_not_found()
+    # A media id's variants are written once, with the upload whose digest it keeps.
+    version = f"{media.sha256}:{variant.value}"
     if variant is Variant.ORIGINAL:
         return StoredFile(
-            data, media.content_type, decode.download_name(media.file_name, media.content_type)
+            stored,
+            media.content_type,
+            decode.download_name(media.file_name, media.content_type),
+            version,
         )
     stem = media.file_name.rsplit(".", 1)[0] if "." in media.file_name else media.file_name
-    return StoredFile(data, decode.VARIANT_TYPE, f"{stem}-{variant.value}.webp")
+    return StoredFile(stored, decode.VARIANT_TYPE, f"{stem}-{variant.value}.webp", version)
 
 
 async def read_portrait(
@@ -221,7 +231,8 @@ async def read_portrait(
     ).scalar_one_or_none()
     if portrait is None:
         raise errors.portrait_not_found()
-    data = await anyio.to_thread.run_sync(store.read, workspace_id, portrait.id, Variant.PORTRAIT)
-    if data is None:
+    stored = await anyio.to_thread.run_sync(store.open, workspace_id, portrait.id, Variant.PORTRAIT)
+    if stored is None:
         raise errors.portrait_not_found()
-    return StoredFile(data, decode.VARIANT_TYPE, "portrait.webp")
+    # A new crop is a new portrait id: an id's square never changes.
+    return StoredFile(stored, decode.VARIANT_TYPE, "portrait.webp", f"{portrait.id}:portrait")

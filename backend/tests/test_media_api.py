@@ -209,6 +209,80 @@ async def test_a_cached_photo_is_asked_for_again_and_never_outlives_the_session(
     assert inline["etag"] != attached["etag"]
 
 
+class _CountingStore(DiskFileStore):
+    """The app's store, counting the bytes its reads take off the disk."""
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        self.bytes_read = 0
+
+    def read(self, workspace_id, file_id, variant):
+        data = super().read(workspace_id, file_id, variant)
+        self.bytes_read += len(data or b"")
+        return data
+
+    def open(self, workspace_id, file_id, variant):
+        stored = super().open(workspace_id, file_id, variant)
+        if stored is not None:
+            real_read, store = stored.handle.read, self
+
+            class Handle:
+                def read(self, size=-1):
+                    data = real_read(size)
+                    store.bytes_read += len(data)
+                    return data
+
+                def close(self):
+                    stored_handle.close()
+
+            stored_handle = stored.handle
+            object.__setattr__(stored, "handle", Handle())
+        return stored
+
+
+async def test_a_not_modified_answer_reads_no_file(api_database, tmp_path) -> None:
+    """A browser revalidating a cached photo or portrait (every view, ``no-cache``)
+    gets its 304 without the file being read off the disk; a changed one
+    still gets every byte."""
+
+    from app.main import app
+
+    store = _CountingStore(tmp_path / "family-files", DiskSpaceGuard(tmp_path, 0))
+    app.dependency_overrides[get_file_store] = lambda: store
+    try:
+        alice = await member(api_database, "alice")
+        person = await alice.person(name("Mykola", "Kovalenko"))
+        photo = await _photo(alice, image_bytes("red", (100, 100)), "a.png", person_id=person["id"])
+        portrait = await alice.ok(
+            "PUT",
+            f"/api/people/{person['id']}/portrait",
+            {"media_id": photo["id"], "crop": {"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.5}},
+        )
+        urls = [photo["file_url"], photo["thumbnail_url"], photo["preview_url"]]
+        for url in [*urls, portrait["portrait_url"]]:
+            status, headers, full = await download(alice, url)
+            assert status == 200 and full
+            store.bytes_read = 0
+            status, raw, body = await app_request_raw(
+                "GET",
+                url,
+                headers={
+                    "authorization": f"Bearer {alice.token}",
+                    "if-none-match": headers["etag"],
+                },
+                client_host=alice.host,
+            )
+            assert (status, body) == (304, b"")
+            assert store.bytes_read == 0, url
+            assert {k.lower(): v for k, v in raw}["cache-control"] == "private, no-cache"
+            store.bytes_read = 0
+            status, _, body = await download(alice, url)
+            assert (status, body) == (200, full)
+            assert store.bytes_read == len(full)
+    finally:
+        app.dependency_overrides.pop(get_file_store, None)
+
+
 async def test_several_files_in_one_upload_are_linked_in_order(api_database, file_store) -> None:
     alice = await member(api_database, "alice")
     people = await _family(alice)

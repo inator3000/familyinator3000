@@ -8,6 +8,8 @@ from enum import StrEnum
 from typing import Protocol
 from uuid import UUID
 
+from inator_backend_kit.file_storage import StoredObject
+
 
 class Variant(StrEnum):
     """The stored objects of one file id: the bytes as uploaded, an image's
@@ -39,6 +41,9 @@ class FileStore(Protocol):
         """Store each variant atomically; on failure none of them stays behind."""
 
     def read(self, workspace_id: UUID, file_id: UUID, variant: Variant) -> bytes | None: ...
+
+    def open(self, workspace_id: UUID, file_id: UUID, variant: Variant) -> StoredObject | None:
+        """The variant opened for streaming (the caller closes it), or ``None``."""
 
     def remove(self, workspace_id: UUID, file_id: UUID) -> None:
         """Remove every variant; a missing one is already gone."""

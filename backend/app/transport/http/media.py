@@ -12,14 +12,13 @@ so a signed-out browser never shows a cached photo without the API's say.
 
 from __future__ import annotations
 
-import hashlib
-from urllib.parse import quote
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.dependency_error_responses import cursor_error_responses
 from inator_backend_kit.disk_space import INSUFFICIENT_STORAGE
+from inator_backend_kit.file_responses import FileCache, file_etag, stored_file_response
 from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -65,50 +64,20 @@ def _binary_response(*media_types: str) -> dict:
     }
 
 
-def _content_disposition(disposition: str, name: str) -> str:
-    fallback = (
-        "".join(
-            char if char.isascii() and (char.isalnum() or char in " ._-()") else "_"
-            for char in name
-        ).strip()
-        or "file"
-    )
-    return f"{disposition}; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
-
-
-def _etag(stored: queries.StoredFile, disposition: str) -> str:
-    digest = hashlib.sha256(stored.data)
-    for part in (stored.content_type, stored.file_name, disposition):
-        digest.update(b"\x00" + part.encode("utf-8"))
-    return f'"{digest.hexdigest()[:32]}"'
-
-
-def _matches(request: Request, etag: str) -> bool:
-    """Whether ``If-None-Match`` names this version (weak or strong, or ``*``)."""
-
-    header = request.headers.get("if-none-match")
-    if not header:
-        return False
-    tags = [tag.strip() for tag in header.split(",")]
-    return "*" in tags or any(tag.removeprefix("W/") == etag for tag in tags)
-
-
 def _file_response(
-    request: Request, stored: queries.StoredFile, disposition: str = "inline"
+    request: Request, file: queries.StoredFile, disposition: str = "inline"
 ) -> Response:
-    etag = _etag(stored, disposition)
-    headers = {"ETag": etag, "Cache-Control": "private, no-cache"}
-    if _matches(request, etag):
-        return Response(status_code=304, headers=headers)
-    return Response(
-        content=stored.data,
-        media_type=stored.content_type,
-        headers={
-            **headers,
-            "Content-Disposition": _content_disposition(disposition, stored.file_name),
-            "X-Content-Type-Options": "nosniff",
-            "Content-Security-Policy": "default-src 'none'; sandbox",
-        },
+    """Stream the opened file (``private, no-cache``); a matching
+    ``If-None-Match`` is a bodiless 304 and the file is closed unread."""
+
+    return stored_file_response(
+        file.stored,
+        request=request,
+        media_type=file.content_type,
+        file_name=file.file_name,
+        cache=FileCache.REVALIDATE,
+        disposition=disposition,
+        etag=file_etag(file.version, file.content_type, file.file_name, disposition),
     )
 
 
