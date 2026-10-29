@@ -153,6 +153,8 @@ const typeOptions = PLACE_TYPES.map((type) => ({
 // Gone with the component: an answer for a closed or reopened sheet picks nothing.
 const createGate = useRequestGate()
 const { pending: creating, run: create } = useAsyncAction(async () => {
+  // The button and Enter in the name field share this gate.
+  if (archive.active) return
   problems.value = {}
   failure.value = ''
   const name = newName.value.trim()
