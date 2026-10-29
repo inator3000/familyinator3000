@@ -10,6 +10,7 @@ import pytest
 from tests.family_support import name, vital
 from tests.gedcom_roundtrip import export
 from tests.gedcom_support import imported, lines
+from tests.media_support import image_bytes, upload
 from tests.test_missing_media import attach, missing
 
 pytestmark = pytest.mark.asyncio
@@ -159,6 +160,31 @@ async def test_a_merged_person_s_primary_missing_photo_does_not_make_a_second_pr
     rows = olena.splitlines()
     # The primary is the survivor's own file.
     assert rows[rows.index("2 _PRIM Y") - 1] == "1 OBJE @O1@", olena
+
+
+async def test_a_merged_person_s_primary_missing_photo_leaves_the_survivor_s_portrait_primary(
+    owner, api_database, stores
+):
+    # The survivor's portrait is a photo uploaded in the app; the merged Olena has a
+    # missing file marked primary. The export marks only the portrait's photo.
+    first, second = await _imported_olenas(
+        owner, api_database, stores, _olenas((), ("1 OBJE @O2@", "2 _PRIM Y"), version="5.5.1")
+    )
+    status, photo = await upload(
+        owner, image_bytes(size=(400, 400)), "own.png", person_id=first["id"]
+    )
+    assert status == 201, photo
+    await owner.ok(
+        "PUT",
+        f"/api/people/{first['id']}/portrait",
+        {"media_id": photo["id"], "crop": {"x": 0, "y": 0, "w": 0.5, "h": 0.5}},
+    )
+    await owner.ok("POST", f"/api/people/{second['id']}/merge", {"into": first["id"]})
+    text = (await export(owner, "5.5.1")).decode()
+    (olena,) = [chunk for chunk in text.split("\n0 ") if "1 NAME Olena /Savchuk/" in chunk]
+    rows = olena.splitlines()
+    assert olena.count("_PRIM Y") == 1, olena
+    assert rows[rows.index("2 _PRIM Y") - 1] != "1 OBJE @O2@", olena
 
 
 async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survivor(
