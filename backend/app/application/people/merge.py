@@ -630,17 +630,29 @@ class Merger:
         await self.db.flush()
 
     async def missing_media(self) -> None:
-        """The links of missing files to what went name what it reads as now; a file
-        shown with both keeps one link, with the crop and the primary mark of either."""
+        """The links of missing files to what went name what it reads as now. A file
+        shown with both keeps the link of what stays, its empty crop or kept lines
+        filled from the other's; the merged person's primary mark passes only to a
+        survivor that has no portrait and no primary file of its own (as
+        ``portrait_and_media`` keeps the target's portrait)."""
 
-        rows = (
-            await self.db.execute(
-                select(MissingMedia).where(MissingMedia.workspace_id == self.workspace_id)
-            )
-        ).scalars()
-        for row in list(rows):
+        rows = list(
+            (
+                await self.db.execute(
+                    select(MissingMedia).where(MissingMedia.workspace_id == self.workspace_id)
+                )
+            ).scalars()
+        )
+        target = str(self.target.id)
+        has_primary = self.counts.portrait == "kept" or any(
+            link.get("primary") and (link.get("target"), link.get("id")) == ("person", target)
+            for row in rows
+            for link in row.links or []
+        )
+        for row in rows:
             links: list[dict] = []
-            moved = False
+            moved_at: set[int] = set()  # indexes in ``links`` of moved links
+            changed = False
             for link in row.links or []:
                 link = dict(link)
                 try:
@@ -648,24 +660,36 @@ class Merger:
                 except ValueError:
                     new = None
                 if new is not None:
-                    link["id"], moved = str(new), True
-                twin = next(
+                    changed = True
+                    link["id"] = str(new)
+                    if link["target"] == "person" and has_primary:
+                        link.pop("primary", None)
+                key = (link.get("target"), link.get("id"))
+                at = next(
                     (
-                        x
-                        for x in links
-                        if (x.get("target"), x.get("id")) == (link["target"], link["id"])
+                        i
+                        for i, x in enumerate(links)
+                        if (x.get("target"), x.get("id")) == key and (new or i in moved_at)
                     ),
                     None,
                 )
-                if twin is None:
+                if at is None:
+                    if new is not None:
+                        moved_at.add(len(links))
                     links.append(link)
                     continue
-                for key in ("crop", "data"):
-                    if twin.get(key) is None and link.get(key) is not None:
-                        twin[key] = link[key]
-                if link.get("primary"):
-                    twin["primary"] = True
-            if moved:
+                keep, other = links[at], link
+                if at in moved_at and new is None:
+                    # What stays had its own link: that one wins.
+                    keep, other = link, links[at]
+                    links[at] = keep
+                    moved_at.discard(at)
+                for name in ("crop", "data"):
+                    if keep.get(name) is None and other.get(name) is not None:
+                        keep[name] = other[name]
+                if other.get("primary"):
+                    keep["primary"] = True
+            if changed:
                 row.links = links
                 self.counts.missing_media += 1
         await self.db.flush()

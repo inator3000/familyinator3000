@@ -12,7 +12,7 @@ commit and removed again if the commit fails.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
@@ -360,17 +360,22 @@ async def _attach(
             resolver = await Resolver.load(db, workspace_id, workspace.actor_id)
             for media_id, entries, name, data, stored, kind in prepared:
                 ids = [entry.id for entry in entries]
-                still = set(
+                # Their links as they are now: a merge since they were read moved some.
+                still = dict(
                     (
                         await db.execute(
-                            select(MissingMedia.id).where(
+                            select(MissingMedia.id, MissingMedia.links).where(
                                 MissingMedia.workspace_id == workspace_id,
                                 MissingMedia.id.in_(ids),
                             )
                         )
-                    ).scalars()
+                    ).all()
                 )
-                alive = [entry for entry in entries if entry.id in still]
+                alive = [
+                    replace(entry, links=list(still[entry.id] or []))
+                    for entry in entries
+                    if entry.id in still
+                ]
                 if not alive:
                     skipped.append(media_id)
                     continue

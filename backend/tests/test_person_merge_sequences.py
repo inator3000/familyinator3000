@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from tests.family_support import name, vital
+from tests.gedcom_roundtrip import export
 from tests.gedcom_support import imported, lines
 from tests.test_missing_media import attach, missing
 
@@ -102,3 +103,85 @@ async def test_a_missing_photo_of_both_merged_people_keeps_one_link_and_its_crop
     assert region is not None
     # ``attach`` uploads a 200×200 picture: left 40, top 30 → 0.2, 0.15.
     assert (round(region["x"], 2), round(region["y"], 2)) == (0.2, 0.15)
+
+
+def _olenas(*objects: tuple[str, ...], version: str = "7.0") -> bytes:
+    rows = []
+    for number, lines_ in enumerate(objects, start=1):
+        rows += [f"0 @I{number}@ INDI", "1 NAME Olena /Savchuk/", *lines_]
+    rows += ["0 @O1@ OBJE", "1 FILE photos/olena.jpg", "2 FORM image/jpeg"]
+    rows += ["0 @O2@ OBJE", "1 FILE photos/olena-2.jpg", "2 FORM image/jpeg"]
+    return lines(*rows, version=version).encode()
+
+
+async def _imported_olenas(owner, api_database, stores, data: bytes) -> list[dict]:
+    done = await imported(owner, api_database, stores, data)
+    assert done["status"] == "done", done
+    return sorted((await owner.ok("GET", "/api/people"))["items"], key=lambda p: p["id"])
+
+
+async def test_the_survivor_keeps_its_own_crop_of_a_missing_photo_both_had(
+    owner, api_database, stores
+):
+    # Both Olenas show the same missing file, each cut her own way; the first is merged
+    # into the second: the upload cuts the survivor as she was cut, not as the other.
+    first, second = await _imported_olenas(
+        owner,
+        api_database,
+        stores,
+        _olenas(
+            ("1 OBJE @O1@", "2 CROP", "3 TOP 10", "3 LEFT 10", "3 HEIGHT 50", "3 WIDTH 50"),
+            ("1 OBJE @O1@", "2 CROP", "3 TOP 30", "3 LEFT 40", "3 HEIGHT 150", "3 WIDTH 100"),
+        ),
+    )
+    await owner.ok("POST", f"/api/people/{first['id']}/merge", {"into": second["id"]})
+    assert (await attach(owner, "olena.jpg"))["attached"] == 1
+    (photo,) = (await owner.ok("GET", f"/api/people/{second['id']}"))["media"]
+    region = photo["region"]
+    assert (round(region["x"], 2), round(region["y"], 2)) == (0.2, 0.15)
+
+
+async def test_a_merged_person_s_primary_missing_photo_does_not_make_a_second_primary(
+    owner, api_database, stores
+):
+    # Each Olena has her own missing photo marked primary (5.5.1 ``_PRIM Y``). The
+    # survivor keeps hers as the primary one: her record is exported with one.
+    first, second = await _imported_olenas(
+        owner,
+        api_database,
+        stores,
+        _olenas(("1 OBJE @O1@", "2 _PRIM Y"), ("1 OBJE @O2@", "2 _PRIM Y"), version="5.5.1"),
+    )
+    await owner.ok("POST", f"/api/people/{second['id']}/merge", {"into": first["id"]})
+    text = (await export(owner, "5.5.1")).decode()
+    (olena,) = [chunk for chunk in text.split("\n0 ") if "1 NAME Olena /Savchuk/" in chunk]
+    assert olena.count("_PRIM Y") == 1, olena
+    rows = olena.splitlines()
+    # The primary is the survivor's own file.
+    assert rows[rows.index("2 _PRIM Y") - 1] == "1 OBJE @O1@", olena
+
+
+async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survivor(
+    owner, api_database, stores, monkeypatch
+):
+    # The upload writes the files first and links them afterwards; a merge that
+    # commits in between must not leave the photo on nobody.
+    first, second = await _imported_olenas(
+        owner, api_database, stores, _olenas(("1 OBJE @O1@",), ("1 OBJE @O2@",))
+    )
+    from app.application.imports import missing as missing_module
+
+    original = missing_module.store_then_commit
+
+    async def merge_in_between(store_, workspace_id, files, commit):
+        async def merged_then_commit():
+            await owner.ok("POST", f"/api/people/{second['id']}/merge", {"into": first["id"]})
+            return await commit()
+
+        return await original(store_, workspace_id, files, merged_then_commit)
+
+    monkeypatch.setattr(missing_module, "store_then_commit", merge_in_between)
+    assert (await attach(owner, "olena-2.jpg"))["attached"] == 1
+    monkeypatch.setattr(missing_module, "store_then_commit", original)
+    page = await owner.ok("GET", f"/api/people/{first['id']}")
+    assert len(page["media"]) == 1
