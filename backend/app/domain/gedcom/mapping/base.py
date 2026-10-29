@@ -225,14 +225,27 @@ class MapperBase:
     def _notes_inline(self, node: Node, kept: Raw) -> Raw:
         """``kept`` (``raw(node)``) with each NOTE / SNOTE pointing to a shared note written as
         that note's text: the shared note records are not kept (``records._HANDLED_RECORDS``),
-        so the pointer could not be written back (audit 2 B-P2-4)."""
+        so the pointer could not be written back (audit 2 B-P2-4). As a shared note copied onto
+        a record: each copy cut to ``NOTE`` and counted against the file's text budget
+        (``cut``), and one copy per place however often its lines point to it."""
 
-        for child, out in zip(node.children, kept.get("c", []), strict=True):
-            if child.tag in ("NOTE", "SNOTE") and child.pointer is not None:
-                text = self.note_text(child)
-                if text:
-                    out.clear()
-                    out.update({"t": "NOTE", "v": text})
-            else:
-                self._notes_inline(child, out)
+        seen: set[str] = set()
+
+        def inline(item: Node, out: Raw) -> None:
+            children = []
+            for child, child_out in zip(item.children, out.get("c", []), strict=True):
+                if child.tag in ("NOTE", "SNOTE") and child.pointer is not None:
+                    if child.pointer in seen:
+                        continue
+                    seen.add(child.pointer)
+                    text = self.cut(self.note_text(child), NOTE, "Place note")
+                    if text:
+                        child_out = {"t": "NOTE", "v": text}
+                else:
+                    inline(child, child_out)
+                children.append(child_out)
+            if "c" in out:
+                out["c"] = children
+
+        inline(node, kept)
         return kept
