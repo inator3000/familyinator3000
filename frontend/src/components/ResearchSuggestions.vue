@@ -26,9 +26,12 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
       size="sm"
     />
     <div class="fam-rows fam-suggest__rows">
+      <!-- A row is no control of its own: Tab goes straight to its buttons (audit 2 C-P2-1). -->
       <InteractiveRow
         v-for="(item, index) in suggestions"
         :key="item.key"
+        :interactive="false"
+        :hoverable="false"
         :last="index === suggestions.length - 1"
       >
         <template v-if="!compact" #leading
