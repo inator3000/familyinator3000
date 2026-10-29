@@ -13,7 +13,7 @@ import pytest
 from app.domain.gedcom import check
 from tests.family_support import member, name, vital
 from tests.gedcom_roundtrip import export
-from tests.gedcom_support import imported, lines
+from tests.gedcom_support import imported, lines, photo, zipped
 from tests.media_support import image_bytes, upload
 from tests.test_missing_media import attach, missing
 
@@ -292,5 +292,59 @@ async def test_a_merge_keeps_the_gedcom_lines_of_what_it_joins(
         if round_ == "export":
             # The same again from a fresh archive that imports this export.
             owner = await member(api_database, f"again-{version}".replace(".", ""))
+            done = await imported(owner, api_database, stores, exported, "export.gdz")
+            assert done["status"] == "done", done
+
+
+async def test_an_export_after_the_survivor_is_deleted_still_works(owner, api_database, stores):
+    # Rei r1 (#185): the merged lines stay behind a deleted survivor; the export of the
+    # rest of the archive is not stopped by them.
+    done = await imported(owner, api_database, stores, _twins_with_extensions("7.0"))
+    assert done["status"] == "done", done
+    ivans = sorted(
+        (p for p in (await owner.ok("GET", "/api/people"))["items"] if p["given"] == "Ivan"),
+        key=lambda p: p["id"],
+    )
+    await owner.ok("POST", f"/api/people/{ivans[1]['id']}/merge", {"into": ivans[0]["id"]})
+    await owner.ok("DELETE", f"/api/people/{ivans[0]['id']}")
+    for version in ("5.5.1", "7.0"):
+        text = _gedcom(await export(owner, version, with_media=True))
+        assert "1 NAME Observer /Vyhadanyi/" in text
+        assert "1 NAME Ivan /Vyhadanyi/" not in text
+
+
+@pytest.mark.parametrize("version", ["5.5.1", "7.0"])
+async def test_a_merge_keeps_the_lines_of_a_photo_link_both_had(
+    owner, api_database, stores, version
+):
+    # Both Ivans show the same photo, each link with its own extension line: the
+    # survivor's one link keeps both, through the export and an import of it.
+    data = lines(
+        "0 @I1@ INDI", "1 NAME Ivan /Vyhadanyi/", "1 OBJE @M1@", "2 _LINK_TAG original-link",
+        "0 @I2@ INDI", "1 NAME Ivan /Vyhadanyi/", "1 OBJE @M1@", "2 _LINK_TAG source-link",
+        "0 @M1@ OBJE", "1 FILE photos/ivan.jpg", "2 FORM image/jpeg",
+        version=version,
+    ).encode()  # fmt: skip
+    archive = zipped({"family.ged": data, "photos/ivan.jpg": photo()})
+    done = await imported(owner, api_database, stores, archive, "family.zip")
+    assert done["status"] == "done", done
+    ivans = sorted(
+        (p for p in (await owner.ok("GET", "/api/people"))["items"] if p["given"] == "Ivan"),
+        key=lambda p: p["id"],
+    )
+    await owner.ok("POST", f"/api/people/{ivans[1]['id']}/merge", {"into": ivans[0]["id"]})
+    for round_ in ("export", "again"):
+        exported = await export(owner, version, with_media=True)
+        text = _gedcom(exported)
+        (ivan,) = [rows for rows in _records(text).values() if "1 NAME Ivan /Vyhadanyi/" in rows]
+        (obje,) = [i for i, row in enumerate(ivan) if row.startswith("1 OBJE")]
+        below = ivan[obje + 1 :]
+        below = below[: next((i for i, r in enumerate(below) if r.startswith("1 ")), len(below))]
+        assert {"2 _LINK_TAG original-link", "2 _LINK_TAG source-link"} <= set(below), (
+            round_,
+            ivan,
+        )
+        if round_ == "export":
+            owner = await member(api_database, f"photo-{version}".replace(".", ""))
             done = await imported(owner, api_database, stores, exported, "export.gdz")
             assert done["status"] == "done", done

@@ -161,9 +161,10 @@ class ExporterBase:
                     self.xrefs.imported.setdefault((row.import_id, merged), self.xrefs.of[key])
         # A person or family merged into another: its pointers reach the one that stays.
         for (kind, record_id), rows in snap.merged_kept.items():
-            if kind not in ("person", "family"):
+            # Rows of a survivor deleted since (``gedcom_records`` has no foreign key).
+            survivor = self.xrefs.of.get((kind, record_id))
+            if kind not in ("person", "family") or survivor is None:
                 continue
-            survivor = self.xrefs.of[(kind, record_id)]
             for row in rows:
                 aliases = [row.xref] if row.xref else []
                 if kind == "family":
