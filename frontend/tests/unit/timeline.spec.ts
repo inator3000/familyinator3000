@@ -8,7 +8,7 @@ import {
   groupByGeneration,
   labelledTicks,
 } from '../../src/lib/timeline'
-import { lifespan, timelineEvent } from '../support/timelineFixtures'
+import { lifespan, lifespanPage, timelineEvent } from '../support/timelineFixtures'
 
 const TODAY = 2026
 
@@ -83,10 +83,10 @@ describe('bar ends', () => {
 describe('the year axis', () => {
   it('runs from a decade before the earliest start to today, with decade ticks', () => {
     const axis = chartAxis(
-      [
+      lifespanPage(null, [
         lifespan('Hryhorii', 2, { year: 1862, approx: true }, { year: 1920 }),
         lifespan('Andrii', 0, { year: 1994 }, null, { living: true }),
-      ],
+      ]),
       TODAY,
     )
     expect(axis.from).toBe(1850)
@@ -98,14 +98,21 @@ describe('the year axis', () => {
   })
 
   it('counts a stub before a known death and keeps a minimum span', () => {
-    expect(chartAxis([lifespan('Only death', 1, null, { year: 1920 })], TODAY).from).toBe(1900)
-    expect(chartAxis([lifespan('Baby', 0, { year: 2024 }, null)], TODAY).from).toBe(1960)
-    expect(chartAxis([], TODAY).from).toBe(1960)
+    expect(
+      chartAxis(lifespanPage(null, [lifespan('Only death', 1, null, { year: 1920 })]), TODAY).from,
+    ).toBe(1900)
+    expect(
+      chartAxis(lifespanPage(null, [lifespan('Baby', 0, { year: 2024 }, null)]), TODAY).from,
+    ).toBe(1960)
+    expect(chartAxis(lifespanPage(null, []), TODAY).from).toBe(1960)
   })
 })
 
 describe('tick labels', () => {
-  const axis = chartAxis([lifespan('Hryhorii', 2, { year: 1862 }, { year: 1920 })], TODAY)
+  const axis = chartAxis(
+    lifespanPage(null, [lifespan('Hryhorii', 2, { year: 1862 }, { year: 1920 })]),
+    TODAY,
+  )
 
   it('leaves out a label that would crowd "today" or stick out of the start', () => {
     // 1280 px: about 52 px a decade.

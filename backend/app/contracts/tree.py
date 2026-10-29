@@ -336,6 +336,27 @@ class UpcomingKind(StrEnum):
     DEATH = "death"
 
 
+class UpcomingType(StrEnum):
+    """The events whose dates come round."""
+
+    BIRTH = "birth"
+    MARRIAGE = "marriage"
+    DEATH = "death"
+
+
+class UpcomingPersonOut(StrictResponseModel):
+    """What an upcoming date's row names of a person (a year's list holds thousands)."""
+
+    id: UUID
+    display_name: str = Field(description="Primary name: given, patronymic, surname")
+    given: str | None
+    surname: str | None
+    birth_surname: str = Field(
+        description="Surname of the first birth name in the primary's script; 'unknown' if none"
+    )
+    living: bool
+
+
 class UpcomingOut(StrictResponseModel):
     kind: UpcomingKind = Field(
         description="birthday: the living turn N; birth: the dead would be N; "
@@ -364,7 +385,7 @@ class UpcomingOut(StrictResponseModel):
         description="Years from the event to `on`; null on a dead person's birthday while "
         "Ages of the dead is off"
     )
-    people: list[PersonSummaryOut] = Field(description="The person, or a marriage's partners")
+    people: list[UpcomingPersonOut] = Field(description="The person, or a marriage's partners")
     ended: bool = Field(
         description="An anniversary of a marriage that ended in a divorce, annulment or separation"
     )
@@ -395,6 +416,9 @@ class UpcomingPageOut(StrictResponseModel):
         description="Each date once, at its next time. Soonest first, month-only dates after "
         "the days; on one day living birthdays first, then the oldest dates"
     )
+    next_cursor: str | None
+    has_more: bool
+    total: int = Field(description="The dates in the range (of the types asked for)")
 
 
 class RecentPersonOut(StrictResponseModel):

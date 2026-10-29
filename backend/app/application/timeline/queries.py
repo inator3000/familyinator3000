@@ -9,7 +9,6 @@ from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.pagination import CursorCodec
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import clock, errors
@@ -28,7 +27,6 @@ from app.domain import dates
 from app.domain import event_order as event_rules
 from app.domain import names as name_rules
 from app.domain.graph import FamilyGraph
-from db.models import Person
 
 # Version 2: the order of ``event_order.chronological`` (exact days ahead of
 # approximate ones within a year); a version-1 cursor is refused. Each direction
@@ -42,6 +40,14 @@ TIMELINE_CURSORS = {
     )
     for order, sort in ((TimelineOrder.OLDEST, "date"), (TimelineOrder.NEWEST, "date-desc"))
 }
+
+
+LIFESPAN_CURSOR = CursorCodec(
+    namespace="familyinator.lifespans",
+    sort="generation",
+    version=1,
+    key_types=(int, int, int, int, str, UUID),
+)
 
 
 def generations(graph: FamilyGraph, focus: UUID, allowed: set[UUID] | None) -> dict[UUID, int]:
@@ -223,22 +229,29 @@ async def lifespans(
     *,
     person_id: UUID | None,
     scope: TimelineScope,
+    limit: int | None = None,
+    cursor: str | None = None,
     workspace: OperationContext,
     db: AsyncSession,
 ) -> TimelinePeopleOut:
+    """The lifespans in scope; with ``limit`` a page of them after ``cursor``, with what the
+    chart draws of all of them (how many per generation, where the year axis starts)."""
+
     workspace_id = workspace.workspace_id
     focus = await _focus(db, workspace, person_id)
-    rows = await store.load_graph(db, workspace_id)
-    people = in_scope(rows.graph, focus, scope)
-    if people is None:
-        people = set(
-            (
-                await db.execute(select(Person.id).where(Person.workspace_id == workspace_id))
-            ).scalars()
-        )
+    query = {"person_id": str(focus) if focus else None, "scope": scope.value}
+    after = LIFESPAN_CURSOR.decode(cursor, query=query) if cursor else None
+    if scope is TimelineScope.EVERYONE:
+        # The whole archive's snapshot is kept until it changes: the next page reads it again.
+        snap = await snapshot(db, workspace_id)
+        rows = snap.rows
+        people = set(snap.people)
+    else:
+        rows = await store.load_graph(db, workspace_id)
+        people = in_scope(rows.graph, focus, scope) or set()
+        snap = await snapshot(db, workspace_id, people, rows=rows)
     allowed = None if scope is TimelineScope.EVERYONE else people
     levels = generations(rows.graph, focus, allowed) if focus else {}
-    snap = await snapshot(db, workspace_id, people, rows=rows)
     items = []
     for pid in people:
         summary = snap.summary(pid)
@@ -252,20 +265,48 @@ async def lifespans(
                 else _life_end(summary["death"], "death" in summary["conflicts"]),
             }
         )
-
-    def order(item: dict) -> tuple:
-        level = item["generation"]
-        start = item["start"]
-        return (
-            level is None,
-            -(level or 0),
-            start is None,
-            start["year"] if start else 0,
-            name_rules.sort_key(item["person"]["display_name"]),
-            str(item["person"]["id"]),
-        )
-
-    items.sort(key=order)
+    items.sort(key=lambda item: _comparable(_lifespan_key(item)))
+    counts: dict[int | None, int] = {}
+    for item in items:
+        counts[item["generation"]] = counts.get(item["generation"], 0) + 1
+    births = [item["start"]["year"] for item in items if item["start"]]
+    unborn_deaths = [item["end"]["year"] for item in items if not item["start"] and item["end"]]
+    total = len(items)
+    if after is not None:
+        mark = _comparable(tuple(after))
+        items = [item for item in items if _comparable(_lifespan_key(item)) > mark]
+    page = items if limit is None else items[:limit]
+    has_more = len(items) > len(page)
+    next_cursor = (
+        LIFESPAN_CURSOR.encode(*_lifespan_key(page[-1]), query=query) if has_more else None
+    )
     return TimelinePeopleOut.model_validate(
-        {"focus": snap.summary(focus) if focus else None, "people": items}
+        {
+            "focus": snap.summary(focus) if focus else None,
+            "people": page,
+            "next_cursor": next_cursor,
+            "has_more": has_more,
+            "total": total,
+            "generations": [
+                {"generation": level, "count": count} for level, count in counts.items()
+            ],
+            "first_birth": min(births, default=None),
+            "first_death_unborn": min(unborn_deaths, default=None),
+        }
+    )
+
+
+def _lifespan_key(item: dict) -> tuple:
+    """Oldest generation first (the unconnected last), then by birth year (the unborn last)
+    and name."""
+
+    level = item["generation"]
+    start = item["start"]
+    return (
+        int(level is None),
+        -(level or 0),
+        int(start is None),
+        start["year"] if start else 0,
+        name_rules.sort_key(item["person"]["display_name"]),
+        item["person"]["id"],
     )

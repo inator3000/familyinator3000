@@ -15,6 +15,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { upcomingPage } from '../support/upcomingFixtures'
 
 const urlOf = (input: unknown) =>
   new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
@@ -140,10 +141,8 @@ beforeEach(() => {
   mocks.fetcher.mockImplementation(async (input: unknown) => {
     const url = urlOf(input)
     if (url.pathname === '/api/dashboard') return Response.json(board)
-    if (url.pathname === '/api/upcoming') {
-      const days = Number(url.searchParams.get('days'))
-      return Response.json({ today: '2026-10-25', days, items })
-    }
+    if (url.pathname === '/api/upcoming')
+      return Response.json(upcomingPage('2026-10-25', items, url.searchParams))
     return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
   })
   setActivePinia(createPinia())
@@ -220,6 +219,11 @@ describe('the Upcoming card (Misaka 19771)', () => {
       link.textContent?.includes('See all'),
     )!
     expect(seeAll.textContent!.trim()).toBe('See all 8')
+    // The card asks for its six rows only; the server counts the rest (audit 2 C-P2-3).
+    const asked = mocks.fetcher.mock.calls
+      .map(([input]) => urlOf(input))
+      .filter((url) => url.pathname === '/api/upcoming')
+    expect(asked.map((url) => url.searchParams.get('limit'))).toEqual(['6'])
     const target = new URL(seeAll.getAttribute('href')!, 'https://family.example.test')
     expect(target.pathname).toBe('/timeline')
     expect(Object.fromEntries(target.searchParams)).toEqual({ scope: 'everyone', upcoming: '30' })

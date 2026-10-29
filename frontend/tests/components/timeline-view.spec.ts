@@ -19,7 +19,7 @@ import TimelinePlaceFilter from '../../src/components/timeline/TimelinePlaceFilt
 import TimelineView from '../../src/views/timeline/TimelineView.vue'
 import { summary } from '../support/proofFixtures'
 import { path, requests } from '../support/sources'
-import { lifespan, timelineEvent } from '../support/timelineFixtures'
+import { lifespan, lifespanPage, timelineEvent } from '../support/timelineFixtures'
 import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -36,8 +36,8 @@ const mykola = lifespan(
 const petro = lifespan('Petro', 1, { year: 1890, approx: true }, { year: 1933, approx: true })
 const hryhorii = lifespan('Hryhorii', 2, { year: 1860 }, null)
 const andrii = lifespan('Andrii', -2, { year: 1994 }, null, { living: true })
-const ancestors: TimelinePeople = { focus: mykola.person, people: [hryhorii, petro, mykola] }
-const everyone: TimelinePeople = { focus: mykola.person, people: [hryhorii, petro, mykola, andrii] }
+const ancestors: TimelinePeople = lifespanPage(mykola.person, [hryhorii, petro, mykola])
+const everyone: TimelinePeople = lifespanPage(mykola.person, [hryhorii, petro, mykola, andrii])
 
 const page = (items: unknown[] = []) => ({
   items,
@@ -286,7 +286,7 @@ describe('Timeline', () => {
     await flushPromises()
     expect(document.body.querySelector('[aria-label^="Andrii Kovalenko"]')).not.toBeNull()
 
-    slow.resolve({ focus: mykola.person, people: [mykola] })
+    slow.resolve(lifespanPage(mykola.person, [mykola]))
     await flushPromises()
     expect(document.body.querySelector('[aria-label^="Andrii Kovalenko"]')).not.toBeNull()
     expect(document.body.querySelectorAll('.tl-row')).toHaveLength(4)
@@ -399,8 +399,35 @@ describe('Timeline', () => {
     expect(second.querySelector('a[href^="/places/"]')).toBeNull()
   })
 
+  it('draws Everyone of a big archive a page at a time, its axis and counts whole (audit 2 C-P2-3)', async () => {
+    // 250 cousins of Mykola's generation; the oldest, Hryhorii, comes on the last page.
+    const cousins = Array.from({ length: 249 }, (_, i) =>
+      lifespan(`Cousin${i}`, 0, { year: 1900 + (i % 50) }, null),
+    )
+    const big = [...cousins, hryhorii]
+    answers['/timeline/people'] = (query) => lifespanPage(mykola.person, big, query)
+    await visit('/timeline?scope=everyone')
+    expect(sent('/timeline/people').map((query) => query.get('limit'))).toEqual(['100'])
+    const bars = () => document.body.querySelectorAll('.tl-chart .tl-row').length
+    expect(bars()).toBe(100)
+    // The generation says how many it has in all; the axis starts before Hryhorii's 1860.
+    expect(document.body.querySelector('.tl-group__count')!.textContent).toBe('249')
+    expect(document.body.querySelector('.tl-chart__tick')!.textContent).toBe('1860')
+    const more = () =>
+      [...document.body.querySelectorAll('.tl-chart button')].find(
+        (button) => button.textContent?.trim() === 'Load more',
+      ) as HTMLButtonElement | undefined
+    more()!.click()
+    await flushPromises()
+    expect(bars()).toBe(200)
+    more()!.click()
+    await flushPromises()
+    expect(bars()).toBe(250)
+    expect(more()).toBeUndefined()
+  })
+
   it('says when there are no people yet', async () => {
-    answers['/timeline/people'] = () => ({ focus: null, people: [] })
+    answers['/timeline/people'] = () => lifespanPage(null, [])
     answers['/timeline'] = () => page([])
     await visit('/timeline')
     expect(document.body.textContent).toContain('No people yet')
@@ -413,7 +440,7 @@ describe('Timeline', () => {
   })
 
   it('says when nobody else is in scope, with an action back to the focus', async () => {
-    answers['/timeline/people'] = () => ({ focus: mykola.person, people: [mykola] })
+    answers['/timeline/people'] = () => lifespanPage(mykola.person, [mykola])
     await visit('/timeline')
     expect(document.body.textContent).toContain('No ancestors recorded')
     expect(document.body.querySelector('.tl-chart')).toBeNull()
@@ -477,7 +504,7 @@ describe('Lifespan chart on a phone', () => {
       routes: [{ path: '/:any(.*)', component: { template: '<p />' } }],
     })
     return mount(LifespanChart, {
-      props: { people, focus, today: 2026 },
+      props: { people, focus, bounds: lifespanPage(focus, people), today: 2026 },
       global: { plugins: [router] },
       attachTo: document.body,
     })
@@ -492,14 +519,23 @@ describe('Lifespan chart on a phone', () => {
     // Axis 1850–2032 over 819 px: 1921 sits at 319.5 px, less a quarter of 340.
     expect(frame(root).scrollLeft).toBeCloseTo(319.5 - 85, 0)
 
-    // Another scope: the focus is found again.
+    // The next page comes in below: the frame stays where the reader scrolled it.
+    frame(root).scrollLeft = 30
+    const andrii = lifespan('Andrii', -2, { year: 1994 }, null, { living: true })
+    await root.setProps({ people: [hryhorii, petro, mykola, andrii] })
+    await flushPromises()
+    expect(frame(root).scrollLeft).toBe(30)
+    root.unmount()
+
+    // Another scope is a chart of its own (the Timeline mounts one per list): the focus is
+    // found again.
     const later = lifespan('Andrii', 0, { year: 1994 }, null, { living: true })
-    await root.setProps({ people: [mykola, later], focus: later.person })
+    const again = mountChart([mykola, later], later.person)
     await flushPromises()
     const axisFrom = 1910 // 1921 − 5, floored to the decade
     const start = ((1994 - axisFrom) / (2032 - axisFrom)) * 819
-    expect(frame(root).scrollLeft).toBeCloseTo(Math.min(start - 85, 819 - 340), 0)
-    root.unmount()
+    expect(frame(again).scrollLeft).toBeCloseTo(Math.min(start - 85, 819 - 340), 0)
+    again.unmount()
   })
 
   it('leaves the frame alone when everything fits', async () => {
@@ -529,7 +565,7 @@ describe('Lifespan chart', () => {
       routes: [{ path: '/:any(.*)', component: { template: '<p />' } }],
     })
     return mount(LifespanChart, {
-      props: { people, focus: mykola.person, today },
+      props: { people, focus: mykola.person, bounds: lifespanPage(null, people), today },
       global: { plugins: [router] },
     })
   }

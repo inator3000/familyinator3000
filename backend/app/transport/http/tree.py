@@ -4,6 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from inator_backend_kit.context import OperationContext
+from inator_backend_kit.dependency_error_responses import cursor_error_responses
 from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +24,7 @@ from app.contracts.tree import (
     UpcomingPageOut,
     UpcomingSettingsOut,
     UpcomingSettingsPatch,
+    UpcomingType,
 )
 from app.domain.graph import MAX_WINDOW
 from app.transport.dependencies import (
@@ -174,15 +176,29 @@ async def get_dashboard(
     return await queries.dashboard(workspace=workspace, db=db)
 
 
-@router.get("/upcoming", response_model=UpcomingPageOut)
+@router.get("/upcoming", response_model=UpcomingPageOut, responses=cursor_error_responses())
 async def get_upcoming(
     days: int = Query(
         default=14, ge=1, le=366, description="Today and the days after it: 7 is a week"
     ),
+    types: list[UpcomingType] = Query(
+        default_factory=list, description="Only the dates of these events (all three when none)"
+    ),
+    limit: int | None = Query(
+        default=None, ge=1, le=200, description="A page of this many dates (all when none)"
+    ),
+    cursor: str | None = Query(default=None, max_length=2048),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
-    return await upcoming.upcoming(days=days, workspace=workspace, db=db)
+    return await upcoming.upcoming(
+        days=days,
+        types=[kind.value for kind in types],
+        limit=limit,
+        cursor=cursor,
+        workspace=workspace,
+        db=db,
+    )
 
 
 @router.get("/upcoming-settings", response_model=UpcomingSettingsOut)

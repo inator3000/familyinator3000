@@ -74,8 +74,23 @@ class LifespanOut(StrictResponseModel):
     )
 
 
+class GenerationCountOut(StrictResponseModel):
+    generation: int | None = Field(description="As a lifespan's `generation`")
+    count: int
+
+
 class TimelinePeopleOut(StrictResponseModel):
     focus: PersonSummaryOut | None
     people: list[LifespanOut] = Field(
         description="Oldest generation first, then by birth year and name"
+    )
+    next_cursor: str | None
+    has_more: bool
+    total: int = Field(description="The people in scope")
+    generations: list[GenerationCountOut] = Field(
+        description="The people in scope per generation, in the order of `people`"
+    )
+    first_birth: int | None = Field(description="The earliest birth year in scope")
+    first_death_unborn: int | None = Field(
+        description="The earliest death year in scope of someone whose birth is not known"
     )

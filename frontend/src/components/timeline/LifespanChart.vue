@@ -2,10 +2,11 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { Eyebrow } from '@inator/ui-kit'
-import type { Lifespan, PersonSummary } from '../../api/contracts'
+import type { Lifespan, PersonSummary, TimelinePeople } from '../../api/contracts'
 import { givenName, shortName } from '../../lib/people'
 import {
   type Axis,
+  type AxisBounds,
   axisPercent,
   type BarShape,
   barShape,
@@ -16,21 +17,34 @@ import {
 } from '../../lib/timeline'
 import ProofMark from '../ProofMark.vue'
 
+type GenerationCount = TimelinePeople['generations'][number]
+
 /**
  * One bar per person on a shared year axis, grouped by generation from the focus. Approximate
  * ends fade, conflicting ends are hatched, the living run on past the "today" line, an unknown
  * end is a short faded stub. The chart scrolls inside its own frame: the year axis sticks to
  * the top and the names to the left edge, so the page itself never scrolls sideways.
+ *
+ * A big scope comes a page at a time (`#more` holds the parent's `AutoLoadMore`, at the
+ * frame's bottom): the axis and the generations' counts are the whole scope's, from the
+ * server, so they stay put as pages come.
  */
 const props = withDefaults(
-  defineProps<{ people: readonly Lifespan[]; focus: PersonSummary | null; today?: number }>(),
-  { today: () => new Date().getFullYear() },
+  defineProps<{
+    people: readonly Lifespan[]
+    focus: PersonSummary | null
+    bounds: AxisBounds
+    /** The people per generation in the whole scope; the loaded rows' count without it. */
+    generations?: readonly GenerationCount[]
+    today?: number
+  }>(),
+  { generations: () => [], today: () => new Date().getFullYear() },
 )
 
 /** Pixels per year at the least: a phone scrolls the frame, a desktop fits most families. */
 const PX_PER_YEAR = 4.5
 
-const axis = computed<Axis>(() => chartAxis(props.people, props.today))
+const axis = computed<Axis>(() => chartAxis(props.bounds, props.today))
 const x = (year: number) => axisPercent(axis.value, year)
 const minWidth = computed(() => Math.round((axis.value.to - axis.value.from) * PX_PER_YEAR))
 
@@ -61,7 +75,8 @@ const tickLabels = computed(() => {
 
 /**
  * When the chart is wider than its frame (a phone), bring the focus' bar start to about a
- * quarter from the left edge: on mount and whenever the people (person, scope) change.
+ * quarter from the left edge, on mount (the parent mounts a chart per person and scope); a
+ * later page leaves the frame where it was scrolled.
  */
 function showFocus() {
   const box = frame.value
@@ -75,12 +90,8 @@ function showFocus() {
   box.scrollLeft = Math.min(Math.max(start - view / 4, 0), total - view)
 }
 watch(
-  () => [props.people, props.focus?.id],
-  () =>
-    void nextTick(() => {
-      showFocus()
-      measureBelow()
-    }),
+  () => props.people,
+  () => void nextTick(measureBelow),
   { flush: 'post' },
 )
 onMounted(() => {
@@ -95,9 +106,13 @@ interface Row {
   label: string
   conflict: boolean
 }
+const counts = computed(
+  () => new Map(props.generations.map((item) => [item.generation, item.count])),
+)
 const groups = computed(() =>
   groupByGeneration(props.people).map((group) => ({
     key: String(group.generation),
+    count: counts.value.get(group.generation) ?? group.people.length,
     label: generationLabel(group.generation, props.focus ? givenName(props.focus) : ''),
     rows: group.people.map<Row>((lifespan) => {
       const name = shortName(lifespan.person)
@@ -167,7 +182,7 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
             :data-generation="group.key"
           >
             <Eyebrow as="h3" class="tl-group__label">
-              {{ group.label }} <span class="tl-group__count">{{ group.rows.length }}</span>
+              {{ group.label }} <span class="tl-group__count">{{ group.count }}</span>
             </Eyebrow>
             <ul class="tl-group__rows">
               <li v-for="row in group.rows" :key="row.lifespan.person.id">
@@ -220,6 +235,7 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
           </section>
         </div>
       </div>
+      <div class="tl-chart__more"><slot name="more" /></div>
     </div>
     <ul class="tl-legend" aria-label="How to read the bars">
       <li><span class="tl-legend__bar" />Lifespan</li>
@@ -287,6 +303,12 @@ const labelRight = (shape: BarShape | null) => !!shape && x(shape.from) > 58
 .tl-chart__body {
   position: relative;
   padding-bottom: 6px;
+}
+/* The next page's sentinel and button: under the rows, as wide as the frame. */
+.tl-chart__more {
+  position: sticky;
+  left: 0;
+  width: 100%;
 }
 .tl-chart__grid {
   position: absolute;

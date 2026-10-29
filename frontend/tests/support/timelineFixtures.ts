@@ -1,4 +1,4 @@
-import type { Lifespan, PersonSummary } from '../../src/api/contracts'
+import type { Lifespan, PersonSummary, TimelinePeople } from '../../src/api/contracts'
 import type { TimelineEvent } from '../../src/lib/timeline'
 import { dateOf, summary } from './proofFixtures'
 
@@ -55,4 +55,29 @@ export function timelineEvent(
     list_year: year,
     ...fields,
   } as TimelineEvent
+}
+
+/** GET /timeline/people over `people` (the whole scope, in the server's order), a page of
+ *  them when the query asks (`limit`, `cursor`), with what the server says of all of them. */
+export function lifespanPage(
+  focus: PersonSummary | null,
+  people: Lifespan[],
+  query: URLSearchParams = new URLSearchParams(),
+): TimelinePeople {
+  const start = Number(query.get('cursor') ?? 0)
+  const end = start + Number(query.get('limit') ?? people.length)
+  const counts = new Map<number | null, number>()
+  for (const row of people) counts.set(row.generation, (counts.get(row.generation) ?? 0) + 1)
+  const births = people.flatMap((row) => (row.start ? [row.start.year] : []))
+  const unborn = people.flatMap((row) => (!row.start && row.end ? [row.end.year] : []))
+  return {
+    focus,
+    people: people.slice(start, end),
+    has_more: end < people.length,
+    next_cursor: end < people.length ? String(end) : null,
+    total: people.length,
+    generations: [...counts].map(([generation, count]) => ({ generation, count })),
+    first_birth: births.length ? Math.min(...births) : null,
+    first_death_unborn: unborn.length ? Math.min(...unborn) : null,
+  }
 }

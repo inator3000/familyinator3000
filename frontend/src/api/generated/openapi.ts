@@ -2388,6 +2388,16 @@ export interface components {
          * @enum {string}
          */
         GedcomVersion: "7.0" | "5.5.1";
+        /** GenerationCountOut */
+        GenerationCountOut: {
+            /** Count */
+            count: number;
+            /**
+             * Generation
+             * @description As a lifespan's `generation`
+             */
+            generation: number | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -5700,12 +5710,36 @@ export interface components {
         };
         /** TimelinePeopleOut */
         TimelinePeopleOut: {
+            /**
+             * First Birth
+             * @description The earliest birth year in scope
+             */
+            first_birth: number | null;
+            /**
+             * First Death Unborn
+             * @description The earliest death year in scope of someone whose birth is not known
+             */
+            first_death_unborn: number | null;
             focus: components["schemas"]["PersonSummaryOut"] | null;
+            /**
+             * Generations
+             * @description The people in scope per generation, in the order of `people`
+             */
+            generations: components["schemas"]["GenerationCountOut"][];
+            /** Has More */
+            has_more: boolean;
+            /** Next Cursor */
+            next_cursor: string | null;
             /**
              * People
              * @description Oldest generation first, then by birth year and name
              */
             people: components["schemas"]["LifespanOut"][];
+            /**
+             * Total
+             * @description The people in scope
+             */
+            total: number;
         };
         /**
          * TimelineScope
@@ -6148,7 +6182,7 @@ export interface components {
              * People
              * @description The person, or a marriage's partners
              */
-            people: components["schemas"]["PersonSummaryOut"][];
+            people: components["schemas"]["UpcomingPersonOut"][];
             place: components["schemas"]["PlaceAtOut"] | null;
             /** Place Text */
             place_text: string | null;
@@ -6165,17 +6199,53 @@ export interface components {
              * @description The range asked for: today and the days after it
              */
             days: number;
+            /** Has More */
+            has_more: boolean;
             /**
              * Items
              * @description Each date once, at its next time. Soonest first, month-only dates after the days; on one day living birthdays first, then the oldest dates
              */
             items: components["schemas"]["UpcomingOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
             /**
              * Today
              * Format: date
              * @description The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
              */
             today: string;
+            /**
+             * Total
+             * @description The dates in the range (of the types asked for)
+             */
+            total: number;
+        };
+        /**
+         * UpcomingPersonOut
+         * @description What an upcoming date's row names of a person (a year's list holds thousands).
+         */
+        UpcomingPersonOut: {
+            /**
+             * Birth Surname
+             * @description Surname of the first birth name in the primary's script; 'unknown' if none
+             */
+            birth_surname: string;
+            /**
+             * Display Name
+             * @description Primary name: given, patronymic, surname
+             */
+            display_name: string;
+            /** Given */
+            given: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Living */
+            living: boolean;
+            /** Surname */
+            surname: string | null;
         };
         /** UpcomingSettingsOut */
         UpcomingSettingsOut: {
@@ -6197,6 +6267,12 @@ export interface components {
             /** Inexact Dates */
             inexact_dates?: boolean | null;
         };
+        /**
+         * UpcomingType
+         * @description The events whose dates come round.
+         * @enum {string}
+         */
+        UpcomingType: "birth" | "marriage" | "death";
         /** UpdateMeIn */
         UpdateMeIn: {
             /** Avatar Url */
@@ -21161,6 +21237,9 @@ export interface operations {
                 /** @description self: the person; ancestors: the person and their ancestors; descendants: the person and their descendants; everyone: the whole archive. The person defaults to your home person (else the last edited) */
                 person_id?: string | null;
                 scope?: components["schemas"]["TimelineScope"];
+                /** @description A page of this many people (all when none) */
+                limit?: number | null;
+                cursor?: string | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;
@@ -21179,7 +21258,7 @@ export interface operations {
                     "application/json": components["schemas"]["TimelinePeopleOut"];
                 };
             };
-            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -21188,7 +21267,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "workspace_id_invalid" | "workspace_required";
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -21982,6 +22061,11 @@ export interface operations {
             query?: {
                 /** @description Today and the days after it: 7 is a week */
                 days?: number;
+                /** @description Only the dates of these events (all three when none) */
+                types?: components["schemas"]["UpcomingType"][];
+                /** @description A page of this many dates (all when none) */
+                limit?: number | null;
+                cursor?: string | null;
             };
             header?: {
                 "X-Workspace-ID"?: string | null;
@@ -22000,7 +22084,7 @@ export interface operations {
                     "application/json": components["schemas"]["UpcomingPageOut"];
                 };
             };
-            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22009,7 +22093,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "workspace_id_invalid" | "workspace_required";
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

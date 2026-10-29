@@ -3,6 +3,7 @@ import type {
   Lifespan,
   TimelineOrder,
   TimelinePage,
+  TimelinePeople,
   TimelineScope,
 } from '../api/contracts'
 import { FAMILY_TYPES, PERSON_TYPES } from './events'
@@ -125,13 +126,16 @@ export interface Axis {
   ticks: number[]
 }
 
-/** From the earliest year anyone's bar starts, less a margin, to today; decade ticks. */
-export function chartAxis(people: readonly Lifespan[], today: number): Axis {
+/** What the server says of the whole scope's years (the chart comes a page at a time). */
+export type AxisBounds = Pick<TimelinePeople, 'first_birth' | 'first_death_unborn'>
+
+/** From the earliest year anyone's bar starts (a birth, or a stub before a death without
+ *  one), less a margin, to today; decade ticks. */
+export function chartAxis(bounds: AxisBounds, today: number): Axis {
   let earliest = today
-  for (const person of people) {
-    const shape = barShape(person, today)
-    if (shape) earliest = Math.min(earliest, shape.from)
-  }
+  if (bounds.first_birth !== null) earliest = Math.min(earliest, bounds.first_birth)
+  if (bounds.first_death_unborn !== null)
+    earliest = Math.min(earliest, bounds.first_death_unborn - STUB_YEARS)
   let from = Math.floor((earliest - MARGIN_YEARS) / 10) * 10
   if (today - from < MIN_SPAN) from = Math.floor((today - MIN_SPAN) / 10) * 10
   const ticks: number[] = []

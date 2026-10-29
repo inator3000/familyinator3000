@@ -17,11 +17,12 @@ import TimelinePlaceFilter from '../../src/components/timeline/TimelinePlaceFilt
 import TimelineView from '../../src/views/timeline/TimelineView.vue'
 import { summary } from '../support/proofFixtures'
 import { path, requests } from '../support/sources'
-import { lifespan, timelineEvent } from '../support/timelineFixtures'
+import { lifespan, lifespanPage, timelineEvent } from '../support/timelineFixtures'
+import { upcomingPage } from '../support/upcomingFixtures'
 
 // Misaka 19816: Dashboard «See all» → «T давай»: the Timeline's third order, Upcoming.
 const mykola = lifespan('Mykola', 0, { year: 1921 }, { year: 1998 })
-const everyone = { focus: mykola.person, people: [mykola] }
+const everyone = lifespanPage(mykola.person, [mykola])
 const page = (items: unknown[] = []) => ({
   items,
   total: items.length,
@@ -76,11 +77,7 @@ describe('the Timeline’s Upcoming order', () => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
       const route = path(url.href)
       if (route === '/upcoming')
-        return Response.json({
-          today: '2026-12-30',
-          days: Number(url.searchParams.get('days')),
-          items: DATES,
-        })
+        return Response.json(upcomingPage('2026-12-30', DATES, url.searchParams))
       if (route === '/timeline/people') return Response.json(everyone)
       if (route === '/timeline') return Response.json(page([timelineEvent(1921)]))
       return Response.json(page([]))
@@ -147,21 +144,45 @@ describe('the Timeline’s Upcoming order', () => {
     expect(text).toContain('in 3 days')
   })
 
-  it('opens scrolled to the list, past the lifespans above it', async () => {
-    const scrolled: Element[] = []
-    Element.prototype.scrollIntoView = function (this: Element) {
-      scrolled.push(this)
-    }
+  it('neither asks for nor draws the lifespans: the list comes first (audit 2 C-P2-3)', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(sent('/timeline/people')).toEqual([])
+    expect(document.body.textContent).not.toContain('Lifespans')
+    expect(rows()).toHaveLength(4)
+    // Back on the events, the chart is asked for and shown again.
+    orderSwitch().vm.$emit('update:modelValue', 'oldest')
+    await flushPromises()
+    expect(sent('/timeline/people')).toHaveLength(1)
+    expect(document.body.textContent).toContain('Lifespans')
+  })
+
+  it('comes a page at a time, as the events: a year of a big archive (audit 2 C-P2-3)', async () => {
+    const days = DATES.slice()
+    DATES.splice(
+      0,
+      DATES.length,
+      ...Array.from({ length: 120 }, (_, i) =>
+        date('birthday', [sofiia], 39, Math.floor(i / 3), '2026-12-30'),
+      ),
+    )
     try {
-      await visit('/timeline?scope=everyone&upcoming=14')
-      expect(scrolled).toHaveLength(1)
-      expect(scrolled[0]!.querySelector('.upcoming-groups')).not.toBeNull()
-      // Another range is the same list: it stays where it is.
-      rangeChip().vm.$emit('update:modelValue', '30')
+      await visit('/timeline?scope=everyone&upcoming=366')
+      expect(sent('/upcoming').map((query) => query.get('limit'))).toEqual(['50'])
+      expect(rows()).toHaveLength(50)
+      expect(document.body.textContent).toContain('120 dates')
+      const more = () =>
+        [...document.body.querySelectorAll('button')].find(
+          (button) => button.textContent?.trim() === 'Load more',
+        )!
+      more().click()
       await flushPromises()
-      expect(scrolled).toHaveLength(1)
+      expect(rows()).toHaveLength(100)
+      more().click()
+      await flushPromises()
+      expect(rows()).toHaveLength(120)
+      expect(more()).toBeUndefined()
     } finally {
-      delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
+      DATES.splice(0, DATES.length, ...days)
     }
   })
 
@@ -213,8 +234,9 @@ describe('the Timeline’s Upcoming order', () => {
     await flushPromises()
     expect(router.currentRoute.value.query.type).toEqual(['birth'])
     expect(rows()).toEqual(['Sofiia Hrytsenko turns 39', 'Stepan Hrytsenko would be 100'])
-    // Narrowing the list asks the server nothing new.
-    expect(sent('/upcoming')).toHaveLength(1)
+    // The server narrows the list, so a page and the count are of the types chosen.
+    expect(sent('/upcoming').at(-1)!.getAll('types')).toEqual(['birth'])
+    expect(document.body.textContent).toContain('2 dates')
   })
 
   it('turns off the filters it cannot use, and says why', async () => {

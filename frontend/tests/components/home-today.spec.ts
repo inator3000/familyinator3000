@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
+import { upcomingPage } from '../support/upcomingFixtures'
 
 const urlOf = (input: unknown) =>
   new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
@@ -80,7 +81,8 @@ beforeEach(() => {
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => {
     if (urlOf(input).pathname === '/api/dashboard') return Response.json(board)
-    if (urlOf(input).pathname === '/api/upcoming') return Response.json(upcoming)
+    if (urlOf(input).pathname === '/api/upcoming')
+      return Response.json(upcomingPage(upcoming.today, upcoming.items, urlOf(input).searchParams))
     return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
   })
   setActivePinia(createPinia())

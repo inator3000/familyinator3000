@@ -2328,6 +2328,33 @@
         "title": "GedcomVersion",
         "type": "string"
       },
+      "GenerationCountOut": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "generation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "As a lifespan's `generation`",
+            "title": "Generation"
+          }
+        },
+        "required": [
+          "generation",
+          "count"
+        ],
+        "title": "GenerationCountOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -10598,6 +10625,30 @@
       "TimelinePeopleOut": {
         "additionalProperties": false,
         "properties": {
+          "first_birth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest birth year in scope",
+            "title": "First Birth"
+          },
+          "first_death_unborn": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest death year in scope of someone whose birth is not known",
+            "title": "First Death Unborn"
+          },
           "focus": {
             "anyOf": [
               {
@@ -10608,6 +10659,29 @@
               }
             ]
           },
+          "generations": {
+            "description": "The people in scope per generation, in the order of `people`",
+            "items": {
+              "$ref": "#/components/schemas/GenerationCountOut"
+            },
+            "title": "Generations",
+            "type": "array"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
           "people": {
             "description": "Oldest generation first, then by birth year and name",
             "items": {
@@ -10615,11 +10689,22 @@
             },
             "title": "People",
             "type": "array"
+          },
+          "total": {
+            "description": "The people in scope",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
           "focus",
-          "people"
+          "people",
+          "next_cursor",
+          "has_more",
+          "total",
+          "generations",
+          "first_birth",
+          "first_death_unborn"
         ],
         "title": "TimelinePeopleOut",
         "type": "object"
@@ -11681,7 +11766,7 @@
           "people": {
             "description": "The person, or a marriage's partners",
             "items": {
-              "$ref": "#/components/schemas/PersonSummaryOut"
+              "$ref": "#/components/schemas/UpcomingPersonOut"
             },
             "title": "People",
             "type": "array"
@@ -11745,6 +11830,10 @@
             "title": "Days",
             "type": "integer"
           },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
           "items": {
             "description": "Each date once, at its next time. Soonest first, month-only dates after the days; on one day living birthdays first, then the oldest dates",
             "items": {
@@ -11753,19 +11842,95 @@
             "title": "Items",
             "type": "array"
           },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          },
           "today": {
             "description": "The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one",
             "format": "date",
             "title": "Today",
             "type": "string"
+          },
+          "total": {
+            "description": "The dates in the range (of the types asked for)",
+            "title": "Total",
+            "type": "integer"
           }
         },
         "required": [
           "today",
           "days",
-          "items"
+          "items",
+          "next_cursor",
+          "has_more",
+          "total"
         ],
         "title": "UpcomingPageOut",
+        "type": "object"
+      },
+      "UpcomingPersonOut": {
+        "additionalProperties": false,
+        "description": "What an upcoming date's row names of a person (a year's list holds thousands).",
+        "properties": {
+          "birth_surname": {
+            "description": "Surname of the first birth name in the primary's script; 'unknown' if none",
+            "title": "Birth Surname",
+            "type": "string"
+          },
+          "display_name": {
+            "description": "Primary name: given, patronymic, surname",
+            "title": "Display Name",
+            "type": "string"
+          },
+          "given": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Given"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "living": {
+            "title": "Living",
+            "type": "boolean"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          }
+        },
+        "required": [
+          "id",
+          "display_name",
+          "given",
+          "surname",
+          "birth_surname",
+          "living"
+        ],
+        "title": "UpcomingPersonOut",
         "type": "object"
       },
       "UpcomingSettingsOut": {
@@ -11817,6 +11982,16 @@
         },
         "title": "UpcomingSettingsPatch",
         "type": "object"
+      },
+      "UpcomingType": {
+        "description": "The events whose dates come round.",
+        "enum": [
+          "birth",
+          "marriage",
+          "death"
+        ],
+        "title": "UpcomingType",
+        "type": "string"
       },
       "UpdateMeIn": {
         "properties": {
@@ -55512,6 +55687,43 @@
             }
           },
           {
+            "description": "A page of this many people (all when none)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 500,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A page of this many people (all when none)",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Workspace-ID",
             "required": false,
@@ -55549,6 +55761,12 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "cursor_namespace_mismatch",
+                            "cursor_query_mismatch",
+                            "cursor_shape_mismatch",
+                            "cursor_sort_mismatch",
+                            "cursor_version_mismatch",
+                            "invalid_cursor",
                             "workspace_id_invalid",
                             "workspace_required"
                           ],
@@ -55594,7 +55812,7 @@
                 }
               }
             },
-            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+            "description": "The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required)"
           },
           "401": {
             "content": {
@@ -57990,6 +58208,57 @@
             }
           },
           {
+            "description": "Only the dates of these events (all three when none)",
+            "in": "query",
+            "name": "types",
+            "required": false,
+            "schema": {
+              "description": "Only the dates of these events (all three when none)",
+              "items": {
+                "$ref": "#/components/schemas/UpcomingType"
+              },
+              "title": "Types",
+              "type": "array"
+            }
+          },
+          {
+            "description": "A page of this many dates (all when none)",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 200,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A page of this many dates (all when none)",
+              "title": "Limit"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 2048,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
             "in": "header",
             "name": "X-Workspace-ID",
             "required": false,
@@ -58027,6 +58296,12 @@
                       "properties": {
                         "code": {
                           "enum": [
+                            "cursor_namespace_mismatch",
+                            "cursor_query_mismatch",
+                            "cursor_shape_mismatch",
+                            "cursor_sort_mismatch",
+                            "cursor_version_mismatch",
+                            "invalid_cursor",
                             "workspace_id_invalid",
                             "workspace_required"
                           ],
@@ -58072,7 +58347,7 @@
                 }
               }
             },
-            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+            "description": "The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required)"
           },
           "401": {
             "content": {

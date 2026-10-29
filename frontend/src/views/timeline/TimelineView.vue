@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { type LocationQuery, useRoute, useRouter } from 'vue-router'
 import { NSelect } from 'naive-ui'
 import {
@@ -27,10 +27,13 @@ import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type {
   EventType,
+  Lifespan,
   PersonSummary,
   TimelinePeople,
   TimelineScope,
+  Upcoming,
   UpcomingPage,
+  UpcomingQuery,
 } from '../../api/contracts'
 import Portrait from '../../components/Portrait.vue'
 import UpcomingRows from '../../components/UpcomingRows.vue'
@@ -48,7 +51,7 @@ import {
   TIMELINE_TYPES,
   type TimelineEvent,
 } from '../../lib/timeline'
-import { ofTypes, TIMELINE_RANGE_VALUES, TIMELINE_RANGES, UPCOMING_TYPES } from '../../lib/upcoming'
+import { TIMELINE_RANGE_VALUES, TIMELINE_RANGES, UPCOMING_TYPES } from '../../lib/upcoming'
 import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
@@ -129,30 +132,49 @@ const activeFilters = computed(() =>
 )
 const filtersOpen = ref(false)
 
-// The chart: the lifespans of the people in scope. The newest filter's answer wins.
-const chart = ref<TimelinePeople | null>(null)
-const chartLoading = ref(false)
-const chartError = ref('')
+// The chart: the lifespans of the people in scope, a page at a time (Everyone of a big
+// archive is thousands of rows); every page also says what the chart draws of the whole
+// scope (``chart``). The newest filter's answer wins.
+const LIFESPAN_PAGE = 100
+type LifespanPage = TimelinePeople & { items: Lifespan[] }
+const chart = shallowRef<LifespanPage | null>(null)
+// A new chart (another person or scope) mounts afresh: it brings the focus into view.
+const chartKey = ref(0)
 const missingPerson = ref(false)
-const chartGate = useRequestGate()
+const lifespans = useCursorPager<Lifespan, LifespanPage>({
+  fetchPage: async (cursor, { signal }) => {
+    const { person, scope: wanted } = filters.value
+    const page = await api.timelinePeople(
+      {
+        person_id: person ?? undefined,
+        scope: wanted,
+        limit: LIFESPAN_PAGE,
+        cursor: cursor ?? undefined,
+      },
+      { signal },
+    )
+    return { ...page, items: page.people }
+  },
+  errorMessage: (error, phase) =>
+    requestFailureMessage(
+      error,
+      phase === 'reset'
+        ? 'The lifespans could not be loaded'
+        : 'More lifespans could not be loaded',
+    ),
+})
+const { items: lifespanItems, loading: chartLoading, loadError: chartError } = lifespans
 
 async function loadChart() {
-  const { person, scope: wanted } = filters.value
-  const request = chartGate.start()
-  chartLoading.value = true
-  chartError.value = ''
+  const person = filters.value.person
   missingPerson.value = false
-  try {
-    const answer = await api.timelinePeople({ person_id: person ?? undefined, scope: wanted })
-    if (!request.isCurrent()) return
-    chart.value = answer
-  } catch (error) {
-    if (!request.isCurrent()) return
+  const result = await lifespans.reset()
+  if (result.status === 'applied') {
+    chart.value = result.page
+    chartKey.value += 1
+  } else if (result.status === 'failed') {
     chart.value = null
-    if (isNotFoundFailure(error) && person) missingPerson.value = true
-    else chartError.value = requestFailureMessage(error, 'The lifespans could not be loaded')
-  } finally {
-    if (request.isCurrent()) chartLoading.value = false
+    if (isNotFoundFailure(result.error) && person) missingPerson.value = true
   }
 }
 
@@ -187,9 +209,16 @@ const pager = useCursorPager<TimelineEvent>({
 })
 const { items: events, loading: eventsLoading, loadError: eventsError, total } = pager
 
+// Upcoming lists everyone's dates without the chart: it is neither asked for nor drawn.
 watch(
-  () => `${filters.value.person}|${filters.value.scope}`,
-  () => void loadChart(),
+  () => `${filters.value.person}|${filters.value.scope}|${!!filters.value.upcoming}`,
+  () => {
+    if (filters.value.upcoming) {
+      lifespans.clear()
+      chart.value = null
+      missingPerson.value = false
+    } else void loadChart()
+  },
   { immediate: true },
 )
 // Another person or scope is another timeline: its events never show under the old one's,
@@ -230,51 +259,59 @@ const upcomingDays = computed({
   get: () => filters.value.upcoming ?? '14',
   set: (value: string) => go({ upcoming: value }),
 })
+// Upcoming dates a page at a time, as the events (a year of a big archive is thousands);
+// the server narrows them to the types chosen. ``upcoming`` is the last first page: its
+// day and range.
 const upcoming = shallowRef<UpcomingPage | null>(null)
-const upcomingLoading = ref(false)
-const upcomingError = ref('')
-const upcomingGate = useRequestGate()
-const listCard = useTemplateRef<{ $el?: HTMLElement }>('listCard')
+const upcomingPager = useCursorPager<Upcoming, UpcomingPage>({
+  fetchPage: (cursor, { signal }) => {
+    const kinds = upcomingTypes.value
+    return api.upcoming(
+      {
+        days: Number(filters.value.upcoming),
+        types: kinds.length ? (kinds as UpcomingQuery['types']) : undefined,
+        limit: 50,
+        cursor: cursor ?? undefined,
+      },
+      { signal },
+    )
+  },
+  errorMessage: (error, phase) =>
+    requestFailureMessage(
+      error,
+      phase === 'reset' ? 'Upcoming dates could not be loaded' : 'More dates could not be loaded',
+    ),
+})
+const {
+  items: upcomingItems,
+  loading: upcomingLoading,
+  loadError: upcomingError,
+  total: upcomingTotal,
+} = upcomingPager
 async function loadUpcoming() {
-  const days = filters.value.upcoming
-  if (!days) return
-  const request = upcomingGate.start()
-  upcomingLoading.value = true
-  upcomingError.value = ''
-  try {
-    const answer = await api.upcoming(Number(days))
-    if (!request.isCurrent()) return
-    const first = !upcoming.value
-    upcoming.value = answer
-    // Opened on Upcoming (the Dashboard's «See all», Back from a person): the list, not the
-    // lifespans above it, is what was asked for.
-    if (first) await nextTick(() => listCard.value?.$el?.scrollIntoView?.({ block: 'start' }))
-  } catch (error) {
-    if (!request.isCurrent()) return
-    upcoming.value = null
-    upcomingError.value = requestFailureMessage(error, 'Upcoming dates could not be loaded')
-  } finally {
-    if (request.isCurrent()) upcomingLoading.value = false
-  }
+  const result = await upcomingPager.reset()
+  if (result.status === 'applied') upcoming.value = result.page
+  else if (result.status === 'failed') upcoming.value = null
 }
 watch(
-  () => filters.value.upcoming,
-  () => void loadUpcoming(),
+  () => (filters.value.upcoming ? `${filters.value.upcoming}|${upcomingTypes.value}` : null),
+  (key) => {
+    if (key) void loadUpcoming()
+  },
   { immediate: true },
 )
-const upcomingItems = computed(() => ofTypes(upcoming.value?.items ?? [], upcomingTypes.value))
 const upcomingHint = computed(() =>
-  upcoming.value ? count(upcomingItems.value.length, 'date', 'dates') : '',
+  upcoming.value && upcomingTotal.value !== null ? count(upcomingTotal.value, 'date', 'dates') : '',
 )
 
 const focus = computed<PersonSummary | null>(() => chart.value?.focus ?? null)
-const noPeople = computed(() => !!chart.value && !chart.value.focus && !chart.value.people.length)
-/** Only the focus came back for a scope that asks for relatives. */
+const noPeople = computed(() => !!chart.value && !chart.value.focus && !chart.value.total)
+/** Only the focus is in a scope that asks for relatives. */
 const nobodyInScope = computed(
   () =>
     !!chart.value &&
     filters.value.scope !== 'self' &&
-    !chart.value.people.some((lifespan) => lifespan.person.id !== chart.value?.focus?.id),
+    chart.value.total <= (chart.value.focus ? 1 : 0),
 )
 const focusName = computed(() => (focus.value ? shortName(focus.value) : ''))
 const subtitle = computed(() =>
@@ -436,7 +473,7 @@ const OFF_IN_UPCOMING =
         </EmptyState>
       </PageCard>
       <template v-else>
-        <PageCard>
+        <PageCard v-if="!filters.upcoming">
           <SectionHeader title="Lifespans" :hint="focusName" size="sm" />
           <div class="tl-card-body">
             <LoadFailure
@@ -458,11 +495,20 @@ const OFF_IN_UPCOMING =
                 ></template
               >
             </EmptyState>
-            <LifespanChart v-else-if="chart" :people="chart.people" :focus="focus" />
+            <LifespanChart
+              v-else-if="chart"
+              :key="chartKey"
+              :people="lifespanItems"
+              :focus="focus"
+              :bounds="chart"
+              :generations="chart.generations"
+            >
+              <template #more><AutoLoadMore :pager="lifespans" /></template>
+            </LifespanChart>
           </div>
         </PageCard>
 
-        <PageCard ref="listCard">
+        <PageCard>
           <SectionHeader
             :title="filters.upcoming ? 'Upcoming' : 'Events'"
             :hint="filters.upcoming ? upcomingHint : eventsHint"
@@ -544,7 +590,7 @@ const OFF_IN_UPCOMING =
             <TimelineEvents v-else-if="events.length" :events="events" />
           </div>
         </PageCard>
-        <AutoLoadMore v-if="!filters.upcoming" :pager="pager" />
+        <AutoLoadMore :pager="filters.upcoming ? upcomingPager : pager" />
       </template>
     </div>
   </PageShell>

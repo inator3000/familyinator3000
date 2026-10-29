@@ -80,19 +80,8 @@ export const TIMELINE_RANGES: readonly { label: string; value: string }[] = [
 ]
 export const TIMELINE_RANGE_VALUES: readonly string[] = TIMELINE_RANGES.map((range) => range.value)
 
-/** The event types that come round, and the rows each one keeps. */
+/** The event types that come round (the server narrows the list to those asked for). */
 export const UPCOMING_TYPES = ['birth', 'marriage', 'death'] as const
-type UpcomingType = (typeof UPCOMING_TYPES)[number]
-const TYPE_OF: Record<Upcoming['kind'], UpcomingType> = {
-  birthday: 'birth',
-  birth: 'birth',
-  anniversary: 'marriage',
-  death: 'death',
-}
-/** The items of these types; none chosen keeps them all. */
-export function ofTypes(items: Upcoming[], types: readonly string[]): Upcoming[] {
-  return types.length ? items.filter((item) => types.includes(TYPE_OF[item.kind])) : items
-}
 
 /** A day group's title: «Today», «Tomorrow», «Wed 28 Oct», with the year once it is not
  *  this one; the month-only dates' «This month, day unknown», «January 2027, day unknown». */

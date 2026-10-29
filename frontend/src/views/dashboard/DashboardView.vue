@@ -102,7 +102,7 @@ async function loadUpcoming() {
   const request = upcomingGate.start()
   upcomingFailure.value = ''
   try {
-    const answer = await api.upcoming(Number(upcomingDays.value))
+    const answer = await api.upcoming({ days: Number(upcomingDays.value), limit: CARD_ROWS })
     if (request.isCurrent()) upcoming.value = answer
   } catch (error) {
     if (!request.isCurrent()) return
@@ -111,7 +111,6 @@ async function loadUpcoming() {
   }
 }
 watch(upcomingDays, () => void loadUpcoming())
-const upcomingRows = computed(() => (upcoming.value?.items ?? []).slice(0, CARD_ROWS))
 // «See all» opens the Timeline's Upcoming order on the same range (Misaka 19816: «T»).
 const seeAllUpcoming = computed(() => ({
   path: '/timeline',
@@ -434,10 +433,10 @@ function saved(person: PersonSummary) {
             <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
               >No birthdays or anniversaries in the next {{ upcoming.days }} days.</p
             >
-            <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcomingRows" />
-            <div v-if="upcoming && upcoming.items.length > CARD_ROWS" class="home-see-all">
+            <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcoming.items" />
+            <div v-if="upcoming && upcoming.total > CARD_ROWS" class="home-see-all">
               <SoftButton size="small" variant="quiet" :to="seeAllUpcoming">
-                See all {{ upcoming.items.length }}
+                See all {{ upcoming.total }}
               </SoftButton>
             </div>
           </PageCard>

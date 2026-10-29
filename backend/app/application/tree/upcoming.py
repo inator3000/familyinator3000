@@ -20,6 +20,7 @@ from datetime import date, timedelta
 from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
+from inator_backend_kit.pagination import CursorCodec
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -29,6 +30,7 @@ from app.application.archive.views import FamilyDates
 from app.contracts.tree import (
     UpcomingKind,
     UpcomingPageOut,
+    UpcomingPersonOut,
     UpcomingSettingsOut,
     UpcomingSettingsPatch,
 )
@@ -147,8 +149,56 @@ def _months(today: date, last: date) -> dict[int, date]:
     return found
 
 
-async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) -> UpcomingPageOut:
+# The list's order: month-only after the days, the day, living birthdays first, the oldest
+# date first, the event.
+UPCOMING_CURSOR = CursorCodec(
+    namespace="familyinator.upcoming",
+    sort="soonest",
+    version=1,
+    key_types=(int, int, int, int, UUID),
+)
+
+
+def _person(summary: dict) -> dict:
+    """What a row names of a person (``UpcomingPersonOut``)."""
+
+    return {key: summary[key] for key in UpcomingPersonOut.model_fields}
+
+
+def _key(entry: dict) -> tuple:
+    return (
+        int(entry["month_only"]),
+        entry["in_days"],
+        int(entry["kind"] != UpcomingKind.BIRTHDAY),
+        -entry["years"],
+        entry["event_id"],
+    )
+
+
+def _comparable(key: tuple) -> tuple:
+    return (*key[:-1], str(key[-1]))
+
+
+async def upcoming(
+    *,
+    days: int,
+    types: list[str] | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    workspace: OperationContext,
+    db: AsyncSession,
+) -> UpcomingPageOut:
+    """The dates of ``types`` (all three when none) in the next ``days``; with ``limit``
+    a page of them after ``cursor``."""
+
     snap = await snapshot(db, workspace.workspace_id)
+    # The key counts days from the viewer's today: a cursor of another day is refused.
+    query = {
+        "days": str(days),
+        "types": ",".join(sorted(types or ())) or None,
+        "today": snap.today.isoformat(),
+    }
+    after = UPCOMING_CURSOR.decode(cursor, query=query) if cursor else None
     settings = await load_settings(db, workspace.workspace_id)
     graph = snap.graph
     summaries = {person_id: snap.summary(person_id) for person_id in snap.people}
@@ -159,7 +209,7 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
     found: dict[UUID, dict] = {}
     for item in snap.principals:
         event = item.event
-        if event.type not in RECURRING:
+        if event.type not in RECURRING or (types and event.type not in types):
             continue
         recurring = _recurring(event, settings.inexact_dates)
         if recurring is None:
@@ -196,11 +246,13 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
             if event.type != "marriage":
                 continue
             family = graph.families.get(item.participant.family_id)
-            entry["people"] += [summaries[pid] for pid in family.partners] if family else []
+            entry["people"] += (
+                [_person(summaries[pid]) for pid in family.partners] if family else []
+            )
             entry["ended"] = families.ended(item.participant.family_id)
         elif event.type != "marriage" and item.participant.person_id in summaries:
             summary = summaries[item.participant.person_id]
-            entry["people"].append(summary)
+            entry["people"].append(_person(summary))
             if event.type == "death":
                 entry["kind"] = UpcomingKind.DEATH
             elif summary["living"]:
@@ -210,18 +262,26 @@ async def upcoming(*, days: int, workspace: OperationContext, db: AsyncSession) 
     items = [entry for entry in found.values() if entry["people"]]
     # Days soonest first, then the months without a day; on one day the living's birthdays
     # lead, then the oldest dates.
-    items.sort(
-        key=lambda entry: (
-            entry["month_only"],
-            entry["in_days"],
-            entry["kind"] != UpcomingKind.BIRTHDAY,
-            -entry["years"],
-            str(entry["event_id"]),
-        )
-    )
+    items.sort(key=lambda entry: _comparable(_key(entry)))
+    total = len(items)
+    if after is not None:
+        mark = _comparable(tuple(after))
+        items = [entry for entry in items if _comparable(_key(entry)) > mark]
+    page = items if limit is None else items[:limit]
+    has_more = len(items) > len(page)
+    next_cursor = UPCOMING_CURSOR.encode(*_key(page[-1]), query=query) if has_more else None
     # Ages of the dead off: their birthdays lose the age, not their place in the list.
     if not settings.dead_ages:
-        for entry in items:
+        for entry in page:
             if entry["kind"] == UpcomingKind.BIRTH:
                 entry["years"] = None
-    return UpcomingPageOut.model_validate({"today": today, "days": days, "items": items})
+    return UpcomingPageOut.model_validate(
+        {
+            "today": today,
+            "days": days,
+            "items": page,
+            "next_cursor": next_cursor,
+            "has_more": has_more,
+            "total": total,
+        }
+    )

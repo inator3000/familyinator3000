@@ -75,6 +75,7 @@ import type {
   SourceRecord,
   TimelinePage,
   TimelinePeople,
+  TimelinePeopleQuery,
   UndoCounts,
   TimelineQuery,
   Tree,
@@ -84,6 +85,7 @@ import type {
   TreePath,
   TreePathQuery,
   UpcomingPage,
+  UpcomingQuery,
   UpcomingSettings,
   UpcomingSettingsPatch,
   User,
@@ -204,16 +206,14 @@ export const api = {
     request<TreeSettings>('/me/tree-settings', { method: 'PATCH', json: data }),
   dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
   /** Birthdays, wedding and death anniversaries from today through the next `days` - 1 days. */
-  upcoming: (days: number, init: ApiRequestOptions = {}) =>
-    request<UpcomingPage>('/upcoming', { ...init, query: { days } }),
+  upcoming: (query: UpcomingQuery, init: ApiRequestOptions = {}) =>
+    request<UpcomingPage>('/upcoming', { ...init, query }),
   /** The family's events by date; the person defaults to the home person, scope to ancestors. */
   timeline: (query: TimelineQuery, init: ApiRequestOptions = {}) =>
     request<TimelinePage>('/timeline', { ...init, query }),
   /** The lifespans of the people in scope, by generation from the focus. */
-  timelinePeople: (
-    query: Pick<TimelineQuery, 'person_id' | 'scope'>,
-    init: ApiRequestOptions = {},
-  ) => request<TimelinePeople>('/timeline/people', { ...init, query }),
+  timelinePeople: (query: TimelinePeopleQuery, init: ApiRequestOptions = {}) =>
+    request<TimelinePeople>('/timeline/people', { ...init, query }),
   event: (id: string, init: ApiRequestOptions = {}) => request<EventPage>(`/events/${id}`, init),
   createEvent: (data: EventInput) =>
     request<EventRecord>('/events', { method: 'POST', json: data }),

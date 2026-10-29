@@ -81,14 +81,25 @@ async def timeline(
 @router.get(
     "/timeline/people",
     response_model=TimelinePeopleOut,
-    responses=_errors(errors.PERSON_NOT_FOUND),
+    responses={**_errors(errors.PERSON_NOT_FOUND), **cursor_error_responses()},
 )
 async def timeline_people(
     person_id: UUID | None = Query(default=None, description=SCOPE_RULE),
     scope: TimelineScope = TimelineScope.ANCESTORS,
+    limit: int | None = Query(
+        default=None, ge=1, le=500, description="A page of this many people (all when none)"
+    ),
+    cursor: str | None = Query(default=None, max_length=2048),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
     """The lifespans of the people in scope, for the timeline's chart."""
 
-    return await queries.lifespans(person_id=person_id, scope=scope, workspace=workspace, db=db)
+    return await queries.lifespans(
+        person_id=person_id,
+        scope=scope,
+        limit=limit,
+        cursor=cursor,
+        workspace=workspace,
+        db=db,
+    )

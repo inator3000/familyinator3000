@@ -10,7 +10,7 @@ import { placeSettlement } from '../lib/places'
 import { dayTitle, upcomingText, whenText } from '../lib/upcoming'
 
 /** `today` (the server's) names the year of a group in another one. */
-const props = defineProps<{ items: Upcoming[]; grouped?: boolean; today?: string }>()
+const props = defineProps<{ items: readonly Upcoming[]; grouped?: boolean; today?: string }>()
 
 const ICONS = {
   birthday: GiftOutline,
