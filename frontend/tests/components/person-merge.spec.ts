@@ -70,6 +70,7 @@ const MOVES = {
   media: 0,
   portrait: 'none',
   home: 0,
+  missing_media: 1,
 }
 
 let previewReply: () => Response
@@ -190,6 +191,9 @@ describe('merging a duplicate person', () => {
     // The preview: what moves, the conflict it creates, and that it is final.
     expect(text).toContain('1 name becomes another name of Микола Коваленко')
     expect(text).toContain('1 event moves to Микола Коваленко')
+    expect(text).toContain(
+      '1 missing file of an import will attach to Микола Коваленко when uploaded',
+    )
     expect(text).toContain('Birth year 1922 or 1921')
     expect(text).toContain('A merge cannot be undone.')
     const previews = sent('POST', `/people/${mykolaTree.focus_id}/merge-preview`)

@@ -6257,6 +6257,11 @@
             "title": "Media",
             "type": "integer"
           },
+          "missing_media": {
+            "description": "Missing files of an import (not uploaded yet) shown with the merged person, their events or families: an upload attaches them to what stays",
+            "title": "Missing Media",
+            "type": "integer"
+          },
           "names": {
             "description": "Names that become other names of the person that stays",
             "title": "Names",
@@ -6288,7 +6293,8 @@
           "citations",
           "media",
           "portrait",
-          "home"
+          "home",
+          "missing_media"
         ],
         "title": "PersonMergeMovesOut",
         "type": "object"

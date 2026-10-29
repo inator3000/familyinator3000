@@ -3929,6 +3929,11 @@ export interface components {
              */
             media: number;
             /**
+             * Missing Media
+             * @description Missing files of an import (not uploaded yet) shown with the merged person, their events or families: an upload attaches them to what stays
+             */
+            missing_media: number;
+            /**
              * Names
              * @description Names that become other names of the person that stays
              */

@@ -238,6 +238,10 @@ const moves = computed(() => {
   if (m.citations)
     lines.push(count(m.citations, 'citation of the person moves', 'citations of the person move'))
   if (m.media) lines.push(`${count(m.media, 'photo or scan moves', 'photos and scans move')}`)
+  if (m.missing_media)
+    lines.push(
+      `${count(m.missing_media, 'missing file', 'missing files')} of an import will attach to ${them} when uploaded`,
+    )
   if (m.portrait === 'taken') lines.push(`${them} takes the portrait (they have none)`)
   if (m.home) lines.push(`${them} becomes the Home person of ${count(m.home, 'member', 'members')}`)
   if (!lines.length) lines.push(`Nothing of ${shortName(from)}'s but the record itself`)

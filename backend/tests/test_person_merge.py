@@ -139,6 +139,7 @@ async def test_every_fact_of_the_merged_person_ends_up_on_the_one_that_stays(
         "media": 1,
         "portrait": "taken",
         "home": 1,
+        "missing_media": 0,
     }
 
     # Names: Ivan's stays first; the Latin one becomes another name with its citation;

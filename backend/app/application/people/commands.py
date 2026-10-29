@@ -288,6 +288,7 @@ async def merge_person(
                     "media": counts.media,
                     "portrait": counts.portrait,
                     "home": counts.home,
+                    "missing_media": counts.missing_media,
                 },
                 "warnings": warnings,
             }

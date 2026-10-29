@@ -700,6 +700,10 @@ class PersonMergeMovesOut(StrictResponseModel):
         "merged person's; none: neither has one"
     )
     home: int = Field(description="Members whose Home person the merged person was")
+    missing_media: int = Field(
+        description="Missing files of an import (not uploaded yet) shown with the merged "
+        "person, their events or families: an upload attaches them to what stays"
+    )
 
 
 class FamilyWarningOut(StrictResponseModel):

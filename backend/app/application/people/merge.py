@@ -8,7 +8,8 @@ them as a conflict), and two families of the same couple become one, the target'
 (its children joined, the other's events moved: the importer's rule).
 
 A merge with one of an import's people turns that import's undo off
-(``imports.changes``)."""
+(``imports.changes``). The photos an import named but never got (``MissingMedia``)
+follow too: their links name what stays, so a later upload lands there."""
 
 from __future__ import annotations
 
@@ -32,6 +33,7 @@ from db.models import (
     HomePerson,
     MediaLink,
     MergedRecord,
+    MissingMedia,
     Person,
     Portrait,
     SuggestionDismissal,
@@ -78,6 +80,8 @@ class MergeCounts:
     media: int = 0
     portrait: str = "none"
     home: int = 0
+    # Missing files (an import's, not uploaded yet) whose links pass to what stays.
+    missing_media: int = 0
     # Portraits the source had that the target does not take (their files go after commit).
     dropped_portraits: list[UUID] = field(default_factory=list)
 
@@ -191,6 +195,8 @@ class Merger:
         self.counts = MergeCounts()
         self.touched_families: set[UUID] = set()
         self.relatives: set[UUID] = set()
+        # What goes and what it reads as now: ("person" | "family" | "event", id) → id.
+        self.gone: dict[tuple[str, UUID], UUID] = {}
 
     def _opts(self) -> dict:
         return {"synchronize_session": False}
@@ -278,6 +284,7 @@ class Merger:
             delete(Event).where(Event.workspace_id == self.workspace_id, Event.id == drop.id),
             execution_options=self._opts(),
         )
+        self.gone[("event", drop.id)] = keep.id
         keep.updated_at = utc_now()
 
     async def _move_participations(self, column: str, old: UUID, new: UUID, *, count: bool) -> None:
@@ -486,6 +493,7 @@ class Merger:
             delete(Family).where(Family.workspace_id == self.workspace_id, Family.id == drop.id),
             execution_options=self._opts(),
         )
+        self.gone[("family", drop.id)] = keep.id
         keep.updated_at = utc_now()
         self.touched_families.add(keep.id)
         await self.db.flush()
@@ -621,6 +629,47 @@ class Merger:
             row.record_id, row.part_id = key[1], key[2]
         await self.db.flush()
 
+    async def missing_media(self) -> None:
+        """The links of missing files to what went name what it reads as now; a file
+        shown with both keeps one link, with the crop and the primary mark of either."""
+
+        rows = (
+            await self.db.execute(
+                select(MissingMedia).where(MissingMedia.workspace_id == self.workspace_id)
+            )
+        ).scalars()
+        for row in list(rows):
+            links: list[dict] = []
+            moved = False
+            for link in row.links or []:
+                link = dict(link)
+                try:
+                    new = self.gone.get((str(link.get("target")), UUID(str(link.get("id")))))
+                except ValueError:
+                    new = None
+                if new is not None:
+                    link["id"], moved = str(new), True
+                twin = next(
+                    (
+                        x
+                        for x in links
+                        if (x.get("target"), x.get("id")) == (link["target"], link["id"])
+                    ),
+                    None,
+                )
+                if twin is None:
+                    links.append(link)
+                    continue
+                for key in ("crop", "data"):
+                    if twin.get(key) is None and link.get(key) is not None:
+                        twin[key] = link[key]
+                if link.get("primary"):
+                    twin["primary"] = True
+            if moved:
+                row.links = links
+                self.counts.missing_media += 1
+        await self.db.flush()
+
     async def dismissals(self) -> None:
         """A pair answered "Not a duplicate" with the source holds for the target too
         (the pair of the two merged goes with the source), and so does a suggestion
@@ -703,6 +752,8 @@ class Merger:
             )
         ).rowcount or 0
         await self.person_fields()
+        self.gone[("person", source)] = target
+        await self.missing_media()
         await self.dismissals()
         await self.redirect("person", source, target)
         await self.carry_kept("person", source, target)
