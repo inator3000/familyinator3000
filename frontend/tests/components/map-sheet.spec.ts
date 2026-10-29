@@ -77,6 +77,41 @@ describe('the map’s place sheet', () => {
     expect(text()).toContain('Mykola Kovalenko')
   })
 
+  it('shows the pin pressed last when an earlier pin’s place and photos answer late', async () => {
+    const HADIACH = '01a1566f-0000-7000-8000-0000000000f9'
+    const reply = mocks.fetcher.getMockImplementation()!
+    const held: (() => void)[] = []
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = new URL(String(input instanceof Request ? input.url : input), 'https://f.test')
+      if (path(input) === `/places/${HADIACH}`)
+        return Response.json(
+          sorochyntsi({
+            id: HADIACH,
+            name: 'Hadiach',
+            full_name: 'Hadiach',
+            people_here: [],
+            events_here: [],
+          }),
+        )
+      if (path(input) === '/media' && url.searchParams.get('place_id') === HADIACH)
+        return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+      // The first pin's answers wait until the second pin has its own.
+      const answer = await reply(input, init)
+      await new Promise<void>((resolve) => held.push(resolve))
+      return answer
+    })
+    await open()
+    await wrapper!.setProps({ placeId: HADIACH })
+    await flushPromises()
+    // Hadiach: no events, nobody there, no photos.
+    expect(text()).toContain('settlement · 0 events · 0 people')
+    for (const release of held) release()
+    await flushPromises()
+    expect(text()).toContain('settlement · 0 events · 0 people')
+    expect(text()).not.toContain('Mykola Kovalenko')
+    expect(text()).not.toContain('Photos')
+  })
+
   it('shows the place when only its photos failed, with «Try again» for the photos', async () => {
     failOnce(mocks.fetcher, '/media')
     await open()

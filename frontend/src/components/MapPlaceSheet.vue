@@ -2,8 +2,8 @@
 // What a pin on the map opens: the place's jurisdiction and counts, its first events, people and
 // photos (with the places inside it, as its page counts them). The place and its photos load
 // apart: a failure of the photos leaves the place's facts, and each failure has «Try again».
-import { computed, ref, shallowRef, watch } from 'vue'
-import { Eyebrow, LoadFailure, LoadingState } from '@inator/ui-kit'
+import { computed, ref, shallowRef } from 'vue'
+import { Eyebrow, LoadFailure, LoadingState, useScopedLoader } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { MediaSummary, PlaceRecord } from '../api/contracts'
@@ -21,60 +21,42 @@ const PHOTOS = 4
 
 const place = shallowRef<PlaceRecord | null>(null)
 const photos = shallowRef<MediaSummary[]>([])
-const failure = ref('')
-const loading = ref(false)
-const photosFailure = ref('')
-const photosLoading = ref(false)
 const open = ref<number | null>(null)
-// A load answers only while its place is still the sheet's (a pin pressed meanwhile wins).
-let placeGeneration = 0
-let photosGeneration = 0
 
-async function loadPlace() {
-  const mine = ++placeGeneration
-  loading.value = true
-  failure.value = ''
-  try {
-    const record = await api.place(props.placeId)
-    if (mine === placeGeneration) place.value = record
-  } catch (error) {
-    if (mine === placeGeneration)
-      failure.value = requestFailureMessage(error, 'This place could not be loaded')
-  } finally {
-    if (mine === placeGeneration) loading.value = false
-  }
-}
-
-async function loadPhotos() {
-  const mine = ++photosGeneration
-  photosLoading.value = true
-  photosFailure.value = ''
-  try {
-    const media = await api.media({
-      place_id: props.placeId,
-      place_inside: true,
-      kind: 'photo',
-      limit: 50,
-    })
-    if (mine === photosGeneration) photos.value = media.items
-  } catch (error) {
-    if (mine === photosGeneration)
-      photosFailure.value = requestFailureMessage(error, 'The photos could not be loaded')
-  } finally {
-    if (mine === photosGeneration) photosLoading.value = false
-  }
-}
-
-watch(
-  () => props.placeId,
-  () => {
-    place.value = null
-    photos.value = []
-    void loadPlace()
-    void loadPhotos()
+// Each answers only for the pin still shown: a pin pressed meanwhile wins (the kit's scoped loader).
+const {
+  loading,
+  error: failure,
+  load: loadPlace,
+} = useScopedLoader({
+  scope: () => props.placeId,
+  load: (id, { signal }) => api.place(id, { signal }),
+  apply: (record) => {
+    place.value = record
   },
-  { immediate: true },
-)
+  reset: () => {
+    place.value = null
+  },
+  resetOn: 'scope',
+  errorMessage: (error) => requestFailureMessage(error, 'This place could not be loaded'),
+})
+const {
+  loading: photosLoading,
+  error: photosFailure,
+  load: loadPhotos,
+} = useScopedLoader({
+  scope: () => props.placeId,
+  load: (id, { signal }) =>
+    api.media({ place_id: id, place_inside: true, kind: 'photo', limit: 50 }, { signal }),
+  apply: (media) => {
+    photos.value = media.items
+  },
+  reset: () => {
+    photos.value = []
+  },
+  resetOn: 'scope',
+  errorMessage: (error) => requestFailureMessage(error, 'The photos could not be loaded'),
+})
 
 const events = computed(() => place.value?.events_here.slice(0, EVENTS) ?? [])
 const people = computed(() => place.value?.people_here.map((row) => row.person) ?? [])
