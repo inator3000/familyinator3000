@@ -4,8 +4,8 @@ import { api, onArchiveReadOnly } from '../api/client'
 import type { ImportActivity } from '../api/contracts'
 
 /** How often the state is read while an import or undo runs, and at most when idle. */
-export const ACTIVE_POLL_MS = 2_000
-export const IDLE_CHECK_MS = 15_000
+const ACTIVE_POLL_MS = 2_000
+const IDLE_CHECK_MS = 15_000
 
 /**
  * Whether an import or undo of the archive runs now (Misaka 20484): meanwhile the archive is
