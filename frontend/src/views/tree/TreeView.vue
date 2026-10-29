@@ -1029,6 +1029,7 @@ const focusLabel = computed(() =>
             :suggestions="suggestions"
             compact
             @follow="follow"
+            :locked="archive.active"
             @dismiss="dismiss"
           />
           <p v-else-if="suggestions" class="tree-research-note">

@@ -123,3 +123,23 @@ async def test_a_cancel_after_a_write_slipped_in_keeps_the_touched_record(
     # What it wrote stays an import: not discarded as if nothing had been written.
     status, code, _params = await owner.refused("DELETE", f"/api/imports/{job['id']}")
     assert (status, code) == (409, "import.not_startable")
+
+
+async def test_a_home_person_set_during_the_import_does_not_keep_it_on_cancel(
+    owner, api_database, stores, monkeypatch
+) -> None:
+    """A member's Home person is their own setting, open while the import runs: making an
+    imported person Home is no work on the archive, so the Cancel still removes the import
+    whole, and the Home person goes with it (Rei r1 on #174)."""
+
+    async def home_then_cancel(import_id, seen) -> None:
+        person = (await owner.ok("GET", "/api/people"))["items"][0]
+        seen["home"] = await owner.call("PUT", "/api/me/home-person", {"person_id": person["id"]})
+        await owner.ok("POST", f"/api/imports/{import_id}/cancel")
+
+    seen = between_chunks(monkeypatch, home_then_cancel)
+    job = await imported(owner, api_database, stores, FILE)
+    assert seen["home"][0] == 200
+    assert (job["status"], job["done"]) == ("cancelled", 0)
+    assert (await owner.ok("GET", "/api/people"))["items"] == []
+    assert (await owner.ok("GET", "/api/me/home-person"))["person"] is None

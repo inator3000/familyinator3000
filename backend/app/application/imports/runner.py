@@ -440,6 +440,10 @@ async def _undo(
         job = await db.get(GedcomImport, job_id)
         assert job is not None
         found = await changes.changes_since(db, job)
+        if job.job != "undo":
+            # A cancel: a Home person is a member's own setting (open while the import
+            # runs), not work on the archive; it goes with the person.
+            found["home"] = 0
         if not changes.is_untouched(found):
             if job.job == "undo":
                 # Touched after the request was let through: the import stays.

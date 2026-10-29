@@ -13,6 +13,10 @@ import { api } from '../api/client'
 import type { MediaRecord, SourceRef } from '../api/contracts'
 import Portrait from './Portrait.vue'
 import SourceBadge from './SourceBadge.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // "Link to…": show a media item with a person or a source. Events link from
 // the event form, where the event is at hand.
@@ -134,7 +138,7 @@ async function pick(item: Found) {
           v-for="(item, index) in found"
           :key="item.id"
           :last="index === found.length - 1"
-          :disabled="linked.has(item.id) || busy"
+          :disabled="archive.active || linked.has(item.id) || busy"
           @activate="pick(item)"
         >
           <template #leading>

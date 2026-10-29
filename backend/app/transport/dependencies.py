@@ -4,16 +4,19 @@ from functools import lru_cache
 
 from fastapi import Depends, Request
 from inator_backend_kit import (
+    DependencyErrorResponse,
     SQLAlchemyUnitOfWorkFactory,
     WorkspaceConfig,
     create_backend_dependencies,
     create_workspace_dependency_bundle,
+    declare_dependency_error_responses,
     make_workspace_operation_dependency,
 )
 from inator_backend_kit.context import OperationContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
+from app.application import errors
 from app.application.imports.preview import refuse_while_importing
 from app.application.name_forms import rules as name_form_rules
 from app.application.places.map import MapTiles
@@ -87,6 +90,17 @@ async def get_family_context(
     if request.method.upper() not in READ_METHODS:
         await refuse_while_importing(db, workspace.workspace_id)
     return workspace
+
+
+declare_dependency_error_responses(
+    get_family_context,
+    DependencyErrorResponse(
+        409,
+        "An import or undo of the archive is running: the archive is read-only until it ends",
+        codes=(errors.IMPORT_IN_PROGRESS,),
+        except_methods=READ_METHODS,
+    ),
+)
 
 
 # A member's own settings (the home person): every member, viewers too, and open

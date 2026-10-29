@@ -11,8 +11,10 @@ withDefaults(
     suggestions: Suggestion[]
     /** Phones: no leading icon. */
     compact?: boolean
+    /** Read-only while an import or undo runs (Misaka 20484): its answers are off. */
+    locked?: boolean
   }>(),
-  { compact: false },
+  { compact: false, locked: false },
 )
 const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestion: Suggestion] }>()
 </script>
@@ -41,10 +43,13 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
         <div class="fam-row-sub">{{ item.text }}</div>
         <template #trailing>
           <span class="fam-suggest__actions">
-            <SoftButton size="tiny" @click="emit('follow', item)">{{ item.button }}</SoftButton>
+            <SoftButton size="tiny" :disabled="locked" @click="emit('follow', item)">{{
+              item.button
+            }}</SoftButton>
             <SoftButton
               v-if="item.second"
               size="tiny"
+              :disabled="locked"
               @click="emit('follow', { ...item, action: item.second.action })"
               >{{
                 item.second.button
@@ -54,6 +59,7 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
               v-if="item.dismiss"
               size="tiny"
               variant="quiet"
+              :disabled="locked"
               @click="emit('dismiss', item)"
               >{{
                 item.dismiss

@@ -1,3 +1,4 @@
+import { usePolling } from '@inator/ui-kit'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, onArchiveReadOnly } from '../api/client'
@@ -24,37 +25,32 @@ export const useArchiveImportStore = defineStore('archiveImport', () => {
     return `${percent}% · ${job.done.toLocaleString('en')} of ${job.total.toLocaleString('en')} records`
   })
 
-  let timer: ReturnType<typeof setTimeout> | null = null
   let checkedAt = 0
-  let reading: Promise<void> | null = null
-
-  function stop() {
-    if (timer !== null) clearTimeout(timer)
-    timer = null
-  }
 
   async function read(): Promise<void> {
-    stop()
     checkedAt = Date.now()
     try {
       activity.value = await api.importActivity()
     } catch {
-      // Unknown: keep what was known; a running job is asked again below.
+      // Unknown: keep what was known; a running job is asked again at the next tick.
     }
-    if (active.value) timer = setTimeout(() => void refresh(), ACTIVE_POLL_MS)
   }
+
+  // Polled while a job runs, not in a hidden tab (read at once when it shows again).
+  const polling = usePolling(read, {
+    intervalMs: ACTIVE_POLL_MS,
+    immediate: false,
+    enabled: active,
+  })
 
   /** Read the state now (one request at a time). */
   function refresh(): Promise<void> {
-    reading ??= read().finally(() => (reading = null))
-    return reading
+    return polling.refresh()
   }
 
-  /** On a page change: read it unless that was done a moment ago or it is being polled. */
+  /** On a page change: read it unless it is being polled or was read a moment ago. */
   function check(): Promise<void> {
-    if (timer !== null || reading || Date.now() - checkedAt < IDLE_CHECK_MS) {
-      return reading ?? Promise.resolve()
-    }
+    if (active.value || Date.now() - checkedAt < IDLE_CHECK_MS) return Promise.resolve()
     return refresh()
   }
 
@@ -67,7 +63,6 @@ export const useArchiveImportStore = defineStore('archiveImport', () => {
   }
 
   function reset() {
-    stop()
     activity.value = null
     checkedAt = 0
   }

@@ -7465,6 +7465,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -7733,6 +7751,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -7872,6 +7908,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -8329,6 +8383,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -8597,6 +8669,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -8736,6 +8826,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -8901,6 +9009,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -9222,7 +9348,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.duplicate_pair */
+            /** @description Application error: family.duplicate_pair; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9231,7 +9357,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.duplicate_pair";
+                            code: "family.duplicate_pair" | "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -9508,6 +9634,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -9655,7 +9799,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.duplicate_pair */
+            /** @description Application error: family.duplicate_pair; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9664,7 +9808,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.duplicate_pair";
+                            code: "family.duplicate_pair" | "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -9838,6 +9982,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -9974,6 +10136,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "family.child_not_found" | "family.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -10122,6 +10302,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13035,7 +13233,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: media.limit_reached, media_link.duplicate */
+            /** @description Application error: media.limit_reached, media_link.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13044,7 +13242,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "media.limit_reached" | "media_link.duplicate";
+                            code: "import.in_progress" | "media.limit_reached" | "media_link.duplicate";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13357,6 +13555,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -13496,6 +13712,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13809,7 +14043,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: media_link.duplicate */
+            /** @description Application error: media_link.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -13818,7 +14052,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "media_link.duplicate";
+                            code: "import.in_progress" | "media_link.duplicate";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -13971,6 +14205,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -14111,6 +14363,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -14647,7 +14917,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress */
+            /** @description Application error: import.in_progress; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14813,7 +15083,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress, media.limit_reached */
+            /** @description Application error: import.in_progress, media.limit_reached; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15030,7 +15300,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress, media.limit_reached */
+            /** @description Application error: import.in_progress, media.limit_reached; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15209,7 +15479,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress */
+            /** @description Application error: import.in_progress; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15495,7 +15765,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: name_form.duplicate */
+            /** @description Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15504,7 +15774,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "name_form.duplicate";
+                            code: "import.in_progress" | "name_form.duplicate";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15648,6 +15918,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "name_form.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15803,7 +16091,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: name_form.duplicate */
+            /** @description Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15812,7 +16100,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "name_form.duplicate";
+                            code: "import.in_progress" | "name_form.duplicate";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15984,7 +16272,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: name_form.duplicate */
+            /** @description Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15993,7 +16281,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "name_form.duplicate";
+                            code: "import.in_progress" | "name_form.duplicate";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -16137,6 +16425,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "name_form.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -16292,7 +16598,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: name_form.duplicate */
+            /** @description Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -16301,7 +16607,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "name_form.duplicate";
+                            code: "import.in_progress" | "name_form.duplicate";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -16736,6 +17042,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -17004,6 +17328,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -17143,6 +17485,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -17316,7 +17676,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress */
+            /** @description Application error: import.in_progress; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17499,7 +17859,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: import.in_progress */
+            /** @description Application error: import.in_progress; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -17811,6 +18171,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -17968,6 +18346,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -18141,6 +18537,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -18302,6 +18716,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -18449,7 +18881,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.duplicate_pair, family.full */
+            /** @description Application error: family.duplicate_pair, family.full; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -18458,7 +18890,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.duplicate_pair" | "family.full";
+                            code: "family.duplicate_pair" | "family.full" | "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -18763,6 +19195,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -19031,7 +19481,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: place.in_use */
+            /** @description Application error: place.in_use; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -19040,7 +19490,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "place.in_use";
+                            code: "import.in_progress" | "place.in_use";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -19188,6 +19638,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -19353,6 +19821,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -19779,6 +20265,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -20047,6 +20551,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Validation Error */
             422: {
                 headers: {
@@ -20186,6 +20708,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -20472,6 +21012,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -20774,6 +21332,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description The request body is larger than 1048576 bytes */
             413: {
                 headers: {
@@ -21047,7 +21623,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: source.cited */
+            /** @description Application error: source.cited; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -21056,7 +21632,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "source.cited";
+                            code: "import.in_progress" | "source.cited";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -21204,6 +21780,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -22585,6 +23179,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

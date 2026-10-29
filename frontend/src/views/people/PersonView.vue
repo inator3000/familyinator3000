@@ -568,6 +568,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               :suggestions="suggestions"
               :compact="isMobile"
               @follow="follow"
+              :locked="archive.active"
               @dismiss="dismiss"
             />
           </PageCard>

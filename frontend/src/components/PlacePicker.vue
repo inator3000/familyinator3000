@@ -23,6 +23,10 @@ import {
   placeTypeLabel,
   placeWithin,
 } from '../lib/places'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /**
  * Where a record happened: search the workspace's places by any name of any era, pick one,
@@ -240,7 +244,12 @@ const busy = computed(() => props.disabled || creating.value)
         No place by that name yet{{ creatable ? '; add it as a new one.' : '.' }}
       </p>
       <div v-if="creatable || modelValue" class="fam-place-pick__row">
-        <SoftButton v-if="creatable" size="small" :disabled="busy" @click="startCreate">
+        <SoftButton
+          v-if="creatable"
+          size="small"
+          :disabled="archive.active || busy"
+          @click="startCreate"
+        >
           <template #icon><n-icon :component="AddOutline" /></template>New place
         </SoftButton>
         <SoftButton
@@ -284,7 +293,9 @@ const busy = computed(() => props.disabled || creating.value)
       />
       <p v-if="failure" class="fam-place-pick__error" role="alert">{{ failure }}</p>
       <div class="fam-place-pick__row">
-        <SoftButton size="small" :loading="creating" @click="create">Add place</SoftButton>
+        <SoftButton size="small" :loading="creating" :disabled="archive.active" @click="create"
+          >Add place</SoftButton
+        >
         <SoftButton size="small" variant="quiet" :disabled="busy" @click="cancelCreate"
           >Cancel</SoftButton
         >
