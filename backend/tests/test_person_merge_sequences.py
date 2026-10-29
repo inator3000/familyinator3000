@@ -199,12 +199,12 @@ async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survi
 
     original = missing_module.store_then_commit
 
-    async def merge_in_between(store_, workspace_id, files, commit):
-        async def merged_then_commit():
+    async def merge_in_between(store_, workspace_id, files, commit, *args):
+        async def merged_then_commit(check):
             await owner.ok("POST", f"/api/people/{second['id']}/merge", {"into": first["id"]})
-            return await commit()
+            return await commit(check)
 
-        return await original(store_, workspace_id, files, merged_then_commit)
+        return await original(store_, workspace_id, files, merged_then_commit, *args)
 
     monkeypatch.setattr(missing_module, "store_then_commit", merge_in_between)
     assert (await attach(owner, "olena-2.jpg"))["attached"] == 1
