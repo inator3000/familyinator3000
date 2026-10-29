@@ -7,7 +7,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
-from app.application.errors import name_not_found
+from app.application.errors import name_not_found, person_merge_relation_choice
 from app.application.families.warnings import merge_warnings
 from app.application.imports.preview import refuse_while_importing
 from app.application.media import reads as media_reads
@@ -271,8 +271,23 @@ async def merge_person(
         await store.get_person(db, workspace_id, person_id)
         await store.check_people(db, workspace_id, [(payload.into, "into")])
         before = (await store.load_graph(db, workspace_id)).graph
-        counts = await merge.merge_people(db, workspace_id, person_id, payload.into)
+        choices = {
+            (choice.child_id, choice.parent_id): choice.relation.value
+            for choice in payload.relations
+        }
+        counts = await merge.merge_people(db, workspace_id, person_id, payload.into, choices)
+        conflicts = counts.relation_conflicts
+        for index, choice in enumerate(payload.relations):
+            if not any(
+                (row.child, row.parent) == (choice.child_id, choice.parent_id)
+                and choice.relation.value in (row.kept, row.other)
+                for row in conflicts
+            ):
+                raise person_merge_relation_choice(index)
         warnings = await merge_warnings(db, workspace, before, person_id, payload.into)
+        names = await views.summaries(
+            db, workspace_id, {row.child for row in conflicts} | {row.parent for row in conflicts}
+        )
         result = PersonMergeOut.model_validate(
             {
                 "person": await views.person_page(db, workspace_id, payload.into),
@@ -291,6 +306,18 @@ async def merge_person(
                     "missing_media": counts.missing_media,
                 },
                 "warnings": warnings,
+                "relation_conflicts": [
+                    {
+                        "child_id": row.child,
+                        "child_name": names[row.child]["display_name"],
+                        "parent_id": row.parent,
+                        "parent_name": names[row.parent]["display_name"],
+                        "kept": row.kept,
+                        "other": row.other,
+                        "chosen": choices.get((row.child, row.parent), row.kept),
+                    }
+                    for row in conflicts
+                ],
             }
         )
         if preview:

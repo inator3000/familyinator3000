@@ -216,6 +216,7 @@ MERGE_ERRORS = (
     errors.PERSON_MERGE_LOOP,
     errors.PERSON_MERGE_COUPLE,
     errors.PERSON_MERGE_PARENTS,
+    errors.PERSON_MERGE_RELATION,
     errors.IMPORT_IN_PROGRESS,
 )
 
@@ -262,13 +263,16 @@ async def merge_person(
     """Merge the person into ``into``, which stays (its id, primary name and portrait;
     it takes the merged person's portrait only if it has none). The merged person's names
     become its other names (an identical one once); events move, an identical one (type,
-    date, place) kept once with the citations of both, different ones kept as competing
-    claims; their place in families passes to it, and two families of the same couple
-    become one; citations, photos and the Home person follow. The merged person's id then
+    date, place, description) kept once with the citations of both, different ones kept as
+    competing claims; their place in families passes to it, and two families of the same
+    couple become one (where they disagree on how a child belongs to one of the couple, the
+    kept family's claim stands unless ``relations`` picks the other: the preview's
+    ``relation_conflicts``); citations, photos, missing files and the Home person follow. The merged person's id then
     reads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.
     422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),
     ``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than
-    two birth parents: merge the parents first)."""
+    two birth parents: merge the parents first), ``person.merge_relation_choice`` (a choice
+    that is not one of a disagreement's claims)."""
 
     return await commands.merge_person(
         person_id=person_id,

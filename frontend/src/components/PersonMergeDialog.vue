@@ -5,6 +5,7 @@ import { AlertCircle, GitMergeOutline, SwapHorizontalOutline } from '@vicons/ion
 import {
   Eyebrow,
   FormField,
+  FormStack,
   InlineNotice,
   InteractiveRow,
   LoadingState,
@@ -18,10 +19,17 @@ import {
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
-import type { Person, PersonMerge, PersonSummary } from '../api/contracts'
+import type {
+  ChildRelation,
+  MergeRelationConflict,
+  Person,
+  PersonMerge,
+  PersonSummary,
+} from '../api/contracts'
 import { conflictTexts, count, shortName, vitalText } from '../lib/people'
 import { useIsMobile } from '../lib/viewport'
 import Portrait from './Portrait.vue'
+import RelationChoice from './RelationChoice.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
@@ -46,6 +54,9 @@ const other = shallowRef<Person | null>(null)
 /** Which of the two stays: the picked person (the default) or the page's own. */
 const keepPicked = ref(true)
 const preview = shallowRef<PersonMerge | null>(null)
+// The answers where the joined families disagree on a child, by `relationKey`.
+const relationChoices = ref<Record<string, ChildRelation>>({})
+const relationKey = (row: MergeRelationConflict) => `${row.child_id} ${row.parent_id}`
 const previewGate = useRequestGate({ abortable: true })
 const loadingPreview = ref(false)
 const refused = ref('')
@@ -118,6 +129,7 @@ async function loadPreview() {
   const request = previewGate.start()
   loadingPreview.value = true
   preview.value = null
+  relationChoices.value = {}
   refused.value = ''
   try {
     const answer = await api.previewPersonMerge(from.id, into.id, { signal: request.signal })
@@ -150,7 +162,12 @@ const { pending, run: merge } = useAsyncAction(async () => {
   const mine = opening
   failure.value = ''
   try {
-    await api.mergePerson(from.id, into.id)
+    const relations = preview.value.relation_conflicts.map((row) => ({
+      child_id: row.child_id,
+      parent_id: row.parent_id,
+      relation: relationChoices.value[relationKey(row)] ?? row.chosen,
+    }))
+    await api.mergePerson(from.id, into.id, relations)
     if (mine !== opening) return
     emit('merged', into.id)
     close()
@@ -359,6 +376,27 @@ const title = computed(() =>
                 </ToneChip>
               </span>
             </div>
+            <div v-if="preview.relation_conflicts.length" class="person-merge__disagree">
+              <span>
+                Two families of one couple become one and say different things about how a child
+                belongs to a parent. The answer of {{ shortName(target!) }}'s family is chosen.
+              </span>
+              <FormStack>
+                <RelationChoice
+                  v-for="row in preview.relation_conflicts"
+                  :key="relationKey(row)"
+                  :child="row.child_name"
+                  :parent="row.parent_name"
+                  :claims="[row.kept, row.other]"
+                  :disabled="pending"
+                  :model-value="relationChoices[relationKey(row)] ?? row.chosen"
+                  @update:model-value="
+                    (value: ChildRelation) =>
+                      (relationChoices = { ...relationChoices, [relationKey(row)]: value })
+                  "
+                />
+              </FormStack>
+            </div>
             <InlineNotice
               v-for="warning in preview.warnings"
               :key="warning.family_id"
@@ -475,9 +513,13 @@ const title = computed(() =>
   font-size: 14px;
   line-height: 1.5;
 }
-.person-merge__conflicts {
+.person-merge__conflicts,
+.person-merge__disagree {
   display: grid;
   gap: 6px;
   font-size: 13px;
+}
+.person-merge__disagree {
+  gap: 10px;
 }
 </style>

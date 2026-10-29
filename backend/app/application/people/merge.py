@@ -5,7 +5,10 @@ its id reads as the target's (``MergedRecord``).
 Nothing is lost on the way: an identical name or event is kept once with the
 citations of both, different claims stay as competing records (the person page shows
 them as a conflict), and two families of the same couple become one, the target's
-(its children joined, the other's events moved: the importer's rule).
+(its children joined, the other's events moved: the importer's rule). Where the two
+say different things about how a child belongs to one of the couple, the target's
+family's claim stands unless the member picked the other (``Choices``; the preview
+lists them, audit 2 B-P2-3).
 
 A merge with one of an import's people turns that import's undo off
 (``imports.changes``). The photos an import named but never got (``MissingMedia``)
@@ -64,6 +67,20 @@ _EVENT_FIELDS = (
 )
 _CITATION_FIELDS = ("source_id", "page", "quality", "excerpt", "note")
 
+# (child, parent) → the relation picked where two joined families disagree.
+Choices = dict[tuple[UUID, UUID], str]
+
+
+@dataclass(frozen=True)
+class RelationConflict:
+    """Two families of one couple, joined, disagree on how ``child`` belongs to
+    ``parent``: ``kept`` is the target's family's claim, ``other`` the merged one's."""
+
+    child: UUID
+    parent: UUID
+    kept: str
+    other: str
+
 
 @dataclass
 class MergeCounts:
@@ -82,6 +99,7 @@ class MergeCounts:
     home: int = 0
     # Missing files (an import's, not uploaded yet) whose links pass to what stays.
     missing_media: int = 0
+    relation_conflicts: list[RelationConflict] = field(default_factory=list)
     # Portraits the source had that the target does not take (their files go after commit).
     dropped_portraits: list[UUID] = field(default_factory=list)
 
@@ -89,9 +107,12 @@ class MergeCounts:
 # -- the graph check -----------------------------------------------------------
 
 
-def merged_graph(graph: FamilyGraph, source: UUID, target: UUID) -> FamilyGraph:
+def merged_graph(
+    graph: FamilyGraph, source: UUID, target: UUID, choices: Choices | None = None
+) -> FamilyGraph:
     """The family graph as it would be with ``source`` read as ``target``: one family per
-    couple (the target's), each child once. Refuses a self-couple."""
+    couple (the target's), each child once, with the relation ``choices`` picked where
+    the joined families disagree. Refuses a self-couple."""
 
     def swap(person_id: UUID | None) -> UUID | None:
         return target if person_id == source else person_id
@@ -117,9 +138,17 @@ def merged_graph(graph: FamilyGraph, source: UUID, target: UUID) -> FamilyGraph:
             # The same couple: the first family keeps its slots, the children join it.
             joined = {link.child_id: link for link in kept.children}
             for child, link in children.items():
-                if child in joined:
-                    continue
                 relations = {partner1: link.relation1, partner2: link.relation2}
+                if child in joined:
+                    # A child of both: the kept family's claims, but for what was picked.
+                    ours = joined[child]
+                    picked = [ours.relation1, ours.relation2]
+                    for index, parent in enumerate((kept.partner1_id, kept.partner2_id)):
+                        theirs = relations.get(parent)
+                        if theirs is not None and (choices or {}).get((child, parent)) == theirs:
+                            picked[index] = theirs
+                    joined[child] = ChildLink(child, ours.position, *picked)
+                    continue
                 joined[child] = ChildLink(
                     child,
                     link.position,
@@ -153,14 +182,16 @@ def link_relations(link: ChildLink) -> tuple[str, str]:
     return link.relation1, link.relation2
 
 
-def check_merge(graph: FamilyGraph, source: UUID, target: UUID) -> None:
+def check_merge(
+    graph: FamilyGraph, source: UUID, target: UUID, choices: Choices | None = None
+) -> None:
     """422 when the merged graph breaks a rule: a person as their own ancestor
     (``person.merge_loop``), as their own partner (``person.merge_couple``), or with
     more than two birth parents (``person.merge_birth_parents``)."""
 
     if source in graph.ancestors(target) or source in graph.descendants(target):
         raise errors.person_merge_loop()
-    after = merged_graph(graph, source, target)
+    after = merged_graph(graph, source, target, choices)
     if after.is_own_ancestor(target):
         raise errors.person_merge_loop()
     for family in after.child_families(target):
@@ -187,7 +218,15 @@ def _joined_text(kept: str | None, other: str | None) -> str | None:
 
 
 class Merger:
-    def __init__(self, db: AsyncSession, workspace_id: UUID, source: Person, target: Person):
+    def __init__(
+        self,
+        db: AsyncSession,
+        workspace_id: UUID,
+        source: Person,
+        target: Person,
+        choices: Choices | None = None,
+    ):
+        self.choices = choices or {}
         self.db = db
         self.workspace_id = workspace_id
         self.source = source
@@ -456,10 +495,10 @@ class Merger:
             twin = next(
                 (x for x in links if x.family_id == keep.id and x.child_id == link.child_id), None
             )
-            if twin is None:
-                relation = {
-                    self._swap(partner): getattr(link, slot) for partner, slot in slots.items()
-                }
+            relation = {self._swap(partner): getattr(link, slot) for partner, slot in slots.items()}
+            if twin is not None:
+                self._settle(keep, twin, relation)
+            else:
                 twin = FamilyChild(
                     workspace_id=self.workspace_id,
                     family_id=keep.id,
@@ -502,6 +541,21 @@ class Merger:
         keep.updated_at = utc_now()
         self.touched_families.add(keep.id)
         await self.db.flush()
+
+    def _settle(self, keep: Family, twin: FamilyChild, relation: dict) -> None:
+        """A child of both families: where the merged one's link (``relation``, by
+        parent) says otherwise than ``keep``'s, the disagreement is listed and the
+        member's choice, if any, stands."""
+
+        for slot, parent in ((1, keep.partner1_id), (2, keep.partner2_id)):
+            ours, theirs = getattr(twin, f"relation{slot}"), relation.get(parent)
+            if parent is None or theirs is None or ours == theirs:
+                continue
+            self.counts.relation_conflicts.append(
+                RelationConflict(twin.child_id, parent, ours, theirs)
+            )
+            if self.choices.get((twin.child_id, parent)) == theirs:
+                setattr(twin, f"relation{slot}", theirs)
 
     def _swap(self, person_id: UUID | None) -> UUID | None:
         return self.target.id if person_id == self.source.id else person_id
@@ -779,7 +833,7 @@ class Merger:
         db, workspace_id = self.db, self.workspace_id
         source, target = self.source.id, self.target.id
         rows = await store.load_graph(db, workspace_id)
-        check_merge(rows.graph, source, target)
+        check_merge(rows.graph, source, target, self.choices)
         self.relatives = (
             set(rows.graph.partner_ids(source))
             | set(rows.graph.children_ids(source))
@@ -829,7 +883,11 @@ class Merger:
 
 
 async def merge_people(
-    db: AsyncSession, workspace_id: UUID, source_id: UUID, target_id: UUID
+    db: AsyncSession,
+    workspace_id: UUID,
+    source_id: UUID,
+    target_id: UUID,
+    choices: Choices | None = None,
 ) -> MergeCounts:
     """Merge ``source_id`` into ``target_id`` inside the caller's transaction (which
     holds the archive lock)."""
@@ -838,7 +896,7 @@ async def merge_people(
     target = await store.get_person(db, workspace_id, target_id)
     if source.id == target.id:
         raise errors.person_merge_self()
-    return await Merger(db, workspace_id, source, target).run()
+    return await Merger(db, workspace_id, source, target, choices).run()
 
 
-__all__ = ["MergeCounts", "merge_people", "merged_graph"]
+__all__ = ["Choices", "MergeCounts", "RelationConflict", "merge_people", "merged_graph"]

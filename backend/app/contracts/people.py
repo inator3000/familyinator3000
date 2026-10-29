@@ -665,8 +665,20 @@ class PersonOut(PersonSummaryOut):
     created_at: datetime
 
 
+class MergeRelationChoiceIn(StrictRequestModel):
+    child_id: UUID
+    parent_id: UUID
+    relation: ChildRelation = Field(description="One of the two claims (relation_conflicts)")
+
+
 class PersonMergeIn(StrictRequestModel):
     into: UUID = Field(description="The person that stays")
+    relations: list[MergeRelationChoiceIn] = Field(
+        default_factory=list,
+        max_length=1000,
+        description="Which claim to keep where the preview's relation_conflicts disagree; "
+        "the kept family's where none is given",
+    )
 
 
 class MergePortrait(StrEnum):
@@ -722,11 +734,27 @@ class FamilyWarningOut(StrictResponseModel):
     descendant_id: UUID
 
 
+class MergeRelationConflictOut(StrictResponseModel):
+    """Two families of one couple, joined by the merge, disagree on how a child belongs
+    to one of the couple."""
+
+    child_id: UUID
+    child_name: str
+    parent_id: UUID
+    parent_name: str
+    kept: ChildRelation = Field(description="The claim of the family that stays")
+    other: ChildRelation = Field(description="The claim of the family joined into it")
+    chosen: ChildRelation = Field(description="The claim the merge keeps")
+
+
 class PersonMergeOut(StrictResponseModel):
     person: PersonOut = Field(
         description="The person that stays, after the merge (the preview: as it would be)"
     )
     moves: PersonMergeMovesOut
+    relation_conflicts: list[MergeRelationConflictOut] = Field(
+        description="Children whose two joined families disagree on a parent: pick with relations"
+    )
     warnings: list[FamilyWarningOut] = Field(
         description="Partners the merge makes one another's ancestor (saved all the same)"
     )

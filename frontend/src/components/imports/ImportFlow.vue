@@ -21,7 +21,7 @@ import {
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
-import type { ImportRecord } from '../../api/contracts'
+import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import {
   firstPersonId,
   GEDCOM_ACCEPT,
@@ -29,6 +29,7 @@ import {
   isActive,
   keptOnCancel,
   resultNumber,
+  startInput,
   uploadGedcom,
 } from '../../lib/imports'
 import type { UploadFailure } from '../../lib/media'
@@ -63,6 +64,9 @@ const currentId = defineModel<string | null>('current', { default: null })
 const sawRunning = defineModel<boolean>('running', { default: false })
 // Bumped when a job ends, so the missing files are read again.
 const missingVersion = ref(0)
+// The review's answers where the file's families disagree; a new file starts afresh.
+const relationChoices = ref<Record<string, ChildRelation>>({})
+watch(currentId, () => (relationChoices.value = {}))
 const attaching = ref(false)
 
 const current = computed(() => jobs.value.find((job) => job.id === currentId.value) ?? null)
@@ -184,7 +188,7 @@ const { pending: starting, run: start } = useAsyncAction(async () => {
   if (!job) return
   actionFailure.value = ''
   try {
-    adopt(await api.startImport(job.id))
+    adopt(await api.startImport(job.id, startInput(job.preview, relationChoices.value)))
     // The archive is read-only from now on: every page says so at once.
     void archive.refresh()
   } catch (error) {
@@ -251,8 +255,10 @@ watch(
         v-if="current?.status === 'ready' && current.preview"
         :job="current"
         :busy="busy"
+        :relations="relationChoices"
         @encoding="reread"
         @replace="replace"
+        @relation="(key, value) => (relationChoices = { ...relationChoices, [key]: value })"
       >
         <template v-if="auth.canWrite" #action>
           <ActionButton block :loading="starting" :disabled="busy || anyActive" @click="start">

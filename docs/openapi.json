@@ -3099,6 +3099,13 @@
           "places": {
             "$ref": "#/components/schemas/ImportPlacesOut"
           },
+          "relation_conflicts": {
+            "items": {
+              "$ref": "#/components/schemas/ImportRelationConflictOut"
+            },
+            "title": "Relation Conflicts",
+            "type": "array"
+          },
           "warnings": {
             "items": {
               "$ref": "#/components/schemas/ImportWarningOut"
@@ -3123,6 +3130,98 @@
           "encodings"
         ],
         "title": "ImportPreviewOut",
+        "type": "object"
+      },
+      "ImportRelationChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "child": {
+            "description": "The child's xref (``relation_conflicts``)",
+            "maxLength": 64,
+            "title": "Child",
+            "type": "string"
+          },
+          "parent": {
+            "description": "The parent's xref",
+            "maxLength": 64,
+            "title": "Parent",
+            "type": "string"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ChildRelation",
+            "description": "One of the two claims"
+          }
+        },
+        "required": [
+          "child",
+          "parent",
+          "relation"
+        ],
+        "title": "ImportRelationChoiceIn",
+        "type": "object"
+      },
+      "ImportRelationConflictOut": {
+        "additionalProperties": false,
+        "description": "Two FAM records of one couple (merged into one family) disagree on how a child\nbelongs to one of the two: the import keeps ``chosen``.",
+        "properties": {
+          "child": {
+            "description": "The child's xref in the file",
+            "title": "Child",
+            "type": "string"
+          },
+          "child_name": {
+            "title": "Child Name",
+            "type": "string"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChildRelation",
+            "description": "The claim kept: the first's unless chosen"
+          },
+          "claims": {
+            "description": "The first record's claim, then the other's",
+            "items": {
+              "$ref": "#/components/schemas/ChildRelation"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "title": "Claims",
+            "type": "array"
+          },
+          "parent": {
+            "description": "The parent's xref in the file",
+            "title": "Parent",
+            "type": "string"
+          },
+          "parent_name": {
+            "title": "Parent Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "child",
+          "child_name",
+          "parent",
+          "parent_name",
+          "claims",
+          "chosen"
+        ],
+        "title": "ImportRelationConflictOut",
+        "type": "object"
+      },
+      "ImportStartIn": {
+        "additionalProperties": false,
+        "properties": {
+          "relations": {
+            "description": "Which claim to keep where the preview's relation_conflicts disagree; the first's where none is given",
+            "items": {
+              "$ref": "#/components/schemas/ImportRelationChoiceIn"
+            },
+            "maxItems": 10000,
+            "title": "Relations",
+            "type": "array"
+          }
+        },
+        "title": "ImportStartIn",
         "type": "object"
       },
       "ImportStatus": {
@@ -4436,6 +4535,79 @@
         ],
         "title": "MergePortrait",
         "type": "string"
+      },
+      "MergeRelationChoiceIn": {
+        "additionalProperties": false,
+        "properties": {
+          "child_id": {
+            "format": "uuid",
+            "title": "Child Id",
+            "type": "string"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "title": "Parent Id",
+            "type": "string"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ChildRelation",
+            "description": "One of the two claims (relation_conflicts)"
+          }
+        },
+        "required": [
+          "child_id",
+          "parent_id",
+          "relation"
+        ],
+        "title": "MergeRelationChoiceIn",
+        "type": "object"
+      },
+      "MergeRelationConflictOut": {
+        "additionalProperties": false,
+        "description": "Two families of one couple, joined by the merge, disagree on how a child belongs\nto one of the couple.",
+        "properties": {
+          "child_id": {
+            "format": "uuid",
+            "title": "Child Id",
+            "type": "string"
+          },
+          "child_name": {
+            "title": "Child Name",
+            "type": "string"
+          },
+          "chosen": {
+            "$ref": "#/components/schemas/ChildRelation",
+            "description": "The claim the merge keeps"
+          },
+          "kept": {
+            "$ref": "#/components/schemas/ChildRelation",
+            "description": "The claim of the family that stays"
+          },
+          "other": {
+            "$ref": "#/components/schemas/ChildRelation",
+            "description": "The claim of the family joined into it"
+          },
+          "parent_id": {
+            "format": "uuid",
+            "title": "Parent Id",
+            "type": "string"
+          },
+          "parent_name": {
+            "title": "Parent Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "child_id",
+          "child_name",
+          "parent_id",
+          "parent_name",
+          "kept",
+          "other",
+          "chosen"
+        ],
+        "title": "MergeRelationConflictOut",
+        "type": "object"
       },
       "MissingMediaDeletedOut": {
         "additionalProperties": false,
@@ -6210,6 +6382,15 @@
             "format": "uuid",
             "title": "Into",
             "type": "string"
+          },
+          "relations": {
+            "description": "Which claim to keep where the preview's relation_conflicts disagree; the kept family's where none is given",
+            "items": {
+              "$ref": "#/components/schemas/MergeRelationChoiceIn"
+            },
+            "maxItems": 1000,
+            "title": "Relations",
+            "type": "array"
           }
         },
         "required": [
@@ -6309,6 +6490,14 @@
             "$ref": "#/components/schemas/PersonOut",
             "description": "The person that stays, after the merge (the preview: as it would be)"
           },
+          "relation_conflicts": {
+            "description": "Children whose two joined families disagree on a parent: pick with relations",
+            "items": {
+              "$ref": "#/components/schemas/MergeRelationConflictOut"
+            },
+            "title": "Relation Conflicts",
+            "type": "array"
+          },
           "warnings": {
             "description": "Partners the merge makes one another's ancestor (saved all the same)",
             "items": {
@@ -6321,6 +6510,7 @@
         "required": [
           "person",
           "moves",
+          "relation_conflicts",
           "warnings"
         ],
         "title": "PersonMergeOut",
@@ -26709,7 +26899,7 @@
     },
     "/api/imports/{import_id}/start": {
       "post": {
-        "description": "Import the previewed file as new records, in the background.",
+        "description": "Import the previewed file as new records, in the background; ``relations`` picks\nthe claim to keep where the preview's ``relation_conflicts`` disagree.",
         "operationId": "start_import_api_imports__import_id__start_post",
         "parameters": [
           {
@@ -26739,6 +26929,23 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ImportStartIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "content": {
@@ -26986,6 +27193,62 @@
             },
             "description": "Application error: import.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found)"
           },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_timeout"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body was not received in time"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -27042,6 +27305,62 @@
               }
             },
             "description": "Application error: import.in_progress, import.not_startable"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_too_large"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body is larger than 1048576 bytes"
           },
           "422": {
             "content": {
@@ -44662,7 +44981,7 @@
     },
     "/api/people/{person_id}/merge": {
       "post": {
-        "description": "Merge the person into ``into``, which stays (its id, primary name and portrait;\nit takes the merged person's portrait only if it has none). The merged person's names\nbecome its other names (an identical one once); events move, an identical one (type,\ndate, place) kept once with the citations of both, different ones kept as competing\nclaims; their place in families passes to it, and two families of the same couple\nbecome one; citations, photos and the Home person follow. The merged person's id then\nreads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.\n422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),\n``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than\ntwo birth parents: merge the parents first).",
+        "description": "Merge the person into ``into``, which stays (its id, primary name and portrait;\nit takes the merged person's portrait only if it has none). The merged person's names\nbecome its other names (an identical one once); events move, an identical one (type,\ndate, place, description) kept once with the citations of both, different ones kept as\ncompeting claims; their place in families passes to it, and two families of the same\ncouple become one (where they disagree on how a child belongs to one of the couple, the\nkept family's claim stands unless ``relations`` picks the other: the preview's\n``relation_conflicts``); citations, photos, missing files and the Home person follow. The merged person's id then\nreads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.\n422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),\n``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than\ntwo birth parents: merge the parents first), ``person.merge_relation_choice`` (a choice\nthat is not one of a disagreement's claims).",
         "operationId": "merge_person_api_people__person_id__merge_post",
         "parameters": [
           {

@@ -37,6 +37,7 @@ import type {
   ImportActivity,
   ImportDeleted,
   ImportEncodingInput,
+  ImportStartInput,
   ImportList,
   ImportRecord,
   LoginInput,
@@ -48,6 +49,7 @@ import type {
   MediaListQuery,
   MediaPage,
   MediaRecord,
+  MergeRelationChoice,
   MissingMediaDeleted,
   MissingMediaList,
   Person,
@@ -213,8 +215,11 @@ export const api = {
   /** "Not needed" ("Keep unknown"): the person's suggestion of that kind is never shown again. */
   notNeeded: (id: string, kind: DismissableSuggestion) =>
     request<Person>(`/people/${id}/not-needed`, { method: 'POST', json: { kind } }),
-  mergePerson: (id: string, into: string) =>
-    request<PersonMerge>(`/people/${id}/merge`, { method: 'POST', json: { into } }),
+  mergePerson: (id: string, into: string, relations: MergeRelationChoice[] = []) =>
+    request<PersonMerge>(`/people/${id}/merge`, {
+      method: 'POST',
+      json: relations.length ? { into, relations } : { into },
+    }),
   addRelative: (id: string, data: RelativeInput) =>
     request<RelativeAdded>(`/people/${id}/relatives`, { method: 'POST', json: data }),
   tree: (query: TreeQuery, init: ApiRequestOptions = {}) =>
@@ -363,7 +368,12 @@ export const api = {
   /** Read a previewed file again in another character set (null: detect). */
   importEncoding: (id: string, data: ImportEncodingInput) =>
     request<ImportRecord>(`/imports/${id}/encoding`, { method: 'POST', json: data }),
-  startImport: (id: string) => request<ImportRecord>(`/imports/${id}/start`, { method: 'POST' }),
+  /** Start a previewed import; `data` picks the claims where its families disagree. */
+  startImport: (id: string, data?: ImportStartInput) =>
+    request<ImportRecord>(`/imports/${id}/start`, {
+      method: 'POST',
+      ...(data ? { json: data } : {}),
+    }),
   cancelImport: (id: string) => request<ImportRecord>(`/imports/${id}/cancel`, { method: 'POST' }),
   undoCounts: (id: string, init: ApiRequestOptions = {}) =>
     request<UndoCounts>(`/imports/${id}/undo`, init),

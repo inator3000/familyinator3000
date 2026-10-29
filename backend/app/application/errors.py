@@ -42,6 +42,7 @@ PERSON_MERGE_SELF = "person.merge_self"
 PERSON_MERGE_LOOP = "person.merge_loop"
 PERSON_MERGE_COUPLE = "person.merge_couple"
 PERSON_MERGE_PARENTS = "person.merge_birth_parents"
+PERSON_MERGE_RELATION = "person.merge_relation_choice"
 MEDIA_NOT_FOUND = "media.not_found"
 MEDIA_LINK_NOT_FOUND = "media_link.not_found"
 MEDIA_FILE_NOT_FOUND = "media.file_not_found"
@@ -69,6 +70,7 @@ IMPORT_CHANGED = "import.changed"
 IMPORT_NOT_RUNNING = "import.not_running"
 IMPORT_TOO_LARGE = "import.too_large"
 IMPORT_UNREADABLE = "import.unreadable"
+IMPORT_RELATION = "import.relation_choice"
 MISSING_MEDIA_NOT_FOUND = "missing_media.not_found"
 NAME_FORM_NOT_FOUND = "name_form.not_found"
 NAME_FORM_DUPLICATE = "name_form.duplicate"
@@ -135,6 +137,7 @@ INPUT_ERRORS = (
     PERSON_MERGE_LOOP,
     PERSON_MERGE_COUPLE,
     PERSON_MERGE_PARENTS,
+    PERSON_MERGE_RELATION,
     FILE_MISSING,
     FILE_UNSUPPORTED,
     PORTRAIT_NOT_LINKED,
@@ -145,6 +148,7 @@ INPUT_ERRORS = (
     REGION_NEEDS_PERSON,
     MEDIA_KIND_MISMATCH,
     IMPORT_UNREADABLE,
+    IMPORT_RELATION,
 )
 
 
@@ -373,6 +377,14 @@ def person_merge_couple() -> InvalidInputError:
     )
 
 
+def person_merge_relation_choice(index: int) -> InvalidInputError:
+    return InvalidInputError(
+        PERSON_MERGE_RELATION,
+        "Not one of the claims the joined families disagree on: preview the merge again",
+        params={"path": f"relations.{index}"},
+    )
+
+
 def person_merge_parents() -> InvalidInputError:
     return InvalidInputError(
         PERSON_MERGE_PARENTS,
@@ -562,6 +574,14 @@ def import_unreadable(reason: str, message: str, line: int | None = None) -> Inv
     if line is not None:
         params["line"] = str(line)
     return InvalidInputError(IMPORT_UNREADABLE, message, params=params)
+
+
+def import_relation_choice(index: int) -> InvalidInputError:
+    return InvalidInputError(
+        IMPORT_RELATION,
+        "Not one of the claims the file's families disagree on: read the preview again",
+        params={"path": f"relations.{index}"},
+    )
 
 
 def missing_media_not_found() -> NotFoundError:

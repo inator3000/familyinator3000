@@ -248,6 +248,35 @@ describe('the import popup', () => {
     expect(document.body.textContent).toContain('Importing')
   })
 
+  it('asks which claim to keep where two families of a couple disagree, and starts with it', async () => {
+    // Audit 2 B-P2-3 / Misaka 20484: the review asks, the import keeps the answer.
+    const disagreement = {
+      child: '@I3@',
+      child_name: 'Іван Гуменюк',
+      parent: '@I1@',
+      parent_name: 'Василь Гуменюк',
+      claims: ['birth', 'adopted'] as ('birth' | 'adopted')[],
+      chosen: 'birth' as const,
+    }
+    list = [job({ preview: { ...preview(), relation_conflicts: [disagreement] } }), finished()]
+    await visit()
+    const text = document.body.textContent ?? ''
+    expect(text).toContain('Families that disagree')
+    expect(text).toContain('Іван Гуменюк, child of Василь Гуменюк')
+    const radios = [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].filter(
+      (radio) => ['Birth', 'Adopted'].includes(radio.textContent?.trim() ?? ''),
+    )
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+    radios[1]!.click()
+    await flushPromises()
+    buttons(/^Import 214 people$/)[0]!.click()
+    await flushPromises()
+    const [request] = sent('POST', `/imports/${READY}/start`)
+    expect(await request!.json()).toEqual({
+      relations: [{ child: '@I3@', parent: '@I1@', relation: 'adopted' }],
+    })
+  })
+
   it('reads the file again in the character set picked', async () => {
     await visit()
     const view = wrapper!.findComponent(ImportFlow)

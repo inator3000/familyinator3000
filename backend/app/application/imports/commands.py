@@ -35,7 +35,7 @@ from app.application.imports.preview import (
 )
 from app.application.imports.runner import undo_counts
 from app.application.media.decode import clean_name
-from app.contracts.imports import ImportOut
+from app.contracts.imports import ImportOut, ImportStartIn
 from app.domain.gedcom.encoding import ENCODINGS
 from app.domain.gedcom.lines import GedcomError
 from app.ports.files import FileLimits
@@ -273,9 +273,15 @@ async def change_encoding(
 
 
 async def start_import(
-    import_id: UUID, workspace: OperationContext, db: AsyncSession, uow_factory: UnitOfWorkFactory
+    import_id: UUID,
+    workspace: OperationContext,
+    db: AsyncSession,
+    uow_factory: UnitOfWorkFactory,
+    payload: ImportStartIn | None = None,
 ) -> ImportOut:
-    """Queue a previewed import for the background worker."""
+    """Queue a previewed import for the background worker, with the claims picked
+    where the file's families disagree (kept in the preview's ``relation_conflicts``,
+    which the writer reads)."""
 
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
@@ -288,6 +294,8 @@ async def start_import(
         status = effective_status(job)
         if status != "ready":
             raise errors.import_not_startable(status)
+        if payload is not None and payload.relations:
+            job.preview = _with_choices(job.preview or {}, payload)
         job.status = "queued"
         job.job = "import"
         job.updated_by_id = workspace.actor_id
@@ -303,6 +311,20 @@ async def start_import(
         result = ImportOut.model_validate(out)
         await uow.commit()
         return result
+
+
+def _with_choices(preview: dict, payload: ImportStartIn) -> dict:
+    """The preview with each disagreement's ``chosen`` claim as ``payload`` picks it;
+    422 for a choice that is not one of a disagreement's two claims."""
+
+    rows = [dict(row) for row in preview.get("relation_conflicts", [])]
+    by_key = {(row["child"], row["parent"]): row for row in rows}
+    for index, choice in enumerate(payload.relations):
+        row = by_key.get((choice.child, choice.parent))
+        if row is None or choice.relation.value not in row["claims"]:
+            raise errors.import_relation_choice(index)
+        row["chosen"] = choice.relation.value
+    return {**preview, "relation_conflicts": rows}
 
 
 async def cancel_import(

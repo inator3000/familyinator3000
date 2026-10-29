@@ -16,6 +16,7 @@ import {
 import {
   FormField,
   FormSelect,
+  FormStack,
   MetricCard,
   MetricGrid,
   PageCard,
@@ -23,10 +24,12 @@ import {
   SoftButton,
   ToneChip,
 } from '@inator/ui-kit'
-import type { ImportRecord } from '../../api/contracts'
+import type { ChildRelation, ImportRecord } from '../../api/contracts'
+import RelationChoice from '../RelationChoice.vue'
 import {
   ENCODING_LABELS,
   otherWarnings,
+  relationKey,
   warningCount,
   warningExamples,
   warningLabel,
@@ -39,13 +42,17 @@ const n = (value: number, one: string, many = `${one}s`) => count(value, one, ma
 const props = defineProps<{
   job: ImportRecord
   busy: boolean
+  /** The claims picked where the file's families disagree, by `relationKey`. */
+  relations: Record<string, ChildRelation>
 }>()
 const emit = defineEmits<{
   encoding: [value: string | null]
   replace: []
+  relation: [key: string, value: ChildRelation]
 }>()
 
 const preview = computed(() => props.job.preview!)
+const disagreements = computed(() => preview.value.relation_conflicts ?? [])
 const file = computed(() => preview.value.file)
 
 const encodingOptions = computed(() => [
@@ -252,6 +259,30 @@ const after = computed(() => {
         </div>
       </PageCard>
 
+      <PageCard v-if="disagreements.length">
+        <SectionHeader
+          size="sm"
+          title="Families that disagree"
+          :hint="`${n(disagreements.length, 'choice')} · pick what to keep`"
+        />
+        <p class="import-disagree__intro">
+          The file has two families of the same couple; they become one. They say different things
+          about how a child belongs to a parent. The first family's answer is chosen.
+        </p>
+        <FormStack>
+          <RelationChoice
+            v-for="row in disagreements"
+            :key="relationKey(row)"
+            :child="row.child_name"
+            :parent="row.parent_name"
+            :claims="row.claims"
+            :disabled="busy"
+            :model-value="relations[relationKey(row)] ?? row.chosen"
+            @update:model-value="(value: ChildRelation) => emit('relation', relationKey(row), value)"
+          />
+        </FormStack>
+      </PageCard>
+
       <PageCard>
         <SectionHeader
           size="sm"
@@ -304,6 +335,12 @@ const after = computed(() => {
 </template>
 
 <style scoped>
+.import-disagree__intro {
+  margin: 0 0 12px;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
 .import-file {
   display: flex;
   gap: 12px;

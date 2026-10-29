@@ -10,6 +10,7 @@ from inator_backend_kit import StrictRequestModel, StrictResponseModel
 from pydantic import Field
 
 from app.contracts.media import LinkTargetKind
+from app.contracts.people import ChildRelation
 from app.domain.gedcom.encoding import ENCODINGS
 
 Encoding = StrEnum("Encoding", {name.replace("-", "_").upper(): name for name in ENCODINGS})
@@ -98,6 +99,20 @@ class ImportWarningOut(StrictResponseModel):
     examples: list[str]
 
 
+class ImportRelationConflictOut(StrictResponseModel):
+    """Two FAM records of one couple (merged into one family) disagree on how a child
+    belongs to one of the two: the import keeps ``chosen``."""
+
+    child: str = Field(description="The child's xref in the file")
+    child_name: str
+    parent: str = Field(description="The parent's xref in the file")
+    parent_name: str
+    claims: list[ChildRelation] = Field(
+        description="The first record's claim, then the other's", min_length=2, max_length=2
+    )
+    chosen: ChildRelation = Field(description="The claim kept: the first's unless chosen")
+
+
 class ImportPreviewOut(StrictResponseModel):
     """What the file holds, measured when it was uploaded (or read again
     in another character set)."""
@@ -113,6 +128,7 @@ class ImportPreviewOut(StrictResponseModel):
     custom_tags: list[TagCountOut]
     custom_tag_total: int
     patronymics_split: int
+    relation_conflicts: list[ImportRelationConflictOut] = Field(default_factory=list)
     warnings: list[ImportWarningOut]
     first_person: str | None
     encodings: list[str]
@@ -158,6 +174,21 @@ class ImportActivityOut(StrictResponseModel):
     import_id: UUID | None
     done: int = Field(description="Of an import: how far it got, of ``total``")
     total: int
+
+
+class ImportRelationChoiceIn(StrictRequestModel):
+    child: str = Field(max_length=64, description="The child's xref (``relation_conflicts``)")
+    parent: str = Field(max_length=64, description="The parent's xref")
+    relation: ChildRelation = Field(description="One of the two claims")
+
+
+class ImportStartIn(StrictRequestModel):
+    relations: list[ImportRelationChoiceIn] = Field(
+        default_factory=list,
+        max_length=10_000,
+        description="Which claim to keep where the preview's relation_conflicts disagree; "
+        "the first's where none is given",
+    )
 
 
 class ImportEncodingIn(StrictRequestModel):

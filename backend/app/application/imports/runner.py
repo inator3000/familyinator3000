@@ -35,6 +35,7 @@ from app.application.archive import store
 from app.application.imports import changes
 from app.application.imports import package as packages
 from app.application.imports.changes import made_events
+from app.application.imports.preview import relation_choices
 from app.application.imports.writer import Cancelled, Writer
 from app.application.media.cleanup import remove_stored
 from app.domain.gedcom.lines import GedcomError
@@ -181,6 +182,7 @@ async def _import_job(
         job = await db.get(GedcomImport, job_id)
         assert job is not None
         override, done, result = job.encoding, job.done, dict(job.result or {})
+        choices = relation_choices(job.preview)
         await db.rollback()
     # The parsed file is held until the import ends: so is the slot that
     # bounds how many parsed files one process holds.
@@ -198,6 +200,7 @@ async def _import_job(
             override,
             done,
             result,
+            choices,
         )
 
 
@@ -214,6 +217,7 @@ async def _import_run(
     override: str | None,
     done: int,
     result: dict,
+    choices: dict[tuple[str, str], str],
 ) -> Lease:
     path = archives.path(workspace_id, job_id)
     read = await anyio.to_thread.run_sync(
@@ -252,6 +256,7 @@ async def _import_run(
         file_limits=file_limits,
         progress=progress,
         result=result,
+        relation_choices=choices,
     )
     try:
         try:

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Body, Depends
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,6 +18,7 @@ from app.contracts.imports import (
     ImportEncodingIn,
     ImportListOut,
     ImportOut,
+    ImportStartIn,
     MissingMediaDeletedOut,
     MissingMediaListOut,
     UndoCountsOut,
@@ -150,17 +151,22 @@ async def change_encoding(
     "/imports/{import_id}/start",
     response_model=ImportOut,
     responses=_errors(
-        errors.IMPORT_NOT_FOUND, errors.IMPORT_IN_PROGRESS, errors.IMPORT_NOT_STARTABLE
+        errors.IMPORT_NOT_FOUND,
+        errors.IMPORT_IN_PROGRESS,
+        errors.IMPORT_NOT_STARTABLE,
+        errors.IMPORT_RELATION,
     ),
 )
 async def start_import(
     import_id: UUID,
+    payload: ImportStartIn | None = Body(default=None),
     workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Import the previewed file as new records, in the background."""
+    """Import the previewed file as new records, in the background; ``relations`` picks
+    the claim to keep where the preview's ``relation_conflicts`` disagree."""
 
-    return await commands.start_import(import_id, workspace, db, mutation_uow_factory(db))
+    return await commands.start_import(import_id, workspace, db, mutation_uow_factory(db), payload)
 
 
 @router.post(

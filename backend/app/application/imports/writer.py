@@ -32,7 +32,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.archive import store
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver
-from app.application.imports.plans import ChildPlan, FamilyPlan
+from app.application.imports.plans import ChildPlan, FamilyPlan, RelationConflict
 from app.application.imports.step_links import derive_step_links
 from app.application.media import decode
 from app.application.media.cleanup import commit_check
@@ -100,11 +100,18 @@ def date_columns(value: GenealogicalDate | None) -> dict:
 # -- the plan --------------------------------------------------------------------
 
 
-def plan_families(archive: mapping.Archive) -> tuple[list[FamilyPlan], dict[str, str]]:
+def plan_families(
+    archive: mapping.Archive, choices: dict[tuple[str, str], str] | None = None
+) -> tuple[list[FamilyPlan], dict[str, str]]:
     """The families to write and the xref each FAM is written as.
 
     One family per pair of partners: a second FAM of the same two people is
-    merged into the first. Step links are worked into the shape the archive
+    merged into the first. Its child links read by partner, not by slot (HUSB
+    and WIFE may stand the other way round); a child the first already has keeps
+    the first's link with the evidence of both, and where the two disagree on
+    how the child belongs to a parent the first's claim stands unless
+    ``choices`` (child xref, parent xref → relation) picks the other
+    (``FamilyPlan.conflicts``, the review screen asks). Step links are worked into the shape the archive
     keeps (``derive_step_links``). A child link that would make someone their
     own ancestor, a partner of their own parents' family, or give a child a
     third birth parent is left out (and reported).
@@ -130,8 +137,7 @@ def plan_families(archive: mapping.Archive) -> tuple[list[FamilyPlan], dict[str,
                 alias[family.xref] = first.family.xref
                 report.warn("families_merged", f"{family.xref} → {first.family.xref}")
                 for child in family.children:
-                    if all(plan.xref != child for plan in first.children):
-                        first.children.append(_child_plan(child, family.xref, links))
+                    _join_child(first, family, _child_plan(child, family.xref, links), choices)
                 continue
         plan = FamilyPlan(
             family=family,
@@ -164,6 +170,41 @@ def plan_families(archive: mapping.Archive) -> tuple[list[FamilyPlan], dict[str,
                     parents_of[child.xref].append((partner, relation))
         plan.children = kept
     return plans, alias
+
+
+def _join_child(
+    first: FamilyPlan,
+    family: mapping.FamilyRec,
+    plan: ChildPlan,
+    choices: dict[tuple[str, str], str] | None,
+) -> None:
+    """A child of a second FAM of ``first``'s couple joins ``first`` (audit 2 B-P2-3)."""
+
+    if family.partner1 != first.partner1:
+        # HUSB and WIFE the other way round: each relation stays with its parent.
+        plan.relation1, plan.relation2 = plan.relation2, plan.relation1
+    kept = next((other for other in first.children if other.xref == plan.xref), None)
+    if kept is None:
+        first.children.append(plan)
+        return
+    if kept.link is None:
+        # The first named the child with no FAMC: this link's lines and evidence stand.
+        kept.link = plan.link
+        kept.extra_citations.extend(plan.extra_citations)
+    else:
+        kept.extra_citations.extend(plan.citations)
+    if plan.link is None:
+        # A CHIL with no FAMC of its own claims nothing.
+        return
+    for slot in (1, 2):
+        parent = first.partner(slot)
+        ours, theirs = kept.relation_to(slot), plan.relation_to(slot)
+        # A step claim is no link of the archive (``derive_step_links``): not a choice.
+        if parent is None or ours == theirs or "step" in (ours, theirs):
+            continue
+        first.conflicts.append(RelationConflict(plan.xref, parent, ours, theirs))
+        if (choices or {}).get((plan.xref, parent)) == theirs:
+            setattr(kept, f"relation{slot}", theirs)
 
 
 def _child_plan(child: str, family_xref: str, links: dict) -> ChildPlan:
@@ -236,6 +277,8 @@ class Writer:
     result: dict
     ids: Ids = field(default_factory=Ids)
     resolver: Resolver | None = None
+    # The review screen's answers where two FAM records of a couple disagree on a child.
+    relation_choices: dict[tuple[str, str], str] = field(default_factory=dict)
     db: AsyncSession | None = None
     _records: list[dict] = field(default_factory=list)
     _missing_dirty: set[str] = field(default_factory=set)
@@ -258,7 +301,7 @@ class Writer:
 
     def steps(self) -> list[tuple[str, list, int, Callable]]:
         archive = self.archive
-        plans, self.alias = plan_families(archive)
+        plans, self.alias = plan_families(archive, self.relation_choices)
         self.plans = plans
         return [
             ("repositories", archive.repositories, SMALL_CHUNK, self._repositories),

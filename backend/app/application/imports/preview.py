@@ -231,6 +231,7 @@ def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_m
 
     tags = Counter(report.tags)
     plans, _alias = plan_families(archive)
+    named = {person.xref: mapping.display_name(person) for person in people}
     header = archive.header
     decoded = read.decoded
     return {
@@ -281,6 +282,20 @@ def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_m
         "custom_tags": [{"tag": tag, "count": count} for tag, count in tags.most_common(TAG_LIST)],
         "custom_tag_total": sum(tags.values()),
         "patronymics_split": report.counts.get("patronymic_split", 0),
+        # Two FAM records of a couple that disagree on a child: the import asks which
+        # claim to keep (``chosen``, the first's until ``start`` says otherwise).
+        "relation_conflicts": [
+            {
+                "child": conflict.child,
+                "child_name": named.get(conflict.child, conflict.child),
+                "parent": conflict.parent,
+                "parent_name": named.get(conflict.parent, conflict.parent),
+                "claims": [conflict.first, conflict.second],
+                "chosen": conflict.first,
+            }
+            for plan in plans
+            for conflict in plan.conflicts
+        ],
         "warnings": _warnings(report, read),
         "first_person": mapping.display_name(people[0]) if people else None,
         "total": Writer.total(archive),
@@ -296,6 +311,15 @@ async def actor_names(db: AsyncSession, user_ids: set[UUID]) -> dict[UUID, str]:
         for user_id, username in await db.execute(
             select(User.id, User.username).where(User.id.in_(ids))
         )
+    }
+
+
+def relation_choices(preview: dict | None) -> dict[tuple[str, str], str]:
+    """The relation kept for each child and parent two FAM records disagree on."""
+
+    return {
+        (row["child"], row["parent"]): row["chosen"]
+        for row in (preview or {}).get("relation_conflicts", [])
     }
 
 
@@ -331,4 +355,5 @@ __all__ = [
     "is_active",
     "measure",
     "refuse_while_importing",
+    "relation_choices",
 ]

@@ -96,6 +96,8 @@ export type RelativeAdded = SuccessJson<'/api/people/{person_id}/relatives', 'po
 export type PersonDeleted = SuccessJson<'/api/people/{person_id}', 'delete'>
 /** A person merge, done or previewed: the person that stays and what moved. */
 export type PersonMerge = SuccessJson<'/api/people/{person_id}/merge', 'post'>
+export type MergeRelationChoice = Component<'MergeRelationChoiceIn'>
+export type MergeRelationConflict = Component<'MergeRelationConflictOut'>
 export type Tree = SuccessJson<'/api/tree', 'get'>
 export type TreePerson = Component<'TreePersonOut'>
 export type TreeQuery = Query<'/api/tree'>
@@ -196,6 +198,8 @@ export type ImportList = SuccessJson<'/api/imports', 'get'>
 export type ImportPreview = Component<'ImportPreviewOut'>
 export type ImportStatus = Component<'ImportStatus'>
 export type ImportEncodingInput = JsonRequest<'/api/imports/{import_id}/encoding', 'post'>
+export type ImportStartInput = Component<'ImportStartIn'>
+export type ImportRelationConflict = Component<'ImportRelationConflictOut'>
 export type UndoCounts = SuccessJson<'/api/imports/{import_id}/undo', 'get'>
 export type ImportDeleted = SuccessJson<'/api/imports/{import_id}', 'delete'>
 export type MissingMediaList = SuccessJson<'/api/missing-media', 'get'>

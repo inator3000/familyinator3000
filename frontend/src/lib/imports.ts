@@ -1,9 +1,12 @@
 import { transport } from '../api/client'
 import type {
   AttachResult,
+  ChildRelation,
   ImportChanges,
   ImportPreview,
   ImportRecord,
+  ImportRelationConflict,
+  ImportStartInput,
   ImportStatus,
 } from '../api/contracts'
 import { failureOf, send, type UploadFailure } from './media'
@@ -172,6 +175,28 @@ export function warningCount(preview: ImportPreview, code: string): number {
 
 export function warningExamples(preview: ImportPreview, code: string): string[] {
   return preview.warnings.find((warning) => warning.code === code)?.examples ?? []
+}
+
+/** A disagreement of the file's families (`relation_conflicts`) by its child and parent. */
+export function relationKey(row: Pick<ImportRelationConflict, 'child' | 'parent'>): string {
+  return `${row.child} ${row.parent}`
+}
+
+/** What starting the import sends: for each disagreement the claim picked, else the
+ * preview's; nothing when the families agree. */
+export function startInput(
+  preview: ImportPreview | null | undefined,
+  picked: Record<string, ChildRelation>,
+): ImportStartInput | undefined {
+  const rows = preview?.relation_conflicts ?? []
+  if (!rows.length) return undefined
+  return {
+    relations: rows.map((row) => ({
+      child: row.child,
+      parent: row.parent,
+      relation: picked[relationKey(row)] ?? row.chosen,
+    })),
+  }
 }
 
 export const ENCODING_LABELS: Record<string, string> = {

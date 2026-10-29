@@ -518,7 +518,8 @@ export interface paths {
         put?: never;
         /**
          * Start Import
-         * @description Import the previewed file as new records, in the background.
+         * @description Import the previewed file as new records, in the background; ``relations`` picks
+         *     the claim to keep where the preview's ``relation_conflicts`` disagree.
          */
         post: operations["start_import_api_imports__import_id__start_post"];
         delete?: never;
@@ -1063,13 +1064,16 @@ export interface paths {
          * @description Merge the person into ``into``, which stays (its id, primary name and portrait;
          *     it takes the merged person's portrait only if it has none). The merged person's names
          *     become its other names (an identical one once); events move, an identical one (type,
-         *     date, place) kept once with the citations of both, different ones kept as competing
-         *     claims; their place in families passes to it, and two families of the same couple
-         *     become one; citations, photos and the Home person follow. The merged person's id then
+         *     date, place, description) kept once with the citations of both, different ones kept as
+         *     competing claims; their place in families passes to it, and two families of the same
+         *     couple become one (where they disagree on how a child belongs to one of the couple, the
+         *     kept family's claim stands unless ``relations`` picks the other: the preview's
+         *     ``relation_conflicts``); citations, photos, missing files and the Home person follow. The merged person's id then
          *     reads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.
          *     422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),
          *     ``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than
-         *     two birth parents: merge the parents first).
+         *     two birth parents: merge the parents first), ``person.merge_relation_choice`` (a choice
+         *     that is not one of a disagreement's claims).
          */
         post: operations["merge_person_api_people__person_id__merge_post"];
         delete?: never;
@@ -2708,8 +2712,61 @@ export interface components {
             /** Patronymics Split */
             patronymics_split: number;
             places: components["schemas"]["ImportPlacesOut"];
+            /** Relation Conflicts */
+            relation_conflicts?: components["schemas"]["ImportRelationConflictOut"][];
             /** Warnings */
             warnings: components["schemas"]["ImportWarningOut"][];
+        };
+        /** ImportRelationChoiceIn */
+        ImportRelationChoiceIn: {
+            /**
+             * Child
+             * @description The child's xref (``relation_conflicts``)
+             */
+            child: string;
+            /**
+             * Parent
+             * @description The parent's xref
+             */
+            parent: string;
+            /** @description One of the two claims */
+            relation: components["schemas"]["ChildRelation"];
+        };
+        /**
+         * ImportRelationConflictOut
+         * @description Two FAM records of one couple (merged into one family) disagree on how a child
+         *     belongs to one of the two: the import keeps ``chosen``.
+         */
+        ImportRelationConflictOut: {
+            /**
+             * Child
+             * @description The child's xref in the file
+             */
+            child: string;
+            /** Child Name */
+            child_name: string;
+            /** @description The claim kept: the first's unless chosen */
+            chosen: components["schemas"]["ChildRelation"];
+            /**
+             * Claims
+             * @description The first record's claim, then the other's
+             */
+            claims: components["schemas"]["ChildRelation"][];
+            /**
+             * Parent
+             * @description The parent's xref in the file
+             */
+            parent: string;
+            /** Parent Name */
+            parent_name: string;
+        };
+        /** ImportStartIn */
+        ImportStartIn: {
+            /**
+             * Relations
+             * @description Which claim to keep where the preview's relation_conflicts disagree; the first's where none is given
+             */
+            relations?: components["schemas"]["ImportRelationChoiceIn"][];
         };
         /**
          * ImportStatus
@@ -3236,6 +3293,48 @@ export interface components {
          * @enum {string}
          */
         MergePortrait: "kept" | "taken" | "none";
+        /** MergeRelationChoiceIn */
+        MergeRelationChoiceIn: {
+            /**
+             * Child Id
+             * Format: uuid
+             */
+            child_id: string;
+            /**
+             * Parent Id
+             * Format: uuid
+             */
+            parent_id: string;
+            /** @description One of the two claims (relation_conflicts) */
+            relation: components["schemas"]["ChildRelation"];
+        };
+        /**
+         * MergeRelationConflictOut
+         * @description Two families of one couple, joined by the merge, disagree on how a child belongs
+         *     to one of the couple.
+         */
+        MergeRelationConflictOut: {
+            /**
+             * Child Id
+             * Format: uuid
+             */
+            child_id: string;
+            /** Child Name */
+            child_name: string;
+            /** @description The claim the merge keeps */
+            chosen: components["schemas"]["ChildRelation"];
+            /** @description The claim of the family that stays */
+            kept: components["schemas"]["ChildRelation"];
+            /** @description The claim of the family joined into it */
+            other: components["schemas"]["ChildRelation"];
+            /**
+             * Parent Id
+             * Format: uuid
+             */
+            parent_id: string;
+            /** Parent Name */
+            parent_name: string;
+        };
         /** MissingMediaDeletedOut */
         MissingMediaDeletedOut: {
             /** Deleted */
@@ -3887,6 +3986,11 @@ export interface components {
              * @description The person that stays
              */
             into: string;
+            /**
+             * Relations
+             * @description Which claim to keep where the preview's relation_conflicts disagree; the kept family's where none is given
+             */
+            relations?: components["schemas"]["MergeRelationChoiceIn"][];
         };
         /**
          * PersonMergeMovesOut
@@ -3956,6 +4060,11 @@ export interface components {
             moves: components["schemas"]["PersonMergeMovesOut"];
             /** @description The person that stays, after the merge (the preview: as it would be) */
             person: components["schemas"]["PersonOut"];
+            /**
+             * Relation Conflicts
+             * @description Children whose two joined families disagree on a parent: pick with relations
+             */
+            relation_conflicts: components["schemas"]["MergeRelationConflictOut"][];
             /**
              * Warnings
              * @description Partners the merge makes one another's ancestor (saved all the same)
@@ -11454,7 +11563,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ImportStartIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -11537,6 +11650,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Application error: import.in_progress, import.not_startable */
             409: {
                 headers: {
@@ -11547,6 +11678,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "import.in_progress" | "import.not_startable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

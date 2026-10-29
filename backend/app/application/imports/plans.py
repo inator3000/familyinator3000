@@ -27,6 +27,18 @@ class ChildPlan:
 
 
 @dataclass
+class RelationConflict:
+    """Two FAM records of one couple disagree on how a child belongs to one of them:
+    ``first`` is the first record's claim (kept unless the import was told otherwise),
+    ``second`` the other's. Child and parent by their xrefs."""
+
+    child: str
+    parent: str
+    first: str
+    second: str
+
+
+@dataclass
 class FamilyPlan:
     family: mapping.FamilyRec
     partner1: str | None
@@ -40,6 +52,8 @@ class FamilyPlan:
     # Evidence of step links left out with no link of the child to the same
     # parent to keep it: cited for the child (xref) in general.
     person_citations: list[tuple[str, list[CitationRec]]] = field(default_factory=list)
+    # The merged records' children it already had, where they disagree with it.
+    conflicts: list[RelationConflict] = field(default_factory=list)
 
     def partner(self, slot: int) -> str | None:
         return self.partner1 if slot == 1 else self.partner2

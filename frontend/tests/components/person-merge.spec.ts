@@ -149,8 +149,10 @@ async function pickTheTwin() {
 
 beforeEach(() => {
   document.body.innerHTML = ''
-  previewReply = () => Response.json({ person: after(), moves: MOVES, warnings: [] })
-  mergeReply = () => Response.json({ person: after(), moves: MOVES, warnings: [] })
+  previewReply = () =>
+    Response.json({ person: after(), moves: MOVES, warnings: [], relation_conflicts: [] })
+  mergeReply = () =>
+    Response.json({ person: after(), moves: MOVES, warnings: [], relation_conflicts: [] })
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
     respond(input, init),
@@ -205,7 +207,7 @@ describe('merging a duplicate person', () => {
     buttons('Merge').at(-1)!.click()
     await flushPromises()
     expect(buttons('Cancel').at(-1)!.disabled).toBe(true)
-    answer(Response.json({ person: after(), moves: MOVES }))
+    answer(Response.json({ person: after(), moves: MOVES, relation_conflicts: [] }))
     await flushPromises()
 
     const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
@@ -220,6 +222,7 @@ describe('merging a duplicate person', () => {
       Response.json({
         person: after(),
         moves: MOVES,
+        relation_conflicts: [],
         warnings: [
           {
             code: 'family.partner_is_relative',
@@ -235,6 +238,44 @@ describe('merging a duplicate person', () => {
     expect(modalText()).toContain(
       `After the merge: ${message}, and the two are partners. The merge is allowed all the same.`,
     )
+  })
+
+  it('asks which claim to keep where the joined families disagree on a child, and sends it', async () => {
+    // Audit 2 B-P2-3 / Misaka 20484: no stored conflict, the member picks at the merge.
+    const conflict = {
+      child_id: 'ivan',
+      child_name: 'Іван Коваленко',
+      parent_id: TWIN,
+      parent_name: 'Микола Коваленко',
+      kept: 'birth',
+      other: 'adopted',
+      chosen: 'birth',
+    }
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [],
+        relation_conflicts: [conflict],
+      })
+    await open()
+    await pickTheTwin()
+    const group = document.body.querySelector<HTMLElement>('.n-modal fieldset')!
+    expect(group.textContent).toContain('Іван Коваленко, child of Микола Коваленко')
+    const radios = [...group.querySelectorAll<HTMLElement>('[role="radio"]')]
+    expect(radios.map((radio) => radio.textContent?.trim())).toEqual(['Birth', 'Adopted'])
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false'])
+    radios[1]!.click()
+    await flushPromises()
+
+    buttons('Merge').at(-1)!.click()
+    await flushPromises()
+    const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
+    expect(merges).toHaveLength(1)
+    expect(await merges[0]!.json()).toEqual({
+      into: TWIN,
+      relations: [{ child_id: 'ivan', parent_id: TWIN, relation: 'adopted' }],
+    })
   })
 
   it('keeps the page’s person instead when asked: the preview and the merge go the other way', async () => {

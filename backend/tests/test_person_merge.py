@@ -413,3 +413,98 @@ async def test_events_that_differ_only_in_their_description_stay_two(
     assert sources[("1920", "Carpenter")] == [guild]
     assert sorted(sources[("1910", "Teacher")]) == sorted([school, guild])
     assert occupations[("1920", "Carpenter")]["id"] == ids[(two["id"], "1920")]
+
+
+async def _disagreeing_families(alice: Member) -> dict:
+    """Petro and Oksana with their son Ivan; Petro entered again (Petro Melnyk) with
+    Oksana and Ivan, and there Ivan is Petro's adopted son (audit 2 B-P2-3)."""
+
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    twin = await alice.person(name("Petro", "Melnyk"), sex="male")
+    oksana = await alice.person(name("Оксана", "Мельник"), sex="female")
+    ivan = await alice.person(name("Іван", "Мельник"), sex="male")
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": petro["id"],
+            "partner2_id": oksana["id"],
+            "children": [{"person_id": ivan["id"]}],
+        },
+    )
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": oksana["id"],
+            "partner2_id": twin["id"],
+            "children": [{"person_id": ivan["id"], "relation2": "adopted"}],
+        },
+    )
+    return {"petro": petro, "twin": twin, "oksana": oksana, "ivan": ivan}
+
+
+async def _relation_to(alice: Member, child: dict, parent: dict) -> str:
+    page = await alice.ok("GET", f"/api/people/{child['id']}")
+    return next(
+        p["relation"]
+        for family in page["relatives"]["parents"]
+        for p in family["parents"]
+        if p["person"]["id"] == parent["id"]
+    )
+
+
+async def test_joined_families_that_disagree_on_a_child_list_it_and_keep_the_kept_claim(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    people = await _disagreeing_families(alice)
+    petro, twin, ivan = people["petro"], people["twin"], people["ivan"]
+    preview = await alice.ok(
+        "POST", f"/api/people/{twin['id']}/merge-preview", {"into": petro["id"]}
+    )
+    assert preview["relation_conflicts"] == [
+        {
+            "child_id": ivan["id"],
+            "child_name": "Іван Мельник",
+            "parent_id": petro["id"],
+            "parent_name": "Петро Мельник",
+            "kept": "birth",
+            "other": "adopted",
+            "chosen": "birth",
+        }
+    ]
+    merged = await _merge(alice, twin["id"], petro["id"])
+    assert merged["relation_conflicts"] == preview["relation_conflicts"]
+    assert await _relation_to(alice, ivan, petro) == "birth"
+
+
+async def test_the_other_claim_picked_for_a_merge_is_the_one_kept(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    people = await _disagreeing_families(alice)
+    petro, twin, ivan = people["petro"], people["twin"], people["ivan"]
+    choice = {"child_id": ivan["id"], "parent_id": petro["id"], "relation": "adopted"}
+    body = {"into": petro["id"], "relations": [choice]}
+    preview = await alice.ok("POST", f"/api/people/{twin['id']}/merge-preview", body)
+    assert preview["relation_conflicts"][0]["chosen"] == "adopted"
+    await alice.ok("POST", f"/api/people/{twin['id']}/merge", body)
+    assert await _relation_to(alice, ivan, petro) == "adopted"
+    assert await _relation_to(alice, ivan, people["oksana"]) == "birth"
+
+
+async def test_a_merge_choice_that_is_not_one_of_the_claims_is_refused(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    people = await _disagreeing_families(alice)
+    petro, twin, ivan, oksana = people["petro"], people["twin"], people["ivan"], people["oksana"]
+    for choice in (
+        {"child_id": ivan["id"], "parent_id": petro["id"], "relation": "foster"},
+        {"child_id": ivan["id"], "parent_id": oksana["id"], "relation": "birth"},
+    ):
+        status, code, _ = await alice.refused(
+            "POST", f"/api/people/{twin['id']}/merge", {"into": petro["id"], "relations": [choice]}
+        )
+        assert (status, code) == (422, "person.merge_relation_choice")
+    # Nothing merged.
+    assert (await alice.ok("GET", f"/api/people/{twin['id']}"))["id"] == twin["id"]
