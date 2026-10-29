@@ -8,6 +8,10 @@ import { useAuthStore } from '../stores/auth'
 import MediaTile from './MediaTile.vue'
 import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // A row of a source's scans or an event's photos, in their order, with an
 // "Add" tile that uploads straight onto the target.
@@ -53,7 +57,13 @@ function closed(value: boolean) {
       </div>
       <span class="fam-strip__title fam-ellipsis" :title="item.title">{{ item.title }}</span>
     </div>
-    <button v-if="auth.canWrite" type="button" class="fam-strip__add" @click="uploading = true">
+    <button
+      v-if="auth.canWrite"
+      type="button"
+      class="fam-strip__add"
+      :disabled="archive.active"
+      @click="uploading = true"
+    >
       <n-icon :size="18"><AddOutline /></n-icon>
       <span>{{ addLabel }}</span>
     </button>

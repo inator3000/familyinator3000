@@ -28,6 +28,10 @@ import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawe
 import ImportDialog from '../../components/imports/ImportDialog.vue'
 import PersonRow from '../../components/PersonRow.vue'
 import { count } from '../../lib/people'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -252,7 +256,12 @@ watch(
           :icon="CloudUploadOutline"
           @click="importing = true"
         />
-        <ResponsivePageAction label="Add person" :floating-hidden="adding" @click="adding = true">
+        <ResponsivePageAction
+          label="Add person"
+          :floating-hidden="adding"
+          :disabled="archive.active"
+          @click="adding = true"
+        >
           <template #icon
             ><n-icon><AddOutline /></n-icon></template
           >
@@ -312,7 +321,9 @@ watch(
           description="Start with yourself or the oldest relative you know."
         >
           <template #actions
-            ><ActionButton @click="adding = true">Add person</ActionButton></template
+            ><ActionButton :disabled="archive.active" @click="adding = true"
+              >Add person</ActionButton
+            ></template
           >
         </EmptyState>
       </PageCard>

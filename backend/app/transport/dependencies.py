@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from fastapi import Depends, Request
 from inator_backend_kit import (
     SQLAlchemyUnitOfWorkFactory,
     WorkspaceConfig,
@@ -9,9 +10,11 @@ from inator_backend_kit import (
     create_workspace_dependency_bundle,
     make_workspace_operation_dependency,
 )
+from inator_backend_kit.context import OperationContext
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
+from app.application.imports.preview import refuse_while_importing
 from app.application.name_forms import rules as name_form_rules
 from app.application.places.map import MapTiles
 from app.ports.files import FileLimits
@@ -57,22 +60,41 @@ async def provision_personal_workspace(user, db: AsyncSession):
 workspace_me_extra = _workspace_dependencies.workspace_me_extra
 
 
+READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
 # The request policy of the workspace's own routes: every member reads, owners
-# and editors write.
-get_family_context = make_workspace_operation_dependency(
+# and editors write. The import's own controls (upload, start, cancel, undo,
+# discard) use it as it is: they stay open while an import runs.
+get_import_context = make_workspace_operation_dependency(
     get_current_workspace,
     get_db,
-    read_methods={"GET", "HEAD", "OPTIONS"},
+    read_methods=READ_METHODS,
     write_roles={"owner", "editor"},
     close_authorization_transaction=False,
 )
 
 
-# A member's own settings (the home person): every member, viewers too.
+async def get_family_context(
+    request: Request,
+    workspace: OperationContext = Depends(get_import_context),
+    db: AsyncSession = Depends(get_db),
+) -> OperationContext:
+    """Every archive route: while an import or undo of the archive is active the
+    archive is read-only (Misaka 20484, audit B-P1-2), so a write answers 409
+    ``import.in_progress`` and a Cancel never meets manual work. Reads stay open;
+    the import's run writes through its own sessions, not through a request."""
+
+    if request.method.upper() not in READ_METHODS:
+        await refuse_while_importing(db, workspace.workspace_id)
+    return workspace
+
+
+# A member's own settings (the home person): every member, viewers too, and open
+# while an import runs (they are not the archive's).
 get_member_context = make_workspace_operation_dependency(
     get_current_workspace,
     get_db,
-    read_methods={"GET", "HEAD", "OPTIONS"},
+    read_methods=READ_METHODS,
     write_roles={"owner", "editor", "viewer"},
     close_authorization_transaction=False,
 )

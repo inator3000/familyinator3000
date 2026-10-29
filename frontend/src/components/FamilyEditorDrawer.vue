@@ -57,6 +57,10 @@ import CitationFields from './CitationFields.vue'
 import CitationRow from './CitationRow.vue'
 import CiteSourcePicker from './CiteSourcePicker.vue'
 import Portrait from './Portrait.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /** What a change did, so the page, panel or tree behind the editor can refetch. */
 interface FamilyChange {
@@ -517,7 +521,7 @@ const deleteText = computed(() => {
         <SegmentedPicker
           :model-value="family.kind"
           :options="kindOptions"
-          :disabled="pending"
+          :disabled="archive.active || pending"
           aria-label="Relationship"
           size="small"
           @update:model-value="setKind"
@@ -527,7 +531,7 @@ const deleteText = computed(() => {
           <template #action>
             <SoftButton
               size="small"
-              :disabled="pending"
+              :disabled="archive.active || pending"
               :loading="busyKey === 'kind'"
               @click="setKind('married')"
               >Set to Married</SoftButton
@@ -549,7 +553,7 @@ const deleteText = computed(() => {
               size="tiny"
               variant="quiet"
               icon-only
-              :disabled="pending"
+              :disabled="archive.active || pending"
               :loading="busyKey === entry.slot"
               :aria-label="`Remove ${shortName(entry.person)} from the family`"
               @click="removePartner(entry.slot)"
@@ -560,7 +564,7 @@ const deleteText = computed(() => {
           <SoftButton
             v-else-if="linking !== entry.slot"
             size="small"
-            :disabled="pending"
+            :disabled="archive.active || pending"
             @click="openLink(entry.slot)"
           >
             <template #icon><n-icon :component="PersonAddOutline" /></template>Link a partner
@@ -584,7 +588,7 @@ const deleteText = computed(() => {
           <SegmentedPicker
             v-model="linkRelation"
             :options="linkRelationOptions"
-            :disabled="pending"
+            :disabled="archive.active || pending"
             aria-label="Relation"
             size="small"
           />
@@ -593,7 +597,7 @@ const deleteText = computed(() => {
           <SegmentedPicker
             v-model="theirsToo"
             :options="theirsTooOptions"
-            :disabled="pending"
+            :disabled="archive.active || pending"
             aria-label="Are these children theirs too?"
             size="small"
             fit="content"
@@ -626,7 +630,7 @@ const deleteText = computed(() => {
               v-for="(item, index) in results"
               :key="item.id"
               :last="index === results.length - 1"
-              :disabled="pending"
+              :disabled="archive.active || pending"
               @activate="pick(item)"
             >
               <template #leading
@@ -658,7 +662,7 @@ const deleteText = computed(() => {
                   size="tiny"
                   variant="quiet"
                   icon-only
-                  :disabled="pending || index === 0"
+                  :disabled="archive.active || pending || index === 0"
                   :aria-label="`Move ${shortName(child.person)} up`"
                   @click="move(child, index, -1)"
                 >
@@ -668,7 +672,7 @@ const deleteText = computed(() => {
                   size="tiny"
                   variant="quiet"
                   icon-only
-                  :disabled="pending || index === children.length - 1"
+                  :disabled="archive.active || pending || index === children.length - 1"
                   :aria-label="`Move ${shortName(child.person)} down`"
                   @click="move(child, index, 1)"
                 >
@@ -679,7 +683,7 @@ const deleteText = computed(() => {
                   size="tiny"
                   variant="quiet"
                   icon-only
-                  :disabled="pending"
+                  :disabled="archive.active || pending"
                   :loading="busyKey === `child:${child.person.id}`"
                   :aria-label="`Remove ${shortName(child.person)} from the family`"
                   @click="removeChild(child)"
@@ -694,7 +698,7 @@ const deleteText = computed(() => {
                 <SelectChip
                   :model-value="child[entry.relation]"
                   :options="relationOptions"
-                  :disabled="pending"
+                  :disabled="archive.active || pending"
                   :aria-label="`${shortName(child.person)} to ${shortName(entry.person!)}`"
                   @update:model-value="(value) => setRelation(child, entry.relation, value)"
                 />
@@ -734,13 +738,13 @@ const deleteText = computed(() => {
                   :label="row.label"
                   :title="row.title"
                   :meta="row.meta"
-                  :disabled="pending"
+                  :disabled="archive.active || pending"
                   @remove="unciting = { child, citation: row.citation }"
                 />
                 <template v-if="evidenceFor === child.person.id">
                   <CiteSourcePicker
                     v-if="!evidenceDraft"
-                    :disabled="pending"
+                    :disabled="archive.active || pending"
                     @pick="pickEvidenceSource"
                     @cancel="closeEvidence"
                   />
@@ -752,13 +756,13 @@ const deleteText = computed(() => {
                     <CitationRow
                       v-bind="citationSummary(evidenceDraft)"
                       expanded
-                      :disabled="pending"
+                      :disabled="archive.active || pending"
                       @remove="evidenceDraft = null"
                     >
                       <CitationFields
                         v-model="evidenceDraft"
                         :problems="shownEvidenceProblems[evidenceDraft.key]"
-                        :disabled="pending"
+                        :disabled="archive.active || pending"
                       />
                     </CitationRow>
                     <div class="fam-family__evidence-actions">
@@ -768,7 +772,7 @@ const deleteText = computed(() => {
                       <ActionButton
                         size="small"
                         :loading="busyKey === `evidence-add:${child.person.id}`"
-                        :disabled="pending"
+                        :disabled="archive.active || pending"
                         @click="addEvidence(child)"
                         >Add evidence</ActionButton
                       >
@@ -778,7 +782,7 @@ const deleteText = computed(() => {
                 <div v-else>
                   <SoftButton
                     size="small"
-                    :disabled="pending"
+                    :disabled="archive.active || pending"
                     @click="startEvidence(child.person.id)"
                   >
                     <template #icon><n-icon :component="AddOutline" /></template>Add evidence
@@ -792,13 +796,13 @@ const deleteText = computed(() => {
           </li>
         </ol>
         <div v-if="linking !== 'child'" class="fam-family__add">
-          <SoftButton size="small" :disabled="pending" @click="openLink('child')">
+          <SoftButton size="small" :disabled="archive.active || pending" @click="openLink('child')">
             <template #icon><n-icon :component="PersonAddOutline" /></template>Link a child
           </SoftButton>
           <SoftButton
             v-if="newChildTarget"
             size="small"
-            :disabled="pending"
+            :disabled="archive.active || pending"
             @click="addingChild = true"
           >
             <template #icon><n-icon :component="AddOutline" /></template>Add a new child
@@ -809,7 +813,7 @@ const deleteText = computed(() => {
 
     <template v-if="family" #footer>
       <ModalFooter>
-        <SoftButton tone="danger" :disabled="pending" @click="confirming = true">
+        <SoftButton tone="danger" :disabled="archive.active || pending" @click="confirming = true">
           <template #icon><n-icon :component="TrashOutline" /></template>Delete family
         </SoftButton>
         <ActionButton :disabled="pending" @click="show = false">Done</ActionButton>

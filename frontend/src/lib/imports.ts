@@ -12,8 +12,10 @@ import { countsText } from './places'
 
 export const GEDCOM_ACCEPT = '.ged,.gedcom,.zip,.gdz'
 
+/** What the archive's pages say while an import or undo runs (the archive is read-only). */
+export const ARCHIVE_READ_ONLY_TEXT = 'Import in progress — editing resumes when it finishes'
+
 const FAILURES: Record<string, string> = {
-  'import.in_progress': 'Another import or undo is still running',
   'import.too_large': 'Larger than the archive takes for an import',
   'import.not_startable': 'This upload can no longer be started',
   'import.not_undoable': 'Only a finished import can be undone',
@@ -103,6 +105,15 @@ export const STATUS_TONES: Record<
   undoing: 'warning',
   undone: 'neutral',
 }
+
+/** Cancelled after a write slipped in while it ran: the server kept what it had imported
+ * rather than delete edited records (audit B-P1-2). */
+export function keptOnCancel(job: Pick<ImportRecord, 'status' | 'done'>): boolean {
+  return job.status === 'cancelled' && job.done > 0
+}
+
+export const KEPT_ON_CANCEL_TEXT =
+  'Cancelled part-way: what it had imported stays, because some of it was edited meanwhile.'
 
 export function isActive(job: Pick<ImportRecord, 'status'>): boolean {
   return job.status === 'queued' || job.status === 'running' || job.status === 'undoing'

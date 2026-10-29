@@ -18,6 +18,10 @@ import { fieldErrors } from '../lib/errors'
 import { KIND_LABELS } from '../lib/media'
 import { placeRefOf } from '../lib/places'
 import PlacePicker from './PlacePicker.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // Title, kind, date ("Wedding, 1947"; "abt. 1953"), place and description of
 // one media item.
@@ -141,12 +145,15 @@ const at = (key: string) =>
         </FormField>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="placePending || !title.trim()" @click="save"
+        <ActionButton
+          :loading="saving"
+          :disabled="archive.active || placePending || !title.trim()"
+          @click="save"
           >Save</ActionButton
         >
       </ModalFooter>

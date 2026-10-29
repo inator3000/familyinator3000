@@ -189,6 +189,8 @@ export type Box = Component<'BoxOut'>
 export type PortraitInput = JsonRequest<'/api/people/{person_id}/portrait', 'put'>
 export type PortraitRecord = SuccessJson<'/api/people/{person_id}/portrait', 'put'>
 export type ImportRecord = SuccessJson<'/api/imports/{import_id}', 'get'>
+/** Whether an import or undo runs now: the archive is read-only meanwhile. */
+export type ImportActivity = SuccessJson<'/api/imports/active', 'get'>
 export type ImportChanges = Component<'ImportChangesOut'>
 export type ImportList = SuccessJson<'/api/imports', 'get'>
 export type ImportPreview = Component<'ImportPreviewOut'>

@@ -22,6 +22,10 @@ import {
   sourcePatchPayload,
 } from '../lib/sources'
 import SourceFields from './SourceFields.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /** Adds a source, or edits ``source`` when one is given. */
 const props = withDefaults(defineProps<{ source?: SourceRecord | null }>(), { source: null })
@@ -161,12 +165,12 @@ async function submit() {
         />
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="placePending" @click="save">
+        <ActionButton :loading="saving" :disabled="archive.active || placePending" @click="save">
           {{ editing ? 'Save source' : 'Add source' }}
         </ActionButton>
       </ModalFooter>

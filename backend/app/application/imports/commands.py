@@ -26,6 +26,7 @@ from app.application.archive import store
 from app.application.imports import package as packages
 from app.application.imports.changes import changes_since, is_untouched
 from app.application.imports.preview import (
+    active_job,
     actor_names,
     effective_status,
     import_out,
@@ -45,6 +46,14 @@ from db.models import GedcomImport, utc_now
 LIST_LIMIT = 50
 # A failed import may have written part of the file: it can be undone too.
 UNDOABLE = ("done", "failed")
+
+
+def _undoable(job: GedcomImport) -> bool:
+    """Finished or failed, or cancelled after a write slipped in: then what it wrote
+    so far was kept (``runner._keep_cancelled``)."""
+
+    status = effective_status(job)
+    return status in UNDOABLE or (status == "cancelled" and job.done > 0)
 
 
 async def _imports(db: AsyncSession, workspace_id: UUID, *, for_update: bool = False):
@@ -74,7 +83,7 @@ async def _owned(
 
 def _can_undo(job: GedcomImport) -> bool:
     status = effective_status(job)
-    return status == "done" or (status == "failed" and job.done > 0)
+    return status == "done" or (status in ("failed", "cancelled") and job.done > 0)
 
 
 async def _out(db: AsyncSession, jobs: list[GedcomImport]) -> list[dict]:
@@ -319,7 +328,7 @@ async def undo_preview(import_id: UUID, workspace: OperationContext, db: AsyncSe
     """What undoing the import would delete now."""
 
     job = await _owned(db, workspace.workspace_id, import_id)
-    if effective_status(job) not in UNDOABLE:
+    if not _undoable(job):
         raise errors.import_not_undoable(effective_status(job))
     changed = await changes_since(db, job)
     available = is_untouched(changed)
@@ -345,7 +354,7 @@ async def undo_import(
         if any(is_active(other) for other in jobs):
             raise errors.import_in_progress()
         status = effective_status(job)
-        if status not in UNDOABLE:
+        if not _undoable(job):
             raise errors.import_not_undoable(status)
         # Nothing it made may change between this check and the commit.
         await store.lock_archive(db, workspace_id)
@@ -387,7 +396,7 @@ async def delete_import(
             raise errors.import_in_progress()
         if status not in ("ready", "failed", "cancelled"):
             raise errors.import_not_startable(status)
-        if status == "failed" and job.done > 0:
+        if status in ("failed", "cancelled") and job.done > 0:
             # Part of it was written: undo it rather than forget it.
             raise errors.import_not_startable(status)
         await db.delete(job)
@@ -395,6 +404,21 @@ async def delete_import(
         await uow.commit()
     await anyio.to_thread.run_sync(archives.remove, workspace_id, import_id)
     return {"ok": True}
+
+
+async def import_activity(workspace: OperationContext, db: AsyncSession) -> dict:
+    """The archive's active import or undo, for the read-only notice of every page."""
+
+    job = await active_job(db, workspace.workspace_id)
+    if job is None:
+        return {"active": False, "job": None, "import_id": None, "done": 0, "total": 0}
+    return {
+        "active": True,
+        "job": job.job,
+        "import_id": job.id,
+        "done": job.done,
+        "total": job.total,
+    }
 
 
 async def get_import(import_id: UUID, workspace: OperationContext, db: AsyncSession) -> dict:
@@ -415,6 +439,7 @@ __all__ = [
     "create_import",
     "delete_import",
     "get_import",
+    "import_activity",
     "list_imports",
     "receive_upload",
     "start_import",

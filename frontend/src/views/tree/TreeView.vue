@@ -61,6 +61,10 @@ import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile, useNarrowPhone } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -273,6 +277,7 @@ async function onExpand(request: { personId: string; direction: 'up' | 'down'; e
 }
 
 function openAdd(next: AddTarget) {
+  if (archive.active) return
   target.value = next
   adding.value = true
 }
@@ -993,6 +998,7 @@ const focusLabel = computed(() =>
         :kinship="kinshipLine"
         :path-shown="homePathShown"
         :editable="editable"
+        :locked="archive.active"
         :newer-on-top="settings.newerOnTop"
         :relation-language="treeLanguage ?? settings.relationLanguage"
         @path="toggleHomePath"
@@ -1110,7 +1116,9 @@ const focusLabel = computed(() =>
           description="Start with yourself or the oldest relative you know; the tree grows from there."
         >
           <template #actions>
-            <ActionButton @click="openAdd({ anchor: null, relation: null })"
+            <ActionButton
+              :disabled="archive.active"
+              @click="openAdd({ anchor: null, relation: null })"
               >Add person</ActionButton
             >
           </template>

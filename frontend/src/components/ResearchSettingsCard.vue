@@ -14,6 +14,10 @@ import { api } from '../api/client'
 import type { SuggestionGroup } from '../api/contracts'
 import { SUGGESTION_SWITCHES } from '../lib/research'
 import { useAuthStore } from '../stores/auth'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /** Settings → Research suggestions: which research checks the archive makes, the same for
  * every member (Misaka 19471). An off group leaves the person pages, the tree's research mode
@@ -39,7 +43,7 @@ async function load() {
 }
 
 async function toggle(group: SuggestionGroup, on: boolean) {
-  if (!auth.canWrite || saving.value) return
+  if (!auth.canWrite || archive.active || saving.value) return
   saving.value = group
   failure.value = ''
   try {
@@ -83,7 +87,7 @@ onMounted(load)
           :label="item.label"
           :on-description="item.on"
           :off-description="item.off"
-          :disabled="!auth.canWrite || saving !== null"
+          :disabled="!auth.canWrite || archive.active || saving !== null"
           @update:model-value="toggle(item.group, $event)"
         />
       </FormStack>

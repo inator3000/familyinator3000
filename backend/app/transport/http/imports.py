@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.imports import commands, missing
 from app.contracts.imports import (
+    ImportActivityOut,
     ImportDeletedOut,
     ImportEncodingIn,
     ImportListOut,
@@ -28,6 +29,7 @@ from app.transport.dependencies import (
     get_db,
     get_family_context,
     get_file_limits,
+    get_import_context,
     get_import_limits,
     mutation_uow_factory,
 )
@@ -80,9 +82,20 @@ async def delete_missing_media(
     return await missing.delete_missing(entry_id, workspace, db, mutation_uow_factory(db))
 
 
+@router.get("/imports/active", response_model=ImportActivityOut)
+async def import_activity(
+    workspace: OperationContext = Depends(get_import_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Whether an import or undo runs now: meanwhile the archive is read-only and every
+    archive write answers 409 ``import.in_progress`` (every page shows it; poll it)."""
+
+    return await commands.import_activity(workspace, db)
+
+
 @router.get("/imports", response_model=ImportListOut)
 async def list_imports(
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
     """The import history, newest first: what each brought and who imported it."""
@@ -95,7 +108,7 @@ async def list_imports(
 )
 async def get_import(
     import_id: UUID,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
     """One import with its preview and its progress (poll it while it runs)."""
@@ -113,7 +126,7 @@ async def get_import(
 async def change_encoding(
     import_id: UUID,
     payload: ImportEncodingIn,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
     archives: ImportArchives = Depends(get_import_archives),
     limits: ImportLimits = Depends(get_import_limits),
@@ -142,7 +155,7 @@ async def change_encoding(
 )
 async def start_import(
     import_id: UUID,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
     """Import the previewed file as new records, in the background."""
@@ -157,7 +170,7 @@ async def start_import(
 )
 async def cancel_import(
     import_id: UUID,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
     """Stop a running import; what it wrote so far is removed."""
@@ -172,7 +185,7 @@ async def cancel_import(
 )
 async def undo_preview(
     import_id: UUID,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
     """What undoing the import would delete (for the confirmation)."""
@@ -192,7 +205,7 @@ async def undo_preview(
 )
 async def undo_import(
     import_id: UUID,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
 ):
     """Delete everything the import created, in the background; 409 ``import.changed``
@@ -210,7 +223,7 @@ async def undo_import(
 )
 async def delete_import(
     import_id: UUID,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
     archives: ImportArchives = Depends(get_import_archives),
 ):

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   ArchiveOutline,
@@ -12,6 +12,8 @@ import {
 } from '@vicons/ionicons5'
 import { AppScaffold, createInatorTheme, InlineNotice, menuItem, navIcons } from '@inator/ui-kit'
 import '@inator/ui-kit/style/core.css'
+import { ARCHIVE_READ_ONLY_TEXT } from './lib/imports'
+import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
 
 const router = useRouter()
@@ -19,6 +21,18 @@ const route = useRoute()
 const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
+
+// While an import or undo runs the archive is read-only: every page says so.
+const archive = useArchiveImportStore()
+const signedIn = computed(() => auth.isAuthenticated && !isPublic.value)
+watch(
+  [signedIn, () => route.path],
+  ([yes]) => {
+    if (yes) void archive.check()
+    else archive.reset()
+  },
+  { immediate: true },
+)
 const menuOptions = [
   menuItem('Dashboard', '/', navIcons.dashboard),
   menuItem('Tree', '/tree', GitNetworkOutline),
@@ -73,12 +87,17 @@ async function onMenuSelect(key: string) {
     <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
       {{ auth.sessionError }}
     </InlineNotice>
+    <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
+      {{ ARCHIVE_READ_ONLY_TEXT }}
+      <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
+    </InlineNotice>
     <router-view />
   </AppScaffold>
 </template>
 
 <style scoped>
-.app-session-notice {
+.app-session-notice,
+.app-import-notice {
   margin: 16px;
 }
 </style>

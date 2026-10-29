@@ -54,6 +54,8 @@ const props = defineProps<{
   /** The tree is in research mode and the member may write: edit, "Edit family" and the
    * quick-add show. Otherwise the panel is for looking. */
   editable?: boolean
+  /** Read-only while an import or undo runs (Misaka 20484): its edit actions are off. */
+  locked?: boolean
   /** The tree draws children above and ancestors below: Parent points down, Child up. */
   newerOnTop?: boolean
   /** Relation names for the Relatives rows: the tree's View → Cards setting. */
@@ -175,7 +177,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           variant="quiet"
           icon-only
           :aria-label="`Edit ${person.display_name}`"
-          :disabled="loading"
+          :disabled="locked || loading"
           @click="emit('edit')"
         >
           <template #icon><n-icon :component="CreateOutline" /></template>
@@ -216,6 +218,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         type="button"
         class="fam-panel__add"
         :aria-label="`Add ${item.label.toLowerCase()} of ${person.display_name}`"
+        :disabled="locked"
         @click="emit('add', item.relation)"
       >
         <n-icon :component="item.icon" size="16" />
@@ -235,6 +238,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
             v-if="families.length === 1"
             size="tiny"
             variant="quiet"
+            :disabled="locked"
             @click="emit('editFamily', families[0]!.familyId)"
             >Edit family</SoftButton
           >
@@ -243,6 +247,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
             v-model:show="menuOpen"
             :options="familyMenu"
             aria-label="Edit which family"
+            :disabled="locked"
             @select="(key) => emit('editFamily', String(key))"
           >
             <template #trigger>

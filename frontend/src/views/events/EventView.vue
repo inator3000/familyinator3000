@@ -30,6 +30,10 @@ import UploadDrawer from '../../components/UploadDrawer.vue'
 import { roleLabel } from '../../lib/events'
 import { qualityLabel } from '../../lib/sources'
 import { useAuthStore } from '../../stores/auth'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // One event to read: its date and place, who took part, what it says, the sources that show
 // it and its photos and scans in the gallery's viewer. The pencil opens the event form of a
@@ -234,7 +238,13 @@ function deleted() {
           <div v-if="auth.canWrite && anchorId" class="event-head__actions">
             <n-tooltip trigger="hover">
               <template #trigger>
-                <SoftButton icon-only aria-label="Edit" :loading="opening" @click="edit">
+                <SoftButton
+                  icon-only
+                  aria-label="Edit"
+                  :loading="opening"
+                  :disabled="archive.active"
+                  @click="edit"
+                >
                   <template #icon><n-icon :component="CreateOutline" /></template>
                 </SoftButton>
               </template>
@@ -265,12 +275,23 @@ function deleted() {
           size="sm"
         >
           <template v-if="auth.canWrite" #actions>
-            <CardAction label="Add photos" :icon="AddOutline" @click="uploading = true" />
+            <CardAction
+              label="Add photos"
+              :icon="AddOutline"
+              :disabled="archive.active"
+              @click="uploading = true"
+            />
           </template>
         </SectionHeader>
         <MediaGallery v-if="media.length" :media="media" @open="open = $event" />
         <p v-else-if="!auth.canWrite" class="event-none">No photos yet</p>
-        <button v-else type="button" class="event-none" @click="uploading = true">
+        <button
+          v-else
+          type="button"
+          class="event-none"
+          :disabled="archive.active"
+          @click="uploading = true"
+        >
           <n-icon :size="18"><ImagesOutline /></n-icon>
           <span>No photos yet · <span class="event-none__add">Add</span></span>
         </button>

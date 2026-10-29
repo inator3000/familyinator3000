@@ -20,6 +20,10 @@ import {
   squareToBox,
 } from '../lib/media'
 import { images } from '../lib/media'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // Cut a person's portrait from a photo: drag the square to move it, drag a
 // corner to resize it, or use the keyboard (arrows move, + and - resize,
@@ -261,7 +265,9 @@ async function save() {
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="!src" @click="save">Save portrait</ActionButton>
+        <ActionButton :loading="saving" :disabled="archive.active || !src" @click="save"
+          >Save portrait</ActionButton
+        >
       </ModalFooter>
     </template>
   </ModalCard>

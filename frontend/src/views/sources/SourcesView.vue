@@ -33,6 +33,10 @@ import {
   sourceKindIcon,
   sourceKindLabel,
 } from '../../lib/sources'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -149,7 +153,12 @@ onMounted(() => void pager.reset())
         <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort sources" />
       </template>
       <template #actions>
-        <ResponsivePageAction label="Add source" :floating-hidden="adding" @click="adding = true">
+        <ResponsivePageAction
+          label="Add source"
+          :floating-hidden="adding"
+          :disabled="archive.active"
+          @click="adding = true"
+        >
           <template #icon
             ><n-icon><AddOutline /></n-icon></template
           >
@@ -197,7 +206,9 @@ onMounted(() => void pager.reset())
           description="Metric books, certificates, letters, interviews: add the records your facts come from."
         >
           <template #actions
-            ><ActionButton @click="adding = true">Add source</ActionButton></template
+            ><ActionButton :disabled="archive.active" @click="adding = true"
+              >Add source</ActionButton
+            ></template
           >
         </EmptyState>
       </PageCard>

@@ -27,6 +27,7 @@ import {
   GEDCOM_ACCEPT,
   importFailureMessage,
   isActive,
+  keptOnCancel,
   resultNumber,
   uploadGedcom,
 } from '../../lib/imports'
@@ -36,6 +37,10 @@ import { useAuthStore } from '../../stores/auth'
 import ImportHistory from './ImportHistory.vue'
 import ImportReview from './ImportReview.vue'
 import MissingMedia from './MissingMedia.vue'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const POLL_MS = 1000
 
@@ -180,6 +185,8 @@ const { pending: starting, run: start } = useAsyncAction(async () => {
   actionFailure.value = ''
   try {
     adopt(await api.startImport(job.id))
+    // The archive is read-only from now on: every page says so at once.
+    void archive.refresh()
   } catch (error) {
     actionFailure.value = requestFailureMessage(error, 'Could not start the import')
   }
@@ -326,6 +333,10 @@ watch(
       <PageCard v-else-if="auth.canWrite">
         <InlineNotice v-if="current?.status === 'failed'" tone="error">
           The import of {{ current.file_name }} stopped: {{ current.error }}
+        </InlineNotice>
+        <InlineNotice v-else-if="current && keptOnCancel(current)" tone="warning">
+          The import of {{ current.file_name }} was cancelled part-way; what it had imported stays,
+          because some of it was edited meanwhile. See Import history.
         </InlineNotice>
         <InlineNotice v-else-if="current?.status === 'cancelled'" tone="info">
           The import of {{ current.file_name }} was cancelled; nothing of it stays.

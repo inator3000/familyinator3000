@@ -1,5 +1,5 @@
 import { createAuthedImages, PHOTO_ACCEPT } from '@inator/ui-kit'
-import { transport, workspaceStore } from '../api/client'
+import { archiveFoundReadOnly, transport, workspaceStore } from '../api/client'
 import type { Box, MediaKind, MediaRecord, MediaUploaded } from '../api/contracts'
 
 // Images answer only with the API's credentials, which an <img src> cannot
@@ -69,6 +69,7 @@ export function failureOf(status: number, text: string): UploadFailure {
   } catch {
     detail = undefined
   }
+  if (detail?.code === 'import.in_progress') archiveFoundReadOnly()
   return { status, code: detail?.code ?? '', message: detail?.message ?? '' }
 }
 

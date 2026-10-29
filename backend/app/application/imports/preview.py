@@ -49,9 +49,9 @@ def is_active(job: GedcomImport) -> bool:
     return effective_status(job) in ACTIVE
 
 
-async def refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
-    """409 while an import or undo of the archive is active, by the same rule
-    as everywhere else (a job whose attempts ran out is not)."""
+async def active_job(db: AsyncSession, workspace_id: UUID) -> GedcomImport | None:
+    """The archive's import or undo that is active, by the same rule as everywhere
+    else (a job whose attempts ran out is not), or None."""
 
     jobs = (
         await db.execute(
@@ -60,8 +60,14 @@ async def refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
             )
         )
     ).scalars()
-    if any(is_active(job) for job in jobs):
-        raise errors.import_in_progress()
+    return next((job for job in jobs if is_active(job)), None)
+
+
+async def refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
+    """409 while an import or undo of the archive is active: the archive is read-only."""
+
+    if await active_job(db, workspace_id) is not None:
+        raise errors.archive_read_only()
 
 
 def _birth_year(person: mapping.PersonRec) -> int | None:
@@ -318,6 +324,7 @@ def import_out(job: GedcomImport, who: dict[UUID, str]) -> dict:
 
 
 __all__ = [
+    "active_job",
     "actor_names",
     "effective_status",
     "import_out",

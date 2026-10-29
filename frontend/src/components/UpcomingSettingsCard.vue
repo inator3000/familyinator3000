@@ -13,6 +13,10 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { UpcomingSettings } from '../api/contracts'
 import { useAuthStore } from '../stores/auth'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /** Settings → Upcoming dates: what the Dashboard's Upcoming card and the Timeline's Upcoming
  * order count, the same for every member (Misaka 19816: «would be N» at any age «+ мб
@@ -55,7 +59,7 @@ async function load() {
 }
 
 async function toggle(key: Switch, on: boolean) {
-  if (!auth.canWrite || saving.value) return
+  if (!auth.canWrite || archive.active || saving.value) return
   saving.value = key
   failure.value = ''
   try {
@@ -99,7 +103,7 @@ onMounted(load)
           :label="item.label"
           :on-description="item.on"
           :off-description="item.off"
-          :disabled="!auth.canWrite || saving !== null"
+          :disabled="!auth.canWrite || archive.active || saving !== null"
           @update:model-value="toggle(item.key, $event)"
         />
       </FormStack>

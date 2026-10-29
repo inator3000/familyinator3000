@@ -28,6 +28,10 @@ import SourceDrawer from '../../components/SourceDrawer.vue'
 import { eventPath } from '../../lib/events'
 import { count } from '../../lib/people'
 import { qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -185,10 +189,15 @@ function saved(record: SourceRecord) {
           </template>
         </dl>
         <div class="fam-chip-row source-head__actions">
-          <SoftButton size="small" @click="editing = true">
+          <SoftButton size="small" :disabled="archive.active" @click="editing = true">
             <template #icon><n-icon :component="CreateOutline" /></template>Edit
           </SoftButton>
-          <SoftButton size="small" tone="danger" @click="confirming = true">
+          <SoftButton
+            size="small"
+            tone="danger"
+            :disabled="archive.active"
+            @click="confirming = true"
+          >
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
         </div>
@@ -272,7 +281,7 @@ function saved(record: SourceRecord) {
       <template #footer>
         <ModalFooter>
           <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
-          <SoftButton tone="danger" :loading="deleting" @click="remove">
+          <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
         </ModalFooter>

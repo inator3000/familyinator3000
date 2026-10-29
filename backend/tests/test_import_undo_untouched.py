@@ -6,6 +6,7 @@ manual event on an imported person is never deleted (audit B-P1-1)."""
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from uuid import UUID
 
 import pytest
@@ -65,6 +66,21 @@ UNTOUCHED = {
     "merged": 0,
     "home": 0,
 }
+
+
+@contextmanager
+def _slipping_in():
+    """Writes that passed the read-only check just before the job became active (the
+    archive is read-only while it runs): the routes without the check."""
+
+    from app.main import app
+    from app.transport.dependencies import get_family_context, get_import_context
+
+    app.dependency_overrides[get_family_context] = get_import_context
+    try:
+        yield
+    finally:
+        app.dependency_overrides.pop(get_family_context, None)
 
 
 async def _people(owner: Member) -> dict[str, dict]:
@@ -323,7 +339,8 @@ async def test_a_change_after_the_request_stops_the_run(owner, api_database, sto
     job = await imported(owner, api_database, stores, FILE)
     await owner.ok("POST", f"/api/imports/{job['id']}/undo")
     people = await _people(owner)
-    await _cite(owner, people, job)
+    with _slipping_in():
+        await _cite(owner, people, job)
     await run_worker(api_database, stores[1], stores[0])
     after = await owner.ok("GET", f"/api/imports/{job['id']}")
     assert after["status"] == "done"
@@ -335,7 +352,8 @@ async def test_what_someone_does_while_the_import_runs_is_never_undone(
     owner, api_database, stores, monkeypatch
 ) -> None:
     """The run writes in chunks, and people are live from the first one: an event added
-    and a person edited between two chunks belong to whoever did it (Rei r1 on #86)."""
+    and a person edited between two chunks (slipping past the read-only check) belong to
+    whoever did it (Rei r1 on #86)."""
 
     original = Writer._families
     done: dict = {}
@@ -343,12 +361,13 @@ async def test_what_someone_does_while_the_import_runs_is_never_undone(
     async def touch_then_write(self, chunk):
         if not done:
             people = await _people(owner)
-            done["event"] = await owner.ok(
-                "POST",
-                "/api/events",
-                {"type": "occupation", "participants": [{"person_id": people["Тарас"]["id"]}]},
-            )
-            await _edit_person(owner, {"Тарас": people["Остап"]}, None)
+            with _slipping_in():
+                done["event"] = await owner.ok(
+                    "POST",
+                    "/api/events",
+                    {"type": "occupation", "participants": [{"person_id": people["Тарас"]["id"]}]},
+                )
+                await _edit_person(owner, {"Тарас": people["Остап"]}, None)
         await original(self, chunk)
 
     monkeypatch.setattr(Writer, "_families", touch_then_write)

@@ -1,4 +1,9 @@
-import { createInatorApiContext, createKitRoutes, type ApiRequestOptions } from '@inator/ui-kit/api'
+import {
+  apiErrorCode,
+  createInatorApiContext,
+  createKitRoutes,
+  type ApiRequestOptions,
+} from '@inator/ui-kit/api'
 import type {
   ApiToken,
   NameForms,
@@ -29,6 +34,7 @@ import type {
   FamilyDeleted,
   FamilyPatch,
   HomePerson,
+  ImportActivity,
   ImportDeleted,
   ImportEncodingInput,
   ImportList,
@@ -134,8 +140,26 @@ export function clearTokens() {
   apiContext.clearTokens()
 }
 
+// While an import or undo runs the archive is read-only: a write answers 409
+// `import.in_progress`. Whoever listens (the archive's import store) hears of it.
+let archiveReadOnlyListener: (() => void) | null = null
+
+export function onArchiveReadOnly(listener: (() => void) | null) {
+  archiveReadOnlyListener = listener
+}
+
+/** Tell the listener a request found the archive read-only. */
+export function archiveFoundReadOnly() {
+  archiveReadOnlyListener?.()
+}
+
 async function request<T>(path: string, init: ApiRequestOptions = {}): Promise<T> {
-  return transport.request<T>(path, init)
+  try {
+    return await transport.request<T>(path, init)
+  } catch (error) {
+    if (apiErrorCode(error) === 'import.in_progress') archiveFoundReadOnly()
+    throw error
+  }
 }
 
 // backend-kit's own routes come typed from ui-kit: `/auth/me` and `/invites` without
@@ -315,6 +339,8 @@ export const api = {
   deletePortrait: (personId: string) =>
     request<{ ok: boolean }>(`/people/${personId}/portrait`, { method: 'DELETE' }),
   imports: (init: ApiRequestOptions = {}) => request<ImportList>('/imports', init),
+  importActivity: (init: ApiRequestOptions = {}) =>
+    request<ImportActivity>('/imports/active', init),
   /** The whole archive as GEDCOM (a GEDZIP / ZIP with the photos, their locations removed unless
    * kept); the file and its name. */
   exportGedcom: async ({

@@ -32,6 +32,7 @@ from app.transport.dependencies import (
     get_db,
     get_family_context,
     get_file_limits,
+    get_import_context,
     get_import_limits,
     mutation_uow_factory,
 )
@@ -69,7 +70,7 @@ def _declared_length(request: Request) -> int | None:
 async def upload_gedcom(
     request: Request,
     name: Annotated[str | None, Query(max_length=255)] = None,
-    workspace: OperationContext = Depends(get_family_context),
+    workspace: OperationContext = Depends(get_import_context),
     db: AsyncSession = Depends(get_db),
     archives: ImportArchives = Depends(get_import_archives),
     limits: ImportLimits = Depends(get_import_limits),

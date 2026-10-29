@@ -9,6 +9,10 @@ import CropEditor from './CropEditor.vue'
 import MediaGallery from './MediaGallery.vue'
 import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // A person's photos and scans (mockup A's tiles): the first, whole, over a
 // blurred copy of itself, the next ones as a strip under it; the header's "+"
@@ -72,7 +76,12 @@ function uploadClosed(value: boolean) {
       size="sm"
     >
       <template v-if="auth.canWrite" #actions>
-        <CardAction label="Add photos" :icon="AddOutline" @click="uploading = true" />
+        <CardAction
+          label="Add photos"
+          :icon="AddOutline"
+          :disabled="archive.active"
+          @click="uploading = true"
+        />
       </template>
     </SectionHeader>
     <MediaGallery
@@ -82,7 +91,13 @@ function uploadClosed(value: boolean) {
       @open="open = $event"
     />
     <p v-else-if="!auth.canWrite" class="fam-photos__none">No photos yet</p>
-    <button v-else type="button" class="fam-photos__none" @click="uploading = true">
+    <button
+      v-else
+      type="button"
+      class="fam-photos__none"
+      :disabled="archive.active"
+      @click="uploading = true"
+    >
       <n-icon :size="18"><ImagesOutline /></n-icon>
       <span>No photos yet · <span class="fam-photos__add">Add</span></span>
     </button>

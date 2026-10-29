@@ -23,10 +23,16 @@ class ImportStatus(StrEnum):
     DONE = "done"
     # Stopped before the end (``error`` says why); what it wrote can be undone.
     FAILED = "failed"
-    # Stopped on request; what it had written is removed.
+    # Stopped on request; what it had written is removed, unless someone touched it
+    # meanwhile: then it stays (``done`` > 0, ``result["cancel"]["kept"]``) and can be undone.
     CANCELLED = "cancelled"
     UNDOING = "undoing"
     UNDONE = "undone"
+
+
+class ImportJob(StrEnum):
+    IMPORT = "import"
+    UNDO = "undo"
 
 
 class ImportFileOut(StrictResponseModel):
@@ -141,6 +147,17 @@ class ImportOut(StrictResponseModel):
 
 class ImportListOut(StrictResponseModel):
     items: list[ImportOut]
+
+
+class ImportActivityOut(StrictResponseModel):
+    """Whether an import or undo of the archive runs now: the archive is read-only
+    meanwhile (every archive write answers 409 ``import.in_progress``)."""
+
+    active: bool
+    job: ImportJob | None = Field(description="What runs: an import or the undo of one")
+    import_id: UUID | None
+    done: int = Field(description="Of an import: how far it got, of ``total``")
+    total: int
 
 
 class ImportEncodingIn(StrictRequestModel):

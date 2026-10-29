@@ -400,6 +400,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/imports/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Import Activity
+         * @description Whether an import or undo runs now: meanwhile the archive is read-only and every
+         *     archive write answers 409 ``import.in_progress`` (every page shows it; poll it).
+         */
+        get: operations["import_activity_api_imports_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/imports/gedcom": {
         parameters: {
             query?: never;
@@ -2466,6 +2487,26 @@ export interface components {
             person: components["schemas"]["PersonSummaryOut"];
         };
         /**
+         * ImportActivityOut
+         * @description Whether an import or undo of the archive runs now: the archive is read-only
+         *     meanwhile (every archive write answers 409 ``import.in_progress``).
+         */
+        ImportActivityOut: {
+            /** Active */
+            active: boolean;
+            /**
+             * Done
+             * @description Of an import: how far it got, of ``total``
+             */
+            done: number;
+            /** Import Id */
+            import_id: string | null;
+            /** @description What runs: an import or the undo of one */
+            job: components["schemas"]["ImportJob"] | null;
+            /** Total */
+            total: number;
+        };
+        /**
          * ImportChangesOut
          * @description How many of the import's records were touched since it finished (all 0: untouched,
          *     it can be undone).
@@ -2565,6 +2606,11 @@ export interface components {
             /** Program Version */
             program_version: string | null;
         };
+        /**
+         * ImportJob
+         * @enum {string}
+         */
+        ImportJob: "import" | "undo";
         /** ImportListOut */
         ImportListOut: {
             /** Items */
@@ -10171,6 +10217,129 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportListOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    import_activity_api_imports_active_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportActivityOut"];
                 };
             };
             /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */

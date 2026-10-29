@@ -27,6 +27,10 @@ import PlaceLines from './PlaceLines.vue'
 import ProofChip from './ProofChip.vue'
 import ProofMark from './ProofMark.vue'
 import SourceBadge from './SourceBadge.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /**
  * The person's timeline with its editing: "+" (add event), a pencil on every row, and competing
@@ -142,7 +146,12 @@ function thumbLabel(event: PersonEvent): string {
   <PageCard id="person-events">
     <SectionHeader class="fam-head-inline" title="Events" :hint="hint" size="sm">
       <template #actions>
-        <CardAction label="Add event" :icon="AddOutline" @click="openEvent()" />
+        <CardAction
+          label="Add event"
+          :icon="AddOutline"
+          :disabled="archive.active"
+          @click="openEvent()"
+        />
       </template>
     </SectionHeader>
     <InlineNotice v-if="failure" tone="error" class="timeline__notice">{{ failure }}</InlineNotice>
@@ -186,6 +195,7 @@ function thumbLabel(event: PersonEvent): string {
                 :label="`Edit ${item.event.label.toLowerCase()}`"
                 :icon="CreateOutline"
                 class="timeline__edit"
+                :disabled="archive.active"
                 @click="openEvent({ eventId: item.event.id })"
               />
             </span>
@@ -242,7 +252,7 @@ function thumbLabel(event: PersonEvent): string {
                 <CardAction
                   :label="`Edit the ${claim.date?.display ?? 'undated'} record`"
                   :icon="CreateOutline"
-                  :disabled="switching"
+                  :disabled="archive.active || switching"
                   @click="openEvent({ eventId: claim.id })"
                 />
               </span>

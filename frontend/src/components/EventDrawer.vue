@@ -63,6 +63,10 @@ import type { MediaTileItem } from '../lib/media'
 import DateInput from './DateInput.vue'
 import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /**
  * What to open: nothing for a blank "Add event"; `type` prefills the type ("Add birth");
@@ -662,17 +666,20 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
         </FormField>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
         <template v-if="editing" #meta>
-          <SoftButton tone="danger" :disabled="busy" @click="confirming = true">
+          <SoftButton tone="danger" :disabled="archive.active || busy" @click="confirming = true">
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
         </template>
         <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="deleting || placePending" @click="save"
+        <ActionButton
+          :loading="saving"
+          :disabled="archive.active || deleting || placePending"
+          @click="save"
           >Save event</ActionButton
         >
       </ModalFooter>
@@ -690,7 +697,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="deleting" @click="remove">
+        <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
           <template #icon><n-icon :component="TrashOutline" /></template>Delete
         </SoftButton>
       </ModalFooter>

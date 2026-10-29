@@ -75,6 +75,10 @@ import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useAuthStore } from '../../stores/auth'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -209,7 +213,7 @@ function familyHeading(family: PartnerFamily): string {
 // -- actions ------------------------------------------------------------------
 
 function openAdd(relation: RelativeKind, sex: Sex | null = null) {
-  if (!p.value) return
+  if (!p.value || archive.active) return
   target.value = { anchor: { id: p.value.id, name: p.value.display_name }, relation, sex }
   adding.value = true
 }
@@ -308,15 +312,16 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
  * no buttons there, Misaka 19511). A viewer gets what a viewer may do: open the tree and set
  * their own home person. */
 const menu = computed(() => {
-  const items: { label: string; key: string }[] = []
+  const items: { label: string; key: string; disabled?: boolean }[] = []
+  const locked = archive.active
   if (isMobile.value) items.push({ label: 'Open in tree', key: 'tree' })
-  if (isMobile.value && auth.canWrite) items.push({ label: 'Edit', key: 'edit' })
+  if (isMobile.value && auth.canWrite) items.push({ label: 'Edit', key: 'edit', disabled: locked })
   if (p.value && homeId.value !== p.value.id)
     items.push({ label: 'Set as home person', key: 'home' })
   if (auth.canWrite)
     items.push(
-      { label: 'Merge into another person…', key: 'merge' },
-      { label: 'Delete person', key: 'delete' },
+      { label: 'Merge into another person…', key: 'merge', disabled: locked },
+      { label: 'Delete person', key: 'delete', disabled: locked },
     )
   return items
 })
@@ -516,7 +521,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             </n-tooltip>
             <n-tooltip v-if="auth.canWrite" trigger="hover">
               <template #trigger>
-                <SoftButton icon-only aria-label="Edit" @click="editing = true">
+                <SoftButton
+                  icon-only
+                  aria-label="Edit"
+                  :disabled="archive.active"
+                  @click="editing = true"
+                >
                   <template #icon><n-icon :component="CreateOutline" /></template>
                 </SoftButton>
               </template>
@@ -571,7 +581,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <PageCard>
             <SectionHeader class="fam-head-inline" title="Relatives" size="sm">
               <template v-if="auth.canWrite" #actions>
-                <CardAction label="Add relative" :icon="AddOutline" @click="addRelative" />
+                <CardAction
+                  label="Add relative"
+                  :icon="AddOutline"
+                  :disabled="archive.active"
+                  @click="addRelative"
+                />
               </template>
             </SectionHeader>
             <!-- Sections: the parents, one per family of this person (its partner, marriage and
@@ -597,6 +612,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       v-if="auth.canWrite"
                       label="Edit parents' family"
                       :icon="CreateOutline"
+                      :disabled="archive.active"
                       @click="editFamily(family.family_id)"
                     />
                   </div>
@@ -633,6 +649,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     v-if="missingParents.father"
                     type="button"
                     class="person-ghost"
+                    :disabled="archive.active"
                     @click="openAdd('parent', 'male')"
                   >
                     <n-icon :component="AddOutline" size="14" />Add father
@@ -641,6 +658,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     v-if="missingParents.mother"
                     type="button"
                     class="person-ghost"
+                    :disabled="archive.active"
                     @click="openAdd('parent', 'female')"
                   >
                     <n-icon :component="AddOutline" size="14" />Add mother
@@ -684,6 +702,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                         : 'Edit family'
                     "
                     :icon="CreateOutline"
+                    :disabled="archive.active"
                     @click="editFamily(family.family_id)"
                   />
                 </div>
@@ -884,7 +903,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       <template #footer>
         <ModalFooter>
           <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
-          <SoftButton tone="danger" :loading="deleting" @click="remove">
+          <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
         </ModalFooter>

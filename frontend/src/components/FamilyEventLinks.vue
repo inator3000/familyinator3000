@@ -10,6 +10,10 @@ import { placeFull } from '../lib/places'
 import { useAuthStore } from '../stores/auth'
 import DateText from './DateText.vue'
 import type { EventRequest } from './EventDrawer.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /**
  * A partner row's marriage and divorce as quiet lines, the way the Events card writes a record
@@ -58,6 +62,7 @@ const lines = computed(() =>
         v-if="auth.canWrite"
         label="Add marriage"
         :icon="AddOutline"
+        :disabled="archive.active"
         @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
       />
     </div>

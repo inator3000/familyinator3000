@@ -24,6 +24,10 @@ import { api } from '../api/client'
 import type { NameForms, NameTry, PatronymicRule, SurnameRule } from '../api/contracts'
 import { errorAt, errorCode, fieldErrors } from '../lib/errors'
 import { useAuthStore } from '../stores/auth'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /** Settings → Name forms: the rules the add form and the research list suggest patronymics
  * and surnames by. Every rule is the archive's data; nothing is filled in by them. Settings
@@ -312,7 +316,7 @@ const busy = computed(() => saving.value || deleting.value)
       </template>
     </InlineNotice>
     <div class="fam-names__open">
-      <SoftButton @click="openEditor">
+      <SoftButton :disabled="archive.active" @click="openEditor">
         <template #icon><n-icon :component="OptionsOutline" /></template>
         {{ auth.canWrite ? 'Edit name forms' : 'Show name forms' }}
       </SoftButton>
@@ -364,7 +368,7 @@ const busy = computed(() => saving.value || deleting.value)
       <section class="fam-names__list" aria-label="Patronymics">
         <SectionHeader title="Patronymics" size="sm">
           <template v-if="auth.canWrite" #actions>
-            <SoftButton size="small" @click="openPatronymic()">
+            <SoftButton size="small" :disabled="archive.active" @click="openPatronymic()">
               <template #icon><n-icon :component="AddOutline" /></template>Add
             </SoftButton>
           </template>
@@ -387,7 +391,7 @@ const busy = computed(() => saving.value || deleting.value)
       <section class="fam-names__list" aria-label="Surnames">
         <SectionHeader title="Surnames" size="sm">
           <template v-if="auth.canWrite" #actions>
-            <SoftButton size="small" @click="openSurname()">
+            <SoftButton size="small" :disabled="archive.active" @click="openSurname()">
               <template #icon><n-icon :component="AddOutline" /></template>Add
             </SoftButton>
           </template>
@@ -492,7 +496,7 @@ const busy = computed(() => saving.value || deleting.value)
         </template>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
@@ -500,13 +504,15 @@ const busy = computed(() => saving.value || deleting.value)
           v-if="draft?.id"
           tone="danger"
           :loading="deleting"
-          :disabled="busy"
+          :disabled="archive.active || busy"
           @click="remove"
         >
           <template #icon><n-icon :component="TrashOutline" /></template>Delete
         </SoftButton>
         <SoftButton :disabled="busy" @click="draft = null">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="busy" @click="save">Save</ActionButton>
+        <ActionButton :loading="saving" :disabled="archive.active || busy" @click="save"
+          >Save</ActionButton
+        >
       </ModalFooter>
     </template>
   </ModalCard>

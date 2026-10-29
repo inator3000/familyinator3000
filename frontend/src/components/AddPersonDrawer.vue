@@ -39,6 +39,10 @@ import LivingControl from './LivingControl.vue'
 import NameChips from './NameChips.vue'
 import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 export interface AddTarget {
   /** Whose relative; none adds a person on their own. */
@@ -779,14 +783,18 @@ async function submit() {
           >
         </div>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="busy" @click="show = false">
           {{ warned.length ? 'Close' : 'Cancel' }}
         </SoftButton>
-        <ActionButton v-if="!warned.length" :loading="saving" :disabled="placePending" @click="save"
+        <ActionButton
+          v-if="!warned.length"
+          :loading="saving"
+          :disabled="archive.active || placePending"
+          @click="save"
           >Save</ActionButton
         >
       </ModalFooter>

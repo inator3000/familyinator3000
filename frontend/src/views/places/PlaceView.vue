@@ -50,6 +50,10 @@ import {
 import { eventPath } from '../../lib/events'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile, useOneColumn } from '../../lib/viewport'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -352,19 +356,33 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               v-if="isMobile"
               :options="menu"
               aria-label="Place actions"
+              :disabled="archive.active"
               @select="onMenu"
             />
             <template v-else>
-              <CardAction page label="Edit" :icon="CreateOutline" @click="editing = true" />
+              <CardAction
+                page
+                label="Edit"
+                :icon="CreateOutline"
+                :disabled="archive.active"
+                @click="editing = true"
+              />
               <CardAction
                 page
                 label="Merge into another place"
                 :icon="GitMergeOutline"
+                :disabled="archive.active"
                 @click="askMerge"
               />
               <n-tooltip v-if="unused" trigger="hover">
                 <template #trigger>
-                  <SoftButton icon-only tone="danger" aria-label="Delete" @click="askDelete">
+                  <SoftButton
+                    icon-only
+                    tone="danger"
+                    aria-label="Delete"
+                    :disabled="archive.active"
+                    @click="askDelete"
+                  >
                     <template #icon><n-icon :component="TrashOutline" /></template>
                   </SoftButton>
                 </template>
@@ -632,7 +650,13 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             <template #icon><n-icon :component="GitMergeOutline" /></template>Merge into another
             place
           </SoftButton>
-          <SoftButton v-else tone="danger" :loading="deleting" @click="remove">
+          <SoftButton
+            v-else
+            tone="danger"
+            :loading="deleting"
+            :disabled="archive.active"
+            @click="remove"
+          >
             <template #icon><n-icon :component="TrashOutline" /></template>Delete
           </SoftButton>
         </ModalFooter>
@@ -676,7 +700,11 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
       <template #footer>
         <ModalFooter>
           <SoftButton :disabled="mergePending" @click="merging = false">Cancel</SoftButton>
-          <ActionButton :loading="mergePending" :disabled="!target" @click="merge">
+          <ActionButton
+            :loading="mergePending"
+            :disabled="archive.active || !target"
+            @click="merge"
+          >
             Merge
           </ActionButton>
         </ModalFooter>

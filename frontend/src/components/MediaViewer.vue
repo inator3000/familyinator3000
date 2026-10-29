@@ -26,6 +26,10 @@ import { deleteConsequences, images, KIND_LABELS, type MediaTileItem } from '../
 import { useAuthStore } from '../stores/auth'
 import MediaEditDrawer from './MediaEditDrawer.vue'
 import MediaLinkDrawer from './MediaLinkDrawer.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // One media item at a time out of ``ids`` (the gallery's or a card's order),
 // in the kit's full-screen PhotoViewer: the picture (zoom and pan; the
@@ -195,20 +199,29 @@ const canPortrait = computed(
 const actions = computed<PhotoViewerAction[]>(() => {
   const media = record.value
   const write = auth.canWrite
+  const locked = archive.active
   return [
-    { key: 'edit', label: 'Edit', icon: CreateOutline, hidden: !write, disabled: !media },
-    { key: 'link', label: 'Link to…', icon: LinkOutline, hidden: !write, disabled: !media },
+    { key: 'edit', label: 'Edit', icon: CreateOutline, hidden: !write, disabled: !media || locked },
+    {
+      key: 'link',
+      label: 'Link to…',
+      icon: LinkOutline,
+      hidden: !write,
+      disabled: !media || locked,
+    },
     {
       key: 'portrait',
       label: isPortrait.value ? 'Change portrait' : 'Set as portrait',
       icon: PersonCircleOutline,
       hidden: !write || !canPortrait.value,
+      disabled: locked,
     },
     {
       key: 'remove-portrait',
       label: 'Remove portrait',
       icon: PersonRemoveOutline,
       hidden: !write || !isPortrait.value,
+      disabled: locked,
     },
     { key: 'download', label: 'Download', icon: DownloadOutline, disabled: !media },
     {
@@ -217,7 +230,7 @@ const actions = computed<PhotoViewerAction[]>(() => {
       icon: TrashOutline,
       tone: 'danger',
       hidden: !write,
-      disabled: !media,
+      disabled: !media || locked,
       confirm: media
         ? {
             title: `Delete “${media.title}”?`,
@@ -344,7 +357,7 @@ async function removePortrait(media: MediaRecord) {
             type="button"
             class="fam-viewer__chip-x"
             :aria-label="`Unlink ${link.target.label}`"
-            :disabled="busy"
+            :disabled="archive.active || busy"
             @click="unlink(recordOf(item)!, link)"
           >
             <n-icon :size="12"><CloseOutline /></n-icon>

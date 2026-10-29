@@ -21,6 +21,10 @@ import type { MissingMediaItem, MissingMediaList } from '../../api/contracts'
 import { attachMissing, importFailureMessage } from '../../lib/imports'
 import type { UploadFailure } from '../../lib/media'
 import { count } from '../../lib/people'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const props = defineProps<{
   // Bumped by the import when a job ends: read the list again.
@@ -171,7 +175,12 @@ watch(attaching, (value) => emit('attaching', value))
       "
     >
       <template v-if="total" #actions>
-        <SoftButton size="small" tone="danger" :disabled="deleting" @click="ask(null)">
+        <SoftButton
+          size="small"
+          tone="danger"
+          :disabled="archive.active || deleting"
+          @click="ask(null)"
+        >
           <template #icon><n-icon :component="TrashOutline" /></template>Delete all
         </SoftButton>
       </template>
@@ -210,7 +219,7 @@ watch(attaching, (value) => emit('attaching', value))
               size="small"
               tone="danger"
               :aria-label="`Delete ${fileName(item.path)}`"
-              :disabled="deleting"
+              :disabled="archive.active || deleting"
               @click="ask(item)"
             >
               <template #icon><n-icon :component="TrashOutline" /></template>
@@ -265,7 +274,7 @@ watch(attaching, (value) => emit('attaching', value))
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="deleting" @click="close">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="deleting" @click="remove">
+        <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
           <template #icon><n-icon :component="TrashOutline" /></template>
           {{ asked?.item ? 'Delete file' : 'Delete all' }}
         </SoftButton>

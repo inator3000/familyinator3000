@@ -34,6 +34,10 @@ import {
   validValue,
 } from '../lib/places'
 import PlaceSearchPick from './PlaceSearchPick.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /** Adds a place, or edits ``place`` when one is given: type, names over time, the places
  * it lay in over time, coordinates and a note. */
@@ -540,12 +544,12 @@ async function submit() {
         </FormField>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" @click="save">
+        <ActionButton :loading="saving" :disabled="archive.active" @click="save">
           {{ editing ? 'Save place' : 'Add place' }}
         </ActionButton>
       </ModalFooter>

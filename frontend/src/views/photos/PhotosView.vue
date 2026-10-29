@@ -28,6 +28,10 @@ import UploadDrawer from '../../components/UploadDrawer.vue'
 import { count } from '../../lib/people'
 import { decadeRange, KIND_LABELS, mediaCaption } from '../../lib/media'
 import { useAuthStore } from '../../stores/auth'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const auth = useAuthStore()
@@ -303,7 +307,12 @@ onMounted(() => {
         <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort photos" />
       </template>
       <template v-if="auth.canWrite" #actions>
-        <ResponsivePageAction label="Upload" :floating-hidden="uploading" @click="uploading = true">
+        <ResponsivePageAction
+          label="Upload"
+          :floating-hidden="uploading"
+          :disabled="archive.active"
+          @click="uploading = true"
+        >
           <template #icon
             ><n-icon><CloudUploadOutline /></n-icon></template
           >
@@ -376,7 +385,9 @@ onMounted(() => {
           description="Wedding photos, portraits, metric book pages, certificates: upload them and link them to the people they show."
         >
           <template v-if="auth.canWrite" #actions
-            ><ActionButton @click="uploading = true">Upload</ActionButton></template
+            ><ActionButton :disabled="archive.active" @click="uploading = true"
+              >Upload</ActionButton
+            ></template
           >
         </EmptyState>
       </PageCard>

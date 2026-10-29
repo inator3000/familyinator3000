@@ -41,6 +41,10 @@ import { livingText } from '../lib/living'
 import { SEX_OPTIONS } from '../lib/people'
 import CitationsEditor from './CitationsEditor.vue'
 import LivingControl from './LivingControl.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const props = defineProps<{
   person: Person | null
@@ -463,12 +467,12 @@ async function submit() {
         </FormField>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
-      <button type="submit" hidden />
+      <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="saving" @click="save">Save</ActionButton>
+        <ActionButton :loading="saving" :disabled="archive.active" @click="save">Save</ActionButton>
       </ModalFooter>
     </template>
   </ModalCard>

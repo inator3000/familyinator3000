@@ -22,6 +22,10 @@ import type { Person, PersonMerge, PersonSummary } from '../api/contracts'
 import { conflictTexts, count, shortName, vitalText } from '../lib/people'
 import { useIsMobile } from '../lib/viewport'
 import Portrait from './Portrait.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 /**
  * Merge one person into another (Misaka 19138 item 6): pick the other person, compare the
@@ -372,7 +376,7 @@ const title = computed(() =>
           v-if="other"
           tone="danger"
           :loading="pending"
-          :disabled="!preview || loadingPreview"
+          :disabled="archive.active || !preview || loadingPreview"
           @click="merge"
         >
           <template #icon><n-icon :component="GitMergeOutline" /></template>Merge

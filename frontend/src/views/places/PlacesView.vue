@@ -38,6 +38,10 @@ import {
   placeTypeIcon,
   placeTypeLabel,
 } from '../../lib/places'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -182,7 +186,12 @@ onMounted(() => void pager.reset())
         <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort places" />
       </template>
       <template #actions>
-        <ResponsivePageAction label="Add place" :floating-hidden="adding" @click="adding = true">
+        <ResponsivePageAction
+          label="Add place"
+          :floating-hidden="adding"
+          :disabled="archive.active"
+          @click="adding = true"
+        >
           <template #icon
             ><n-icon><AddOutline /></n-icon></template
           >
@@ -233,7 +242,9 @@ onMounted(() => void pager.reset())
           description="Villages, towns, parishes, cemeteries: add the places your family lived in, with the names they had then."
         >
           <template #actions
-            ><ActionButton @click="adding = true">Add place</ActionButton></template
+            ><ActionButton :disabled="archive.active" @click="adding = true"
+              >Add place</ActionButton
+            ></template
           >
         </EmptyState>
       </PageCard>

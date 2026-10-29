@@ -516,6 +516,14 @@ def import_in_progress() -> ConflictError:
     )
 
 
+def archive_read_only() -> ConflictError:
+    """An archive write while an import or undo runs: the archive is read-only meanwhile."""
+
+    return ConflictError(
+        IMPORT_IN_PROGRESS, "Import in progress — editing resumes when it finishes"
+    )
+
+
 def import_not_startable(status: str) -> ConflictError:
     return ConflictError(
         IMPORT_NOT_STARTABLE, "Only a previewed import can be started", params={"status": status}

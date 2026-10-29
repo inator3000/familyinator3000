@@ -10,6 +10,10 @@ import { useAuthStore } from '../stores/auth'
 import MediaGallery from './MediaGallery.vue'
 import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 // A place's Photos & scans: the media taken or made there or at a place inside
 // it (a village shows its houses' photos, as its events and sources include
@@ -82,7 +86,12 @@ function uploadClosed(value: boolean) {
       size="sm"
     >
       <template v-if="auth.canWrite" #actions>
-        <CardAction label="Add photos" :icon="AddOutline" @click="uploading = true" />
+        <CardAction
+          label="Add photos"
+          :icon="AddOutline"
+          :disabled="archive.active"
+          @click="uploading = true"
+        />
       </template>
     </SectionHeader>
     <InlineNotice v-if="failure" tone="error" class="place-photos__failure">{{
@@ -90,7 +99,13 @@ function uploadClosed(value: boolean) {
     }}</InlineNotice>
     <MediaGallery v-else-if="media.length" :media="media" :strip="STRIP" @open="open = $event" />
     <p v-else-if="!auth.canWrite" class="place-photos__none">No photos yet</p>
-    <button v-else type="button" class="place-photos__none" @click="uploading = true">
+    <button
+      v-else
+      type="button"
+      class="place-photos__none"
+      :disabled="archive.active"
+      @click="uploading = true"
+    >
       <n-icon :size="18"><ImagesOutline /></n-icon>
       <span>No photos yet · <span class="place-photos__add">Add</span></span>
     </button>

@@ -12,8 +12,10 @@ the missing-media entries), then the media files once that has committed.
 An import is undone only while nobody has touched what it made
 (``changes``): the request checks that, and the run checks it again under the
 archive lock before it deletes anything. A cancel removes what a running
-import wrote so far; records someone made meanwhile keep working: a family of
-their own loses the imported partner, a source or place they use stays.
+import wrote so far. The archive is read-only while an import runs (every
+archive write answers 409), so nobody touches what it wrote; should a write
+have slipped in anyway, the cancel checks the same way as undo and, touched,
+keeps what was written (``cancelled`` with ``done`` > 0, ``result["cancel"]``).
 """
 
 from __future__ import annotations
@@ -397,6 +399,21 @@ async def _refuse_undo(
     await db.commit()
 
 
+async def _keep_cancelled(
+    db: AsyncSession, lease: Lease, job: GedcomImport, found: dict[str, int]
+) -> None:
+    """Close a cancelled import someone touched meanwhile: it stops where it was, and what
+    it wrote so far stays (``done`` says how far; undo it later, once untouched)."""
+
+    job.result = {**(job.result or {}), "cancel": {"kept": found}}
+    job.cancel_requested = False
+    await db.flush()
+    if not await QUEUE.complete(db, lease, values={"status": "cancelled"}):
+        await db.rollback()
+        raise LeaseLost
+    await db.commit()
+
+
 async def _undo(
     session_factory: SessionFactory,
     job_id: UUID,
@@ -422,12 +439,16 @@ async def _undo(
         await store.lock_archive(db, workspace_id)
         job = await db.get(GedcomImport, job_id)
         assert job is not None
-        if job.job == "undo":
-            found = await changes.changes_since(db, job)
-            if not changes.is_untouched(found):
+        found = await changes.changes_since(db, job)
+        if not changes.is_untouched(found):
+            if job.job == "undo":
                 # Touched after the request was let through: the import stays.
                 await _refuse_undo(db, lease, job, found)
-                return
+            else:
+                # A cancel: the archive is read-only while the import runs, so this is a
+                # write that slipped in just before it; what it touched is never deleted.
+                await _keep_cancelled(db, lease, job, found)
+            return
         counts = await undo_counts(db, job_id)
         people = await _ids(db, job_id, "person")
         families = await _ids(db, job_id, "family")

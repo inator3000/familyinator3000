@@ -546,7 +546,6 @@ async def attach_file(
 ) -> dict:
     """One uploaded file for the missing entries with its name."""
 
-    await refuse_while_importing(db, workspace.workspace_id)
     key = file_key(name)
     entries = [
         entry for entry in await _entries(db, workspace.workspace_id) if entry.file_key == key
@@ -582,7 +581,6 @@ async def attach_zip(
 ) -> dict:
     """A ZIP searched for every missing entry's path; one file per entry."""
 
-    await refuse_while_importing(db, workspace.workspace_id)
     entries = await _entries(db, workspace.workspace_id)
     await close_clean_read_transaction(db)
     try:

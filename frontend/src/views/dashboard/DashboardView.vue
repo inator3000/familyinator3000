@@ -48,6 +48,10 @@ import { CARD_RANGE_KEY, CARD_RANGES, CARD_ROWS, DEFAULT_CARD_RANGE } from '../.
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useAuthStore } from '../../stores/auth'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const router = useRouter()
 // The family diagram is drawn the way up the member's tree is.
@@ -280,6 +284,7 @@ function saved(person: PersonSummary) {
           v-if="!empty"
           label="Add person"
           :floating-hidden="adding"
+          :disabled="archive.active"
           @click="adding = true"
         >
           <template #icon
@@ -308,7 +313,7 @@ function saved(person: PersonSummary) {
           >.
         </p>
         <template #actions>
-          <ActionButton @click="adding = true">Add person</ActionButton>
+          <ActionButton :disabled="archive.active" @click="adding = true">Add person</ActionButton>
         </template>
       </EmptyState>
     </PageCard>

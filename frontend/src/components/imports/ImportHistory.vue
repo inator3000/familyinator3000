@@ -19,11 +19,17 @@ import type { ImportRecord, UndoCounts } from '../../api/contracts'
 import {
   changedSinceText,
   isActive,
+  KEPT_ON_CANCEL_TEXT,
+  keptOnCancel,
   resultNumber,
   STATUS_LABELS,
   STATUS_TONES,
 } from '../../lib/imports'
 import { count } from '../../lib/people'
+import { useArchiveImportStore } from '../../stores/archiveImport'
+
+// Read-only while an import or undo runs (Misaka 20484).
+const archive = useArchiveImportStore()
 
 const props = defineProps<{
   items: ImportRecord[]
@@ -36,7 +42,7 @@ const anyActive = computed(() => props.items.some(isActive))
 
 function summary(job: ImportRecord): string {
   if (isActive(job)) return job.status === 'undoing' ? 'being undone' : 'in progress'
-  if (job.status === 'undone' || job.status === 'cancelled') {
+  if (job.status === 'undone' || (job.status === 'cancelled' && !keptOnCancel(job))) {
     const people = job.preview?.counts.people ?? 0
     return `${count(people, 'person', 'people')} in the file`
   }
@@ -53,7 +59,7 @@ function summary(job: ImportRecord): string {
 // Undo is for right after an import: once anything it made was touched, the row
 // says what instead of offering it.
 function undoable(job: ImportRecord): boolean {
-  return job.status === 'done' || (job.status === 'failed' && job.done > 0)
+  return job.status === 'done' || (job.status === 'failed' && job.done > 0) || keptOnCancel(job)
 }
 
 // The confirmation names what goes; an answer that arrives after the
@@ -114,6 +120,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
   undoFailure.value = ''
   try {
     const queued = await api.undoImport(job.id)
+    void archive.refresh()
     emit('changed', queued)
     opening++
     target.value = null
@@ -155,6 +162,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
             <template v-if="job.undone_by"> by {{ job.undone_by }}</template>
           </div>
           <div v-if="job.error" class="fam-row-sub import-history__error">{{ job.error }}</div>
+          <div v-if="keptOnCancel(job)" class="fam-row-sub">{{ KEPT_ON_CANCEL_TEXT }}</div>
           <div
             v-if="canWrite && undoable(job) && changedSinceText(job.changed)"
             class="fam-row-sub import-history__changed"
