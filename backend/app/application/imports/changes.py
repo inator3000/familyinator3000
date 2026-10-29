@@ -20,7 +20,9 @@ edited. An import written before the stamp compares with the time it finished in
 Photos the import's own missing files became (``missing.attach_files``, recorded under
 the import) count as the import's.
 
-The answer counts the import's records touched, by kind; all zero is untouched.
+The answer counts the import's records touched, by kind; all zero is untouched. The
+import history asks for all its imports at once (``changes_since_many``): the same
+statements, however many imports it lists (audit 2 B-P3).
 """
 
 from __future__ import annotations
@@ -28,8 +30,9 @@ from __future__ import annotations
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import Select, or_, select
+from sqlalchemy import Select, and_, or_, select, union
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from db.models import (
     Citation,
@@ -108,204 +111,376 @@ class _Clock:
         return (model.updated_at > self.since) & (model.updated_at > model.created_at)
 
 
-async def _ids(db: AsyncSession, statement: Select) -> set[UUID]:
-    return {value for value in (await db.execute(statement)).scalars() if value is not None}
+class _Clocks:
+    """Each import's clock, as conditions on the row's import (``job``, a column)."""
+
+    def __init__(self, jobs: list[GedcomImport]) -> None:
+        self.clocks = [(job.id, _Clock(job)) for job in jobs]
+
+    def later(self, job, column):
+        return or_(*(and_(job == job_id, clock.later(column)) for job_id, clock in self.clocks))
+
+    def edited(self, job, model):
+        return or_(*(and_(job == job_id, clock.edited(model)) for job_id, clock in self.clocks))
 
 
 async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
     """How many of the import's records were changed, added to, merged or made Home
     by anyone else than its run, by kind (``KINDS``)."""
 
-    clock, job_id, workspace_id = _Clock(job), job.id, job.workspace_id
-    people, families = made(job_id, "person"), made(job_id, "family")
-    events, places = made_events(job_id), made(job_id, "place")
-    sources, repositories, media = (
-        made(job_id, "source"),
-        made(job_id, "repository"),
-        made(job_id, "media"),
-    )
-    own = {"workspace_id": workspace_id}
+    return (await changes_since_many(db, [job]))[job.id]
 
-    def changed(model, ids: Select) -> Select:
-        return select(model.id).filter_by(**own).where(model.id.in_(ids), clock.edited(model))
 
-    new_events = select(Event.id).filter_by(**own).where(clock.later(Event.created_at))
-    cited = select(Citation).filter_by(**own).where(clock.later(Citation.updated_at)).subquery()
-    # Photos added by hand: not of the import's own media (its missing files attached).
-    linked = (
-        select(MediaLink)
-        .filter_by(**own)
-        .where(clock.later(MediaLink.created_at), MediaLink.media_id.not_in(media))
-        .subquery()
-    )
-    portraits = (
-        select(Portrait)
-        .filter_by(**own)
-        .where(clock.later(Portrait.created_at), Portrait.media_id.not_in(media))
-        .subquery()
-    )
+async def changes_since_many(
+    db: AsyncSession, jobs: list[GedcomImport]
+) -> dict[UUID, dict[str, int]]:
+    """``changes_since`` of each of the archive's ``jobs``, by import: the same statements
+    answer for all of them at once, however many (the import history lists 50)."""
 
-    touched: dict[str, set[UUID]] = {kind: set() for kind in KINDS}
-    touched["person"] |= await _ids(db, changed(Person, people))
-    # An event, a citation or a photo added on a person.
-    touched["person"] |= await _ids(
-        db,
-        select(EventParticipant.person_id).where(
-            EventParticipant.person_id.in_(people), EventParticipant.event_id.in_(new_events)
-        ),
-    )
-    names = select(PersonName.id).where(PersonName.person_id.in_(people))
-    for column in (cited.c.person_id, cited.c.child_id):
-        touched["person"] |= await _ids(db, select(column).where(column.in_(people)))
-    touched["person"] |= await _ids(
-        db,
-        select(PersonName.person_id).where(
-            PersonName.id.in_(
-                select(cited.c.person_name_id).where(cited.c.person_name_id.in_(names))
+    if not jobs:
+        return {}
+    workspace_id = jobs[0].workspace_id
+    assert all(job.workspace_id == workspace_id for job in jobs)
+    ids = [job.id for job in jobs]
+    clock = _Clocks(jobs)
+    touched: dict[UUID, dict[str, set[UUID]]] = {
+        job.id: {kind: set() for kind in KINDS} for job in jobs
+    }
+
+    def mine(kind: str):
+        """The listed imports' own records of ``kind``: (job_id, id)."""
+
+        return (
+            select(GedcomRecord.import_id.label("job_id"), GedcomRecord.record_id.label("id"))
+            .where(
+                GedcomRecord.import_id.in_(ids),
+                GedcomRecord.kind == kind,
+                GedcomRecord.part_id == NO_PART,
             )
+            .subquery()
+        )
+
+    def own(kind: str, job, record):
+        """``record`` is one of ``job``'s own records of ``kind``."""
+
+        made_ = aliased(GedcomRecord)
+        return (
+            select(made_.record_id)
+            .where(
+                made_.import_id == job,
+                made_.kind == kind,
+                made_.part_id == NO_PART,
+                made_.record_id == record,
+            )
+            .exists()
+        )
+
+    def events():
+        """Each import's events (``made_events``): (job_id, id)."""
+
+        own_events, people, families = mine("event"), mine("person"), mine("family")
+        by_event, by_person, by_family = (aliased(EventParticipant) for _ in range(3))
+        return union(
+            select(own_events.c.job_id, by_event.event_id.label("id")).join(
+                by_event, by_event.event_id == own_events.c.id
+            ),
+            select(people.c.job_id, by_person.event_id).join(
+                by_person, by_person.person_id == people.c.id
+            ),
+            select(families.c.job_id, by_family.event_id).join(
+                by_family, by_family.family_id == families.c.id
+            ),
+        ).subquery()
+
+    def own_event(job, record):
+        made_ = events()
+        return select(made_.c.id).where(made_.c.job_id == job, made_.c.id == record).exists()
+
+    async def add(kind: str, statement) -> None:
+        for job_id, record_id in await db.execute(statement):
+            if record_id is not None:
+                touched[job_id][kind].add(record_id)
+
+    def changed(model, kind: str):
+        made_ = mine(kind)
+        return (
+            select(made_.c.job_id, model.id)
+            .join(model, model.id == made_.c.id)
+            .where(model.workspace_id == workspace_id, clock.edited(made_.c.job_id, model))
+        )
+
+    # -- people: changed, or given an event, a citation, a photo, a partner or a child
+    await add("person", changed(Person, "person"))
+    people = mine("person")
+    await add(
+        "person",
+        select(people.c.job_id, EventParticipant.person_id)
+        .join(EventParticipant, EventParticipant.person_id == people.c.id)
+        .join(Event, Event.id == EventParticipant.event_id)
+        .where(Event.workspace_id == workspace_id, clock.later(people.c.job_id, Event.created_at)),
+    )
+    for column in (Citation.person_id, Citation.child_id):
+        people = mine("person")
+        await add(
+            "person",
+            select(people.c.job_id, column)
+            .join(Citation, column == people.c.id)
+            .where(
+                Citation.workspace_id == workspace_id,
+                clock.later(people.c.job_id, Citation.updated_at),
+            ),
+        )
+    people = mine("person")
+    await add(
+        "person",
+        select(people.c.job_id, PersonName.person_id)
+        .join(PersonName, PersonName.person_id == people.c.id)
+        .join(Citation, Citation.person_name_id == PersonName.id)
+        .where(
+            Citation.workspace_id == workspace_id,
+            clock.later(people.c.job_id, Citation.updated_at),
         ),
     )
-    for subquery in (linked, portraits):
-        touched["person"] |= await _ids(
-            db, select(subquery.c.person_id).where(subquery.c.person_id.in_(people))
+    # Photos added by hand: not of the import's own media (its missing files attached).
+    for model in (MediaLink, Portrait):
+        people = mine("person")
+        await add(
+            "person",
+            select(people.c.job_id, model.person_id)
+            .join(model, model.person_id == people.c.id)
+            .where(
+                model.workspace_id == workspace_id,
+                clock.later(people.c.job_id, model.created_at),
+                ~own("media", people.c.job_id, model.media_id),
+            ),
         )
     # An import links only its own people: any other family one of them is in was
     # linked by hand (as a partner or a child), and so was anyone else in its families.
     for column in (Family.partner1_id, Family.partner2_id):
-        touched["person"] |= await _ids(
-            db,
-            select(column).filter_by(**own).where(column.in_(people), Family.id.not_in(families)),
+        people, families = mine("person"), mine("family")
+        await add(
+            "person",
+            select(people.c.job_id, column)
+            .join(Family, column == people.c.id)
+            .where(Family.workspace_id == workspace_id, ~own("family", people.c.job_id, Family.id)),
         )
-        touched["family"] |= await _ids(
-            db,
-            select(Family.id)
-            .filter_by(**own)
-            .where(Family.id.in_(families), column.is_not(None), column.not_in(people)),
-        )
-    touched["person"] |= await _ids(
-        db,
-        select(FamilyChild.child_id).where(
-            FamilyChild.child_id.in_(people), FamilyChild.family_id.not_in(families)
-        ),
-    )
-    touched["family"] |= await _ids(
-        db,
-        select(FamilyChild.family_id).where(
-            FamilyChild.family_id.in_(families), FamilyChild.child_id.not_in(people)
-        ),
-    )
-    touched["home"] = await _ids(
-        db, select(HomePerson.person_id).filter_by(**own).where(HomePerson.person_id.in_(people))
-    )
-
-    touched["family"] |= await _ids(db, changed(Family, families))
-    touched["family"] |= await _ids(
-        db,
-        select(EventParticipant.family_id).where(
-            EventParticipant.family_id.in_(families), EventParticipant.event_id.in_(new_events)
-        ),
-    )
-    touched["family"] |= await _ids(
-        db, select(cited.c.family_id).where(cited.c.family_id.in_(families))
-    )
-    touched["family"] |= await _ids(
-        db, select(linked.c.family_id).where(linked.c.family_id.in_(families))
-    )
-
-    # The import's own events (an event added later counts on its people above).
-    touched["event"] |= await _ids(db, changed(Event, events).where(~clock.later(Event.created_at)))
-    touched["event"] |= await _ids(
-        db,
-        select(EventParticipant.event_id).where(
-            EventParticipant.event_id.in_(events),
-            EventParticipant.event_id.not_in(new_events),
-            # (NULL NOT IN an empty list is true: the column is checked to be set.)
-            or_(
-                EventParticipant.person_id.is_not(None) & EventParticipant.person_id.not_in(people),
-                EventParticipant.family_id.is_not(None)
-                & EventParticipant.family_id.not_in(families),
-            ),
-        ),
-    )
-    for subquery in (cited, linked):
-        touched["event"] |= await _ids(
-            db,
-            select(subquery.c.event_id).where(
-                subquery.c.event_id.in_(events), subquery.c.event_id.not_in(new_events)
-            ),
-        )
-
-    touched["place"] |= await _ids(db, changed(Place, places))
-    for model in (Event, Source, Media):
-        touched["place"] |= await _ids(
-            db,
-            select(model.place_id)
-            .filter_by(**own)
+        await add(
+            "family",
+            select(families.c.job_id, Family.id)
+            .join(Family, Family.id == families.c.id)
             .where(
-                model.place_id.in_(places),
-                clock.later(model.created_at),
-                model.id.not_in(media) if model is Media else model.id.is_not(None),
+                Family.workspace_id == workspace_id,
+                column.is_not(None),
+                ~own("person", families.c.job_id, column),
             ),
         )
-    touched["place"] |= await _ids(
-        db,
-        select(PlaceParent.parent_id).where(
-            PlaceParent.parent_id.in_(places),
-            PlaceParent.place_id.not_in(places),
-            PlaceParent.place_id.in_(
-                select(Place.id).filter_by(**own).where(clock.later(Place.created_at))
-            ),
+    people, families = mine("person"), mine("family")
+    await add(
+        "person",
+        select(people.c.job_id, FamilyChild.child_id)
+        .join(FamilyChild, FamilyChild.child_id == people.c.id)
+        .where(~own("family", people.c.job_id, FamilyChild.family_id)),
+    )
+    await add(
+        "family",
+        select(families.c.job_id, FamilyChild.family_id)
+        .join(FamilyChild, FamilyChild.family_id == families.c.id)
+        .where(~own("person", families.c.job_id, FamilyChild.child_id)),
+    )
+    people = mine("person")
+    await add(
+        "home",
+        select(people.c.job_id, HomePerson.person_id)
+        .join(HomePerson, HomePerson.person_id == people.c.id)
+        .where(HomePerson.workspace_id == workspace_id),
+    )
+
+    # -- families: changed, or given an event, a citation or a photo
+    await add("family", changed(Family, "family"))
+    families = mine("family")
+    await add(
+        "family",
+        select(families.c.job_id, EventParticipant.family_id)
+        .join(EventParticipant, EventParticipant.family_id == families.c.id)
+        .join(Event, Event.id == EventParticipant.event_id)
+        .where(
+            Event.workspace_id == workspace_id,
+            clock.later(families.c.job_id, Event.created_at),
+        ),
+    )
+    families = mine("family")
+    await add(
+        "family",
+        select(families.c.job_id, Citation.family_id)
+        .join(Citation, Citation.family_id == families.c.id)
+        .where(
+            Citation.workspace_id == workspace_id,
+            clock.later(families.c.job_id, Citation.updated_at),
+        ),
+    )
+    families = mine("family")
+    await add(
+        "family",
+        select(families.c.job_id, MediaLink.family_id)
+        .join(MediaLink, MediaLink.family_id == families.c.id)
+        .where(
+            MediaLink.workspace_id == workspace_id,
+            clock.later(families.c.job_id, MediaLink.created_at),
+            ~own("media", families.c.job_id, MediaLink.media_id),
         ),
     )
 
-    touched["source"] |= await _ids(db, changed(Source, sources))
-    touched["source"] |= await _ids(
-        db,
-        select(Citation.source_id)
-        .filter_by(**own)
-        .where(Citation.source_id.in_(sources), clock.later(Citation.created_at)),
+    # -- the import's own events (an event added later counts on its people above)
+    made_events_ = events()
+    await add(
+        "event",
+        select(made_events_.c.job_id, Event.id)
+        .join(Event, Event.id == made_events_.c.id)
+        .where(
+            Event.workspace_id == workspace_id,
+            clock.edited(made_events_.c.job_id, Event),
+            ~clock.later(made_events_.c.job_id, Event.created_at),
+        ),
     )
-    touched["source"] |= await _ids(
-        db, select(linked.c.source_id).where(linked.c.source_id.in_(sources))
+    made_events_ = events()
+    job = made_events_.c.job_id
+    await add(
+        "event",
+        select(job, EventParticipant.event_id)
+        .join(EventParticipant, EventParticipant.event_id == made_events_.c.id)
+        .join(Event, Event.id == EventParticipant.event_id)
+        .where(
+            ~clock.later(job, Event.created_at),
+            or_(
+                EventParticipant.person_id.is_not(None)
+                & ~own("person", job, EventParticipant.person_id),
+                EventParticipant.family_id.is_not(None)
+                & ~own("family", job, EventParticipant.family_id),
+            ),
+        ),
     )
-    touched["repository"] |= await _ids(db, changed(Repository, repositories))
-    touched["repository"] |= await _ids(
-        db,
-        select(Source.repository_id)
-        .filter_by(**own)
-        .where(Source.repository_id.in_(repositories), clock.later(Source.created_at)),
-    )
-    touched["media"] |= await _ids(db, changed(Media, media))
-    # Its media shown with someone else's record or portrait.
-    for column, targets in (
-        (MediaLink.person_id, people),
-        (MediaLink.family_id, families),
-        (MediaLink.event_id, events),
-        (MediaLink.source_id, sources),
-    ):
-        touched["media"] |= await _ids(
-            db,
-            select(MediaLink.media_id)
-            .filter_by(**own)
-            .where(MediaLink.media_id.in_(media), column.is_not(None), column.not_in(targets)),
+    for model, when in ((Citation, Citation.updated_at), (MediaLink, MediaLink.created_at)):
+        made_events_ = events()
+        job = made_events_.c.job_id
+        statement = (
+            select(job, model.event_id)
+            .join(model, model.event_id == made_events_.c.id)
+            .join(Event, Event.id == model.event_id)
+            .where(
+                model.workspace_id == workspace_id,
+                clock.later(job, when),
+                ~clock.later(job, Event.created_at),
+            )
         )
-    touched["media"] |= await _ids(
-        db,
-        select(Portrait.media_id)
-        .filter_by(**own)
-        .where(Portrait.media_id.in_(media), Portrait.person_id.not_in(people)),
+        if model is MediaLink:
+            statement = statement.where(~own("media", job, MediaLink.media_id))
+        await add("event", statement)
+
+    # -- places: changed, used by a later record, or given a new sub-place
+    await add("place", changed(Place, "place"))
+    for model in (Event, Source, Media):
+        places = mine("place")
+        statement = (
+            select(places.c.job_id, model.place_id)
+            .join(model, model.place_id == places.c.id)
+            .where(
+                model.workspace_id == workspace_id,
+                clock.later(places.c.job_id, model.created_at),
+            )
+        )
+        if model is Media:
+            statement = statement.where(~own("media", places.c.job_id, Media.id))
+        await add("place", statement)
+    places, inner = mine("place"), aliased(Place)
+    await add(
+        "place",
+        select(places.c.job_id, PlaceParent.parent_id)
+        .join(PlaceParent, PlaceParent.parent_id == places.c.id)
+        .join(inner, inner.id == PlaceParent.place_id)
+        .where(
+            inner.workspace_id == workspace_id,
+            clock.later(places.c.job_id, inner.created_at),
+            ~own("place", places.c.job_id, PlaceParent.place_id),
+        ),
+    )
+
+    # -- sources, repositories, media
+    await add("source", changed(Source, "source"))
+    sources = mine("source")
+    await add(
+        "source",
+        select(sources.c.job_id, Citation.source_id)
+        .join(Citation, Citation.source_id == sources.c.id)
+        .where(
+            Citation.workspace_id == workspace_id,
+            clock.later(sources.c.job_id, Citation.created_at),
+        ),
+    )
+    sources = mine("source")
+    await add(
+        "source",
+        select(sources.c.job_id, MediaLink.source_id)
+        .join(MediaLink, MediaLink.source_id == sources.c.id)
+        .where(
+            MediaLink.workspace_id == workspace_id,
+            clock.later(sources.c.job_id, MediaLink.created_at),
+            ~own("media", sources.c.job_id, MediaLink.media_id),
+        ),
+    )
+    await add("repository", changed(Repository, "repository"))
+    repositories = mine("repository")
+    await add(
+        "repository",
+        select(repositories.c.job_id, Source.repository_id)
+        .join(Source, Source.repository_id == repositories.c.id)
+        .where(
+            Source.workspace_id == workspace_id,
+            clock.later(repositories.c.job_id, Source.created_at),
+        ),
+    )
+    await add("media", changed(Media, "media"))
+    # Its media shown with someone else's record or portrait.
+    for column, kind in (
+        (MediaLink.person_id, "person"),
+        (MediaLink.family_id, "family"),
+        (MediaLink.event_id, "event"),
+        (MediaLink.source_id, "source"),
+    ):
+        media = mine("media")
+        target = (
+            own_event(media.c.job_id, column)
+            if kind == "event"
+            else own(kind, media.c.job_id, column)
+        )
+        await add(
+            "media",
+            select(media.c.job_id, MediaLink.media_id)
+            .join(MediaLink, MediaLink.media_id == media.c.id)
+            .where(MediaLink.workspace_id == workspace_id, column.is_not(None), ~target),
+        )
+    media = mine("media")
+    await add(
+        "media",
+        select(media.c.job_id, Portrait.media_id)
+        .join(Portrait, Portrait.media_id == media.c.id)
+        .where(
+            Portrait.workspace_id == workspace_id,
+            ~own("person", media.c.job_id, Portrait.person_id),
+        ),
     )
 
     # Another import's records naming one of its records (it reused a place or gave it
     # coordinates).
     for kind in ("place", "source", "repository", "media"):
-        touched[kind] |= await _ids(
-            db,
-            select(GedcomRecord.record_id).where(
-                GedcomRecord.workspace_id == workspace_id,
-                GedcomRecord.kind == kind,
-                GedcomRecord.import_id != job_id,
-                GedcomRecord.record_id.in_(made(job_id, kind)),
+        made_, other = mine(kind), aliased(GedcomRecord)
+        await add(
+            kind,
+            select(made_.c.job_id, other.record_id)
+            .join(other, other.record_id == made_.c.id)
+            .where(
+                other.workspace_id == workspace_id,
+                other.kind == kind,
+                other.import_id != made_.c.job_id,
             ),
         )
 
@@ -316,21 +491,28 @@ async def changes_since(db: AsyncSession, job: GedcomImport) -> dict[str, int]:
             MergedRecord.workspace_id == workspace_id
         )
     ):
-        if str(job_id) in (imports or []):
-            touched["merged"].add(from_id)
-    merged = people.union(families)
-    touched["merged"] |= await _ids(
-        db,
-        select(MergedRecord.from_id).where(
-            MergedRecord.workspace_id == workspace_id,
-            or_(MergedRecord.from_id.in_(merged), MergedRecord.to_id.in_(merged)),
-        ),
-    )
-    return {kind: len(ids) for kind, ids in touched.items()}
+        for job_id in ids:
+            if str(job_id) in (imports or []):
+                touched[job_id]["merged"].add(from_id)
+    for kind in ("person", "family"):
+        made_ = mine(kind)
+        await add(
+            "merged",
+            select(made_.c.job_id, MergedRecord.from_id)
+            .join(
+                MergedRecord,
+                or_(MergedRecord.from_id == made_.c.id, MergedRecord.to_id == made_.c.id),
+            )
+            .where(MergedRecord.workspace_id == workspace_id),
+        )
+    return {
+        job_id: {kind: len(found) for kind, found in kinds.items()}
+        for job_id, kinds in touched.items()
+    }
 
 
 def is_untouched(changes: dict[str, int]) -> bool:
     return not any(changes.values())
 
 
-__all__ = ["KINDS", "changes_since", "is_untouched", "made", "made_events"]
+__all__ = ["KINDS", "changes_since", "changes_since_many", "is_untouched", "made", "made_events"]

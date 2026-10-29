@@ -24,7 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application import errors
 from app.application.archive import store
 from app.application.imports import package as packages
-from app.application.imports.changes import changes_since, is_untouched
+from app.application.imports.changes import changes_since, changes_since_many, is_untouched
 from app.application.imports.preview import (
     active_job,
     actor_names,
@@ -90,10 +90,12 @@ async def _out(db: AsyncSession, jobs: list[GedcomImport]) -> list[dict]:
     who = await actor_names(
         db, {job.created_by_id for job in jobs} | {job.undone_by_id for job in jobs}
     )
+    # Whether each was touched since: one batch for all of them.
+    changed = await changes_since_many(db, [job for job in jobs if _can_undo(job)])
     found = []
     for job in jobs:
         out = import_out(job, who)
-        out["changed"] = await changes_since(db, job) if _can_undo(job) else None
+        out["changed"] = changed.get(job.id)
         found.append(out)
     return found
 
