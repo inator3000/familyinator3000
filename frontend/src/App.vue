@@ -87,11 +87,15 @@ async function onMenuSelect(key: string) {
     <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
       {{ auth.sessionError }}
     </InlineNotice>
-    <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
-      {{ ARCHIVE_READ_ONLY_TEXT }}
-      <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
-    </InlineNotice>
-    <router-view />
+    <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
+         it in a column there. -->
+    <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
+      <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
+        {{ ARCHIVE_READ_ONLY_TEXT }}
+        <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
+      </InlineNotice>
+      <router-view />
+    </div>
   </AppScaffold>
 </template>
 
@@ -99,5 +103,21 @@ async function onMenuSelect(key: string) {
 .app-session-notice,
 .app-import-notice {
   margin: 16px;
+}
+.app-content {
+  min-width: 0;
+}
+.app-content--surface {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.app-content--surface > :last-child {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.app-content--surface > .app-import-notice {
+  flex: none;
+  margin: 12px 16px;
 }
 </style>
