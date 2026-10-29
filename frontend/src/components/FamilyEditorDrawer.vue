@@ -558,7 +558,7 @@ const deleteText = computed(() => {
               :aria-label="`Remove ${shortName(entry.person)} from the family`"
               @click="removePartner(entry.slot)"
             >
-              <template #icon><n-icon :component="CloseOutline" /></template>
+              <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
             </SoftButton>
           </div>
           <SoftButton
@@ -567,7 +567,8 @@ const deleteText = computed(() => {
             :disabled="archive.active || pending"
             @click="openLink(entry.slot)"
           >
-            <template #icon><n-icon :component="PersonAddOutline" /></template>Link a partner
+            <template #icon><n-icon aria-hidden="true" :component="PersonAddOutline" /></template
+            >Link a partner
           </SoftButton>
           <p v-if="problemAt(entry.slot)" class="fam-family__error" role="alert">
             {{ problemAt(entry.slot)!.message }}
@@ -666,7 +667,9 @@ const deleteText = computed(() => {
                   :aria-label="`Move ${shortName(child.person)} up`"
                   @click="move(child, index, -1)"
                 >
-                  <template #icon><n-icon :component="ArrowUpOutline" /></template>
+                  <template #icon
+                    ><n-icon aria-hidden="true" :component="ArrowUpOutline" /></template
+                  >
                 </SoftButton>
                 <SoftButton
                   size="tiny"
@@ -676,7 +679,9 @@ const deleteText = computed(() => {
                   :aria-label="`Move ${shortName(child.person)} down`"
                   @click="move(child, index, 1)"
                 >
-                  <template #icon><n-icon :component="ArrowDownOutline" /></template>
+                  <template #icon
+                    ><n-icon aria-hidden="true" :component="ArrowDownOutline" /></template
+                  >
                 </SoftButton>
                 <SoftButton
                   v-if="canRemove"
@@ -688,7 +693,7 @@ const deleteText = computed(() => {
                   :aria-label="`Remove ${shortName(child.person)} from the family`"
                   @click="removeChild(child)"
                 >
-                  <template #icon><n-icon :component="CloseOutline" /></template>
+                  <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
                 </SoftButton>
               </div>
             </div>
@@ -717,6 +722,7 @@ const deleteText = computed(() => {
               >
                 <template #icon
                   ><n-icon
+                    aria-hidden="true"
                     :component="
                       evidenceOpen.has(child.person.id) ? ChevronDownOutline : ChevronForwardOutline
                     "
@@ -785,7 +791,8 @@ const deleteText = computed(() => {
                     :disabled="archive.active || pending"
                     @click="startEvidence(child.person.id)"
                   >
-                    <template #icon><n-icon :component="AddOutline" /></template>Add evidence
+                    <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template
+                    >Add evidence
                   </SoftButton>
                 </div>
                 <p v-if="evidenceProblem(child.person.id)" class="fam-family__error" role="alert">
@@ -797,7 +804,8 @@ const deleteText = computed(() => {
         </ol>
         <div v-if="linking !== 'child'" class="fam-family__add">
           <SoftButton size="small" :disabled="archive.active || pending" @click="openLink('child')">
-            <template #icon><n-icon :component="PersonAddOutline" /></template>Link a child
+            <template #icon><n-icon aria-hidden="true" :component="PersonAddOutline" /></template
+            >Link a child
           </SoftButton>
           <SoftButton
             v-if="newChildTarget"
@@ -805,7 +813,8 @@ const deleteText = computed(() => {
             :disabled="archive.active || pending"
             @click="addingChild = true"
           >
-            <template #icon><n-icon :component="AddOutline" /></template>Add a new child
+            <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add a
+            new child
           </SoftButton>
         </div>
       </FormField>
@@ -814,7 +823,8 @@ const deleteText = computed(() => {
     <template v-if="family" #footer>
       <ModalFooter>
         <SoftButton tone="danger" :disabled="archive.active || pending" @click="confirming = true">
-          <template #icon><n-icon :component="TrashOutline" /></template>Delete family
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
+          family
         </SoftButton>
         <ActionButton :disabled="pending" @click="show = false">Done</ActionButton>
       </ModalFooter>
@@ -844,7 +854,7 @@ const deleteText = computed(() => {
       <ModalFooter>
         <SoftButton :disabled="uncitingBusy" @click="unciting = null">Cancel</SoftButton>
         <SoftButton tone="danger" :loading="uncitingBusy" @click="removeEvidence">
-          <template #icon><n-icon :component="TrashOutline" /></template>Remove
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Remove
         </SoftButton>
       </ModalFooter>
     </template>
@@ -867,7 +877,7 @@ const deleteText = computed(() => {
       <ModalFooter>
         <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
         <SoftButton tone="danger" :loading="deleting" @click="deleteFamily">
-          <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
         </SoftButton>
       </ModalFooter>
     </template>

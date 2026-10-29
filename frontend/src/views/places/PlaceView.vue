@@ -338,7 +338,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
       <PageCard>
         <div class="place-head">
           <span class="place-head__icon" aria-hidden="true">
-            <n-icon :component="placeTypeIcon(p.type)" size="22" />
+            <n-icon aria-hidden="true" :component="placeTypeIcon(p.type)" size="22" />
           </span>
           <div class="place-head__copy">
             <Eyebrow>Place · {{ placeTypeLabel(p.type) }}</Eyebrow>
@@ -383,7 +383,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                     :disabled="archive.active"
                     @click="askDelete"
                   >
-                    <template #icon><n-icon :component="TrashOutline" /></template>
+                    <template #icon
+                      ><n-icon aria-hidden="true" :component="TrashOutline" /></template
+                    >
                   </SoftButton>
                 </template>
                 Delete
@@ -647,8 +649,8 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
         <ModalFooter>
           <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
           <SoftButton v-if="inUse" @click="mergeInstead">
-            <template #icon><n-icon :component="GitMergeOutline" /></template>Merge into another
-            place
+            <template #icon><n-icon aria-hidden="true" :component="GitMergeOutline" /></template
+            >Merge into another place
           </SoftButton>
           <SoftButton
             v-else
@@ -657,7 +659,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             :disabled="archive.active"
             @click="remove"
           >
-            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           </SoftButton>
         </ModalFooter>
       </template>

@@ -317,7 +317,7 @@ const busy = computed(() => saving.value || deleting.value)
     </InlineNotice>
     <div class="fam-names__open">
       <SoftButton :disabled="archive.active" @click="openEditor">
-        <template #icon><n-icon :component="OptionsOutline" /></template>
+        <template #icon><n-icon aria-hidden="true" :component="OptionsOutline" /></template>
         {{ auth.canWrite ? 'Edit name forms' : 'Show name forms' }}
       </SoftButton>
       <span v-if="summary" class="fam-names__count">{{ summary }}</span>
@@ -369,7 +369,7 @@ const busy = computed(() => saving.value || deleting.value)
         <SectionHeader title="Patronymics" size="sm">
           <template v-if="auth.canWrite" #actions>
             <SoftButton size="small" :disabled="archive.active" @click="openPatronymic()">
-              <template #icon><n-icon :component="AddOutline" /></template>Add
+              <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add
             </SoftButton>
           </template>
         </SectionHeader>
@@ -392,7 +392,7 @@ const busy = computed(() => saving.value || deleting.value)
         <SectionHeader title="Surnames" size="sm">
           <template v-if="auth.canWrite" #actions>
             <SoftButton size="small" :disabled="archive.active" @click="openSurname()">
-              <template #icon><n-icon :component="AddOutline" /></template>Add
+              <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add
             </SoftButton>
           </template>
         </SectionHeader>
@@ -507,7 +507,7 @@ const busy = computed(() => saving.value || deleting.value)
           :disabled="archive.active || busy"
           @click="remove"
         >
-          <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
         </SoftButton>
         <SoftButton :disabled="busy" @click="draft = null">Cancel</SoftButton>
         <ActionButton :loading="saving" :disabled="archive.active || busy" @click="save"

@@ -82,7 +82,7 @@ function pick(id: string) {
         <span class="fam-picker__name">{{
           focus ? (compact ? focus.short : focus.name) : 'Choose'
         }}</span>
-        <n-icon v-if="!compact" :component="ChevronDownOutline" size="14" />
+        <n-icon aria-hidden="true" v-if="!compact" :component="ChevronDownOutline" size="14" />
       </button>
     </template>
     <div class="fam-picker__panel">

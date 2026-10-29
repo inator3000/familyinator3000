@@ -252,7 +252,7 @@ const busy = computed(() => props.disabled || creating.value)
           :disabled="archive.active || busy"
           @click="startCreate"
         >
-          <template #icon><n-icon :component="AddOutline" /></template>New place
+          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>New place
         </SoftButton>
         <SoftButton
           v-if="modelValue"

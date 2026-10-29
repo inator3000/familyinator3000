@@ -134,7 +134,8 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
           {{ left ? 'Close' : 'Cancel' }}
         </SoftButton>
         <ActionButton :loading="downloading" @click="download">
-          <template #icon><n-icon :component="DownloadOutline" /></template>Download
+          <template #icon><n-icon aria-hidden="true" :component="DownloadOutline" /></template
+          >Download
         </ActionButton>
       </ModalFooter>
     </template>

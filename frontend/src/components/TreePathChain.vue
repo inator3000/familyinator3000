@@ -58,7 +58,8 @@ const emit = defineEmits<{
             class="fam-path__name fam-path__name--away"
             :to="`/people/${who.id}`"
             :title="`${who.full}: not on this tree view; opens their page`"
-            >{{ who.name }}<n-icon :component="OpenOutline" size="11" /></RouterLink
+            >{{ who.name
+            }}<n-icon aria-hidden="true" :component="OpenOutline" size="11" /></RouterLink
           >
         </template>
         <span v-if="step.role" class="fam-path__role"> ({{ step.role }})</span>
@@ -71,7 +72,8 @@ const emit = defineEmits<{
           : 'Part of the path is outside this view.'
       }}</span>
       <SoftButton v-if="canRefocus" size="tiny" @click="emit('showOnTree')">
-        <template #icon><n-icon :component="GitNetworkOutline" /></template>Show on tree
+        <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>Show
+        on tree
       </SoftButton>
     </div>
     <p v-if="hint" class="fam-path__hint">{{ hint }}</p>

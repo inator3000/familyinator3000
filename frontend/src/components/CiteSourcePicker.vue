@@ -81,7 +81,7 @@ function create() {
     </p>
     <div class="fam-cite-pick__actions">
       <SoftButton size="small" :disabled="disabled" @click="create">
-        <template #icon><n-icon :component="AddOutline" /></template>New source
+        <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>New source
       </SoftButton>
       <SoftButton size="small" variant="quiet" :disabled="disabled" @click="emit('cancel')"
         >Cancel</SoftButton

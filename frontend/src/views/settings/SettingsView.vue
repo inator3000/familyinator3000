@@ -215,7 +215,8 @@ onMounted(() => {
       </p>
       <div class="settings-data">
         <SoftButton @click="exportOpen = true">
-          <template #icon><n-icon :component="CloudDownloadOutline" /></template>Export GEDCOM
+          <template #icon><n-icon aria-hidden="true" :component="CloudDownloadOutline" /></template
+          >Export GEDCOM
         </SoftButton>
       </div>
     </PageCard>

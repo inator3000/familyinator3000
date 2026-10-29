@@ -56,7 +56,7 @@ function sub(item: Upcoming): string {
         >
           <template #leading>
             <span class="upcoming-icon" :class="`is-${item.kind}`">
-              <n-icon :component="ICONS[item.kind]" size="16" />
+              <n-icon aria-hidden="true" :component="ICONS[item.kind]" size="16" />
             </span>
           </template>
           <span class="fam-row-title">{{ upcomingText(item) }}</span>
@@ -74,7 +74,7 @@ function sub(item: Upcoming): string {
     >
       <template #leading>
         <span class="upcoming-icon" :class="`is-${item.kind}`">
-          <n-icon :component="ICONS[item.kind]" size="16" />
+          <n-icon aria-hidden="true" :component="ICONS[item.kind]" size="16" />
         </span>
       </template>
       <span class="fam-row-title">{{ upcomingText(item) }}</span>

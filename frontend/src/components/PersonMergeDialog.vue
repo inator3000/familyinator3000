@@ -330,7 +330,9 @@ const title = computed(() =>
         </div>
         <div class="person-merge__swap">
           <SoftButton size="small" :disabled="pending" @click="swap">
-            <template #icon><n-icon :component="SwapHorizontalOutline" /></template>Keep
+            <template #icon
+              ><n-icon aria-hidden="true" :component="SwapHorizontalOutline" /></template
+            >Keep
             {{ shortName(source!) }}
             instead
           </SoftButton>
@@ -351,7 +353,9 @@ const title = computed(() =>
               <span>Competing records, shown as a conflict on the page:</span>
               <span class="fam-chip-row">
                 <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
-                  <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
+                  <template #leading
+                    ><n-icon aria-hidden="true" :component="AlertCircle" /></template
+                  >{{ text }}
                 </ToneChip>
               </span>
             </div>
@@ -383,7 +387,7 @@ const title = computed(() =>
           :disabled="archive.active || !preview || loadingPreview"
           @click="merge"
         >
-          <template #icon><n-icon :component="GitMergeOutline" /></template>Merge
+          <template #icon><n-icon aria-hidden="true" :component="GitMergeOutline" /></template>Merge
         </SoftButton>
       </ModalFooter>
     </template>

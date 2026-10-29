@@ -214,7 +214,7 @@ function deleted() {
       <PageCard>
         <div class="event-head">
           <span class="event-head__icon" aria-hidden="true">
-            <n-icon :component="CalendarOutline" size="22" />
+            <n-icon aria-hidden="true" :component="CalendarOutline" size="22" />
           </span>
           <div class="event-head__copy">
             <Eyebrow>Event</Eyebrow>
@@ -245,7 +245,9 @@ function deleted() {
                   :disabled="archive.active"
                   @click="edit"
                 >
-                  <template #icon><n-icon :component="CreateOutline" /></template>
+                  <template #icon
+                    ><n-icon aria-hidden="true" :component="CreateOutline" /></template
+                  >
                 </SoftButton>
               </template>
               Edit
@@ -292,7 +294,7 @@ function deleted() {
           :disabled="archive.active"
           @click="uploading = true"
         >
-          <n-icon :size="18"><ImagesOutline /></n-icon>
+          <n-icon aria-hidden="true" :size="18"><ImagesOutline /></n-icon>
           <span>No photos yet · <span class="event-none__add">Add</span></span>
         </button>
       </PageCard>

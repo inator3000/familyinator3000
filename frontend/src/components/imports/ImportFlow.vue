@@ -322,7 +322,7 @@ watch(
         </p>
         <div class="import-result__actions">
           <ActionButton v-if="firstPerson" :to="{ path: '/tree', query: { focus: firstPerson } }">
-            <template #icon><n-icon :component="GitNetworkOutline" /></template>
+            <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>
             Open the tree
           </ActionButton>
           <SoftButton @click="startOver">Import another file</SoftButton>
@@ -379,7 +379,7 @@ watch(
 
       <ImportHistory :items="jobs" :can-write="auth.canWrite" @changed="adopt" />
       <p v-if="!auth.canWrite" class="fam-row-sub">
-        <n-icon :component="CloudUploadOutline" />
+        <n-icon aria-hidden="true" :component="CloudUploadOutline" />
         Only owners and editors import.
       </p>
     </template>

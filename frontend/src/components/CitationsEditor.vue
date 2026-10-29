@@ -92,7 +92,7 @@ const rowError = (key: number) => props.problems?.[key]?.[''] ?? ''
     <CiteSourcePicker v-if="picking" :disabled="disabled" @pick="add" @cancel="picking = false" />
     <div v-else>
       <SoftButton size="small" :disabled="disabled" @click="picking = true">
-        <template #icon><n-icon :component="AddOutline" /></template>
+        <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>
         {{ addLabel ?? 'Cite a source' }}
       </SoftButton>
     </div>

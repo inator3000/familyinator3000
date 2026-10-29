@@ -37,7 +37,12 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
         :last="index === suggestions.length - 1"
       >
         <template v-if="!compact" #leading
-          ><n-icon :component="SearchOutline" size="18" class="fam-suggest__icon" /></template
+          ><n-icon
+            aria-hidden="true"
+            :component="SearchOutline"
+            size="18"
+            class="fam-suggest__icon"
+          /></template
         >
         <div class="fam-row-title">{{ item.title }}</div>
         <div class="fam-row-sub">{{ item.text }}</div>

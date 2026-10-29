@@ -840,7 +840,7 @@ const focusLabel = computed(() =>
           :aria-expanded="viewOpen"
           @click="viewOpen = !viewOpen"
         >
-          <n-icon :component="OptionsOutline" size="16" />View
+          <n-icon aria-hidden="true" :component="OptionsOutline" size="16" />View
         </button>
         <n-tooltip v-if="!isMobile">
           <template #trigger>
@@ -850,7 +850,7 @@ const focusLabel = computed(() =>
               aria-label="Export image"
               @click="openExport"
             >
-              <n-icon :component="DownloadOutline" size="16" />
+              <n-icon aria-hidden="true" :component="DownloadOutline" size="16" />
             </button>
           </template>
           Export image
@@ -862,11 +862,11 @@ const focusLabel = computed(() =>
             aria-label="Zoom out"
             @click="canvas?.zoomBy(1 / 1.2)"
           >
-            <n-icon :component="RemoveOutline" size="14" />
+            <n-icon aria-hidden="true" :component="RemoveOutline" size="14" />
           </button>
           <span class="tree-step__value tree-step__value--wide">{{ zoom }}%</span>
           <button type="button" class="tree-step" aria-label="Zoom in" @click="canvas?.zoomBy(1.2)">
-            <n-icon :component="AddOutline" size="14" />
+            <n-icon aria-hidden="true" :component="AddOutline" size="14" />
           </button>
         </div>
         <n-tooltip :disabled="isMobile">
@@ -878,7 +878,7 @@ const focusLabel = computed(() =>
               :aria-pressed="research"
               @click="toggleResearch"
             >
-              <n-icon :component="TelescopeOutline" size="16" />
+              <n-icon aria-hidden="true" :component="TelescopeOutline" size="16" />
             </button>
           </template>
           {{ research ? 'Leave research & edit' : 'Research & edit' }}
@@ -891,7 +891,7 @@ const focusLabel = computed(() =>
               aria-label="Fit the whole tree"
               @click="canvas?.fit()"
             >
-              <n-icon :component="ExpandOutline" size="16" />
+              <n-icon aria-hidden="true" :component="ExpandOutline" size="16" />
             </button>
           </template>
           Fit the whole tree
@@ -904,7 +904,7 @@ const focusLabel = computed(() =>
               aria-label="Centre on the focus"
               @click="canvas?.centreOn(tree?.focus_id)"
             >
-              <n-icon :component="LocateOutline" size="16" />
+              <n-icon aria-hidden="true" :component="LocateOutline" size="16" />
             </button>
           </template>
           Centre on the focus
@@ -919,7 +919,7 @@ const focusLabel = computed(() =>
               aria-controls="tree-legend"
               @click="setDesktopLegend(!desktopLegendShown)"
             >
-              <n-icon :component="InformationCircleOutline" size="16" />
+              <n-icon aria-hidden="true" :component="InformationCircleOutline" size="16" />
             </button>
           </template>
           {{ desktopLegendShown ? 'Hide the legend' : 'Show the legend' }}
@@ -935,7 +935,7 @@ const focusLabel = computed(() =>
             :aria-expanded="viewOpen"
             @click="viewOpen = true"
           >
-            <n-icon :component="OptionsOutline" size="16" />
+            <n-icon aria-hidden="true" :component="OptionsOutline" size="16" />
           </button>
           <button
             v-if="!narrowPhone"
@@ -944,7 +944,7 @@ const focusLabel = computed(() =>
             aria-label="Export image"
             @click="openExport"
           >
-            <n-icon :component="DownloadOutline" size="16" />
+            <n-icon aria-hidden="true" :component="DownloadOutline" size="16" />
           </button>
           <button
             type="button"
@@ -954,7 +954,7 @@ const focusLabel = computed(() =>
             aria-controls="tree-legend"
             @click="legendOpen = !legendOpen"
           >
-            <n-icon :component="InformationCircleOutline" size="16" />
+            <n-icon aria-hidden="true" :component="InformationCircleOutline" size="16" />
           </button>
         </template>
       </div>
@@ -982,7 +982,7 @@ const focusLabel = computed(() =>
           aria-label="Clear the path"
           @click="clearPath"
         >
-          <n-icon :component="CloseOutline" size="16" />
+          <n-icon aria-hidden="true" :component="CloseOutline" size="16" />
         </button>
       </div>
 
@@ -1063,7 +1063,7 @@ const focusLabel = computed(() =>
           aria-label="Close the legend"
           @click="setDesktopLegend(false)"
         >
-          <n-icon :component="CloseOutline" size="14" />
+          <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
         </button>
       </div>
       <!-- Under the capped notice and the path's banner, when they show. -->
@@ -1136,7 +1136,9 @@ const focusLabel = computed(() =>
     >
       <div v-if="isMobile && narrowPhone" class="tree-view-export fam-group-frame">
         <InteractiveRow last @activate="openExport">
-          <template #leading><n-icon :component="DownloadOutline" size="18" /></template>
+          <template #leading
+            ><n-icon aria-hidden="true" :component="DownloadOutline" size="18" /></template
+          >
           <span class="tree-view-export__text">
             <span class="fam-row-title">Export image</span>
             <span class="fam-row-sub">The drawn tree as an SVG or a PNG</span>

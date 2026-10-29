@@ -72,7 +72,7 @@ function openTree(request: { personId: string }) {
             aria-label="Open in tree"
             :to="{ path: '/tree', query: { focus: personId } }"
           >
-            <template #icon><n-icon :component="GitNetworkOutline" /></template>
+            <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>
           </SoftButton>
         </template>
         Open in tree

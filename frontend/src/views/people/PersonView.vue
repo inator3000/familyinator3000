@@ -475,11 +475,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             </p>
             <div class="fam-chip-row person-head__chips">
               <ToneChip v-if="homeId === p.id" compact tone="brand">
-                <template #leading><n-icon :component="HomeOutline" /></template>Home person
+                <template #leading><n-icon aria-hidden="true" :component="HomeOutline" /></template
+                >Home person
               </ToneChip>
               <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
               <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
-                <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
+                <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template>
+                {{ text }}
               </ToneChip>
               <ProofChip
                 v-if="proof.confirmed"
@@ -514,7 +516,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   aria-label="Open in tree"
                   :to="{ path: '/tree', query: { focus: p.id } }"
                 >
-                  <template #icon><n-icon :component="GitNetworkOutline" /></template>
+                  <template #icon
+                    ><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template
+                  >
                 </SoftButton>
               </template>
               Open in tree
@@ -527,7 +531,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   :disabled="archive.active"
                   @click="editing = true"
                 >
-                  <template #icon><n-icon :component="CreateOutline" /></template>
+                  <template #icon
+                    ><n-icon aria-hidden="true" :component="CreateOutline" /></template
+                  >
                 </SoftButton>
               </template>
               Edit
@@ -653,7 +659,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     :disabled="archive.active"
                     @click="openAdd('parent', 'male')"
                   >
-                    <n-icon :component="AddOutline" size="14" />Add father
+                    <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add father
                   </button>
                   <button
                     v-if="missingParents.mother"
@@ -662,7 +668,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     :disabled="archive.active"
                     @click="openAdd('parent', 'female')"
                   >
-                    <n-icon :component="AddOutline" size="14" />Add mother
+                    <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add mother
                   </button>
                 </div>
                 <InteractiveRow
@@ -905,7 +911,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
         <ModalFooter>
           <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
           <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           </SoftButton>
         </ModalFooter>
       </template>

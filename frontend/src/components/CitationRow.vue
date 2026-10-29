@@ -42,6 +42,7 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
           <span v-if="meta" class="fam-row-sub fam-ellipsis">{{ meta }}</span>
         </span>
         <n-icon
+          aria-hidden="true"
           v-if="expandable"
           class="fam-cite__chevron"
           :component="expanded ? ChevronDownOutline : ChevronForwardOutline"
@@ -57,7 +58,7 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
         :aria-label="`Remove the citation of ${name}`"
         @click="emit('remove')"
       >
-        <template #icon><n-icon :component="CloseOutline" /></template>
+        <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
       </SoftButton>
     </div>
     <p v-if="error" class="fam-cite__error" role="alert">{{ error }}</p>

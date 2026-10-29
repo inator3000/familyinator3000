@@ -159,7 +159,7 @@ function saved(record: SourceRecord) {
       <PageCard>
         <div class="source-head">
           <span class="source-head__icon" aria-hidden="true">
-            <n-icon :component="sourceKindIcon(s.kind)" size="22" />
+            <n-icon aria-hidden="true" :component="sourceKindIcon(s.kind)" size="22" />
           </span>
           <div class="source-head__copy">
             <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
@@ -190,7 +190,7 @@ function saved(record: SourceRecord) {
         </dl>
         <div class="fam-chip-row source-head__actions">
           <SoftButton size="small" :disabled="archive.active" @click="editing = true">
-            <template #icon><n-icon :component="CreateOutline" /></template>Edit
+            <template #icon><n-icon aria-hidden="true" :component="CreateOutline" /></template>Edit
           </SoftButton>
           <SoftButton
             size="small"
@@ -198,7 +198,7 @@ function saved(record: SourceRecord) {
             :disabled="archive.active"
             @click="confirming = true"
           >
-            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           </SoftButton>
         </div>
       </PageCard>
@@ -282,7 +282,7 @@ function saved(record: SourceRecord) {
         <ModalFooter>
           <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
           <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           </SoftButton>
         </ModalFooter>
       </template>

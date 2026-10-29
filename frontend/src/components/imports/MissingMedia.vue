@@ -181,7 +181,8 @@ watch(attaching, (value) => emit('attaching', value))
           :disabled="archive.active || deleting"
           @click="ask(null)"
         >
-          <template #icon><n-icon :component="TrashOutline" /></template>Delete all
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
+          all
         </SoftButton>
       </template>
     </SectionHeader>
@@ -222,7 +223,7 @@ watch(attaching, (value) => emit('attaching', value))
               :disabled="archive.active || deleting"
               @click="ask(item)"
             >
-              <template #icon><n-icon :component="TrashOutline" /></template>
+              <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
             </SoftButton>
           </template>
           Delete
@@ -257,7 +258,7 @@ watch(attaching, (value) => emit('attaching', value))
       />
     </div>
     <InlineNotice v-if="note" tone="info">
-      <template #icon><n-icon :component="ImagesOutline" /></template>{{ note }}
+      <template #icon><n-icon aria-hidden="true" :component="ImagesOutline" /></template>{{ note }}
     </InlineNotice>
     <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
   </PageCard>
@@ -275,7 +276,7 @@ watch(attaching, (value) => emit('attaching', value))
       <ModalFooter>
         <SoftButton :disabled="deleting" @click="close">Cancel</SoftButton>
         <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-          <template #icon><n-icon :component="TrashOutline" /></template>
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
           {{ asked?.item ? 'Delete file' : 'Delete all' }}
         </SoftButton>
       </ModalFooter>

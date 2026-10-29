@@ -361,7 +361,7 @@ async function submit() {
                 :disabled="index === 0 || saving"
                 @click="move(index, -1)"
               >
-                <template #icon><n-icon :component="ArrowUpOutline" /></template>
+                <template #icon><n-icon aria-hidden="true" :component="ArrowUpOutline" /></template>
               </SoftButton>
               <SoftButton
                 size="tiny"
@@ -372,7 +372,9 @@ async function submit() {
                 :disabled="index === names.length - 1 || saving"
                 @click="move(index, 1)"
               >
-                <template #icon><n-icon :component="ArrowDownOutline" /></template>
+                <template #icon
+                  ><n-icon aria-hidden="true" :component="ArrowDownOutline" /></template
+                >
               </SoftButton>
               <SoftButton
                 size="tiny"
@@ -382,7 +384,7 @@ async function submit() {
                 :disabled="names.length === 1 || saving"
                 @click="removeName(index)"
               >
-                <template #icon><n-icon :component="TrashOutline" /></template>
+                <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
               </SoftButton>
             </span>
           </div>
@@ -431,7 +433,7 @@ async function submit() {
         </section>
         <InlineNotice v-if="listAt('names')" tone="error">{{ listAt('names') }}</InlineNotice>
         <SoftButton size="small" class="fam-place-edit__add" :disabled="saving" @click="addName">
-          <template #icon><n-icon :component="AddOutline" /></template>Add name
+          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add name
         </SoftButton>
 
         <SectionHeader
@@ -457,7 +459,7 @@ async function submit() {
                 :disabled="saving"
                 @click="parents.splice(index, 1)"
               >
-                <template #icon><n-icon :component="TrashOutline" /></template>
+                <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
               </SoftButton>
             </span>
           </div>
@@ -511,7 +513,8 @@ async function submit() {
         </section>
         <InlineNotice v-if="listAt('parents')" tone="error">{{ listAt('parents') }}</InlineNotice>
         <SoftButton size="small" class="fam-place-edit__add" :disabled="saving" @click="addParent">
-          <template #icon><n-icon :component="AddOutline" /></template>Add jurisdiction
+          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add
+          jurisdiction
         </SoftButton>
 
         <div class="fam-place-edit__coords">

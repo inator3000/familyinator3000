@@ -288,7 +288,7 @@ function saved(person: PersonSummary) {
           @click="adding = true"
         >
           <template #icon
-            ><n-icon><AddOutline /></n-icon></template
+            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
           >
         </ResponsivePageAction>
       </template>
@@ -456,6 +456,7 @@ function saved(person: PersonSummary) {
                       ><ProofMark state="unconfirmed" :size="16" /></span
                     >
                     <n-icon
+                      aria-hidden="true"
                       v-else
                       :component="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
                       size="18"
@@ -465,6 +466,7 @@ function saved(person: PersonSummary) {
                   <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
                   <template #trailing
                     ><n-icon
+                      aria-hidden="true"
                       class="home-dim"
                       :component="ChevronForwardOutline"
                       size="16"
@@ -477,6 +479,7 @@ function saved(person: PersonSummary) {
                       ><ProofMark state="unconfirmed" :size="16" /></span
                     >
                     <n-icon
+                      aria-hidden="true"
                       v-else
                       :component="ICONS[item.key] ?? PeopleOutline"
                       size="18"

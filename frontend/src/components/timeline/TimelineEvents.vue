@@ -81,7 +81,12 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
               </span>
             </div>
             <div v-if="place" class="tl-event__place">
-              <n-icon :component="LocationOutline" size="13" class="tl-event__pin" />
+              <n-icon
+                aria-hidden="true"
+                :component="LocationOutline"
+                size="13"
+                class="tl-event__pin"
+              />
               <span class="tl-event__place-lines">
                 <RouterLink
                   v-if="event.place"

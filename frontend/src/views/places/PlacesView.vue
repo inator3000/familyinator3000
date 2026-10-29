@@ -193,7 +193,7 @@ onMounted(() => void pager.reset())
           @click="adding = true"
         >
           <template #icon
-            ><n-icon><AddOutline /></n-icon></template
+            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
           >
         </ResponsivePageAction>
       </template>
@@ -257,8 +257,13 @@ onMounted(() => void pager.reset())
           :to="placePath(place.id)"
         >
           <template #leading>
-            <span class="fam-places__icon" :title="placeTypeLabel(place.type)">
-              <n-icon :component="placeTypeIcon(place.type)" size="18" />
+            <span
+              class="fam-places__icon"
+              role="img"
+              :aria-label="placeTypeLabel(place.type)"
+              :title="placeTypeLabel(place.type)"
+            >
+              <n-icon aria-hidden="true" :component="placeTypeIcon(place.type)" size="18" />
             </span>
           </template>
           <span class="fam-places__name">{{ place.name }}</span>

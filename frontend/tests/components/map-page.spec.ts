@@ -170,6 +170,16 @@ describe('the Map page', () => {
     expect(main[0]!.querySelector('[aria-label="Show photos on the map"]')).not.toBeNull()
   })
 
+  // Audit 2 C-P3-4: an icon beside words that say the same is decoration, no unnamed image.
+  it('reads its controls without unnamed images', async () => {
+    localStorage.setItem('familyinator.map.photos', 'on')
+    await visit()
+    const unnamed = [...document.body.querySelectorAll('[role="img"], img:not([alt])')].filter(
+      (el) => !el.closest('[aria-hidden="true"]') && !el.getAttribute('aria-label'),
+    )
+    expect(unnamed.map((el) => el.outerHTML.slice(0, 60))).toEqual([])
+  })
+
   it('opens the place’s sheet from its pin, with «Open place»', async () => {
     await visit()
     const pin = [...document.body.querySelectorAll('.fam-map-pin')].find((el) =>

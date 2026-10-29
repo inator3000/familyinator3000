@@ -213,7 +213,7 @@ const after = computed(() => {
       <PageCard>
         <div class="import-file">
           <span class="import-file__icon" aria-hidden="true">
-            <n-icon :component="DocumentTextOutline" :size="22" />
+            <n-icon aria-hidden="true" :component="DocumentTextOutline" :size="22" />
           </span>
           <div class="import-file__copy">
             <div class="import-file__name fam-ellipsis">{{ job.file_name }}</div>
@@ -265,7 +265,7 @@ const after = computed(() => {
               :class="`import-review__icon--${item.tone}`"
               aria-hidden="true"
             >
-              <n-icon :component="item.icon" :size="17" />
+              <n-icon aria-hidden="true" :component="item.icon" :size="17" />
             </span>
             <div class="import-review__copy">
               <div class="import-review__title">{{ item.title }}</div>

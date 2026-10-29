@@ -62,7 +62,8 @@ const label = computed(() =>
           compact
           color="var(--fam-conflict)"
         >
-          <template #leading><n-icon :component="AlertCircle" /></template>conflict
+          <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template
+          >conflict
         </ToneChip>
         <ToneChip
           v-if="person.living"
@@ -90,7 +91,12 @@ const label = computed(() =>
           state="unconfirmed"
           :label="PROOF_LABELS.unconfirmed"
         />
-        <n-icon :size="16" class="fam-person-row__chevron" :component="ChevronForwardOutline" />
+        <n-icon
+          aria-hidden="true"
+          :size="16"
+          class="fam-person-row__chevron"
+          :component="ChevronForwardOutline"
+        />
       </span>
     </template>
   </InteractiveRow>

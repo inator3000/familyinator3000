@@ -106,7 +106,7 @@ function uploadClosed(value: boolean) {
       :disabled="archive.active"
       @click="uploading = true"
     >
-      <n-icon :size="18"><ImagesOutline /></n-icon>
+      <n-icon aria-hidden="true" :size="18"><ImagesOutline /></n-icon>
       <span>No photos yet · <span class="place-photos__add">Add</span></span>
     </button>
 

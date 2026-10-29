@@ -51,7 +51,7 @@ const pdf = computed(() => props.item.content_type === 'application/pdf')
       </template>
     </template>
     <span v-else class="fam-tile__doc">
-      <n-icon :size="26"><DocumentTextOutline /></n-icon>
+      <n-icon aria-hidden="true" :size="26"><DocumentTextOutline /></n-icon>
       <span class="fam-tile__doc-kind">{{ pdf ? 'PDF' : 'Text' }}</span>
     </span>
     <span v-if="more" class="fam-tile__more">+{{ more }}</span>

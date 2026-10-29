@@ -64,7 +64,7 @@ function closed(value: boolean) {
       :disabled="archive.active"
       @click="uploading = true"
     >
-      <n-icon :size="18"><AddOutline /></n-icon>
+      <n-icon aria-hidden="true" :size="18"><AddOutline /></n-icon>
       <span>{{ addLabel }}</span>
     </button>
     <MediaViewer

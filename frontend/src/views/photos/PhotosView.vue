@@ -314,7 +314,7 @@ onMounted(() => {
           @click="uploading = true"
         >
           <template #icon
-            ><n-icon><CloudUploadOutline /></n-icon></template
+            ><n-icon aria-hidden="true"><CloudUploadOutline /></n-icon></template
           >
         </ResponsivePageAction>
       </template>

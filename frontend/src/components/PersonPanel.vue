@@ -141,7 +141,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         <div v-if="kinship" class="fam-panel__kin">
           <span>{{ kinship }}</span>
           <SoftButton size="tiny" @click="emit('path')">
-            <template #icon><n-icon :component="GitNetworkOutline" /></template>
+            <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>
             {{ pathShown ? 'Hide path' : 'Show path' }}
           </SoftButton>
         </div>
@@ -166,7 +166,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
               aria-label="Close"
               @click="emit('close')"
             >
-              <template #icon><n-icon :component="CloseOutline" /></template>
+              <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
             </SoftButton>
           </template>
           Close
@@ -180,7 +180,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           :disabled="locked || loading"
           @click="emit('edit')"
         >
-          <template #icon><n-icon :component="CreateOutline" /></template>
+          <template #icon><n-icon aria-hidden="true" :component="CreateOutline" /></template>
         </SoftButton>
         <SoftButton
           v-if="mobile"
@@ -190,7 +190,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           aria-label="Open profile"
           :to="`/people/${person.id}`"
         >
-          <template #icon><n-icon :component="OpenOutline" /></template>
+          <template #icon><n-icon aria-hidden="true" :component="OpenOutline" /></template>
         </SoftButton>
       </div>
     </header>
@@ -200,7 +200,8 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       class="fam-chip-row fam-panel__chips"
     >
       <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
-        <template #leading><n-icon :component="AlertCircle" /></template>{{ text }}
+        <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template>
+        {{ text }}
       </ToneChip>
       <ToneChip v-if="person.living" compact dot color="var(--fam-living)">Living</ToneChip>
       <ProofChip v-if="person.sourced === false" state="unconfirmed" />
@@ -221,7 +222,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         :disabled="locked"
         @click="emit('add', item.relation)"
       >
-        <n-icon :component="item.icon" size="16" />
+        <n-icon aria-hidden="true" :component="item.icon" size="16" />
         <span>{{ item.label }}</span>
       </button>
     </div>
@@ -289,7 +290,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         <!-- Links: Cmd/Ctrl+click, a middle click or a long press open the profile in a new tab. -->
         <ActionButton size="small" :to="`/people/${person.id}`">Open profile</ActionButton>
         <SoftButton size="small" @click="emit('centre')">
-          <template #icon><n-icon :component="LocateOutline" /></template>
+          <template #icon><n-icon aria-hidden="true" :component="LocateOutline" /></template>
           {{ isFocus ? 'Centre' : 'Centre here' }}
         </SoftButton>
       </div>
@@ -302,7 +303,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       :aria-expanded="expanded"
       @click="expanded = !expanded"
     >
-      <n-icon :component="expanded ? ChevronDownOutline : ChevronUpOutline" />
+      <n-icon aria-hidden="true" :component="expanded ? ChevronDownOutline : ChevronUpOutline" />
       {{ expanded ? 'Less' : 'Relatives and more' }}
     </button>
   </aside>

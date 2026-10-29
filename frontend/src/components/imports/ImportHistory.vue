@@ -180,7 +180,8 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
             :disabled="anyActive"
             @click="ask(job)"
           >
-            <template #icon><n-icon :component="ArrowUndoOutline" /></template>Undo this import
+            <template #icon><n-icon aria-hidden="true" :component="ArrowUndoOutline" /></template
+            >Undo this import
           </SoftButton>
         </div>
       </li>
@@ -208,7 +209,8 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
           :disabled="!counts || Boolean(refusal)"
           @click="undo"
         >
-          <template #icon><n-icon :component="ArrowUndoOutline" /></template>Undo import
+          <template #icon><n-icon aria-hidden="true" :component="ArrowUndoOutline" /></template>Undo
+          import
         </SoftButton>
       </ModalFooter>
     </template>

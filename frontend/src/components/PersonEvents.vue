@@ -211,7 +211,12 @@ function thumbLabel(event: PersonEvent): string {
             >
           </div>
           <div v-if="item.event.place || item.event.place_text" class="timeline__place">
-            <n-icon class="timeline__pin" :component="LocationOutline" size="12" />
+            <n-icon
+              aria-hidden="true"
+              class="timeline__pin"
+              :component="LocationOutline"
+              size="12"
+            />
             <PlaceLines :place="item.event.place" :text="item.event.place_text" />
           </div>
           <div v-if="item.event.description" class="timeline__text">{{
@@ -223,7 +228,7 @@ function thumbLabel(event: PersonEvent): string {
           <div v-if="item.claims.length" class="timeline__claims">
             <div class="timeline__compare">
               <ToneChip compact color="var(--fam-conflict)">
-                <template #leading><n-icon :component="AlertCircle" /></template>
+                <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template>
                 Preferred of {{ item.claims.length + 1 }} records
               </ToneChip>
               <span class="timeline__versus">

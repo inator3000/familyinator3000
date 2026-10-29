@@ -500,6 +500,7 @@ function expandUp(node: PlacedNode) {
             :size="tiny ? 10 : 11"
           />
           <n-icon
+            aria-hidden="true"
             v-if="person(node.personId)?.conflict"
             class="fam-glyph--conflict"
             :component="AlertCircle"
@@ -538,7 +539,7 @@ function expandUp(node: PlacedNode) {
           :aria-label="`${line.label === 'Parents' ? 'Add parents' : line.label} of ${person(node.personId)?.display_name}`"
           @click="emit('addParents', { childId: node.personId!, sex: line.sex })"
         >
-          <n-icon :component="AddOutline" />{{ line.label }}
+          <n-icon aria-hidden="true" :component="AddOutline" />{{ line.label }}
         </button>
       </div>
 
@@ -564,7 +565,10 @@ function expandUp(node: PlacedNode) {
       :aria-label="`Show ${badge.hidden} more ancestors of ${person(badge.node.personId)?.display_name}`"
       @click="expandUp(badge.node)"
     >
-      <n-icon :component="layout.newerOnTop ? ArrowDownOutline : ArrowUpOutline" />
+      <n-icon
+        aria-hidden="true"
+        :component="layout.newerOnTop ? ArrowDownOutline : ArrowUpOutline"
+      />
       {{ badge.hidden }}
     </button>
     <button
@@ -576,7 +580,10 @@ function expandUp(node: PlacedNode) {
       :aria-label="`Show ${badge.hidden} more descendants of ${person(badge.node.personId)?.display_name}`"
       @click="expandDown(badge.node)"
     >
-      <n-icon :component="layout.newerOnTop ? ArrowUpOutline : ArrowDownOutline" />
+      <n-icon
+        aria-hidden="true"
+        :component="layout.newerOnTop ? ArrowUpOutline : ArrowDownOutline"
+      />
       {{ badge.hidden }}
     </button>
     <button
@@ -589,7 +596,7 @@ function expandUp(node: PlacedNode) {
       :aria-label="`${pill.label === 'Parents' ? 'Add parents' : pill.label} of ${person(pill.node.personId)?.display_name}`"
       @click="emit('addParents', { childId: pill.node.personId!, sex: pill.sex })"
     >
-      <n-icon :component="AddOutline" />{{ pill.label }}
+      <n-icon aria-hidden="true" :component="AddOutline" />{{ pill.label }}
     </button>
   </div>
 </template>

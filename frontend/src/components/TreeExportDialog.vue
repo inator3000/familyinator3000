@@ -148,7 +148,7 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
       <ModalFooter>
         <SoftButton :disabled="pending" @click="show = false">Cancel</SoftButton>
         <ActionButton :loading="pending" @click="exportImage">
-          <template #icon><n-icon :component="DownloadOutline" /></template>
+          <template #icon><n-icon aria-hidden="true" :component="DownloadOutline" /></template>
           Export
         </ActionButton>
       </ModalFooter>

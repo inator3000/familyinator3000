@@ -223,7 +223,7 @@ const headerMenu = [
   {
     key: 'import',
     label: 'Import GEDCOM',
-    icon: () => h(NIcon, null, () => h(CloudUploadOutline)),
+    icon: () => h(NIcon, { 'aria-hidden': 'true' }, () => h(CloudUploadOutline)),
   },
 ]
 watch(
@@ -263,7 +263,7 @@ watch(
           @click="adding = true"
         >
           <template #icon
-            ><n-icon><AddOutline /></n-icon></template
+            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
           >
         </ResponsivePageAction>
       </template>

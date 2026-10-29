@@ -335,7 +335,7 @@ async function submit() {
                 :disabled="index === 0 || saving"
                 @click="move(index, -1)"
               >
-                <template #icon><n-icon :component="ArrowUpOutline" /></template>
+                <template #icon><n-icon aria-hidden="true" :component="ArrowUpOutline" /></template>
               </SoftButton>
               <SoftButton
                 size="tiny"
@@ -346,7 +346,9 @@ async function submit() {
                 :disabled="index === rows.length - 1 || saving"
                 @click="move(index, 1)"
               >
-                <template #icon><n-icon :component="ArrowDownOutline" /></template>
+                <template #icon
+                  ><n-icon aria-hidden="true" :component="ArrowDownOutline" /></template
+                >
               </SoftButton>
               <SoftButton
                 size="tiny"
@@ -356,7 +358,7 @@ async function submit() {
                 :disabled="rows.length === 1 || saving"
                 @click="remove(index)"
               >
-                <template #icon><n-icon :component="TrashOutline" /></template>
+                <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
               </SoftButton>
             </span>
           </div>
@@ -389,6 +391,7 @@ async function submit() {
           >
             <template #icon
               ><n-icon
+                aria-hidden="true"
                 :component="row.more ? ChevronDownOutline : ChevronForwardOutline"
               /></template
             >
@@ -425,6 +428,7 @@ async function submit() {
           >
             <template #icon
               ><n-icon
+                aria-hidden="true"
                 :component="row.sources ? ChevronDownOutline : ChevronForwardOutline"
               /></template
             >
@@ -444,7 +448,7 @@ async function submit() {
         </section>
         <InlineNotice v-if="errors.names" tone="error">{{ errors.names }}</InlineNotice>
         <SoftButton size="small" class="fam-edit__add" :disabled="saving" @click="addName">
-          <template #icon><n-icon :component="AddOutline" /></template>Add name
+          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add name
         </SoftButton>
 
         <FormField group label="Sex" :error="errors.sex">

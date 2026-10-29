@@ -42,7 +42,7 @@ const lines = computed(() =>
 <template>
   <div class="fam-family-events">
     <div v-for="line in lines" :key="line.type" class="fam-family-events__line">
-      <n-icon class="fam-family-events__icon" :component="line.icon" size="13" />
+      <n-icon aria-hidden="true" class="fam-family-events__icon" :component="line.icon" size="13" />
       <span class="fam-family-events__text" :title="line.place || undefined">
         <RouterLink class="fam-quiet-link fam-family-events__when" :to="eventPath(line.eventId)"
           >{{ line.verb }} <DateText :text="line.date" /></RouterLink
@@ -54,7 +54,12 @@ const lines = computed(() =>
       </span>
     </div>
     <div v-if="!family.marriage" class="fam-family-events__line">
-      <n-icon class="fam-family-events__icon" :component="HeartOutline" size="13" />
+      <n-icon
+        aria-hidden="true"
+        class="fam-family-events__icon"
+        :component="HeartOutline"
+        size="13"
+      />
       <span class="fam-family-events__text fam-family-events__text--none"
         >No marriage recorded</span
       >

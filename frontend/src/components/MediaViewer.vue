@@ -360,7 +360,7 @@ async function removePortrait(media: MediaRecord) {
             :disabled="archive.active || busy"
             @click="unlink(recordOf(item)!, link)"
           >
-            <n-icon :size="12"><CloseOutline /></n-icon>
+            <n-icon aria-hidden="true" :size="12"><CloseOutline /></n-icon>
           </button>
         </span>
       </div>

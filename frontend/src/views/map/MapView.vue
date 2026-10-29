@@ -126,14 +126,14 @@ function openPhoto(photo: MapPhoto) {
         <div class="map-page__bar inator-glass">
           <span class="map-page__count">{{ summary }}</span>
           <label class="map-page__switch">
-            <n-icon :component="ImagesOutline" size="16" />
+            <n-icon aria-hidden="true" :component="ImagesOutline" size="16" />
             <span>Photos</span>
             <n-switch v-model:value="showPhotos" size="small" aria-label="Show photos on the map" />
           </label>
           <n-tooltip>
             <template #trigger>
               <SoftButton size="small" :aria-label="fitLabel" @click="map?.fit()">
-                <template #icon><n-icon :component="ExpandOutline" /></template>
+                <template #icon><n-icon aria-hidden="true" :component="ExpandOutline" /></template>
               </SoftButton>
             </template>
             {{ fitLabel }}

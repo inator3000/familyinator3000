@@ -160,7 +160,7 @@ onMounted(() => void pager.reset())
           @click="adding = true"
         >
           <template #icon
-            ><n-icon><AddOutline /></n-icon></template
+            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
           >
         </ResponsivePageAction>
       </template>
@@ -221,8 +221,13 @@ onMounted(() => void pager.reset())
           :to="`/sources/${source.id}`"
         >
           <template #leading>
-            <span class="fam-sources__icon" :title="sourceKindLabel(source.kind)">
-              <n-icon :component="sourceKindIcon(source.kind)" size="18" />
+            <span
+              class="fam-sources__icon"
+              role="img"
+              :aria-label="sourceKindLabel(source.kind)"
+              :title="sourceKindLabel(source.kind)"
+            >
+              <n-icon aria-hidden="true" :component="sourceKindIcon(source.kind)" size="18" />
             </span>
           </template>
           <span class="fam-sources__title">

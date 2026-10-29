@@ -25,8 +25,18 @@ withDefaults(defineProps<{ state: MarkState; label?: string; size?: number }>(),
     :aria-hidden="label ? undefined : 'true'"
     :title="label || undefined"
   >
-    <n-icon v-if="state === 'confirmed'" :component="CheckmarkCircle" :size="size" />
-    <n-icon v-else-if="state === 'conflicting'" :component="AlertCircle" :size="size" />
+    <n-icon
+      aria-hidden="true"
+      v-if="state === 'confirmed'"
+      :component="CheckmarkCircle"
+      :size="size"
+    />
+    <n-icon
+      aria-hidden="true"
+      v-else-if="state === 'conflicting'"
+      :component="AlertCircle"
+      :size="size"
+    />
   </span>
 </template>
 

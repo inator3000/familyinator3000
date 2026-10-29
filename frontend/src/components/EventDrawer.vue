@@ -551,7 +551,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
                 :aria-label="`Remove ${someone.name}`"
                 @click="dropPrincipal(someone.id)"
               >
-                <n-icon :component="CloseOutline" size="14" />
+                <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
               </button>
             </span>
             <button
@@ -560,7 +560,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               class="fam-event__add"
               @click="startPicking('principal')"
             >
-              <n-icon :component="AddOutline" size="14" />Add principal
+              <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add principal
             </button>
           </div>
         </FormField>
@@ -578,7 +578,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
                 :aria-label="`Remove ${other.name}`"
                 @click="dropOther(other.id)"
               >
-                <n-icon :component="CloseOutline" size="14" />
+                <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
               </button>
             </span>
             <button
@@ -587,7 +587,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               class="fam-event__add"
               @click="startPicking('other')"
             >
-              <n-icon :component="AddOutline" size="14" />Add person
+              <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add person
             </button>
           </div>
         </FormField>
@@ -672,7 +672,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
       <ModalFooter>
         <template v-if="editing" #meta>
           <SoftButton tone="danger" :disabled="archive.active || busy" @click="confirming = true">
-            <template #icon><n-icon :component="TrashOutline" /></template>Delete
+            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           </SoftButton>
         </template>
         <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
@@ -698,7 +698,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
       <ModalFooter>
         <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
         <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-          <template #icon><n-icon :component="TrashOutline" /></template>Delete
+          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
         </SoftButton>
       </ModalFooter>
     </template>
