@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The Map page (Misaka 19816 «Давай окрему сторінку зробимо»): the places with coordinates on
 // map tiles, the whole surface like the tree with kit glass chrome. A pin opens the place's sheet;
-// the photos layer is off until switched on (kept on the device).
+// the photos layer is off until switched on (kept on the device), except in an archive whose only
+// coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
 import { NIcon, NSwitch, NTooltip } from 'naive-ui'
 import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
@@ -28,9 +29,17 @@ const data = shallowRef<MapData | null>(null)
 const failure = ref('')
 const loading = ref(false)
 const tilesFailed = ref(false)
-const photosChoice = useStoredChoice('familyinator.map.photos', ['off', 'on'] as const, 'off')
+const photosChoice = useStoredChoice(
+  'familyinator.map.photos',
+  ['auto', 'off', 'on'] as const,
+  'auto',
+)
+/** Only photos have coordinates: the photos are what the map has to show. */
+const photosOnly = computed(
+  () => !!data.value && !data.value.places.length && !!data.value.photos.length,
+)
 const showPhotos = computed({
-  get: () => photosChoice.value === 'on',
+  get: () => (photosChoice.value === 'auto' ? photosOnly.value : photosChoice.value === 'on'),
   set: (on: boolean) => {
     photosChoice.value = on ? 'on' : 'off'
   },
@@ -61,6 +70,7 @@ const summary = computed(() =>
     ? mapSummary(data.value.places.length, data.value.photos.length, showPhotos.value)
     : '',
 )
+const fitLabel = computed(() => (showPhotos.value ? 'Fit all places and photos' : 'Fit all places'))
 const sheetOpen = computed({
   get: () => !!selected.value,
   set: (open: boolean) => {
@@ -120,11 +130,11 @@ function openPhoto(photo: MapPhoto) {
           </label>
           <n-tooltip>
             <template #trigger>
-              <SoftButton size="small" aria-label="Fit all places" @click="map?.fit()">
+              <SoftButton size="small" :aria-label="fitLabel" @click="map?.fit()">
                 <template #icon><n-icon :component="ExpandOutline" /></template>
               </SoftButton>
             </template>
-            Fit all places
+            {{ fitLabel }}
           </n-tooltip>
         </div>
         <router-link

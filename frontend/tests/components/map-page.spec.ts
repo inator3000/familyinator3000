@@ -229,6 +229,60 @@ describe('the Map page', () => {
     expect(pins().length).toBeGreaterThan(0)
   })
 
+  // Audit 2 C-P2-4: a photo with GPS far from Ukraine, and no place with coordinates.
+  const winnipeg = {
+    id: '01a1566f-0000-7000-8000-0000000000b3',
+    title: 'By the river',
+    thumbnail_url: '/api/media/01a1566f-0000-7000-8000-0000000000b3/thumbnail',
+    latitude: 49.9,
+    longitude: -97.1333,
+    source: 'gps' as const,
+    place_id: null,
+  }
+  const inView = (title: string) =>
+    !!document.body.querySelector(`.leaflet-marker-icon[title="${title}"]`)
+  const switchOn = () =>
+    document.body
+      .querySelector('[aria-label="Show photos on the map"]')
+      ?.getAttribute('aria-checked') === 'true'
+
+  it('opens on the photos, their layer on, when only photos have coordinates (Misaka 20484)', async () => {
+    data = mapData({ places: [], photos: [winnipeg], without_coordinates: 3 })
+    await visit()
+    expect(switchOn()).toBe(true)
+    expect(text()).toContain('0 places · 1 photo')
+    expect(inView('By the river')).toBe(true)
+  })
+
+  it('keeps the photos layer off when the user turned it off, even with only photos', async () => {
+    localStorage.setItem('familyinator.map.photos', 'off')
+    data = mapData({ places: [], photos: [winnipeg], without_coordinates: 3 })
+    await visit()
+    expect(switchOn()).toBe(false)
+    expect(photos()).toHaveLength(0)
+  })
+
+  it('fits the photos too while they are shown', async () => {
+    localStorage.setItem('familyinator.map.photos', 'on')
+    data = mapData({ places: mapData().places.slice(0, 2), photos: [winnipeg] })
+    await visit()
+    // The opening view is where most points are: the two places in Ukraine.
+    expect(inView('Kyiv')).toBe(true)
+    expect(inView('By the river')).toBe(false)
+    document.body.querySelector<HTMLElement>('[aria-label^="Fit all"]')!.click()
+    await flushPromises()
+    expect(inView('By the river')).toBe(true)
+    expect(document.body.querySelectorAll('.fam-map-pin, .fam-map-cluster').length).toBeGreaterThan(
+      0,
+    )
+  })
+
+  it('leaves the photos layer off in an archive whose places have coordinates', async () => {
+    await visit()
+    expect(switchOn()).toBe(false)
+    expect(photos()).toHaveLength(0)
+  })
+
   it('says how places get on the map when none has coordinates', async () => {
     data = mapData({ places: [], photos: [], without_coordinates: 6 })
     await visit()

@@ -177,18 +177,25 @@ watch(
   },
 )
 
-/** The opening view: where most places are (see ``openingView``). */
+/** What the map shows: the places, and the photos while their layer is on. */
+function points(): readonly { latitude: number; longitude: number }[] {
+  return props.showPhotos ? [...props.places, ...props.photos] : props.places
+}
+
+/** The opening view: where most of what the map shows is (see ``openingView``). */
 function home() {
   if (!map) return
-  const view = openingView(props.places)
+  const view = openingView(points())
   if (view) map.fitBounds(L.latLngBounds(view).pad(0.12), { maxZoom: 9 })
   else map.setView([49, 31], 5)
 }
 
-/** Fit: every place. */
+/** Fit: every place, and every photo while they are shown. */
 function fit() {
-  const bounds = pins?.getBounds()
-  if (map && bounds?.isValid()) map.fitBounds(bounds.pad(0.08), { maxZoom: 12 })
+  const all = points()
+  if (!map || !all.length) return
+  const bounds = L.latLngBounds(all.map((p): [number, number] => [p.latitude, p.longitude]))
+  map.fitBounds(bounds.pad(0.08), { maxZoom: 12 })
 }
 
 /** Move a place out from under its sheet: left of it on a computer, above it on a phone. */
