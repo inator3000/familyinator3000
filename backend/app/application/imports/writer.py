@@ -25,6 +25,7 @@ from uuid import UUID
 import anyio
 from inator_backend_kit import uuid7
 from inator_backend_kit.errors import ApplicationError
+from inator_backend_kit.file_storage import CommitCheck, write_all_then_commit
 from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -351,7 +352,12 @@ class Writer:
                     self.ids.missing[key] = (row.id, list(row.links or []))
             await db.rollback()
 
-    async def _chunk(self, units: int, body: Callable[[AsyncSession], Awaitable[None]]) -> None:
+    async def _chunk(
+        self,
+        units: int,
+        body: Callable[[AsyncSession], Awaitable[None]],
+        check: CommitCheck | None = None,
+    ) -> None:
         async with self.session_factory() as db:
             self.db = db
             self._records = []
@@ -380,6 +386,8 @@ class Writer:
                 await self._flush_records(db)
                 await self._flush_missing(db)
                 await self.progress(db, units)
+                if check is not None:
+                    await check.capture(db)
                 await db.commit()
             except BaseException:
                 with anyio.CancelScope(shield=True):
@@ -621,22 +629,17 @@ class Writer:
             )
             if read is not None:
                 prepared.append((item, *read))
-        written: list[UUID] = []
+        files = {}
+        for item, data, stored, _kind, _member in prepared:
+            media_id = uuid7()
+            contents = {Variant.ORIGINAL: data}
+            if stored.picture is not None:
+                contents[Variant.THUMBNAIL] = stored.picture.thumbnail
+                contents[Variant.PREVIEW] = stored.picture.preview
+            files[item.key] = (media_id, contents)
+        written = [media_id for media_id, _contents in files.values()]
+        check = _CommitAnswer(self.session_factory, Media, written)
         try:
-            files = {}
-            for item, data, stored, _kind, _member in prepared:
-                media_id = uuid7()
-                contents = {Variant.ORIGINAL: data}
-                if stored.picture is not None:
-                    contents[Variant.THUMBNAIL] = stored.picture.thumbnail
-                    contents[Variant.PREVIEW] = stored.picture.preview
-                files[item.key] = (media_id, contents)
-            for media_id, contents in files.values():
-                self.store.check_free_space()
-                await anyio.to_thread.run_sync(
-                    self.store.write, self.workspace_id, media_id, contents
-                )
-                written.append(media_id)
 
             async def body(db: AsyncSession) -> None:
                 rows = []
@@ -677,13 +680,19 @@ class Writer:
                 await self._insert(db, Media, rows)
                 self._count("media", len(rows))
 
-            await self._chunk(len(chunk), body)
+            await write_all_then_commit(
+                self.store,
+                self.workspace_id,
+                dict(files.values()),
+                lambda: self._chunk(len(chunk), body, check),
+                committed=check,
+            )
         except BaseException:
-            for media_id in written:
-                self.ids.media = {k: v for k, v in self.ids.media.items() if v != media_id}
-            with anyio.CancelScope(shield=True):
-                for media_id in written:
-                    await anyio.to_thread.run_sync(self.store.remove, self.workspace_id, media_id)
+            # Their rows surely did not commit (the kit removed the files):
+            # the items are not imported. Committed or unknown keeps them.
+            if check.answer is False:
+                gone = set(written)
+                self.ids.media = {k: v for k, v in self.ids.media.items() if v not in gone}
             raise
 
     def _region(self, ref: MediaRef, media_id: UUID) -> dict:
@@ -1119,74 +1128,88 @@ class Writer:
 
     async def _portraits(self, chunk: list[tuple[str, MediaRef]]) -> None:
         made: list[tuple[UUID, UUID, UUID, decode.Box]] = []
-        written: list[UUID] = []
-        try:
-            for xref, ref in chunk:
-                person_id = self.ids.people.get(xref)
-                media_id = self.ids.media.get(ref.key)
-                size = self.ids.sizes.get(media_id) if media_id else None
-                if person_id is None or media_id is None or size is None:
-                    continue
-                data = await anyio.to_thread.run_sync(
-                    self.store.read, self.workspace_id, media_id, Variant.ORIGINAL
-                )
-                if data is None:
-                    continue
-                box = self._portrait_box(ref, size)
-                if box.w * size[0] < 16:
-                    continue
-                try:
-                    square = await anyio.to_thread.run_sync(decode.portrait, data, box)
-                except ApplicationError, OSError, ValueError:
-                    self.archive.report.warn("portrait_failed", xref)
-                    continue
-                portrait_id = uuid7()
-                await anyio.to_thread.run_sync(
-                    self.store.write, self.workspace_id, portrait_id, {Variant.PORTRAIT: square}
-                )
-                written.append(portrait_id)
-                made.append((portrait_id, person_id, media_id, box))
+        squares: dict[UUID, dict[Variant, bytes]] = {}
+        for xref, ref in chunk:
+            person_id = self.ids.people.get(xref)
+            media_id = self.ids.media.get(ref.key)
+            size = self.ids.sizes.get(media_id) if media_id else None
+            if person_id is None or media_id is None or size is None:
+                continue
+            data = await anyio.to_thread.run_sync(
+                self.store.read, self.workspace_id, media_id, Variant.ORIGINAL
+            )
+            if data is None:
+                continue
+            box = self._portrait_box(ref, size)
+            if box.w * size[0] < 16:
+                continue
+            try:
+                square = await anyio.to_thread.run_sync(decode.portrait, data, box)
+            except ApplicationError, OSError, ValueError:
+                self.archive.report.warn("portrait_failed", xref)
+                continue
+            portrait_id = uuid7()
+            squares[portrait_id] = {Variant.PORTRAIT: square}
+            made.append((portrait_id, person_id, media_id, box))
 
-            async def body(db: AsyncSession) -> None:
-                for portrait_id, person_id, media_id, box in made:
-                    link_id = (
-                        await db.execute(
-                            select(MediaLink.id).where(
-                                MediaLink.workspace_id == self.workspace_id,
-                                MediaLink.media_id == media_id,
-                                MediaLink.person_id == person_id,
-                            )
+        check = _CommitAnswer(self.session_factory, Portrait, list(squares))
+
+        async def body(db: AsyncSession) -> None:
+            for portrait_id, person_id, media_id, box in made:
+                link_id = (
+                    await db.execute(
+                        select(MediaLink.id).where(
+                            MediaLink.workspace_id == self.workspace_id,
+                            MediaLink.media_id == media_id,
+                            MediaLink.person_id == person_id,
                         )
-                    ).scalar_one_or_none()
-                    if link_id is None:
-                        continue
-                    await self._insert(
-                        db,
-                        Portrait,
-                        [
-                            {
-                                "id": portrait_id,
-                                "workspace_id": self.workspace_id,
-                                "person_id": person_id,
-                                "media_id": media_id,
-                                "link_id": link_id,
-                                "crop_x": box.x,
-                                "crop_y": box.y,
-                                "crop_w": box.w,
-                                "crop_h": box.h,
-                            }
-                        ],
                     )
-                    self._count("portraits")
+                ).scalar_one_or_none()
+                if link_id is None:
+                    continue
+                await self._insert(
+                    db,
+                    Portrait,
+                    [
+                        {
+                            "id": portrait_id,
+                            "workspace_id": self.workspace_id,
+                            "person_id": person_id,
+                            "media_id": media_id,
+                            "link_id": link_id,
+                            "crop_x": box.x,
+                            "crop_y": box.y,
+                            "crop_w": box.w,
+                            "crop_h": box.h,
+                        }
+                    ],
+                )
+                self._count("portraits")
 
-            await self._chunk(len(chunk), body)
-        except BaseException:
-            with anyio.CancelScope(shield=True):
-                for portrait_id in written:
-                    await anyio.to_thread.run_sync(
-                        self.store.remove, self.workspace_id, portrait_id
-                    )
-            raise
+        await write_all_then_commit(
+            self.store,
+            self.workspace_id,
+            squares,
+            lambda: self._chunk(len(chunk), body, check),
+            committed=check,
+        )
+
+
+class _CommitAnswer(CommitCheck):
+    """The kit's commit check over a chunk's new ``model`` rows, keeping its
+    last answer: ``False`` only when the chunk surely did not commit."""
+
+    def __init__(self, session_factory: SessionFactory, model: Any, ids: list[UUID]) -> None:
+        async def row_exists(fresh: AsyncSession) -> bool:
+            found = await fresh.scalar(select(model.id).where(model.id.in_(ids)).limit(1))
+            return found is not None
+
+        super().__init__(session_factory, row_exists)
+        self.answer: bool | None = None
+
+    async def __call__(self) -> bool | None:
+        self.answer = await super().__call__()
+        return self.answer
 
 
 def _media_facts(item: mapping.MediaRec) -> dict:
