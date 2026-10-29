@@ -13,6 +13,7 @@ import {
   ToggleField,
   useAsyncAction,
 } from '@inator/ui-kit'
+import { downloadBlob } from '@inator/ui-kit/runtime'
 import type { Tree } from '../api/contracts'
 import { localDay } from '../lib/dates'
 import { type CardLook, cardMetrics } from '../lib/treeCards'
@@ -28,7 +29,6 @@ import {
 } from '../lib/treeExport'
 import {
   canvasMeasure,
-  download,
   portraitUris,
   screenPalette,
   svgToPng,
@@ -106,7 +106,7 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
       format.value === 'svg'
         ? new Blob([picture.svg], { type: 'image/svg+xml' })
         : await svgToPng(picture.svg, picture.width, picture.height)
-    download(file, name)
+    downloadBlob(file, name)
     show.value = false
   } catch {
     message.error('Couldn’t export the tree. Try again.')
