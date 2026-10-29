@@ -684,8 +684,8 @@ class PersonMergeMovesOut(StrictResponseModel):
     )
     events: int = Field(description="Events that move")
     events_same: int = Field(
-        description="Events the person that stays already has (type, date and place): kept "
-        "once, with the citations of both"
+        description="Events the person that stays already has (type, date, place and "
+        "description): kept once, with the citations of both"
     )
     families: int = Field(description="Families the merged person is a partner in that move")
     families_joined: int = Field(

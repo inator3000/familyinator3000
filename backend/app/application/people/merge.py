@@ -56,6 +56,9 @@ _EVENT_FIELDS = (
     "date_phrase",
     "place_id",
     "place_text",
+    # The fact itself for an occupation or another attribute: «Teacher» and «Carpenter»
+    # in 1920 are two claims (audit 2 B-P1-1).
+    "description",
 )
 _CITATION_FIELDS = ("source_id", "page", "quality", "excerpt", "note")
 
@@ -253,10 +256,9 @@ class Merger:
     # events -------------------------------------------------------------------
 
     async def absorb_event(self, keep: Event, drop: Event) -> None:
-        """``drop`` and ``keep`` are the same event: one row, with the citations, media,
-        participants and words of both."""
+        """``drop`` and ``keep`` are the same event (``_EVENT_FIELDS``, description
+        included): one row, with the citations, media, participants and notes of both."""
 
-        keep.description = keep.description or drop.description
         keep.note = _joined_text(keep.note, drop.note)
         await self.move_citations({"event_id": drop.id}, {"event_id": keep.id})
         await self._move_media("event_id", drop.id, keep.id)
@@ -281,7 +283,7 @@ class Merger:
     async def _move_participations(self, column: str, old: UUID, new: UUID, *, count: bool) -> None:
         """Every event of ``old`` (a person or a family) becomes ``new``'s; an event
         ``new`` already takes part in keeps one row (a principal's), and an event the
-        same as one of ``new``'s (type, date, place) becomes that one."""
+        same as one of ``new``'s (type, date, place, description) becomes that one."""
 
         key = {"person_id": "person_ids", "family_id": "family_ids"}[column]
         mine = await store.load_participations(self.db, self.workspace_id, **{key: {new}})

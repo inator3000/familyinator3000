@@ -220,7 +220,7 @@ const moves = computed(() => {
   if (m.events) lines.push(`${count(m.events, 'event moves', 'events move')} to ${them}`)
   if (m.events_same)
     lines.push(
-      `${count(m.events_same, 'event', 'events')} ${them} already has (type, date and place): kept once, with the sources of both`,
+      `${count(m.events_same, 'event', 'events')} ${them} already has (type, date, place and description): kept once, with the sources of both`,
     )
   if (m.families) lines.push(`${count(m.families, 'family passes', 'families pass')} to ${them}`)
   if (m.families_joined)

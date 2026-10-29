@@ -6147,7 +6147,7 @@
             "type": "integer"
           },
           "events_same": {
-            "description": "Events the person that stays already has (type, date and place): kept once, with the citations of both",
+            "description": "Events the person that stays already has (type, date, place and description): kept once, with the citations of both",
             "title": "Events Same",
             "type": "integer"
           },

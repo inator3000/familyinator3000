@@ -364,3 +364,51 @@ async def test_a_joined_family_keeps_the_earliest_marriage_as_preferred(
     answer = await _merge(alice, petro_twin["id"], petro["id"])
     (family,) = answer["person"]["relatives"]["families"]
     assert family["marriage"]["date"]["display"] == "abt. 1990"
+
+
+async def test_events_that_differ_only_in_their_description_stay_two(
+    api_database, file_store
+) -> None:
+    # Audit 2 B-P1-1: «Teacher» and «Carpenter» in 1920 are two claims, not one event;
+    # only the really equal occupation of 1910 becomes one, with the citations of both.
+    alice = await member(api_database, "alice")
+    one = await alice.person(name("Іван", "Вигаданий"))
+    two = await alice.person(name("Ivan", "Vyhadanyi"))
+    school = await _source(alice, "School register")
+    guild = await _source(alice, "Guild roll")
+    ids = {}
+    for person, year, description, source in (
+        (one, "1920", "Teacher", school),
+        (two, "1920", "Carpenter", guild),
+        (one, "1910", "Teacher", school),
+        (two, "1910", "Teacher", guild),
+    ):
+        event = await alice.ok(
+            "POST",
+            "/api/events",
+            {
+                "type": "occupation",
+                "description": description,
+                "date": {"text": year},
+                "participants": [{"person_id": person["id"]}],
+            },
+        )
+        await _cite(alice, source, event_id=event["id"])
+        ids[(person["id"], year)] = event["id"]
+
+    preview = await alice.ok("POST", f"/api/people/{two['id']}/merge-preview", {"into": one["id"]})
+    assert (preview["moves"]["events"], preview["moves"]["events_same"]) == (1, 1)
+    answer = await _merge(alice, two["id"], one["id"])
+    assert answer["moves"] == preview["moves"]
+
+    occupations = {
+        (event["date"]["display"], event["description"]): event
+        for event in _event_rows(answer["person"], "occupation")
+    }
+    assert sorted(occupations) == [("1910", "Teacher"), ("1920", "Carpenter"), ("1920", "Teacher")]
+    sources = {key: [c["source"]["id"] for c in e["citations"]] for key, e in occupations.items()}
+    # Each claim keeps the citation that supports it; the equal pair has both.
+    assert sources[("1920", "Teacher")] == [school]
+    assert sources[("1920", "Carpenter")] == [guild]
+    assert sorted(sources[("1910", "Teacher")]) == sorted([school, guild])
+    assert occupations[("1920", "Carpenter")]["id"] == ids[(two["id"], "1920")]

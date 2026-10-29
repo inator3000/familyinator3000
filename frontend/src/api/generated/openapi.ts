@@ -3849,7 +3849,7 @@ export interface components {
             events: number;
             /**
              * Events Same
-             * @description Events the person that stays already has (type, date and place): kept once, with the citations of both
+             * @description Events the person that stays already has (type, date, place and description): kept once, with the citations of both
              */
             events_same: number;
             /**
