@@ -27,12 +27,7 @@ import {
   pngScale,
   sheetSize,
 } from '../lib/treeExport'
-import {
-  canvasMeasure,
-  portraitUris,
-  screenPalette,
-  svgToPng,
-} from '../lib/treeExportFiles'
+import { canvasMeasure, portraitUris, screenPalette, svgToPng } from '../lib/treeExportFiles'
 
 /** "Export image": the whole drawn tree as an SVG, or a PNG of it for messengers (#44). */
 const props = defineProps<{
