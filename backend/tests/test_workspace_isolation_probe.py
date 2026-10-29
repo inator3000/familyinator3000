@@ -86,6 +86,19 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
     ids["merge_into"] = await person("Twin", f"Other{tag}")
     ids["merged_from"] = await person("Double")
     ids["merged_into"] = await person("Double", f"Other{tag}")
+    # Each pair's families of one couple disagree on a child (birth / adopted), so a
+    # merge can carry a choice of its own (``relations``).
+    for pair in ("merge", "merged"):
+        spouse = await person(f"{pair}Spouse")
+        ids[f"{pair}_kid"] = kid = await person(f"{pair}Kid")
+        await family(
+            partner1_id=ids[f"{pair}_into"], partner2_id=spouse, children=[{"person_id": kid}]
+        )
+        await family(
+            partner1_id=spouse,
+            partner2_id=ids[f"{pair}_from"],
+            children=[{"person_id": kid, "relation2": "adopted"}],
+        )
     # Names the same entities as other routes do.
     ids["partner1_id"], ids["from"], ids["to"] = (
         ids["person_id"],
@@ -205,6 +218,13 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
 
 
 # A route whose control would spoil another's, or that removes its row, gets its own.
+def _merge_body(i: dict) -> dict:
+    """A merge with the pick of its families' disagreement: the kid adopted by ``into``."""
+
+    choice = {"child_id": i["child_id"], "parent_id": i["parent_id"], "relation": "adopted"}
+    return {"into": i["into"], "relations": [choice]}
+
+
 def _own(route: str, **names: str) -> tuple[str, dict[str, str]]:
     return route, names
 
@@ -223,9 +243,19 @@ SEPARATE = dict(
             person_id="kid2_id",
         ),
         _own("POST /api/places/{place_id}/merge", place_id="place_merged"),
-        _own("POST /api/people/{person_id}/merge", person_id="merged_from", into="merged_into"),
         _own(
-            "POST /api/people/{person_id}/merge-preview", person_id="merge_from", into="merge_into"
+            "POST /api/people/{person_id}/merge",
+            person_id="merged_from",
+            into="merged_into",
+            child_id="merged_kid",
+            parent_id="merged_into",
+        ),
+        _own(
+            "POST /api/people/{person_id}/merge-preview",
+            person_id="merge_from",
+            into="merge_into",
+            child_id="merge_kid",
+            parent_id="merge_into",
         ),
         _own("POST /api/people/{person_id}/not-duplicate", person_id="merge_from"),
         _own("POST /api/people/{person_id}/not-needed", person_id="merge_from"),
@@ -333,8 +363,8 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                     "person": {"names": [name("Y")]},
                 },
             ),
-            "POST /api/people/{person_id}/merge": lambda i: {"into": i["into"]},
-            "POST /api/people/{person_id}/merge-preview": lambda i: {"into": i["into"]},
+            "POST /api/people/{person_id}/merge": lambda i: _merge_body(i),
+            "POST /api/people/{person_id}/merge-preview": lambda i: _merge_body(i),
             "POST /api/people/{person_id}/not-duplicate": lambda i: {"other": i["merge_into"]},
             "POST /api/people/{person_id}/not-needed": lambda _i: {"kind": "sex"},
             "PUT /api/people/{person_id}/portrait": lambda i: {

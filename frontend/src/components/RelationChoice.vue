@@ -16,7 +16,7 @@ const RELATION_WORDS: Record<ChildRelation, string> = {
 const props = defineProps<{
   child: string
   parent: string
-  /** The claim kept unless another is picked (the first family's), then the other's. */
+  /** The claim kept unless another is picked (the first family's), then the others'. */
   claims: readonly ChildRelation[]
   disabled?: boolean
 }>()

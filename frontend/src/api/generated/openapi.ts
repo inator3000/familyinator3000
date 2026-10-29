@@ -2729,7 +2729,7 @@ export interface components {
              * @description The parent's xref
              */
             parent: string;
-            /** @description One of the two claims */
+            /** @description One of the claims */
             relation: components["schemas"]["ChildRelation"];
         };
         /**
@@ -2749,7 +2749,7 @@ export interface components {
             chosen: components["schemas"]["ChildRelation"];
             /**
              * Claims
-             * @description The first record's claim, then the other's
+             * @description Every claim the records make, the first record's first
              */
             claims: components["schemas"]["ChildRelation"][];
             /**

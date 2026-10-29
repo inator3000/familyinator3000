@@ -290,8 +290,8 @@ def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_m
                 "child_name": named.get(conflict.child, conflict.child),
                 "parent": conflict.parent,
                 "parent_name": named.get(conflict.parent, conflict.parent),
-                "claims": [conflict.first, conflict.second],
-                "chosen": conflict.first,
+                "claims": list(conflict.claims),
+                "chosen": conflict.claims[0],
             }
             for plan in plans
             for conflict in plan.conflicts

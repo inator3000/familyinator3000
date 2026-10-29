@@ -3149,7 +3149,7 @@
           },
           "relation": {
             "$ref": "#/components/schemas/ChildRelation",
-            "description": "One of the two claims"
+            "description": "One of the claims"
           }
         },
         "required": [
@@ -3178,11 +3178,10 @@
             "description": "The claim kept: the first's unless chosen"
           },
           "claims": {
-            "description": "The first record's claim, then the other's",
+            "description": "Every claim the records make, the first record's first",
             "items": {
               "$ref": "#/components/schemas/ChildRelation"
             },
-            "maxItems": 2,
             "minItems": 2,
             "title": "Claims",
             "type": "array"

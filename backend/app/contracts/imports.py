@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Annotated
 from uuid import UUID
 
-from inator_backend_kit import StrictRequestModel, StrictResponseModel
+from inator_backend_kit import StrictRequestModel, StrictResponseModel, bounded_string
 from pydantic import Field
 
 from app.contracts.media import LinkTargetKind
@@ -108,7 +109,7 @@ class ImportRelationConflictOut(StrictResponseModel):
     parent: str = Field(description="The parent's xref in the file")
     parent_name: str
     claims: list[ChildRelation] = Field(
-        description="The first record's claim, then the other's", min_length=2, max_length=2
+        description="Every claim the records make, the first record's first", min_length=2
     )
     chosen: ChildRelation = Field(description="The claim kept: the first's unless chosen")
 
@@ -176,10 +177,13 @@ class ImportActivityOut(StrictResponseModel):
     total: int
 
 
+Xref = Annotated[str, bounded_string(max_length=64, single_line=True)]
+
+
 class ImportRelationChoiceIn(StrictRequestModel):
-    child: str = Field(max_length=64, description="The child's xref (``relation_conflicts``)")
-    parent: str = Field(max_length=64, description="The parent's xref")
-    relation: ChildRelation = Field(description="One of the two claims")
+    child: Xref = Field(description="The child's xref (``relation_conflicts``)")
+    parent: Xref = Field(description="The parent's xref")
+    relation: ChildRelation = Field(description="One of the claims")
 
 
 class ImportStartIn(StrictRequestModel):

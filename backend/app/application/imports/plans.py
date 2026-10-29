@@ -28,14 +28,13 @@ class ChildPlan:
 
 @dataclass
 class RelationConflict:
-    """Two FAM records of one couple disagree on how a child belongs to one of them:
-    ``first`` is the first record's claim (kept unless the import was told otherwise),
-    ``second`` the other's. Child and parent by their xrefs."""
+    """FAM records of one couple disagree on how a child belongs to one of them:
+    ``claims`` in file order, the first record's first (kept unless the import was told
+    otherwise). Child and parent by their xrefs."""
 
     child: str
     parent: str
-    first: str
-    second: str
+    claims: list[str]
 
 
 @dataclass

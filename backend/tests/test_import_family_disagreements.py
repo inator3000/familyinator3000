@@ -134,3 +134,40 @@ async def test_a_choice_that_is_not_one_of_the_claims_is_refused(owner, api_data
         assert (status, code) == (422, "import.relation_choice")
     # Still waiting for its review.
     assert (await owner.ok("GET", f"/api/imports/{job['id']}"))["status"] == "ready"
+
+
+async def test_a_link_only_the_second_record_makes_is_imported_as_it_says_without_asking(
+    owner, api_database, stores
+):
+    # Rei r1 (#186): the first record names Little with no FAMC of his own: it claims
+    # nothing, so the second's «adopted» is no disagreement.
+    data = lines(
+        *PEOPLE, "1 FAMC @F2@", "2 _FREL adopted",
+        "0 @F1@ FAM", "1 HUSB @I2@", "1 WIFE @I1@", "1 CHIL @I3@",
+        "0 @F2@ FAM", "1 HUSB @I2@", "1 WIFE @I1@", "1 CHIL @I3@",
+    ).encode()  # fmt: skip
+    asked = await _start(owner, api_database, stores, data, None)
+    assert asked["conflicts"] == []
+    assert (await _links(owner))[0] == [("Alpha", "birth"), ("Beta", "adopted")]
+
+
+def _three_records() -> bytes:
+    # F1 birth, F2 adopted, F3 foster: Beta and Little, three times.
+    return lines(
+        *PEOPLE, "1 FAMC @F1@", "1 FAMC @F2@", "2 _FREL adopted", "1 FAMC @F3@", "2 _FREL foster",
+        "0 @F1@ FAM", "1 HUSB @I2@", "1 WIFE @I1@", "1 CHIL @I3@",
+        "0 @F2@ FAM", "1 HUSB @I2@", "1 WIFE @I1@", "1 CHIL @I3@",
+        "0 @F3@ FAM", "1 HUSB @I2@", "1 WIFE @I1@", "1 CHIL @I3@",
+    ).encode()  # fmt: skip
+
+
+@pytest.mark.parametrize("pick", ["birth", "adopted", "foster"])
+async def test_three_records_that_disagree_ask_once_with_every_claim(
+    owner, api_database, stores, pick
+):
+    # Rei r1 (#186): one question per child and parent, whatever the number of records.
+    choice = {"child": "@I3@", "parent": "@I2@", "relation": pick}
+    answered = await _start(owner, api_database, stores, _three_records(), {"relations": [choice]})
+    (row,) = answered["conflicts"]
+    assert (row["claims"], row["chosen"]) == (["birth", "adopted", "foster"], "birth")
+    assert (await _links(owner))[0] == [("Alpha", "birth"), ("Beta", pick)]

@@ -187,22 +187,32 @@ def _join_child(
     if kept is None:
         first.children.append(plan)
         return
-    if kept.link is None:
-        # The first named the child with no FAMC: this link's lines and evidence stand.
-        kept.link = plan.link
-        kept.extra_citations.extend(plan.extra_citations)
-    else:
-        kept.extra_citations.extend(plan.citations)
     if plan.link is None:
         # A CHIL with no FAMC of its own claims nothing.
+        kept.extra_citations.extend(plan.extra_citations)
         return
+    if kept.link is None:
+        # Nor did the first: this link's relations, lines and evidence stand.
+        kept.link = plan.link
+        kept.relation1, kept.relation2 = plan.relation1, plan.relation2
+        kept.extra_citations.extend(plan.extra_citations)
+        return
+    kept.extra_citations.extend(plan.citations)
     for slot in (1, 2):
         parent = first.partner(slot)
-        ours, theirs = kept.relation_to(slot), plan.relation_to(slot)
-        # A step claim is no link of the archive (``derive_step_links``): not a choice.
-        if parent is None or ours == theirs or "step" in (ours, theirs):
+        if parent is None:
             continue
-        first.conflicts.append(RelationConflict(plan.xref, parent, ours, theirs))
+        theirs = plan.relation_to(slot)
+        row = next((c for c in first.conflicts if (c.child, c.parent) == (plan.xref, parent)), None)
+        ours = row.claims[0] if row is not None else kept.relation_to(slot)
+        # A step claim is no link of the archive (``derive_step_links``): not a choice.
+        if ours == theirs or "step" in (ours, theirs):
+            continue
+        if row is None:
+            row = RelationConflict(plan.xref, parent, [ours])
+            first.conflicts.append(row)
+        if theirs not in row.claims:
+            row.claims.append(theirs)
         if (choices or {}).get((plan.xref, parent)) == theirs:
             setattr(kept, f"relation{slot}", theirs)
 
