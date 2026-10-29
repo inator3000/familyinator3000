@@ -5,9 +5,13 @@ and, with ``INATOR_TEST_POSTGRES_URL``, PostgreSQL."""
 
 from __future__ import annotations
 
+import io
+import zipfile
+
 import pytest
 
-from tests.family_support import name, vital
+from app.domain.gedcom import check
+from tests.family_support import member, name, vital
 from tests.gedcom_roundtrip import export
 from tests.gedcom_support import imported, lines
 from tests.media_support import image_bytes, upload
@@ -211,3 +215,82 @@ async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survi
     monkeypatch.setattr(missing_module, "store_then_commit", original)
     page = await owner.ok("GET", f"/api/people/{first['id']}")
     assert len(page["media"]) == 1
+
+
+def _twins_with_extensions(version: str) -> bytes:
+    return lines(
+        "0 @I1@ INDI", "1 NAME Ivan /Vyhadanyi/", "2 _NAME_TAG original-name",
+        "1 BIRT", "2 DATE 1 JAN 1900", "2 _EVENT_TAG original-event",
+        "2 SOUR @S1@", "3 PAGE p. 5",
+        "0 @I2@ INDI", "1 NAME Ivan /Vyhadanyi/", "2 _NAME_TAG source-name",
+        "1 BIRT", "2 DATE 1 JAN 1900", "2 _EVENT_TAG source-event",
+        "2 SOUR @S1@", "3 PAGE p. 5", "3 _CITE_TAG source-citation",
+        "1 _UID source-person",
+        "0 @I3@ INDI", "1 NAME Observer /Vyhadanyi/", "1 _RELATED @I2@", "1 _HOUSE @F2@",
+        "0 @I4@ INDI", "1 NAME Maria /Vyhadana/",
+        "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I4@",
+        "0 @F2@ FAM", "1 HUSB @I2@", "1 WIFE @I4@", "1 _FAM_TAG source-family",
+        "0 @S1@ SOUR", "1 TITL Metric book",
+        version=version,
+    ).encode()  # fmt: skip
+
+
+def _gedcom(exported: bytes) -> str:
+    with zipfile.ZipFile(io.BytesIO(exported)) as archive:
+        return archive.read("gedcom.ged").decode("utf-8")
+
+
+def _records(text: str) -> dict[str, list[str]]:
+    """Each level-0 record's lines, by its xref."""
+
+    found: dict[str, list[str]] = {}
+    current: list[str] = []
+    for row in text.splitlines():
+        if row.startswith("0 "):
+            current = []
+            parts = row.split()
+            if len(parts) > 2 and parts[1].startswith("@"):
+                found[parts[1]] = current
+        current.append(row)
+    return found
+
+
+@pytest.mark.parametrize("version", ["5.5.1", "7.0"])
+async def test_a_merge_keeps_the_gedcom_lines_of_what_it_joins(
+    owner, api_database, stores, version
+):
+    # Audit 2 B-P2-1: Ivan imported twice, each name and birth with its own extension
+    # line, the second's birth cited the same way as the first's but with an extension;
+    # Observer points at the second Ivan and at his family. Merged, then exported as a
+    # GEDZIP and imported again: every extension is still there, every pointer reaches
+    # the survivor and the family that stays.
+    done = await imported(owner, api_database, stores, _twins_with_extensions(version))
+    assert done["status"] == "done", done
+    ivans = sorted(
+        (p for p in (await owner.ok("GET", "/api/people"))["items"] if p["given"] == "Ivan"),
+        key=lambda p: p["id"],
+    )
+    await owner.ok("POST", f"/api/people/{ivans[1]['id']}/merge", {"into": ivans[0]["id"]})
+
+    for round_ in ("export", "again"):
+        exported = await export(owner, version, with_media=True)
+        text = _gedcom(exported)
+        if version == "7.0":
+            problems = check.check(text)
+            assert problems == [], [str(problem) for problem in problems[:10]]
+        records = _records(text)
+        (ivan,) = [x for x, rows in records.items() if "1 NAME Ivan /Vyhadanyi/" in rows]
+        (family,) = [x for x, rows in records.items() if rows[0].endswith(" FAM")]
+        observer = next(rows for rows in records.values() if "1 NAME Observer /Vyhadanyi/" in rows)
+        assert f"1 _RELATED {ivan}" in observer, (round_, observer)
+        assert f"1 _HOUSE {family}" in observer, (round_, observer)
+        body = "\n".join(records[ivan])
+        for kept in ("original-name", "source-name", "original-event", "source-event"):
+            assert kept in body, (round_, kept, body)
+        assert "source-citation" in body and "source-person" in body, (round_, body)
+        assert "source-family" in "\n".join(records[family]), round_
+        if round_ == "export":
+            # The same again from a fresh archive that imports this export.
+            owner = await member(api_database, f"again-{version}".replace(".", ""))
+            done = await imported(owner, api_database, stores, exported, "export.gdz")
+            assert done["status"] == "done", done

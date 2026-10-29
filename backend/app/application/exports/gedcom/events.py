@@ -121,6 +121,7 @@ class EventWriter(ExporterBase):
         self.objects(line, "event", event.id)
         self._associations(line, event, orig, owner_id, kept)
         self.keep(line, kept, structure)
+        self.keep_merged(line, "event", event.id, structure)
 
     def _associations(self, line: Line, event: Event, orig: dict, owner_id: UUID, kept) -> None:
         import_id = kept.import_id if kept else None

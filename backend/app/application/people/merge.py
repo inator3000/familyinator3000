@@ -226,7 +226,9 @@ class Merger:
         kept = await self._citations(**new)
         moved = 0
         for citation in moving:
-            if any(_same(row, citation, _CITATION_FIELDS) for row in kept):
+            twin = next((row for row in kept if _same(row, citation, _CITATION_FIELDS)), None)
+            if twin is not None:
+                await self.carry_beside("citation", citation.id, twin.id)
                 await self.db.delete(citation)
                 continue
             for column, value in new.items():
@@ -256,6 +258,7 @@ class Merger:
             keep.note = _joined_text(keep.note, drop.note)
             await self.db.flush()
             await self.move_citations({"person_name_id": drop.id}, {"person_name_id": keep.id})
+            await self.carry_beside("name", drop.id, keep.id)
             await self.db.delete(drop)
         await self.db.flush()
 
@@ -268,6 +271,7 @@ class Merger:
         keep.note = _joined_text(keep.note, drop.note)
         await self.move_citations({"event_id": drop.id}, {"event_id": keep.id})
         await self._move_media("event_id", drop.id, keep.id)
+        await self.carry_beside("event", drop.id, keep.id)
         participants = await store.event_participants(
             self.db, self.workspace_id, {keep.id, drop.id}
         )
@@ -364,6 +368,7 @@ class Merger:
                 .values(link_id=twin.id),
                 execution_options=self._opts(),
             )
+            await self.carry_beside("media_link", row.id, twin.id)
             await self.db.delete(row)
         await self.db.flush()
         return moved
@@ -692,6 +697,33 @@ class Merger:
             if changed:
                 row.links = links
                 self.counts.missing_media += 1
+        await self.db.flush()
+
+    async def carry_beside(self, kind: str, old: UUID, new: UUID) -> None:
+        """A name, event, citation or photo link that becomes one with ``new``: its kept
+        GEDCOM lines join ``new``'s beside its own (``part_id = old``), as ``carry_kept``
+        does for a person, so the export still writes them (audit 2 B-P2-1)."""
+
+        rows = list(
+            (
+                await self.db.execute(
+                    select(GedcomRecord).where(
+                        GedcomRecord.workspace_id == self.workspace_id,
+                        GedcomRecord.kind == kind,
+                        GedcomRecord.record_id.in_((old, new)),
+                    )
+                )
+            ).scalars()
+        )
+        held = {(row.record_id, row.part_id) for row in rows}
+        for row in rows:
+            if row.record_id != old:
+                continue
+            key = (new, old if row.part_id == NO_PART else row.part_id)
+            if key in held:
+                continue
+            held.add(key)
+            row.record_id, row.part_id = key
         await self.db.flush()
 
     async def dismissals(self) -> None:

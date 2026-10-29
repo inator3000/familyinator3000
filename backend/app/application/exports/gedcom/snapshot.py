@@ -55,8 +55,12 @@ class Snapshot:
     kept: dict[tuple[str, UUID, UUID], GedcomRecord]
     records: list[GedcomRecord]
     places: PlaceIndex
-    # The kept lines of people and families merged into another (``part_id`` = the gone id).
+    # The kept lines of people, families, names, events, citations and photo links merged
+    # into another (``part_id`` = the gone id; ``people.merge``).
     merged_kept: dict[tuple[str, UUID], list[GedcomRecord]] = field(default_factory=dict)
+
+
+MERGED_KINDS = ("person", "family", "name", "event", "citation", "media_link")
 
 
 async def _all(db: AsyncSession, model, workspace_id: UUID, *order) -> list:
@@ -101,7 +105,7 @@ async def load(db: AsyncSession, workspace_id: UUID) -> Snapshot:
             records.append(row)
         else:
             kept.setdefault((row.kind, row.record_id, row.part_id), row)
-            if row.kind in ("person", "family") and row.part_id != NO_PART:
+            if row.kind in MERGED_KINDS and row.part_id != NO_PART:
                 merged_kept.setdefault((row.kind, row.record_id), []).append(row)
     snapshot = Snapshot(
         workspace_id=workspace_id,

@@ -91,11 +91,14 @@ class NameWriter(ExporterBase):
             self.notes(line, name.note)
             self.citations(line, ("name", name.id))
             self.keep(line, kept, "NAME")
+            self.keep_merged(line, "name", name.id, "NAME")
             if not orig.get("variant") and not orig.get("from"):
                 primary, primary_name = line, name
 
     def _nest(self, name: PersonName, orig: dict, primary: PersonName | None) -> bool:
         if primary is None or name.note or self.snapshot.citations.get(("name", name.id)):
+            return False
+        if self.snapshot.merged_kept.get(("name", name.id)):
             return False
         if orig.get("variant"):
             return name.type == "other"

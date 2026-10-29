@@ -87,6 +87,8 @@ class _Target:
     title: str | None = None
     prim_tag: str = "_PRIM"
     kept: GedcomRecord | dict | None = None
+    # The kept lines of links merged into this one (``people.merge``).
+    merged: tuple[GedcomRecord, ...] = ()
 
 
 class ExporterBase:
@@ -157,6 +159,17 @@ class ExporterBase:
             if key[0] == "family" and row is not None:
                 for merged in ((row.data or {}).get("orig") or {}).get("merged", []):
                     self.xrefs.imported.setdefault((row.import_id, merged), self.xrefs.of[key])
+        # A person or family merged into another: its pointers reach the one that stays.
+        for (kind, record_id), rows in snap.merged_kept.items():
+            if kind not in ("person", "family"):
+                continue
+            survivor = self.xrefs.of[(kind, record_id)]
+            for row in rows:
+                aliases = [row.xref] if row.xref else []
+                if kind == "family":
+                    aliases += ((row.data or {}).get("orig") or {}).get("merged", [])
+                for alias in aliases:
+                    self.xrefs.imported.setdefault((row.import_id, alias), survivor)
 
     def xref(self, kind: str, record_id: UUID) -> str:
         return self.xrefs.of[(kind, record_id)]
@@ -241,6 +254,12 @@ class ExporterBase:
         for item in data.get("ext", []) or []:
             line.children.append(self.raw(item, structure, import_id, line.children))
 
+    def keep_merged(self, line: Line, kind: str, record_id: UUID, structure: str) -> None:
+        """Write the kept lines of the records merged into this one under ``line``."""
+
+        for row in self.snapshot.merged_kept.get((kind, record_id), []):
+            self.keep(line, row, structure)
+
     @staticmethod
     def orig(row: GedcomRecord | None) -> dict:
         return ((row.data or {}).get("orig") or {}) if row is not None else {}
@@ -302,24 +321,30 @@ class ExporterBase:
             sour = line.add(tag, self.xref("source", cite.source_id), verbatim=True)
             sour.put("PAGE", cite.page)
             kept = self._kept("citation", cite.id)
-            kept_lines = ((kept.data or {}).get("ext") or []) if kept is not None else []
-            data_kept = next((item for item in kept_lines if item.get("t") == "DATA"), None)
+            rows = [kept] if kept is not None else []
+            rows += self.snapshot.merged_kept.get(("citation", cite.id), [])
+            data_kept = [
+                (item, row.import_id)
+                for row in rows
+                for item in (row.data or {}).get("ext") or []
+                if item.get("t") == "DATA"
+            ]
             if cite.excerpt or data_kept:
                 data = sour.add("DATA")
                 if cite.excerpt:
                     data.add("TEXT", cite.excerpt)
-                if data_kept:
-                    for child in data_kept.get("c", []) or []:
+                for item, import_id in data_kept:
+                    for child in item.get("c", []) or []:
                         data.children.append(
-                            self.raw(child, "CITATION_DATA", kept.import_id, data.children)  # type: ignore[union-attr]
+                            self.raw(child, "CITATION_DATA", import_id, data.children)
                         )
             if cite.quality:
                 sour.add("QUAY", QUALITY[cite.quality])
             self.notes(sour, cite.note)
-            if kept is not None:
-                rest = {**(kept.data or {})}
+            for row in rows:
+                rest = {**(row.data or {})}
                 rest["ext"] = [item for item in rest.get("ext", []) if item.get("t") != "DATA"]
-                self.keep(sour, {"data": rest, "import_id": kept.import_id}, "CITATION")
+                self.keep(sour, {"data": rest, "import_id": row.import_id}, "CITATION")
 
     def objects(self, line: Line, kind: str, target_id: UUID) -> None:
         found: list[_Target] = []
@@ -345,6 +370,7 @@ class ExporterBase:
                     title=orig.get("titl"),
                     prim_tag=orig.get("prim") or "_PRIM",
                     kept=kept,
+                    merged=tuple(self.snapshot.merged_kept.get(("media_link", link.id), [])),
                 )
             )
         found += self.missing_by.get((kind, target_id), [])
@@ -366,3 +392,5 @@ class ExporterBase:
                 self.keep(obje, target.kept, "OBJE_LINK")
             else:
                 self.keep(obje, target.kept, "OBJE_LINK")
+            for row in target.merged:
+                self.keep(obje, row, "OBJE_LINK")

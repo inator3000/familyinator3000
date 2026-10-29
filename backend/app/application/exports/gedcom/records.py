@@ -75,8 +75,7 @@ class RecordWriter(ExporterBase):
         self.citations(indi, ("person", person.id))
         self.objects(indi, "person", person.id)
         self.keep(indi, kept, "INDI")
-        for row in snap.merged_kept.get(("person", person.id), []):
-            self.keep(indi, row, "INDI")
+        self.keep_merged(indi, "person", person.id, "INDI")
         return indi
 
     def _famc(self, indi: Line, link: FamilyChild) -> None:
@@ -130,8 +129,7 @@ class RecordWriter(ExporterBase):
         self.citations(line, ("family", family.id))
         self.objects(line, "family", family.id)
         self.keep(line, kept, "FAM")
-        for row in snap.merged_kept.get(("family", family.id), []):
-            self.keep(line, row, "FAM")
+        self.keep_merged(line, "family", family.id, "FAM")
         return line
 
     @staticmethod
