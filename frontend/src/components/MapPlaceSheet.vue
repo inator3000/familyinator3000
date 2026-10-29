@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // What a pin on the map opens: the place's jurisdiction and counts, its first events, people and
-// photos (with the places inside it, as its page counts them).
+// photos (with the places inside it, as its page counts them). The place and its photos load
+// apart: a failure of the photos leaves the place's facts, and each failure has «Try again».
 import { computed, ref, shallowRef, watch } from 'vue'
-import { Eyebrow, InlineNotice, LoadingState } from '@inator/ui-kit'
+import { Eyebrow, LoadFailure, LoadingState } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { MediaSummary, PlaceRecord } from '../api/contracts'
@@ -21,28 +22,56 @@ const PHOTOS = 4
 const place = shallowRef<PlaceRecord | null>(null)
 const photos = shallowRef<MediaSummary[]>([])
 const failure = ref('')
+const loading = ref(false)
+const photosFailure = ref('')
+const photosLoading = ref(false)
 const open = ref<number | null>(null)
-let generation = 0
+// A load answers only while its place is still the sheet's (a pin pressed meanwhile wins).
+let placeGeneration = 0
+let photosGeneration = 0
+
+async function loadPlace() {
+  const mine = ++placeGeneration
+  loading.value = true
+  failure.value = ''
+  try {
+    const record = await api.place(props.placeId)
+    if (mine === placeGeneration) place.value = record
+  } catch (error) {
+    if (mine === placeGeneration)
+      failure.value = requestFailureMessage(error, 'This place could not be loaded')
+  } finally {
+    if (mine === placeGeneration) loading.value = false
+  }
+}
+
+async function loadPhotos() {
+  const mine = ++photosGeneration
+  photosLoading.value = true
+  photosFailure.value = ''
+  try {
+    const media = await api.media({
+      place_id: props.placeId,
+      place_inside: true,
+      kind: 'photo',
+      limit: 50,
+    })
+    if (mine === photosGeneration) photos.value = media.items
+  } catch (error) {
+    if (mine === photosGeneration)
+      photosFailure.value = requestFailureMessage(error, 'The photos could not be loaded')
+  } finally {
+    if (mine === photosGeneration) photosLoading.value = false
+  }
+}
 
 watch(
   () => props.placeId,
-  async (id) => {
-    const mine = ++generation
+  () => {
     place.value = null
     photos.value = []
-    failure.value = ''
-    try {
-      const [record, media] = await Promise.all([
-        api.place(id),
-        api.media({ place_id: id, place_inside: true, kind: 'photo', limit: 50 }),
-      ])
-      if (mine !== generation) return
-      place.value = record
-      photos.value = media.items
-    } catch (error) {
-      if (mine === generation)
-        failure.value = requestFailureMessage(error, 'This place could not be loaded')
-    }
+    void loadPlace()
+    void loadPhotos()
   },
   { immediate: true },
 )
@@ -60,7 +89,7 @@ const ids = computed(() => photos.value.map((item) => item.id))
 </script>
 
 <template>
-  <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
+  <LoadFailure v-if="failure" :message="failure" :retrying="loading" @retry="loadPlace" />
   <LoadingState v-else-if="!place" label="Loading the place…" />
   <div v-else class="map-sheet">
     <p class="map-sheet__where">
@@ -102,7 +131,11 @@ const ids = computed(() => photos.value.map((item) => item.id))
         >
       </div>
     </section>
-    <section v-if="photos.length" class="map-sheet__section">
+    <section v-if="photosFailure" class="map-sheet__section">
+      <Eyebrow>Photos</Eyebrow>
+      <LoadFailure :message="photosFailure" :retrying="photosLoading" @retry="loadPhotos" />
+    </section>
+    <section v-else-if="photos.length" class="map-sheet__section">
       <Eyebrow>Photos</Eyebrow>
       <div class="map-sheet__photos">
         <MediaTile
