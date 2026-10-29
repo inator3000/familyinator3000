@@ -215,6 +215,7 @@ class _CountingStore(DiskFileStore):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self.bytes_read = 0
+        self.on_read = lambda: None
 
     def read(self, workspace_id, file_id, variant):
         data = super().read(workspace_id, file_id, variant)
@@ -228,6 +229,7 @@ class _CountingStore(DiskFileStore):
 
             class Handle:
                 def read(self, size=-1):
+                    store.on_read()
                     data = real_read(size)
                     store.bytes_read += len(data)
                     return data
@@ -242,8 +244,8 @@ class _CountingStore(DiskFileStore):
 
 async def test_a_not_modified_answer_reads_no_file(api_database, tmp_path) -> None:
     """A browser revalidating a cached photo or portrait (every view, ``no-cache``)
-    gets its 304 without the file being read off the disk; a changed one
-    still gets every byte."""
+    gets its 304 without the file being read off the disk; a request without
+    the ETag still gets every byte."""
 
     from app.main import app
 
@@ -280,6 +282,49 @@ async def test_a_not_modified_answer_reads_no_file(api_database, tmp_path) -> No
             assert (status, body) == (200, full)
             assert store.bytes_read == len(full)
     finally:
+        app.dependency_overrides.pop(get_file_store, None)
+
+
+async def test_no_database_transaction_waits_while_a_file_streams(api_database, tmp_path) -> None:
+    """The bytes go out after the route returns, at the client's pace: the
+    request's read transaction is released first, so a photo sent to a slow
+    phone holds no transaction open (nor a pool connection in it)."""
+
+    from app.main import app
+    from app.transport.dependencies import get_db
+
+    database = app.dependency_overrides[get_db]
+    sessions = []
+
+    async def _recorded_db():
+        async for session in database():
+            sessions.append(session)
+            yield session
+
+    store = _CountingStore(tmp_path / "family-files", DiskSpaceGuard(tmp_path, 0))
+    in_transaction: list[bool] = []
+    store.on_read = lambda: in_transaction.append(any(s.in_transaction() for s in sessions))
+    app.dependency_overrides[get_file_store] = lambda: store
+    app.dependency_overrides[get_db] = _recorded_db
+    try:
+        alice = await member(api_database, "alice")
+        person = await alice.person(name("Mykola", "Kovalenko"))
+        photo = await _photo(alice, image_bytes("red", (100, 100)), "a.png", person_id=person["id"])
+        portrait = await alice.ok(
+            "PUT",
+            f"/api/people/{person['id']}/portrait",
+            {"media_id": photo["id"], "crop": {"x": 0.1, "y": 0.1, "w": 0.5, "h": 0.5}},
+        )
+        urls = [photo["file_url"], photo["thumbnail_url"], photo["preview_url"]]
+        for url in [*urls, portrait["portrait_url"]]:
+            sessions.clear()
+            in_transaction.clear()
+            status, _, body = await download(alice, url)
+            assert status == 200 and body
+            assert sessions and in_transaction, url
+            assert not any(in_transaction), url
+    finally:
+        app.dependency_overrides[get_db] = database
         app.dependency_overrides.pop(get_file_store, None)
 
 

@@ -7,6 +7,7 @@ from datetime import date
 from uuid import UUID
 
 import anyio
+from inator_backend_kit import close_clean_read_transaction
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.file_storage import StoredObject
 from inator_backend_kit.pagination import CursorCodec
@@ -208,14 +209,16 @@ async def read_file(
     # A media id's variants are written once, with the upload whose digest it keeps.
     version = f"{media.sha256}:{variant.value}"
     if variant is Variant.ORIGINAL:
-        return StoredFile(
+        found = StoredFile(
             stored,
             media.content_type,
             decode.download_name(media.file_name, media.content_type),
             version,
         )
-    stem = media.file_name.rsplit(".", 1)[0] if "." in media.file_name else media.file_name
-    return StoredFile(stored, decode.VARIANT_TYPE, f"{stem}-{variant.value}.webp", version)
+    else:
+        stem = media.file_name.rsplit(".", 1)[0] if "." in media.file_name else media.file_name
+        found = StoredFile(stored, decode.VARIANT_TYPE, f"{stem}-{variant.value}.webp", version)
+    return await _released(db, found)
 
 
 async def read_portrait(
@@ -235,4 +238,18 @@ async def read_portrait(
     if stored is None:
         raise errors.portrait_not_found()
     # A new crop is a new portrait id: an id's square never changes.
-    return StoredFile(stored, decode.VARIANT_TYPE, "portrait.webp", f"{portrait.id}:portrait")
+    found = StoredFile(stored, decode.VARIANT_TYPE, "portrait.webp", f"{portrait.id}:portrait")
+    return await _released(db, found)
+
+
+async def _released(db: AsyncSession, found: StoredFile) -> StoredFile:
+    """``found`` once the request's read transaction is released: the bytes
+    stream after this returns, so no transaction waits on a slow client. It is
+    built first, since the rollback expires the rows it is made from."""
+
+    try:
+        await close_clean_read_transaction(db)
+    except BaseException:
+        found.stored.close()
+        raise
+    return found
