@@ -63,6 +63,18 @@ describe('Places and the address', () => {
   }
 
   // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  // Audit 2 C-P3-4: a row's type is only its icon, so the icon is a named image; the other
+  // icons beside words are silent.
+  it('names each place’s type for a screen reader and leaves no unnamed image', async () => {
+    await visit('/places')
+    const images = [...document.body.querySelectorAll('[role="img"]')].filter(
+      (el) => !el.closest('[aria-hidden="true"]'),
+    )
+    expect(images.length).toBeGreaterThan(0)
+    expect(images.filter((el) => !el.getAttribute('aria-label'))).toEqual([])
+    expect(images.map((el) => el.getAttribute('aria-label'))).toContain('Settlement')
+  })
+
   it('offers «Try again» when the list could not be loaded, and loads it again', async () => {
     failOnce(mocks.fetcher, '/places')
     await visit('/places')
