@@ -35,6 +35,22 @@ async def remove_stored(store: FileStore, workspace_id: UUID, file_ids: list[UUI
         await anyio.to_thread.run_sync(remove_all)
 
 
+def commit_check(
+    session_factory: Callable[[], AsyncSession],
+    model: type[Media | Portrait],
+    ids: list[UUID],
+) -> CommitCheck:
+    """The kit's commit check for a transaction adding the ``model`` rows
+    ``ids``: the captured transaction's status on PostgreSQL, else whether
+    any of the rows is there (they commit together)."""
+
+    async def row_exists(fresh: AsyncSession) -> bool:
+        found = await fresh.scalar(select(model.id).where(model.id.in_(ids)).limit(1))
+        return found is not None
+
+    return CommitCheck(session_factory, row_exists)
+
+
 async def store_then_commit[ResultT](
     store: FileStore,
     workspace_id: UUID,
@@ -53,13 +69,7 @@ async def store_then_commit[ResultT](
     file (the kit's ``write_all_then_commit``; audit 2026-10-27 D-P1-3).
     """
 
-    ids = list(files)
-
-    async def row_exists(fresh: AsyncSession) -> bool:
-        found = await fresh.scalar(select(model.id).where(model.id.in_(ids)).limit(1))
-        return found is not None
-
-    check = CommitCheck(lambda: AsyncSession(db.bind), row_exists)
+    check = commit_check(lambda: AsyncSession(db.bind), model, list(files))
     return await write_all_then_commit(
         store, workspace_id, files, lambda: commit(check), committed=check
     )

@@ -35,6 +35,7 @@ from app.application.imports.places import Resolver
 from app.application.imports.plans import ChildPlan, FamilyPlan
 from app.application.imports.step_links import derive_step_links
 from app.application.media import decode
+from app.application.media.cleanup import commit_check
 from app.domain import names as name_rules
 from app.domain.dates import GenealogicalDate
 from app.domain.dates import gedcom as gedcom_date
@@ -637,63 +638,56 @@ class Writer:
                 contents[Variant.THUMBNAIL] = stored.picture.thumbnail
                 contents[Variant.PREVIEW] = stored.picture.preview
             files[item.key] = (media_id, contents)
-        written = [media_id for media_id, _contents in files.values()]
-        check = _CommitAnswer(self.session_factory, Media, written)
-        try:
+        check = commit_check(
+            self.session_factory, Media, [media_id for media_id, _contents in files.values()]
+        )
 
-            async def body(db: AsyncSession) -> None:
-                rows = []
-                for item, data, stored, kind, member in prepared:
-                    media_id = files[item.key][0]
-                    picture = stored.picture
-                    place_id = await self.resolver.resolve(db, item.place)  # type: ignore[union-attr]
-                    title = item.title or decode.title_from_name(member)
-                    rows.append(
-                        {
-                            "id": media_id,
-                            "workspace_id": self.workspace_id,
-                            "kind": kind,
-                            "title": (title or "Photo")[:500],
-                            "description": item.note,
-                            "file_name": decode.clean_name(member, kind),
-                            "content_type": stored.content_type,
-                            "size_bytes": len(data),
-                            "sha256": decode.sha256(data),
-                            "width": picture.width if picture else None,
-                            "height": picture.height if picture else None,
-                            **decode.location_columns(stored),
-                            "place_id": place_id,
-                            **date_columns(item.date),
-                            **self._audit(),
-                        }
-                    )
-                    self.ids.media[item.key] = media_id
-                    if picture is not None:
-                        self.ids.sizes[media_id] = (picture.width, picture.height)
-                    self._record(
-                        "media",
-                        media_id,
-                        item.xref,
-                        item,
-                        {"key": item.key, "path": item.path, "form": item.form},
-                    )
-                await self._insert(db, Media, rows)
-                self._count("media", len(rows))
+        async def body(db: AsyncSession) -> None:
+            rows = []
+            for item, data, stored, kind, member in prepared:
+                media_id = files[item.key][0]
+                picture = stored.picture
+                place_id = await self.resolver.resolve(db, item.place)  # type: ignore[union-attr]
+                title = item.title or decode.title_from_name(member)
+                rows.append(
+                    {
+                        "id": media_id,
+                        "workspace_id": self.workspace_id,
+                        "kind": kind,
+                        "title": (title or "Photo")[:500],
+                        "description": item.note,
+                        "file_name": decode.clean_name(member, kind),
+                        "content_type": stored.content_type,
+                        "size_bytes": len(data),
+                        "sha256": decode.sha256(data),
+                        "width": picture.width if picture else None,
+                        "height": picture.height if picture else None,
+                        **decode.location_columns(stored),
+                        "place_id": place_id,
+                        **date_columns(item.date),
+                        **self._audit(),
+                    }
+                )
+                self.ids.media[item.key] = media_id
+                if picture is not None:
+                    self.ids.sizes[media_id] = (picture.width, picture.height)
+                self._record(
+                    "media",
+                    media_id,
+                    item.xref,
+                    item,
+                    {"key": item.key, "path": item.path, "form": item.form},
+                )
+            await self._insert(db, Media, rows)
+            self._count("media", len(rows))
 
-            await write_all_then_commit(
-                self.store,
-                self.workspace_id,
-                dict(files.values()),
-                lambda: self._chunk(len(chunk), body, check),
-                committed=check,
-            )
-        except BaseException:
-            # Their rows surely did not commit (the kit removed the files):
-            # the items are not imported. Committed or unknown keeps them.
-            if check.answer is False:
-                gone = set(written)
-                self.ids.media = {k: v for k, v in self.ids.media.items() if v not in gone}
-            raise
+        await write_all_then_commit(
+            self.store,
+            self.workspace_id,
+            dict(files.values()),
+            lambda: self._chunk(len(chunk), body, check),
+            committed=check,
+        )
 
     def _region(self, ref: MediaRef, media_id: UUID) -> dict:
         size = self.ids.sizes.get(media_id)
@@ -1152,7 +1146,7 @@ class Writer:
             squares[portrait_id] = {Variant.PORTRAIT: square}
             made.append((portrait_id, person_id, media_id, box))
 
-        check = _CommitAnswer(self.session_factory, Portrait, list(squares))
+        check = commit_check(self.session_factory, Portrait, list(squares))
 
         async def body(db: AsyncSession) -> None:
             for portrait_id, person_id, media_id, box in made:
@@ -1193,23 +1187,6 @@ class Writer:
             lambda: self._chunk(len(chunk), body, check),
             committed=check,
         )
-
-
-class _CommitAnswer(CommitCheck):
-    """The kit's commit check over a chunk's new ``model`` rows, keeping its
-    last answer: ``False`` only when the chunk surely did not commit."""
-
-    def __init__(self, session_factory: SessionFactory, model: Any, ids: list[UUID]) -> None:
-        async def row_exists(fresh: AsyncSession) -> bool:
-            found = await fresh.scalar(select(model.id).where(model.id.in_(ids)).limit(1))
-            return found is not None
-
-        super().__init__(session_factory, row_exists)
-        self.answer: bool | None = None
-
-    async def __call__(self) -> bool | None:
-        self.answer = await super().__call__()
-        return self.answer
 
 
 def _media_facts(item: mapping.MediaRec) -> dict:
