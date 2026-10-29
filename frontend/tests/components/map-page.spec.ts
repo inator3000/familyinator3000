@@ -159,6 +159,17 @@ describe('the Map page', () => {
     expect(credit.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
   })
 
+  // Audit 2 C-P3-2: a screen reader's «main» and heading jumps reach the map and its controls.
+  it('is the page’s one main landmark, headed «Map», holding the map’s controls', async () => {
+    await visit()
+    const main = document.body.querySelectorAll('main, [role="main"]')
+    expect(main).toHaveLength(1)
+    const headings = [...document.body.querySelectorAll('h1')]
+    expect(headings.map((h) => h.textContent?.trim())).toEqual(['Map'])
+    expect(main[0]!.contains(headings[0]!)).toBe(true)
+    expect(main[0]!.querySelector('[aria-label="Show photos on the map"]')).not.toBeNull()
+  })
+
   it('opens the place’s sheet from its pin, with «Open place»', async () => {
     await visit()
     const pin = [...document.body.querySelectorAll('.fam-map-pin')].find((el) =>

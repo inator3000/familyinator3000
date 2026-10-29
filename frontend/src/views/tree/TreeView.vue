@@ -785,7 +785,7 @@ const focusLabel = computed(() =>
 </script>
 
 <template>
-  <div
+  <main
     ref="page"
     class="tree-page"
     :class="{ 'tree-page--mobile': isMobile, 'tree-page--panel': !isMobile && selectedPerson }"
@@ -1168,7 +1168,7 @@ const focusLabel = computed(() =>
       v-model:family-id="editedFamily"
       @changed="load"
     />
-  </div>
+  </main>
 </template>
 
 <style scoped>

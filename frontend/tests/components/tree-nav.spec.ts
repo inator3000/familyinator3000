@@ -258,6 +258,14 @@ describe('the tree page’s search, camera and new tabs', () => {
     expect(headings[0]!.textContent).toMatch(/^Tree of Mykola /)
   })
 
+  // Audit 2 C-P3-2: a screen reader's «main» jumps to the tree, and the heading is in it.
+  it('is the page’s one main landmark, holding the heading', async () => {
+    await open()
+    const main = document.body.querySelectorAll('main, [role="main"]')
+    expect(main).toHaveLength(1)
+    expect(main[0]!.querySelector('h1')?.textContent).toMatch(/^Tree of Mykola /)
+  })
+
   // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
   describe('a failed load', () => {
     it('offers «Try again», which draws the tree', async () => {

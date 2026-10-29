@@ -91,7 +91,9 @@ function openPhoto(photo: MapPhoto) {
 </script>
 
 <template>
-  <div ref="page" class="map-page">
+  <main ref="page" class="map-page">
+    <!-- The page's heading for screen readers; the map shows what it is. -->
+    <h1 class="sr-only">Map</h1>
     <div v-if="!data" class="map-page__state">
       <LoadFailure v-if="failure" :message="failure" :retrying="loading" @retry="load" />
       <LoadingState v-else label="Loading the map…" />
@@ -163,7 +165,7 @@ function openPhoto(photo: MapPhoto) {
       </FloatingPanel>
       <MediaViewer v-model:index="viewerIndex" :ids="viewing" />
     </template>
-  </div>
+  </main>
 </template>
 
 <style scoped>
