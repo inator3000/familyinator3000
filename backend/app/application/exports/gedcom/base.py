@@ -289,7 +289,11 @@ class ExporterBase:
         return found
 
     def place(self, line: Line, place_id: UUID | None, text: str | None, day: date | None,
-              kept: dict | None = None, tag: str = "PLAC") -> None:  # fmt: skip
+              kept: dict | None = None, tag: str = "PLAC",
+              import_id: UUID | None = None) -> None:  # fmt: skip
+        """The place; ``kept`` its file's other lines, with ``import_id`` the import they came
+        from (so a pointer among them names the record it pointed to, audit 2 B-P2-4)."""
+
         index = self.snapshot.places
         if place_id is not None and place_id in index:
             chain = index.places.chain(place_id, day or index.today)
@@ -311,7 +315,7 @@ class ExporterBase:
         if kept:
             for child in kept.get("c", []) or []:
                 if child.get("t") not in ("FORM", "MAP"):
-                    plac.children.append(self.raw(child, "PLAC", None, plac.children))
+                    plac.children.append(self.raw(child, "PLAC", import_id, plac.children))
 
     def notes(self, line: Line, text: str | None) -> None:
         if text:

@@ -18,6 +18,7 @@ from app.domain.gedcom.mapping.records import (
     Kept,
     MediaRec,
     PlaceRef,
+    Raw,
     Report,
     raw,
 )
@@ -219,4 +220,19 @@ class MapperBase:
         if extra or (map_node is not None and any(
             child.tag not in ("LATI", "LONG") for child in map_node.children
         )):  # fmt: skip
-            target.orig["plac"] = raw(node)
+            target.orig["plac"] = self._notes_inline(node, raw(node))
+
+    def _notes_inline(self, node: Node, kept: Raw) -> Raw:
+        """``kept`` (``raw(node)``) with each NOTE / SNOTE pointing to a shared note written as
+        that note's text: the shared note records are not kept (``records._HANDLED_RECORDS``),
+        so the pointer could not be written back (audit 2 B-P2-4)."""
+
+        for child, out in zip(node.children, kept.get("c", []), strict=True):
+            if child.tag in ("NOTE", "SNOTE") and child.pointer is not None:
+                text = self.note_text(child)
+                if text:
+                    out.clear()
+                    out.update({"t": "NOTE", "v": text})
+            else:
+                self._notes_inline(child, out)
+        return kept

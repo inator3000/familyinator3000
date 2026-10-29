@@ -112,7 +112,14 @@ class EventWriter(ExporterBase):
                             child, "DATE", kept.import_id if kept else None, date_line.children
                         )  # type: ignore[union-attr]
                     )
-        self.place(line, event.place_id, event.place_text, record_day(event), orig.get("plac"))
+        self.place(
+            line,
+            event.place_id,
+            event.place_text,
+            record_day(event),
+            orig.get("plac"),
+            import_id=kept.import_id if kept else None,
+        )
         if not attribute and not line.value and (orig.get("y") or not line.children):
             # An event known to have happened, with nothing more about it.
             line.value = "Y"
