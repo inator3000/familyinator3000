@@ -221,6 +221,7 @@ async def test_a_tile_url_the_map_cannot_use_stops_the_start(url, reason):
         "https://{s}.tile.example.org/{z}/{x}/{y}{r}.png",
         "https://tiles.example.org:8443/styles/basic/{z}/{x}/{y}.png?key=k&lang=uk",
         "https://[2001:db8::1]/{z}/{x}/{y}.png",
+        "https://тайли.укр/{z}/{x}/{y}.png",
     ],
 )
 async def test_a_tile_url_the_map_can_use_starts(url):

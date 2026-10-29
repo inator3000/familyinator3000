@@ -48,7 +48,7 @@ def _tile_url_problem(url: str) -> str | None:
         filled = filled.replace(field, sample)
     unknown = re.findall(r"\{[^{}]*\}?|\}", filled)
     if unknown:
-        return f"it holds {unknown[0]!r}, which is not a template field the map fills"
+        return f"it holds {unknown[0]!r}; only {{s}} {{z}} {{x}} {{y}} {{r}} are allowed"
     missing = [field for field in ("{z}", "{x}", "{y}") if field not in url]
     if missing:
         return f"{', '.join(missing)} missing"
@@ -61,7 +61,12 @@ def _tile_url_problem(url: str) -> str | None:
         return "it is not https:// (the app's Content Security Policy loads https: images only)"
     if parts.username is not None or parts.password is not None:
         return "it holds a user name or password (browsers refuse them in image URLs)"
-    if not parts.hostname or not re.fullmatch(r"[a-z0-9._-]+|[0-9a-f:.]+", parts.hostname):
+    try:
+        # A Cyrillic host (тайли.укр) is checked in its xn-- form, as browsers load it.
+        host = (parts.hostname or "").encode("idna").decode("ascii")
+    except UnicodeError:
+        host = ""
+    if not host or not re.fullmatch(r"[a-z0-9._-]+|[0-9a-f:.]+", host):
         return "it names no host"
     return None
 

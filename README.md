@@ -209,8 +209,9 @@ prefetched). Two settings change it, read at the start:
   refuses to start, naming `MAP_TILE_URL` and why, with a URL the map cannot
   use: http (the app's Content Security Policy loads images from `https:`
   only), no host, a user name or password in it, `{z}`, `{x}` or `{y}`
-  missing, or any other `{field}` (a provider's `{token}` or `{apikey}`
-  left unreplaced), which would stop the map from drawing.
+  missing, or any other `{field}`: only these five are allowed (a
+  provider's `{token}` or `{apikey}` left unreplaced would stop the map
+  from drawing).
 - `MAP_TILE_ATTRIBUTION` — the credit shown on the map, as plain text
   (`© OpenStreetMap contributors` by default); its "OpenStreetMap" links to the
   OSM copyright page. Keep the OSM credit for any tiles made from OSM data.
