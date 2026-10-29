@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections import defaultdict
 from uuid import UUID
 
+import anyio
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,7 +32,9 @@ async def possible_duplicates_of(
     db: AsyncSession, workspace_id: UUID, person_ids: set[UUID] | None, graph: FamilyGraph
 ) -> dict[UUID, list[dict]]:
     """``possible_duplicates`` of each of ``person_ids`` (everyone when None) that has
-    any."""
+    any, at most ``duplicates.LIMIT`` each. The pairing runs in a worker thread, a defence in
+    depth: the cap and the index keep it short, and a long one still leaves the server to
+    everyone else."""
 
     rows = (
         await db.execute(
@@ -76,23 +79,28 @@ async def possible_duplicates_of(
         )
         for pid in namesakes
     ]
-    out: dict[UUID, list[dict]] = {}
-    for pid, found in duplicates.find(focus, candidates, dismissed).items():
-        if not found:
-            continue
-        out[pid] = sorted(
-            (
-                {
-                    "id": other,
-                    "display_name": name_rules.full_name(*primary[other][1:]),
-                    "birth_year": years.get(other),
-                    "reason": reason,
-                }
-                for other, reason in found
-            ),
-            key=lambda item: (name_rules.sort_key(item["display_name"]), str(item["id"])),
-        )
-    return out
+
+    def pairs() -> dict[UUID, list[dict]]:
+        out: dict[UUID, list[dict]] = {}
+        found_of = duplicates.find(focus, candidates, dismissed, limit=duplicates.LIMIT)
+        for pid, found in found_of.items():
+            if not found:
+                continue
+            out[pid] = sorted(
+                (
+                    {
+                        "id": other,
+                        "display_name": name_rules.full_name(*primary[other][1:]),
+                        "birth_year": years.get(other),
+                        "reason": reason,
+                    }
+                    for other, reason in found
+                ),
+                key=lambda item: (name_rules.sort_key(item["display_name"]), str(item["id"])),
+            )
+        return out
+
+    return await anyio.to_thread.run_sync(pairs)
 
 
 async def archive_candidates(db: AsyncSession, workspace_id: UUID) -> list[duplicates.Candidate]:

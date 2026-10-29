@@ -126,16 +126,20 @@ async def research_data(
             )
         ):
             parents[pid] = father_fields(names.get(pid, []), sex)
+    # A group turned off is not worked out at all (pairing namesakes is the dearest part).
+    off = await groups_off(db, workspace_id)
     data = ResearchData(
         patronymics=name_rules.patronymic_rules(await name_rules.patronymic_rows(db, workspace_id)),
         surnames=name_rules.surname_rules(await name_rules.surname_rows(db, workspace_id)),
-        duplicates=await duplicate_reads.possible_duplicates_of(
-            db, workspace_id, person_ids, snap.graph
-        ),
-        photos=await media_reads.photo_dates(db, workspace_id, person_ids),
+        duplicates={}
+        if "duplicates" in off
+        else await duplicate_reads.possible_duplicates_of(db, workspace_id, person_ids, snap.graph),
+        photos={}
+        if "photo" in off
+        else await media_reads.photo_dates(db, workspace_id, person_ids),
         dismissed={(pid, kind) for pid, kind in await db.execute(dismissals)},
         parents=parents,
-        off=await groups_off(db, workspace_id),
+        off=off,
     )
     if person_ids is None:
         snap.research = data
