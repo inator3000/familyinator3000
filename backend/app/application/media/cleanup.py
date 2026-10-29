@@ -1,13 +1,20 @@
-"""Files of media and portraits that are going away: their ids are read
-before the delete, the files removed after it has committed."""
+"""Files of media and portraits: new ones are written before the row that
+names them commits, and removed again only when it surely did not; those
+going away have their ids read before the delete and are removed after it
+has committed."""
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Mapping
 from uuid import UUID
 
 import anyio
+from inator_backend_kit.file_storage import CommitCheck, write_all_then_commit
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.ports.files import FileStore
+from app.ports.files import FileStore, Variant
+from db.models import Media, Portrait
 
 
 async def remove_stored(store: FileStore, workspace_id: UUID, file_ids: list[UUID]) -> None:
@@ -28,17 +35,31 @@ async def remove_stored(store: FileStore, workspace_id: UUID, file_ids: list[UUI
         await anyio.to_thread.run_sync(remove_all)
 
 
-async def store_then_commit(store: FileStore, workspace_id: UUID, files: dict, commit):
-    """Write ``files`` (file id -> variants), then run ``commit``; if it
-    fails, remove the files again, so no orphan stays on disk."""
+async def store_then_commit[ResultT](
+    store: FileStore,
+    workspace_id: UUID,
+    files: Mapping[UUID, Mapping[Variant, bytes]],
+    commit: Callable[[CommitCheck], Awaitable[ResultT]],
+    db: AsyncSession,
+    model: type[Media | Portrait],
+) -> ResultT:
+    """Write ``files`` (file id -> variants), then run ``commit`` (one
+    transaction adding the ``model`` rows named by those ids).
 
-    store.check_free_space()
-    written: list[UUID] = []
-    try:
-        for file_id, contents in files.items():
-            await anyio.to_thread.run_sync(store.write, workspace_id, file_id, contents)
-            written.append(file_id)
-        return await commit()
-    except BaseException:
-        await remove_stored(store, workspace_id, written)
-        raise
+    ``commit`` calls ``await check.capture(db)`` just before its COMMIT. If
+    it fails, the files are removed only when the transaction surely did not
+    commit; a committed or unknown outcome (the acknowledgement lost with the
+    connection, a cancellation) keeps them, so a row never names a deleted
+    file (the kit's ``write_all_then_commit``; audit 2026-10-27 D-P1-3).
+    """
+
+    ids = list(files)
+
+    async def row_exists(fresh: AsyncSession) -> bool:
+        found = await fresh.scalar(select(model.id).where(model.id.in_(ids)).limit(1))
+        return found is not None
+
+    check = CommitCheck(lambda: AsyncSession(db.bind), row_exists)
+    return await write_all_then_commit(
+        store, workspace_id, files, lambda: commit(check), committed=check
+    )

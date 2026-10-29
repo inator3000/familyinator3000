@@ -21,6 +21,7 @@ import anyio
 from inator_backend_kit import close_clean_read_transaction, uuid7
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.errors import ApplicationError
+from inator_backend_kit.file_storage import CommitCheck
 from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -348,7 +349,7 @@ async def _attach(
     # are written but get no row, so they go again after the commit.
     skipped: list[UUID] = []
 
-    async def commit() -> int:
+    async def commit(check: CommitCheck) -> int:
         skipped.clear()
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
@@ -444,10 +445,11 @@ async def _attach(
                 )
                 attached += 1
             await db.flush()
+            await check.capture(db)
             await uow.commit()
             return attached
 
-    attached = await store_then_commit(store_, workspace_id, files, commit)
+    attached = await store_then_commit(store_, workspace_id, files, commit, db, Media)
     await remove_stored(store_, workspace_id, skipped)
     return attached, refused
 

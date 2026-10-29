@@ -26,6 +26,7 @@ import anyio
 from inator_backend_kit import close_clean_read_transaction, uuid7
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.errors import InvalidInputError
+from inator_backend_kit.file_storage import CommitCheck
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -123,7 +124,7 @@ async def upload_media(
             contents[Variant.PREVIEW] = stored.picture.preview
         files[file_id] = contents
 
-    async def commit() -> MediaUploadOut:
+    async def commit(check: CommitCheck) -> MediaUploadOut:
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
             if await reads.count_media(db, workspace_id) + len(uploads) > limits.media_max:
@@ -157,10 +158,11 @@ async def upload_media(
             result = MediaUploadOut.model_validate(
                 {"items": await queries.media_pages(db, workspace_id, rows)}
             )
+            await check.capture(db)
             await uow.commit()
             return result
 
-    return await store_then_commit(store_, workspace_id, files, commit)
+    return await store_then_commit(store_, workspace_id, files, commit, db, Media)
 
 
 async def update_media(
@@ -375,7 +377,7 @@ async def set_portrait(
     portrait_id = uuid7()
     replaced: list[UUID] = []
 
-    async def commit() -> PortraitOut:
+    async def commit(check: CommitCheck) -> PortraitOut:
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
             await store.get_person(db, workspace_id, person_id)
@@ -414,11 +416,12 @@ async def set_portrait(
             await store.touch_people(db, workspace_id, {person_id})
             await db.flush()
             result = PortraitOut.model_validate(portrait_out(portrait))
+            await check.capture(db)
             await uow.commit()
             return result
 
     result = await store_then_commit(
-        store_, workspace_id, {portrait_id: {Variant.PORTRAIT: square}}, commit
+        store_, workspace_id, {portrait_id: {Variant.PORTRAIT: square}}, commit, db, Portrait
     )
     await remove_stored(store_, workspace_id, replaced)
     return result
