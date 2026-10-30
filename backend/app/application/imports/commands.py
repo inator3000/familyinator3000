@@ -315,7 +315,7 @@ async def start_import(
 
 def _with_choices(preview: dict, payload: ImportStartIn) -> dict:
     """The preview with each disagreement's ``chosen`` claim as ``payload`` picks it;
-    422 for a choice that is not one of a disagreement's two claims."""
+    422 for a choice that is not one of a disagreement's claims."""
 
     rows = [dict(row) for row in preview.get("relation_conflicts", [])]
     by_key = {(row["child"], row["parent"]): row for row in rows}

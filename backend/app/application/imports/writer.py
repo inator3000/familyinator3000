@@ -108,10 +108,10 @@ def plan_families(
     One family per pair of partners: a second FAM of the same two people is
     merged into the first. Its child links read by partner, not by slot (HUSB
     and WIFE may stand the other way round); a child the first already has keeps
-    the first's link with the evidence of both, and where the two disagree on
+    the first's link with the evidence of both, and where they disagree on
     how the child belongs to a parent the first's claim stands unless
-    ``choices`` (child xref, parent xref → relation) picks the other
-    (``FamilyPlan.conflicts``, the review screen asks). Step links are worked into the shape the archive
+    ``choices`` (child xref, parent xref → relation) picks another of the
+    records' claims (``FamilyPlan.conflicts``, the review screen asks). Step links are worked into the shape the archive
     keeps (``derive_step_links``). A child link that would make someone their
     own ancestor, a partner of their own parents' family, or give a child a
     third birth parent is left out (and reported).
