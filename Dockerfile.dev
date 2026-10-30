@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
 
-FROM gitea.misaka.ai/inator3000/python-builder:3.14.8-uv0.13.4-r8@sha256:f48c178856c56db4aadde817cd74acd2383e957a656187ca38e1259d1c69859a AS backend-base
+FROM gitea.misaka.ai/inator3000/python-builder:3.14.10-uv0.13.6-r9@sha256:90860baec3950a8fdebb5723ae62ec7ec35f6b78e73ffd90e2682710b061e959 AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN --mount=type=secret,id=registry_user,required=true \
@@ -19,7 +19,7 @@ COPY backend/db/ db/
 COPY backend/scripts/ scripts/
 RUN .venv/bin/python -m scripts.export_openapi --output /tmp/openapi.json
 
-FROM gitea.misaka.ai/inator3000/node-builder:22.23.4-npm12.0.2-r7@sha256:cccd8a02b9d15689933be494d70ac46d40532c835f6782ae690ecee52a1fb3d5 AS frontend
+FROM gitea.misaka.ai/inator3000/node-builder:22.23.4-npm12.0.2-r8@sha256:642f166832f1dbee2f57f562ad6c54e1a50eaea31e45515d21a24ce60b6d59e3 AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=secret,id=registry_password,required=true \
@@ -72,7 +72,7 @@ RUN uv run ruff check app db scripts tests \
  && uv run python -m compileall -q app db scripts tests \
  && touch /tmp/backend-checks-passed
 
-FROM gitea.misaka.ai/inator3000/python-runtime:3.14.8-r8@sha256:479cc84f41baee5cd3d707c96ca746d851ff053ba69a620728b4597b8ea5fa7a AS runtime
+FROM gitea.misaka.ai/inator3000/python-runtime:3.14.10-r9@sha256:504b986fd3caa6f9ac5e5c2fa3935b9d205f2c15fdc9dd478ccc99fb7ae2b708 AS runtime
 ARG APP_NAME=familyinator3000
 ARG APP_VERSION=0.0.0+local
 ARG APP_REVISION=unknown
@@ -81,8 +81,8 @@ LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_REVISION}" \
       org.opencontainers.image.ref.name="${APP_REF_NAME}" \
       ai.misaka.inator.app="${APP_NAME}" \
-      ai.misaka.inator.python.runtime.digest="sha256:479cc84f41baee5cd3d707c96ca746d851ff053ba69a620728b4597b8ea5fa7a" \
-      ai.misaka.inator.python.runtime.revision="0408ab0debcf979fc868d5de61a8a398ca4301be"
+      ai.misaka.inator.python.runtime.digest="sha256:504b986fd3caa6f9ac5e5c2fa3935b9d205f2c15fdc9dd478ccc99fb7ae2b708" \
+      ai.misaka.inator.python.runtime.revision="31a72282955e2a0b5633e2ecb2d44ba0cf62371c"
 USER root
 WORKDIR /app/backend
 RUN echo "${APP_VERSION}" > /app/VERSION \
