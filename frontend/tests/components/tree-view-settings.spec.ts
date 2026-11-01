@@ -202,10 +202,9 @@ describe('the tree view settings', () => {
       'Export image',
       'Zoom out',
       'Zoom in',
-      'Research & edit',
       'Fit the whole tree',
       'Centre on the focus',
-      'Legend',
+      'Research & edit',
     ])
     expect(document.body.querySelector('[role="toolbar"]')?.textContent).not.toMatch(
       /Ancestors|Descendants/,
@@ -446,7 +445,7 @@ describe('the tree view settings', () => {
     happy.setViewport({ width: 390, height: 844 })
     try {
       await open()
-      const toggle = document.body.querySelector<HTMLElement>('[aria-label="Legend"]')!
+      const toggle = document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')!
       toggle.click()
       await flushPromises()
       expect(document.body.querySelector('#tree-legend')!.textContent).toContain('Non-blood')
@@ -475,7 +474,7 @@ describe('the tree view settings', () => {
     happy.setViewport({ width: 390, height: 844 })
     try {
       await open()
-      document.body.querySelector<HTMLElement>('[aria-label="Legend"]')!.click()
+      document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')!.click()
       await flushPromises()
       expect(small('#tree-legend .fam-couple-years')).toEqual([true, true])
       expect(new Set(small('.fam-tree__marriage'))).toEqual(new Set([true]))
@@ -500,14 +499,13 @@ describe('the tree view settings', () => {
       document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
       await flushPromises()
       expect(legendCard()).toBeNull()
-      const toggle = document.body.querySelector('[role="toolbar"] [aria-label="Legend"]')!
-      expect(toggle.getAttribute('aria-expanded')).toBe('false')
+      expect(document.body.querySelector('button[aria-label="Legend"]')).toBeTruthy()
 
       await reload()
       expect(legendCard()).toBeNull()
     })
 
-    it('leaves its corner to the minimap once closed', async () => {
+    it('tells the canvas what its corner holds: the legend, then the button that replaces it', async () => {
       // A browser's observer reports the legend's size; happy-dom lays nothing out.
       vi.stubGlobal(
         'ResizeObserver',
@@ -523,8 +521,9 @@ describe('the tree view settings', () => {
       vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
         this: Element,
       ) {
-        const legend = this.classList.contains('tree-legend')
-        return { width: legend ? 300 : 0, height: legend ? 60 : 0 } as DOMRect
+        if (this.classList.contains('tree-legend')) return { width: 300, height: 60 } as DOMRect
+        if (this.classList.contains('tree-legend-open')) return { width: 36, height: 36 } as DOMRect
+        return { width: 0, height: 0 } as DOMRect
       })
       try {
         await open()
@@ -532,27 +531,38 @@ describe('the tree view settings', () => {
         expect(cover()).toEqual({ w: 312, h: 72 })
         document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
         await flushPromises()
-        expect(cover()).toEqual({ w: 0, h: 0 })
+        expect(cover()).toEqual({ w: 48, h: 48 })
       } finally {
         vi.unstubAllGlobals()
         vi.restoreAllMocks()
       }
     })
 
-    it("comes back from the toolbar's Legend button, and stays open after a reload", async () => {
+    it('has its button in the corner only while closed, and comes back from it after a reload', async () => {
       await open()
       document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
       await flushPromises()
       await reload()
-      const toggle = () =>
-        document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!
-      toggle().click()
+      const button = () => document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')
+      expect(button()!.closest('[role="toolbar"]')).toBeNull()
+      button()!.click()
       await flushPromises()
       expect(legendCard()!.textContent).toContain('Non-blood')
-      expect(toggle().getAttribute('aria-expanded')).toBe('true')
+      expect(button()).toBeNull()
 
       await reload()
       expect(legendCard()!.textContent).toContain('Non-blood')
+      expect(button()).toBeNull()
+    })
+
+    it('hands the keyboard across between the button and the ×', async () => {
+      await open()
+      document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
+      await flushPromises()
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Legend')
+      document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')!.click()
+      await flushPromises()
+      expect(document.activeElement?.getAttribute('aria-label')).toBe('Close the legend')
     })
   })
 
@@ -561,21 +571,95 @@ describe('the tree view settings', () => {
       (window as unknown as { happyDOM: { setViewport: (size: object) => void } }).happyDOM
     afterEach(() => happy().setViewport({ width: 1024, height: 768 }))
 
-    it('keeps View, Export and the legend in its one row, after the tree tools', async () => {
+    it('keeps View, Export and Research & edit in its one row, after the tree tools', async () => {
       happy().setViewport({ width: 390, height: 844 })
       await open()
       expect(toolbarButtons()).toEqual([
         expect.stringContaining('Mykola'),
-        'Research & edit',
         'Fit the whole tree',
         'Centre on the focus',
         'Tree view',
         'Export image',
-        'Legend',
+        'Research & edit',
       ])
-      document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!.click()
+    })
+
+    it('opens the legend from the bottom-left corner, and its × brings the button back', async () => {
+      happy().setViewport({ width: 390, height: 844 })
+      await open()
+      const button = () => document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')
+      expect(button()!.closest('[role="toolbar"]')).toBeNull()
+      button()!.click()
       await flushPromises()
       expect(document.body.querySelector('#tree-legend')!.textContent).toContain('Non-blood')
+      expect(button()).toBeNull()
+      document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
+      await flushPromises()
+      expect(document.body.querySelector('#tree-legend')).toBeNull()
+      expect(button()).toBeTruthy()
+    })
+
+    describe('with the person card up', () => {
+      // A browser's observers report the sheet and the corner; happy-dom lays nothing out.
+      beforeEach(() => {
+        vi.stubGlobal(
+          'ResizeObserver',
+          class {
+            constructor(private readonly callback: ResizeObserverCallback) {}
+            observe() {
+              queueMicrotask(() => this.callback([], this as never))
+            }
+            unobserve() {}
+            disconnect() {}
+          },
+        )
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+          this: Element,
+        ) {
+          if (this.classList.contains('fam-panel')) return { top: 600 } as DOMRect
+          if (this.classList.contains('tree-legend-open'))
+            return { width: 36, height: 36 } as DOMRect
+          if (this.classList.contains('tree-legend')) return { width: 300, height: 180 } as DOMRect
+          return { bottom: 800, width: 0, height: 0 } as DOMRect
+        })
+        happy().setViewport({ width: 390, height: 844 })
+      })
+      afterEach(() => {
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+      })
+      const cover = () => wrapper!.findComponent(TreeCanvas).props('coverBottomLeft')
+      const button = () => document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')
+      async function openCard() {
+        await open()
+        document.body.querySelector<HTMLElement>('button.fam-node[data-person]')!.click()
+        await flushPromises()
+      }
+
+      it('stands the button and the legend on the card, and tells the canvas so', async () => {
+        await openCard()
+        expect(button()!.style.bottom).toBe('208px')
+        expect(cover()).toEqual({ w: 46, h: 244 })
+        button()!.click()
+        await flushPromises()
+        const legend = document.body.querySelector<HTMLElement>('.tree-legend--mobile')!
+        expect(legend.style.bottom).toBe('208px')
+        expect(cover()).toEqual({ w: 310, h: 388 })
+      })
+
+      it('leaves the corner while the card is opened up, and brings it back after', async () => {
+        await openCard()
+        const more = [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')].find(
+          (item) => item.textContent?.includes('Relatives and more'),
+        )!
+        more.click()
+        await flushPromises()
+        expect(button()).toBeNull()
+        expect(cover()).toEqual({ w: 0, h: 0 })
+        more.click()
+        await flushPromises()
+        expect(button()).toBeTruthy()
+      })
     })
 
     it('moves Export into the View sheet under 375 px, where it still opens the export', async () => {
@@ -583,7 +667,7 @@ describe('the tree view settings', () => {
       await open()
       expect(toolbarButtons()).not.toContain('Export image')
       expect(toolbarButtons()).toContain('Tree view')
-      expect(toolbarButtons()).toContain('Legend')
+      expect(toolbarButtons()).toContain('Research & edit')
       document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Tree view"]')!.click()
       await flushPromises()
       const row = [...document.body.querySelectorAll<HTMLElement>('.fam-row-title')].find(

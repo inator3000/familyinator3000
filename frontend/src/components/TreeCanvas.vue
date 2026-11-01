@@ -38,7 +38,7 @@ const props = withDefaults(
     /** Phone: how far the person sheet's top edge sits above the canvas's bottom edge, 0
      * without one. The minimap keeps clear of it. */
     coverSheet?: number
-    /** The corner the legend takes at the bottom left, from the canvas's edges. */
+    /** The corner the legend or its button takes at the bottom left, from the canvas's edges. */
     coverBottomLeft?: { w: number; h: number }
     /** Descendants above, ancestors below (the user's tree setting). */
     newerOnTop?: boolean
@@ -154,12 +154,13 @@ const MAX_ZOOM = 2
 const clampZoom = (k: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k))
 
 /** The part of the canvas that fitting and centring use: clear of the toolbar, the panel,
- * the bottom card, the generation labels' strip and the desktop minimap. */
+ * the bottom card, the generation labels' strip, the desktop minimap and the legend's corner. */
 function area() {
   const left = labelStrip.value
   const top = props.coverTop
   const right = Math.max(left + 80, size.value.w - props.coverRight)
-  const bottom = Math.max(top + 80, size.value.h - Math.max(props.coverBottom, minimapStrip.value))
+  const covered = Math.max(props.coverBottom, minimapStrip.value, props.coverBottomLeft.h)
+  const bottom = Math.max(top + 80, size.value.h - covered)
   return { left, top, right, bottom, w: right - left, h: bottom - top }
 }
 
@@ -506,10 +507,14 @@ const minimapMap = computed(() =>
 const MINIMAP_EDGE = 12
 /** Phone: the minimap's bottom edge stays this far above the person sheet. */
 const SHEET_GAP = 8
-/** Phone: the minimap's bottom, from the canvas's bottom edge. */
-const compactMinimapBottom = computed(() =>
-  props.coverSheet > 0 ? props.coverSheet + SHEET_GAP : Math.max(8, props.coverBottom - 16),
-)
+/** Phone: the minimap's bottom, from the canvas's bottom edge; above the legend where the
+ * two do not fit side by side. */
+const compactMinimapBottom = computed(() => {
+  const legend = props.coverBottomLeft
+  const left = size.value.w - 10 - (minimapMap.value.w + 14)
+  if (legend.w && left < legend.w + 8) return legend.h + SHEET_GAP
+  return props.coverSheet > 0 ? props.coverSheet + SHEET_GAP : Math.max(8, props.coverBottom - 16)
+})
 /** The desktop minimap's bottom edge: in the corner, or above the legend where the canvas is
  * too narrow for both side by side. */
 const minimapBottom = computed(() => {

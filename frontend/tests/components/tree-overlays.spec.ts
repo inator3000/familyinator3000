@@ -180,6 +180,15 @@ describe('generation labels', () => {
     expect(seen).toBeGreaterThan(0)
   })
 
+  it('fits the tree above the corner the legend or its button holds', async () => {
+    await open({ coverBottomLeft: { w: 300, h: 240 } })
+    canvas().fit(false)
+    await nextTick()
+    const [, y, k] = /translate\([-\d.]+px, ?([-\d.]+)px\) scale\(([-\d.]+)\)/.exec(transform())!
+    const lowest = Number(y) + layoutTree(tree).bounds.maxY * Number(k)
+    expect(lowest).toBeLessThanOrEqual(height - 240)
+  })
+
   it('draws none with the setting off', async () => {
     await open({ generationLabels: false })
     canvas().fit(false)

@@ -564,19 +564,19 @@ describe('research mode on the tree page', () => {
 
   // Misaka 19294: the desktop legend closes and stays closed; the mode still needs its counts.
   it('shows a closed desktop legend for the mode and closes it again after, unsaved', async () => {
-    const legendToggle = () =>
-      document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!
+    const legendButton = () =>
+      document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')
     await open()
     await click(document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!)
     expect(document.body.querySelector('.tree-legend')).toBeNull()
 
     await click(toggle())
     expect(chips().length).toBeGreaterThan(0)
-    expect(legendToggle().getAttribute('aria-expanded')).toBe('true')
+    expect(legendButton()).toBeNull()
 
     await click(toggle())
     expect(document.body.querySelector('.tree-legend')).toBeNull()
-    expect(legendToggle().getAttribute('aria-expanded')).toBe('false')
+    expect(legendButton()).toBeTruthy()
 
     // × during the mode closes it too, and the mode stays on.
     await click(toggle())

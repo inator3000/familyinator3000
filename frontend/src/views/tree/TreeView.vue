@@ -100,9 +100,9 @@ const missingFocus = ref(false)
 const selected = ref<string | null>(null)
 const detail = shallowRef<Person | null>(null)
 const expanded = ref(false)
-/** Phones keep the legend behind a button; from the tablet up it sits in the corner. */
+/** Phones keep the legend closed until its corner button opens it. */
 const legendOpen = ref(false)
-/** The corner legend from the tablet up: its × closes it, the toolbar's Legend button brings it
+/** The corner legend from the tablet up: its × closes it, the corner's Legend button brings it
  * back, and this device remembers which (Misaka 19294). */
 const desktopLegend = useStoredChoice('familyinator.tree.legend', ['open', 'closed'], 'open')
 /** Research & edit shows a closed desktop legend for its counts until the mode ends, without
@@ -695,24 +695,52 @@ watch(toolbar, (element) => {
   toolbarObserver.observe(element)
 })
 onBeforeUnmount(() => toolbarObserver?.disconnect())
-// The desktop legend's corner, which the minimap keeps clear of.
+// The bottom-left corner: the legend or its button, which the minimap, the labels and fitting
+// keep clear of. Measured at once too, so the first fit already knows it.
 const legend = ref<HTMLElement | null>(null)
-const legendBox = ref({ w: 0, h: 0 })
+const legendSize = ref({ w: 0, h: 0 })
 let legendObserver: ResizeObserver | null = null
 watch(legend, (element) => {
   legendObserver?.disconnect()
   if (!element) {
-    // A closed legend leaves its corner to the minimap.
-    legendBox.value = { w: 0, h: 0 }
+    legendSize.value = { w: 0, h: 0 }
     return
   }
-  legendObserver = new ResizeObserver(() => {
+  const measure = () => {
     const rect = element.getBoundingClientRect()
-    legendBox.value = { w: 12 + rect.width, h: 12 + rect.height }
-  })
+    legendSize.value = { w: rect.width, h: rect.height }
+  }
+  measure()
+  legendObserver = new ResizeObserver(measure)
   legendObserver.observe(element)
 })
 onBeforeUnmount(() => legendObserver?.disconnect())
+/** Phone: an opened person card fills the canvas, so the corner stays out until it comes down. */
+const cornerFree = computed(() => !(isMobile.value && selectedPerson.value && expanded.value))
+const legendShown = computed(() => (isMobile.value ? legendOpen.value : desktopLegendShown.value))
+const legendButtonShown = computed(() => !legendShown.value && cornerFree.value)
+const cornerEdge = computed(() => (isMobile.value ? 10 : 12))
+/** The corner's bottom, from the canvas's bottom edge: on a phone it stands on the person card. */
+const cornerBottom = computed(() =>
+  isMobile.value && selectedPerson.value ? sheetRise.value + 8 : cornerEdge.value,
+)
+const coverBottomLeft = computed(() =>
+  legendSize.value.w
+    ? {
+        w: cornerEdge.value + legendSize.value.w,
+        h: cornerBottom.value + legendSize.value.h,
+      }
+    : { w: 0, h: 0 },
+)
+function setLegend(open: boolean) {
+  if (isMobile.value) legendOpen.value = open
+  else setDesktopLegend(open)
+  // The button and the × replace each other: the keyboard's place goes across with them.
+  void nextTick(() => {
+    const target = open ? legend.value?.querySelector('.tree-legend__close') : legend.value
+    ;(target as HTMLElement | null | undefined)?.focus()
+  })
+}
 const toolbarBottom = computed(() => (isMobile.value ? 10 : 12) + toolbarHeight.value)
 /** An element's border-box height, kept current: the padding and border count, or what sits
  * under it overlaps by them. */
@@ -746,6 +774,8 @@ const coverTop = computed(
     cappedRoom.value +
     (path.value ? bannerHeight.value + 8 : 0),
 )
+
+const legendRoom = computed(() => `calc(100% - ${cornerBottom.value + coverTop.value}px)`)
 
 const zoom = computed(() => canvas.value?.zoomPercent ?? 100)
 /** A window stops at a cap; the answer says how many it left out. */
@@ -807,7 +837,7 @@ const focusLabel = computed(() =>
         :cover-bottom="coverBottom"
         :cover-sheet="isMobile && selectedPerson ? sheetRise : 0"
         :cover-top="coverTop"
-        :cover-bottom-left="isMobile ? undefined : legendBox"
+        :cover-bottom-left="coverBottomLeft"
         :newer-on-top="settings.newerOnTop"
         :sides="settings.familySides"
         :cards="cards"
@@ -873,20 +903,6 @@ const focusLabel = computed(() =>
           <template #trigger>
             <button
               type="button"
-              class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
-              aria-label="Research & edit"
-              :aria-pressed="research"
-              @click="toggleResearch"
-            >
-              <n-icon aria-hidden="true" :component="TelescopeOutline" size="16" />
-            </button>
-          </template>
-          {{ research ? 'Leave research & edit' : 'Research & edit' }}
-        </n-tooltip>
-        <n-tooltip :disabled="isMobile">
-          <template #trigger>
-            <button
-              type="button"
               class="tree-tool tree-tool--icon inator-glass"
               aria-label="Fit the whole tree"
               @click="canvas?.fit()"
@@ -909,23 +925,8 @@ const focusLabel = computed(() =>
           </template>
           Centre on the focus
         </n-tooltip>
-        <n-tooltip v-if="!isMobile">
-          <template #trigger>
-            <button
-              type="button"
-              class="tree-tool tree-tool--icon inator-glass"
-              aria-label="Legend"
-              :aria-expanded="desktopLegendShown"
-              aria-controls="tree-legend"
-              @click="setDesktopLegend(!desktopLegendShown)"
-            >
-              <n-icon aria-hidden="true" :component="InformationCircleOutline" size="16" />
-            </button>
-          </template>
-          {{ desktopLegendShown ? 'Hide the legend' : 'Show the legend' }}
-        </n-tooltip>
-        <!-- Phones: View, Export and the legend in the top-right corner (Misaka 19138); under
-         375 px Export moves into the View sheet. -->
+        <!-- Phones: View, Export and Research & edit in the top-right corner (Misaka 19138, 20820);
+         under 375 px Export moves into the View sheet. -->
         <template v-if="isMobile">
           <button
             type="button"
@@ -946,17 +947,21 @@ const focusLabel = computed(() =>
           >
             <n-icon aria-hidden="true" :component="DownloadOutline" size="16" />
           </button>
-          <button
-            type="button"
-            class="tree-tool tree-tool--icon inator-glass"
-            aria-label="Legend"
-            :aria-expanded="legendOpen"
-            aria-controls="tree-legend"
-            @click="legendOpen = !legendOpen"
-          >
-            <n-icon aria-hidden="true" :component="InformationCircleOutline" size="16" />
-          </button>
         </template>
+        <n-tooltip :disabled="isMobile">
+          <template #trigger>
+            <button
+              type="button"
+              class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
+              aria-label="Research & edit"
+              :aria-pressed="research"
+              @click="toggleResearch"
+            >
+              <n-icon aria-hidden="true" :component="TelescopeOutline" size="16" />
+            </button>
+          </template>
+          {{ research ? 'Leave research & edit' : 'Research & edit' }}
+        </n-tooltip>
       </div>
       <InlineNotice
         v-if="capped"
@@ -1043,8 +1048,26 @@ const focusLabel = computed(() =>
           <p v-else class="tree-research-note">Loading suggestions…</p>
         </template>
       </PersonPanel>
+      <!-- The bottom-left corner holds the legend, or the button that opens it (Misaka 20820). -->
+      <n-tooltip v-if="legendButtonShown" :disabled="isMobile">
+        <template #trigger>
+          <button
+            ref="legend"
+            type="button"
+            class="tree-tool tree-tool--icon tree-legend-open inator-glass"
+            :style="isMobile ? { bottom: `${cornerBottom}px` } : undefined"
+            aria-label="Legend"
+            aria-expanded="false"
+            aria-controls="tree-legend"
+            @click="setLegend(true)"
+          >
+            <n-icon aria-hidden="true" :component="InformationCircleOutline" size="16" />
+          </button>
+        </template>
+        Show the legend
+      </n-tooltip>
       <div
-        v-if="!isMobile && desktopLegendShown"
+        v-else-if="!isMobile && desktopLegendShown"
         id="tree-legend"
         ref="legend"
         class="tree-legend tree-legend--closable inator-glass"
@@ -1061,16 +1084,18 @@ const focusLabel = computed(() =>
           type="button"
           class="tree-step tree-legend__close"
           aria-label="Close the legend"
-          @click="setDesktopLegend(false)"
+          @click="setLegend(false)"
         >
           <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
         </button>
       </div>
-      <!-- Under the capped notice and the path's banner, when they show. -->
+      <!-- Above the person card; a tall one scrolls rather than run under the toolbar, the capped
+       notice or the path's banner. -->
       <div
-        v-else-if="isMobile && legendOpen"
+        v-else-if="isMobile && legendOpen && cornerFree"
+        ref="legend"
         class="tree-legend tree-legend--mobile"
-        :style="{ top: `${coverTop}px` }"
+        :style="{ bottom: `${cornerBottom}px`, maxHeight: legendRoom }"
       >
         <div id="tree-legend" class="tree-legend__card inator-glass">
           <TreeResearchLegend
@@ -1082,6 +1107,14 @@ const focusLabel = computed(() =>
             @pick="gapFilter = $event"
           />
           <ProofLegend v-else compact lines small-labels :sides="sideEntries" />
+          <button
+            type="button"
+            class="tree-step tree-legend__close"
+            aria-label="Close the legend"
+            @click="setLegend(false)"
+          >
+            <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
+          </button>
         </div>
       </div>
       <LoadFailure
@@ -1368,9 +1401,6 @@ const focusLabel = computed(() =>
   bottom: 56px;
   z-index: 3;
 }
-.tree-page--mobile .tree-notice {
-  bottom: 12px;
-}
 .tree-legend {
   position: absolute;
   left: 12px;
@@ -1382,17 +1412,25 @@ const focusLabel = computed(() =>
 .tree-legend--closable {
   padding-right: 34px;
 }
+.tree-legend-open {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  z-index: 2;
+}
+.tree-page--mobile .tree-legend-open {
+  left: 10px;
+}
 .tree-legend__close {
   position: absolute;
   top: 5px;
   right: 5px;
 }
 .tree-legend--mobile {
-  left: auto;
-  right: 10px;
-  bottom: auto;
+  left: 10px;
   max-width: calc(100% - 20px);
   padding: 0;
+  overflow-y: auto;
 }
 /* On narrow phones the export is a row of the View sheet, framed like the groups under it. */
 .tree-view-export {
@@ -1405,7 +1443,8 @@ const focusLabel = computed(() =>
   min-width: 0;
 }
 .tree-legend__card {
-  padding: 8px 10px;
+  position: relative;
+  padding: 8px 34px 8px 10px;
   border-radius: var(--inator-page-card-radius);
 }
 /* Two columns, the same in every group of the legend. */

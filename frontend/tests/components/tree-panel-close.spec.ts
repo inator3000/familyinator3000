@@ -293,8 +293,8 @@ describe('the desktop person panel’s ×', () => {
 })
 
 describe("a phone's legend", () => {
-  // Misaka 19138, Rei #74 r1: on a phone the legend card opens below the path's banner, not under it.
-  it("opens below the path's banner", async () => {
+  // Rei #74 r1, Misaka 20820: from its bottom corner the legend stays below the path's banner.
+  it("stops below the path's banner, however tall it gets", async () => {
     const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
       .happyDOM
     try {
@@ -305,12 +305,11 @@ describe("a phone's legend", () => {
       happy.setViewport({ width: 390, height: 844 })
       await flushPromises()
       expect(banner()).toBeTruthy()
-      await click(
-        document.body.querySelector<HTMLElement>('[role="toolbar"] [aria-label="Legend"]')!,
-      )
-      const top = (element: Element | null) => Number.parseFloat((element as HTMLElement).style.top)
-      expect(top(document.body.querySelector('.tree-legend--mobile'))).toBeGreaterThan(
-        top(banner()),
+      await click(document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')!)
+      const legend = document.body.querySelector<HTMLElement>('.tree-legend--mobile')!
+      const reserved = Number(/calc\(100% - (\d+)px\)/.exec(legend.style.maxHeight)![1])
+      expect(reserved - Number.parseFloat(legend.style.bottom)).toBeGreaterThan(
+        Number.parseFloat(banner()!.style.top),
       )
     } finally {
       happy.setViewport({ width: 1024, height: 768 })
