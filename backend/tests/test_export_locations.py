@@ -74,6 +74,10 @@ def test_a_location_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(m
     assert locations.strip(original, "image/jpeg") is None
 
 
+# A Photoshop resource holding IIM's City, in binary: no XMP name to find.
+IPTC_CITY = b"8BIM\x04\x04\x00\x00\x00\x00\x00\x09\x1c\x02\x5a\x00\x04Kyiv\x00"
+
+
 @pytest.mark.parametrize(
     "block",
     [
@@ -81,15 +85,34 @@ def test_a_location_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(m
         b"MM\x00*",
         b"\xff\xd8\xff\xe1\x00\x10Exif\x00\x00thumbnail",
         b"\xff\xd8\xff\xe1\x01\x00" + XMP,
+        b"\xff\xd8\xff\xed\x00\x40Photoshop 3.0\x00" + IPTC_CITY,
+        IPTC_CITY,
         b"RIFF....WEBP",
         b"iTXtXML",
     ],
-    ids=["EXIF", "TIFF", "thumbnail with EXIF", "thumbnail with XMP", "WebP", "PNG text"],
+    ids=[
+        "EXIF",
+        "TIFF",
+        "thumbnail with EXIF",
+        "thumbnail with XMP",
+        "thumbnail with IPTC",
+        "bare Photoshop block",
+        "WebP",
+        "PNG text",
+    ],
 )
 @pytest.mark.parametrize("marker", [0xFE, 0xEB], ids=["COM", "APP11 (C2PA)"])
 def test_a_metadata_block_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(marker, block):
     plain = _plain_jpeg()
     original = plain[:2] + _segment(marker, b"JP\x00\x01" + block) + plain[2:]
+
+    assert locations.strip(original, "image/jpeg") is None
+
+
+@pytest.mark.parametrize("marker", [0xFE, 0xE4, 0xEB], ids=["COM", "APP4", "APP11 (C2PA)"])
+def test_a_tiff_header_behind_an_mpf_name_counts_outside_app2(marker):
+    plain = _plain_jpeg()
+    original = plain[:2] + _segment(marker, b"MPF\x00II*\x00tags") + plain[2:]
 
     assert locations.strip(original, "image/jpeg") is None
 

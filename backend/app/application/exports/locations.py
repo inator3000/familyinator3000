@@ -511,8 +511,12 @@ _SCAN_END = re.compile(rb"\xff[^\x00\xd0-\xd7]")
 _STANDALONE = frozenset({0x01, *range(0xD0, 0xD8)})
 _MPF_ID = b"MPF\x00"
 # A segment's own bytes may hold a plain thumbnail (C2PA's, a JFXX one): that names no place,
-# and one with metadata still shows by its EXIF, XMP or APP1 marks.
-_SEGMENT_HIDDEN = tuple(marker for marker in _BINARY_HIDDEN if marker != b"\xff\xd8\xff")  # fmt: skip
+# and one with metadata still shows by its EXIF, XMP, Photoshop or APP1 marks.
+_SEGMENT_HIDDEN = (
+    *(marker for marker in _BINARY_HIDDEN if marker != b"\xff\xd8\xff"),
+    _PHOTOSHOP_ID,
+    b"8BIM",
+)
 _JUMBF_APP11 = 0xEB
 _JUMBF_ID = b"JP"
 _JUMBF_HEADER = 16  # CI, En, Z, LBox, TBox: on every segment of a box
