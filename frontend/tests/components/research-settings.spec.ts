@@ -65,7 +65,8 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
     return Response.json({ active: importing, job: 'import', import_id: 'j1', done: 1, total: 2 })
   if (new URL(request.url).pathname !== '/api/research-settings')
     return Response.json({ detail: 'not here' }, { status: 404 })
-  if (failing) return Response.json({ detail: 'Try later' }, { status: 409 })
+  if (failing && request.method === 'GET')
+    return Response.json({ detail: 'Cannot read now' }, { status: 409 })
   if (request.method === 'PATCH') {
     if (refuse) return Response.json({ detail: 'Try later' }, { status: 409 })
     const { group, on } = (await request.json()) as { group: string; on: boolean }
@@ -185,13 +186,15 @@ describe('Settings → Research suggestions', () => {
     failing = true
     await mountCard()
     const card = () => wrapper!.findComponent(PageCard)
-    expect(card().text()).toContain('Try later')
+    expect(card().text()).toContain('Cannot read now')
     expect(popup().props('show')).toBe(false)
 
     button('Edit research suggestions')!.click()
     await flushPromises()
-    expect(card().text()).not.toContain('Try later')
-    expect(document.body.querySelector('.inator-modal-card')!.textContent).toContain('Try later')
+    expect(card().text()).not.toContain('Cannot read now')
+    expect(document.body.querySelector('.inator-modal-card')!.textContent).toContain(
+      'Cannot read now',
+    )
 
     failing = false
     button('Retry')!.click()
@@ -253,8 +256,26 @@ describe('Settings → Research suggestions', () => {
     off = ['names']
     switchOf('Photo').click()
     await flushPromises()
-    expect(document.body.textContent).toContain('Try later')
-    expect(document.body.textContent).toContain('8 of 9 checks on')
+    const card = () => wrapper!.findComponent(PageCard).text()
+    expect(document.body.querySelector('.inator-modal-card')!.textContent).toContain('Try later')
+    expect(card()).not.toContain('Try later')
+    expect(card()).toContain('8 of 9 checks on')
+
+    // Read in the popup, it goes with it: nothing stays on the card to dismiss.
+    button('Close')!.click()
+    await flushPromises()
+    expect(card()).not.toContain('Try later')
+  })
+
+  it('keeps a refusal in view when the read after it fails too', async () => {
+    await openPopup()
+    refuse = true
+    failing = true
+    switchOf('Photo').click()
+    await flushPromises()
+    const popupText = document.body.querySelector('.inator-modal-card')!.textContent
+    expect(popupText).toContain('Try later')
+    expect(popupText).toContain('Cannot read now')
   })
 
   it('tells only someone who cannot change them that they cannot', async () => {

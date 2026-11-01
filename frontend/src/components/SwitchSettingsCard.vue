@@ -62,6 +62,12 @@ async function load() {
 }
 onMounted(load)
 
+function closePopup() {
+  open.value = false
+  // Read in the popup, a refusal goes with it; one that comes later still shows on the card.
+  failure.value = ''
+}
+
 function openPopup() {
   open.value = true
   failure.value = ''
@@ -119,10 +125,18 @@ const summary = computed(() =>
     </div>
   </PageCard>
 
-  <ModalCard :show="open" :title="title" size="medium" @update:show="open = $event">
+  <ModalCard
+    :show="open"
+    :title="title"
+    size="medium"
+    @update:show="(value: boolean) => !value && closePopup()"
+  >
     <p v-if="!auth.canWrite" class="fam-switches__intro">
       Only owners and editors can change them.
     </p>
+    <InlineNotice v-if="failure" tone="error" class="fam-switches__notice">
+      {{ failure }}
+    </InlineNotice>
     <InlineNotice v-if="loadFailure" tone="error" class="fam-switches__notice">
       {{ loadFailure }}
       <template #action>
@@ -131,9 +145,6 @@ const summary = computed(() =>
     </InlineNotice>
     <LoadingState v-else-if="!state" :label="`Loading the ${what}…`" />
     <template v-else>
-      <InlineNotice v-if="failure" tone="error" class="fam-switches__notice">
-        {{ failure }}
-      </InlineNotice>
       <FormStack class="fam-switches__list">
         <ToggleField
           v-for="item in switches"
@@ -149,7 +160,7 @@ const summary = computed(() =>
     </template>
     <template #footer>
       <ModalFooter>
-        <SoftButton @click="open = false">Close</SoftButton>
+        <SoftButton @click="closePopup">Close</SoftButton>
       </ModalFooter>
     </template>
   </ModalCard>
