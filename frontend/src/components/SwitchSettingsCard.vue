@@ -62,6 +62,12 @@ async function load() {
 }
 onMounted(load)
 
+function retry() {
+  // A refusal that read the same as this failure goes with it.
+  failure.value = ''
+  void load()
+}
+
 function closePopup() {
   open.value = false
   // Read in the popup, a refusal goes with it; one that comes later still shows on the card.
@@ -94,6 +100,8 @@ async function toggle(key: Key, on: boolean) {
   }
 }
 
+// Offline the save and the read after it fail in one sentence: it is said once, with its Retry.
+const refusal = computed(() => (failure.value === loadFailure.value ? '' : failure.value))
 const isOn = (key: Key) => (state.value as Record<Key, boolean> | null)?.[key] ?? false
 const summary = computed(() =>
   state.value
@@ -109,12 +117,12 @@ const summary = computed(() =>
     <InlineNotice v-if="loadFailure && !open" tone="error" class="fam-switches__notice">
       {{ loadFailure }}
       <template #action>
-        <SoftButton size="tiny" :disabled="loading" @click="load">Retry</SoftButton>
+        <SoftButton size="tiny" :disabled="loading" @click="retry">Retry</SoftButton>
       </template>
     </InlineNotice>
     <!-- The popup can close while a save is on its way: a refusal still has to be seen. -->
-    <InlineNotice v-if="failure && !open" tone="error" class="fam-switches__notice">
-      {{ failure }}
+    <InlineNotice v-if="refusal && !open" tone="error" class="fam-switches__notice">
+      {{ refusal }}
     </InlineNotice>
     <div class="fam-switches__open">
       <SoftButton @click="openPopup">
@@ -134,13 +142,13 @@ const summary = computed(() =>
     <p v-if="!auth.canWrite" class="fam-switches__intro">
       Only owners and editors can change them.
     </p>
-    <InlineNotice v-if="failure" tone="error" class="fam-switches__notice">
-      {{ failure }}
+    <InlineNotice v-if="refusal" tone="error" class="fam-switches__notice">
+      {{ refusal }}
     </InlineNotice>
     <InlineNotice v-if="loadFailure" tone="error" class="fam-switches__notice">
       {{ loadFailure }}
       <template #action>
-        <SoftButton size="tiny" :disabled="loading" @click="load">Retry</SoftButton>
+        <SoftButton size="tiny" :disabled="loading" @click="retry">Retry</SoftButton>
       </template>
     </InlineNotice>
     <LoadingState v-else-if="!state" :label="`Loading the ${what}…`" />

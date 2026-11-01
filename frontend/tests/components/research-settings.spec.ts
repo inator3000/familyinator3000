@@ -267,6 +267,31 @@ describe('Settings → Research suggestions', () => {
     expect(card()).not.toContain('Try later')
   })
 
+  it('takes a refusal away with the popup by the kit’s own ways out too', async () => {
+    await openPopup()
+    refuse = true
+    switchOf('Photo').click()
+    await flushPromises()
+    popup().vm.$emit('update:show', false)
+    await flushPromises()
+    expect(wrapper!.findComponent(PageCard).text()).not.toContain('Try later')
+  })
+
+  it('says it once when the save and the read after it fail alike, and Retry clears it', async () => {
+    await openPopup()
+    mocks.fetcher.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+    switchOf('Photo').click()
+    await flushPromises()
+    const notices = () => document.body.querySelectorAll('.inator-modal-card .inator-inline-notice')
+    expect(notices()).toHaveLength(1)
+
+    mocks.fetcher.mockImplementation(reply)
+    button('Retry')!.click()
+    await flushPromises()
+    expect(notices()).toHaveLength(0)
+    expect(switches()).toHaveLength(9)
+  })
+
   it('keeps a refusal in view when the read after it fails too', async () => {
     await openPopup()
     refuse = true
