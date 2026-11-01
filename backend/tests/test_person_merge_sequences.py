@@ -166,6 +166,53 @@ async def test_a_merged_person_s_primary_missing_photo_does_not_make_a_second_pr
     assert rows[rows.index("2 _PRIM Y") - 1] == "1 OBJE @O1@", olena
 
 
+async def test_with_no_portrait_the_first_missing_file_marked_primary_is_the_only_primary(
+    owner, api_database, stores
+):
+    await _imported_olenas(
+        owner,
+        api_database,
+        stores,
+        _olenas(("1 OBJE @O1@", "2 _PRIM Y", "1 OBJE @O2@", "2 _PRIM Y"), version="5.5.1"),
+    )
+
+    text = (await export(owner, "5.5.1")).decode()
+
+    (olena,) = [chunk for chunk in text.split("\n0 ") if "1 NAME Olena /Savchuk/" in chunk]
+    rows = olena.splitlines()
+    assert olena.count("_PRIM Y") == 1, olena
+    assert rows[rows.index("2 _PRIM Y") - 1] == "1 OBJE @O1@", olena
+    assert "1 OBJE @O2@" in rows, olena
+
+
+@pytest.mark.parametrize("version", ["7.0", "5.5.1"])
+async def test_a_portrait_set_in_the_app_is_the_only_primary_beside_a_primary_missing_file(
+    owner, api_database, stores, version
+):
+    # No merge: Olena has a missing file marked primary, then gets a portrait in the app.
+    (first,) = await _imported_olenas(
+        owner, api_database, stores, _olenas(("1 OBJE @O1@", "2 _PRIM Y"), version="5.5.1")
+    )
+    status, photo = await upload(
+        owner, image_bytes(size=(400, 400)), "own.png", person_id=first["id"]
+    )
+    assert status == 201, photo
+    await owner.ok(
+        "PUT",
+        f"/api/people/{first['id']}/portrait",
+        {"media_id": photo["id"], "crop": {"x": 0, "y": 0, "w": 0.5, "h": 0.5}},
+    )
+
+    text = (await export(owner, version)).decode()
+
+    (olena,) = [chunk for chunk in text.split("\n0 ") if "1 NAME Olena /Savchuk/" in chunk]
+    rows = olena.splitlines()
+    assert olena.count("_PRIM Y") == 1, olena
+    assert rows[rows.index("2 _PRIM Y") - 1] != "1 OBJE @O1@", olena
+    # The record's other link, the missing file, is still there.
+    assert "1 OBJE @O1@" in rows, olena
+
+
 async def test_a_merged_person_s_primary_missing_photo_leaves_the_survivor_s_portrait_primary(
     owner, api_database, stores
 ):
@@ -189,6 +236,11 @@ async def test_a_merged_person_s_primary_missing_photo_leaves_the_survivor_s_por
     rows = olena.splitlines()
     assert olena.count("_PRIM Y") == 1, olena
     assert rows[rows.index("2 _PRIM Y") - 1] != "1 OBJE @O2@", olena
+    # The merge settled it: with the portrait gone, the dropped mark does not come back.
+    await owner.ok("DELETE", f"/api/people/{first['id']}/portrait")
+    text = (await export(owner, "5.5.1")).decode()
+    (olena,) = [chunk for chunk in text.split("\n0 ") if "1 NAME Olena /Savchuk/" in chunk]
+    assert "_PRIM Y" not in olena, olena
 
 
 async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survivor(

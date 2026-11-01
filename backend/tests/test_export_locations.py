@@ -752,7 +752,7 @@ async def test_the_gedzip_strips_photo_locations_unless_kept(owner, stores):
 
 
 def test_a_list_too_long_for_the_zip_comment_ends_in_the_mark_the_dialog_reads():
-    names = [f"media/{'x' * 190}{number}.jpg" for number in range(400)]
+    names = [f"media/{'ф' * 190}{number}.jpg" for number in range(400)]  # the limit is in bytes
 
     comment = files.summary(False, names)
 

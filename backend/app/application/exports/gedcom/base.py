@@ -379,6 +379,8 @@ class ExporterBase:
                 )
             )
         found += self.missing_by.get((kind, target_id), [])
+        # The app's portrait comes first; a missing file marked primary is not a second one.
+        primary = next((target for target in found if target.primary), None)
         for target in found:
             obje = line.add("OBJE", target.xref, verbatim=True)
             if target.crop is not None:
@@ -388,7 +390,7 @@ class ExporterBase:
                 ):
                     crop.add(part, str(max(0, int(number))))
             obje.put("TITL", target.title)
-            if target.primary:
+            if target is primary:
                 obje.add(target.prim_tag, "Y")
             if isinstance(target.kept, dict):
                 data = target.kept.get("data") or {}
