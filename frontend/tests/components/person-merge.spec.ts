@@ -240,13 +240,162 @@ describe('merging a duplicate person', () => {
     )
   })
 
+  it('says so when the two are both children of one family, and asks the same way', async () => {
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [],
+        relation_conflicts: [
+          {
+            family_id: 'fam',
+            child_id: TWIN,
+            child_name: 'Микола Коваленко',
+            parent_id: 'petro',
+            parent_name: 'Петро Коваленко',
+            co_parent_name: 'Ольга Коваленко',
+            kept: 'birth',
+            other: 'adopted',
+            chosen: 'birth',
+          },
+        ],
+      })
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain('are both children of one family')
+    expect(modalText()).not.toContain('Two families of one couple')
+    buttons('Adopted').at(-1)!.click()
+    await flushPromises()
+    buttons('Merge').at(-1)!.click()
+    await flushPromises()
+    const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
+    expect(await merges[0]!.json()).toEqual({
+      into: TWIN,
+      relations: [{ family_id: 'fam', child_id: TWIN, parent_id: 'petro', relation: 'adopted' }],
+    })
+  })
+
+  it('names the other parent where one child and parent are asked about in two families, and keeps the answers apart', async () => {
+    const row = {
+      child_id: TWIN,
+      child_name: 'Микола Коваленко',
+      parent_id: 'petro',
+      parent_name: 'Петро Коваленко',
+      other: 'adopted',
+    }
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [],
+        relation_conflicts: [
+          { ...row, family_id: 'one', co_parent_name: 'Ольга', kept: 'birth', chosen: 'birth' },
+          { ...row, family_id: 'two', co_parent_name: 'Марія', kept: 'foster', chosen: 'foster' },
+        ],
+      })
+    await open()
+    await pickTheTwin()
+    const groups = [...document.body.querySelectorAll<HTMLElement>('.n-modal fieldset')]
+    expect(groups.map((group) => group.textContent)).toEqual([
+      expect.stringContaining('child of Петро Коваленко with Ольга'),
+      expect.stringContaining('child of Петро Коваленко with Марія'),
+    ])
+    buttons('Adopted').at(-1)!.click()
+    await flushPromises()
+    buttons('Merge').at(-1)!.click()
+    await flushPromises()
+    const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
+    expect((await merges[0]!.json()).relations).toEqual([
+      { family_id: 'one', child_id: TWIN, parent_id: 'petro', relation: 'birth' },
+      { family_id: 'two', child_id: TWIN, parent_id: 'petro', relation: 'adopted' },
+    ])
+  })
+
+  it.each([
+    ['no other parent', null],
+    ['one spelling of the other parent', 'Ольга Коваленко'],
+  ])('numbers the families where %s cannot tell them apart', async (_case, coParent) => {
+    const row = {
+      child_id: TWIN,
+      child_name: 'Микола Коваленко',
+      parent_id: 'petro',
+      parent_name: 'Петро Коваленко',
+      co_parent_name: coParent,
+      kept: 'birth',
+      other: 'adopted',
+      chosen: 'birth',
+    }
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [],
+        relation_conflicts: [
+          { ...row, family_id: 'one' },
+          { ...row, family_id: 'two' },
+        ],
+      })
+    await open()
+    await pickTheTwin()
+    const groups = [...document.body.querySelectorAll<HTMLElement>('.n-modal fieldset')]
+    expect(groups.map((group) => group.textContent)).toEqual([
+      expect.stringContaining('child of Петро Коваленко in family 1 of 2'),
+      expect.stringContaining('child of Петро Коваленко in family 2 of 2'),
+    ])
+    const labelled = [...document.body.querySelectorAll('.n-modal fieldset [aria-label]')]
+    expect(labelled.map((control) => control.getAttribute('aria-label'))).toEqual([
+      expect.stringContaining('in family 1 of 2'),
+      expect.stringContaining('in family 2 of 2'),
+    ])
+  })
+
+  it('explains both kinds of disagreement when a merge has both', async () => {
+    const row = {
+      family_id: 'fam',
+      parent_id: 'petro',
+      parent_name: 'Петро Коваленко',
+      co_parent_name: 'Ольга Коваленко',
+      kept: 'birth',
+      other: 'adopted',
+      chosen: 'birth',
+    }
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [],
+        relation_conflicts: [
+          { ...row, child_id: TWIN, child_name: 'Микола Коваленко' },
+          {
+            ...row,
+            family_id: 'fam3',
+            child_id: TWIN,
+            child_name: 'Микола Коваленко',
+            parent_id: 'olha',
+            parent_name: 'Ольга Коваленко',
+            co_parent_name: 'Петро Коваленко',
+          },
+          { ...row, family_id: 'fam2', child_id: 'ivan', child_name: 'Іван Коваленко' },
+        ],
+      })
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain('are both children of one family')
+    expect(modalText()).toContain('Two families of one couple')
+    expect(modalText()).toContain('The answer of the person who stays is preselected')
+    expect(modalText()).not.toContain(' with Ольга')
+    expect(modalText()).not.toContain(' in family ')
+  })
+
   it('asks which claim to keep where the joined families disagree on a child, and sends it', async () => {
     // Audit 2 B-P2-3 / Misaka 20484: no stored conflict, the member picks at the merge.
     const conflict = {
+      family_id: 'fam',
       child_id: 'ivan',
       child_name: 'Іван Коваленко',
       parent_id: TWIN,
       parent_name: 'Микола Коваленко',
+      co_parent_name: 'Ольга Коваленко',
       kept: 'birth',
       other: 'adopted',
       chosen: 'birth',
@@ -262,6 +411,7 @@ describe('merging a duplicate person', () => {
     await pickTheTwin()
     const group = document.body.querySelector<HTMLElement>('.n-modal fieldset')!
     expect(group.textContent).toContain('Іван Коваленко, child of Микола Коваленко')
+    expect(modalText()).not.toContain('are both children of one family')
     const radios = [...group.querySelectorAll<HTMLElement>('[role="radio"]')]
     expect(radios.map((radio) => radio.textContent?.trim())).toEqual(['Birth', 'Adopted'])
     expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['true', 'false'])
@@ -274,7 +424,7 @@ describe('merging a duplicate person', () => {
     expect(merges).toHaveLength(1)
     expect(await merges[0]!.json()).toEqual({
       into: TWIN,
-      relations: [{ child_id: 'ivan', parent_id: TWIN, relation: 'adopted' }],
+      relations: [{ family_id: 'fam', child_id: 'ivan', parent_id: TWIN, relation: 'adopted' }],
     })
   })
 

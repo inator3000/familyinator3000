@@ -4543,6 +4543,12 @@
             "title": "Child Id",
             "type": "string"
           },
+          "family_id": {
+            "description": "The family of the relation_conflicts row",
+            "format": "uuid",
+            "title": "Family Id",
+            "type": "string"
+          },
           "parent_id": {
             "format": "uuid",
             "title": "Parent Id",
@@ -4554,6 +4560,7 @@
           }
         },
         "required": [
+          "family_id",
           "child_id",
           "parent_id",
           "relation"
@@ -4563,7 +4570,7 @@
       },
       "MergeRelationConflictOut": {
         "additionalProperties": false,
-        "description": "Two families of one couple, joined by the merge, disagree on how a child belongs\nto one of the couple.",
+        "description": "Two families of one couple, joined by the merge, or the two people merged, both\nchildren of one family, disagree on how a child belongs to one of the couple.",
         "properties": {
           "child_id": {
             "format": "uuid",
@@ -4578,13 +4585,31 @@
             "$ref": "#/components/schemas/ChildRelation",
             "description": "The claim the merge keeps"
           },
+          "co_parent_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parent's partner in that family",
+            "title": "Co Parent Name"
+          },
+          "family_id": {
+            "description": "The family that stays",
+            "format": "uuid",
+            "title": "Family Id",
+            "type": "string"
+          },
           "kept": {
             "$ref": "#/components/schemas/ChildRelation",
-            "description": "The claim of the family that stays"
+            "description": "The claim of the family or person that stays"
           },
           "other": {
             "$ref": "#/components/schemas/ChildRelation",
-            "description": "The claim of the family joined into it"
+            "description": "The claim of the family or person merged into it"
           },
           "parent_id": {
             "format": "uuid",
@@ -4597,10 +4622,12 @@
           }
         },
         "required": [
+          "family_id",
           "child_id",
           "child_name",
           "parent_id",
           "parent_name",
+          "co_parent_name",
           "kept",
           "other",
           "chosen"
@@ -6383,7 +6410,7 @@
             "type": "string"
           },
           "relations": {
-            "description": "Which claim to keep where the preview's relation_conflicts disagree; the kept family's where none is given",
+            "description": "Which claim to keep where the preview's relation_conflicts disagree; the kept one's where none is given",
             "items": {
               "$ref": "#/components/schemas/MergeRelationChoiceIn"
             },
@@ -6490,7 +6517,7 @@
             "description": "The person that stays, after the merge (the preview: as it would be)"
           },
           "relation_conflicts": {
-            "description": "Children whose two joined families disagree on a parent: pick with relations",
+            "description": "Children with two claims on a parent, from two joined families or from the two people merged: pick with relations",
             "items": {
               "$ref": "#/components/schemas/MergeRelationConflictOut"
             },
@@ -45040,7 +45067,7 @@
     },
     "/api/people/{person_id}/merge": {
       "post": {
-        "description": "Merge the person into ``into``, which stays (its id, primary name and portrait;\nit takes the merged person's portrait only if it has none). The merged person's names\nbecome its other names (an identical one once); events move, an identical one (type,\ndate, place, description) kept once with the citations of both, different ones kept as\ncompeting claims; their place in families passes to it, and two families of the same\ncouple become one (where they disagree on how a child belongs to one of the couple, the\nkept family's claim stands unless ``relations`` picks the other: the preview's\n``relation_conflicts``); citations, photos, missing files and the Home person follow. The merged person's id then\nreads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.\n422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),\n``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than\ntwo birth parents: merge the parents first), ``person.merge_relation_choice`` (a choice\nthat is not one of a disagreement's claims).",
+        "description": "Merge the person into ``into``, which stays (its id, primary name and portrait;\nit takes the merged person's portrait only if it has none). The merged person's names\nbecome its other names (an identical one once); events move, an identical one (type,\ndate, place, description) kept once with the citations of both, different ones kept as\ncompeting claims; their place in families passes to it, and two families of the same\ncouple become one (where they disagree on how a child belongs to one of the couple, the\nkept family's claim stands unless ``relations`` picks the other: the preview's\n``relation_conflicts``; the same for two people who are both children of one family, the\nkept person's claim first); citations, photos, missing files and the Home person follow. The merged person's id then\nreads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.\n422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),\n``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than\ntwo birth parents: merge the parents first), ``person.merge_relation_choice`` (a choice\nthat is not one of a disagreement's claims).",
         "operationId": "merge_person_api_people__person_id__merge_post",
         "parameters": [
           {

@@ -1068,7 +1068,8 @@ export interface paths {
          *     competing claims; their place in families passes to it, and two families of the same
          *     couple become one (where they disagree on how a child belongs to one of the couple, the
          *     kept family's claim stands unless ``relations`` picks the other: the preview's
-         *     ``relation_conflicts``); citations, photos, missing files and the Home person follow. The merged person's id then
+         *     ``relation_conflicts``; the same for two people who are both children of one family, the
+         *     kept person's claim first); citations, photos, missing files and the Home person follow. The merged person's id then
          *     reads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.
          *     422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),
          *     ``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than
@@ -3301,6 +3302,12 @@ export interface components {
              */
             child_id: string;
             /**
+             * Family Id
+             * Format: uuid
+             * @description The family of the relation_conflicts row
+             */
+            family_id: string;
+            /**
              * Parent Id
              * Format: uuid
              */
@@ -3310,8 +3317,8 @@ export interface components {
         };
         /**
          * MergeRelationConflictOut
-         * @description Two families of one couple, joined by the merge, disagree on how a child belongs
-         *     to one of the couple.
+         * @description Two families of one couple, joined by the merge, or the two people merged, both
+         *     children of one family, disagree on how a child belongs to one of the couple.
          */
         MergeRelationConflictOut: {
             /**
@@ -3323,9 +3330,20 @@ export interface components {
             child_name: string;
             /** @description The claim the merge keeps */
             chosen: components["schemas"]["ChildRelation"];
-            /** @description The claim of the family that stays */
+            /**
+             * Co Parent Name
+             * @description The parent's partner in that family
+             */
+            co_parent_name: string | null;
+            /**
+             * Family Id
+             * Format: uuid
+             * @description The family that stays
+             */
+            family_id: string;
+            /** @description The claim of the family or person that stays */
             kept: components["schemas"]["ChildRelation"];
-            /** @description The claim of the family joined into it */
+            /** @description The claim of the family or person merged into it */
             other: components["schemas"]["ChildRelation"];
             /**
              * Parent Id
@@ -3988,7 +4006,7 @@ export interface components {
             into: string;
             /**
              * Relations
-             * @description Which claim to keep where the preview's relation_conflicts disagree; the kept family's where none is given
+             * @description Which claim to keep where the preview's relation_conflicts disagree; the kept one's where none is given
              */
             relations?: components["schemas"]["MergeRelationChoiceIn"][];
         };
@@ -4062,7 +4080,7 @@ export interface components {
             person: components["schemas"]["PersonOut"];
             /**
              * Relation Conflicts
-             * @description Children whose two joined families disagree on a parent: pick with relations
+             * @description Children with two claims on a parent, from two joined families or from the two people merged: pick with relations
              */
             relation_conflicts: components["schemas"]["MergeRelationConflictOut"][];
             /**

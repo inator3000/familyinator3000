@@ -666,6 +666,7 @@ class PersonOut(PersonSummaryOut):
 
 
 class MergeRelationChoiceIn(StrictRequestModel):
+    family_id: UUID = Field(description="The family of the relation_conflicts row")
     child_id: UUID
     parent_id: UUID
     relation: ChildRelation = Field(description="One of the two claims (relation_conflicts)")
@@ -677,7 +678,7 @@ class PersonMergeIn(StrictRequestModel):
         default_factory=list,
         max_length=1000,
         description="Which claim to keep where the preview's relation_conflicts disagree; "
-        "the kept family's where none is given",
+        "the kept one's where none is given",
     )
 
 
@@ -735,15 +736,17 @@ class FamilyWarningOut(StrictResponseModel):
 
 
 class MergeRelationConflictOut(StrictResponseModel):
-    """Two families of one couple, joined by the merge, disagree on how a child belongs
-    to one of the couple."""
+    """Two families of one couple, joined by the merge, or the two people merged, both
+    children of one family, disagree on how a child belongs to one of the couple."""
 
+    family_id: UUID = Field(description="The family that stays")
     child_id: UUID
     child_name: str
     parent_id: UUID
     parent_name: str
-    kept: ChildRelation = Field(description="The claim of the family that stays")
-    other: ChildRelation = Field(description="The claim of the family joined into it")
+    co_parent_name: str | None = Field(description="The parent's partner in that family")
+    kept: ChildRelation = Field(description="The claim of the family or person that stays")
+    other: ChildRelation = Field(description="The claim of the family or person merged into it")
     chosen: ChildRelation = Field(description="The claim the merge keeps")
 
 
@@ -753,7 +756,8 @@ class PersonMergeOut(StrictResponseModel):
     )
     moves: PersonMergeMovesOut
     relation_conflicts: list[MergeRelationConflictOut] = Field(
-        description="Children whose two joined families disagree on a parent: pick with relations"
+        description="Children with two claims on a parent, from two joined families or from the "
+        "two people merged: pick with relations"
     )
     warnings: list[FamilyWarningOut] = Field(
         description="Partners the merge makes one another's ancestor (saved all the same)"

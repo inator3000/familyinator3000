@@ -423,7 +423,7 @@ async def _disagreeing_families(alice: Member) -> dict:
     twin = await alice.person(name("Petro", "Melnyk"), sex="male")
     oksana = await alice.person(name("Оксана", "Мельник"), sex="female")
     ivan = await alice.person(name("Іван", "Мельник"), sex="male")
-    await alice.ok(
+    family = await alice.ok(
         "POST",
         "/api/families",
         {
@@ -441,7 +441,7 @@ async def _disagreeing_families(alice: Member) -> dict:
             "children": [{"person_id": ivan["id"], "relation2": "adopted"}],
         },
     )
-    return {"petro": petro, "twin": twin, "oksana": oksana, "ivan": ivan}
+    return {"petro": petro, "twin": twin, "oksana": oksana, "ivan": ivan, "family": family}
 
 
 async def _relation_to(alice: Member, child: dict, parent: dict) -> str:
@@ -465,10 +465,12 @@ async def test_joined_families_that_disagree_on_a_child_list_it_and_keep_the_kep
     )
     assert preview["relation_conflicts"] == [
         {
+            "family_id": people["family"]["id"],
             "child_id": ivan["id"],
             "child_name": "Іван Мельник",
             "parent_id": petro["id"],
             "parent_name": "Петро Мельник",
+            "co_parent_name": "Оксана Мельник",
             "kept": "birth",
             "other": "adopted",
             "chosen": "birth",
@@ -483,7 +485,12 @@ async def test_the_other_claim_picked_for_a_merge_is_the_one_kept(api_database, 
     alice = await member(api_database, "alice")
     people = await _disagreeing_families(alice)
     petro, twin, ivan = people["petro"], people["twin"], people["ivan"]
-    choice = {"child_id": ivan["id"], "parent_id": petro["id"], "relation": "adopted"}
+    choice = {
+        "family_id": people["family"]["id"],
+        "child_id": ivan["id"],
+        "parent_id": petro["id"],
+        "relation": "adopted",
+    }
     body = {"into": petro["id"], "relations": [choice]}
     preview = await alice.ok("POST", f"/api/people/{twin['id']}/merge-preview", body)
     assert preview["relation_conflicts"][0]["chosen"] == "adopted"
@@ -492,15 +499,342 @@ async def test_the_other_claim_picked_for_a_merge_is_the_one_kept(api_database, 
     assert await _relation_to(alice, ivan, people["oksana"]) == "birth"
 
 
+async def _duplicate_child(alice: Member, ivan_link: dict | None = None, **twin_link: str) -> dict:
+    """Petro and Oksana with their son Ivan, and Ivan entered again in the same family."""
+
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    oksana = await alice.person(name("Оксана", "Мельник"), sex="female")
+    ivan = await alice.person(name("Іван", "Мельник"), sex="male")
+    twin = await alice.person(name("Ivan", "Melnyk"), sex="male")
+    family = await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": petro["id"],
+            "partner2_id": oksana["id"],
+            "children": [
+                {"person_id": ivan["id"], **(ivan_link or {})},
+                {"person_id": twin["id"], **twin_link},
+            ],
+        },
+    )
+    return {"petro": petro, "oksana": oksana, "ivan": ivan, "twin": twin, "family": family}
+
+
+async def test_a_duplicate_child_in_one_family_asks_and_keeps_the_survivor_s_relation(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    people = await _duplicate_child(alice, relation1="adopted")
+    petro, ivan, twin = people["petro"], people["ivan"], people["twin"]
+
+    preview = await alice.ok(
+        "POST", f"/api/people/{twin['id']}/merge-preview", {"into": ivan["id"]}
+    )
+
+    assert preview["relation_conflicts"] == [
+        {
+            "family_id": people["family"]["id"],
+            "child_id": ivan["id"],
+            "child_name": "Іван Мельник",
+            "parent_id": petro["id"],
+            "parent_name": "Петро Мельник",
+            "co_parent_name": "Оксана Мельник",
+            "kept": "birth",
+            "other": "adopted",
+            "chosen": "birth",
+        }
+    ]
+    merged = await _merge(alice, twin["id"], ivan["id"])
+    assert merged["relation_conflicts"] == preview["relation_conflicts"]
+    assert await _relation_to(alice, ivan, petro) == "birth"
+
+
+async def test_the_other_relation_picked_for_a_duplicate_child_is_the_one_kept(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    people = await _duplicate_child(alice, relation1="adopted", relation2="foster")
+    petro, oksana, ivan, twin = people["petro"], people["oksana"], people["ivan"], people["twin"]
+    choice = {
+        "family_id": people["family"]["id"],
+        "child_id": ivan["id"],
+        "parent_id": petro["id"],
+        "relation": "adopted",
+    }
+    body = {"into": ivan["id"], "relations": [choice]}
+
+    preview = await alice.ok("POST", f"/api/people/{twin['id']}/merge-preview", body)
+
+    assert [(row["parent_id"], row["chosen"]) for row in preview["relation_conflicts"]] == [
+        (petro["id"], "adopted"),
+        (oksana["id"], "birth"),
+    ]
+    await alice.ok("POST", f"/api/people/{twin['id']}/merge", body)
+    assert await _relation_to(alice, ivan, petro) == "adopted"
+    assert await _relation_to(alice, ivan, oksana) == "birth"
+
+
+async def test_a_duplicate_child_that_agrees_is_not_asked_about(api_database, file_store) -> None:
+    alice = await member(api_database, "alice")
+    people = await _duplicate_child(alice)
+
+    preview = await alice.ok(
+        "POST", f"/api/people/{people['twin']['id']}/merge-preview", {"into": people["ivan"]["id"]}
+    )
+
+    assert preview["relation_conflicts"] == []
+
+
+async def test_each_row_of_a_duplicate_child_names_the_parent_s_partner(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    people = await _duplicate_child(
+        alice,
+        ivan_link={"relation1": "adopted", "relation2": "adopted"},
+        relation1="foster",
+        relation2="foster",
+    )
+    preview = await alice.ok(
+        "POST", f"/api/people/{people['twin']['id']}/merge-preview", {"into": people["ivan"]["id"]}
+    )
+    assert [
+        (row["parent_name"], row["co_parent_name"]) for row in preview["relation_conflicts"]
+    ] == [
+        ("Петро Мельник", "Оксана Мельник"),
+        ("Оксана Мельник", "Петро Мельник"),
+    ]
+
+
+async def test_a_duplicate_child_s_relation_pick_counts_for_the_birth_parent_rule(
+    api_database, file_store
+) -> None:
+    # Ivan is adopted by Petro and has a second birth parent elsewhere: picking the twin's
+    # «birth» for Petro would give him three.
+    alice = await member(api_database, "alice")
+    people = await _duplicate_child(alice, ivan_link={"relation1": "adopted"})
+    petro, ivan, twin = people["petro"], people["ivan"], people["twin"]
+    other = await alice.person(name("Марія", "Мельник"), sex="female")
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": other["id"], "children": [{"person_id": ivan["id"]}]},
+    )
+
+    choice = {
+        "family_id": people["family"]["id"],
+        "child_id": ivan["id"],
+        "parent_id": petro["id"],
+        "relation": "birth",
+    }
+    words = await _refusal_words(alice, "merge", twin, {"into": ivan["id"], "relations": [choice]})
+    assert words.endswith("Merge the parents first, or try the other answer")
+
+    await _merge(alice, twin["id"], ivan["id"])
+    assert await _relation_to(alice, ivan, petro) == "adopted"
+
+
+async def _refusal_words(alice: Member, path: str, source: dict, payload: dict) -> str:
+    status, body, _cookies = await alice.call("POST", f"/api/people/{source['id']}/{path}", payload)
+    assert (status, body["detail"]["code"]) == (422, "person.merge_birth_parents")
+    return body["detail"]["message"]
+
+
+async def test_a_birth_parent_refusal_names_only_the_ways_out_that_exist(
+    api_database, file_store
+) -> None:
+    alice = await member(api_database, "alice")
+    first = "They have different birth parents: merged, the person would have more than two. "
+    first += "Merge the parents first"
+
+    # No shared family: nothing to answer, and the swap breaks the same rule.
+    a, b, c = [await alice.person(name(given)) for given in ("А", "Б", "В")]
+    x = await alice.person(name("Хома"))
+    y = await alice.person(name("Хома"))
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": a["id"], "partner2_id": b["id"], "children": [{"person_id": x["id"]}]},
+    )
+    await alice.ok(
+        "POST", "/api/families", {"partner1_id": c["id"], "children": [{"person_id": y["id"]}]}
+    )
+    for source, target in ((x, y), (y, x)):
+        for path in ("merge-preview", "merge"):
+            assert await _refusal_words(alice, path, source, {"into": target["id"]}) == first
+
+    # Ivan's birth link to Petro with the twin's birth parent makes three, the twin's
+    # adopted link makes two: the swap is the way out.
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    ivan = await alice.person(name("Іван", "Мельник"), sex="male")
+    twin = await alice.person(name("Ivan", "Melnyk"), sex="male")
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": petro["id"],
+            "children": [
+                {"person_id": ivan["id"]},
+                {"person_id": twin["id"], "relation1": "adopted"},
+            ],
+        },
+    )
+    for given, child in (("Марія", ivan), ("Ольга", twin)):
+        parent = await alice.person(name(given, "Мельник"), sex="female")
+        await alice.ok(
+            "POST",
+            "/api/families",
+            {"partner1_id": parent["id"], "children": [{"person_id": child["id"]}]},
+        )
+    words = await _refusal_words(alice, "merge-preview", twin, {"into": ivan["id"]})
+    assert words == f"{first}, or try keeping the other person"
+    await alice.ok("POST", f"/api/people/{ivan['id']}/merge-preview", {"into": twin["id"]})
+
+
+async def test_a_duplicate_child_s_pick_reads_each_parent_with_the_twin_listed_first(
+    api_database, file_store
+) -> None:
+    # The twin's link comes first in the family, and the pick is about the second parent.
+    alice = await member(api_database, "alice")
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    oksana = await alice.person(name("Оксана", "Мельник"), sex="female")
+    ivan = await alice.person(name("Іван", "Мельник"), sex="male")
+    twin = await alice.person(name("Ivan", "Melnyk"), sex="male")
+    family = await alice.ok(
+        "POST",
+        "/api/families",
+        {
+            "partner1_id": petro["id"],
+            "partner2_id": oksana["id"],
+            "children": [
+                {"person_id": twin["id"], "relation1": "foster"},
+                {"person_id": ivan["id"], "relation2": "adopted"},
+            ],
+        },
+    )
+    other = await alice.person(name("Марія", "Мельник"), sex="female")
+    await alice.ok(
+        "POST",
+        "/api/families",
+        {"partner1_id": other["id"], "children": [{"person_id": ivan["id"]}]},
+    )
+    choice = {
+        "family_id": family["id"],
+        "child_id": ivan["id"],
+        "parent_id": oksana["id"],
+        "relation": "birth",
+    }
+
+    status, code, _ = await alice.refused(
+        "POST", f"/api/people/{twin['id']}/merge", {"into": ivan["id"], "relations": [choice]}
+    )
+
+    assert (status, code) == (422, "person.merge_birth_parents")
+    await _merge(alice, twin["id"], ivan["id"])
+    assert await _relation_to(alice, ivan, oksana) == "adopted"
+
+
+async def test_a_duplicate_child_in_two_families_of_one_parent_is_asked_once_per_family(
+    api_database, file_store
+) -> None:
+    # Rei r1 on #219: keyed by child and parent alone, the last row's answer won in both
+    # families, and the preview had shown something else.
+    alice = await member(api_database, "alice")
+    petro = await alice.person(name("Петро", "Мельник"), sex="male")
+    oksana = await alice.person(name("Оксана", "Мельник"), sex="female")
+    maria = await alice.person(name("Марія", "Мельник"), sex="female")
+    ivan = await alice.person(name("Іван", "Мельник"), sex="male")
+    twin = await alice.person(name("Ivan", "Melnyk"), sex="male")
+
+    async def family_with(partner: dict, ours: str, theirs: str) -> dict:
+        return await alice.ok(
+            "POST",
+            "/api/families",
+            {
+                "partner1_id": petro["id"],
+                "partner2_id": partner["id"],
+                "children": [
+                    {"person_id": ivan["id"], "relation1": ours, "relation2": "foster"},
+                    {"person_id": twin["id"], "relation1": theirs, "relation2": "foster"},
+                ],
+            },
+        )
+
+    first = await family_with(oksana, "adopted", "foster")
+    second = await family_with(maria, "foster", "adopted")
+
+    preview = await alice.ok(
+        "POST", f"/api/people/{twin['id']}/merge-preview", {"into": ivan["id"]}
+    )
+    rows = {row["family_id"]: row for row in preview["relation_conflicts"]}
+    assert (rows[first["id"]]["chosen"], rows[first["id"]]["co_parent_name"]) == (
+        "adopted",
+        "Оксана Мельник",
+    )
+    assert (rows[second["id"]]["chosen"], rows[second["id"]]["co_parent_name"]) == (
+        "foster",
+        "Марія Мельник",
+    )
+
+    # What the dialog sends when the member leaves the preview's answers: each stands.
+    merged = await alice.ok(
+        "POST",
+        f"/api/people/{twin['id']}/merge",
+        {
+            "into": ivan["id"],
+            "relations": [
+                {
+                    "family_id": row["family_id"],
+                    "child_id": row["child_id"],
+                    "parent_id": row["parent_id"],
+                    "relation": row["chosen"],
+                }
+                for row in preview["relation_conflicts"]
+            ],
+        },
+    )
+
+    assert merged["relation_conflicts"] == preview["relation_conflicts"]
+    page = await alice.ok("GET", f"/api/people/{ivan['id']}")
+    relation = {
+        family["family_id"]: next(
+            parent["relation"]
+            for parent in family["parents"]
+            if parent["person"]["id"] == petro["id"]
+        )
+        for family in page["relatives"]["parents"]
+    }
+    assert relation == {first["id"]: "adopted", second["id"]: "foster"}
+
+
 async def test_a_merge_choice_that_is_not_one_of_the_claims_is_refused(
     api_database, file_store
 ) -> None:
     alice = await member(api_database, "alice")
     people = await _disagreeing_families(alice)
     petro, twin, ivan, oksana = people["petro"], people["twin"], people["ivan"], people["oksana"]
+    family = people["family"]["id"]
     for choice in (
-        {"child_id": ivan["id"], "parent_id": petro["id"], "relation": "foster"},
-        {"child_id": ivan["id"], "parent_id": oksana["id"], "relation": "birth"},
+        {
+            "family_id": family,
+            "child_id": ivan["id"],
+            "parent_id": petro["id"],
+            "relation": "foster",
+        },
+        {
+            "family_id": family,
+            "child_id": ivan["id"],
+            "parent_id": oksana["id"],
+            "relation": "birth",
+        },
+        # The right claim, of a family it was not asked about.
+        {
+            "family_id": ivan["id"],
+            "child_id": ivan["id"],
+            "parent_id": petro["id"],
+            "relation": "adopted",
+        },
     ):
         status, code, _ = await alice.refused(
             "POST", f"/api/people/{twin['id']}/merge", {"into": petro["id"], "relations": [choice]}

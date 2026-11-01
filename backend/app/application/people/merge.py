@@ -67,17 +67,22 @@ _EVENT_FIELDS = (
 )
 _CITATION_FIELDS = ("source_id", "page", "quality", "excerpt", "note")
 
-# (child, parent) → the relation picked where two joined families disagree.
-Choices = dict[tuple[UUID, UUID], str]
+# (family, child, parent) → the relation picked where a merge's two claims disagree. One
+# child and parent can disagree in more than one family, each with its own answer.
+Choices = dict[tuple[UUID, UUID, UUID], str]
 
 
 @dataclass(frozen=True)
 class RelationConflict:
-    """Two families of one couple, joined, disagree on how ``child`` belongs to
-    ``parent``: ``kept`` is the target's family's claim, ``other`` the merged one's."""
+    """Two families of one couple, joined, or a duplicate child's two links in one
+    family, disagree on how ``child`` belongs to ``parent``: ``kept`` is the claim of the
+    target's family (of the target), ``other`` the merged one's. ``family`` is the one
+    that stays, ``co_parent`` the parent's partner in it."""
 
+    family: UUID
     child: UUID
     parent: UUID
+    co_parent: UUID | None
     kept: str
     other: str
 
@@ -112,7 +117,7 @@ def merged_graph(
 ) -> FamilyGraph:
     """The family graph as it would be with ``source`` read as ``target``: one family per
     couple (the target's), each child once, with the relation ``choices`` picked where
-    the joined families disagree. Refuses a self-couple."""
+    two claims disagree. Refuses a self-couple."""
 
     def swap(person_id: UUID | None) -> UUID | None:
         return target if person_id == source else person_id
@@ -128,10 +133,24 @@ def merged_graph(
         if partner1 is not None and partner1 == partner2:
             raise errors.person_merge_couple()
         children: dict[UUID, ChildLink] = {}
+        twin = next((link for link in node.children if link.child_id == source), None)
         for link in node.children:
             child = swap(link.child_id)
             assert child is not None
-            children.setdefault(child, ChildLink(child, link.position, *link_relations(link)))
+            if child == target and link.child_id == target and twin is not None:
+                # A duplicate child: the target's link, but for what was picked.
+                ours = {partner1: link.relation1, partner2: link.relation2}
+                theirs = {partner1: twin.relation1, partner2: twin.relation2}
+                picked = [
+                    theirs[parent]
+                    if parent is not None
+                    and (choices or {}).get((node.id, target, parent)) == theirs[parent]
+                    else ours[parent]
+                    for parent in (partner1, partner2)
+                ]
+                children[child] = ChildLink(child, link.position, *picked)
+            else:
+                children.setdefault(child, ChildLink(child, link.position, *link_relations(link)))
         key = pair_key(partner1, partner2)
         kept = by_pair.get(key) if key else None
         if kept is not None:
@@ -145,7 +164,9 @@ def merged_graph(
                     picked = [ours.relation1, ours.relation2]
                     for index, parent in enumerate((kept.partner1_id, kept.partner2_id)):
                         theirs = relations.get(parent)
-                        if theirs is not None and (choices or {}).get((child, parent)) == theirs:
+                        if theirs is None:
+                            continue
+                        if (choices or {}).get((kept.id, child, parent)) == theirs:
                             picked[index] = theirs
                     joined[child] = ChildLink(child, ours.position, *picked)
                     continue
@@ -182,6 +203,11 @@ def link_relations(link: ChildLink) -> tuple[str, str]:
     return link.relation1, link.relation2
 
 
+def _too_many_birth_parents(after: FamilyGraph, target: UUID) -> bool:
+    affected = {target, *after.children_ids(target)}
+    return any(len(after.birth_parents(person_id)) > 2 for person_id in affected)
+
+
 def check_merge(
     graph: FamilyGraph, source: UUID, target: UUID, choices: Choices | None = None
 ) -> None:
@@ -197,9 +223,12 @@ def check_merge(
     for family in after.child_families(target):
         if target in family.partners:
             raise errors.person_merge_loop()
-    affected = {target, *after.children_ids(target)}
-    if any(len(after.birth_parents(person_id)) > 2 for person_id in affected):
-        raise errors.person_merge_parents()
+    if _too_many_birth_parents(after, target):
+        # Only the ways out that exist: a pick to take back, a swap the graph can take.
+        exits = ["the other answer"] if choices else []
+        if not _too_many_birth_parents(merged_graph(graph, target, source), source):
+            exits.append("keeping the other person")
+        raise errors.person_merge_parents(exits)
 
 
 # -- moving rows ---------------------------------------------------------------
@@ -441,10 +470,20 @@ class Merger:
     # families -----------------------------------------------------------------
 
     async def _move_child(self, family_id: UUID, old: UUID, new: UUID, link: FamilyChild) -> bool:
-        """The link of ``old`` in the family becomes ``new``'s (once); its citations follow."""
+        """The link of ``old`` in the family becomes ``new``'s (once); its citations follow.
+        Where ``new`` is a child of the family already, its link stays and any
+        disagreement between the two is settled as for two families."""
 
         twin = await self.db.get(FamilyChild, (family_id, new))
         added = twin is None
+        if not added:
+            family = await self.db.get(Family, family_id)
+            assert family is not None
+            self._settle(
+                family,
+                twin,
+                {family.partner1_id: link.relation1, family.partner2_id: link.relation2},
+            )
         if added:
             twin = FamilyChild(
                 workspace_id=self.workspace_id,
@@ -543,18 +582,21 @@ class Merger:
         await self.db.flush()
 
     def _settle(self, keep: Family, twin: FamilyChild, relation: dict) -> None:
-        """A child of both families: where the merged one's link (``relation``, by
-        parent) says otherwise than ``keep``'s, the disagreement is listed and the
-        member's choice, if any, stands."""
+        """A child with two links: where the merged one (``relation``, by parent) says
+        otherwise than ``twin``, which stays, the disagreement is listed and the member's
+        choice, if any, stands."""
 
-        for slot, parent in ((1, keep.partner1_id), (2, keep.partner2_id)):
+        for slot, parent, co_parent in (
+            (1, keep.partner1_id, keep.partner2_id),
+            (2, keep.partner2_id, keep.partner1_id),
+        ):
             ours, theirs = getattr(twin, f"relation{slot}"), relation.get(parent)
             if parent is None or theirs is None or ours == theirs:
                 continue
             self.counts.relation_conflicts.append(
-                RelationConflict(twin.child_id, parent, ours, theirs)
+                RelationConflict(keep.id, twin.child_id, parent, co_parent, ours, theirs)
             )
-            if self.choices.get((twin.child_id, parent)) == theirs:
+            if self.choices.get((keep.id, twin.child_id, parent)) == theirs:
                 setattr(twin, f"relation{slot}", theirs)
 
     def _swap(self, person_id: UUID | None) -> UUID | None:

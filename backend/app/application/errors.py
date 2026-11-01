@@ -385,11 +385,12 @@ def person_merge_relation_choice(index: int) -> InvalidInputError:
     )
 
 
-def person_merge_parents() -> InvalidInputError:
+def person_merge_parents(exits: list[str]) -> InvalidInputError:
+    tail = f", or try {' or '.join(exits)}" if exits else ""
     return InvalidInputError(
         PERSON_MERGE_PARENTS,
         "They have different birth parents: merged, the person would have more than two. "
-        "Merge the parents first",
+        f"Merge the parents first{tail}",
         params={"path": "into"},
     )
 

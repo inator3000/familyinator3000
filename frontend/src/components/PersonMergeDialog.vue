@@ -54,9 +54,22 @@ const other = shallowRef<Person | null>(null)
 /** Which of the two stays: the picked person (the default) or the page's own. */
 const keepPicked = ref(true)
 const preview = shallowRef<PersonMerge | null>(null)
-// The answers where the joined families disagree on a child, by `relationKey`.
+// The answers where two claims disagree on a child, by `relationKey`.
 const relationChoices = ref<Record<string, ChildRelation>>({})
-const relationKey = (row: MergeRelationConflict) => `${row.child_id} ${row.parent_id}`
+const relationKey = (row: MergeRelationConflict) =>
+  `${row.family_id} ${row.child_id} ${row.parent_id}`
+// One child and parent in two families: the other parent tells the rows apart, or, with
+// none or the same name in both, the family's number.
+function familyAside(row: MergeRelationConflict) {
+  const same = (preview.value?.relation_conflicts ?? []).filter(
+    (other) => other.child_id === row.child_id && other.parent_id === row.parent_id,
+  )
+  if (same.length < 2) return null
+  const name = row.co_parent_name
+  return name && same.filter((other) => other.co_parent_name === name).length === 1
+    ? `with ${name}`
+    : `in family ${same.indexOf(row) + 1} of ${same.length}`
+}
 const previewGate = useRequestGate({ abortable: true })
 const loadingPreview = ref(false)
 const refused = ref('')
@@ -163,6 +176,7 @@ const { pending, run: merge } = useAsyncAction(async () => {
   failure.value = ''
   try {
     const relations = preview.value.relation_conflicts.map((row) => ({
+      family_id: row.family_id,
       child_id: row.child_id,
       parent_id: row.parent_id,
       relation: relationChoices.value[relationKey(row)] ?? row.chosen,
@@ -377,9 +391,15 @@ const title = computed(() =>
               </span>
             </div>
             <div v-if="preview.relation_conflicts.length" class="person-merge__disagree">
-              <span>
+              <span v-if="preview.relation_conflicts.some((row) => row.child_id !== target!.id)">
                 Two families of one couple become one and say different things about how a child
                 belongs to a parent. The answer of {{ shortName(target!) }}'s family is chosen.
+              </span>
+              <span v-if="preview.relation_conflicts.some((row) => row.child_id === target!.id)">
+                {{ shortName(source!) }}
+                and {{ shortName(target!) }} are both children of one family and the two records say
+                different things about how they belong to a parent. The answer of the person who
+                stays is preselected.
               </span>
               <FormStack>
                 <RelationChoice
@@ -387,6 +407,7 @@ const title = computed(() =>
                   :key="relationKey(row)"
                   :child="row.child_name"
                   :parent="row.parent_name"
+                  :aside="familyAside(row)"
                   :claims="[row.kept, row.other]"
                   :disabled="pending"
                   :model-value="relationChoices[relationKey(row)] ?? row.chosen"

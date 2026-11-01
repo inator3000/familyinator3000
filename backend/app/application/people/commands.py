@@ -272,21 +272,25 @@ async def merge_person(
         await store.check_people(db, workspace_id, [(payload.into, "into")])
         before = (await store.load_graph(db, workspace_id)).graph
         choices = {
-            (choice.child_id, choice.parent_id): choice.relation.value
+            (choice.family_id, choice.child_id, choice.parent_id): choice.relation.value
             for choice in payload.relations
         }
         counts = await merge.merge_people(db, workspace_id, person_id, payload.into, choices)
         conflicts = counts.relation_conflicts
         for index, choice in enumerate(payload.relations):
             if not any(
-                (row.child, row.parent) == (choice.child_id, choice.parent_id)
+                (row.family, row.child, row.parent)
+                == (choice.family_id, choice.child_id, choice.parent_id)
                 and choice.relation.value in (row.kept, row.other)
                 for row in conflicts
             ):
                 raise person_merge_relation_choice(index)
         warnings = await merge_warnings(db, workspace, before, person_id, payload.into)
         names = await views.summaries(
-            db, workspace_id, {row.child for row in conflicts} | {row.parent for row in conflicts}
+            db,
+            workspace_id,
+            {person for row in conflicts for person in (row.child, row.parent, row.co_parent)}
+            - {None},
         )
         result = PersonMergeOut.model_validate(
             {
@@ -308,13 +312,17 @@ async def merge_person(
                 "warnings": warnings,
                 "relation_conflicts": [
                     {
+                        "family_id": row.family,
                         "child_id": row.child,
                         "child_name": names[row.child]["display_name"],
                         "parent_id": row.parent,
                         "parent_name": names[row.parent]["display_name"],
+                        "co_parent_name": names[row.co_parent]["display_name"]
+                        if row.co_parent
+                        else None,
                         "kept": row.kept,
                         "other": row.other,
-                        "chosen": choices.get((row.child, row.parent), row.kept),
+                        "chosen": choices.get((row.family, row.child, row.parent), row.kept),
                     }
                     for row in conflicts
                 ],

@@ -267,7 +267,8 @@ async def merge_person(
     competing claims; their place in families passes to it, and two families of the same
     couple become one (where they disagree on how a child belongs to one of the couple, the
     kept family's claim stands unless ``relations`` picks the other: the preview's
-    ``relation_conflicts``); citations, photos, missing files and the Home person follow. The merged person's id then
+    ``relation_conflicts``; the same for two people who are both children of one family, the
+    kept person's claim first); citations, photos, missing files and the Home person follow. The merged person's id then
     reads as the one that stays (``GET /people/{id}``, the tree's focus). Cannot be undone.
     422 ``person.merge_self``, ``person.merge_loop`` (one is the other's ancestor),
     ``person.merge_couple`` (they are partners), ``person.merge_birth_parents`` (more than

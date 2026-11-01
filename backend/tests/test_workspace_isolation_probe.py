@@ -91,7 +91,7 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
     for pair in ("merge", "merged"):
         spouse = await person(f"{pair}Spouse")
         ids[f"{pair}_kid"] = kid = await person(f"{pair}Kid")
-        await family(
+        ids[f"{pair}_family"] = await family(
             partner1_id=ids[f"{pair}_into"], partner2_id=spouse, children=[{"person_id": kid}]
         )
         await family(
@@ -221,7 +221,12 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
 def _merge_body(i: dict) -> dict:
     """A merge with the pick of its families' disagreement: the kid adopted by ``into``."""
 
-    choice = {"child_id": i["child_id"], "parent_id": i["parent_id"], "relation": "adopted"}
+    choice = {
+        "family_id": i["family_id"],
+        "child_id": i["child_id"],
+        "parent_id": i["parent_id"],
+        "relation": "adopted",
+    }
     return {"into": i["into"], "relations": [choice]}
 
 
@@ -247,6 +252,7 @@ SEPARATE = dict(
             "POST /api/people/{person_id}/merge",
             person_id="merged_from",
             into="merged_into",
+            family_id="merged_family",
             child_id="merged_kid",
             parent_id="merged_into",
         ),
@@ -254,6 +260,7 @@ SEPARATE = dict(
             "POST /api/people/{person_id}/merge-preview",
             person_id="merge_from",
             into="merge_into",
+            family_id="merge_family",
             child_id="merge_kid",
             parent_id="merge_into",
         ),
