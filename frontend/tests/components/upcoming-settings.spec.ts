@@ -86,9 +86,31 @@ describe('Settings → Upcoming dates', () => {
     wrapper = mount(UpcomingSettingsCard, { attachTo: document.body })
     await flushPromises()
   }
+  const button = (name: string) =>
+    [...document.body.querySelectorAll<HTMLElement>('button')].find((item) =>
+      item.textContent?.includes(name),
+    )
+  async function openPopup(role = 'owner') {
+    await mountCard(role)
+    button(role === 'viewer' ? 'Show upcoming dates' : 'Edit upcoming dates')!.click()
+    await flushPromises()
+  }
+
+  // Misaka 20820: «Upcoming dates settings - move to попап».
+  it('keeps the switches in a popup: the card has the button and how many are on', async () => {
+    await mountCard()
+    expect(document.body.querySelectorAll('[role="switch"]')).toHaveLength(0)
+    expect(document.body.textContent).toContain('1 of 2 options on')
+
+    button('Edit upcoming dates')!.click()
+    await flushPromises()
+    switchOf('Approximate and month-only dates').control.click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('2 of 2 options on')
+  })
 
   it('starts with the ages of the dead on and only exact days, each note by its state', async () => {
-    await mountCard()
+    await openPopup()
     const ages = switchOf('Ages of the dead')
     expect(ages.on).toBe(true)
     expect(ages.text).toContain('On: a dead person’s birthday says how old they would be')
@@ -98,7 +120,7 @@ describe('Settings → Upcoming dates', () => {
   })
 
   it('sets one switch for the archive at a time, the note following it', async () => {
-    await mountCard()
+    await openPopup()
     switchOf('Approximate and month-only dates').control.click()
     await flushPromises()
     expect(changes()).toHaveLength(1)
@@ -115,7 +137,7 @@ describe('Settings → Upcoming dates', () => {
 
   it('shows a viewer the archive’s switches without letting them change', async () => {
     settings = { dead_ages: false, inexact_dates: true }
-    await mountCard('viewer')
+    await openPopup('viewer')
     expect(document.body.textContent).toContain('Only owners and editors can change them.')
     for (const label of ['Ages of the dead', 'Approximate and month-only dates'])
       expect(switchOf(label).disabled).toBe(true)

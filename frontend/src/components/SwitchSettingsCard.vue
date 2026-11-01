@@ -1,0 +1,175 @@
+<script setup lang="ts" generic="Key extends string">
+import { computed, onMounted, ref } from 'vue'
+import { NIcon } from 'naive-ui'
+import { OptionsOutline } from '@vicons/ionicons5'
+import {
+  FormStack,
+  InlineNotice,
+  LoadingState,
+  ModalCard,
+  ModalFooter,
+  PageCard,
+  SectionHeader,
+  SoftButton,
+  ToggleField,
+  useRequestGate,
+} from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/api'
+import { useAuthStore } from '../stores/auth'
+import { useArchiveImportStore } from '../stores/archiveImport'
+
+/** A Settings card over a popup of the archive's switches (Misaka 20820): the card has the
+ * title, the intro, one button and how many are on; the switches save at once in the popup.
+ * Owners and editors switch them, viewers read them, and everyone reads them while an import
+ * or undo runs (Misaka 20484). */
+
+const props = defineProps<{
+  title: string
+  intro: string
+  /** What the button opens: «Edit <what>», for someone who cannot change them «Show <what>». */
+  what: string
+  /** What the count counts: «7 of 9 checks on». */
+  unit: string
+  switches: readonly { key: Key; label: string; on: string; off: string }[]
+  read: (signal: AbortSignal) => Promise<Record<Key, boolean>>
+  write: (key: Key, on: boolean) => Promise<Record<Key, boolean>>
+}>()
+
+const auth = useAuthStore()
+const archive = useArchiveImportStore()
+const state = ref<Record<Key, boolean> | null>(null)
+const open = ref(false)
+const loading = ref(false)
+const loadFailure = ref('')
+const failure = ref('')
+const saving = ref<Key | null>(null)
+const canChange = computed(() => auth.canWrite && !archive.active)
+
+const loadGate = useRequestGate({ abortable: true })
+async function load() {
+  const request = loadGate.start()
+  loading.value = true
+  loadFailure.value = ''
+  try {
+    const answer = await props.read(request.signal)
+    if (request.isCurrent()) state.value = answer as typeof state.value
+  } catch (error) {
+    if (request.isCurrent())
+      loadFailure.value = requestFailureMessage(error, `The ${props.what} could not be loaded`)
+  } finally {
+    if (request.isCurrent()) loading.value = false
+  }
+}
+onMounted(load)
+
+function openPopup() {
+  open.value = true
+  failure.value = ''
+  // The popup shows the switches as they are now, not as Settings found them.
+  void load()
+}
+
+async function toggle(key: Key, on: boolean) {
+  if (!canChange.value || saving.value) return
+  // A read still on its way may predate this change: the save's answer is the newer one.
+  loadGate.invalidate()
+  loading.value = false
+  saving.value = key as typeof saving.value
+  failure.value = ''
+  try {
+    state.value = (await props.write(key, on)) as typeof state.value
+  } catch (error) {
+    failure.value = requestFailureMessage(error, 'The switch could not be saved')
+  } finally {
+    saving.value = null
+  }
+}
+
+const isOn = (key: Key) => (state.value as Record<Key, boolean> | null)?.[key] ?? false
+const summary = computed(() =>
+  state.value
+    ? `${props.switches.filter((item) => isOn(item.key)).length} of ${props.switches.length} ${props.unit} on`
+    : '',
+)
+</script>
+
+<template>
+  <PageCard>
+    <SectionHeader :title="title" />
+    <p class="fam-switches__intro">{{ intro }}</p>
+    <InlineNotice v-if="loadFailure && !open" tone="error" class="fam-switches__notice">
+      {{ loadFailure }}
+      <template #action>
+        <SoftButton size="tiny" :disabled="loading" @click="load">Retry</SoftButton>
+      </template>
+    </InlineNotice>
+    <div class="fam-switches__open">
+      <SoftButton @click="openPopup">
+        <template #icon><n-icon aria-hidden="true" :component="OptionsOutline" /></template>
+        {{ canChange ? 'Edit' : 'Show' }} {{ what }}
+      </SoftButton>
+      <span v-if="summary" class="fam-switches__count">{{ summary }}</span>
+    </div>
+  </PageCard>
+
+  <ModalCard :show="open" :title="title" size="medium" @update:show="open = $event">
+    <p v-if="!auth.canWrite" class="fam-switches__intro">
+      Only owners and editors can change them.
+    </p>
+    <InlineNotice v-if="loadFailure" tone="error" class="fam-switches__notice">
+      {{ loadFailure }}
+      <template #action>
+        <SoftButton size="tiny" :disabled="loading" @click="load">Retry</SoftButton>
+      </template>
+    </InlineNotice>
+    <LoadingState v-else-if="!state" :label="`Loading the ${what}…`" />
+    <template v-else>
+      <InlineNotice v-if="failure" tone="error" class="fam-switches__notice">
+        {{ failure }}
+      </InlineNotice>
+      <FormStack class="fam-switches__list">
+        <ToggleField
+          v-for="item in switches"
+          :key="item.key"
+          :model-value="isOn(item.key)"
+          :label="item.label"
+          :on-description="item.on"
+          :off-description="item.off"
+          :disabled="!canChange || saving !== null"
+          @update:model-value="toggle(item.key, $event)"
+        />
+      </FormStack>
+    </template>
+    <template #footer>
+      <ModalFooter>
+        <SoftButton @click="open = false">Close</SoftButton>
+      </ModalFooter>
+    </template>
+  </ModalCard>
+</template>
+
+<style scoped>
+.fam-switches__intro {
+  margin: 4px 0 0;
+  color: var(--color-text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.fam-switches__notice {
+  margin-top: 12px;
+}
+.fam-switches__open {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-top: 14px;
+}
+.fam-switches__count {
+  color: var(--color-text-muted);
+  font-size: 13px;
+}
+.fam-switches__list {
+  margin-top: 14px;
+}
+</style>

@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import ResearchSettingsCard from '../../src/components/ResearchSettingsCard.vue'
+import { useArchiveImportStore } from '../../src/stores/archiveImport'
 import { useAuthStore } from '../../src/stores/auth'
 
 const WORKSPACE = '019f71aa-0000-7000-8000-0000000000w1'
@@ -40,6 +41,7 @@ const ORDER = [
 ]
 let off: string[]
 let refuse = false
+let importing = false
 
 function sent(): Request[] {
   return mocks.fetcher.mock.calls.map(
@@ -57,6 +59,8 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
     new URL(String(input instanceof Request ? input.url : input), 'https://x.test'),
     init,
   )
+  if (new URL(request.url).pathname === '/api/imports/active')
+    return Response.json({ active: importing, job: 'import', import_id: 'j1', done: 1, total: 2 })
   if (new URL(request.url).pathname !== '/api/research-settings')
     return Response.json({ detail: 'not here' }, { status: 404 })
   if (request.method === 'PATCH') {
@@ -89,6 +93,7 @@ describe('Settings → Research suggestions', () => {
     document.body.innerHTML = ''
     off = []
     refuse = false
+    importing = false
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
@@ -105,9 +110,74 @@ describe('Settings → Research suggestions', () => {
     wrapper = mount(ResearchSettingsCard, { attachTo: document.body })
     await flushPromises()
   }
+  const button = (name: string) =>
+    [...document.body.querySelectorAll<HTMLElement>('button')].find((item) =>
+      item.textContent?.includes(name),
+    )
+  async function openPopup(role = 'owner') {
+    await mountCard(role)
+    button(role === 'viewer' ? 'Show research suggestions' : 'Edit research suggestions')!.click()
+    await flushPromises()
+  }
+
+  // Misaka 20820: «Research suggestions settings - move to попап».
+  it('keeps the switches in a popup: the card has the button and how many are on', async () => {
+    off = ['photo', 'names']
+    await mountCard()
+    expect(switches()).toEqual([])
+    expect(document.body.textContent).toContain('7 of 9 checks on')
+
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    expect(switches()).toHaveLength(9)
+
+    switchOf('Sex').click()
+    await flushPromises()
+    expect(changes()).toHaveLength(1)
+    expect(document.body.textContent).toContain('6 of 9 checks on')
+  })
+
+  it('shows the popup as the server has it now, not as Settings found it', async () => {
+    await mountCard()
+    off = ['photo']
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    expect(switches().find((item) => item.text.includes('Photo'))!.on).toBe(false)
+    expect(document.body.textContent).toContain('8 of 9 checks on')
+  })
+
+  it('lets a save outrun a read still on its way', async () => {
+    await mountCard()
+    let answer!: (value: Response) => void
+    const late = new Promise<Response>((resolve) => (answer = resolve))
+    mocks.fetcher.mockImplementationOnce(() => late)
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    switchOf('Photo').click()
+    await flushPromises()
+    answer(Response.json({ off: [] }))
+    await flushPromises()
+    expect(switches().find((item) => item.text.includes('Photo'))!.on).toBe(false)
+  })
+
+  // Misaka 20484: the archive is read-only while an import or undo runs; the popup still reads.
+  it('says «Show» and changes nothing while an import runs', async () => {
+    importing = true
+    useAuthStore().applyUser(user('owner'))
+    await useArchiveImportStore().refresh()
+    await mountCard()
+    expect(button('Edit research suggestions')).toBeUndefined()
+    button('Show research suggestions')!.click()
+    await flushPromises()
+    expect(switches()).toHaveLength(9)
+    expect(switches().every((item) => item.disabled)).toBe(true)
+    switchOf('Sex').click()
+    await flushPromises()
+    expect(changes()).toEqual([])
+  })
 
   it('has one switch per legend group, all on in a new archive, each note saying «On:»', async () => {
-    await mountCard()
+    await openPopup()
     const found = switches()
     expect(found).toHaveLength(9)
     expect(found.every((item) => item.on && !item.disabled)).toBe(true)
@@ -125,7 +195,7 @@ describe('Settings → Research suggestions', () => {
   })
 
   it('turns a group off for the archive and back on, the note following the state', async () => {
-    await mountCard()
+    await openPopup()
     switchOf('Photo').click()
     await flushPromises()
     expect(changes()).toHaveLength(1)
@@ -146,7 +216,7 @@ describe('Settings → Research suggestions', () => {
   // Misaka 19853: «Death — Off: no one is asked for a death.» read as if the people in the tree
   // were asked to die; the notes say what the app suggests to the user.
   it('says what the app suggests, in both states, never that people are asked', async () => {
-    await mountCard()
+    await openPopup()
     const death = () => switches().find((item) => item.text.includes('Death date'))!
     expect(death().text).toContain(
       'On: suggests adding a death for people who have died with none recorded.',
@@ -160,7 +230,7 @@ describe('Settings → Research suggestions', () => {
 
   it('shows what the server has: a group another member turned off reads off', async () => {
     off = ['names']
-    await mountCard('editor')
+    await openPopup('editor')
     const names = switches().find((item) => item.text.includes('Names'))!
     expect(names.on).toBe(false)
     expect(names.text).toContain('Off: ')
@@ -168,7 +238,7 @@ describe('Settings → Research suggestions', () => {
 
   it('keeps the switch as it was when the server refuses it', async () => {
     refuse = true
-    await mountCard()
+    await openPopup()
     switchOf('Sex').click()
     await flushPromises()
     expect(switches().find((item) => item.text.includes('Sex'))!.on).toBe(true)
@@ -177,7 +247,7 @@ describe('Settings → Research suggestions', () => {
 
   it('lets a viewer read the switches and change none', async () => {
     off = ['photo']
-    await mountCard('viewer')
+    await openPopup('viewer')
     expect(document.body.textContent).toContain('Only owners and editors can change them.')
     expect(switches().every((item) => item.disabled)).toBe(true)
     expect(switches().find((item) => item.text.includes('Photo'))!.on).toBe(false)
