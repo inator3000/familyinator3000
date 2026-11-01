@@ -508,6 +508,7 @@ _APP1 = re.compile(
 # A marker inside entropy-coded data: FF, then neither a stuffed 00 nor a restart.
 _SCAN_END = re.compile(rb"\xff[^\x00\xd0-\xd7]")
 _STANDALONE = frozenset({0x01, *range(0xD0, 0xD8)})
+_MPF_ID = b"MPF\x00"
 
 
 def _jpeg_segments(data: bytes, at: int):
@@ -545,10 +546,22 @@ def _jpeg_segments(data: bytes, at: int):
             at = found.start()
 
 
+def _segment_names_place(body: bytes) -> bool:
+    """A segment that is never edited (COM, the other APPn, C2PA's signed APP11): the
+    text of an XMP location in it, or a metadata block no reader here can take out."""
+
+    if body.startswith(_MPF_ID):
+        body = body[len(_MPF_ID) + 4 :]  # its own TIFF header, a table of offsets
+    if any(marker in body for marker in _BINARY_HIDDEN):
+        raise Unsafe("metadata inside another segment")
+    return _xmp_names_place(body)
+
+
 def _jpeg(buf: bytearray, apply: bool) -> bool:
     """Every picture in the file (a camera's MPO preview, a phone's HDR gain map
-    after the first), segment by segment: APP1 EXIF and XMP are stripped; an MPF
-    index (APP2, a TIFF structure of offsets) names no place. After the last
+    after the first), segment by segment: APP1 EXIF and XMP are stripped, and any
+    other segment that holds a location makes the file one that cannot be cleaned;
+    an MPF index (APP2, a TIFF structure of offsets) names no place. After the last
     picture, a motion photo's MP4 (Google's) or Samsung's trailer is read box by
     box or block by block; other bytes there stay unless they may hide metadata."""
 
@@ -566,17 +579,21 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
             if marker == 0xED and body.startswith(_PHOTOSHOP_ID):
                 named = _resources(buf, start + len(_PHOTOSHOP_ID), end, apply) or named
                 continue
-            if marker != 0xE1:
-                continue
-            seen.add(start - 4)
-            if body.startswith(_EXIF_ID):
-                named = _exif(buf, start + len(_EXIF_ID), end, apply) or named
-            elif body.startswith(_XMP_ID):
-                named = _xmp(buf, start + len(_XMP_ID), end, apply) or named
-            elif body.startswith(_XMP_EXTENSION_ID):
-                chunk = start + len(_XMP_EXTENSION_ID) + 40  # GUID, full length, offset
-                extended.append((chunk, end))
-                named = _xmp(buf, chunk, end, apply) or named
+            if marker == 0xE1:
+                seen.add(start - 4)
+                if body.startswith(_EXIF_ID):
+                    named = _exif(buf, start + len(_EXIF_ID), end, apply) or named
+                    continue
+                if body.startswith(_XMP_ID):
+                    named = _xmp(buf, start + len(_XMP_ID), end, apply) or named
+                    continue
+                if body.startswith(_XMP_EXTENSION_ID):
+                    chunk = start + len(_XMP_EXTENSION_ID) + 40  # GUID, full length, offset
+                    extended.append((chunk, end))
+                    named = _xmp(buf, chunk, end, apply) or named
+                    continue
+            if marker != 0xDA:  # SOS: only the scan's header
+                named = _segment_names_place(body) or named
         if data[at : at + 2] != b"\xff\xd8":
             break  # no further picture
     if extended and _xmp_names_place(b"".join(bytes(buf[a:b]) for a, b in extended)):

@@ -180,7 +180,8 @@ WebP or AVIF copy, in place, without touching its pixels or its other metadata. 
 dialog's "Keep photo locations", off by default) packs them as stored. The
 archive's originals never change. A photo whose metadata cannot be changed
 safely is packed as it is (so is anything unknown after the picture, such as a
-Samsung motion photo's trailer); the ZIP's comment says which way the export went and
+Samsung motion photo's trailer, and a JPEG with a location in a segment that is
+never edited: a comment, another APPn, C2PA's signed block); the ZIP's comment says which way the export went and
 names such files, and the dialog says how many.
 
 The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`

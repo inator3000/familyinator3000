@@ -60,6 +60,50 @@ def _xmp_of(image: Image.Image) -> bytes:
     return found.encode() if isinstance(found, str) else found
 
 
+@pytest.mark.parametrize(
+    "marker", [0xFE, 0xE4, 0xEB, 0xE1], ids=["COM", "APP4", "APP11 (C2PA)", "another APP1"]
+)
+def test_a_location_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(marker):
+    """A-P3-1: the stripper only looked into APP1 and APP13, so these came back as «clean»."""
+
+    plain = _plain_jpeg()
+    payload = b"urn:fictional-extension\x00" + XMP
+    original = plain[:2] + _segment(marker, payload) + plain[2:]
+
+    assert locations.names_place(original, "image/jpeg")
+    assert locations.strip(original, "image/jpeg") is None
+
+
+@pytest.mark.parametrize(
+    "block",
+    [b"Exif\x00\x00II*\x00", b"MM\x00*", b"\xff\xd8\xff\xe0thumbnail", b"RIFF....WEBP", b"iTXtXML"],
+    ids=["EXIF", "TIFF", "JPEG", "WebP", "PNG text"],
+)
+@pytest.mark.parametrize("marker", [0xFE, 0xEB], ids=["COM", "APP11 (C2PA)"])
+def test_a_metadata_block_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(marker, block):
+    plain = _plain_jpeg()
+    original = plain[:2] + _segment(marker, b"JP\x00\x01" + block) + plain[2:]
+
+    assert locations.strip(original, "image/jpeg") is None
+
+
+@pytest.mark.parametrize(
+    ("marker", "payload"),
+    [
+        (0xE2, b"ICC_PROFILE\x00\x01\x01acspRGB XYZ desc"),
+        (0xEE, b"Adobe\x00d\x00\x00\x00\x00\x00"),
+        (0xFE, b"Created with a fictional scanner"),
+        (0xEB, b"JP\x00\x01jumbc2pa.signature"),  # C2PA without a location stays as it is
+    ],
+    ids=["ICC", "Adobe", "COM", "C2PA"],
+)
+def test_a_segment_that_names_no_place_keeps_the_file_cleanable(marker, payload):
+    plain = _plain_jpeg()
+    original = plain[:2] + _segment(marker, payload) + plain[2:]
+
+    assert locations.strip(original, "image/jpeg") == original
+
+
 @pytest.mark.parametrize("fmt", list(TYPES))
 def test_a_photo_loses_its_location_and_keeps_the_rest(fmt):
     original = located(fmt)
@@ -101,6 +145,12 @@ def test_a_second_picture_in_the_file_loses_its_location_too():
     with Image.open(io.BytesIO(tail)) as second:
         assert dict(second.getexif().get_ifd(GPS)) == {}
         assert second.getexif()[MAKE] == "Fictional Camera"
+
+
+def _plain_jpeg() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (32, 32), "teal").save(out, "JPEG")
+    return out.getvalue()
 
 
 def unreadable_location() -> bytes:
