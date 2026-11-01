@@ -17,6 +17,7 @@ const IDLE_CHECK_MS = 15_000
 export const useArchiveImportStore = defineStore('archiveImport', () => {
   const activity = ref<ImportActivity | null>(null)
   const active = computed(() => activity.value?.active === true)
+  const job = computed(() => activity.value?.job ?? null)
   /** "45% · 1,200 of 2,650 records" of a running import; '' for an undo or before it counts. */
   const progressText = computed(() => {
     const job = activity.value
@@ -69,5 +70,5 @@ export const useArchiveImportStore = defineStore('archiveImport', () => {
 
   onArchiveReadOnly(foundReadOnly)
 
-  return { activity, active, progressText, refresh, check, foundReadOnly, reset }
+  return { activity, active, job, progressText, refresh, check, foundReadOnly, reset }
 })

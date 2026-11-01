@@ -12,7 +12,7 @@ import {
 } from '@vicons/ionicons5'
 import { AppScaffold, createInatorTheme, InlineNotice, menuItem, navIcons } from '@inator/ui-kit'
 import '@inator/ui-kit/style/core.css'
-import { ARCHIVE_READ_ONLY_TEXT } from './lib/imports'
+import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
 
@@ -91,7 +91,7 @@ async function onMenuSelect(key: string) {
          it in a column there. -->
     <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
       <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
-        {{ ARCHIVE_READ_ONLY_TEXT }}
+        {{ archiveReadOnlyText(archive.job) }}
         <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
       </InlineNotice>
       <router-view />

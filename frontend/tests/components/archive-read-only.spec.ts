@@ -1,7 +1,8 @@
 // While an import or undo of the archive runs, the archive is read-only (Misaka 20484,
 // audit B-P1-2): every page says «Import in progress — editing resumes when it finishes»
-// with the import's progress, its edit actions are off, and a write that still meets the
-// running import reads as that sentence and turns the notice on.
+// with the import's progress, or «Undo in progress — …» during an undo, its edit actions
+// are off, and a write that still meets the running job reads as that sentence and turns
+// the notice on.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -90,6 +91,18 @@ describe('the archive while an import runs', () => {
 
     expect(document.body.textContent).not.toContain(SENTENCE)
     expect(addSourceButtons().every((button) => !button.disabled)).toBe(true)
+  })
+
+  it('says «Undo in progress» during an undo, without progress numbers', async () => {
+    // A real undo keeps the import's counters.
+    server.activity = { active: true, job: 'undo', import_id: 'j1', done: 4, total: 4 }
+    await openSources()
+
+    expect(document.body.textContent).toContain(
+      'Undo in progress — editing resumes when it finishes',
+    )
+    expect(document.body.textContent).not.toContain(SENTENCE)
+    expect(document.body.textContent).not.toContain('of 4 records')
   })
 
   it('reads a write that meets the import as the sentence, and turns the notice on', async () => {

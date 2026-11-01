@@ -2,6 +2,7 @@ import { transport } from '../api/client'
 import type {
   AttachResult,
   ChildRelation,
+  ImportActivity,
   ImportChanges,
   ImportPreview,
   ImportRecord,
@@ -16,7 +17,9 @@ import { countsText } from './places'
 export const GEDCOM_ACCEPT = '.ged,.gedcom,.zip,.gdz'
 
 /** What the archive's pages say while an import or undo runs (the archive is read-only). */
-export const ARCHIVE_READ_ONLY_TEXT = 'Import in progress — editing resumes when it finishes'
+export function archiveReadOnlyText(job: ImportActivity['job']): string {
+  return `${job === 'undo' ? 'Undo' : 'Import'} in progress — editing resumes when it finishes`
+}
 
 const FAILURES: Record<string, string> = {
   'import.too_large': 'Larger than the archive takes for an import',

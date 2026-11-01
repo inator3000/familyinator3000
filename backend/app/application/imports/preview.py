@@ -66,8 +66,9 @@ async def active_job(db: AsyncSession, workspace_id: UUID) -> GedcomImport | Non
 async def refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
     """409 while an import or undo of the archive is active: the archive is read-only."""
 
-    if await active_job(db, workspace_id) is not None:
-        raise errors.archive_read_only()
+    job = await active_job(db, workspace_id)
+    if job is not None:
+        raise errors.archive_read_only(job.job)
 
 
 def _birth_year(person: mapping.PersonRec) -> int | None:

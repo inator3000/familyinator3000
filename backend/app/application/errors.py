@@ -529,11 +529,12 @@ def import_in_progress() -> ConflictError:
     )
 
 
-def archive_read_only() -> ConflictError:
+def archive_read_only(job: str) -> ConflictError:
     """An archive write while an import or undo runs: the archive is read-only meanwhile."""
 
+    what = "Undo" if job == "undo" else "Import"
     return ConflictError(
-        IMPORT_IN_PROGRESS, "Import in progress — editing resumes when it finishes"
+        IMPORT_IN_PROGRESS, f"{what} in progress — editing resumes when it finishes"
     )
 
 

@@ -68,6 +68,36 @@ async def test_a_write_during_the_import_answers_409_and_cancel_leaves_nothing(
     assert (await owner.ok("GET", "/api/people"))["items"] == []
 
 
+async def test_a_write_during_an_undo_says_undo_with_the_same_code(
+    owner, api_database, stores
+) -> None:
+    job = await imported(owner, api_database, stores, FILE)
+    assert job["status"] == "done"
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+
+    status, body, _cookies = await owner.call(
+        "POST", "/api/places", {"names": [{"name": "Тернопіль"}]}
+    )
+
+    assert status == 409
+    assert body["detail"]["code"] == "import.in_progress"
+    assert body["detail"]["message"] == "Undo in progress — editing resumes when it finishes"
+
+
+async def test_a_write_during_an_import_says_import(
+    owner, api_database, stores, monkeypatch
+) -> None:
+    async def write(import_id, seen) -> None:
+        seen["write"] = await owner.call("POST", "/api/places", {"names": [{"name": "Тернопіль"}]})
+
+    seen = between_chunks(monkeypatch, write)
+    await imported(owner, api_database, stores, FILE)
+
+    status, body, _cookies = seen["write"]
+    assert status == 409
+    assert body["detail"]["message"] == "Import in progress — editing resumes when it finishes"
+
+
 async def test_reads_stay_open_and_writes_resume_when_it_finishes(
     owner, api_database, stores, monkeypatch
 ) -> None:
