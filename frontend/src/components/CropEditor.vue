@@ -20,6 +20,7 @@ import {
   squareToBox,
 } from '../lib/media'
 import { images } from '../lib/media'
+import { draftSnapshot } from '../lib/draft'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
@@ -42,6 +43,9 @@ const props = withDefaults(
 const emit = defineEmits<{ saved: [portrait: PortraitRecord] }>()
 
 const square = ref<Square>({ x: 0, y: 0, side: 1 })
+/** The square as the editor opened: moved and not saved, closing asks first. */
+const opened = ref('')
+const dirty = computed(() => opened.value !== '' && draftSnapshot(square.value) !== opened.value)
 const saving = ref(false)
 const failure = ref('')
 const stage = ref<HTMLElement | null>(null)
@@ -77,6 +81,7 @@ watch(
     } else {
       square.value = initialSquare(width.value, height.value)
     }
+    opened.value = draftSnapshot(square.value)
   },
   { flush: 'post' },
 )
@@ -213,6 +218,7 @@ async function save() {
     :subtitle="person ? `${person.name} · ${media?.title ?? ''}` : media?.title"
     size="medium"
     :busy="saving"
+    :dirty="dirty"
   >
     <div class="fam-crop">
       <div class="fam-crop__frame">
@@ -262,9 +268,9 @@ async function save() {
       <p class="fam-crop__hint">Drag the square or its corners. Keyboard: arrows, + and −.</p>
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
     </div>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
+        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
         <ActionButton :loading="saving" :disabled="archive.active || !src" @click="save"
           >Save portrait</ActionButton
         >

@@ -22,6 +22,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { NameForms, NameTry, PatronymicRule, SurnameRule } from '../api/contracts'
+import { draftSnapshot } from '../lib/draft'
 import { errorAt, errorCode, fieldErrors } from '../lib/errors'
 import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
@@ -56,6 +57,9 @@ const editorOpen = ref(false)
 const draft = ref<Draft | null>(null)
 const problems = ref<Record<string, string>>({})
 const failure = ref('')
+/** The rule form as it opened: changed and not saved, closing asks first. */
+const opened = ref('')
+const dirty = computed(() => !!draft.value && draftSnapshot(draft.value) !== opened.value)
 
 const kindOptions: { label: string; value: Kind }[] = [
   { label: 'Father’s name', value: 'exact' },
@@ -208,6 +212,7 @@ function openPatronymic(rule?: PatronymicRule) {
     masculine: '',
     feminine: '',
   }
+  opened.value = draftSnapshot(draft.value)
 }
 function openSurname(rule?: SurnameRule) {
   if (!auth.canWrite) return
@@ -223,6 +228,7 @@ function openSurname(rule?: SurnameRule) {
     masculine: rule?.masculine ?? '',
     feminine: rule?.feminine ?? '',
   }
+  opened.value = draftSnapshot(draft.value)
 }
 const formTitle = computed(() => {
   const open = draft.value
@@ -427,6 +433,7 @@ const busy = computed(() => saving.value || deleting.value)
     :subtitle="formSubtitle"
     size="compact"
     :busy="busy"
+    :dirty="dirty"
     @update:show="(value: boolean) => !value && (draft = null)"
   >
     <form v-if="draft" @submit.prevent="save">
@@ -498,7 +505,7 @@ const busy = computed(() => saving.value || deleting.value)
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
         <SoftButton
           v-if="draft?.id"
@@ -509,7 +516,7 @@ const busy = computed(() => saving.value || deleting.value)
         >
           <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
         </SoftButton>
-        <SoftButton :disabled="busy" @click="draft = null">Cancel</SoftButton>
+        <SoftButton :disabled="busy" @click="requestClose">Cancel</SoftButton>
         <ActionButton :loading="saving" :disabled="archive.active || busy" @click="save"
           >Save</ActionButton
         >

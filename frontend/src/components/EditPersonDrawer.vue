@@ -36,6 +36,7 @@ import {
   mergeProblems,
   pathProblems,
 } from '../lib/citations'
+import { draftSnapshot } from '../lib/draft'
 import { fieldErrors } from '../lib/errors'
 import { livingText } from '../lib/living'
 import { SEX_OPTIONS } from '../lib/people'
@@ -138,7 +139,21 @@ function reset() {
   rowErrors.value = {}
   errors.value = {}
   citeErrors.value = {}
+  opened.value = snapshot()
 }
+
+// What the user can change, as the form opened (a research suggestion included):
+// closing asks before throwing a change away (the kit's ModalCard `dirty`).
+function snapshot() {
+  return draftSnapshot([
+    rows.value.map((row) => [nameIn(row), row.citations]),
+    sex.value,
+    override.value,
+    biography.value,
+  ])
+}
+const opened = ref('')
+const dirty = computed(() => snapshot() !== opened.value)
 
 // Each opening is a new form: an answer for an earlier one must not close or fill it.
 let opening = 0
@@ -308,6 +323,7 @@ async function submit() {
     :subtitle="person?.display_name ?? ''"
     size="compact"
     :busy="saving"
+    :dirty="dirty"
   >
     <form class="fam-edit" @submit.prevent="save">
       <FormStack>
@@ -473,9 +489,9 @@ async function submit() {
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
+        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
         <ActionButton :loading="saving" :disabled="archive.active" @click="save">Save</ActionButton>
       </ModalFooter>
     </template>

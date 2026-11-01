@@ -32,6 +32,7 @@ import type {
   Sex,
 } from '../api/contracts'
 import { errorAt, type FamilyRule, familyRule, familyWarningText } from '../lib/errors'
+import { draftSnapshot } from '../lib/draft'
 import { predictLiving } from '../lib/living'
 import { familyDates, givenName, patronymicSexText, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
@@ -75,6 +76,8 @@ const surname = ref('')
 const sex = ref<Sex>('unknown')
 /** Sex was read off a picked patronymic chip, which says so: that chip's sex and value. */
 const sexFrom = ref<{ sex: 'male' | 'female'; patronymic: string } | null>(null)
+/** A place typed into a picker and not picked yet. */
+const placesTyped = ref({ birth: false, death: false })
 /** The user chose Sex themselves: chips leave it alone from then on. */
 const sexChosen = ref(false)
 const birthDate = ref('')
@@ -98,6 +101,8 @@ const otherQuery = ref('')
 const otherResults = ref<PersonSummary[]>([])
 const otherPicked = ref<PersonSummary | null>(null)
 const thisIsMe = ref(false)
+/** What the form says by itself: the first person of an empty archive is you. */
+const thisIsMeByDefault = ref(false)
 const offerMe = ref(false)
 const families = ref<PartnerFamily[]>([])
 const query = ref('')
@@ -220,6 +225,7 @@ function reset() {
   deathDate.value = ''
   deathPlace.value = null
   placesPending.value = { birth: false, death: false }
+  placesTyped.value = { birth: false, death: false }
   override.value = null
   anchorRecord.value = null
   childRelation.value = 'birth'
@@ -229,6 +235,7 @@ function reset() {
   otherResults.value = []
   otherPicked.value = null
   thisIsMe.value = false
+  thisIsMeByDefault.value = false
   offerMe.value = false
   families.value = []
   query.value = ''
@@ -238,7 +245,41 @@ function reset() {
   errors.value = {}
   rule.value = null
   touched.value = false
+  opened.value = snapshot()
 }
+
+// What the user can change, as the form opened: closing asks before throwing a change
+// away (the kit's ModalCard `dirty`). What the form fills in by itself once its answers
+// are in (the other parent, «this is me») is not a change of theirs. A person search
+// counts only through the choice that shows it, and a choice only while it shows: gone,
+// nothing is left on the sheet to lose. Saved with a warning, the sheet only says so.
+function snapshot() {
+  const family = otherParent.value
+  return draftSnapshot([
+    relation.value,
+    who.value,
+    given.value,
+    patronymic.value,
+    surname.value,
+    sex.value,
+    birthDate.value,
+    birthPlace.value?.id ?? null,
+    deathDate.value,
+    deathPlace.value?.id ?? null,
+    override.value,
+    showsChildRelation.value ? childRelation.value : 'birth',
+    asksOtherParent.value && family && familiesLoaded.value && family !== defaultOtherParent()
+      ? family
+      : null,
+    thisIsMe.value === thisIsMeByDefault.value,
+  ])
+}
+const opened = ref('')
+const dirty = computed(
+  () =>
+    !warned.value.length &&
+    (placesTyped.value.birth || placesTyped.value.death || snapshot() !== opened.value),
+)
 
 // A reopened form or a newer search wins over answers still on their way.
 const contextGate = useRequestGate({ abortable: true, invalidateOn: show })
@@ -259,6 +300,7 @@ async function loadMe(request: ReturnType<typeof contextGate.start>) {
     if (!request.isCurrent()) return
     offerMe.value = !home.person
     thisIsMe.value = !home.person && any.total === 0
+    thisIsMeByDefault.value = thisIsMe.value
   } catch {
     // Without the answer the toggle stays hidden; adding still works.
   }
@@ -560,7 +602,14 @@ async function submit() {
 </script>
 
 <template>
-  <ModalCard v-model:show="show" :title="title" :subtitle="subtitle" size="compact" :busy="busy">
+  <ModalCard
+    v-model:show="show"
+    :title="title"
+    :subtitle="subtitle"
+    size="compact"
+    :busy="busy"
+    :dirty="dirty"
+  >
     <FormStack v-if="warned.length">
       <InlineNotice v-for="text in warned" :key="text" tone="warning">{{ text }}</InlineNotice>
     </FormStack>
@@ -698,6 +747,7 @@ async function submit() {
             :error="errorAt(errors, 'birth', 'place_id')"
             :disabled="saving"
             @pending="(value: boolean) => (placesPending.birth = value)"
+            @typing="(value: boolean) => (placesTyped.birth = value)"
           />
           <FormField label="Died" optional :error="errorAt(errors, 'death', 'date')">
             <n-input
@@ -714,6 +764,7 @@ async function submit() {
             :error="errorAt(errors, 'death', 'place_id')"
             :disabled="saving"
             @pending="(value: boolean) => (placesPending.death = value)"
+            @typing="(value: boolean) => (placesTyped.death = value)"
           />
           <LivingControl
             v-model="override"
@@ -785,9 +836,9 @@ async function submit() {
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="busy" @click="show = false">
+        <SoftButton :disabled="busy" @click="requestClose">
           {{ warned.length ? 'Close' : 'Cancel' }}
         </SoftButton>
         <ActionButton

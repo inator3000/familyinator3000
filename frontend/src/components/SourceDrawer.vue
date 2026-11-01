@@ -12,6 +12,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { SourceRecord } from '../api/contracts'
+import { draftSnapshot } from '../lib/draft'
 import { placeProblems } from '../lib/places'
 import {
   emptySourceDraft,
@@ -39,6 +40,8 @@ const problems = ref<Record<string, string>>({})
 const failure = ref('')
 const touched = ref(false)
 const placePending = ref(false)
+/** A place typed into the picker and not picked yet. */
+const placeTyped = ref(false)
 
 // Each opening is a new form: an answer for an earlier one must not close or fill it.
 let opening = 0
@@ -54,7 +57,13 @@ watch(show, (open) => {
   failure.value = ''
   touched.value = false
   placePending.value = false
+  placeTyped.value = false
 })
+
+// Something changed and not saved: closing asks first (the kit's ModalCard `dirty`).
+const dirty = computed(
+  () => placeTyped.value || draftSnapshot(draft.value) !== draftSnapshot(before.value),
+)
 
 const busy = computed(() => saving.value || placePending.value)
 const title = computed(() => (editing.value ? `Edit ${editing.value.label}` : 'Add source'))
@@ -152,6 +161,7 @@ async function submit() {
     :subtitle="editing?.title"
     size="compact"
     :busy="busy"
+    :dirty="dirty"
   >
     <form @submit.prevent="save">
       <FormStack>
@@ -162,14 +172,15 @@ async function submit() {
           :disabled="saving"
           :place-at="editing?.place ?? null"
           @pending="(value: boolean) => (placePending = value)"
+          @typing="(value: boolean) => (placeTyped = value)"
         />
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
+        <SoftButton :disabled="busy" @click="requestClose">Cancel</SoftButton>
         <ActionButton :loading="saving" :disabled="archive.active || placePending" @click="save">
           {{ editing ? 'Save source' : 'Add source' }}
         </ActionButton>

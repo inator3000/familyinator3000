@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, ref, watch } from 'vue'
+import { computed, h, onBeforeUnmount, ref, watch } from 'vue'
 import { NIcon, NInput } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import {
@@ -50,6 +50,8 @@ const emit = defineEmits<{
   'update:modelValue': [place: PlaceRef | null]
   /** True while a new place is being saved: the form around waits for it. */
   pending: [pending: boolean]
+  /** A search or a new place is typed in and not picked: the form around would lose it. */
+  typing: [typing: boolean]
 }>()
 
 const lower = computed(() => props.label.toLowerCase())
@@ -179,6 +181,15 @@ const { pending: creating, run: create } = useAsyncAction(async () => {
   }
 })
 watch(creating, (value) => emit('pending', value))
+
+const typing = computed(() =>
+  mode.value === 'create'
+    ? !!newName.value.trim() || !!parent.value
+    : mode.value === 'search' && !!query.value.trim(),
+)
+watch(typing, (value) => emit('typing', value))
+// Gone with the fields around it: what it held is gone too.
+onBeforeUnmount(() => emit('typing', false))
 
 const busy = computed(() => props.disabled || creating.value)
 </script>

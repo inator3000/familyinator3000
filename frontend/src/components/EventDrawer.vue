@@ -46,6 +46,7 @@ import {
   pathProblems,
 } from '../lib/citations'
 import { composeDate, dateKey, draftFromDate } from '../lib/dates'
+import { draftSnapshot } from '../lib/draft'
 import { errorAt } from '../lib/errors'
 import {
   FAMILY_TYPES,
@@ -102,6 +103,8 @@ const place = ref<PlaceRef | null>(null)
 const placeAt = ref<PlaceAt | null>(null)
 const placeText = ref('')
 const placePending = ref(false)
+/** A place typed into the picker and not picked yet. */
+const placeTyped = ref(false)
 const description = ref('')
 const note = ref('')
 const principals = ref<Someone[]>([])
@@ -213,6 +216,7 @@ function reset() {
   placeAt.value = null
   placeText.value = ''
   placePending.value = false
+  placeTyped.value = false
   description.value = ''
   note.value = ''
   principals.value = [self.value]
@@ -290,8 +294,30 @@ function open(request: EventRequest = {}) {
     if (request.type) choice.value = request.type
     else if (request.familyId) choice.value = 'marriage'
   }
+  opened.value = snapshot()
   show.value = true
 }
+
+// What the user can change, as the form opened: closing asks before throwing a change
+// away (the kit's ModalCard `dirty`). Photos are stored as they are added.
+function snapshot() {
+  return draftSnapshot([
+    choice.value,
+    customType.value,
+    dateKey(date.value),
+    place.value?.id ?? null,
+    placeText.value,
+    description.value,
+    note.value,
+    principals.value.map((person) => person.id),
+    familyId.value,
+    others.value.map((person) => [person.id, person.role]),
+    citations.value,
+    query.value,
+  ])
+}
+const opened = ref('')
+const dirty = computed(() => placeTyped.value || snapshot() !== opened.value)
 /** Open, for a page's Esc handling (the tree's path waits for the sheet). */
 const isOpen = computed(() => show.value)
 defineExpose({ open, isOpen })
@@ -301,6 +327,11 @@ defineExpose({ open, isOpen })
 const taken = computed(
   () => new Set([...principals.value, ...others.value].map((someone) => someone.id)),
 )
+
+function stopPicking() {
+  picking.value = null
+  query.value = ''
+}
 
 function startPicking(kind: 'principal' | 'other') {
   picking.value = kind
@@ -477,6 +508,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
     :subtitle="person.display_name"
     size="compact"
     :busy="busy"
+    :dirty="dirty"
   >
     <form class="fam-event" @submit.prevent="save">
       <FormStack>
@@ -507,6 +539,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           :error="errors.place_id ?? ''"
           :disabled="saving || deleting"
           @pending="(value: boolean) => (placePending = value)"
+          @typing="(value: boolean) => (placeTyped = value)"
         />
         <FormField
           label="As written in the record"
@@ -626,7 +659,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           </div>
           <p v-else-if="query.trim()" class="fam-event__muted">Nobody by that name yet.</p>
           <div>
-            <SoftButton size="tiny" @click="picking = null">Done</SoftButton>
+            <SoftButton size="tiny" @click="stopPicking">Done</SoftButton>
           </div>
         </FormField>
 
@@ -668,14 +701,14 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
         <template v-if="editing" #meta>
           <SoftButton tone="danger" :disabled="archive.active || busy" @click="confirming = true">
             <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           </SoftButton>
         </template>
-        <SoftButton :disabled="busy" @click="show = false">Cancel</SoftButton>
+        <SoftButton :disabled="busy" @click="requestClose">Cancel</SoftButton>
         <ActionButton
           :loading="saving"
           :disabled="archive.active || deleting || placePending"

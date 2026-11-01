@@ -9,6 +9,7 @@ import {
   ModalCard,
   SegmentedPicker,
   SoftButton,
+  useDiscardGuard,
 } from '@inator/ui-kit'
 import type { MediaKind, MediaRecord } from '../api/contracts'
 import {
@@ -79,6 +80,11 @@ const kindOptions = computed(() =>
 const sending = computed(() => rows.value.some((row) => row.state === 'sending'))
 const pending = computed(() => rows.value.filter((row) => row.state === 'waiting').length)
 const doneCount = computed(() => rows.value.filter((row) => row.state === 'done').length)
+
+// Closing loses nothing: a picked file is stored at once and the batch goes on behind
+// the form. Only leaving the page stops it, and while the page or form holding this one
+// is open that asks the browser.
+useDiscardGuard({ dirty: () => sending.value || pending.value > 0 })
 
 watch(picked, (files) => {
   if (!files.length) return

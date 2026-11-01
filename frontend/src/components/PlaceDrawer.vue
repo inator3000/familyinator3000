@@ -24,6 +24,7 @@ import type {
   PlaceRef,
   PlaceType,
 } from '../api/contracts'
+import { draftSnapshot } from '../lib/draft'
 import {
   PLACE_TYPES,
   placeWithin,
@@ -109,7 +110,23 @@ watch(show, (open) => {
   touched.value = false
   failure.value = ''
   server.value = {}
+  opened.value = snapshot()
 })
+
+// What the user can change, as the form opened: closing asks before throwing a change
+// away (the kit's ModalCard `dirty`).
+function snapshot() {
+  return draftSnapshot([
+    type.value,
+    names.value.map((row) => [row.name, row.lang, row.valid]),
+    parents.value.map((row) => [row.parent?.id ?? null, row.valid]),
+    latitude.value,
+    longitude.value,
+    note.value,
+  ])
+}
+const opened = ref('')
+const dirty = computed(() => snapshot() !== opened.value)
 
 const title = computed(() => (editing.value ? 'Edit place' : 'Add place'))
 const typeOptions = PLACE_TYPES.map((item) => ({
@@ -330,6 +347,7 @@ async function submit() {
     :subtitle="editing?.name"
     size="compact"
     :busy="saving"
+    :dirty="dirty"
   >
     <form @submit.prevent="save">
       <FormStack>
@@ -549,9 +567,9 @@ async function submit() {
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
+        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
         <ActionButton :loading="saving" :disabled="archive.active" @click="save">
           {{ editing ? 'Save place' : 'Add place' }}
         </ActionButton>

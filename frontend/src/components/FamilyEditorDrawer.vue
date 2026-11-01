@@ -171,6 +171,9 @@ const newChildTarget = computed<AddTarget | null>(() => {
     },
   }
 })
+// The editor saves each change as it is made: what can be lost is a link search typed
+// in, or new evidence not added yet (the kit's ModalCard `dirty`).
+const dirty = computed(() => !!query.value.trim() || !!evidenceDraft.value)
 /** Only a family with children and a partner already in it asks whose children they are. */
 const asksTheirsToo = computed(() => !!otherPartner.value && children.value.length > 0)
 
@@ -512,6 +515,7 @@ const deleteText = computed(() => {
     :subtitle="subtitle"
     size="compact"
     :busy="pending"
+    :dirty="dirty"
   >
     <LoadingState v-if="loading && !family" label="Loading the family…" />
     <InlineNotice v-else-if="loadFailure" tone="error">{{ loadFailure }}</InlineNotice>
@@ -820,13 +824,13 @@ const deleteText = computed(() => {
       </FormField>
     </FormStack>
 
-    <template v-if="family" #footer>
+    <template v-if="family" #footer="{ requestClose }">
       <ModalFooter>
         <SoftButton tone="danger" :disabled="archive.active || pending" @click="confirming = true">
           <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
           family
         </SoftButton>
-        <ActionButton :disabled="pending" @click="show = false">Done</ActionButton>
+        <ActionButton :disabled="pending" @click="requestClose">Done</ActionButton>
       </ModalFooter>
     </template>
   </ModalCard>

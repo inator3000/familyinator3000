@@ -33,6 +33,8 @@ const emit = defineEmits<{
   'update:modelValue': [value: SourceDraft]
   /** A new place is being added in the place picker. */
   pending: [pending: boolean]
+  /** A place is typed into the place picker and not picked yet. */
+  typing: [typing: boolean]
 }>()
 
 // Two fields can change before the parent's value comes back (autofill, paste): build on
@@ -127,6 +129,7 @@ const at = (key: string) => problemAt(props.problems, key)
         :disabled="disabled"
         @update:model-value="(value: PlaceRef | null) => set('place', value)"
         @pending="(value: boolean) => emit('pending', value)"
+        @typing="(value: boolean) => emit('typing', value)"
       />
       <FormField
         surface

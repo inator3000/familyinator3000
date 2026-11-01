@@ -98,6 +98,9 @@ watch(show, (open) => {
   void search()
 })
 
+// The search is all this form holds: a link is made by picking, and a pick closes it.
+const dirty = computed(() => !!query.value.trim())
+
 async function pick(item: Found) {
   if (!props.media || busy.value || linked.value.has(item.id)) return
   busy.value = true
@@ -124,6 +127,7 @@ async function pick(item: Found) {
     :subtitle="media?.title"
     size="narrow"
     :busy="busy"
+    :dirty="dirty"
   >
     <div class="fam-link">
       <SegmentedPicker v-model="kind" :options="options" aria-label="Link to" size="small" />

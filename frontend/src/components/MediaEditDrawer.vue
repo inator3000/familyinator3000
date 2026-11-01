@@ -14,6 +14,7 @@ import {
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { MediaKind, MediaRecord, PlaceRef } from '../api/contracts'
+import { draftSnapshot } from '../lib/draft'
 import { fieldErrors } from '../lib/errors'
 import { KIND_LABELS } from '../lib/media'
 import { placeRefOf } from '../lib/places'
@@ -36,6 +37,10 @@ const place = ref<PlaceRef | null>(null)
 const description = ref('')
 const saving = ref(false)
 const placePending = ref(false)
+/** A place typed into the picker and not picked yet. */
+const placeTyped = ref(false)
+/** Remounts the place picker per opening, so its typed text never outlives the form. */
+const formKey = ref(0)
 const failure = ref('')
 const problems = ref<Record<string, string>>({})
 
@@ -49,7 +54,24 @@ watch(show, (open) => {
   description.value = media.description ?? ''
   failure.value = ''
   problems.value = {}
+  formKey.value++
+  placeTyped.value = false
+  opened.value = snapshot()
 })
+
+// What the user can change, as the form opened: closing asks before throwing a
+// change away (the kit's ModalCard `dirty`).
+function snapshot() {
+  return draftSnapshot([
+    title.value,
+    kind.value,
+    dateText.value,
+    place.value?.id ?? null,
+    description.value,
+  ])
+}
+const opened = ref('')
+const dirty = computed(() => placeTyped.value || snapshot() !== opened.value)
 
 const kindOptions = computed(() => {
   const image = props.media?.thumbnail_url !== null
@@ -95,6 +117,7 @@ const at = (key: string) =>
     :subtitle="media?.title"
     size="compact"
     :busy="saving"
+    :dirty="dirty"
   >
     <form @submit.prevent="save">
       <FormStack>
@@ -126,12 +149,14 @@ const at = (key: string) =>
           />
         </FormField>
         <PlacePicker
+          :key="formKey"
           v-model="place"
           hint="where it was taken"
           :at="media?.place ?? null"
           :error="problems.place_id ?? ''"
           :disabled="saving"
           @pending="(value: boolean) => (placePending = value)"
+          @typing="(value: boolean) => (placeTyped = value)"
         />
         <FormField label="Description" optional :error="at('description')">
           <n-input
@@ -147,9 +172,9 @@ const at = (key: string) =>
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
-    <template #footer>
+    <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="show = false">Cancel</SoftButton>
+        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
         <ActionButton
           :loading="saving"
           :disabled="archive.active || placePending || !title.trim()"
