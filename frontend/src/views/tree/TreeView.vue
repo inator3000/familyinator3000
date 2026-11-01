@@ -696,7 +696,7 @@ watch(toolbar, (element) => {
 })
 onBeforeUnmount(() => toolbarObserver?.disconnect())
 // The bottom-left corner: the legend or its button, which the minimap, the labels and fitting
-// keep clear of. Measured at once too, so the first fit already knows it.
+// keep clear of.
 const legend = ref<HTMLElement | null>(null)
 const legendSize = ref({ w: 0, h: 0 })
 let legendObserver: ResizeObserver | null = null
@@ -706,12 +706,10 @@ watch(legend, (element) => {
     legendSize.value = { w: 0, h: 0 }
     return
   }
-  const measure = () => {
+  legendObserver = new ResizeObserver(() => {
     const rect = element.getBoundingClientRect()
     legendSize.value = { w: rect.width, h: rect.height }
-  }
-  measure()
-  legendObserver = new ResizeObserver(measure)
+  })
   legendObserver.observe(element)
 })
 onBeforeUnmount(() => legendObserver?.disconnect())

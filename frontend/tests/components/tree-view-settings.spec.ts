@@ -555,34 +555,6 @@ describe('the tree view settings', () => {
       expect(button()).toBeNull()
     })
 
-    it('knows its corner before any observer reports, so the first fit leaves it clear', async () => {
-      // An observer reports after the canvas's own first fit; this one never does.
-      vi.stubGlobal(
-        'ResizeObserver',
-        class {
-          observe() {}
-          unobserve() {}
-          disconnect() {}
-        },
-      )
-      vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
-        this: Element,
-      ) {
-        const legend = this.classList.contains('tree-legend')
-        return { width: legend ? 300 : 0, height: legend ? 60 : 0 } as DOMRect
-      })
-      try {
-        await open()
-        expect(wrapper!.findComponent(TreeCanvas).props('coverBottomLeft')).toEqual({
-          w: 312,
-          h: 72,
-        })
-      } finally {
-        vi.unstubAllGlobals()
-        vi.restoreAllMocks()
-      }
-    })
-
     it('hands the keyboard across between the button and the ×', async () => {
       await open()
       document.body.querySelector<HTMLElement>('[aria-label="Close the legend"]')!.click()
