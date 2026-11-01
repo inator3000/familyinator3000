@@ -90,35 +90,66 @@ def pair(a: UUID, b: UUID) -> tuple[UUID, UUID]:
     return (a, b) if a < b else (b, a)
 
 
+class Index:
+    """Candidates by name key and birth year, and by name key and parents: only people
+    ``why`` may pair are ever compared."""
+
+    def __init__(self, candidates: Iterable[Candidate] = ()) -> None:
+        self.by_year: dict[tuple[str, str], dict[int | None, list[Candidate]]] = defaultdict(
+            lambda: defaultdict(list)
+        )
+        self.by_parents: dict[tuple[tuple[str, str], frozenset[UUID]], list[Candidate]] = (
+            defaultdict(list)
+        )
+        for candidate in candidates:
+            self.add(candidate)
+
+    def add(self, candidate: Candidate) -> None:
+        for key in candidate.keys:
+            self.by_year[key][candidate.birth_year].append(candidate)
+            if candidate.parents:
+                self.by_parents[(key, candidate.parents)].append(candidate)
+
+    def comparable(self, me: Candidate) -> Iterator[Candidate]:
+        """Whom ``why`` may pair with ``me``: births of its keys at most ``YEARS`` apart, the
+        nearest first, then the children of its parents with its keys."""
+
+        keys = sorted(me.keys)
+        if me.birth_year is not None:
+            for offset in sorted(range(-YEARS, YEARS + 1), key=abs):
+                for key in keys:
+                    if key in self.by_year:
+                        yield from self.by_year[key].get(me.birth_year + offset, ())
+        if me.parents:
+            for key in keys:
+                yield from self.by_parents.get((key, me.parents), ())
+
+    def matches(self, me: Candidate) -> bool:
+        """Whether anyone here may be ``me``: stops at the first."""
+
+        return any(why(me, other) is not None for other in self.comparable(me))
+
+
 def find(
     focus: Iterable[UUID],
     candidates: Iterable[Candidate],
     dismissed: set[tuple[UUID, UUID]] = frozenset(),  # type: ignore[assignment]
-    limit: int | None = None,
+    *,
+    limit: int,
 ) -> dict[UUID, list[tuple[UUID, str]]]:
     """For each of ``focus``, its possible duplicates among ``candidates`` with the
-    reason, not counting a dismissed pair; with ``limit``, at most that many. Indexed by
-    name key and birth year, and by name key and parents: only people ``why`` may pair are
-    compared."""
+    reason, not counting a dismissed pair, at most ``limit``."""
 
     by_id = {candidate.id: candidate for candidate in candidates}
-    by_year: dict[tuple[str, str], dict[int | None, list[Candidate]]] = defaultdict(
-        lambda: defaultdict(list)
-    )
-    by_parents: dict[tuple[tuple[str, str], frozenset[UUID]], list[Candidate]] = defaultdict(list)
-    for candidate in sorted(by_id.values(), key=lambda candidate: candidate.id):
-        for key in candidate.keys:
-            by_year[key][candidate.birth_year].append(candidate)
-            if candidate.parents:
-                by_parents[(key, candidate.parents)].append(candidate)
+    index = Index(sorted(by_id.values(), key=lambda candidate: candidate.id))
     found: dict[UUID, list[tuple[UUID, str]]] = {}
     for person_id in focus:
         me = by_id.get(person_id)
         if me is None:
             continue
         seen: dict[UUID, str] = {}
-        for other in _comparable(me, by_year, by_parents):
-            if limit is not None and len(seen) >= limit:
+        for other in index.comparable(me):
+            if len(seen) >= limit:
                 break
             if other.id in seen or pair(me.id, other.id) in dismissed:
                 continue
@@ -127,22 +158,3 @@ def find(
                 seen[other.id] = reason
         found[person_id] = list(seen.items())
     return found
-
-
-def _comparable(
-    me: Candidate,
-    by_year: dict[tuple[str, str], dict[int | None, list[Candidate]]],
-    by_parents: dict[tuple[tuple[str, str], frozenset[UUID]], list[Candidate]],
-) -> Iterator[Candidate]:
-    """Whom ``why`` may pair with ``me``: births of its keys at most ``YEARS`` apart, the
-    nearest first, then the children of its parents with its keys."""
-
-    keys = sorted(me.keys)
-    if me.birth_year is not None:
-        for offset in sorted(range(-YEARS, YEARS + 1), key=abs):
-            for key in keys:
-                if key in by_year:
-                    yield from by_year[key].get(me.birth_year + offset, ())
-    if me.parents:
-        for key in keys:
-            yield from by_parents.get((key, me.parents), ())

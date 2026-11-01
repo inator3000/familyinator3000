@@ -82,7 +82,8 @@ def _duplicates(
 ) -> tuple[int, list[str]]:
     """The file's people that may already be in the archive, or be in the file twice, by
     Research's «Possible duplicates» rule (``app.domain.duplicates``): a name the same in
-    any script and a birth within two years, or (in the file) the same parents."""
+    any script and a birth within two years, or (in the file) the same parents. Each
+    person needs only whether one match exists, so a file of namesakes never lists its pairs."""
 
     ids = {id(person): uuid4() for person in people}
     by_xref = {person.xref: ids[id(person)] for person in people if person.xref}
@@ -100,19 +101,17 @@ def _duplicates(
         )
         for person in people
     ]
-    archive = {candidate.id for candidate in known}
-    found = duplicates.find([candidate.id for candidate in mine], [*known, *mine])
-    count, examples, earlier = 0, [], set()
+    archive, earlier = duplicates.Index(known), duplicates.Index()
+    count, examples = 0, []
     for person, candidate in zip(people, mine, strict=True):
-        others = {other for other, _reason in found.get(candidate.id, [])}
         where = (
             "already in the archive"
-            if others & archive
+            if archive.matches(candidate)
             else "twice in the file"
-            if others & earlier
+            if earlier.matches(candidate)
             else None
         )
-        earlier.add(candidate.id)
+        earlier.add(candidate)
         if where is None:
             continue
         count += 1

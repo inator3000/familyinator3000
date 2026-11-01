@@ -9,6 +9,7 @@ SQLite and PostgreSQL."""
 from __future__ import annotations
 
 import time
+import tracemalloc
 from uuid import UUID
 
 import anyio
@@ -17,13 +18,15 @@ import pytest
 from app.domain.duplicates import LIMIT, Candidate, find, pair
 from tests.app_http import app_request
 from tests.family_support import member, name, vital
-from tests.gedcom_support import imported
+from tests.gedcom_support import imported, lines, upload
 
 # Generous for a slow runner: the Dashboard of this archive takes about a second locally,
 # and took 45-55 s before.
 DASHBOARD_BUDGET = 20.0
 # The longest a public request may wait while the Dashboard works.
 VERSION_BUDGET = 2.0
+# Traced while the dense file is read and measured; listing every pair took about 1 000 MiB.
+PREVIEW_PEAK_BUDGET = 300 * 1024 * 1024
 
 
 def dense_archive() -> bytes:
@@ -82,6 +85,93 @@ def test_the_nearest_births_come_first_and_a_dismissal_makes_room() -> None:
     assert find([me.id], everyone, dismissed, limit=2) == {
         me.id: [(younger.id, "years"), (older.id, "years")]
     }
+
+
+@pytest.mark.asyncio
+async def test_the_import_preview_of_a_namesake_file_counts_everyone_without_listing_pairs(
+    owner, api_database, stores
+) -> None:
+    data = dense_archive()
+    done = await imported(owner, api_database, stores, data, "dense.ged")
+    assert done["status"] == "done", done
+
+    tracemalloc.start()
+    try:
+        status, job = await upload(owner, data, "dense-again.ged")
+        _current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert status == 201, job
+    found = job["preview"]["duplicates"]
+    assert found["count"] == 4373
+    assert all(example.endswith("— already in the archive") for example in found["examples"])
+    assert peak < PREVIEW_PEAK_BUDGET, peak
+
+
+@pytest.mark.asyncio
+async def test_the_import_preview_counts_people_twice_in_a_file_beyond_any_limit(
+    owner, api_database, stores
+) -> None:
+    # More namesakes than one person lists: each after the first has an earlier one.
+    rows = []
+    for number in range(1, LIMIT + 6):
+        rows += [f"0 @I{number}@ INDI", "1 NAME Ivan /Bilyk/", "1 BIRT", "2 DATE 1900"]
+    data = lines(*rows, "0 @I99@ INDI", "1 NAME Taras /Bilyk/").encode()
+
+    status, job = await upload(owner, data, "namesakes.ged")
+
+    assert status == 201, job
+    found = job["preview"]["duplicates"]
+    assert found["count"] == LIMIT + 4
+    assert all(example.endswith("— twice in the file") for example in found["examples"])
+
+    done = await imported(
+        owner,
+        api_database,
+        stores,
+        lines("0 @I1@ INDI", "1 NAME Іван /Білик/", "1 BIRT", "2 DATE 1901").encode(),
+    )
+    assert done["status"] == "done", done
+    status, job = await upload(owner, data, "namesakes-again.ged")
+    assert status == 201, job
+    found = job["preview"]["duplicates"]
+    assert found["count"] == LIMIT + 5
+    assert all(example.endswith("— already in the archive") for example in found["examples"])
+
+
+@pytest.mark.asyncio
+async def test_the_import_preview_does_not_count_a_couple_s_namesake_children(owner) -> None:
+    # Same couple, same name, births more than the rule's years apart: siblings, not one
+    # person entered twice, here as in Research.
+    data = lines(
+        "0 @I1@ INDI",
+        "1 NAME Ivan /Bilyk/",
+        "1 BIRT",
+        "2 DATE 1900",
+        "1 FAMC @F1@",
+        "0 @I2@ INDI",
+        "1 NAME Ivan /Bilyk/",
+        "1 BIRT",
+        "2 DATE 1905",
+        "1 FAMC @F1@",
+        "0 @I3@ INDI",
+        "1 NAME Petro /Bilyk/",
+        "1 FAMS @F1@",
+        "0 @I4@ INDI",
+        "1 NAME Olena /Bilyk/",
+        "1 FAMS @F1@",
+        "0 @F1@ FAM",
+        "1 HUSB @I3@",
+        "1 WIFE @I4@",
+        "1 CHIL @I1@",
+        "1 CHIL @I2@",
+    ).encode()
+
+    status, job = await upload(owner, data, "siblings.ged")
+
+    assert status == 201, job
+    assert job["preview"]["duplicates"]["count"] == 0
 
 
 @pytest.mark.asyncio
