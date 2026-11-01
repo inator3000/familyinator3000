@@ -6425,8 +6425,18 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Lifespan
+             * @description Years as the person's summary says them
+             */
+            lifespan: string;
             /** Living */
             living: boolean;
+            /**
+             * Portrait Url
+             * @description The portrait; null: the placeholder
+             */
+            portrait_url: string | null;
             /** Surname */
             surname: string | null;
         };

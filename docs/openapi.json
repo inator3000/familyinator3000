@@ -12196,9 +12196,26 @@
             "title": "Id",
             "type": "string"
           },
+          "lifespan": {
+            "description": "Years as the person's summary says them",
+            "title": "Lifespan",
+            "type": "string"
+          },
           "living": {
             "title": "Living",
             "type": "boolean"
+          },
+          "portrait_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The portrait; null: the placeholder",
+            "title": "Portrait Url"
           },
           "surname": {
             "anyOf": [
@@ -12218,7 +12235,9 @@
           "given",
           "surname",
           "birth_surname",
-          "living"
+          "living",
+          "lifespan",
+          "portrait_url"
         ],
         "title": "UpcomingPersonOut",
         "type": "object"

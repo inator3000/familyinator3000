@@ -151,3 +151,19 @@ async def test_the_range_is_one_day_to_a_year(api_database, instant):
         status, _code, _params = await alice.refused("GET", "/api/upcoming", days=days)
         assert status == 422, days
     assert (await alice.ok("GET", "/api/upcoming"))["days"] == 14
+
+
+async def test_a_row_can_show_who_the_people_are(api_database, instant):
+    """Misaka 20820: the mini profile of a couple needs each one's years and portrait."""
+
+    alice = await member(api_database, "alice")
+    mykola = await alice.person(name("Микола", "Гриценко"), sex="male", birth=vital("4 MAR 1952"))
+    liudmyla = await alice.person(
+        name("Людмила", "Гриценко"), sex="female", birth=vital("12 JUN 1955")
+    )
+    await married(alice, mykola, liudmyla, "31 DEC 1980")
+    item = (await alice.ok("GET", "/api/upcoming", days=7))["items"][0]
+    assert [(p["id"], p["lifespan"], p["portrait_url"]) for p in item["people"]] == [
+        (mykola["id"], "b. 1952", None),
+        (liudmyla["id"], "b. 1955", None),
+    ]

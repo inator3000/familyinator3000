@@ -139,7 +139,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(document.body.querySelector('.tl-decade')).toBeNull()
     const found = groups()
     expect(found.map((group) => group.rows)).toEqual([
-      ['Sofiia Hrytsenko turns 39', 'Mykola and Liudmyla: 46 years married'],
+      ['Sofiia Hrytsenko turns 39', 'Mykola and Liudmyla Hrytsenko: 46 years married'],
       ['Stepan Hrytsenko would be 100'],
       ['Hnat Hrytsenko died 65 years ago'],
     ])

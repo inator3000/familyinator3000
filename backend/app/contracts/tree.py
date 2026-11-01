@@ -355,6 +355,8 @@ class UpcomingPersonOut(StrictResponseModel):
         description="Surname of the first birth name in the primary's script; 'unknown' if none"
     )
     living: bool
+    lifespan: str = Field(description="Years as the person's summary says them")
+    portrait_url: str | None = Field(description="The portrait; null: the placeholder")
 
 
 class UpcomingOut(StrictResponseModel):

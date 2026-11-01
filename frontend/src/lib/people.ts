@@ -58,7 +58,7 @@ function knownBirthSurname(person: Pick<PersonLike, 'birth_surname'>): string {
 
 /** The surname of the display name (the first-listed one, so a married name
  *  listed first wins), else the birth surname; '' when neither is recorded. */
-function displaySurname(person: NameParts): string {
+export function displaySurname(person: NameParts): string {
   return person.surname || knownBirthSurname(person)
 }
 

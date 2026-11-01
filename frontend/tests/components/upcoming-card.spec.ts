@@ -203,10 +203,10 @@ describe('the Upcoming card (Misaka 19771)', () => {
       'Sofiia Hrytsenko turns 39',
       'Stepan Hrytsenko would be 100',
       'Hnat Hrytsenko died 65 years ago',
-      'Mykola and Liudmyla: 46 years married',
+      'Mykola and Liudmyla Hrytsenko: 46 years married',
       // A partner is dead: the marriage is counted back, not as years married.
-      'Musii and Oryna married 99 years ago',
-      'Mykola and Liudmyla: 1 year married',
+      'Musii and Oryna Hrytsenko married 99 years ago',
+      'Mykola and Liudmyla Hrytsenko: 1 year married',
     ])
     const text = card().textContent!
     expect(text).toContain('Today')
@@ -236,7 +236,7 @@ describe('the Upcoming card (Misaka 19771)', () => {
     // Rei r1 on #128: divorced since, so not «12 years married».
     items = [item('anniversary', [sofiia, mykola], 12, 7, '2026-11-01', true)]
     await mountHome()
-    expect(rowTexts()).toEqual(['Sofiia and Mykola married 12 years ago'])
+    expect(rowTexts()).toEqual(['Sofiia and Mykola Hrytsenko married 12 years ago'])
   })
 
   it('offers «Try again» when the dates could not be loaded, and loads them again', async () => {
@@ -263,7 +263,7 @@ describe('the Upcoming card (Misaka 19771)', () => {
       'Sofiia Hrytsenko turns abt. 39',
       'Stepan Hrytsenko’s birthday',
       'Hnat Hrytsenko died est. 65 years ago',
-      'Musii and Oryna married calc. 99 years ago',
+      'Musii and Oryna Hrytsenko married calc. 99 years ago',
       'Oryna Hrytsenko turns 70',
       'Mykola Hrytsenko turns 71',
     ])

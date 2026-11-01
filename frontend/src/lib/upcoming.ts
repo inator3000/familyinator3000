@@ -1,6 +1,6 @@
 // Upcoming dates (Misaka 19771): birthdays, wedding and death anniversaries ahead.
 import type { Upcoming, UpcomingPage } from '../api/contracts'
-import { givenName, shortName } from './people'
+import { displaySurname, shortName } from './people'
 
 /** The Dashboard card's ranges; the choice is kept on this device. */
 export const CARD_RANGES = [
@@ -13,6 +13,8 @@ export const DEFAULT_CARD_RANGE = '14'
 /** Rows the card shows before «See all N». */
 export const CARD_ROWS = 6
 
+type UpcomingPerson = Upcoming['people'][number]
+
 /** «46», or «abt. 46» for an approximate date. */
 function count(item: Upcoming): string {
   return item.approx ? `${item.approx} ${item.years}` : String(item.years)
@@ -21,15 +23,25 @@ function years(item: Upcoming): string {
   return `${count(item)} ${item.years === 1 ? 'year' : 'years'}`
 }
 
+/** «Mykola and Liudmyla Hrytsenko» with one surname, «Mykola Hrytsenko and Liudmyla Koval»
+ *  with two (Misaka 20820: by the given names alone it is hard to tell who). */
+function couple(first: UpcomingPerson, second: UpcomingPerson | undefined): string {
+  if (!second) return shortName(first)
+  const surname = displaySurname(first)
+  return first.given && second.given && surname && surname === displaySurname(second)
+    ? `${first.given} and ${second.given} ${surname}`
+    : `${shortName(first)} and ${shortName(second)}`
+}
+
 /** «Sofiia Hrytsenko turns 39», «Stepan … would be 100» (or «Stepan …’s birthday» with
- *  Ages of the dead off), «Hnat … died 65 years ago», «Mykola and Liudmyla: 46 years
- *  married» (both living, still married), else «… married 99 years ago»; an approximate
+ *  Ages of the dead off), «Hnat … died 65 years ago», «Mykola and Liudmyla Hrytsenko: 46
+ *  years married» (both living, still married), else «… married 99 years ago»; an approximate
  *  date says «abt.» / «est.» / «calc.» before the number. */
 export function upcomingText(item: Upcoming): string {
   const [first, second] = item.people
   if (!first) return ''
   if (item.kind === 'anniversary') {
-    const pair = second ? `${givenName(first)} and ${givenName(second)}` : givenName(first)
+    const pair = couple(first, second)
     return !item.ended && item.people.every((person) => person.living)
       ? `${pair}: ${years(item)} married`
       : `${pair} married ${years(item)} ago`

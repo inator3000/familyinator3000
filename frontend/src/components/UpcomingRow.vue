@@ -1,0 +1,210 @@
+<script setup lang="ts">
+// One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
+// pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
+// keyboard focus. It is teleported, not nested in the row's link, so Tab is walked by hand:
+// row → the profile's names → the next row.
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { NIcon, NPopover } from 'naive-ui'
+import { CalendarOutline, FlowerOutline, GiftOutline, HeartOutline } from '@vicons/ionicons5'
+import { InteractiveRow, ToneChip, useMediaQuery } from '@inator/ui-kit'
+import type { Upcoming } from '../api/contracts'
+import { placeSettlement } from '../lib/places'
+import { upcomingText, whenText } from '../lib/upcoming'
+import Portrait from './Portrait.vue'
+
+/** `when`: the row says when it comes round itself (no day group above it). */
+const props = defineProps<{ item: Upcoming; last?: boolean; when?: boolean }>()
+
+const ICONS = {
+  birthday: GiftOutline,
+  birth: CalendarOutline,
+  anniversary: HeartOutline,
+  death: FlowerOutline,
+}
+const sub = computed(() =>
+  [props.item.date, placeSettlement(props.item.place, props.item.place_text)]
+    .filter(Boolean)
+    .join(' · '),
+)
+
+const OPEN_DELAY_MS = 250
+const CLOSE_DELAY_MS = 150
+const canHover = useMediaQuery('(hover: hover)')
+const hasProfile = computed(() => props.item.kind === 'anniversary' && canHover.value)
+const open = ref(false)
+const profile = ref<HTMLElement | null>(null)
+let rowLink: HTMLElement | null = null
+let timer: ReturnType<typeof setTimeout> | undefined
+
+function settle(next: boolean, delay = next ? OPEN_DELAY_MS : CLOSE_DELAY_MS) {
+  clearTimeout(timer)
+  if (!hasProfile.value) return
+  if (delay) timer = setTimeout(() => (open.value = next), delay)
+  else open.value = next
+}
+function stay() {
+  clearTimeout(timer)
+}
+function focusEntersRow(event: FocusEvent) {
+  rowLink = event.target as HTMLElement
+  settle(true, 0)
+}
+function focusLeaves(event: FocusEvent) {
+  const to = event.relatedTarget as Node | null
+  if (to && (to === rowLink || profile.value?.contains(to))) return
+  settle(false)
+}
+function links(): HTMLElement[] {
+  return [...(profile.value?.querySelectorAll<HTMLElement>('a') ?? [])]
+}
+function tabFromRow(event: KeyboardEvent) {
+  if (event.shiftKey || !open.value) return
+  const [first] = links()
+  if (!first) return
+  event.preventDefault()
+  first.focus()
+}
+function tabInProfile(event: KeyboardEvent) {
+  const found = links()
+  const backOut = event.shiftKey && event.target === found[0]
+  const forwardOut = !event.shiftKey && event.target === found[found.length - 1]
+  if (!backOut && !forwardOut) return
+  // Back: the row itself. Forward: the browser moves on from the row, to what follows it.
+  if (backOut) event.preventDefault()
+  rowLink?.focus()
+}
+// Dismissed without moving the pointer or the focus.
+function escape(event: KeyboardEvent) {
+  if (event.key !== 'Escape') return
+  if (profile.value?.contains(document.activeElement)) rowLink?.focus()
+  settle(false, 0)
+}
+watch(open, (now) => {
+  if (now) document.addEventListener('keydown', escape)
+  else document.removeEventListener('keydown', escape)
+})
+onBeforeUnmount(() => {
+  clearTimeout(timer)
+  document.removeEventListener('keydown', escape)
+})
+</script>
+
+<template>
+  <n-popover
+    :show="open"
+    trigger="manual"
+    placement="bottom-start"
+    raw
+    :show-arrow="false"
+    :disabled="!hasProfile"
+  >
+    <template #trigger>
+      <InteractiveRow
+        :last="last"
+        :to="`/people/${item.people[0]!.id}`"
+        @mouseenter="settle(true)"
+        @mouseleave="settle(false)"
+        @focusin="focusEntersRow"
+        @focusout="focusLeaves"
+        @keydown.tab="tabFromRow"
+      >
+        <template #leading>
+          <span class="upcoming-icon" :class="`is-${item.kind}`">
+            <n-icon aria-hidden="true" :component="ICONS[item.kind]" size="16" />
+          </span>
+        </template>
+        <span class="fam-row-title">{{ upcomingText(item) }}</span>
+        <span class="fam-row-sub fam-ellipsis">{{ sub }}</span>
+        <template v-if="when" #trailing>
+          <ToneChip v-if="item.in_days === 0 && !item.month_only" tone="brand" compact
+            >Today</ToneChip
+          >
+          <span v-else class="upcoming-when">{{ whenText(item) }}</span>
+        </template>
+      </InteractiveRow>
+    </template>
+    <div
+      ref="profile"
+      class="upcoming-profile"
+      role="region"
+      :aria-label="upcomingText(item)"
+      @mouseenter="stay"
+      @mouseleave="settle(false)"
+      @focusin="stay"
+      @focusout="focusLeaves"
+      @keydown.tab="tabInProfile"
+    >
+      <div v-for="person in item.people" :key="person.id" class="upcoming-profile__person">
+        <Portrait :id="person.id" :url="person.portrait_url" :size="44" />
+        <div class="upcoming-profile__who">
+          <RouterLink class="upcoming-profile__name" :to="`/people/${person.id}`">{{
+            person.display_name
+          }}</RouterLink>
+          <span v-if="person.lifespan" class="fam-row-sub">{{ person.lifespan }}</span>
+        </div>
+      </div>
+    </div>
+  </n-popover>
+</template>
+
+<style scoped>
+.upcoming-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: var(--color-brand);
+  background: var(--color-brand-soft);
+  border-radius: 50%;
+}
+/* The dead's dates: quieter than the living's. */
+.upcoming-icon.is-death,
+.upcoming-icon.is-birth {
+  color: var(--color-text-muted);
+  background: var(--color-surface-inset);
+}
+.upcoming-when {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.upcoming-profile {
+  display: grid;
+  gap: 12px;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  padding: 12px;
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.upcoming-profile__person {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-width: 0;
+}
+.upcoming-profile__who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.upcoming-profile__name {
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.3;
+  color: var(--color-text-strong);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-color: var(--color-border);
+}
+.upcoming-profile__name:hover,
+.upcoming-profile__name:focus-visible {
+  color: var(--color-brand);
+  text-decoration-color: currentColor;
+}
+</style>
