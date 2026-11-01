@@ -44,7 +44,14 @@ import FamilyDiagram from '../../components/FamilyDiagram.vue'
 import UpcomingRows from '../../components/UpcomingRows.vue'
 import { localDay } from '../../lib/dates'
 import { count, lifeLine } from '../../lib/people'
-import { CARD_RANGE_KEY, CARD_RANGES, CARD_ROWS, DEFAULT_CARD_RANGE } from '../../lib/upcoming'
+import {
+  CARD_RANGE_KEY,
+  CARD_RANGES,
+  CARD_ROWS,
+  DEFAULT_CARD_RANGE,
+  everyKindOff,
+  upcomingNouns,
+} from '../../lib/upcoming'
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useAuthStore } from '../../stores/auth'
@@ -424,7 +431,8 @@ function saved(person: PersonSummary) {
         </div>
 
         <div class="fam-stack">
-          <PageCard>
+          <!-- Waits for its answer: with every kind off in Settings there is no card at all. -->
+          <PageCard v-if="upcomingFailure || (upcoming && !everyKindOff(upcoming))">
             <SectionHeader title="Upcoming" size="sm">
               <template #actions>
                 <SelectChip
@@ -436,7 +444,7 @@ function saved(person: PersonSummary) {
             </SectionHeader>
             <LoadFailure v-if="upcomingFailure" :message="upcomingFailure" @retry="loadUpcoming" />
             <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
-              >No birthdays or anniversaries in the next {{ upcoming.days }} days.</p
+              >No {{ upcomingNouns(upcoming) }} in the next {{ upcoming.days }} days.</p
             >
             <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcoming.items" />
             <div v-if="upcoming && upcoming.total > CARD_ROWS" class="home-see-all">

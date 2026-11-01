@@ -13,6 +13,7 @@ export function upcomingPage(
   today: string,
   items: readonly unknown[],
   query: URLSearchParams,
+  offTypes: UpcomingPage['off_types'] = [],
 ): UpcomingPage {
   const types = query.getAll('types')
   const all = (items as Upcoming[]).filter(
@@ -27,5 +28,6 @@ export function upcomingPage(
     has_more: end < all.length,
     next_cursor: end < all.length ? String(end) : null,
     total: all.length,
+    off_types: offTypes,
   }
 }

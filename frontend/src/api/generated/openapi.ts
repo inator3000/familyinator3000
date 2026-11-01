@@ -6369,6 +6369,11 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
             /**
+             * Off Types
+             * @description The event types the archive's switches leave out of the list (Settings → Upcoming dates); all three: the archive has no upcoming dates at all
+             */
+            off_types: components["schemas"]["UpcomingType"][];
+            /**
              * Today
              * Format: date
              * @description The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one
@@ -6410,22 +6415,43 @@ export interface components {
         /** UpcomingSettingsOut */
         UpcomingSettingsOut: {
             /**
+             * Birthdays
+             * @description Birthdays count, the dead's too (on by default)
+             */
+            birthdays: boolean;
+            /**
              * Dead Ages
              * @description A dead person's birthday says how old they would be (on by default)
              */
             dead_ages: boolean;
             /**
+             * Death Anniversaries
+             * @description Death anniversaries count (on by default)
+             */
+            death_anniversaries: boolean;
+            /**
              * Inexact Dates
              * @description Approximate days count like exact ones and month-only dates by their month (off by default: exact days only); a year alone never counts
              */
             inexact_dates: boolean;
+            /**
+             * Wedding Anniversaries
+             * @description Wedding anniversaries count (on by default)
+             */
+            wedding_anniversaries: boolean;
         };
         /** UpcomingSettingsPatch */
         UpcomingSettingsPatch: {
+            /** Birthdays */
+            birthdays?: boolean | null;
             /** Dead Ages */
             dead_ages?: boolean | null;
+            /** Death Anniversaries */
+            death_anniversaries?: boolean | null;
             /** Inexact Dates */
             inexact_dates?: boolean | null;
+            /** Wedding Anniversaries */
+            wedding_anniversaries?: boolean | null;
         };
         /**
          * UpcomingType

@@ -18,6 +18,7 @@ import TimelineView from '../../src/views/timeline/TimelineView.vue'
 import { summary } from '../support/proofFixtures'
 import { path, requests } from '../support/sources'
 import { lifespan, lifespanPage, timelineEvent } from '../support/timelineFixtures'
+import type { UpcomingPage } from '../../src/api/contracts'
 import { upcomingPage } from '../support/upcomingFixtures'
 
 // Misaka 19816: Dashboard «See all» → «T давай»: the Timeline's third order, Upcoming.
@@ -65,6 +66,9 @@ const sent = (route: string) =>
     .filter((request) => path(request.url) === route)
     .map((request) => new URL(request.url).searchParams)
 
+let dates: unknown[] = DATES
+let offTypes: UpcomingPage['off_types'] = []
+
 describe('the Timeline’s Upcoming order', () => {
   let wrapper: ReturnType<typeof mount> | null = null
   let router: ReturnType<typeof createRouter>
@@ -77,11 +81,13 @@ describe('the Timeline’s Upcoming order', () => {
       const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
       const route = path(url.href)
       if (route === '/upcoming')
-        return Response.json(upcomingPage('2026-12-30', DATES, url.searchParams))
+        return Response.json(upcomingPage('2026-12-30', dates, url.searchParams, offTypes))
       if (route === '/timeline/people') return Response.json(everyone)
       if (route === '/timeline') return Response.json(page([timelineEvent(1921)]))
       return Response.json(page([]))
     })
+    dates = DATES
+    offTypes = []
     setActivePinia(createPinia())
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     router = createRouter({
@@ -225,6 +231,7 @@ describe('the Timeline’s Upcoming order', () => {
     await visit('/timeline?scope=everyone&upcoming=14')
     await openFilters()
     const typeSelect = wrapper!.findComponent(NSelect)
+    expect(typeSelect.props('placeholder')).toBe('Births, marriages and deaths')
     expect(typeSelect.props('options').map((o: { value: string }) => o.value)).toEqual([
       'birth',
       'death',
@@ -237,6 +244,46 @@ describe('the Timeline’s Upcoming order', () => {
     // The server narrows the list, so a page and the count are of the types chosen.
     expect(sent('/upcoming').at(-1)!.getAll('types')).toEqual(['birth'])
     expect(document.body.textContent).toContain('2 dates')
+  })
+
+  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  it('does not offer a kind that is off in Settings', async () => {
+    dates = DATES.filter((item) => item.kind !== 'anniversary')
+    offTypes = ['marriage']
+    await visit('/timeline?scope=everyone&upcoming=14&type=marriage')
+    await openFilters()
+    const typeSelect = wrapper!.findComponent(NSelect)
+    expect(typeSelect.props('options').map((o: { value: string }) => o.value)).toEqual([
+      'birth',
+      'death',
+    ])
+    expect(typeSelect.props('placeholder')).toBe('Births and deaths')
+    // A type that is off in an old address narrows nothing: the list shows what is on.
+    expect(sent('/upcoming').at(-1)!.getAll('types')).toEqual([])
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('says all kinds are off and points to Settings, with no range to pick', async () => {
+    dates = []
+    offTypes = ['birth', 'marriage', 'death']
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(document.body.textContent).toContain('Upcoming dates are off')
+    expect(document.body.textContent).toContain('Settings → Upcoming dates')
+    expect(document.body.querySelector('a[href="/settings"]')).not.toBeNull()
+    expect(rangeChip()).toBeUndefined()
+    expect(document.body.textContent).not.toContain('0 dates')
+    await openFilters()
+    expect(wrapper!.findComponent(NSelect).exists()).toBe(false)
+    expect(document.body.textContent).toContain('All are off in Settings.')
+  })
+
+  it('says what the switches leave when nothing comes round', async () => {
+    dates = []
+    offTypes = ['birth']
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(document.body.textContent).toContain(
+      'No wedding anniversaries or death anniversaries in the next 14 days.',
+    )
   })
 
   it('turns off the filters it cannot use, and says why', async () => {

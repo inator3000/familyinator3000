@@ -15,6 +15,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import type { UpcomingPage } from '../../src/api/contracts'
 import { upcomingPage } from '../support/upcomingFixtures'
 
 const urlOf = (input: unknown) =>
@@ -132,17 +133,19 @@ const ITEMS = [
   item('birthday', [oryna], 70, 12, '2026-11-06'),
 ]
 let items = ITEMS
+let offTypes: UpcomingPage['off_types'] = []
 
 let wrapper: ReturnType<typeof mount> | null = null
 beforeEach(() => {
   localStorage.clear()
   items = ITEMS
+  offTypes = []
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => {
     const url = urlOf(input)
     if (url.pathname === '/api/dashboard') return Response.json(board)
     if (url.pathname === '/api/upcoming')
-      return Response.json(upcomingPage('2026-10-25', items, url.searchParams))
+      return Response.json(upcomingPage('2026-10-25', items, url.searchParams, offTypes))
     return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
   })
   setActivePinia(createPinia())
@@ -275,6 +278,22 @@ describe('the Upcoming card (Misaka 19771)', () => {
       'This month',
       'November',
     ])
+  })
+
+  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  it('has no card with every kind off', async () => {
+    items = []
+    offTypes = ['birth', 'marriage', 'death']
+    await mountHome()
+    expect(document.body.textContent).not.toContain('Upcoming')
+    expect(document.body.textContent).not.toContain('in the next 14 days')
+  })
+
+  it('says only what the switches leave when nothing comes round', async () => {
+    items = []
+    offTypes = ['marriage']
+    await mountHome()
+    expect(card().textContent).toContain('No birthdays or death anniversaries in the next 14 days.')
   })
 
   it('says so when nothing comes round in the range', async () => {

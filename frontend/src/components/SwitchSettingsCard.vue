@@ -30,7 +30,8 @@ const props = defineProps<{
   what: string
   /** What the count counts: «7 of 9 checks on». */
   unit: string
-  switches: readonly { key: Key; label: string; on: string; off: string }[]
+  /** `needs`: a switch that means nothing while that other one is off, and waits for it. */
+  switches: readonly { key: Key; label: string; on: string; off: string; needs?: Key }[]
   read: (signal: AbortSignal) => Promise<Record<Key, boolean>>
   write: (key: Key, on: boolean) => Promise<Record<Key, boolean>>
 }>()
@@ -161,7 +162,7 @@ const summary = computed(() =>
           :label="item.label"
           :on-description="item.on"
           :off-description="item.off"
-          :disabled="!canChange || saving !== null"
+          :disabled="!canChange || saving !== null || (!!item.needs && !isOn(item.needs))"
           @update:model-value="toggle(item.key, $event)"
         />
       </FormStack>

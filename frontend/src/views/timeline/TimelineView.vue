@@ -51,7 +51,14 @@ import {
   TIMELINE_TYPES,
   type TimelineEvent,
 } from '../../lib/timeline'
-import { TIMELINE_RANGE_VALUES, TIMELINE_RANGES, UPCOMING_TYPES } from '../../lib/upcoming'
+import {
+  everyKindOff,
+  TIMELINE_RANGE_VALUES,
+  TIMELINE_RANGES,
+  UPCOMING_TYPES,
+  upcomingNouns,
+  upcomingTypesText,
+} from '../../lib/upcoming'
 import { useIsMobile } from '../../lib/viewport'
 
 const route = useRoute()
@@ -111,16 +118,24 @@ const types = computed({
   get: () => filters.value.types,
   set: (value: EventType[]) => go({ types: value }),
 })
-// Upcoming lists everyone's dates that come round: births, weddings and deaths. Of the
-// filters only the types narrow it; the others wait for Newest / Oldest.
-const UPCOMING_TYPE_OPTIONS = TIMELINE_TYPES.filter((type) =>
-  (UPCOMING_TYPES as readonly string[]).includes(type.value),
+// Upcoming lists everyone's dates that come round: births, weddings and deaths, less those
+// the archive's switches leave out (the last answer says which). Of the filters only the
+// types narrow it; the others wait for Newest / Oldest.
+const upcoming = shallowRef<UpcomingPage | null>(null)
+const upcomingTypeOptions = computed(() =>
+  TIMELINE_TYPES.filter(
+    (type) =>
+      (UPCOMING_TYPES as readonly string[]).includes(type.value) &&
+      !(upcoming.value?.off_types as readonly string[] | undefined)?.includes(type.value),
+  ),
 )
 const upcomingTypes = computed({
   get: () =>
-    filters.value.types.filter((type) => UPCOMING_TYPE_OPTIONS.some((o) => o.value === type)),
+    filters.value.types.filter((type) => upcomingTypeOptions.value.some((o) => o.value === type)),
   set: (value: EventType[]) => go({ types: value }),
 })
+const upcomingTypesPlaceholder = computed(() => upcomingTypesText(upcoming.value?.off_types ?? []))
+const allKindsOff = computed(() => !!upcoming.value && everyKindOff(upcoming.value))
 const place = computed({
   get: () => filters.value.place,
   set: (value: string | null) => go({ place: value }),
@@ -262,7 +277,6 @@ const upcomingDays = computed({
 // Upcoming dates a page at a time, as the events (a year of a big archive is thousands);
 // the server narrows them to the types chosen. ``upcoming`` is the last first page: its
 // day and range.
-const upcoming = shallowRef<UpcomingPage | null>(null)
 const upcomingPager = useCursorPager<Upcoming, UpcomingPage>({
   fetchPage: (cursor, { signal }) => {
     const kinds = upcomingTypes.value
@@ -301,7 +315,9 @@ watch(
   { immediate: true },
 )
 const upcomingHint = computed(() =>
-  upcoming.value && upcomingTotal.value !== null ? count(upcomingTotal.value, 'date', 'dates') : '',
+  upcoming.value && upcomingTotal.value !== null && !allKindsOff.value
+    ? count(upcomingTotal.value, 'date', 'dates')
+    : '',
 )
 
 const focus = computed<PersonSummary | null>(() => chart.value?.focus ?? null)
@@ -398,14 +414,15 @@ const OFF_IN_UPCOMING =
           @reset="resetFilters"
         >
           <FilterField label="Event types">
+            <p v-if="filters.upcoming && allKindsOff" class="tl-off">All are off in Settings.</p>
             <n-select
-              v-if="filters.upcoming"
+              v-else-if="filters.upcoming"
               v-model:value="upcomingTypes"
-              :options="UPCOMING_TYPE_OPTIONS"
+              :options="upcomingTypeOptions"
               multiple
               clearable
               max-tag-count="responsive"
-              placeholder="Births, marriages and deaths"
+              :placeholder="upcomingTypesPlaceholder"
               :input-props="{ 'aria-label': 'Event types' }"
             />
             <n-select
@@ -536,6 +553,7 @@ const OFF_IN_UPCOMING =
           />
           <div v-if="filters.upcoming" class="tl-card-body">
             <SelectChip
+              v-if="!allKindsOff"
               v-model="upcomingDays"
               :options="TIMELINE_RANGES"
               aria-label="How far ahead"
@@ -548,9 +566,19 @@ const OFF_IN_UPCOMING =
             />
             <LoadingState v-else-if="!upcoming" label="Loading dates…" />
             <EmptyState
+              v-else-if="allKindsOff"
+              title="Upcoming dates are off"
+              description="Birthdays, wedding and death anniversaries are all off for this archive, in Settings → Upcoming dates."
+              size="compact"
+            >
+              <template #actions
+                ><ActionButton to="/settings">Open Settings</ActionButton></template
+              >
+            </EmptyState>
+            <EmptyState
               v-else-if="!upcomingItems.length"
               :title="activeFilters ? 'No dates match' : 'Nothing comes round'"
-              :description="`No ${activeFilters ? 'such ' : ''}birthdays or anniversaries in the next ${upcoming.days} days.`"
+              :description="`No ${activeFilters ? 'such ' : ''}${upcomingNouns(upcoming)} in the next ${upcoming.days} days.`"
               size="compact"
             >
               <template v-if="activeFilters" #actions

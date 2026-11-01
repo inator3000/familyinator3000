@@ -69,7 +69,7 @@ beforeEach(() => {
   mocks.fetcher.mockImplementation(async (input: unknown) => {
     const url = urlOf(input)
     if (url.pathname === '/api/dashboard') return Response.json(dashboard)
-    return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+    return Response.json({ items: [], total: 0, has_more: false, next_cursor: null, off_types: [] })
   })
   setActivePinia(createPinia())
   setTokensFromResponse({ access_token: 'this-tab-access-token' })

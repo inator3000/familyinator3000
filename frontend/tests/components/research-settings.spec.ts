@@ -424,6 +424,13 @@ describe('Settings → Research suggestions', () => {
     await flushPromises()
     expect(switches().find((item) => item.text.includes('Sex'))!.on).toBe(true)
     expect(document.body.textContent).toContain('Try later')
+
+    // The next save that goes through takes the refusal away.
+    refuse = false
+    switchOf('Sex').click()
+    await flushPromises()
+    expect(switches().find((item) => item.text.includes('Sex'))!.on).toBe(false)
+    expect(document.body.textContent).not.toContain('Try later')
   })
 
   it('lets a viewer read the switches and change none', async () => {

@@ -7,10 +7,36 @@ import SwitchSettingsCard from './SwitchSettingsCard.vue'
  * order count, the same for every member (Misaka 19816: «would be N» at any age «+ мб
  * налаштування»; month-only and approximate dates «через налаштування»). */
 
-const SWITCHES: { key: keyof UpcomingSettings; label: string; on: string; off: string }[] = [
+const SWITCHES: {
+  key: keyof UpcomingSettings
+  label: string
+  on: string
+  off: string
+  needs?: keyof UpcomingSettings
+}[] = [
+  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  {
+    key: 'birthdays',
+    label: 'Birthdays',
+    on: 'birthdays show, the living’s and the dead’s.',
+    off: 'no birthdays show, so «Ages of the dead» has nothing to change.',
+  },
+  {
+    key: 'wedding_anniversaries',
+    label: 'Wedding anniversaries',
+    on: 'a wedding shows each year: «46 years married».',
+    off: 'no wedding anniversaries show.',
+  },
+  {
+    key: 'death_anniversaries',
+    label: 'Death anniversaries',
+    on: 'the day someone died shows each year: «Hnat died 65 years ago».',
+    off: 'no death anniversaries show.',
+  },
   {
     key: 'dead_ages',
     label: 'Ages of the dead',
+    needs: 'birthdays',
     on: 'a dead person’s birthday says how old they would be: «Stepan would be 100».',
     off: 'a dead person’s birthday shows without an age: «Stepan’s birthday».',
   },

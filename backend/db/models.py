@@ -844,9 +844,15 @@ class SuggestionGroupOff(Base):
 
 
 # Archive-wide switches with their defaults in code (``app.application.tree.upcoming``):
-# Upcoming's «Ages of the dead» (on by default) and «Approximate and month-only dates»
-# (off by default).
-ARCHIVE_SWITCHES = ("dead_ages", "inexact_dates")
+# Upcoming's «Ages of the dead» (on by default), «Approximate and month-only dates» (off by
+# default), and which dates it counts: birthdays, wedding and death anniversaries (on).
+ARCHIVE_SWITCHES = (
+    "dead_ages",
+    "inexact_dates",
+    "birthdays",
+    "wedding_anniversaries",
+    "death_anniversaries",
+)
 
 
 class ArchiveSwitch(Base):

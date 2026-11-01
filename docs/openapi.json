@@ -12107,6 +12107,14 @@
             ],
             "title": "Next Cursor"
           },
+          "off_types": {
+            "description": "The event types the archive's switches leave out of the list (Settings → Upcoming dates); all three: the archive has no upcoming dates at all",
+            "items": {
+              "$ref": "#/components/schemas/UpcomingType"
+            },
+            "title": "Off Types",
+            "type": "array"
+          },
           "today": {
             "description": "The day the list counts from: today in the time zone the X-Timezone header names (an IANA name such as Europe/Kyiv), UTC without one",
             "format": "date",
@@ -12125,7 +12133,8 @@
           "items",
           "next_cursor",
           "has_more",
-          "total"
+          "total",
+          "off_types"
         ],
         "title": "UpcomingPageOut",
         "type": "object"
@@ -12190,20 +12199,38 @@
       "UpcomingSettingsOut": {
         "additionalProperties": false,
         "properties": {
+          "birthdays": {
+            "description": "Birthdays count, the dead's too (on by default)",
+            "title": "Birthdays",
+            "type": "boolean"
+          },
           "dead_ages": {
             "description": "A dead person's birthday says how old they would be (on by default)",
             "title": "Dead Ages",
+            "type": "boolean"
+          },
+          "death_anniversaries": {
+            "description": "Death anniversaries count (on by default)",
+            "title": "Death Anniversaries",
             "type": "boolean"
           },
           "inexact_dates": {
             "description": "Approximate days count like exact ones and month-only dates by their month (off by default: exact days only); a year alone never counts",
             "title": "Inexact Dates",
             "type": "boolean"
+          },
+          "wedding_anniversaries": {
+            "description": "Wedding anniversaries count (on by default)",
+            "title": "Wedding Anniversaries",
+            "type": "boolean"
           }
         },
         "required": [
           "dead_ages",
-          "inexact_dates"
+          "inexact_dates",
+          "birthdays",
+          "wedding_anniversaries",
+          "death_anniversaries"
         ],
         "title": "UpcomingSettingsOut",
         "type": "object"
@@ -12211,6 +12238,17 @@
       "UpcomingSettingsPatch": {
         "additionalProperties": false,
         "properties": {
+          "birthdays": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Birthdays"
+          },
           "dead_ages": {
             "anyOf": [
               {
@@ -12222,6 +12260,17 @@
             ],
             "title": "Dead Ages"
           },
+          "death_anniversaries": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Death Anniversaries"
+          },
           "inexact_dates": {
             "anyOf": [
               {
@@ -12232,6 +12281,17 @@
               }
             ],
             "title": "Inexact Dates"
+          },
+          "wedding_anniversaries": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wedding Anniversaries"
           }
         },
         "title": "UpcomingSettingsPatch",

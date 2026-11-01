@@ -399,11 +399,17 @@ class UpcomingSettingsOut(StrictResponseModel):
         description="Approximate days count like exact ones and month-only dates by their "
         "month (off by default: exact days only); a year alone never counts"
     )
+    birthdays: bool = Field(description="Birthdays count, the dead's too (on by default)")
+    wedding_anniversaries: bool = Field(description="Wedding anniversaries count (on by default)")
+    death_anniversaries: bool = Field(description="Death anniversaries count (on by default)")
 
 
 class UpcomingSettingsPatch(StrictRequestModel):
     dead_ages: bool | None = None
     inexact_dates: bool | None = None
+    birthdays: bool | None = None
+    wedding_anniversaries: bool | None = None
+    death_anniversaries: bool | None = None
 
 
 class UpcomingPageOut(StrictResponseModel):
@@ -419,6 +425,10 @@ class UpcomingPageOut(StrictResponseModel):
     next_cursor: str | None
     has_more: bool
     total: int = Field(description="The dates in the range (of the types asked for)")
+    off_types: list[UpcomingType] = Field(
+        description="The event types the archive's switches leave out of the list "
+        "(Settings → Upcoming dates); all three: the archive has no upcoming dates at all"
+    )
 
 
 class RecentPersonOut(StrictResponseModel):

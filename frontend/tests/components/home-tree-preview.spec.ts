@@ -70,7 +70,7 @@ function respond(input: unknown): Response {
   if (url.pathname === '/api/me/home-person') return Response.json({ person: null })
   if (url.pathname === `/api/people/${mykolaTree.focus_id}`)
     return Response.json(personRecord({ id: mykolaTree.focus_id }))
-  return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+  return Response.json({ items: [], total: 0, has_more: false, next_cursor: null, off_types: [] })
 }
 
 let wrapper: ReturnType<typeof mount> | null = null

@@ -27,7 +27,20 @@ const user = (role: string) =>
   }) as unknown as User
 
 // The archive's switches as the server keeps them.
-let settings: { dead_ages: boolean; inexact_dates: boolean }
+let settings: {
+  dead_ages: boolean
+  inexact_dates: boolean
+  birthdays: boolean
+  wedding_anniversaries: boolean
+  death_anniversaries: boolean
+}
+const DEFAULTS = {
+  dead_ages: true,
+  inexact_dates: false,
+  birthdays: true,
+  wedding_anniversaries: true,
+  death_anniversaries: true,
+}
 
 function sent(): Request[] {
   return mocks.fetcher.mock.calls.map(
@@ -53,7 +66,10 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
 
 const switchOf = (label: string) => {
   const control = [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].find((item) =>
-    item.closest('.inator-toggle-field')!.textContent?.includes(label),
+    item
+      .closest('.inator-toggle-field')!
+      .querySelector('.inator-toggle-field__label')
+      ?.textContent?.includes(label),
   )!
   return {
     control,
@@ -70,7 +86,7 @@ describe('Settings → Upcoming dates', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
-    settings = { dead_ages: true, inexact_dates: false }
+    settings = { ...DEFAULTS }
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
@@ -100,13 +116,13 @@ describe('Settings → Upcoming dates', () => {
   it('keeps the switches in a popup: the card has the button and how many are on', async () => {
     await mountCard()
     expect(document.body.querySelectorAll('[role="switch"]')).toHaveLength(0)
-    expect(document.body.textContent).toContain('1 of 2 options on')
+    expect(document.body.textContent).toContain('4 of 5 options on')
 
     button('Edit upcoming dates')!.click()
     await flushPromises()
     switchOf('Approximate and month-only dates').control.click()
     await flushPromises()
-    expect(document.body.textContent).toContain('2 of 2 options on')
+    expect(document.body.textContent).toContain('5 of 5 options on')
   })
 
   it('starts with the ages of the dead on and only exact days, each note by its state', async () => {
@@ -135,8 +151,38 @@ describe('Settings → Upcoming dates', () => {
     expect(switchOf('Ages of the dead').text).toContain('Off: a dead person’s birthday shows')
   })
 
+  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  it('has a switch for each kind of date, all on, each note by its state', async () => {
+    await openPopup()
+    for (const label of ['Birthdays', 'Wedding anniversaries', 'Death anniversaries']) {
+      expect(switchOf(label).on).toBe(true)
+      expect(switchOf(label).text).toContain('On: ')
+    }
+    switchOf('Wedding anniversaries').control.click()
+    await flushPromises()
+    expect(await changes()[0]!.json()).toEqual({ wedding_anniversaries: false })
+    expect(switchOf('Wedding anniversaries').text).toContain('Off: no wedding anniversaries show.')
+    expect(document.body.textContent).toContain('3 of 5 options on')
+  })
+
+  it('holds «Ages of the dead» while Birthdays are off', async () => {
+    await openPopup()
+    expect(switchOf('Ages of the dead').disabled).toBe(false)
+    switchOf('Birthdays').control.click()
+    await flushPromises()
+    expect(switchOf('Ages of the dead').disabled).toBe(true)
+    expect(switchOf('Birthdays').text).toContain('«Ages of the dead» has nothing to change')
+    switchOf('Ages of the dead').control.click()
+    await flushPromises()
+    expect(changes()).toHaveLength(1)
+
+    switchOf('Birthdays').control.click()
+    await flushPromises()
+    expect(switchOf('Ages of the dead').disabled).toBe(false)
+  })
+
   it('shows a viewer the archive’s switches without letting them change', async () => {
-    settings = { dead_ages: false, inexact_dates: true }
+    settings = { ...DEFAULTS, dead_ages: false, inexact_dates: true }
     await openPopup('viewer')
     expect(document.body.textContent).toContain('Only owners and editors can change them.')
     for (const label of ['Ages of the dead', 'Approximate and month-only dates'])

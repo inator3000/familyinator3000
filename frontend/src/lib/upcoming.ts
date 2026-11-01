@@ -1,5 +1,5 @@
 // Upcoming dates (Misaka 19771): birthdays, wedding and death anniversaries ahead.
-import type { Upcoming } from '../api/contracts'
+import type { Upcoming, UpcomingPage } from '../api/contracts'
 import { givenName, shortName } from './people'
 
 /** The Dashboard card's ranges; the choice is kept on this device. */
@@ -82,6 +82,43 @@ export const TIMELINE_RANGE_VALUES: readonly string[] = TIMELINE_RANGES.map((ran
 
 /** The event types that come round (the server narrows the list to those asked for). */
 export const UPCOMING_TYPES = ['birth', 'marriage', 'death'] as const
+
+/** Whether the archive's switches leave nothing to come round (Settings → Upcoming dates). */
+export function everyKindOff(page: Pick<UpcomingPage, 'off_types'>): boolean {
+  return page.off_types.length === UPCOMING_TYPES.length
+}
+
+const NOUNS: Record<(typeof UPCOMING_TYPES)[number], string> = {
+  birth: 'birthdays',
+  marriage: 'wedding anniversaries',
+  death: 'death anniversaries',
+}
+
+/** What the list can hold under the switches: «birthdays or anniversaries» with all on,
+ *  «birthdays or death anniversaries» with the weddings off. */
+export function upcomingNouns(page: Pick<UpcomingPage, 'off_types'>): string {
+  if (!page.off_types.length) return 'birthdays or anniversaries'
+  return UPCOMING_TYPES.filter((type) => !page.off_types.includes(type))
+    .map((type) => NOUNS[type])
+    .join(' or ')
+}
+
+const TYPE_WORDS: Record<(typeof UPCOMING_TYPES)[number], string> = {
+  birth: 'births',
+  marriage: 'marriages',
+  death: 'deaths',
+}
+
+/** The Event types filter when nothing is chosen: «Births, marriages and deaths», less what
+ *  the switches leave out («Births and deaths»). */
+export function upcomingTypesText(offTypes: readonly string[]): string {
+  const words = UPCOMING_TYPES.filter((type) => !offTypes.includes(type)).map(
+    (type) => TYPE_WORDS[type],
+  )
+  const last = words.pop() ?? ''
+  const text = words.length ? `${words.join(', ')} and ${last}` : last
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
 
 /** A day group's title: «Today», «Tomorrow», «Wed 28 Oct», with the year once it is not
  *  this one; the month-only dates' «This month, day unknown», «January 2027, day unknown». */

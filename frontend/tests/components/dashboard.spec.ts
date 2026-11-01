@@ -84,7 +84,7 @@ beforeEach(() => {
     if (path === '/api/dashboard') return Response.json(board(people))
     if (path === '/api/me/tree-settings') return Response.json({})
     if (path === '/api/version') return new Response(null, { status: 404 })
-    return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
+    return Response.json({ items: [], total: 0, has_more: false, next_cursor: null, off_types: [] })
   })
   setActivePinia(createPinia())
   setTokensFromResponse({ access_token: 'this-tab-access-token' })

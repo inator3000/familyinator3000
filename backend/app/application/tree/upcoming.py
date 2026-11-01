@@ -5,12 +5,13 @@ count from the viewer's today (``clock.today``: the browser's zone), today
 included. An exact single-day date recurs; a 29 February falls on 28 February in
 a common year. An event in its own year (0 years) is not an anniversary yet.
 
-Two archive switches (Settings → Upcoming dates, ``archive_switches``) change
+The archive's switches (Settings → Upcoming dates, ``archive_switches``) change
 it: «Ages of the dead» (on by default) gives a dead person's birthday its age;
 «Approximate and month-only dates» (off by default) also counts an approximate
 day («abt.», «est.», «calc.») like an exact one, and a date with a month but no
 day in the month it comes round, after the days. Year-only dates and ranges
-never count.
+never count. «Birthdays», «Wedding anniversaries» and «Death anniversaries» (on
+by default) take their dates off the list.
 """
 
 from __future__ import annotations
@@ -47,6 +48,19 @@ class UpcomingSettings:
 
     dead_ages: bool = True
     inexact_dates: bool = False
+    birthdays: bool = True
+    wedding_anniversaries: bool = True
+    death_anniversaries: bool = True
+
+    def off_types(self) -> list[str]:
+        """The event types the switches leave out, in ``RECURRING``'s order."""
+
+        on = {
+            "birth": self.birthdays,
+            "marriage": self.wedding_anniversaries,
+            "death": self.death_anniversaries,
+        }
+        return [event_type for event_type in RECURRING if not on[event_type]]
 
 
 async def load_settings(db: AsyncSession, workspace_id: UUID) -> UpcomingSettings:
@@ -206,10 +220,13 @@ async def upcoming(
     today = snap.today
     last = today + timedelta(days=days - 1)
     months = _months(today, last)
+    off_types = settings.off_types()
     found: dict[UUID, dict] = {}
     for item in snap.principals:
         event = item.event
-        if event.type not in RECURRING or (types and event.type not in types):
+        if event.type not in RECURRING or event.type in off_types:
+            continue
+        if types and event.type not in types:
             continue
         recurring = _recurring(event, settings.inexact_dates)
         if recurring is None:
@@ -283,5 +300,6 @@ async def upcoming(
             "next_cursor": next_cursor,
             "has_more": has_more,
             "total": total,
+            "off_types": off_types,
         }
     )
