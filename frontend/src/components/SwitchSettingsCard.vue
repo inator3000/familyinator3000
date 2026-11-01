@@ -63,7 +63,7 @@ async function load() {
 onMounted(load)
 
 function retry() {
-  // A refusal that read the same as this failure goes with it.
+  // Retry takes a refusal with it: it has been read by now.
   failure.value = ''
   void load()
 }

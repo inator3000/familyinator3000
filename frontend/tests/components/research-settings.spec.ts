@@ -292,6 +292,32 @@ describe('Settings → Research suggestions', () => {
     expect(switches()).toHaveLength(9)
   })
 
+  it('says it once on the card too when the popup closed during the save', async () => {
+    await openPopup()
+    let fail: (reason: Error) => void = () => {}
+    mocks.fetcher.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          fail = reject
+        }),
+    )
+    switchOf('Photo').click()
+    await flushPromises()
+    button('Close')!.click()
+    await flushPromises()
+    mocks.fetcher.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
+    fail(new TypeError('Failed to fetch'))
+    await flushPromises()
+    const notices = () =>
+      wrapper!.findComponent(PageCard).element.querySelectorAll('.inator-inline-notice')
+    expect(notices()).toHaveLength(1)
+
+    mocks.fetcher.mockImplementation(reply)
+    button('Retry')!.click()
+    await flushPromises()
+    expect(notices()).toHaveLength(0)
+  })
+
   it('keeps a refusal in view when the read after it fails too', async () => {
     await openPopup()
     refuse = true
@@ -301,6 +327,13 @@ describe('Settings → Research suggestions', () => {
     const popupText = document.body.querySelector('.inator-modal-card')!.textContent
     expect(popupText).toContain('Try later')
     expect(popupText).toContain('Cannot read now')
+
+    failing = false
+    button('Retry')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.inator-modal-card')!.textContent).not.toContain(
+      'Try later',
+    )
   })
 
   it('tells only someone who cannot change them that they cannot', async () => {
