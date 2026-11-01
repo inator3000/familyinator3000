@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import {
   AddOutline,
   AlertCircle,
@@ -509,35 +509,20 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             />
           </div>
           <div v-else class="person-head__actions">
-            <n-tooltip trigger="hover">
-              <template #trigger>
-                <SoftButton
-                  icon-only
-                  aria-label="Open in tree"
-                  :to="{ path: '/tree', query: { focus: p.id } }"
-                >
-                  <template #icon
-                    ><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template
-                  >
-                </SoftButton>
-              </template>
-              Open in tree
-            </n-tooltip>
-            <n-tooltip v-if="auth.canWrite" trigger="hover">
-              <template #trigger>
-                <SoftButton
-                  icon-only
-                  aria-label="Edit"
-                  :disabled="archive.active"
-                  @click="editing = true"
-                >
-                  <template #icon
-                    ><n-icon aria-hidden="true" :component="CreateOutline" /></template
-                  >
-                </SoftButton>
-              </template>
-              Edit
-            </n-tooltip>
+            <CardAction
+              page
+              label="Open in tree"
+              :icon="GitNetworkOutline"
+              :to="{ path: '/tree', query: { focus: p.id } }"
+            />
+            <CardAction
+              v-if="auth.canWrite"
+              page
+              label="Edit"
+              :icon="CreateOutline"
+              :disabled="archive.active"
+              @click="editing = true"
+            />
             <ActionMenu
               v-if="menu.length"
               :options="menu"

@@ -28,6 +28,7 @@ import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
 import {
   dateOf,
@@ -342,6 +343,21 @@ describe('the person page’s actions', () => {
       expect(links[0]!.getAttribute('href')).toMatch(/^\/people\/[\w-]+$/)
       expect(links[0]!.querySelector('button, a')).toBeNull()
     }
+  })
+
+  // Misaka 20859: a tap on a phone left the tooltip standing over the page.
+  it('leaves no tooltip standing after a tap on Open in tree or Edit', async () => {
+    device({ hover: false })
+    await open()
+    await expectNoTooltip(head().querySelector('a[aria-label="Open in tree"]')!)
+    await expectNoTooltip(named('Edit')!)
+  })
+
+  it('names Open in tree and Edit in a tooltip to a mouse', async () => {
+    device({ hover: true })
+    await open()
+    await expectTooltip(head().querySelector('a[aria-label="Open in tree"]')!, 'Open in tree')
+    await expectTooltip(named('Edit')!, 'Edit')
   })
 
   it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {

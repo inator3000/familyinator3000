@@ -26,6 +26,7 @@ import {
   sorochyntsi,
 } from '../support/placesUi'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import { path, requests } from '../support/sources'
 
 let record: PlaceRecord
@@ -490,6 +491,30 @@ describe('Place page', () => {
     buttons('Merge into another place')[0]!.click()
     await flushPromises()
     expect(modal('Merge').props('show')).toBe(true)
+  })
+
+  // Misaka 20859: a tap on a phone left the tooltip standing over the page.
+  describe('Delete in the header', () => {
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('leaves no tooltip standing after a tap', async () => {
+      device({ hover: false })
+      record = unused()
+      await visit()
+      await expectNoTooltip(buttons('Delete')[0]!)
+    })
+
+    it('is named in a tooltip to a mouse, keeps its danger colour and opens the dialog', async () => {
+      device({ hover: true })
+      record = unused()
+      await visit()
+      const remove = buttons('Delete')[0]!
+      await expectTooltip(remove, 'Delete')
+      expect(remove.classList.contains('ak-soft-button--danger')).toBe(true)
+      remove.click()
+      await flushPromises()
+      expect(modal('Delete').props('show')).toBe(true)
+    })
   })
 
   it('gathers the actions into "..." on a phone, where each still opens its dialog', async () => {

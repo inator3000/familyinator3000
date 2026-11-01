@@ -22,6 +22,7 @@ import {
   SectionHeader,
   SoftButton,
   ToneChip,
+  useMediaQuery,
 } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import type { RelationLanguage } from '../lib/treePath'
@@ -82,6 +83,10 @@ const emit = defineEmits<{
   /** The desktop panel's ×: hide the panel and clear the selection. */
   close: []
 }>()
+
+// As the kit's CardAction: a tap on a touch screen, whatever its width, would leave the
+// tooltip standing over the panel.
+const canHover = useMediaQuery('(hover: hover)')
 
 // "Spouse", not "Partner": next to "Parent" the two read alike at a glance (the record and the
 // API keep `partner`). Each has its own icon: up, a heart, down, side by side. Parent and Child
@@ -157,7 +162,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       </div>
       <!-- The desktop's × over the pencil, so the name keeps its width; a phone's pair in a row. -->
       <div class="fam-panel__actions">
-        <n-tooltip v-if="!mobile">
+        <n-tooltip v-if="!mobile" :disabled="!canHover">
           <template #trigger>
             <SoftButton
               size="small"

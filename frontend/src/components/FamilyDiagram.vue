@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
-import { NIcon, NTooltip } from 'naive-ui'
 import { GitNetworkOutline } from '@vicons/ionicons5'
-import { LoadFailure, SoftButton } from '@inator/ui-kit'
+import { CardAction, LoadFailure } from '@inator/ui-kit'
 import type { Tree } from '../api/contracts'
 import { useIsMobile } from '../lib/viewport'
 import { useTreeSettingsStore } from '../stores/treeSettings'
@@ -65,18 +64,13 @@ function openTree(request: { personId: string }) {
     />
     <div class="fam-diagram__line">
       <div class="fam-diagram__text"><slot name="line" /></div>
-      <n-tooltip v-if="isMobile" trigger="hover">
-        <template #trigger>
-          <SoftButton
-            icon-only
-            aria-label="Open in tree"
-            :to="{ path: '/tree', query: { focus: personId } }"
-          >
-            <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>
-          </SoftButton>
-        </template>
-        Open in tree
-      </n-tooltip>
+      <CardAction
+        v-if="isMobile"
+        page
+        label="Open in tree"
+        :icon="GitNetworkOutline"
+        :to="{ path: '/tree', query: { focus: personId } }"
+      />
     </div>
   </div>
 </template>

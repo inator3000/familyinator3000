@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
@@ -14,7 +14,6 @@ import {
   PageCard,
   PageShell,
   SectionHeader,
-  SoftButton,
   useAsyncAction,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
@@ -236,22 +235,14 @@ function deleted() {
             <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
           </div>
           <div v-if="auth.canWrite && anchorId" class="event-head__actions">
-            <n-tooltip trigger="hover">
-              <template #trigger>
-                <SoftButton
-                  icon-only
-                  aria-label="Edit"
-                  :loading="opening"
-                  :disabled="archive.active"
-                  @click="edit"
-                >
-                  <template #icon
-                    ><n-icon aria-hidden="true" :component="CreateOutline" /></template
-                  >
-                </SoftButton>
-              </template>
-              Edit
-            </n-tooltip>
+            <CardAction
+              page
+              label="Edit"
+              :icon="CreateOutline"
+              :loading="opening"
+              :disabled="archive.active"
+              @click="edit"
+            />
           </div>
         </div>
         <dl class="event-head__details">

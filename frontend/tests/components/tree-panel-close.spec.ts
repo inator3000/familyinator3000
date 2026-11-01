@@ -21,6 +21,7 @@ import TreeView from '../../src/views/tree/TreeView.vue'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import { signInAs } from '../support/signIn'
+import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 
 // The desktop person panel closes with its × (Misaka 18969, item 3): the panel and the
 // selection ring go, the tree takes the freed width, a card click opens it again, Esc closes it
@@ -168,6 +169,44 @@ async function click(element: HTMLElement, init: MouseEventInit = {}) {
   element.dispatchEvent(new MouseEvent('click', { bubbles: true, ...init }))
   await flushPromises()
 }
+
+// Misaka 20859: the width said nothing about touch, so a wide touch tablet kept the tooltip
+// standing over the canvas after a tap.
+describe('the tree’s tooltips', () => {
+  // The legend starts open on a wide screen; closed, its button stands in the corner.
+  beforeEach(() => localStorage.setItem('familyinator.tree.legend', 'closed'))
+  afterEach(() => {
+    localStorage.removeItem('familyinator.tree.legend')
+    vi.unstubAllGlobals()
+  })
+  const LABELS = {
+    'Export image': 'Export image',
+    'Fit the whole tree': 'Fit the whole tree',
+    'Centre on the focus': 'Centre on the focus',
+    'Research & edit': 'Research & edit',
+    Legend: 'Show the legend',
+    Close: 'Close',
+  }
+  const named = (name: string) => document.body.querySelector(`button[aria-label="${name}"]`)!
+
+  it('stay away after a tap on a wide touch screen', async () => {
+    device({ hover: false })
+    await open()
+    for (const name of Object.keys(LABELS)) await expectNoTooltip(named(name))
+  })
+
+  it('name the buttons to a mouse', async () => {
+    device({ hover: true })
+    await open()
+    for (const [name, label] of Object.entries(LABELS)) await expectTooltip(named(name), label)
+  })
+
+  it('name the buttons to a mouse in a narrow window too', async () => {
+    device({ hover: true, narrow: true })
+    await open()
+    await expectTooltip(named('Fit the whole tree'), 'Fit the whole tree')
+  })
+})
 
 describe('the desktop person panel’s ×', () => {
   it('closes the panel and the selection; a click on any card opens it again', async () => {

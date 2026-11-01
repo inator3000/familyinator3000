@@ -15,6 +15,7 @@ import type { ImportRecord, MissingMediaList, User } from '../../src/api/contrac
 import { useAuthStore } from '../../src/stores/auth'
 import PeopleView from '../../src/views/people/PeopleView.vue'
 import { path, requests } from '../support/sources'
+import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 
 const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
 const RUNNING = '019f0000-0000-7000-8000-0000000000i1'
@@ -374,6 +375,25 @@ describe('the missing media files', () => {
       ['Birth · 1901 (Taras Bilyk)', `/people/${TARAS}`],
       ['S1 · Parish book of Zelenyi Hai', `/sources/${SOURCE}`],
     ])
+  })
+
+  // Misaka 20859: a tap on a phone left the tooltip standing over the list.
+  describe('a file’s Delete', () => {
+    afterEach(() => vi.unstubAllGlobals())
+    const remove = () => buttons(/^Delete parish-page\.jpg$/)[0]!
+
+    it('leaves no tooltip standing after a tap', async () => {
+      device({ hover: false })
+      await open()
+      await expectNoTooltip(remove())
+    })
+
+    it('names the file in a tooltip to a mouse, in its danger colour', async () => {
+      device({ hover: true })
+      await open()
+      await expectTooltip(remove(), 'Delete parish-page.jpg')
+      expect(remove().classList.contains('ak-soft-button--danger')).toBe(true)
+    })
   })
 
   it('deletes one file after a confirmation that names it', async () => {

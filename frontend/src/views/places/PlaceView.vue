@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NIcon } from 'naive-ui'
 import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
@@ -374,22 +374,15 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 :disabled="archive.active"
                 @click="askMerge"
               />
-              <n-tooltip v-if="unused" trigger="hover">
-                <template #trigger>
-                  <SoftButton
-                    icon-only
-                    tone="danger"
-                    aria-label="Delete"
-                    :disabled="archive.active"
-                    @click="askDelete"
-                  >
-                    <template #icon
-                      ><n-icon aria-hidden="true" :component="TrashOutline" /></template
-                    >
-                  </SoftButton>
-                </template>
-                Delete
-              </n-tooltip>
+              <CardAction
+                v-if="unused"
+                page
+                tone="danger"
+                label="Delete"
+                :icon="TrashOutline"
+                :disabled="archive.active"
+                @click="askDelete"
+              />
             </template>
           </div>
         </div>

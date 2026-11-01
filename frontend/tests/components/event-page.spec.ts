@@ -26,6 +26,7 @@ import {
   summary,
 } from '../support/proofFixtures'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import { path } from '../support/sources'
 
 const STAMP = '2026-10-19T00:00:00Z'
@@ -313,6 +314,41 @@ describe('Event page', () => {
       .findAllComponents(ModalCard)
       .find((modal) => modal.props('title') === 'Edit marriage')
     expect(form?.props('show')).toBe(true)
+  })
+
+  it('turns the pencil into a spinner while the form loads', async () => {
+    await visit()
+    let answer = (_: Response) => {}
+    mocks.fetcher.mockImplementationOnce(
+      () => new Promise<Response>((resolve) => (answer = resolve)),
+    )
+    const pencil = document.body.querySelector<HTMLButtonElement>('button[aria-label="Edit"]')!
+
+    pencil.click()
+    await flushPromises()
+    expect(pencil.getAttribute('aria-busy')).toBe('true')
+
+    answer(Response.json(taras()))
+    await flushPromises()
+    expect(pencil.getAttribute('aria-busy')).toBeNull()
+  })
+
+  // Misaka 20859: a tap on a phone left the tooltip standing over the page.
+  describe('the pencil’s tooltip', () => {
+    afterEach(() => vi.unstubAllGlobals())
+    const pencil = () => document.body.querySelector('button[aria-label="Edit"]')!
+
+    it('stays away after a tap', async () => {
+      device({ hover: false })
+      await visit()
+      await expectNoTooltip(pencil())
+    })
+
+    it('names it to a mouse', async () => {
+      device({ hover: true })
+      await visit()
+      await expectTooltip(pencil(), 'Edit')
+    })
   })
 
   it('says the event is not in the archive when it is missing', async () => {

@@ -25,6 +25,7 @@ import {
   LoadingState,
   ModalFooter,
   PageCard,
+  useMediaQuery,
   useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
@@ -70,6 +71,9 @@ const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
 const narrowPhone = useNarrowPhone()
+// As the kit's CardAction: a tap on a touch screen, whatever its width, would leave the
+// tooltip standing over the canvas.
+const canHover = useMediaQuery('(hover: hover)')
 const auth = useAuthStore()
 const settings = useTreeSettingsStore()
 const message = useMessage()
@@ -870,7 +874,7 @@ const focusLabel = computed(() =>
         >
           <n-icon aria-hidden="true" :component="OptionsOutline" size="16" />View
         </button>
-        <n-tooltip v-if="!isMobile">
+        <n-tooltip v-if="!isMobile" :disabled="!canHover">
           <template #trigger>
             <button
               type="button"
@@ -897,7 +901,7 @@ const focusLabel = computed(() =>
             <n-icon aria-hidden="true" :component="AddOutline" size="14" />
           </button>
         </div>
-        <n-tooltip :disabled="isMobile">
+        <n-tooltip :disabled="!canHover">
           <template #trigger>
             <button
               type="button"
@@ -910,7 +914,7 @@ const focusLabel = computed(() =>
           </template>
           Fit the whole tree
         </n-tooltip>
-        <n-tooltip :disabled="isMobile">
+        <n-tooltip :disabled="!canHover">
           <template #trigger>
             <button
               type="button"
@@ -946,7 +950,7 @@ const focusLabel = computed(() =>
             <n-icon aria-hidden="true" :component="DownloadOutline" size="16" />
           </button>
         </template>
-        <n-tooltip :disabled="isMobile">
+        <n-tooltip :disabled="!canHover">
           <template #trigger>
             <button
               type="button"
@@ -1047,7 +1051,7 @@ const focusLabel = computed(() =>
         </template>
       </PersonPanel>
       <!-- The bottom-left corner holds the legend, or the button that opens it (Misaka 20820). -->
-      <n-tooltip v-if="legendButtonShown" :disabled="isMobile">
+      <n-tooltip v-if="legendButtonShown" :disabled="!canHover">
         <template #trigger>
           <button
             ref="legend"
