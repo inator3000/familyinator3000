@@ -5,7 +5,7 @@ export function useIsMobile() {
   return useMediaQuery(`(max-width: ${INATOR_MOBILE_BREAKPOINT}px)`)
 }
 
-/** Phones under 375 px: the tree toolbar's corner keeps View and Legend, Export moves into the View sheet. */
+/** Phones under 375 px: the tree toolbar's corner keeps View and Research & edit, Export moves into the View sheet. */
 export function useNarrowPhone() {
   return useMediaQuery('(max-width: 374px)')
 }

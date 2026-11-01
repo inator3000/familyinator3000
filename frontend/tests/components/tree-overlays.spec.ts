@@ -629,4 +629,15 @@ describe('the minimap', () => {
     await zoomUntilOverflow()
     expect((minimap().element as HTMLElement).style.bottom).toBe('12px')
   })
+
+  it('moves up above an open legend on a phone, and stays down beside the button', async () => {
+    width = 390
+    await open({ compact: true, minimap: true, coverBottomLeft: { w: 380, h: 200 } })
+    await zoomUntilOverflow()
+    expect((minimap().element as HTMLElement).style.bottom).toBe('208px')
+    wrapper!.unmount()
+    await open({ compact: true, minimap: true, coverBottomLeft: { w: 46, h: 46 } })
+    await zoomUntilOverflow()
+    expect((minimap().element as HTMLElement).style.bottom).toBe('32px')
+  })
 })
