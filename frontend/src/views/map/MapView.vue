@@ -4,17 +4,17 @@
 // the photos layer is off until switched on (kept on the device), except in an archive whose only
 // coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
-import { NIcon, NSwitch, NTooltip } from 'naive-ui'
+import { NIcon, NSwitch } from 'naive-ui'
 import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
+  CardAction,
   EmptyState,
   FloatingPanel,
   InlineNotice,
   LoadFailure,
   LoadingState,
   PageCard,
-  SoftButton,
   useStoredChoice,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
@@ -130,14 +130,7 @@ function openPhoto(photo: MapPhoto) {
             <span>Photos</span>
             <n-switch v-model:value="showPhotos" size="small" aria-label="Show photos on the map" />
           </label>
-          <n-tooltip>
-            <template #trigger>
-              <SoftButton size="small" icon-only :aria-label="fitLabel" @click="map?.fit()">
-                <template #icon><n-icon aria-hidden="true" :component="ExpandOutline" /></template>
-              </SoftButton>
-            </template>
-            {{ fitLabel }}
-          </n-tooltip>
+          <CardAction page :label="fitLabel" :icon="ExpandOutline" @click="map?.fit()" />
         </div>
         <router-link
           v-if="data.without_coordinates"
