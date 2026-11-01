@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
+import { ModalCard, PageCard } from '@inator/ui-kit'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import ResearchSettingsCard from '../../src/components/ResearchSettingsCard.vue'
 import { useArchiveImportStore } from '../../src/stores/archiveImport'
@@ -42,6 +43,7 @@ const ORDER = [
 let off: string[]
 let refuse = false
 let importing = false
+let failing = false
 
 function sent(): Request[] {
   return mocks.fetcher.mock.calls.map(
@@ -63,6 +65,7 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
     return Response.json({ active: importing, job: 'import', import_id: 'j1', done: 1, total: 2 })
   if (new URL(request.url).pathname !== '/api/research-settings')
     return Response.json({ detail: 'not here' }, { status: 404 })
+  if (failing) return Response.json({ detail: 'Try later' }, { status: 409 })
   if (request.method === 'PATCH') {
     if (refuse) return Response.json({ detail: 'Try later' }, { status: 409 })
     const { group, on } = (await request.json()) as { group: string; on: boolean }
@@ -94,6 +97,7 @@ describe('Settings → Research suggestions', () => {
     off = []
     refuse = false
     importing = false
+    failing = false
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
@@ -158,6 +162,104 @@ describe('Settings → Research suggestions', () => {
     answer(Response.json({ off: [] }))
     await flushPromises()
     expect(switches().find((item) => item.text.includes('Photo'))!.on).toBe(false)
+  })
+
+  const popup = () => wrapper!.findComponent(ModalCard)
+
+  it('closes by its Close button and by the kit’s own ways out', async () => {
+    await openPopup()
+    expect(popup().props('show')).toBe(true)
+    button('Close')!.click()
+    await flushPromises()
+    expect(popup().props('show')).toBe(false)
+
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    expect(popup().props('show')).toBe(true)
+    popup().vm.$emit('update:show', false)
+    await flushPromises()
+    expect(popup().props('show')).toBe(false)
+  })
+
+  it('says a failed load on the card while closed, in the popup while open', async () => {
+    failing = true
+    await mountCard()
+    const card = () => wrapper!.findComponent(PageCard)
+    expect(card().text()).toContain('Try later')
+    expect(popup().props('show')).toBe(false)
+
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    expect(card().text()).not.toContain('Try later')
+    expect(document.body.querySelector('.inator-modal-card')!.textContent).toContain('Try later')
+
+    failing = false
+    button('Retry')!.click()
+    await flushPromises()
+    expect(switches()).toHaveLength(9)
+  })
+
+  // Rei r1 on #210: the popup can close while a save is on its way.
+  function holdSaves() {
+    let answer!: (value: Response) => void
+    const held = new Promise<Response>((resolve) => (answer = resolve))
+    const real = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
+      init?.method === 'PATCH' ? held : real(input, init),
+    )
+    return answer
+  }
+
+  it('says a refused save on the card when the popup was closed before it came', async () => {
+    await openPopup()
+    const answer = holdSaves()
+    switchOf('Photo').click()
+    await flushPromises()
+    button('Close')!.click()
+    await flushPromises()
+    answer(Response.json({ detail: 'Try later' }, { status: 409 }))
+    await flushPromises()
+    expect(wrapper!.findComponent(PageCard).text()).toContain('Try later')
+    expect(wrapper!.findComponent(PageCard).text()).toContain('9 of 9 checks on')
+
+    // Seen there, it does not follow into the popup.
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.inator-modal-card')!.textContent).not.toContain(
+      'Try later',
+    )
+  })
+
+  it('does not let a read begun during a save answer after it', async () => {
+    await openPopup()
+    const answer = holdSaves()
+    switchOf('Photo').click()
+    await flushPromises()
+    button('Close')!.click()
+    await flushPromises()
+    const reads = () => sent().filter((request) => request.method === 'GET').length
+    const before = reads()
+    button('Edit research suggestions')!.click()
+    await flushPromises()
+    expect(reads()).toBe(before)
+    answer(Response.json({ off: ['photo'] }))
+    await flushPromises()
+    expect(document.body.textContent).toContain('8 of 9 checks on')
+  })
+
+  it('reads again after a refused save, for what the cancelled read would have brought', async () => {
+    await openPopup()
+    refuse = true
+    off = ['names']
+    switchOf('Photo').click()
+    await flushPromises()
+    expect(document.body.textContent).toContain('Try later')
+    expect(document.body.textContent).toContain('8 of 9 checks on')
+  })
+
+  it('tells only someone who cannot change them that they cannot', async () => {
+    await openPopup()
+    expect(document.body.textContent).not.toContain('Only owners and editors')
   })
 
   // Misaka 20484: the archive is read-only while an import or undo runs; the popup still reads.

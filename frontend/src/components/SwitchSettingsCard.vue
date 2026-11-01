@@ -65,8 +65,9 @@ onMounted(load)
 function openPopup() {
   open.value = true
   failure.value = ''
-  // The popup shows the switches as they are now, not as Settings found them.
-  void load()
+  // The popup shows the switches as they are now, not as Settings found them; a save on its
+  // way answers with them itself, and a read begun now could answer after it, older.
+  if (!saving.value) void load()
 }
 
 async function toggle(key: Key, on: boolean) {
@@ -80,6 +81,8 @@ async function toggle(key: Key, on: boolean) {
     state.value = (await props.write(key, on)) as typeof state.value
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The switch could not be saved')
+    // The read this save cancelled may have had news the refusal does not bring.
+    void load()
   } finally {
     saving.value = null
   }
@@ -102,6 +105,10 @@ const summary = computed(() =>
       <template #action>
         <SoftButton size="tiny" :disabled="loading" @click="load">Retry</SoftButton>
       </template>
+    </InlineNotice>
+    <!-- The popup can close while a save is on its way: a refusal still has to be seen. -->
+    <InlineNotice v-if="failure && !open" tone="error" class="fam-switches__notice">
+      {{ failure }}
     </InlineNotice>
     <div class="fam-switches__open">
       <SoftButton @click="openPopup">
