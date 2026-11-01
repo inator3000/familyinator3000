@@ -132,7 +132,7 @@ function openPhoto(photo: MapPhoto) {
           </label>
           <n-tooltip>
             <template #trigger>
-              <SoftButton size="small" :aria-label="fitLabel" @click="map?.fit()">
+              <SoftButton size="small" icon-only :aria-label="fitLabel" @click="map?.fit()">
                 <template #icon><n-icon aria-hidden="true" :component="ExpandOutline" /></template>
               </SoftButton>
             </template>

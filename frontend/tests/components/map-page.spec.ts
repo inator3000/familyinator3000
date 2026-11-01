@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import type { MapData } from '../../src/api/contracts'
+import { SoftButton } from '@inator/ui-kit'
 import MapView from '../../src/views/map/MapView.vue'
 import { sorochyntsi, SOROCHYNTSI } from '../support/placesUi'
 import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
@@ -281,6 +282,15 @@ describe('the Map page', () => {
     await visit()
     expect(switchOn()).toBe(false)
     expect(photos()).toHaveLength(0)
+  })
+
+  // Misaka 20820: an icon, so square, as every icon button is.
+  it('draws Fit as a square icon button', async () => {
+    await visit()
+    const fit = wrapper!
+      .findAllComponents(SoftButton)
+      .find((button) => button.attributes('aria-label')?.startsWith('Fit all'))!
+    expect(fit.props('iconOnly')).toBe(true)
   })
 
   it('fits the photos too while they are shown', async () => {
