@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 import struct
 import zlib
+from collections import defaultdict
 from io import BytesIO
 from itertools import pairwise
 
@@ -509,6 +510,12 @@ _APP1 = re.compile(
 _SCAN_END = re.compile(rb"\xff[^\x00\xd0-\xd7]")
 _STANDALONE = frozenset({0x01, *range(0xD0, 0xD8)})
 _MPF_ID = b"MPF\x00"
+# A segment's own bytes may hold a plain thumbnail (C2PA's, a JFXX one): that names no place,
+# and one with metadata still shows by its EXIF, XMP or APP1 marks.
+_SEGMENT_HIDDEN = tuple(marker for marker in _BINARY_HIDDEN if marker != b"\xff\xd8\xff")  # fmt: skip
+_JUMBF_APP11 = 0xEB
+_JUMBF_ID = b"JP"
+_JUMBF_HEADER = 16  # CI, En, Z, LBox, TBox: on every segment of a box
 
 
 def _jpeg_segments(data: bytes, at: int):
@@ -546,15 +553,26 @@ def _jpeg_segments(data: bytes, at: int):
             at = found.start()
 
 
-def _segment_names_place(body: bytes) -> bool:
+def _segment_names_place(marker: int, body: bytes) -> bool:
     """A segment that is never edited (COM, the other APPn, C2PA's signed APP11): the
     text of an XMP location in it, or a metadata block no reader here can take out."""
 
-    if body.startswith(_MPF_ID):
+    if marker == 0xE2 and body.startswith(_MPF_ID):
         body = body[len(_MPF_ID) + 4 :]  # its own TIFF header, a table of offsets
-    if any(marker in body for marker in _BINARY_HIDDEN):
+    if any(hidden in body for hidden in _SEGMENT_HIDDEN):
         raise Unsafe("metadata inside another segment")
     return _xmp_names_place(body)
+
+
+def _split_names_place(segments: dict[int, list[bytes]]) -> bool:
+    """A property split across two segments of one kind: a C2PA box runs over several."""
+
+    for marker, bodies in segments.items():
+        if marker == _JUMBF_APP11:
+            bodies = [b[_JUMBF_HEADER:] if b.startswith(_JUMBF_ID) else b for b in bodies]
+        if _xmp_names_place(b"".join(bodies)):
+            return True
+    return False
 
 
 def _jpeg(buf: bytearray, apply: bool) -> bool:
@@ -568,6 +586,7 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
     data = bytes(buf)
     named = False
     extended: list[tuple[int, int]] = []
+    never_edited: dict[int, list[bytes]] = defaultdict(list)
     seen: set[int] = set()
     at = 0
     while True:
@@ -593,11 +612,14 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
                     named = _xmp(buf, chunk, end, apply) or named
                     continue
             if marker != 0xDA:  # SOS: only the scan's header
-                named = _segment_names_place(body) or named
+                named = _segment_names_place(marker, body) or named
+                never_edited[marker].append(body)
         if data[at : at + 2] != b"\xff\xd8":
             break  # no further picture
     if extended and _xmp_names_place(b"".join(bytes(buf[a:b]) for a, b in extended)):
         named = True  # a property split across two chunks
+    if _split_names_place(never_edited):
+        named = True
     if any(found.start() not in seen for found in _APP1.finditer(data)):
         raise Unsafe("EXIF or XMP inside another segment")
     if data.endswith(b"SEFT"):

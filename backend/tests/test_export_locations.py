@@ -76,8 +76,15 @@ def test_a_location_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(m
 
 @pytest.mark.parametrize(
     "block",
-    [b"Exif\x00\x00II*\x00", b"MM\x00*", b"\xff\xd8\xff\xe0thumbnail", b"RIFF....WEBP", b"iTXtXML"],
-    ids=["EXIF", "TIFF", "JPEG", "WebP", "PNG text"],
+    [
+        b"Exif\x00\x00II*\x00",
+        b"MM\x00*",
+        b"\xff\xd8\xff\xe1\x00\x10Exif\x00\x00thumbnail",
+        b"\xff\xd8\xff\xe1\x01\x00" + XMP,
+        b"RIFF....WEBP",
+        b"iTXtXML",
+    ],
+    ids=["EXIF", "TIFF", "thumbnail with EXIF", "thumbnail with XMP", "WebP", "PNG text"],
 )
 @pytest.mark.parametrize("marker", [0xFE, 0xEB], ids=["COM", "APP11 (C2PA)"])
 def test_a_metadata_block_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(marker, block):
@@ -94,14 +101,44 @@ def test_a_metadata_block_in_a_segment_never_edited_means_the_file_cannot_be_cle
         (0xEE, b"Adobe\x00d\x00\x00\x00\x00\x00"),
         (0xFE, b"Created with a fictional scanner"),
         (0xEB, b"JP\x00\x01jumbc2pa.signature"),  # C2PA without a location stays as it is
+        (0xEB, b"JP\x00\x01jumbc2pa.thumbnail\xff\xd8\xff\xe0JFIF plain"),  # as real ones have
+        (0xE0, b"JFXX\x00\x10\xff\xd8\xff\xe0plain thumbnail"),
     ],
-    ids=["ICC", "Adobe", "COM", "C2PA"],
+    ids=["ICC", "Adobe", "COM", "C2PA", "C2PA with a plain thumbnail", "JFXX thumbnail"],
 )
 def test_a_segment_that_names_no_place_keeps_the_file_cleanable(marker, payload):
     plain = _plain_jpeg()
     original = plain[:2] + _segment(marker, payload) + plain[2:]
 
     assert locations.strip(original, "image/jpeg") == original
+
+
+def test_a_c2pa_photo_with_a_plain_thumbnail_still_loses_its_gps():
+    c2pa = _segment(0xEB, b"JP\x00\x01jumbc2pa.thumbnail\xff\xd8\xff\xe0JFIF plain")
+    photo = located("JPEG")
+    original = photo[:2] + c2pa + photo[2:]
+
+    stripped = locations.strip(original, "image/jpeg")
+
+    assert stripped is not None
+    assert c2pa in stripped
+    with Image.open(io.BytesIO(stripped)) as image:
+        assert dict(image.getexif().get_ifd(GPS)) == {}
+
+
+@pytest.mark.parametrize(
+    ("marker", "head"),
+    [(0xFE, b""), (0xEB, b"JP\x00\x01\x00\x00\x00\x02\x00\x01\x00\x00jumb")],
+    ids=["two comments", "two segments of a C2PA box"],
+)
+def test_a_location_split_across_two_segments_means_the_file_cannot_be_cleaned(marker, head):
+    text = b'<rdf:Description exif:GPSLatitude="50,27.0N"/>'
+    at = text.index(b":GPS") + len(b":G")
+    plain = _plain_jpeg()
+    segments = _segment(marker, head + text[:at]) + _segment(marker, head + text[at:])
+    original = plain[:2] + segments + plain[2:]
+
+    assert locations.strip(original, "image/jpeg") is None
 
 
 @pytest.mark.parametrize("fmt", list(TYPES))
