@@ -27,7 +27,7 @@ import PlaceLines from '../../components/PlaceLines.vue'
 import SourceDrawer from '../../components/SourceDrawer.vue'
 import { eventPath } from '../../lib/events'
 import { count } from '../../lib/people'
-import { qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
+import { isWebLink, qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
@@ -182,9 +182,15 @@ function saved(record: SourceRecord) {
           <template v-if="s.url">
             <dt>Link</dt>
             <dd>
-              <a class="source-head__link" :href="s.url" target="_blank" rel="noopener noreferrer"
+              <a
+                v-if="isWebLink(s.url)"
+                class="source-head__link"
+                :href="s.url"
+                target="_blank"
+                rel="noopener noreferrer"
                 >{{ s.url }}<n-icon :component="OpenOutline" size="13" aria-hidden="true" /></a
               >
+              <template v-else>{{ s.url }}</template>
             </dd>
           </template>
         </dl>

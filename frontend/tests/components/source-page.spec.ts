@@ -98,6 +98,40 @@ describe('Source page', () => {
     expect(mykola.querySelector('blockquote')?.textContent).toContain('Born 14 May')
   })
 
+  // Audit A-P3-3: only the production CSP stopped a `javascript:` link.
+  it.each([
+    'javascript:alert(1)',
+    ' JavaScript:alert(1)',
+    'javascript:https://example.org',
+    'data:text/html,<script>alert(1)</script>',
+    'ftp://example.org/book.pdf',
+    'https:/example.org/book',
+    'https:foo',
+    'https://exa mple.org',
+    'www.example.org/book',
+  ])('shows the link %s as plain text', async (url) => {
+    record.url = url
+    await visit()
+
+    const link = [...document.body.querySelectorAll('dt')].find((dt) => dt.textContent === 'Link')!
+    const value = link.nextElementSibling!
+    expect(value.querySelector('a')).toBeNull()
+    expect(value.textContent).toBe(url)
+  })
+
+  it.each(['https://example.org/book?page=2', 'http://example.org/book', 'HTTPS://EXAMPLE.ORG/'])(
+    'opens the link %s',
+    async (url) => {
+      record.url = url
+      await visit()
+
+      const link = [...document.body.querySelectorAll('dt')].find(
+        (dt) => dt.textContent === 'Link',
+      )!
+      expect(link.nextElementSibling!.querySelector('a')?.getAttribute('href')).toBe(url)
+    },
+  )
+
   it("links a fact about an event to the event's page, and only those", async () => {
     const BIRTH = '01a1556d-e000-7000-8000-0000000000e9'
     const fact = record.shows[1]!.facts[0]!

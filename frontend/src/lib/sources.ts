@@ -197,3 +197,16 @@ export function problemsUnder(
   }
   return found
 }
+
+/** Whether a source's link opens as a link: a stored or imported value can be anything
+ * (it stays as it is for GEDCOM), and only a web address may reach an `href`. */
+export function isWebLink(url: string): boolean {
+  // The two slashes too: `https:foo` would open inside this app, against the page's address.
+  if (!/^\s*https?:\/\//i.test(url)) return false
+  try {
+    new URL(url)
+    return true
+  } catch {
+    return false
+  }
+}
