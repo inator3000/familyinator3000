@@ -92,9 +92,11 @@ async def test_a_page_after_midnight_is_refused_not_skipped(api_database, instan
     instant[0] = datetime(2026, 12, 27, 23, 59, tzinfo=UTC)
     first = await alice.ok("GET", "/api/upcoming", days=366, limit=5)
     instant[0] = datetime(2026, 12, 28, 0, 1, tzinfo=UTC)
-    status, _body, _cookies = await alice.call(
+    status, body, _cookies = await alice.call(
         "GET", "/api/upcoming", days=366, limit=5, cursor=first["next_cursor"]
     )
     assert status == 400
+    # The Timeline restarts its list on this code.
+    assert body["detail"]["code"] == "cursor_query_mismatch"
     again = await alice.ok("GET", "/api/upcoming", days=366, limit=5)
     assert again["today"] == "2026-12-28" and again["total"] == 16

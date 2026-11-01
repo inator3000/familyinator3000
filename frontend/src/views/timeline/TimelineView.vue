@@ -23,7 +23,7 @@ import {
   useRequestGate,
   useStoredChoice,
 } from '@inator/ui-kit'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+import { apiErrorCode, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type {
   EventType,
@@ -283,18 +283,36 @@ const showRange = computed(
 // Upcoming dates a page at a time, as the events (a year of a big archive is thousands);
 // the server narrows them to the types chosen. ``upcoming`` is the last first page: its
 // day and range.
+// The day of the list last restarted: a list refused twice on the same day of its own is
+// not midnight, and shows as a failure instead of restarting for ever.
+let upcomingRestartedFrom: string | null = null
 const upcomingPager = useCursorPager<Upcoming, UpcomingPage>({
-  fetchPage: (cursor, { signal }) => {
+  fetchPage: async (cursor, { signal }) => {
     const kinds = upcomingTypes.value
-    return api.upcoming(
-      {
-        days: Number(filters.value.upcoming),
-        types: kinds.length ? (kinds as UpcomingQuery['types']) : undefined,
-        limit: 50,
-        cursor: cursor ?? undefined,
-      },
-      { signal },
-    )
+    try {
+      return await api.upcoming(
+        {
+          days: Number(filters.value.upcoming),
+          types: kinds.length ? (kinds as UpcomingQuery['types']) : undefined,
+          limit: 50,
+          cursor: cursor ?? undefined,
+        },
+        { signal },
+      )
+    } catch (error) {
+      // The order counts from the viewer's today, so a cursor from before their midnight
+      // is refused: the list restarts from the new day's first page.
+      const day = upcoming.value?.today ?? null
+      if (
+        cursor &&
+        apiErrorCode(error) === 'cursor_query_mismatch' &&
+        day !== upcomingRestartedFrom
+      ) {
+        upcomingRestartedFrom = day
+        void loadUpcoming()
+      }
+      throw error
+    }
   },
   errorMessage: (error, phase) =>
     requestFailureMessage(

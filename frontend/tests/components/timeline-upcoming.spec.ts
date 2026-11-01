@@ -193,6 +193,132 @@ describe('the Timeline’s Upcoming order', () => {
     }
   })
 
+  describe("across the viewer's midnight", () => {
+    const more = () =>
+      [...document.body.querySelectorAll('button')].find(
+        (button) => button.textContent?.trim() === 'Load more',
+      )!
+    const hundredTwenty = (today: string) =>
+      Array.from({ length: 120 }, (_, i) =>
+        date('birthday', [sofiia], 39, Math.floor(i / 3), today),
+      )
+
+    /** The server's clock: a cursor carries its day, as the real one does (`test_upcoming_pages`). */
+    function serveWithClock(clock: { today: string }, refuseEvery = false) {
+      mocks.fetcher.mockImplementation(async (input: unknown) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+        const route = path(url.href)
+        if (route === '/upcoming') {
+          const cursor = url.searchParams.get('cursor')
+          if (cursor && (refuseEvery || !cursor.startsWith(`${clock.today}:`))) {
+            return Response.json(
+              { detail: { code: 'cursor_query_mismatch', message: 'Cursor mismatch', params: {} } },
+              { status: 400 },
+            )
+          }
+          const query = new URLSearchParams(url.searchParams)
+          if (cursor) query.set('cursor', cursor.split(':')[1]!)
+          const reply = upcomingPage(clock.today, hundredTwenty(clock.today), query)
+          return Response.json({
+            ...reply,
+            next_cursor: reply.next_cursor && `${clock.today}:${reply.next_cursor}`,
+          })
+        }
+        if (route === '/timeline/people') return Response.json(everyone)
+        if (route === '/timeline') return Response.json(page([timelineEvent(1921)]))
+        return Response.json(page([]))
+      })
+    }
+
+    it('restarts the list from the first page of the new day by itself', async () => {
+      const clock = { today: '2026-12-30' }
+      serveWithClock(clock)
+      await visit('/timeline?scope=everyone&upcoming=366')
+      more().click()
+      await flushPromises()
+      expect(rows()).toHaveLength(100)
+
+      clock.today = '2026-12-31'
+      more().click()
+      await flushPromises()
+
+      expect(document.body.textContent).not.toContain('Try again')
+      expect(document.body.textContent).not.toContain('could not be loaded')
+      expect(rows()).toHaveLength(50)
+      const asked = sent('/upcoming').map((query) => query.get('cursor'))
+      expect(asked).toEqual([null, '2026-12-30:50', '2026-12-30:100', null])
+
+      more().click()
+      await flushPromises()
+      expect(rows()).toHaveLength(100)
+      expect(sent('/upcoming').at(-1)!.get('cursor')).toBe('2026-12-31:50')
+    })
+
+    it('restarts again at a second midnight, in a tab left open', async () => {
+      const clock = { today: '2026-12-30' }
+      serveWithClock(clock)
+      await visit('/timeline?scope=everyone&upcoming=366')
+
+      clock.today = '2026-12-31'
+      more().click()
+      await flushPromises()
+      clock.today = '2027-01-01'
+      more().click()
+      await flushPromises()
+
+      expect(sent('/upcoming').map((query) => query.get('cursor'))).toEqual([
+        null,
+        '2026-12-30:50',
+        null,
+        '2026-12-31:50',
+        null,
+      ])
+      expect(rows()).toHaveLength(50)
+      expect(document.body.textContent).not.toContain('Try again')
+    })
+
+    it('keeps the rows and offers Try again when a page fails for another reason', async () => {
+      serveWithClock({ today: '2026-12-30' })
+      const served = mocks.fetcher.getMockImplementation()!
+      mocks.fetcher.mockImplementation(async (input: unknown) => {
+        const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+        if (path(url.href) === '/upcoming' && url.searchParams.get('cursor')) {
+          return Response.json(
+            { detail: { code: 'internal', message: 'Broken', params: {} } },
+            { status: 500 },
+          )
+        }
+        return served(input)
+      })
+      await visit('/timeline?scope=everyone&upcoming=366')
+
+      more().click()
+      await flushPromises()
+
+      expect(document.body.textContent).toContain('Try again')
+      expect(rows()).toHaveLength(50)
+      expect(sent('/upcoming').map((query) => query.get('cursor'))).toEqual([null, '2026-12-30:50'])
+    })
+
+    it('says so instead of restarting for ever when the same day refuses again', async () => {
+      serveWithClock({ today: '2026-12-30' }, true)
+      await visit('/timeline?scope=everyone&upcoming=366')
+
+      more().click()
+      await flushPromises()
+      expect(sent('/upcoming').map((query) => query.get('cursor'))).toEqual([
+        null,
+        '2026-12-30:50',
+        null,
+      ])
+
+      more().click()
+      await flushPromises()
+      expect(sent('/upcoming')).toHaveLength(4)
+      expect(document.body.textContent).toContain('Try again')
+    })
+  })
+
   it('ends with the months whose day is unknown (Approximate and month-only dates on)', async () => {
     const days = DATES.slice()
     DATES.push(
