@@ -149,11 +149,12 @@ describe('the GEDCOM export dialog', () => {
     expect([second!.get('with_media'), second!.get('keep_locations')]).toEqual(['true', 'true'])
   })
 
-  it('stays open to say which photos still carry their location', async () => {
+  it('stays open to name the photos left out of the ZIP', async () => {
     mocks.fetcher.mockImplementation(async () =>
       zipWithComment(
-        'Familyinator3000 export: photo locations removed, except from 2 files whose ' +
-          'metadata could not be changed safely:\nmedia/a.jpg\nmedia/b.jpg',
+        'Familyinator3000 export: photo locations removed; 2 photos left out because their ' +
+          'location could not be removed safely ("Keep photo locations" includes them):' +
+          '\nmedia/a.jpg\nmedia/b.jpg',
       ),
     )
     await open()
@@ -164,10 +165,34 @@ describe('the GEDCOM export dialog', () => {
     expect(mocks.saved).toEqual([{ name: 'familyinator-2026-10-23.gdz', size: expect.any(Number) }])
     expect(wrapper!.emitted('update:show')).toBeUndefined()
     expect(document.body.textContent).toContain(
-      'Saved. 2 photos still say where they were taken: their files could not be changed safely.',
+      'Saved without 2 photos: their location could not be removed safely. ' +
+        '"Keep photo locations" includes them.',
     )
+    const names = [...document.body.querySelectorAll('.export-left li')].map((li) => li.textContent)
+    expect(names).toEqual(['media/a.jpg', 'media/b.jpg'])
     buttons(/^Close$/)[0]!.click()
     expect(wrapper!.emitted('update:show')).toEqual([[false]])
+  })
+
+  it.each([
+    ['all named in the comment', 12, '', "and 2 more, named in the ZIP's comment"],
+    ['a list too long for the comment', 300, '\n…', 'and 290 more'],
+  ])('shows the first ten names of %s', async (_case, count, tail, line) => {
+    const listed = Array.from({ length: 12 }, (_, at) => `media/${at}.jpg`)
+    mocks.fetcher.mockImplementation(async () =>
+      zipWithComment(
+        `Familyinator3000 export: photo locations removed; ${count} photos left out because their ` +
+          `location could not be removed safely ("Keep photo locations" includes them):` +
+          `\n${listed.join('\n')}${tail}`,
+      ),
+    )
+    await open()
+    document.body.querySelector<HTMLElement>('[role="switch"]')!.click()
+    await flushPromises()
+    buttons(/^Download$/)[0]!.click()
+    await flushPromises()
+    const names = [...document.body.querySelectorAll('.export-left li')].map((li) => li.textContent)
+    expect(names).toEqual([...listed.slice(0, 10), line])
   })
 
   it('says why an export failed and saves nothing', async () => {

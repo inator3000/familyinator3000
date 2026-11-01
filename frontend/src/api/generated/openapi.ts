@@ -9231,7 +9231,7 @@ export interface operations {
                 version?: components["schemas"]["GedcomVersion"];
                 /** @description A ZIP with the photos and scans: GEDZIP (.gdz) for 7.0, .zip for 5.5.1 */
                 with_media?: boolean;
-                /** @description With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. The ZIP's comment says which, and names a photo it could not be taken out of. */
+                /** @description With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it; the comment also says which way the export went. */
                 keep_locations?: boolean;
             };
             header?: {

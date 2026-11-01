@@ -11,9 +11,10 @@ comes (the ZIP written as a stream, data descriptors, no seeking): a slow
 or vanished client holds a file handle, not the archive or the slot.
 
 Photos in a ZIP lose where they were taken (``locations.strip``) unless the
-user keeps it; the archive's own files are never changed. The ZIP's comment
-says which way it went, and names a photo whose location could not be taken
-out safely (packed as it is).
+user keeps it; the archive's own files are never changed. A photo whose
+location cannot be taken out safely stays out of the ZIP: the comment says
+which way it went and names such a photo. Its GEDCOM record stays, so importing
+the export lists its file as missing, like any file a GEDCOM names and a ZIP lacks.
 """
 
 from __future__ import annotations
@@ -121,20 +122,22 @@ def _text(handle: IO[bytes]) -> Iterator[bytes]:
             yield piece
 
 
-def summary(keep_locations: bool, unchanged: list[str]) -> str:
-    """The ZIP's comment: whether photo locations went, and where they could not."""
+def summary(keep_locations: bool, left_out: list[str]) -> str:
+    """The ZIP's comment: whether photo locations went, and the photos left out."""
 
     if keep_locations:
         return SUMMARY_KEPT
-    if not unchanged:
+    if not left_out:
         return SUMMARY_REMOVED
-    count = len(unchanged)
+    count = len(left_out)
+    one = count == 1
     head = (
-        f"Familyinator3000 export: photo locations removed, except from {count} "
-        f"{'file' if count == 1 else 'files'} whose metadata could not be changed safely:"
+        f"Familyinator3000 export: photo locations removed; {count} "
+        f"{'photo' if one else 'photos'} left out because {'its' if one else 'their'} location "
+        f'could not be removed safely ("Keep photo locations" includes {"it" if one else "them"}):'
     )
-    names, size = [], len(head)
-    for name in unchanged:
+    names, size = [], len(head.encode("utf-8"))
+    for name in left_out:
         size += len(name.encode("utf-8")) + 1
         if size > _COMMENT_NAMES:
             names.append("…")
@@ -151,7 +154,7 @@ def _zip(
     keep_locations: bool,
 ) -> Iterator[bytes]:
     sink = _Sink()
-    unchanged: list[str] = []
+    left_out: list[str] = []
     with handle, zipfile.ZipFile(sink, "w", zipfile.ZIP_DEFLATED) as archive:
         with archive.open(GEDCOM_MEMBER, "w") as member:
             while piece := handle.read(_PIECE):
@@ -165,16 +168,16 @@ def _zip(
             if not keep_locations and item.content_type in _PHOTO_TYPES:
                 stripped = locations.strip(data, item.content_type)
                 if stripped is None:
-                    unchanged.append(item.path)
-                else:
-                    data = stripped
+                    left_out.append(item.path)
+                    continue
+                data = stripped
             info = zipfile.ZipInfo(item.path, _zip_time(item.created_at))
             stored = item.content_type.startswith(_STORED)
             info.compress_type = zipfile.ZIP_STORED if stored else zipfile.ZIP_DEFLATED
             archive.writestr(info, data)
             del data
             yield sink.drain()
-        archive.comment = summary(keep_locations, unchanged).encode("utf-8")
+        archive.comment = summary(keep_locations, left_out).encode("utf-8")
     yield sink.drain()
 
 

@@ -15,7 +15,8 @@ from PIL import Image, PngImagePlugin
 
 from app.application.exports import files, locations
 from tests.app_http import app_request_raw
-from tests.family_support import Member
+from tests.family_support import Member, member
+from tests.gedcom_support import imported, lines, zipped
 from tests.media_support import download, upload
 
 GPS = 0x8825
@@ -87,6 +88,7 @@ IPTC_CITY = b"8BIM\x04\x04\x00\x00\x00\x00\x00\x09\x1c\x02\x5a\x00\x04Kyiv\x00"
         b"\xff\xd8\xff\xe1\x01\x00" + XMP,
         b"\xff\xd8\xff\xed\x00\x40Photoshop 3.0\x00" + IPTC_CITY,
         IPTC_CITY,
+        b"Photoshop 3.0\x00MeSa",
         b"RIFF....WEBP",
         b"iTXtXML",
     ],
@@ -97,6 +99,7 @@ IPTC_CITY = b"8BIM\x04\x04\x00\x00\x00\x00\x00\x09\x1c\x02\x5a\x00\x04Kyiv\x00"
         "thumbnail with XMP",
         "thumbnail with IPTC",
         "bare Photoshop block",
+        "Photoshop name alone",
         "WebP",
         "PNG text",
     ],
@@ -546,8 +549,8 @@ def test_a_samsung_trailer_after_a_png_loses_what_may_name_a_place():
 def test_a_samsung_trailer_that_does_not_read_is_named():
     """Rei r1: a trailer that holds a SEF directory but does not read the way ExifTool
     reads it (offsets outside it, blocks on top of each other, heads that differ, more
-    after ``SEFT`` such as Sound & Shot's QDIO block) is packed as it is and named,
-    like every photo that cannot be changed safely."""
+    after ``SEFT`` such as Sound & Shot's QDIO block) stays out and is named, like every
+    photo that cannot be changed safely."""
 
     jpeg = located("JPEG", xmp=False)
     good = _sef((b"Image_UTC_Data", b"17"), (b"MCC_Data", b"255"))
@@ -748,8 +751,19 @@ async def test_the_gedzip_strips_photo_locations_unless_kept(owner, stores):
     assert (status, body) == (200, original)
 
 
+def test_a_list_too_long_for_the_zip_comment_ends_in_the_mark_the_dialog_reads():
+    names = [f"media/{'x' * 190}{number}.jpg" for number in range(400)]
+
+    comment = files.summary(False, names)
+
+    # A longer one zipfile would cut mid-name, and no mark would arrive.
+    assert len(comment.encode()) <= 0xFFFF
+    assert comment.split("\n")[-1] == "…"
+    assert comment.startswith("Familyinator3000 export: photo locations removed; 400 photos")
+
+
 @pytest.mark.asyncio
-async def test_the_export_names_a_photo_it_could_not_strip(owner, stores):
+async def test_a_photo_that_cannot_be_stripped_stays_out_and_is_named(owner, stores):
     status, _ = await upload(owner, located("PNG"), "garden.png")
     assert status == 201
     broken = unreadable_location()
@@ -758,16 +772,59 @@ async def test_the_export_names_a_photo_it_could_not_strip(owner, stores):
 
     archive = await _export(owner, keep=False)
 
-    assert _member(archive, "odd.jpg") == broken
+    assert "media/odd.jpg" not in archive.namelist()
     assert locations.strip(_member(archive, "garden.png"), "image/png") is not None
     assert not locations.names_place(_member(archive, "garden.png"), "image/png")
     assert archive.comment.decode().splitlines() == [
         (
-            "Familyinator3000 export: photo locations removed, except from 1 file whose "
-            "metadata could not be changed safely:"
+            "Familyinator3000 export: photo locations removed; 1 photo left out because its "
+            'location could not be removed safely ("Keep photo locations" includes it):'
         ),
         "media/odd.jpg",
     ]
+
+    kept = await _export(owner, keep=True)
+    assert _member(kept, "odd.jpg") == broken
+    assert kept.comment.decode() == files.SUMMARY_KEPT
+
+
+@pytest.mark.parametrize(
+    ("version", "name"), [("7.0", "export.gdz"), ("5.5.1", "export.zip")], ids=["7.0", "5.5.1"]
+)
+@pytest.mark.asyncio
+async def test_importing_the_export_lists_the_photo_left_out_as_missing(
+    owner, api_database, stores, version, name
+):
+    family = lines(
+        "0 @I1@ INDI", "1 NAME Taras /Bilyk/", "1 SEX M", "1 OBJE @M1@", "1 OBJE @M2@",
+        "0 @M1@ OBJE", "1 FILE media/odd.jpg", "2 FORM jpg",
+        "0 @M2@ OBJE", "1 FILE media/garden.png", "2 FORM png",
+    ).encode()  # fmt: skip
+    package = zipped(
+        {
+            "family.ged": family,
+            "media/odd.jpg": unreadable_location(),
+            "media/garden.png": located("PNG"),
+        }
+    )
+    done = await imported(owner, api_database, stores, package, "family.zip")
+    assert done["status"] == "done", done
+
+    query = f"/api/export/gedcom?version={version}&with_media=true"
+    status, _headers, exported = await app_request_raw(
+        "GET", query, headers={"authorization": f"Bearer {owner.token}"}, client_host=owner.host
+    )
+    assert status == 200, exported[:300]
+    other = await member(api_database, f"left-out-{version}".replace(".", ""))
+    done = await imported(other, api_database, stores, exported, name)
+
+    assert done["status"] == "done", done
+    listed = await other.ok("GET", "/api/missing-media")
+    (item,) = listed["items"]
+    assert item["path"] == "media/odd.jpg"
+    assert [(t["kind"], t["label"]) for t in item["targets"]] == [("person", "Taras Bilyk")]
+    media = await other.ok("GET", "/api/media")
+    assert media["total"] == 1
 
 
 @pytest.mark.asyncio

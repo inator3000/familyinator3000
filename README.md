@@ -179,10 +179,12 @@ of a phone motion photo's video (`©xyz`, `loci`) are taken out of each JPEG, PN
 WebP or AVIF copy, in place, without touching its pixels or its other metadata. `&keep_locations=true` (the export
 dialog's "Keep photo locations", off by default) packs them as stored. The
 archive's originals never change. A photo whose metadata cannot be changed
-safely is packed as it is (so is anything unknown after the picture, such as a
-Samsung motion photo's trailer, and a JPEG with a location in a segment that is
-never edited: a comment, another APPn, C2PA's signed block); the ZIP's comment says which way the export went and
-names such files, and the dialog says how many.
+safely stays out of the ZIP (so does a photo with metadata after the picture or
+a Samsung motion photo's trailer that does not read, and a JPEG with a location in
+a segment that is never edited: a comment, another APPn, C2PA's signed block);
+the ZIP's comment says which way the export went and names such photos, the dialog
+names them too, and "Keep photo locations" includes them. Their GEDCOM records stay,
+so importing the export lists those files as missing, ready to be attached.
 
 The file store keeps backend-kit's free-space reserve, `DISK_RESERVE_BYTES`
 (plain bytes, 512 MiB by default): below it every upload answers 507

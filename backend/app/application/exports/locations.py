@@ -13,7 +13,7 @@ items) stay right and PNG chunks only need their CRC again. JPEG, PNG, WebP
 and AVIF are handled (the photo types the archive takes). A file whose
 metadata cannot be read the way the format says, or that still names a
 place afterwards, is not changed: ``strip`` answers ``None`` and the export
-packs the original and says so.
+leaves it out and says so.
 """
 
 from __future__ import annotations
@@ -963,7 +963,7 @@ def names_place(data: bytes, content_type: str) -> bool:
 
 def strip(data: bytes, content_type: str) -> bytes | None:
     """The file without its location; ``None`` when that cannot be done safely
-    (the export then packs the original). A file without one comes back as it is."""
+    (the export then leaves it out). A file without one comes back as it is."""
 
     try:
         out, named = _run(data, content_type, apply=True)

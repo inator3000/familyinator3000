@@ -1,6 +1,6 @@
 // The summary a ZIP export carries in its comment (backend `exports/files.py`
-// `summary`): whether photo locations were removed, and how many photos kept
-// theirs because their metadata could not be changed safely.
+// `summary`): whether photo locations were removed, and which photos stayed out
+// of the ZIP because their location could not be removed safely.
 
 const END_OF_DIRECTORY = 0x06054b50
 // The end record is 22 bytes, then a comment of at most 65 535.
@@ -19,8 +19,15 @@ export async function zipComment(blob: Blob): Promise<string> {
   return ''
 }
 
-/** How many photos the export could not take the location out of. */
-export function locationsLeft(comment: string): number {
-  const found = /except from (\d+) files? whose metadata could not be changed safely/.exec(comment)
-  return found ? Number(found[1]) : 0
+export interface LeftOut {
+  count: number
+  /** As the comment names them; a very long list stops at «…». */
+  names: string[]
+}
+
+/** The photos the export left out; `null` when it left none out. */
+export function photosLeftOut(comment: string): LeftOut | null {
+  const [head, ...names] = comment.split('\n')
+  const found = /(\d+) photos? left out because/.exec(head ?? '')
+  return found ? { count: Number(found[1]), names } : null
 }

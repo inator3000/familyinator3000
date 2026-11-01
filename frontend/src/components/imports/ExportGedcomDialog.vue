@@ -17,7 +17,7 @@ import {
 } from '@inator/ui-kit'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api, type GedcomVersion } from '../../api/client'
-import { locationsLeft, zipComment } from '../../lib/exportSummary'
+import { photosLeftOut, zipComment, type LeftOut } from '../../lib/exportSummary'
 
 const props = defineProps<{ show: boolean }>()
 const emit = defineEmits<{ 'update:show': [value: boolean] }>()
@@ -26,8 +26,8 @@ const version = ref<GedcomVersion>('7.0')
 const withMedia = ref(false)
 const keepLocations = ref(false)
 const failure = ref('')
-// Saved, but some photos still say where they were taken: the dialog stays to say so.
-const left = ref(0)
+// Saved, but some photos stayed out of the ZIP: the dialog stays to name them.
+const left = ref<LeftOut | null>(null)
 // A download that comes back after the dialog closed (and maybe opened
 // again) is not saved.
 let opening = 0
@@ -38,12 +38,23 @@ const versionOptions = [
 ]
 
 const leftNote = computed(() => {
-  const one = left.value === 1
+  const count = left.value?.count ?? 0
+  const one = count === 1
   return (
-    `Saved. ${left.value} ${one ? 'photo still says where it was' : 'photos still say where they were'} ` +
-    `taken: ${one ? 'its file' : 'their files'} could not be changed safely. The ZIP's comment ` +
-    `names ${one ? 'it' : 'them'}.`
+    `Saved without ${count} ${one ? 'photo' : 'photos'}: ${one ? 'its' : 'their'} location could ` +
+    `not be removed safely. "Keep photo locations" includes ${one ? 'it' : 'them'}.`
   )
+})
+// The first few; the ZIP's comment names the rest, unless the list was too long even for it.
+const SHOWN_NAMES = 10
+const leftNames = computed(() =>
+  (left.value?.names ?? []).filter((name) => name !== '…').slice(0, SHOWN_NAMES),
+)
+const leftMore = computed(() => {
+  const more = (left.value?.count ?? 0) - leftNames.value.length
+  if (more <= 0) return ''
+  const named = left.value?.names.includes('…') ? '' : ", named in the ZIP's comment"
+  return `and ${more} more${named}`
 })
 
 // The switches' notes change with them; ToggleField says which state each describes («On:» / «Off:»).
@@ -59,7 +70,7 @@ watch(
     opening += 1
     if (show) {
       failure.value = ''
-      left.value = 0
+      left.value = null
     }
   },
 )
@@ -67,7 +78,7 @@ watch(
 const { pending: downloading, run: download } = useAsyncAction(async () => {
   const mine = opening
   failure.value = ''
-  left.value = 0
+  left.value = null
   const stripping = withMedia.value && !keepLocations.value
   try {
     const file = await api.exportGedcom({
@@ -75,10 +86,10 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
       withMedia: withMedia.value,
       keepLocations: keepLocations.value,
     })
-    const unchanged = stripping ? locationsLeft(await zipComment(file.blob)) : 0
+    const leftOut = stripping ? photosLeftOut(await zipComment(file.blob)) : null
     if (mine !== opening) return
     downloadBlob(file.blob, file.name)
-    if (unchanged) left.value = unchanged
+    if (leftOut) left.value = leftOut
     else emit('update:show', false)
   } catch (error) {
     if (mine === opening) failure.value = requestFailureMessage(error, 'The export failed')
@@ -127,7 +138,13 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
       time, sources and citations, and what imported files said that the archive keeps as written.
     </p>
     <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
-    <InlineNotice v-else-if="left" tone="warning">{{ leftNote }}</InlineNotice>
+    <InlineNotice v-else-if="left" tone="warning">
+      {{ leftNote }}
+      <ul class="export-left">
+        <li v-for="name in leftNames" :key="name">{{ name }}</li>
+        <li v-if="leftMore">{{ leftMore }}</li>
+      </ul>
+    </InlineNotice>
     <template #footer>
       <ModalFooter>
         <SoftButton :disabled="downloading" @click="emit('update:show', false)">
@@ -148,5 +165,10 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+.export-left {
+  margin: 4px 0 0;
+  padding-left: 18px;
+  overflow-wrap: anywhere;
 }
 </style>
