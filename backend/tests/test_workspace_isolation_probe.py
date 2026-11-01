@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import UTC, datetime
 
 import pytest
 from inator_backend_kit.workspace_testing import (
@@ -23,11 +24,12 @@ from inator_backend_kit.workspace_testing import (
     run_cross_workspace_probes,
 )
 
+from app.application import clock
 from tests.app_http import app_request_raw
-from tests.family_support import PASSWORD, Member, member, name
+from tests.family_support import PASSWORD, Member, member, name, vital
 from tests.gedcom_support import ftb_bytes, imported
 from tests.gedcom_support import upload as upload_gedcom
-from tests.media_support import image_bytes, upload
+from tests.media_support import gps_jpeg, image_bytes, upload
 
 pytestmark = pytest.mark.asyncio
 
@@ -48,8 +50,19 @@ def client(m: Member):
     return call
 
 
+TOWN = {"Aaa": (47.1234, 29.4321), "Bbb": (48.7654, 31.5678)}
+# The moment the seed and the lists read: «Given» is born on this day.
+TODAY = datetime(2026, 6, 15, 12, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def today(monkeypatch) -> None:
+    monkeypatch.setattr(clock, "now", lambda: TODAY)
+
+
 async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
-    """A twin archive; every name and note carries ``tag`` (B's are the markers)."""
+    """A twin archive; every name and note carries ``tag`` (B's are the markers). The
+    GEDCOM import's rows are the same in both: only its file names carry the tag."""
 
     async def person(given: str, surname: str = f"Surname{tag}", **fields) -> str:
         return (await m.person(name(f"{given}{tag}", surname), **fields))["id"]
@@ -57,8 +70,9 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
     async def family(**fields) -> str:
         return (await m.ok("POST", "/api/families", fields))["id"]
 
-    async def place(text: str) -> str:
-        return (await m.ok("POST", "/api/places", {"names": [{"name": f"{text}{tag}"}]}))["id"]
+    async def place(text: str, **fields) -> str:
+        names = [{"name": f"{text}{tag}"}]
+        return (await m.ok("POST", "/api/places", {"names": names, **fields}))["id"]
 
     async def photo(title: str) -> str:
         status, body = await upload(m, image_bytes(size=(300, 300)), "p.png", title=f"{title}{tag}")
@@ -66,7 +80,8 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
         return body["id"]
 
     ids: dict[str, str] = {}
-    ids["person_id"] = await person("Given", sex="male")
+    # Born today: the upcoming list has them (its default range starts today).
+    ids["person_id"] = await person("Given", sex="male", birth=vital("15 JUN 1950"))
     ids["partner2_id"] = await person("Wife", sex="female")
     ids["child_id"] = await person("Kid")
     ids["family_id"] = await family(
@@ -106,7 +121,9 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
         ids["partner2_id"],
     )
     ids["person_name_id"] = (await m.ok("GET", f"/api/people/{ids['person_id']}"))["names"][0]["id"]
-    ids["place_id"] = await place("Town")
+    # With coordinates each archive's own: a pin on the map, the numbers themselves markers.
+    latitude, longitude = TOWN[tag]
+    ids["place_id"] = await place("Town", latitude=latitude, longitude=longitude)
     ids["into"] = await place("Village")
     ids["place_merged"] = await place("Hamlet")
     ids["parent_id"] = await place("Region")
@@ -145,6 +162,8 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
         "POST", f"/api/media/{ids['media_id']}/links", {"person_id": ids["person_id"]}
     )
     ids["link_id"] = linked["links"][0]["id"]
+    status, located = await upload(m, gps_jpeg(), "g.jpg", title=f"Gps{tag}")
+    assert status == 201, located
     ids["media2_id"] = await photo("Loose")
     ids["media3_id"] = await photo("Unlinked")
     unlinked = await m.ok(
@@ -205,7 +224,8 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
 
     # Imports: one finished (its undo and the missing file it left), one previewed
     # for each route that moves an import on.
-    done = await imported(m, database, stores, ftb_bytes())
+    gedcom = ftb_bytes(photo_path=f"Missing{tag}.jpg")
+    done = await imported(m, database, stores, gedcom, f"Family{tag}.ged")
     assert done["status"] == "done", done
     ids["import_id"] = done["id"]
     # One upload waits for review at a time.
@@ -214,6 +234,8 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
     ids["import_review"] = job["id"]
     entries = (await m.ok("GET", "/api/missing-media"))["items"]
     ids["entry_id"] = entries[0]["id"]
+    # Lists of the latest edits show this person again, not only the import's.
+    await m.ok("PATCH", f"/api/people/{ids['person_id']}", {"biography": f"Bio{tag}"})
     return ids
 
 
@@ -290,12 +312,25 @@ SEPARATE = dict(
 _EXPORT_TIME = re.compile(r"\n1 DATE [^\n]*\n2 TIME [0-9:]+")
 
 
-async def test_no_route_tells_another_workspace_apart_from_nothing(api_database, stores):
+async def test_no_route_tells_another_workspace_apart_from_nothing(api_database, stores, today):
     alice = await member(api_database, "alice")
     bob = await member(api_database, "bob")
     a = await seed(alice, "Aaa", api_database, stores)
     b = await seed(bob, "Bbb", api_database, stores)
     from app.main import app
+
+    # The lists the probe reads as A do hold B's rows: a leak there would show.
+    mine = await bob.ok("GET", "/api/map/places")
+    assert TOWN["Bbb"][0] in [row["latitude"] for row in mine["places"]]
+    assert "GpsBbb" in [row["title"] for row in mine["photos"]]
+    for path, marker in (
+        ("/api/upcoming", "GivenBbb"),
+        ("/api/dashboard", "GivenBbb"),
+        ("/api/tree", "GivenBbb"),
+        ("/api/imports", "FamilyBbb.ged"),
+        ("/api/missing-media", "MissingBbb.jpg"),
+    ):
+        assert marker in json.dumps(await bob.ok("GET", path), ensure_ascii=False), path
 
     route_ids = {
         route: RouteIds(
@@ -313,12 +348,19 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
         foreign_markers=[
             "GivenBbb",
             "TownBbb",
+            str(TOWN["Bbb"][0]),
+            str(TOWN["Bbb"][1]),
+            "GpsBbb",
+            "FamilyBbb.ged",
+            "MissingBbb.jpg",
             "BookBbb",
             "ArchiveBbb",
             "PhotoBbb",
             "OstapBbb",
             "PageBbb",
             "NoteBbb",
+            "invBbb",
+            "tokBbb",
         ],
         shared_values={"name": "Ostap", "relation": "child"},
         route_ids=route_ids,
