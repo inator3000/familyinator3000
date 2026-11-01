@@ -277,6 +277,9 @@ const upcomingDays = computed({
   get: () => filters.value.upcoming ?? '14',
   set: (value: string) => go({ upcoming: value }),
 })
+const showRange = computed(
+  () => !!filters.value.upcoming && !everyKindOff({ off_types: upcomingOff.value }),
+)
 // Upcoming dates a page at a time, as the events (a year of a big archive is thousands);
 // the server narrows them to the types chosen. ``upcoming`` is the last first page: its
 // day and range.
@@ -534,11 +537,18 @@ const OFF_IN_UPCOMING =
 
         <PageCard>
           <SectionHeader
+            class="tl-list-head"
             :title="filters.upcoming ? 'Upcoming' : 'Events'"
             :hint="filters.upcoming ? upcomingHint : eventsHint"
             size="sm"
           >
             <template v-if="!isMobile" #actions>
+              <SelectChip
+                v-if="showRange"
+                v-model="upcomingDays"
+                :options="TIMELINE_RANGES"
+                aria-label="How far ahead"
+              />
               <SegmentedPicker
                 v-model="listOrder"
                 :options="LIST_ORDERS"
@@ -548,23 +558,25 @@ const OFF_IN_UPCOMING =
               />
             </template>
           </SectionHeader>
-          <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
-          <SegmentedPicker
-            v-if="isMobile"
-            v-model="listOrder"
-            class="tl-order"
-            :options="LIST_ORDERS"
-            aria-label="Order of the events"
-            size="small"
-            fit="content"
-          />
-          <div v-if="filters.upcoming" class="tl-card-body">
-            <SelectChip
-              v-if="!allKindsOff"
-              v-model="upcomingDays"
-              :options="TIMELINE_RANGES"
-              aria-label="How far ahead"
+          <!-- A phone keeps the header's count whole: the switch takes a row of its own, the
+               range on its right, or under it, still on the right, when they do not fit. -->
+          <div v-if="isMobile" class="tl-order">
+            <SegmentedPicker
+              v-model="listOrder"
+              :options="LIST_ORDERS"
+              aria-label="Order of the events"
+              size="small"
+              fit="content"
             />
+            <div v-if="showRange" class="tl-order__range">
+              <SelectChip
+                v-model="upcomingDays"
+                :options="TIMELINE_RANGES"
+                aria-label="How far ahead"
+              />
+            </div>
+          </div>
+          <div v-if="filters.upcoming" class="tl-card-body">
             <LoadFailure
               v-if="upcomingError"
               :message="upcomingError"
@@ -638,8 +650,22 @@ const OFF_IN_UPCOMING =
 .tl-card-body {
   margin-top: 12px;
 }
+.tl-list-head {
+  /* A narrow computer: title and count stay whole, the actions take a line of their own. */
+  flex-wrap: wrap;
+}
 .tl-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   margin-top: 10px;
+}
+.tl-order :deep(.inator-segmented-picker) {
+  width: auto;
+}
+.tl-order__range {
+  margin-left: auto;
 }
 .tl-upcoming {
   margin-top: 8px;

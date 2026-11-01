@@ -101,6 +101,7 @@ describe('the Timeline’s Upcoming order', () => {
   afterEach(() => {
     wrapper?.unmount()
     wrapper = null
+    vi.unstubAllGlobals()
   })
 
   async function visit(address: string) {
@@ -207,6 +208,63 @@ describe('the Timeline’s Upcoming order', () => {
     } finally {
       DATES.splice(0, DATES.length, ...days)
     }
+  })
+
+  // Misaka 20820: «Timeline - Upcoming - range picker - move to right side».
+  const rangeButton = () =>
+    [...document.body.querySelectorAll<HTMLElement>('.inator-select-chip')].find((chip) =>
+      chip.textContent?.includes('Next 14 days'),
+    )!
+  const orderControl = () =>
+    document.body.querySelector<HTMLElement>('[aria-label="Order of the events"]')!
+  const comesBefore = (one: Element, two: Element) =>
+    Boolean(one.compareDocumentPosition(two) & Node.DOCUMENT_POSITION_FOLLOWING)
+
+  it('keeps the range in the header, left of the order switch, on a computer', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    const header = rangeButton().closest('.inator-section-header')!
+    expect(header.textContent).toContain('Upcoming')
+    expect(orderControl().closest('.inator-section-header')).toBe(header)
+    expect(comesBefore(rangeButton(), orderControl())).toBe(true)
+  })
+
+  const onAPhone = () =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: /max-width/.test(query),
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+      addListener() {},
+      removeListener() {},
+    }))
+
+  it('offers no range on Newest first, where it means nothing', async () => {
+    await visit('/timeline?scope=everyone')
+    expect(rangeChip()).toBeUndefined()
+  })
+
+  it('offers no range on a phone on Newest first, or with every kind off', async () => {
+    onAPhone()
+    await visit('/timeline?scope=everyone')
+    expect(rangeChip()).toBeUndefined()
+    wrapper!.unmount()
+
+    dates = []
+    offTypes = ['birth', 'marriage', 'death']
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(rangeChip()).toBeUndefined()
+  })
+
+  it('takes the range to the order switch’s row on a phone, after the switch', async () => {
+    onAPhone()
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(rangeButton().closest('.inator-section-header')).toBeNull()
+    expect(orderControl().closest('.inator-section-header')).toBeNull()
+    expect(comesBefore(orderControl(), rangeButton())).toBe(true)
+    // In the switch's own row: what holds the two holds nothing of the list.
+    let row: Element = rangeButton()
+    while (!row.contains(orderControl())) row = row.parentElement!
+    expect(row.querySelector('.fam-row-title')).toBeNull()
   })
 
   it('takes a range from a week to a year, kept in the address', async () => {
@@ -321,6 +379,7 @@ describe('the Timeline’s Upcoming order', () => {
     orderSwitch().vm.$emit('update:modelValue', 'upcoming')
     await flushPromises()
     expect(document.body.textContent).toContain('Try again')
+    expect(rangeChip()).toBeUndefined()
     await openFilters()
     expect(wrapper!.findComponent(NSelect).exists()).toBe(false)
     expect(document.body.textContent).toContain('All are off in Settings.')
