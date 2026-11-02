@@ -424,7 +424,7 @@ class UpcomingPageOut(StrictResponseModel):
     )
     next_cursor: str | None
     has_more: bool
-    total: int = Field(description="The dates in the range (of the types asked for)")
+    total: int = Field(description="The dates in the range (of the types asked for that are on)")
     off_types: list[UpcomingType] = Field(
         description="The event types the archive's switches leave out of the list "
         "(Settings → Upcoming dates); all three: the archive has no upcoming dates at all"

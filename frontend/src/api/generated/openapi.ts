@@ -6381,7 +6381,7 @@ export interface components {
             today: string;
             /**
              * Total
-             * @description The dates in the range (of the types asked for)
+             * @description The dates in the range (of the types asked for that are on)
              */
             total: number;
         };
@@ -23004,7 +23004,7 @@ export interface operations {
             query?: {
                 /** @description Today and the days after it: 7 is a week */
                 days?: number;
-                /** @description Only the dates of these events (all three when none) */
+                /** @description Only the dates of these events (all that are on when none) */
                 types?: components["schemas"]["UpcomingType"][];
                 /** @description A page of this many dates (all when none) */
                 limit?: number | null;

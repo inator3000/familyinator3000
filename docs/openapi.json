@@ -12122,7 +12122,7 @@
             "type": "string"
           },
           "total": {
-            "description": "The dates in the range (of the types asked for)",
+            "description": "The dates in the range (of the types asked for that are on)",
             "title": "Total",
             "type": "integer"
           }
@@ -60863,12 +60863,12 @@
             }
           },
           {
-            "description": "Only the dates of these events (all three when none)",
+            "description": "Only the dates of these events (all that are on when none)",
             "in": "query",
             "name": "types",
             "required": false,
             "schema": {
-              "description": "Only the dates of these events (all three when none)",
+              "description": "Only the dates of these events (all that are on when none)",
               "items": {
                 "$ref": "#/components/schemas/UpcomingType"
               },

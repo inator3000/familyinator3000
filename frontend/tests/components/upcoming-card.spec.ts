@@ -289,6 +289,51 @@ describe('the Upcoming card (Misaka 19771)', () => {
     expect(document.body.textContent).not.toContain('in the next 14 days')
   })
 
+  it('waits for the first answer before it shows the card', async () => {
+    let answer: (response: Response) => void = () => {}
+    const server = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation((input: unknown) =>
+      urlOf(input).pathname === '/api/upcoming'
+        ? new Promise((resolve) => {
+            answer = resolve
+          })
+        : server(input),
+    )
+    await mountHome()
+    expect(document.body.textContent).not.toContain('Upcoming')
+    answer(Response.json(upcomingPage('2026-10-25', items, new URLSearchParams(), offTypes)))
+    await flushPromises()
+    expect(card().textContent).toContain('Upcoming')
+  })
+
+  it('keeps the card through a retry after a failure', async () => {
+    const server = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation((input: unknown) =>
+      urlOf(input).pathname === '/api/upcoming'
+        ? Promise.resolve(Response.json({ detail: 'Not now' }, { status: 409 }))
+        : server(input),
+    )
+    await mountHome()
+    expect(card().textContent).toContain('Not now')
+
+    let answer: (response: Response) => void = () => {}
+    mocks.fetcher.mockImplementation((input: unknown) =>
+      urlOf(input).pathname === '/api/upcoming'
+        ? new Promise((resolve) => {
+            answer = resolve
+          })
+        : server(input),
+    )
+    ;[...card().querySelectorAll<HTMLElement>('button')]
+      .find((button) => button.textContent?.includes('Try again'))!
+      .click()
+    await flushPromises()
+    expect(card().textContent).toContain('Upcoming')
+    answer(Response.json(upcomingPage('2026-10-25', items, new URLSearchParams(), offTypes)))
+    await flushPromises()
+    expect(card().textContent).not.toContain('Not now')
+  })
+
   it('says only what the switches leave when nothing comes round', async () => {
     items = []
     offTypes = ['marriage']

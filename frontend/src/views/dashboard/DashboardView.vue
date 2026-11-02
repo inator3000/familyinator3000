@@ -108,16 +108,21 @@ const upcomingDays = useStoredChoice(
 )
 const upcoming = shallowRef<UpcomingPage | null>(null)
 const upcomingFailure = ref('')
+// The card waits for the first answer, which may say every kind is off; after it, it stays.
+const upcomingAnswered = ref(false)
 const upcomingGate = useRequestGate()
 async function loadUpcoming() {
   const request = upcomingGate.start()
   upcomingFailure.value = ''
   try {
     const answer = await api.upcoming({ days: Number(upcomingDays.value), limit: CARD_ROWS })
-    if (request.isCurrent()) upcoming.value = answer
+    if (!request.isCurrent()) return
+    upcoming.value = answer
+    upcomingAnswered.value = true
   } catch (error) {
     if (!request.isCurrent()) return
     upcoming.value = null
+    upcomingAnswered.value = true
     upcomingFailure.value = requestFailureMessage(error, 'Upcoming dates could not be loaded')
   }
 }
@@ -432,7 +437,7 @@ function saved(person: PersonSummary) {
 
         <div class="fam-stack">
           <!-- Waits for its answer: with every kind off in Settings there is no card at all. -->
-          <PageCard v-if="upcomingFailure || (upcoming && !everyKindOff(upcoming))">
+          <PageCard v-if="upcomingAnswered && !(upcoming && everyKindOff(upcoming))">
             <SectionHeader title="Upcoming" size="sm">
               <template #actions>
                 <SelectChip

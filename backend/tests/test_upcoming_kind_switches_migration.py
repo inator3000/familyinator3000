@@ -97,7 +97,8 @@ def test_the_new_switches_can_be_set_and_the_old_ones_stay(engine):
         assert _rows(connection) == {("inexact_dates", True)}
 
     with engine.begin() as connection:
-        for switch in ("birthdays", "wedding_anniversaries", "death_anniversaries"):
+        # The switch of the migration before it stays allowed, with the three new ones.
+        for switch in ("dead_ages", "birthdays", "wedding_anniversaries", "death_anniversaries"):
             _set(connection, workspace, switch)
     # Twice, a switch nobody knows, not an archive: refused, as before.
     for switch in ("birthdays", "hobbies"):
@@ -110,7 +111,7 @@ def test_the_new_switches_can_be_set_and_the_old_ones_stay(engine):
         _alembic(connection, command.downgrade, BEFORE)
     # Only the new switches go; the old CHECK is back.
     with engine.connect() as connection:
-        assert _rows(connection) == {("inexact_dates", True)}
+        assert _rows(connection) == {("inexact_dates", True), ("dead_ages", False)}
     with pytest.raises(sa.exc.IntegrityError), engine.begin() as connection:
         _set(connection, workspace, "birthdays")
 

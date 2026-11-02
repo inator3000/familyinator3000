@@ -182,7 +182,8 @@ async def get_upcoming(
         default=14, ge=1, le=366, description="Today and the days after it: 7 is a week"
     ),
     types: list[UpcomingType] = Query(
-        default_factory=list, description="Only the dates of these events (all three when none)"
+        default_factory=list,
+        description="Only the dates of these events (all that are on when none)",
     ),
     limit: int | None = Query(
         default=None, ge=1, le=200, description="A page of this many dates (all when none)"

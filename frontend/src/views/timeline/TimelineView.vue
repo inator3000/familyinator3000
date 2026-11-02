@@ -564,7 +564,10 @@ const OFF_IN_UPCOMING =
               :retrying="upcomingLoading"
               @retry="loadUpcoming"
             />
-            <LoadingState v-else-if="!upcoming" label="Loading dates…" />
+            <LoadingState
+              v-else-if="!upcoming || (upcomingLoading && !upcomingItems.length)"
+              label="Loading dates…"
+            />
             <EmptyState
               v-else-if="allKindsOff"
               title="Upcoming dates are off"

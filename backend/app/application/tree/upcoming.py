@@ -202,7 +202,7 @@ async def upcoming(
     workspace: OperationContext,
     db: AsyncSession,
 ) -> UpcomingPageOut:
-    """The dates of ``types`` (all three when none) in the next ``days``; with ``limit``
+    """The dates of ``types`` (all that are on when none) in the next ``days``; with ``limit``
     a page of them after ``cursor``."""
 
     snap = await snapshot(db, workspace.workspace_id)

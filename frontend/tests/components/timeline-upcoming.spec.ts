@@ -263,6 +263,35 @@ describe('the Timeline’s Upcoming order', () => {
     expect(rows()).toHaveLength(3)
   })
 
+  it('says it is loading, not that nothing comes round, on the way past a type that is off', async () => {
+    dates = DATES.filter((item) => item.kind !== 'anniversary')
+    offTypes = ['marriage']
+    let answer = () => {}
+    const server = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation((input: unknown) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+      return path(url.href) === '/upcoming' && !url.searchParams.has('types')
+        ? new Promise((resolve) => {
+            answer = () => resolve(server(input))
+          })
+        : server(input)
+    })
+    await visit('/timeline?scope=everyone&upcoming=14&type=marriage')
+    expect(document.body.textContent).toContain('Loading dates')
+    expect(document.body.textContent).not.toContain('Nothing comes round')
+    answer()
+    await flushPromises()
+    expect(rows()).toHaveLength(3)
+  })
+
+  it('names the one kind left in the filter', async () => {
+    dates = DATES.filter((item) => item.kind === 'death')
+    offTypes = ['birth', 'marriage']
+    await visit('/timeline?scope=everyone&upcoming=14')
+    await openFilters()
+    expect(wrapper!.findComponent(NSelect).props('placeholder')).toBe('Deaths')
+  })
+
   it('says all kinds are off and points to Settings, with no range to pick', async () => {
     dates = []
     offTypes = ['birth', 'marriage', 'death']

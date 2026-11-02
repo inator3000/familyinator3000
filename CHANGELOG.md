@@ -85,7 +85,7 @@ No version is tagged yet, so this section describes the whole app as a self-host
 
 ### Migrations 0001–0022
 
-They run in order at the app's start (or by the managed deploy's migrate step). Fifteen only add tables or columns with constant defaults and leave your rows alone. **0004, 0011, 0013, 0016, 0019 and 0020 also write data**, and **only 0011 and 0020 change values that already existed** (0011 also deletes); 0004 and 0019 only fill their new columns on existing rows.
+They run in order at the app's start (or by the managed deploy's migrate step). Fifteen only add tables or columns with constant defaults and leave your rows alone, and 0022 only widens a CHECK. **0004, 0011, 0013, 0016, 0019 and 0020 also write data**, and **only 0011 and 0020 change values that already existed** (0011 also deletes); 0004 and 0019 only fill their new columns on existing rows.
 
 - `0001_initial_schema` — adds users, browser sessions, invite codes, workspaces, memberships and API tokens.
 - `0002_people` — adds people, names, families and their children, events with participants, and the Home person.
