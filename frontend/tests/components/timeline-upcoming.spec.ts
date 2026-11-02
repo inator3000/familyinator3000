@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { compileStyle, parse } from 'vue/compiler-sfc'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The real API client runs; only the network under it is replaced.
@@ -391,6 +394,58 @@ describe('the Timeline’s Upcoming order', () => {
     let row: Element = rangeButton()
     while (!row.contains(orderControl())) row = row.parentElement!
     expect(row.querySelector('.fam-row-title')).toBeNull()
+  })
+
+  // Misaka 21022 on #221's board: «тут чомусь полоска не до кінця розсунута». The page has
+  // no layout here, so the view's own styles and the kit's are put in and read the way a
+  // browser lays out the switch's row: in a flex row it reaches the row's end only by growing
+  // into the room left (nothing beside it growing too), in block flow only at full width.
+  function withTheStyles() {
+    const scope = [...document.body.querySelector('.tl-order')!.attributes].find((attribute) =>
+      attribute.name.startsWith('data-v-'),
+    )!.name
+    const filename = resolve(import.meta.dirname, '../../src/views/timeline/TimelineView.vue')
+    const view = parse(readFileSync(filename, 'utf8')).descriptor.styles.map(
+      (style) =>
+        compileStyle({ source: style.content, filename, id: scope, scoped: style.scoped }).code,
+    )
+    const kit = readFileSync(
+      resolve(import.meta.dirname, '../../node_modules/@inator/ui-kit/dist/index.css'),
+      'utf8',
+    )
+    const sheet = document.createElement('style')
+    sheet.textContent = [kit, ...view].join('\n')
+    document.head.append(sheet)
+    return sheet
+  }
+  const reachesItsRowsEnd = (item: Element) => {
+    const row = getComputedStyle(item.parentElement!)
+    const own = getComputedStyle(item)
+    const grows = (element: Element) =>
+      Number.parseFloat(getComputedStyle(element).flexGrow || '0') > 0
+    if (row.display === 'flex' || row.display === 'inline-flex')
+      return (
+        grows(item) &&
+        [...item.parentElement!.children].every((other) => other === item || !grows(other))
+      )
+    return own.display !== 'inline' && ['', 'auto', '100%'].includes(own.width)
+  }
+
+  it('lets the order switch fill its row on a phone, in every order', async () => {
+    onAPhone()
+    for (const address of ['/timeline?scope=everyone', '/timeline?scope=everyone&upcoming=14']) {
+      await visit(address)
+      const sheet = withTheStyles()
+      try {
+        expect(reachesItsRowsEnd(orderControl()), address).toBe(true)
+        if (address.includes('upcoming'))
+          expect(orderControl().parentElement!.contains(rangeButton())).toBe(true)
+      } finally {
+        sheet.remove()
+        wrapper!.unmount()
+        wrapper = null
+      }
+    }
   })
 
   it('takes a range from a week to a year, kept in the address', async () => {

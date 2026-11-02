@@ -576,8 +576,8 @@ const OFF_IN_UPCOMING =
               />
             </template>
           </SectionHeader>
-          <!-- A phone keeps the header's count whole: the switch takes a row of its own, the
-               range on its right, or under it, still on the right, when they do not fit. -->
+          <!-- A phone keeps the header's count whole: the switch takes a row of its own and fills
+               it, the range at its right end, or under it, still on the right, when they do not fit. -->
           <div v-if="isMobile" class="tl-order">
             <SegmentedPicker
               v-model="listOrder"
@@ -679,7 +679,10 @@ const OFF_IN_UPCOMING =
   gap: 8px;
   margin-top: 10px;
 }
+/* The switch fills its row in every order: beside the range it takes the room left of it, and
+   the range wraps under it (still on the right) where the two do not fit. */
 .tl-order :deep(.inator-segmented-picker) {
+  flex: 1 1 auto;
   width: auto;
 }
 .tl-order__range {
