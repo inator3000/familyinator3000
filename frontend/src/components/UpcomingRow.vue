@@ -128,7 +128,9 @@ watch(open, (now) => {
   // A mouse press left the focus on a name: back on the row, so Tab keeps its place.
   if (profile.value?.contains(document.activeElement)) {
     rowLink?.focus({ preventScroll: true })
+    // The row may show a focus ring and take the hold: this close still stands.
     release()
+    settle(false, 0)
   }
 })
 onBeforeUnmount(() => {

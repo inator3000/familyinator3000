@@ -306,6 +306,7 @@ describe('the couple’s mini profile', () => {
     await wait(400)
     vi.restoreAllMocks()
     expect(popoverShown()).toBe(true)
+    expect(document.activeElement).toBe(names()[0])
   })
 
   it('holds a profile the pointer opened once a name has the focus', async () => {
@@ -331,6 +332,19 @@ describe('the couple’s mini profile', () => {
     expect(popoverShown()).toBe(false)
     // The name goes with the profile; Tab goes on from the row.
     expect(document.activeElement).toBe(rowLink())
+  })
+
+  it('stays closed when the row it hands the focus to shows a focus ring', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    const name = names()[0]!
+    name.matches = () => false
+    name.focus()
+    await wait(0)
+    profile()!.dispatchEvent(new MouseEvent('mouseleave'))
+    await wait(400)
+    expect(document.activeElement).toBe(rowLink())
+    expect(popoverShown()).toBe(false)
   })
 
   it('goes when the focus leaves a name for nothing', async () => {
