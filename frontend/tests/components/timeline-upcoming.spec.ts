@@ -438,8 +438,15 @@ describe('the Timeline’s Upcoming order', () => {
       const sheet = withTheStyles()
       try {
         expect(reachesItsRowsEnd(orderControl()), address).toBe(true)
-        if (address.includes('upcoming'))
+        if (address.includes('upcoming')) {
           expect(orderControl().parentElement!.contains(rangeButton())).toBe(true)
+          // The picker shares the row where both fit (#221): the switch starts from its
+          // labels' width and grows from there; started from the row's, it would push the
+          // picker under it on every phone.
+          const own = getComputedStyle(orderControl())
+          const basis = own.flexBasis && own.flexBasis !== 'auto' ? own.flexBasis : own.width
+          expect(['', 'auto', 'max-content', 'fit-content', 'content']).toContain(basis)
+        }
       } finally {
         sheet.remove()
         wrapper!.unmount()

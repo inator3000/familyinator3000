@@ -680,7 +680,8 @@ const OFF_IN_UPCOMING =
   margin-top: 10px;
 }
 /* The switch fills its row in every order: beside the range it takes the room left of it, and
-   the range wraps under it (still on the right) where the two do not fit. */
+   the range wraps under it (still on the right) where the two do not fit. `width: auto` (not
+   the kit's 100%) is what lets them share the row: the switch grows from its labels' width. */
 .tl-order :deep(.inator-segmented-picker) {
   flex: 1 1 auto;
   width: auto;
