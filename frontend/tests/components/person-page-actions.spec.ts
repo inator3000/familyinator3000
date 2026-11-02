@@ -28,6 +28,7 @@ import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
 import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { whileAnImportRuns } from '../support/archiveBusy'
 import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
 import {
@@ -343,6 +344,16 @@ describe('the person page’s actions', () => {
       expect(links[0]!.getAttribute('href')).toMatch(/^\/people\/[\w-]+$/)
       expect(links[0]!.querySelector('button, a')).toBeNull()
     }
+  })
+
+  it('turns Edit off while an import runs', async () => {
+    await open()
+    await whileAnImportRuns(async () => {
+      expect(named('Edit')!.disabled).toBe(true)
+      named('Edit')!.click()
+      await flushPromises()
+      expect(wrapper!.findComponent(EditPersonDrawer).props('show')).toBe(false)
+    })
   })
 
   // Misaka 20859: a tap on a phone left the tooltip standing over the page.

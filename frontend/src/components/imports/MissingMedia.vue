@@ -3,10 +3,9 @@
 // wrote it and what it is shown with. Upload them to attach, or forget one
 // or all of them.
 import { computed, onMounted, ref, watch } from 'vue'
-import { NIcon, NProgress } from 'naive-ui'
+import { NIcon, NProgress, NTooltip } from 'naive-ui'
 import { ImagesOutline, TrashOutline } from '@vicons/ionicons5'
 import {
-  CardAction,
   FileDropzone,
   InlineNotice,
   ModalCard,
@@ -15,6 +14,7 @@ import {
   SectionHeader,
   SoftButton,
   useAsyncAction,
+  useMediaQuery,
 } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -26,6 +26,10 @@ import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
+
+// As the kit's CardAction, which takes neither `tone` nor `loading`: a tap on a touch screen
+// would leave the tooltip standing over the page.
+const canHover = useMediaQuery('(hover: hover)')
 
 const props = defineProps<{
   // Bumped by the import when a job ends: read the list again.
@@ -214,14 +218,21 @@ watch(attaching, (value) => emit('attaching', value))
             <template v-else>Shown with nothing that still exists</template>
           </div>
         </div>
-        <CardAction
-          page
-          tone="danger"
-          :label="`Delete ${fileName(item.path)}`"
-          :icon="TrashOutline"
-          :disabled="archive.active || deleting"
-          @click="ask(item)"
-        />
+        <n-tooltip :disabled="!canHover" trigger="hover">
+          <template #trigger>
+            <SoftButton
+              icon-only
+              size="small"
+              tone="danger"
+              :aria-label="`Delete ${fileName(item.path)}`"
+              :disabled="archive.active || deleting"
+              @click="ask(item)"
+            >
+              <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
+            </SoftButton>
+          </template>
+          Delete
+        </n-tooltip>
       </li>
     </ul>
     <p v-if="more > 0" class="fam-row-sub missing-list__more">

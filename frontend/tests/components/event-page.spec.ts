@@ -26,6 +26,7 @@ import {
   summary,
 } from '../support/proofFixtures'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { whileAnImportRuns } from '../support/archiveBusy'
 import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import { path } from '../support/sources'
 
@@ -314,6 +315,14 @@ describe('Event page', () => {
       .findAllComponents(ModalCard)
       .find((modal) => modal.props('title') === 'Edit marriage')
     expect(form?.props('show')).toBe(true)
+  })
+
+  it('turns the pencil off while an import runs', async () => {
+    await visit()
+    await whileAnImportRuns(() => {
+      const pencil = document.body.querySelector<HTMLButtonElement>('button[aria-label="Edit"]')!
+      expect(pencil.disabled).toBe(true)
+    })
   })
 
   it('turns the pencil into a spinner while the form loads', async () => {

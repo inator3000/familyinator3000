@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
@@ -15,6 +15,8 @@ import {
   PageShell,
   SectionHeader,
   useAsyncAction,
+  SoftButton,
+  useMediaQuery,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -33,6 +35,10 @@ import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
+
+// As the kit's CardAction, which takes neither `tone` nor `loading`: a tap on a touch screen
+// would leave the tooltip standing over the page.
+const canHover = useMediaQuery('(hover: hover)')
 
 // One event to read: its date and place, who took part, what it says, the sources that show
 // it and its photos and scans in the gallery's viewer. The pencil opens the event form of a
@@ -235,14 +241,22 @@ function deleted() {
             <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
           </div>
           <div v-if="auth.canWrite && anchorId" class="event-head__actions">
-            <CardAction
-              page
-              label="Edit"
-              :icon="CreateOutline"
-              :loading="opening"
-              :disabled="archive.active"
-              @click="edit"
-            />
+            <n-tooltip :disabled="!canHover" trigger="hover">
+              <template #trigger>
+                <SoftButton
+                  icon-only
+                  aria-label="Edit"
+                  :loading="opening"
+                  :disabled="archive.active"
+                  @click="edit"
+                >
+                  <template #icon
+                    ><n-icon aria-hidden="true" :component="CreateOutline" /></template
+                  >
+                </SoftButton>
+              </template>
+              Edit
+            </n-tooltip>
           </div>
         </div>
         <dl class="event-head__details">

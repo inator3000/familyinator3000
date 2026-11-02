@@ -26,6 +26,7 @@ import {
   sorochyntsi,
 } from '../support/placesUi'
 import { failOnce, tryAgain } from '../support/loadRetry'
+import { whileAnImportRuns } from '../support/archiveBusy'
 import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import { path, requests } from '../support/sources'
 
@@ -496,6 +497,14 @@ describe('Place page', () => {
   // Misaka 20859: a tap on a phone left the tooltip standing over the page.
   describe('Delete in the header', () => {
     afterEach(() => vi.unstubAllGlobals())
+
+    it('is off while an import runs', async () => {
+      record = unused()
+      await visit()
+      await whileAnImportRuns(() => {
+        expect(buttons('Delete')[0]!.disabled).toBe(true)
+      })
+    })
 
     it('leaves no tooltip standing after a tap', async () => {
       device({ hover: false })

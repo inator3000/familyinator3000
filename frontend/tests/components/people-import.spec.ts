@@ -15,6 +15,7 @@ import type { ImportRecord, MissingMediaList, User } from '../../src/api/contrac
 import { useAuthStore } from '../../src/stores/auth'
 import PeopleView from '../../src/views/people/PeopleView.vue'
 import { path, requests } from '../support/sources'
+import { whileAnImportRuns } from '../support/archiveBusy'
 import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 
 const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
@@ -382,16 +383,23 @@ describe('the missing media files', () => {
     afterEach(() => vi.unstubAllGlobals())
     const remove = () => buttons(/^Delete parish-page\.jpg$/)[0]!
 
+    it('is off while an import runs', async () => {
+      await open()
+      await whileAnImportRuns(() => {
+        expect(remove().disabled).toBe(true)
+      })
+    })
+
     it('leaves no tooltip standing after a tap', async () => {
       device({ hover: false })
       await open()
       await expectNoTooltip(remove())
     })
 
-    it('names the file in a tooltip to a mouse, in its danger colour', async () => {
+    it('shows Delete in a tooltip to a mouse, in its danger colour', async () => {
       device({ hover: true })
       await open()
-      await expectTooltip(remove(), 'Delete parish-page.jpg')
+      await expectTooltip(remove(), 'Delete')
       expect(remove().classList.contains('ak-soft-button--danger')).toBe(true)
     })
   })

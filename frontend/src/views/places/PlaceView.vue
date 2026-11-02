@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
+import { NIcon, NTooltip } from 'naive-ui'
 import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   ActionButton,
@@ -23,6 +23,7 @@ import {
   ToneChip,
   useAsyncAction,
   useStoredChoice,
+  useMediaQuery,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -54,6 +55,10 @@ import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
+
+// As the kit's CardAction, which takes neither `tone` nor `loading`: a tap on a touch screen
+// would leave the tooltip standing over the page.
+const canHover = useMediaQuery('(hover: hover)')
 
 const route = useRoute()
 const router = useRouter()
@@ -374,15 +379,22 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 :disabled="archive.active"
                 @click="askMerge"
               />
-              <CardAction
-                v-if="unused"
-                page
-                tone="danger"
-                label="Delete"
-                :icon="TrashOutline"
-                :disabled="archive.active"
-                @click="askDelete"
-              />
+              <n-tooltip v-if="unused" :disabled="!canHover" trigger="hover">
+                <template #trigger>
+                  <SoftButton
+                    icon-only
+                    tone="danger"
+                    aria-label="Delete"
+                    :disabled="archive.active"
+                    @click="askDelete"
+                  >
+                    <template #icon
+                      ><n-icon aria-hidden="true" :component="TrashOutline" /></template
+                    >
+                  </SoftButton>
+                </template>
+                Delete
+              </n-tooltip>
             </template>
           </div>
         </div>
