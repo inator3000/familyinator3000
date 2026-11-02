@@ -323,11 +323,32 @@ describe('the couple’s mini profile', () => {
     await hover(rowEl())
     const name = names()[0]!
     name.matches = () => false
+    rowLink().matches = () => false
     name.focus()
     await wait(0)
     profile()!.dispatchEvent(new MouseEvent('mouseleave'))
     await wait(400)
     expect(popoverShown()).toBe(false)
+    // The name goes with the profile; Tab goes on from the row.
+    expect(document.activeElement).toBe(rowLink())
+  })
+
+  it('goes when the focus leaves a name for nothing', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    await press(rowLink(), 'Tab')
+    names()[0]!.blur()
+    await wait(400)
+    expect(popoverShown()).toBe(false)
+  })
+
+  it('takes no hold for a focused row that names one person', async () => {
+    await show([date('birthday', [mykola]), date('anniversary', [mykola, hanna], false, 'e2')])
+    rowLink(0).focus()
+    await wait(0)
+    await hover(rowEl(1))
+    expect(popoverShown(1)).toBe(true)
   })
 
   it('opens the next row’s when the keyboard walks on from one row', async () => {

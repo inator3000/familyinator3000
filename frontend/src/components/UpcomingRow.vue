@@ -120,8 +120,16 @@ function escape(event: KeyboardEvent) {
   settle(false, 0)
 }
 watch(open, (now) => {
-  if (now) document.addEventListener('keydown', escape)
-  else document.removeEventListener('keydown', escape)
+  if (now) {
+    document.addEventListener('keydown', escape)
+    return
+  }
+  document.removeEventListener('keydown', escape)
+  // A mouse press left the focus on a name: back on the row, so Tab keeps its place.
+  if (profile.value?.contains(document.activeElement)) {
+    rowLink?.focus({ preventScroll: true })
+    release()
+  }
 })
 onBeforeUnmount(() => {
   clearTimeout(timer)
