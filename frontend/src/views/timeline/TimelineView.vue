@@ -122,11 +122,14 @@ const types = computed({
 // the archive's switches leave out (the last answer says which). Of the filters only the
 // types narrow it; the others wait for Newest / Oldest.
 const upcoming = shallowRef<UpcomingPage | null>(null)
+// What the switches leave out, kept past a failed page: forgetting it would ask for an off
+// type again, and the answer would ask without it again, round and round.
+const upcomingOff = shallowRef<UpcomingPage['off_types']>([])
 const upcomingTypeOptions = computed(() =>
   TIMELINE_TYPES.filter(
     (type) =>
       (UPCOMING_TYPES as readonly string[]).includes(type.value) &&
-      !(upcoming.value?.off_types as readonly string[] | undefined)?.includes(type.value),
+      !(upcomingOff.value as readonly string[]).includes(type.value),
   ),
 )
 const upcomingTypes = computed({
@@ -134,7 +137,7 @@ const upcomingTypes = computed({
     filters.value.types.filter((type) => upcomingTypeOptions.value.some((o) => o.value === type)),
   set: (value: EventType[]) => go({ types: value }),
 })
-const upcomingTypesPlaceholder = computed(() => upcomingTypesText(upcoming.value?.off_types ?? []))
+const upcomingTypesPlaceholder = computed(() => upcomingTypesText(upcomingOff.value))
 const allKindsOff = computed(() => !!upcoming.value && everyKindOff(upcoming.value))
 const place = computed({
   get: () => filters.value.place,
@@ -304,8 +307,10 @@ const {
 } = upcomingPager
 async function loadUpcoming() {
   const result = await upcomingPager.reset()
-  if (result.status === 'applied') upcoming.value = result.page
-  else if (result.status === 'failed') upcoming.value = null
+  if (result.status === 'applied') {
+    upcoming.value = result.page
+    upcomingOff.value = result.page.off_types
+  } else if (result.status === 'failed') upcoming.value = null
 }
 watch(
   () => (filters.value.upcoming ? `${filters.value.upcoming}|${upcomingTypes.value}` : null),

@@ -284,6 +284,45 @@ describe('the Timeline’s Upcoming order', () => {
     expect(rows()).toHaveLength(3)
   })
 
+  it('settles when the request past a type that is off fails', async () => {
+    dates = DATES.filter((item) => item.kind !== 'anniversary')
+    offTypes = ['marriage']
+    const server = mocks.fetcher.getMockImplementation()!
+    // Each answer takes a moment, as on a network, so a page asking round and round is counted.
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      await new Promise((resolve) => setTimeout(resolve, 2))
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+      return path(url.href) === '/upcoming' && !url.searchParams.has('types')
+        ? Response.json({ detail: 'Not now' }, { status: 503 })
+        : server(input)
+    })
+    await visit('/timeline?scope=everyone&upcoming=14&type=marriage')
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    await flushPromises()
+    expect(sent('/upcoming')).toHaveLength(2)
+    expect(document.body.textContent).toContain('Try again')
+  })
+
+  it('keeps the rows while another range is on its way', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    const before = rows().length
+    expect(before).toBeGreaterThan(0)
+    let answer = () => {}
+    const server = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(
+      (input: unknown) =>
+        new Promise((resolve) => {
+          answer = () => resolve(server(input))
+        }),
+    )
+    rangeChip().vm.$emit('update:modelValue', '30')
+    await flushPromises()
+    expect(rows()).toHaveLength(before)
+    expect(document.body.textContent).not.toContain('Loading dates')
+    answer()
+    await flushPromises()
+  })
+
   it('names the one kind left in the filter', async () => {
     dates = DATES.filter((item) => item.kind === 'death')
     offTypes = ['birth', 'marriage']
