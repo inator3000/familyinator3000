@@ -22,8 +22,8 @@ import {
   SoftButton,
   ToneChip,
   useAsyncAction,
-  useStoredChoice,
   useMediaQuery,
+  useStoredChoice,
 } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
