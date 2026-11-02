@@ -85,6 +85,8 @@ function focusEntersProfile() {
   heldRow = row
 }
 function focusLeaves(event: FocusEvent) {
+  // Another tab or window: the focus comes back here, so the name it is on must still be there.
+  if (!document.hasFocus()) return
   const to = event.relatedTarget as Node | null
   if (to && (to === rowLink || profile.value?.contains(to))) return
   release()
@@ -132,7 +134,7 @@ onBeforeUnmount(() => {
   <n-popover
     :show="open"
     trigger="manual"
-    placement="bottom-start"
+    placement="bottom-end"
     raw
     :show-arrow="false"
     :disabled="!hasProfile"

@@ -296,6 +296,52 @@ describe('the couple’s mini profile', () => {
     expect(document.activeElement).toBe(rowLink())
   })
 
+  it('stays when another tab or window takes the focus from a name', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    await press(rowLink(), 'Tab')
+    vi.spyOn(document, 'hasFocus').mockReturnValue(false)
+    names()[0]!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }))
+    await wait(400)
+    vi.restoreAllMocks()
+    expect(popoverShown()).toBe(true)
+  })
+
+  it('holds a profile the pointer opened once a name has the focus', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    names()[0]!.focus()
+    await wait(0)
+    profile()!.dispatchEvent(new MouseEvent('mouseleave'))
+    await wait(400)
+    expect(popoverShown()).toBe(true)
+  })
+
+  it('lets another row open after Escape', async () => {
+    await show([
+      date('anniversary', [mykola, hanna]),
+      date('anniversary', [mykola, liudmyla], false, 'e2'),
+    ])
+    rowLink(0).focus()
+    await wait(0)
+    await press(rowLink(0), 'Escape')
+    await hover(rowEl(1))
+    expect(popoverShown(1)).toBe(true)
+  })
+
+  it('holds nothing for a mouse press on the row: it follows the pointer', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    const link = rowLink()
+    link.matches = () => false
+    link.focus()
+    await wait(0)
+    rowEl().dispatchEvent(new MouseEvent('mouseleave'))
+    await wait(400)
+    expect(popoverShown()).toBe(false)
+  })
+
   it('shows one profile at a time: the keyboard’s stays, a pointer’s gives way', async () => {
     await show([
       date('anniversary', [mykola, hanna]),
