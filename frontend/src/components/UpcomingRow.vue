@@ -1,9 +1,16 @@
+<script lang="ts">
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+
+// One profile on the page: the row showing it, and the row whose profile the keyboard holds.
+const shownRow = shallowRef<symbol | null>(null)
+let heldRow: symbol | null = null
+</script>
+
 <script setup lang="ts">
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
 // pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
 // keyboard focus. It is teleported, not nested in the row's link, so Tab is walked by hand:
 // row → the profile's names → the next row.
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { NIcon, NPopover } from 'naive-ui'
 import { CalendarOutline, FlowerOutline, GiftOutline, HeartOutline } from '@vicons/ionicons5'
@@ -32,7 +39,8 @@ const OPEN_DELAY_MS = 250
 const CLOSE_DELAY_MS = 150
 const canHover = useMediaQuery('(hover: hover)')
 const hasProfile = computed(() => props.item.kind === 'anniversary' && canHover.value)
-const open = ref(false)
+const row = Symbol('upcoming row')
+const open = computed(() => shownRow.value === row)
 const profile = ref<HTMLElement | null>(null)
 let rowLink: HTMLElement | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -40,19 +48,46 @@ let timer: ReturnType<typeof setTimeout> | undefined
 function settle(next: boolean, delay = next ? OPEN_DELAY_MS : CLOSE_DELAY_MS) {
   clearTimeout(timer)
   if (!hasProfile.value) return
-  if (delay) timer = setTimeout(() => (open.value = next), delay)
-  else open.value = next
+  if (delay) timer = setTimeout(() => show(next), delay)
+  else show(next)
+}
+function show(next: boolean) {
+  if (!next) {
+    if (open.value) shownRow.value = null
+  } else if (!heldRow || heldRow === row) {
+    // A pointer opens nothing over a profile the keyboard holds on another row.
+    shownRow.value = row
+  }
+}
+function release() {
+  if (heldRow === row) heldRow = null
 }
 function stay() {
   clearTimeout(timer)
 }
+function pointerEnters(event: MouseEvent) {
+  rowLink = (event.currentTarget as HTMLElement).querySelector('a')
+  settle(true)
+}
+// A profile the keyboard opened stays until Escape or a blur; one the pointer opened follows it.
+function pointerLeaves() {
+  if (heldRow !== row) settle(false)
+}
 function focusEntersRow(event: FocusEvent) {
-  rowLink = event.target as HTMLElement
+  const target = event.target as HTMLElement
+  if (!hasProfile.value || !target.matches(':focus-visible')) return
+  rowLink = target
+  heldRow = row
   settle(true, 0)
+}
+function focusEntersProfile() {
+  stay()
+  heldRow = row
 }
 function focusLeaves(event: FocusEvent) {
   const to = event.relatedTarget as Node | null
   if (to && (to === rowLink || profile.value?.contains(to))) return
+  release()
   settle(false)
 }
 function links(): HTMLElement[] {
@@ -78,6 +113,7 @@ function tabInProfile(event: KeyboardEvent) {
 function escape(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   if (profile.value?.contains(document.activeElement)) rowLink?.focus()
+  release()
   settle(false, 0)
 }
 watch(open, (now) => {
@@ -86,6 +122,8 @@ watch(open, (now) => {
 })
 onBeforeUnmount(() => {
   clearTimeout(timer)
+  release()
+  show(false)
   document.removeEventListener('keydown', escape)
 })
 </script>
@@ -103,8 +141,8 @@ onBeforeUnmount(() => {
       <InteractiveRow
         :last="last"
         :to="`/people/${item.people[0]!.id}`"
-        @mouseenter="settle(true)"
-        @mouseleave="settle(false)"
+        @mouseenter="pointerEnters"
+        @mouseleave="pointerLeaves"
         @focusin="focusEntersRow"
         @focusout="focusLeaves"
         @keydown.tab="tabFromRow"
@@ -130,8 +168,8 @@ onBeforeUnmount(() => {
       role="region"
       :aria-label="upcomingText(item)"
       @mouseenter="stay"
-      @mouseleave="settle(false)"
-      @focusin="stay"
+      @mouseleave="pointerLeaves"
+      @focusin="focusEntersProfile"
       @focusout="focusLeaves"
       @keydown.tab="tabInProfile"
     >

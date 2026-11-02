@@ -74,6 +74,20 @@ describe('who a wedding anniversary names', () => {
       'Mykola Hrytsenko and Oryna: 46 years married',
     )
   })
+  it('names by what is known when a partner has no given name or neither has a surname', () => {
+    const noGiven = {
+      ...person('k', '', '', 'Koval', ''),
+      given: null,
+      display_name: 'Koval',
+    } as unknown as Upcoming['people'][number]
+    expect(upcomingText(date('anniversary', [noGiven, hanna]))).toBe(
+      'Koval and Hanna Koval: 46 years married',
+    )
+    const musii = person('u', 'Musii', '', null, '')
+    expect(upcomingText(date('anniversary', [musii, noSurname]))).toBe(
+      'Musii and Oryna: 46 years married',
+    )
+  })
   it('names one known partner in full', () => {
     expect(upcomingText(date('anniversary', [hanna]))).toBe('Hanna Koval: 46 years married')
   })
@@ -126,7 +140,7 @@ describe('the couple’s mini profile', () => {
   const rowLink = (index = 0) => rowEl(index).querySelector<HTMLAnchorElement>('a')!
   const profile = () => document.body.querySelector<HTMLElement>('.upcoming-profile')
   // A closing popover stays in the DOM for its leave transition, which happy-dom never ends.
-  const popoverShown = () => wrapper!.findComponent(NPopover).props('show')
+  const popoverShown = (index = 0) => wrapper!.findAllComponents(NPopover)[index]!.props('show')
   const names = () => [...(profile()?.querySelectorAll<HTMLAnchorElement>('a') ?? [])]
   async function wait(ms: number) {
     await vi.advanceTimersByTimeAsync(ms)
@@ -170,7 +184,7 @@ describe('the couple’s mini profile', () => {
     await wait(50)
     profile()!.dispatchEvent(new MouseEvent('mouseenter'))
     await wait(400)
-    expect(profile()).not.toBeNull()
+    expect(popoverShown()).toBe(true)
     profile()!.dispatchEvent(new MouseEvent('mouseleave'))
     await wait(400)
     expect(popoverShown()).toBe(false)
@@ -222,6 +236,96 @@ describe('the couple’s mini profile', () => {
     await wait(400)
     expect(document.activeElement).toBe(rowLink())
     expect(popoverShown()).toBe(false)
+  })
+
+  it('goes on Escape with the focus on the row', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    expect(popoverShown()).toBe(true)
+    await press(rowLink(), 'Escape')
+    expect(popoverShown()).toBe(false)
+  })
+
+  it('goes on Escape when the pointer opened it and the focus is elsewhere', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    expect(popoverShown()).toBe(true)
+    await press(document.body, 'Escape')
+    expect(popoverShown()).toBe(false)
+  })
+
+  it('leaves the names out of a walk back from the row', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    const back = await press(rowLink(), 'Tab', true)
+    expect(back.defaultPrevented).toBe(false)
+  })
+
+  it('goes when the focus leaves the row', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    rowLink().blur()
+    await wait(400)
+    expect(popoverShown()).toBe(false)
+  })
+
+  it('stays for the keyboard when the pointer leaves, on the row and on a name', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    rowEl().dispatchEvent(new MouseEvent('mouseleave'))
+    await wait(400)
+    expect(popoverShown()).toBe(true)
+    await press(rowLink(), 'Tab')
+    expect(document.activeElement).toBe(names()[0])
+    profile()!.dispatchEvent(new MouseEvent('mouseleave'))
+    await wait(400)
+    expect(popoverShown()).toBe(true)
+    expect(document.activeElement).toBe(names()[0])
+  })
+
+  it('walks back to the row from a profile the pointer opened', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    names()[0]!.focus()
+    await wait(0)
+    await press(names()[0]!, 'Tab', true)
+    expect(document.activeElement).toBe(rowLink())
+  })
+
+  it('shows one profile at a time: the keyboard’s stays, a pointer’s gives way', async () => {
+    await show([
+      date('anniversary', [mykola, hanna]),
+      date('anniversary', [mykola, liudmyla], false, 'e2'),
+    ])
+    rowLink(0).focus()
+    await wait(0)
+    await hover(rowEl(1))
+    expect(popoverShown(0)).toBe(true)
+    expect(popoverShown(1)).toBe(false)
+
+    rowLink(0).blur()
+    await wait(400)
+    await hover(rowEl(1))
+    expect(popoverShown(1)).toBe(true)
+    rowLink(0).focus()
+    await wait(0)
+    expect(popoverShown(0)).toBe(true)
+    expect(popoverShown(1)).toBe(false)
+  })
+
+  it('shows the partner’s portrait', async () => {
+    const withPortrait = {
+      ...hanna,
+      portrait_url: '/api/media/m.webp',
+    } as unknown as Upcoming['people'][number]
+    await show([date('anniversary', [mykola, withPortrait])])
+    await hover(rowEl())
+    const asked = mocks.fetcher.mock.calls.map(([request]) => String(request.url ?? request))
+    expect(asked.some((url) => url.includes('/api/media/m.webp'))).toBe(true)
   })
 
   it('leaves a row that names one person as it was', async () => {
