@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-No version is tagged yet, so this section describes the whole app as a self-hoster installing it today gets it, then the migrations that build its database. Read the last two blocks before any upgrade, and back up the database and the photo directory first.
+No version is tagged yet, so this section describes the whole app as a self-hoster installing it today gets it, then the migrations that build its database. The first release tag publishes its image (Security & operations, «The image»). Read the last two blocks before any upgrade, and back up the database and the photo directory first.
 
 ### People & families
 
@@ -77,6 +77,7 @@ No version is tagged yet, so this section describes the whole app as a self-host
 
 ### Security & operations
 
+- **The image.** A release tag publishes `gitea.misaka.ai/inator3000/familyinator3000:<version>` (and `:latest` for a stable version) once production runs that commit and the image has passed a gate on a fresh PostgreSQL 18 (migration preflight, migrate, preflight again), a start with an empty file store, a signed-in test account and a vulnerability scan; pin the version in `APP_IMAGE` (README «Choosing an image»), or build from source. Its OCI title, description and source name Familyinator3000 and its repository, not the shared runtime it is built on (CPython 3.14.10). The container runs read-only as 10001:10001 without capabilities; Compose starts only its small launcher as root to hand the photo directory to that user. It needs `DATABASE_URL` (PostgreSQL 16 or newer, a Unicode locale), `JWT_SECRET` (at least 32 bytes) and `BROWSER_SESSION_PUBLIC_ORIGIN`, and refuses to start without them.
 - **Accounts and access.** Registration is invite-only, sign-in uses browser sessions (the sign-in and create-account pages show a faint family archive behind the card: framed portraits, cameos, letters, wedding rings), and API tokens and invites are made and revoked in Settings. Every route is workspace-scoped: the test suite runs a probe over every route in which another archive's ids answer like ids never issued (its twin archives hold coordinates, GPS photos and birth dates, so the map and Upcoming have something to leak), and every table with a `workspace_id` is either owned by the workspace or declared with its reason.
 - **Stored text.** A NUL or a lone surrogate in any text answers 422 naming the field; names, places, titles, pages, URLs and custom event types are one line (Enter, Tab and control characters answer 422), while notes, the biography, descriptions, addresses and citation text keep their lines.
 - **Backups.** Familyinator does not back up: the PostgreSQL database and the photo directory `FAMILY_FILES_HOST_DIR` are one unit the administrator backs up and restores as a matching pair (README, "Backup and restore").
@@ -109,4 +110,4 @@ They run in order at the app's start (or by the managed deploy's migrate step). 
 - `0019_media_location` — **writes data:** adds where a photo was taken (`media.latitude` / `longitude`) and whether its GPS has been read; PDFs and texts are marked read, photos are read by the app after the start.
 - `0020_single_line_values` — **changes existing values:** a name part, place name, source title / author / call number / place / URL, citation page, repository name / short name / URL, custom event type or photo title saved before the one-line rule that still holds Enter, Tab or a control character is made one line as the import does it (a space; control characters dropped), so its form saves again; a required one left blank stays empty for you to fill; it logs counts per column, never values. The downgrade changes nothing.
 - `0021_archive_switches` — adds the archive's Upcoming dates switches (each at its default).
-- `0022_upcoming_kind_switches` — allows the Upcoming dates switches for birthdays, wedding and death anniversaries (each on until someone turns it off).
+- `0022_upcoming_kind_switches` — allows the Upcoming dates switches for birthdays, wedding and death anniversaries (each on until someone turns it off). The downgrade deletes those three switches' rows.

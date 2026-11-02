@@ -34,5 +34,13 @@
   },
   "smoke": {
     "require_config": true
+  },
+  "tagged_release": {
+    "compose": "kit",
+    "database": "familyinator3000",
+    "writable_paths": ["/app/family-files"],
+    "canary": {
+      "auth": "app.main:auth"
+    }
   }
 }

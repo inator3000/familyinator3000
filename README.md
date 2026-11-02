@@ -61,8 +61,16 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 Ordinary `docker compose logs` and `ps` need only the runtime configuration, not
-package-registry credentials or build metadata. An update is a rebuild of the
-new source with the same two commands.
+package-registry credentials or build metadata. A source build updates by
+rebuilding the new source with the same two commands; a published release by
+one command sequence:
+
+```bash
+# Set APP_IMAGE in .env to the published image you chose first
+# (see "Choosing an image"); a source build leaves it unset.
+docker compose pull
+docker compose up -d
+```
 
 With `AUTO_MIGRATE` unset, the app waits for PostgreSQL, acquires a stable
 database-scoped advisory lock, applies `alembic upgrade head`, validates the
@@ -273,10 +281,43 @@ The managed deploy requires an established deploy-state with
 `backend/db/migrations/versions` history in both the release gate and the
 locked production deploy.
 
-A `<version>` tag (`X.Y.Z` or `X.Y.Z-rc.N`, optionally with a `v` prefix) on
-the deployed tip of `main` is deployed like a push, so `/api/version` reports
-the exact version. No image is published: Familyinator has no public release
-workflow yet.
+A release is a `<version>` tag (`X.Y.Z` or `X.Y.Z-rc.N`, optionally with a `v`
+prefix) on the deployed tip of `main`. `deploy.yml` deploys it like a push, so
+`/api/version` reports the exact version, and `build.yml` hands it to ci-kit's
+`public-release.yml`, which waits until production runs that commit, gates and
+scans the image and publishes `:<version>` ("Choosing an image"). The commit
+must carry the release's dated heading in `CHANGELOG.md`
+(`## <version> — YYYY-MM-DD`, renamed from `## Unreleased`), or the release is
+refused. A tag on anything but the deployed tip fails; the fix is a new tag on
+the new tip, never a retry.
+
+### Choosing an image
+
+Images are published to `gitea.misaka.ai/inator3000/familyinator3000`:
+
+- `:<version>`, for example `:0.1.0` or `:0.2.0-rc.1`, is one release and
+  never changes. Pin this in `APP_IMAGE`, and change it when you decide to
+  upgrade. A release candidate is published the same way, under its own
+  version, and under no other tag, so it never moves `:latest`.
+- `:latest` is the newest stable release (a source build names its local image
+  `:latest`, as before). It moves when a new stable version is published, so
+  `docker compose pull` can upgrade you, including through migrations you
+  cannot undo. Use it only if that is what you want.
+- `:sha-<40-character-commit>` (an untagged build, which calls itself
+  `<nearest release>+<commits since it>.g<sha>`) and
+  `:sha-<40-character-commit>-<version>` (the maintainer's deploy of a release
+  tag) come from the maintainer's own deploys. The registry keeps only the
+  newest of them, so a pinned `sha-` tag, and its `@sha256:...`
+  digest, stops being pullable. Do not pin them.
+
+A release image is published only after production runs that exact commit:
+the release workflow gates the image it built on a fresh PostgreSQL database
+(migration preflight, migrate, preflight again), starts it with an empty file
+store, signs a test account in against it, scans it, and only then pushes
+`:<version>` (and `:latest` for a stable version). Its OCI title, description
+and source name Familyinator3000 and this repository. Before any upgrade, read
+the new version's section in `CHANGELOG.md` and back up the database and the
+file store ("Backup and restore").
 
 ## Local verification
 

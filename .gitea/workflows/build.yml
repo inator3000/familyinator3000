@@ -1,0 +1,43 @@
+name: Publish verified tagged release image
+
+# A release tag publishes the exact image it built as :<version>, and as
+# :latest when the tag is stable. ci-kit's public-release.yml runs every gate
+# before anything is pushed; this file keeps only the trigger, the
+# serialization and the secret mapping, which a called workflow cannot own.
+# deploy.yml deploys the same tag; the release refuses to publish until
+# production runs the tagged revision.
+
+on:
+  push:
+    tags:
+      - "[0-9]*.[0-9]*.[0-9]*"
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions:
+  contents: read
+
+concurrency:
+  # Serialize all public releases so two stable tags cannot race while
+  # promoting the mutable `latest` alias.
+  group: familyinator3000-public-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    uses: inator3000/ci-kit/.gitea/workflows/public-release.yml@11a0d482c40407768fb15d9e3f8585459fe27127
+    with:
+      event-ref: ${{ gitea.ref }}
+      event-sha: ${{ gitea.sha }}
+      app-name: familyinator3000
+      repository: inator3000/familyinator3000
+      branch: main
+      image-repository: inator3000/familyinator3000
+      dockerfile: Dockerfile.dev
+      deploy-dir: /root/familyinator3000
+      backend-paths: app db scripts tests
+    secrets:
+      REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
+      REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      # ci-kit's alert job reports a failed or cancelled run to the Alerts
+      # topic. Org secrets reach a called workflow only when mapped here.
+      ALERTS_TELEGRAM_BOT_TOKEN: ${{ secrets.ALERTS_TELEGRAM_BOT_TOKEN }}
