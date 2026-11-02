@@ -80,9 +80,10 @@ function focusEntersRow(event: FocusEvent) {
   heldRow = row
   settle(true, 0)
 }
-function focusEntersProfile() {
+function focusEntersProfile(event: FocusEvent) {
   stay()
-  heldRow = row
+  // A mouse press on a name (Ctrl+click, to keep the page) holds nothing.
+  if ((event.target as HTMLElement).matches(':focus-visible')) heldRow = row
 }
 function focusLeaves(event: FocusEvent) {
   // Another tab or window: the focus comes back here, so the name it is on must still be there.
@@ -134,7 +135,7 @@ onBeforeUnmount(() => {
   <n-popover
     :show="open"
     trigger="manual"
-    placement="bottom-end"
+    placement="bottom-start"
     raw
     :show-arrow="false"
     :disabled="!hasProfile"

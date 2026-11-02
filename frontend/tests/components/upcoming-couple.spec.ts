@@ -318,6 +318,31 @@ describe('the couple’s mini profile', () => {
     expect(popoverShown()).toBe(true)
   })
 
+  it('holds nothing for a mouse press on a name: it follows the pointer', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    const name = names()[0]!
+    name.matches = () => false
+    name.focus()
+    await wait(0)
+    profile()!.dispatchEvent(new MouseEvent('mouseleave'))
+    await wait(400)
+    expect(popoverShown()).toBe(false)
+  })
+
+  it('opens the next row’s when the keyboard walks on from one row', async () => {
+    await show([
+      date('anniversary', [mykola, hanna]),
+      date('anniversary', [mykola, liudmyla], false, 'e2'),
+    ])
+    rowLink(0).focus()
+    await wait(0)
+    rowLink(1).focus()
+    await wait(400)
+    expect(popoverShown(0)).toBe(false)
+    expect(popoverShown(1)).toBe(true)
+  })
+
   it('lets another row open after Escape', async () => {
     await show([
       date('anniversary', [mykola, hanna]),
