@@ -301,6 +301,29 @@ describe('the Timeline’s Upcoming order', () => {
     await flushPromises()
     expect(sent('/upcoming')).toHaveLength(2)
     expect(document.body.textContent).toContain('Try again')
+    await openFilters()
+    expect(wrapper!.findComponent(NSelect).props('placeholder')).toBe('Births and deaths')
+  })
+
+  it('still says all kinds are off when a page fails after that', async () => {
+    dates = []
+    offTypes = ['birth', 'marriage', 'death']
+    await visit('/timeline?scope=everyone&upcoming=14')
+    const server = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation((input: unknown) => {
+      const url = new URL(input instanceof Request ? input.url : String(input), 'https://t.test')
+      return path(url.href) === '/upcoming'
+        ? Promise.resolve(Response.json({ detail: 'Not now' }, { status: 503 }))
+        : server(input)
+    })
+    orderSwitch().vm.$emit('update:modelValue', 'newest')
+    await flushPromises()
+    orderSwitch().vm.$emit('update:modelValue', 'upcoming')
+    await flushPromises()
+    expect(document.body.textContent).toContain('Try again')
+    await openFilters()
+    expect(wrapper!.findComponent(NSelect).exists()).toBe(false)
+    expect(document.body.textContent).toContain('All are off in Settings.')
   })
 
   it('keeps the rows while another range is on its way', async () => {

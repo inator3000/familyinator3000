@@ -419,7 +419,9 @@ const OFF_IN_UPCOMING =
           @reset="resetFilters"
         >
           <FilterField label="Event types">
-            <p v-if="filters.upcoming && allKindsOff" class="tl-off">All are off in Settings.</p>
+            <p v-if="filters.upcoming && everyKindOff({ off_types: upcomingOff })" class="tl-off"
+              >All are off in Settings.</p
+            >
             <n-select
               v-else-if="filters.upcoming"
               v-model:value="upcomingTypes"
