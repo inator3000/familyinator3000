@@ -17,8 +17,12 @@ on:
       - "v[0-9]*.[0-9]*.[0-9]*"
   workflow_dispatch:
 
+# `actions: read` lets the deploy gate reuse this commit's pull request gate
+# (ci-kit #241): it reads that gate's run and log through the Actions API.
+# Gitea caps the called workflow at this grant, so without it the gate runs.
 permissions:
   contents: read
+  actions: read
 
 concurrency:
   group: familyinator3000-production
@@ -26,7 +30,7 @@ concurrency:
 
 jobs:
   deploy:
-    uses: inator3000/ci-kit/.gitea/workflows/app-deploy.yml@11a0d482c40407768fb15d9e3f8585459fe27127
+    uses: inator3000/ci-kit/.gitea/workflows/app-deploy.yml@97e4f47e292ab7b2a543b2f4ee3b700b258dbe1b
     with:
       commit-sha: ${{ gitea.sha }}
       branch: main
