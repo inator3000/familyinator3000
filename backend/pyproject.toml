@@ -4,27 +4,27 @@ version = "0.1.0"
 description = "Self-hosted family history: people, relationships, events, places, sources and photos"
 requires-python = ">=3.14"
 dependencies = [
-    "alembic==1.20.0",
+    "alembic==1.20.1",
     "asyncpg==0.32.0",
-    "fastapi==0.143.2",
-    "inator-backend-kit[photos]==1.6.0",
+    "fastapi==0.162.2",
+    "inator-backend-kit[photos]==1.9.0",
     "pillow==13.0.0",
     "psycopg2-binary==2.9.13",
     "python-dotenv==1.2.4",
-    "python-multipart==0.0.32",
-    "sqlalchemy[asyncio]==2.1.4",
-    "starlette==1.8.0",
+    "python-multipart==0.0.33",
+    "sqlalchemy[asyncio]==2.1.8",
+    "starlette==1.10.0",
     # zoneinfo's zones (X-Timezone), whatever the runtime image ships.
-    "tzdata==2026.3",
+    "tzdata==2026.6",
     "uvicorn[standard]==0.54.0",
 ]
 
 [project.optional-dependencies]
 dev = [
     "aiosqlite==0.22.1",
-    "inator-backend-kit[testing]==1.6.0",
-    "pytest==9.1.1",
-    "pytest-asyncio==1.4.0",
+    "inator-backend-kit[testing]==1.9.0",
+    "pytest==9.2.0",
+    "pytest-asyncio==1.4.1.post1",
     "pytest-xdist==3.8.0",
     "ruff==0.16.8",
 ]
