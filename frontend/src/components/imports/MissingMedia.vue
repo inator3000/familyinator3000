@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { Progress } from '@inator/ui-kit/v2'
-import { Icon } from '@inator/ui-kit/v2'
 // The media files imports pointed to but never got: each file as the GEDCOM
 // wrote it and what it is shown with. Upload them to attach, or forget one
 // or all of them.
-import { computed, onMounted, ref, watch } from 'vue'
-import { ImagesOutline, TrashOutline } from '@vicons/ionicons5'
 import {
+  Progress,
+  Icon,
   FileDropzone,
   InlineNotice,
   Modal,
@@ -15,9 +13,11 @@ import {
   CardContent,
   CardHeader,
   Button,
+  requestFailureMessage,
 } from '@inator/ui-kit/v2'
+import { computed, onMounted, ref, watch } from 'vue'
+import { ImagesOutline, TrashOutline } from '@vicons/ionicons5'
 import { useAsyncAction } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MissingMediaItem, MissingMediaList } from '../../api/contracts'
 import { attachMissing, importFailureMessage } from '../../lib/imports'
@@ -190,7 +190,7 @@ watch(attaching, (value) => emit('attaching', value))
           >Delete all
         </Button>
       </template>
-    </CardHeader><CardContent padding="even">
+    </CardHeader><CardContent>
       <ul v-if="items.length" class="missing-list" aria-label="Missing media files">
         <li v-for="item in items" :key="item.id" class="missing-list__row">
           <div class="missing-list__copy">

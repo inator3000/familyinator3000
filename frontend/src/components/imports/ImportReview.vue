@@ -268,7 +268,7 @@ const after = computed(() => {
         ><CardHeader
           title="Families that disagree"
           :hint="`${n(disagreements.length, 'choice')} · pick what to keep`"
-        /><CardContent padding="even">
+        /><CardContent>
           <p class="import-disagree__intro">
             The file has two families of the same couple; they become one. They say different things
             about how a child belongs to a parent. The first family's answer is chosen.
@@ -292,7 +292,7 @@ const after = computed(() => {
         ><CardHeader
           title="To review"
           :aside="items.length ? `${n(items.length, 'item')} · none blocks the import` : 'Nothing to review'"
-        /><CardContent padding="even">
+        /><CardContent v-if="items.length">
           <ul class="import-review">
             <li v-for="item in items" :key="item.key" class="import-review__item">
               <span
@@ -320,7 +320,7 @@ const after = computed(() => {
     <div class="fam-stack">
       <Card
         ><CardHeader title="After import" />
-        <CardContent padding="even">
+        <CardContent>
           <dl class="import-after">
             <template v-for="row in after" :key="row.label">
               <dt>{{ row.label }}</dt>
@@ -386,7 +386,7 @@ const after = computed(() => {
 }
 .import-review {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
 }
 .import-review__item {

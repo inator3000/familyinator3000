@@ -145,7 +145,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
 <template>
   <Card
     ><CardHeader title="Import history" :hint="history.length ? '' : 'No imports yet'" />
-    <CardContent v-if="history.length" padding="even">
+    <CardContent v-if="history.length">
       <ul class="import-history">
         <li v-for="job in history" :key="job.id" class="import-history__row">
           <div class="import-history__copy">

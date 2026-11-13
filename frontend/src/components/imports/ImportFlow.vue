@@ -1,4 +1,8 @@
 <script setup lang="ts">
+// The import popup's content: pick a file, review it, run it, see the result;
+// the history and the missing media files below. It mounts when the popup
+// opens. The job runs on the server, so closing the popup only stops
+// following it, and opening it again finds the running job.
 import {
   Progress,
   Icon,
@@ -14,10 +18,6 @@ import {
   usePolling,
   requestFailureMessage,
 } from '@inator/ui-kit/v2'
-// The import popup's content: pick a file, review it, run it, see the result;
-// the history and the missing media files below. It mounts when the popup
-// opens. The job runs on the server, so closing the popup only stops
-// following it, and opening it again finds the running job.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
 import { useAsyncAction } from '@inator/ui-kit'
@@ -279,7 +279,7 @@ watch(
         ><CardHeader
           :title="current.status === 'undoing' ? 'Undoing the import' : 'Importing'"
           :hint="current.file_name"
-        /><CardContent padding="even">
+        /><CardContent>
           <Progress :value="percent" class="import-progress" :aria-label="`Imported ${percent}%`" />
           <div class="import-progress__line">
             <span>
@@ -310,7 +310,7 @@ watch(
       <!-- Result -->
       <Card v-else-if="current && current.status === 'done'"
         ><CardHeader title="Imported" :hint="current.file_name" />
-        <CardContent padding="even">
+        <CardContent>
           <MetricGrid :columns="4">
             <MetricCard label="People" :value="resultNumber(current, 'people')" tone="brand" />
             <MetricCard label="Families" :value="resultNumber(current, 'families')" />
