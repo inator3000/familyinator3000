@@ -190,7 +190,7 @@ const busy = computed(() => props.disabled || creating.value)
 <template>
   <Field group :label="label" optional :hint="hint" :error="error">
     <div v-if="modelValue && mode !== 'search'" class="fam-place-pick__picked">
-      <Icon class="fam-place-pick__icon" :size="16" :aria-label="placeTypeLabel(modelValue.type)"
+      <Icon class="fam-place-pick__icon" :size="16" :label="placeTypeLabel(modelValue.type)"
         ><component :is="placeTypeIcon(modelValue.type)" /></Icon
       >
       <span class="fam-place-pick__text">
@@ -226,7 +226,7 @@ const busy = computed(() => props.disabled || creating.value)
       <div v-if="results.length" class="fam-place-pick__results">
         <Row v-for="item in results" :key="item.id" :disabled="busy" @activate="pick(item)">
           <template #leading>
-            <Icon class="fam-place-pick__icon" :size="16" :aria-label="placeTypeLabel(item.type)"
+            <Icon class="fam-place-pick__icon" :size="16" :label="placeTypeLabel(item.type)"
               ><component :is="placeTypeIcon(item.type)" /></Icon
             >
           </template>

@@ -93,6 +93,8 @@ describe('place picker', () => {
     expect(rows()).toEqual([
       'Velyki Sorochyntsi | Myrhorod raion, Poltava oblast | also Sorochintsy, Великі Сорочинці',
     ])
+    const resultType = document.querySelector('.fam-place-pick__results [aria-label="Settlement"]')!
+    expect.soft(resultType.closest('[aria-hidden="true"]')).toBeNull()
     document.body.querySelector<HTMLButtonElement>('.fam-place-pick__results button')!.click()
     await flushPromises()
     expect(picked.value).toEqual({
@@ -101,6 +103,9 @@ describe('place picker', () => {
       name: 'Velyki Sorochyntsi',
       full_name: 'Velyki Sorochyntsi, Myrhorod raion, Poltava oblast',
     })
+
+    const pickedType = document.querySelector('.fam-place-pick__picked [aria-label="Settlement"]')!
+    expect.soft(pickedType.closest('[aria-hidden="true"]')).toBeNull()
 
     buttonNamed('Clear', groupNamed('Place')).click()
     await flushPromises()

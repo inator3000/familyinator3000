@@ -12,8 +12,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FileDropzone } from '@inator/ui-kit/v2'
-import { SelectChip } from '@inator/ui-kit/v2'
+import { FileDropzone, SelectChip } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import MediaStrip from '../../src/components/MediaStrip.vue'
@@ -295,6 +294,10 @@ describe('the upload drawer', () => {
     expect(document.body.textContent).toContain('Not a file the archive takes')
     expect(wrapper.emitted('uploaded')).toHaveLength(1)
     expect(document.body.textContent).toContain('1 stored')
+    for (const label of ['Stored', 'Refused']) {
+      const status = document.querySelector(`[aria-label="${label}"]`)!
+      expect.soft(status.closest('[aria-hidden="true"]')).toBeNull()
+    }
   })
 })
 

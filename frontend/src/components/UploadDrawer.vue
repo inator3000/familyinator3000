@@ -185,14 +185,14 @@ function percent(row: Row) {
           <div class="fam-upload__line">
             <span class="fam-upload__name fam-ellipsis">{{ row.file.name }}</span>
             <span class="fam-upload__size">{{ formatBytes(row.file.size) }}</span>
-            <Icon v-if="row.state === 'done'" :size="16" class="fam-upload__ok" aria-label="Stored"
+            <Icon v-if="row.state === 'done'" :size="16" class="fam-upload__ok" label="Stored"
               ><CheckmarkCircle /></Icon
             >
             <Icon
               v-else-if="row.state === 'failed'"
               :size="16"
               class="fam-upload__bad"
-              aria-label="Refused"
+              label="Refused"
               ><AlertCircle /></Icon
             >
             <span v-else class="fam-upload__percent">{{
