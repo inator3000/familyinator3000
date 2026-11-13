@@ -25,6 +25,7 @@ import {
   MetricGrid,
   Card,
   CardContent,
+  CardRows,
   CardHeader,
   PageShell,
   PageAction,
@@ -392,29 +393,29 @@ function saved(person: PersonSummary) {
               <p class="home-note"
                 >The tree opens on them and the dashboard counts your ancestors. Who here is you?</p
               >
-              <div class="fam-rows home-rows">
-                <Row v-for="item in board.recent" :key="item.person.id" :interactive="false">
-                  <template #leading
-                    ><Portrait
-                      :id="item.person.id"
-                      :url="item.person.portrait_url"
-                      :size="30"
-                    /></template
+            </CardContent>
+            <CardRows>
+              <Row v-for="item in board.recent" :key="item.person.id" :interactive="false">
+                <template #leading
+                  ><Portrait
+                    :id="item.person.id"
+                    :url="item.person.portrait_url"
+                    :size="30"
+                  /></template
+                >
+                <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
+                <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
+                <template #trailing>
+                  <Button
+                    size="small"
+                    :loading="choosing === item.person.id"
+                    @click="chooseHome(item.person)"
                   >
-                  <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
-                  <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
-                  <template #trailing>
-                    <Button
-                      size="small"
-                      :loading="choosing === item.person.id"
-                      @click="chooseHome(item.person)"
-                    >
-                      This is me
-                    </Button>
-                  </template>
-                </Row>
-              </div>
-            </CardContent></Card
+                    This is me
+                  </Button>
+                </template>
+              </Row>
+            </CardRows></Card
           >
 
           <Card
@@ -422,7 +423,7 @@ function saved(person: PersonSummary) {
               title="Archive"
               :hint="`${count(totals.generations, 'generation', 'generations')} · ${span}`"
             /><CardContent>
-              <MetricGrid :columns="3" :mobile-columns="2" class="home-totals">
+              <MetricGrid :columns="3" :mobile-columns="2">
                 <MetricCard label="People" :value="totals.people" />
                 <MetricCard label="Families" :value="totals.families" />
                 <MetricCard label="Events" :value="totals.events" />
@@ -466,70 +467,66 @@ function saved(person: PersonSummary) {
 
           <Card v-if="research.length"
             ><CardHeader title="Research to-do" />
-            <CardContent>
-              <div class="fam-rows home-rows">
-                <template v-for="item in research" :key="item.key">
-                  <Row v-if="item.to" :to="item.to">
-                    <template #leading>
-                      <span v-if="item.key === 'unsourced'" class="home-mark"
-                        ><ProofMark state="unconfirmed" :size="16" /></span
-                      >
-                      <Icon
-                        aria-hidden="true"
-                        v-else
-                        :size="18"
-                        :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
-                        ><component
-                          :is="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
-                        /></Icon
-                      >
-                    </template>
-                    <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
-                    <template #trailing
-                      ><Icon aria-hidden="true" class="home-dim" :size="16"
-                        ><component :is="ChevronForwardOutline" /></Icon
-                      ></template
+            <CardRows>
+              <template v-for="item in research" :key="item.key">
+                <Row v-if="item.to" :to="item.to">
+                  <template #leading>
+                    <span v-if="item.key === 'unsourced'" class="home-mark"
+                      ><ProofMark state="unconfirmed" :size="16" /></span
                     >
-                  </Row>
-                  <Row v-else :interactive="false">
-                    <template #leading>
-                      <span v-if="item.key === 'unsourced'" class="home-mark"
-                        ><ProofMark state="unconfirmed" :size="16" /></span
-                      >
-                      <Icon aria-hidden="true" v-else :size="18" class="home-dim"
-                        ><component :is="ICONS[item.key] ?? PeopleOutline" /></Icon
-                      >
-                    </template>
-                    <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
-                  </Row>
-                </template>
-              </div>
-            </CardContent></Card
+                    <Icon
+                      aria-hidden="true"
+                      v-else
+                      :size="18"
+                      :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
+                      ><component
+                        :is="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
+                      /></Icon
+                    >
+                  </template>
+                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
+                  <template #trailing
+                    ><Icon aria-hidden="true" class="home-dim" :size="16"
+                      ><component :is="ChevronForwardOutline" /></Icon
+                    ></template
+                  >
+                </Row>
+                <Row v-else :interactive="false">
+                  <template #leading>
+                    <span v-if="item.key === 'unsourced'" class="home-mark"
+                      ><ProofMark state="unconfirmed" :size="16" /></span
+                    >
+                    <Icon aria-hidden="true" v-else :size="18" class="home-dim"
+                      ><component :is="ICONS[item.key] ?? PeopleOutline" /></Icon
+                    >
+                  </template>
+                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
+                </Row>
+              </template>
+            </CardRows></Card
           >
           <Card
             ><CardHeader title="Recently edited" />
-            <CardContent>
-              <div class="fam-rows home-rows">
-                <Row
-                  v-for="item in board.recent"
-                  :key="item.person.id"
-                  :to="`/people/${item.person.id}`"
+            <CardRows>
+              <Row
+                v-for="item in board.recent"
+                :key="item.person.id"
+                :to="`/people/${item.person.id}`"
+              >
+                <template #leading
+                  ><Portrait
+                    :id="item.person.id"
+                    :url="item.person.portrait_url"
+                    :size="30"
+                  /></template
                 >
-                  <template #leading
-                    ><Portrait
-                      :id="item.person.id"
-                      :url="item.person.portrait_url"
-                      :size="30"
-                    /></template
-                  >
-                  <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
-                  <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
-                  <template #trailing
-                    ><TimeAgo class="home-when" :value="item.updated_at" /></template
-                  >
-                </Row>
-              </div>
-            </CardContent></Card
+                <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
+                <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
+                <template #trailing
+                  ><TimeAgo class="home-when" :value="item.updated_at" /></template
+                >
+              </Row>
+            </CardRows></Card
           >
         </div>
       </div>
@@ -619,7 +616,7 @@ function saved(person: PersonSummary) {
   font-variant-numeric: tabular-nums;
 }
 .home-note {
-  margin: 10px 0 4px;
+  margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
 }
@@ -632,7 +629,6 @@ function saved(person: PersonSummary) {
   justify-content: center;
 }
 .home-totals {
-  margin-top: 12px;
 }
 .home-when {
   font-size: 12px;

@@ -130,6 +130,9 @@ describe('the floating Add person button', () => {
     const fab = document.body.querySelector<HTMLElement>('.ik-page-action--floating')
     expect(fab?.getAttribute('aria-label')).toBe('Add person')
     expect(fab?.querySelector('svg')).not.toBeNull()
+    fab!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
   })
 })
 
