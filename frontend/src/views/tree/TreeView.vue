@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NTooltip, useMessage } from 'naive-ui'
+import { NTooltip } from 'naive-ui'
 import {
   AddOutline,
   CloseOutline,
@@ -14,21 +14,22 @@ import {
   TelescopeOutline,
 } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
+  Icon,
+  CardContent,
+  useToast,
   EmptyState,
-  FloatingPanel,
   firstQueryValue,
-  formatCount,
   InlineNotice,
-  LoadFailure,
-  InteractiveRow,
-  LoadingState,
+  Row,
+  Loading,
   ModalFooter,
-  PageCard,
+  Card,
   useMediaQuery,
   useStoredChoice,
-} from '@inator/ui-kit'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { FloatingPanel, LoadFailure, formatCount } from '@inator/ui-kit'
+import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -76,7 +77,7 @@ const narrowPhone = useNarrowPhone()
 const canHover = useMediaQuery('(hover: hover)')
 const auth = useAuthStore()
 const settings = useTreeSettingsStore()
-const message = useMessage()
+const message = useToast()
 /** The View window over the tree (desktop) or its sheet (phone). */
 const viewOpen = ref(false)
 /** The window centres on the tree page and stays inside it. */
@@ -872,7 +873,7 @@ const focusLabel = computed(() =>
           :aria-expanded="viewOpen"
           @click="viewOpen = !viewOpen"
         >
-          <n-icon aria-hidden="true" :component="OptionsOutline" size="16" />View
+          <Icon aria-hidden="true" :size="16"><component :is="OptionsOutline" /></Icon>View
         </button>
         <n-tooltip v-if="!isMobile" :disabled="!canHover">
           <template #trigger>
@@ -882,7 +883,7 @@ const focusLabel = computed(() =>
               aria-label="Export image"
               @click="openExport"
             >
-              <n-icon aria-hidden="true" :component="DownloadOutline" size="16" />
+              <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
             </button>
           </template>
           Export image
@@ -894,11 +895,11 @@ const focusLabel = computed(() =>
             aria-label="Zoom out"
             @click="canvas?.zoomBy(1 / 1.2)"
           >
-            <n-icon aria-hidden="true" :component="RemoveOutline" size="14" />
+            <Icon aria-hidden="true" :size="14"><component :is="RemoveOutline" /></Icon>
           </button>
           <span class="tree-step__value tree-step__value--wide">{{ zoom }}%</span>
           <button type="button" class="tree-step" aria-label="Zoom in" @click="canvas?.zoomBy(1.2)">
-            <n-icon aria-hidden="true" :component="AddOutline" size="14" />
+            <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>
           </button>
         </div>
         <n-tooltip :disabled="!canHover">
@@ -909,7 +910,7 @@ const focusLabel = computed(() =>
               aria-label="Fit the whole tree"
               @click="canvas?.fit()"
             >
-              <n-icon aria-hidden="true" :component="ExpandOutline" size="16" />
+              <Icon aria-hidden="true" :size="16"><component :is="ExpandOutline" /></Icon>
             </button>
           </template>
           Fit the whole tree
@@ -922,7 +923,7 @@ const focusLabel = computed(() =>
               aria-label="Centre on the focus"
               @click="canvas?.centreOn(tree?.focus_id)"
             >
-              <n-icon aria-hidden="true" :component="LocateOutline" size="16" />
+              <Icon aria-hidden="true" :size="16"><component :is="LocateOutline" /></Icon>
             </button>
           </template>
           Centre on the focus
@@ -938,7 +939,7 @@ const focusLabel = computed(() =>
             :aria-expanded="viewOpen"
             @click="viewOpen = true"
           >
-            <n-icon aria-hidden="true" :component="OptionsOutline" size="16" />
+            <Icon aria-hidden="true" :size="16"><component :is="OptionsOutline" /></Icon>
           </button>
           <button
             v-if="!narrowPhone"
@@ -947,7 +948,7 @@ const focusLabel = computed(() =>
             aria-label="Export image"
             @click="openExport"
           >
-            <n-icon aria-hidden="true" :component="DownloadOutline" size="16" />
+            <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
           </button>
         </template>
         <n-tooltip :disabled="!canHover">
@@ -959,7 +960,7 @@ const focusLabel = computed(() =>
               :aria-pressed="research"
               @click="toggleResearch"
             >
-              <n-icon aria-hidden="true" :component="TelescopeOutline" size="16" />
+              <Icon aria-hidden="true" :size="16"><component :is="TelescopeOutline" /></Icon>
             </button>
           </template>
           {{ research ? 'Leave research & edit' : 'Research & edit' }}
@@ -989,7 +990,7 @@ const focusLabel = computed(() =>
           aria-label="Clear the path"
           @click="clearPath"
         >
-          <n-icon aria-hidden="true" :component="CloseOutline" size="16" />
+          <Icon aria-hidden="true" :size="16"><component :is="CloseOutline" /></Icon>
         </button>
       </div>
 
@@ -1063,7 +1064,7 @@ const focusLabel = computed(() =>
             aria-controls="tree-legend"
             @click="setLegend(true)"
           >
-            <n-icon aria-hidden="true" :component="InformationCircleOutline" size="16" />
+            <Icon aria-hidden="true" :size="16"><component :is="InformationCircleOutline" /></Icon>
           </button>
         </template>
         Show the legend
@@ -1088,7 +1089,7 @@ const focusLabel = computed(() =>
           aria-label="Close the legend"
           @click="setLegend(false)"
         >
-          <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
+          <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
         </button>
       </div>
       <!-- Above the person card; a tall one scrolls rather than run under the toolbar, the capped
@@ -1115,7 +1116,7 @@ const focusLabel = computed(() =>
             aria-label="Close the legend"
             @click="setLegend(false)"
           >
-            <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
+            <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
           </button>
         </div>
       </div>
@@ -1129,37 +1130,39 @@ const focusLabel = computed(() =>
     </template>
 
     <div v-else class="tree-page__state">
-      <PageCard class="tree-page__state-card">
-        <LoadingState
-          v-if="loading && !tree && !missingFocus && !failure"
-          label="Loading the tree…"
-        />
-        <LoadFailure v-else-if="failure" :message="failure" :retrying="loading" @retry="load" />
-        <EmptyState
-          v-else-if="missingFocus"
-          class="tree-page__state-bare"
-          title="This person is not in the archive"
-          description="They may have been deleted. The tree can open on your home person instead."
-        >
-          <template #actions
-            ><ActionButton @click="go({ focus: null })">Open the tree</ActionButton></template
+      <Card class="tree-page__state-card"
+        ><CardContent padding="even">
+          <Loading v-if="loading && !tree && !missingFocus && !failure" label="Loading the tree…" />
+          <LoadFailure v-else-if="failure" :message="failure" :retrying="loading" @retry="load" />
+          <EmptyState
+            v-else-if="missingFocus"
+            class="tree-page__state-bare"
+            title="This person is not in the archive"
+            description="They may have been deleted. The tree can open on your home person instead."
           >
-        </EmptyState>
-        <EmptyState
-          v-else-if="empty"
-          class="tree-page__state-bare"
-          title="No people yet"
-          description="Start with yourself or the oldest relative you know; the tree grows from there."
-        >
-          <template #actions>
-            <ActionButton
-              :disabled="archive.active"
-              @click="openAdd({ anchor: null, relation: null })"
-              >Add person</ActionButton
+            <template #actions
+              ><Button variant="primary" @click="go({ focus: null })"
+                >Open the tree</Button
+              ></template
             >
-          </template>
-        </EmptyState>
-      </PageCard>
+          </EmptyState>
+          <EmptyState
+            v-else-if="empty"
+            class="tree-page__state-bare"
+            title="No people yet"
+            description="Start with yourself or the oldest relative you know; the tree grows from there."
+          >
+            <template #actions>
+              <Button
+                variant="primary"
+                :disabled="archive.active"
+                @click="openAdd({ anchor: null, relation: null })"
+                >Add person</Button
+              >
+            </template>
+          </EmptyState>
+        </CardContent></Card
+      >
     </div>
 
     <FloatingPanel
@@ -1170,19 +1173,21 @@ const focusLabel = computed(() =>
       :width="680"
     >
       <div v-if="isMobile && narrowPhone" class="tree-view-export fam-group-frame">
-        <InteractiveRow last @activate="openExport">
+        <Row @activate="openExport">
           <template #leading
-            ><n-icon aria-hidden="true" :component="DownloadOutline" size="18" /></template
+            ><Icon aria-hidden="true" :size="18"
+              ><component :is="DownloadOutline" /></Icon
+            ></template
           >
           <span class="tree-view-export__text">
             <span class="fam-row-title">Export image</span>
             <span class="fam-row-sub">The drawn tree as an SVG or a PNG</span>
           </span>
-        </InteractiveRow>
+        </Row>
       </div>
       <TreeViewFields :has-home="!!tree?.home_id" />
       <template v-if="isMobile" #footer>
-        <ModalFooter><ActionButton @click="viewOpen = false">Done</ActionButton></ModalFooter>
+        <ModalFooter><Button variant="primary" @click="viewOpen = false">Done</Button></ModalFooter>
       </template>
     </FloatingPanel>
     <TreeExportDialog

@@ -339,8 +339,8 @@ describe('the path on the tree page', () => {
     button('View')!.click()
     await flushPromises()
     const toggle = (label: string) =>
-      [...document.body.querySelectorAll('.inator-toggle-field')]
-        .find((field) => field.querySelector('.inator-toggle-field__label')?.textContent === label)!
+      [...document.body.querySelectorAll('.ik-toggle-field')]
+        .find((field) => field.querySelector('.ik-toggle-field__label')?.textContent === label)!
         .querySelector<HTMLElement>('[role="switch"]')!
     toggle('Relation').click()
     await flushPromises()

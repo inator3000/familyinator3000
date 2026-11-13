@@ -1,15 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useMessage } from 'naive-ui'
 import { RouterLink } from 'vue-router'
-import {
-  FormField,
-  FormSelect,
-  type FormSelectValue,
-  FormStack,
-  SegmentedPicker,
-  ToggleField,
-} from '@inator/ui-kit'
+import { Field, Select, useToast, FormStack, SegmentedPicker, ToggleField } from '@inator/ui-kit/v2'
 import type { TreeMode, TreeSettings } from '../api/contracts'
 import type { AvatarSize, CardField, CardStyle } from '../lib/treeCards'
 import type { RelationLanguage } from '../lib/treePath'
@@ -26,7 +18,7 @@ const props = withDefaults(
   { hasHome: true },
 )
 const settings = useTreeSettingsStore()
-const message = useMessage()
+const message = useToast()
 
 const options = TREE_MODES.map(({ value, label }) => ({ value, label }))
 const explanation = computed(
@@ -66,8 +58,8 @@ const generationOptions = [
 ]
 const limit = (key: 'ancestors' | 'descendants') =>
   computed({
-    get: (): FormSelectValue => settings[key] ?? ALL,
-    set: (value: FormSelectValue) => {
+    get: (): string | number | null => settings[key] ?? ALL,
+    set: (value: string | number | null) => {
       const patch: Partial<TreeSettings> = {}
       patch[key] = typeof value === 'number' ? value : null
       void save(patch)
@@ -133,10 +125,10 @@ const limits = computed(() => {
   <div class="fam-tree-view">
     <div class="fam-tree-view__groups">
       <div class="fam-tree-view__group fam-tree-view__group--relatives fam-group-frame">
-        <FormField group label="Relatives">
+        <Field group label="Relatives">
           <p class="fam-tree-view__group-why">Who is on the tree and how many generations.</p>
           <FormStack>
-            <FormField group label="Which relatives">
+            <Field group label="Which relatives">
               <SegmentedPicker
                 v-model="mode"
                 :options="options"
@@ -145,18 +137,18 @@ const limits = computed(() => {
                 fit="content"
               />
               <p class="fam-tree-view__why" aria-live="polite">{{ explanation }}</p>
-            </FormField>
-            <FormField group label="Generations">
+            </Field>
+            <Field group label="Generations">
               <div class="fam-tree-view__limits">
-                <FormField v-for="item in limits" :key="item.key" :label="item.label">
-                  <FormSelect
-                    v-model:value="item.model.value"
+                <Field v-for="item in limits" :key="item.key" :label="item.label">
+                  <Select
+                    v-model="item.model.value"
                     :options="generationOptions"
                     :aria-label="`Generations of ${item.label.toLowerCase()}`"
                   />
-                </FormField>
+                </Field>
               </div>
-            </FormField>
+            </Field>
             <ToggleField
               v-model="newerOnTop"
               label="Newer generations on top"
@@ -164,13 +156,13 @@ const limits = computed(() => {
               off-description="ancestors above, children below."
             />
           </FormStack>
-        </FormField>
+        </Field>
       </div>
       <div class="fam-tree-view__group fam-tree-view__group--cards fam-group-frame">
-        <FormField group label="Cards">
+        <Field group label="Cards">
           <p class="fam-tree-view__group-why">What each card shows.</p>
           <FormStack>
-            <FormField group label="On cards">
+            <Field group label="On cards">
               <div class="fam-tree-view__toggles">
                 <ToggleField
                   v-for="toggle in cardToggles"
@@ -184,8 +176,8 @@ const limits = computed(() => {
                 Relation and distance are counted from your home person.
                 <RouterLink class="fam-tree-view__link" to="/">Choose your home person</RouterLink>
               </p>
-            </FormField>
-            <FormField group label="Relation names">
+            </Field>
+            <Field group label="Relation names">
               <SegmentedPicker
                 v-model="relationLanguage"
                 :options="LANGUAGE_OPTIONS"
@@ -196,8 +188,8 @@ const limits = computed(() => {
               <p class="fam-tree-view__why">
                 On cards, in the panel and on the path. The rest of the app stays in English.
               </p>
-            </FormField>
-            <FormField group label="Photo size">
+            </Field>
+            <Field group label="Photo size">
               <SegmentedPicker
                 v-model="avatarSize"
                 :options="AVATAR_OPTIONS"
@@ -205,8 +197,8 @@ const limits = computed(() => {
                 size="small"
                 fit="content"
               />
-            </FormField>
-            <FormField group label="Card style">
+            </Field>
+            <Field group label="Card style">
               <SegmentedPicker
                 v-model="cardStyle"
                 :options="STYLE_OPTIONS"
@@ -214,17 +206,17 @@ const limits = computed(() => {
                 size="small"
                 fit="content"
               />
-            </FormField>
+            </Field>
             <ToggleField
               v-model="familySides"
               label="Colour by family side"
               description="A stripe on each card: father’s side, mother’s side, and the partner’s."
             />
           </FormStack>
-        </FormField>
+        </Field>
       </div>
       <div class="fam-tree-view__group fam-tree-view__group--canvas fam-group-frame">
-        <FormField group label="Canvas">
+        <Field group label="Canvas">
           <p class="fam-tree-view__group-why">Helpers drawn over the tree.</p>
           <FormStack>
             <ToggleField
@@ -238,7 +230,7 @@ const limits = computed(() => {
               description="Parents, Grandparents, Children… at the left edge, counted from the focus."
             />
           </FormStack>
-        </FormField>
+        </Field>
       </div>
     </div>
   </div>
@@ -271,7 +263,7 @@ const limits = computed(() => {
     grid-area: canvas;
   }
 }
-/* A group is a light sub-card on the window's glass: its FormField's legend is the title. */
+/* A group is a light sub-card on the window's glass: its Field's legend is the title. */
 .fam-tree-view__group {
   min-width: 0;
   padding: 12px 12px 14px;

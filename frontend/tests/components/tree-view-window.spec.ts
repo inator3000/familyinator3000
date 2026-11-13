@@ -17,7 +17,6 @@ vi.mock('naive-ui', async (original) => ({
   useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
 }))
 
-import { FormSelect } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
@@ -213,21 +212,12 @@ describe('the tree view window', () => {
 
   it('stays open while a select inside it is used, and saves the choice', async () => {
     await open()
-    const select = control('Generations of ancestors')!.closest('.n-base-selection') as HTMLElement
-    select.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    const select = control('Generations of ancestors') as HTMLSelectElement
+    select.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
     await settle()
-    // naive-ui draws the menu outside the window (teleported); pressing on it is inside.
-    const menu = document.body.querySelector<HTMLElement>('.n-base-select-menu')
-    expect(menu, 'the menu is open').toBeTruthy()
-    expect(window_()!.contains(menu)).toBe(false)
-    menu!.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
-    await settle()
-    expect(window_(), 'a press on the menu keeps the window open').toBeTruthy()
-    // happy-dom lays out no options in naive's virtual list: choose through the select.
-    wrapper!
-      .findAllComponents(FormSelect)
-      .find((item) => item.props('ariaLabel') === 'Generations of ancestors')!
-      .vm.$emit('update:value', 4)
+    expect(window_(), 'a press on the native select keeps the window open').toBeTruthy()
+    select.value = [...select.options].find((option) => option.textContent === '4')!.value
+    select.dispatchEvent(new Event('change', { bubbles: true }))
     await settle()
     expect(window_(), 'the window is still open').toBeTruthy()
     expect(patches).toContainEqual(expect.objectContaining({ ancestors: 4 }))

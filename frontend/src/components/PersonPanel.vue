@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type Component, computed, onBeforeUnmount, watch } from 'vue'
-import { NIcon, NTooltip } from 'naive-ui'
+import { NTooltip } from 'naive-ui'
 import {
   AlertCircle,
   ArrowDownOutline,
@@ -15,15 +15,9 @@ import {
   OpenOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
-import {
-  ActionButton,
-  ActionMenu,
-  InteractiveRow,
-  SectionHeader,
-  SoftButton,
-  ToneChip,
-  useMediaQuery,
-} from '@inator/ui-kit'
+import { Button, Icon, Row, SectionHeader, ToneChip, useMediaQuery } from '@inator/ui-kit/v2'
+// Controlled show state keeps the tree sheet open while this menu is in use; v2 has no show model.
+import { ActionMenu } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import type { RelationLanguage } from '../lib/treePath'
 import {
@@ -145,10 +139,12 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         <h2 class="fam-panel__name">{{ person.display_name }}</h2>
         <div v-if="kinship" class="fam-panel__kin">
           <span>{{ kinship }}</span>
-          <SoftButton size="tiny" @click="emit('path')">
-            <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>
+          <Button size="small" @click="emit('path')">
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="GitNetworkOutline" /></Icon></template
+            >
             {{ pathShown ? 'Hide path' : 'Show path' }}
-          </SoftButton>
+          </Button>
         </div>
         <div v-if="bornAs(person)" class="fam-panel__other">{{ bornAs(person) }}</div>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
@@ -164,19 +160,21 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       <div class="fam-panel__actions">
         <n-tooltip v-if="!mobile" :disabled="!canHover">
           <template #trigger>
-            <SoftButton
+            <Button
               size="small"
               variant="quiet"
               icon-only
               aria-label="Close"
               @click="emit('close')"
             >
-              <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
-            </SoftButton>
+              <template #icon
+                ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+              >
+            </Button>
           </template>
           Close
         </n-tooltip>
-        <SoftButton
+        <Button
           v-if="editable"
           size="small"
           variant="quiet"
@@ -185,9 +183,11 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           :disabled="locked || loading"
           @click="emit('edit')"
         >
-          <template #icon><n-icon aria-hidden="true" :component="CreateOutline" /></template>
-        </SoftButton>
-        <SoftButton
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="CreateOutline" /></Icon></template
+          >
+        </Button>
+        <Button
           v-if="mobile"
           size="small"
           variant="quiet"
@@ -195,8 +195,10 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           aria-label="Open profile"
           :to="`/people/${person.id}`"
         >
-          <template #icon><n-icon aria-hidden="true" :component="OpenOutline" /></template>
-        </SoftButton>
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="OpenOutline" /></Icon></template
+          >
+        </Button>
       </div>
     </header>
 
@@ -205,7 +207,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       class="fam-chip-row fam-panel__chips"
     >
       <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
-        <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template>
+        <template #leading
+          ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+        >
         {{ text }}
       </ToneChip>
       <ToneChip v-if="person.living" compact dot color="var(--fam-living)">Living</ToneChip>
@@ -227,7 +231,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         :disabled="locked"
         @click="emit('add', item.relation)"
       >
-        <n-icon aria-hidden="true" :component="item.icon" size="16" />
+        <Icon aria-hidden="true" :size="16"><component :is="item.icon" /></Icon>
         <span>{{ item.label }}</span>
       </button>
     </div>
@@ -240,13 +244,13 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         class="fam-panel__section"
       >
         <template v-if="editable && families.length" #actions>
-          <SoftButton
+          <Button
             v-if="families.length === 1"
-            size="tiny"
+            size="small"
             variant="quiet"
             :disabled="locked"
             @click="emit('editFamily', families[0]!.familyId)"
-            >Edit family</SoftButton
+            >Edit family</Button
           >
           <ActionMenu
             v-else
@@ -257,9 +261,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
             @select="(key) => emit('editFamily', String(key))"
           >
             <template #trigger>
-              <SoftButton size="tiny" variant="quiet" aria-haspopup="menu">
-                Edit family…
-              </SoftButton>
+              <Button size="small" variant="quiet" aria-haspopup="menu"> Edit family… </Button>
             </template>
           </ActionMenu>
         </template>
@@ -268,10 +270,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         <p v-if="loading && failed" class="fam-panel__note">Relatives could not be loaded.</p>
         <p v-else-if="loading" class="fam-panel__note">Loading relatives…</p>
         <p v-else-if="!relatives.length" class="fam-panel__note">No relatives recorded yet.</p>
-        <InteractiveRow
-          v-for="(line, index) in relatives"
+        <Row
+          v-for="line in relatives"
           :key="`${line.person.id}-${line.role}`"
-          :last="index === relatives.length - 1"
           :to="`/people/${line.person.id}`"
           @activate="select($event, line.person.id)"
         >
@@ -289,15 +290,17 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           <template v-if="line.person.living" #trailing>
             <span class="fam-living-dot" role="img" aria-label="Living" />
           </template>
-        </InteractiveRow>
+        </Row>
       </div>
       <div class="fam-panel__foot">
         <!-- Links: Cmd/Ctrl+click, a middle click or a long press open the profile in a new tab. -->
-        <ActionButton size="small" :to="`/people/${person.id}`">Open profile</ActionButton>
-        <SoftButton size="small" @click="emit('centre')">
-          <template #icon><n-icon aria-hidden="true" :component="LocateOutline" /></template>
+        <Button variant="primary" size="small" :to="`/people/${person.id}`">Open profile</Button>
+        <Button size="small" @click="emit('centre')">
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="LocateOutline" /></Icon></template
+          >
           {{ isFocus ? 'Centre' : 'Centre here' }}
-        </SoftButton>
+        </Button>
       </div>
     </template>
 
@@ -308,7 +311,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       :aria-expanded="expanded"
       @click="expanded = !expanded"
     >
-      <n-icon aria-hidden="true" :component="expanded ? ChevronDownOutline : ChevronUpOutline" />
+      <Icon aria-hidden="true"
+        ><component :is="expanded ? ChevronDownOutline : ChevronUpOutline" /></Icon
+      >
       {{ expanded ? 'Less' : 'Relatives and more' }}
     </button>
   </aside>

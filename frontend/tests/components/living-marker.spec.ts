@@ -23,7 +23,7 @@ afterEach(() => {
 })
 
 function chip(root: Element, text: string): Element {
-  const found = [...root.querySelectorAll('.inator-tone-chip')].find(
+  const found = [...root.querySelectorAll('.inator-tone-chip, .ik-chip')].find(
     (element) => element.textContent?.trim() === text,
   )
   if (!found) throw new Error(`no ${text} chip`)
@@ -34,7 +34,7 @@ describe('the living marker', () => {
   it('is a dot and the word on a person row, with no icon', () => {
     wrapper = mount(PersonRow, { props: { person: olha }, global: { plugins: [router] } })
     const living = chip(wrapper.element, 'Living')
-    expect(living.querySelector('.inator-tone-chip__dot')).not.toBeNull()
+    expect(living.querySelector('.inator-tone-chip__dot, .ik-chip__dot')).not.toBeNull()
     expect(living.querySelector('svg')).toBeNull()
     // The phone form keeps a dot that names itself.
     const dot = wrapper.find('[role="img"][aria-label="Living"]')
@@ -48,7 +48,7 @@ describe('the living marker', () => {
       global: { plugins: [router] },
     })
     const living = chip(wrapper.element, 'Living')
-    expect(living.querySelector('.inator-tone-chip__dot')).not.toBeNull()
+    expect(living.querySelector('.inator-tone-chip__dot, .ik-chip__dot')).not.toBeNull()
     expect(living.querySelector('svg')).toBeNull()
   })
 

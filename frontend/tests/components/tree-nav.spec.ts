@@ -239,9 +239,7 @@ describe('the tree page’s search, camera and new tabs', () => {
     listed = people
     document.body.querySelector<HTMLElement>('button.fam-picker')!.click()
     await flushPromises()
-    return [
-      ...document.body.querySelectorAll<HTMLElement>('.fam-picker__list .inator-interactive-row'),
-    ]
+    return [...document.body.querySelectorAll<HTMLElement>('.fam-picker__list .ik-row')]
   }
   const rowOf = (rows: HTMLElement[], personId: string) =>
     rows.find((row) => row.textContent?.includes(record(personId).display_name))!
@@ -488,7 +486,7 @@ describe('the tree page’s search, camera and new tabs', () => {
     it('makes the panel’s relatives links that select on a plain click', async () => {
       await open()
       const link = document.body.querySelector<HTMLAnchorElement>(
-        `aside.fam-panel .inator-interactive-row a[href="/people/${FATHER}"]`,
+        `aside.fam-panel .ik-row a[href="/people/${FATHER}"]`,
       )!
       expect(link).toBeTruthy()
       // A Ctrl+click is the browser's (a new tab): the page and the selection stay.

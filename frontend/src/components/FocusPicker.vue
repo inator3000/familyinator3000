@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
-import { NIcon, NPopover } from 'naive-ui'
+import { NPopover } from 'naive-ui'
 import { ChevronDownOutline } from '@vicons/ionicons5'
-import { Eyebrow, InteractiveRow, SearchInput } from '@inator/ui-kit'
+import { Eyebrow } from '@inator/ui-kit'
+import { Icon, Row, SearchInput } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
@@ -82,7 +83,9 @@ function pick(id: string) {
         <span class="fam-picker__name">{{
           focus ? (compact ? focus.short : focus.name) : 'Choose'
         }}</span>
-        <n-icon aria-hidden="true" v-if="!compact" :component="ChevronDownOutline" size="14" />
+        <Icon aria-hidden="true" v-if="!compact" :size="14"
+          ><component :is="ChevronDownOutline" /></Icon
+        >
       </button>
     </template>
     <div class="fam-picker__panel">
@@ -94,18 +97,13 @@ function pick(id: string) {
       />
       <Eyebrow class="fam-picker__heading">{{ heading }}</Eyebrow>
       <div class="fam-picker__list">
-        <InteractiveRow
-          v-for="(item, index) in items"
-          :key="item.id"
-          :last="index === items.length - 1"
-          @activate="pick(item.id)"
-        >
+        <Row v-for="item in items" :key="item.id" @activate="pick(item.id)">
           <template #leading
             ><Portrait :id="item.id" :url="item.portrait_url" :size="26" /></template
           >
           <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
           <span class="fam-row-sub fam-ellipsis">{{ subline(item) }}</span>
-        </InteractiveRow>
+        </Row>
       </div>
     </div>
   </n-popover>

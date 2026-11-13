@@ -134,8 +134,8 @@ describe('the tree page’s cards', () => {
     await flushPromises()
   }
   const toggle = (label: string) =>
-    [...document.body.querySelectorAll('.inator-toggle-field')]
-      .find((field) => field.querySelector('.inator-toggle-field__label')?.textContent === label)!
+    [...document.body.querySelectorAll('.ik-toggle-field')]
+      .find((field) => field.querySelector('.ik-toggle-field__label')?.textContent === label)!
       .querySelector<HTMLElement>('[role="switch"]')!
   const radio = (label: string) =>
     [...document.body.querySelectorAll<HTMLElement>('[role="radio"]')].find(

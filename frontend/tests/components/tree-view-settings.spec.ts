@@ -15,7 +15,7 @@ vi.mock('naive-ui', async (original) => ({
   useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
 }))
 
-import { FormSelect } from '@inator/ui-kit'
+import { Select, Toaster } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
@@ -149,7 +149,7 @@ describe('the tree view settings', () => {
     })
     await router.push(address)
     wrapper = mount(
-      { template: '<router-view />' },
+      { components: { Toaster }, template: '<router-view /><Toaster />' },
       { global: { plugins: [router] }, attachTo: document.body },
     )
     await flushPromises()
@@ -170,16 +170,20 @@ describe('the tree view settings', () => {
     )!
 
   const switchOf = (label: string) =>
-    [...document.body.querySelectorAll('.inator-toggle-field')]
-      .find((field) => field.querySelector('.inator-toggle-field__label')?.textContent === label)!
+    [...document.body.querySelectorAll('.ik-toggle-field')]
+      .find((field) => field.querySelector('.ik-toggle-field__label')?.textContent === label)!
       .querySelector<HTMLElement>('[role="switch"]')!
 
   const limitFields = () =>
     wrapper!
-      .findAllComponents(FormSelect)
-      .filter((select) => String(select.props('ariaLabel')).startsWith('Generations of'))
+      .findAllComponents(Select)
+      .filter((select) =>
+        String(select.find('select').attributes('aria-label')).startsWith('Generations of'),
+      )
   const limitField = (which: 'ancestors' | 'descendants') =>
-    limitFields().find((select) => select.props('ariaLabel') === `Generations of ${which}`)!
+    limitFields().find(
+      (select) => select.find('select').attributes('aria-label') === `Generations of ${which}`,
+    )!
 
   it('opens in the saved view: its relatives, newer generations on top', async () => {
     stored = { ...stored, mode: 'blood' }
@@ -224,18 +228,18 @@ describe('the tree view settings', () => {
     expect(treeWindows()).toEqual([['1', '0']])
     await openView()
     // Drawn order: newer generations on top, so descendants first.
-    expect(limitFields().map((select) => select.props('ariaLabel'))).toEqual([
+    expect(limitFields().map((select) => select.find('select').attributes('aria-label'))).toEqual([
       'Generations of descendants',
       'Generations of ancestors',
     ])
-    expect(limitField('ancestors').props('value')).toBe(1)
-    expect(limitField('descendants').props('value')).toBe(0)
+    expect(limitField('ancestors').props('modelValue')).toBe(1)
+    expect(limitField('descendants').props('modelValue')).toBe(0)
     const labels = (limitField('ancestors').props('options') as { label: string }[]).map(
       (option) => option.label,
     )
     expect(labels).toEqual(['All', '0', '1', '2', '3', '4', '5', '6', '7', '8'])
 
-    limitField('ancestors').vm.$emit('update:value', 4)
+    limitField('ancestors').vm.$emit('update:modelValue', 4)
     await flushPromises()
     expect(patches()).toEqual([{ ancestors: 4 }])
     expect(treeWindows().at(-1)).toEqual(['4', '0'])
@@ -244,11 +248,11 @@ describe('the tree view settings', () => {
     // the tree is asked for only after that save has landed, however slow it is.
     slowFields = ['descendants']
     served = []
-    limitField('descendants').vm.$emit('update:value', 'all')
+    limitField('descendants').vm.$emit('update:modelValue', 'all')
     await new Promise((done) => setTimeout(done, 80))
     await flushPromises()
     expect(patches().at(-1)).toEqual({ descendants: null })
-    expect(limitField('descendants').props('value')).toBe('all')
+    expect(limitField('descendants').props('modelValue')).toBe('all')
     expect(treeWindows().at(-1)).toEqual(['4', null])
     expect(served).toEqual(['saved {"descendants":null}', 'tree up=4 down=null'])
   })
@@ -263,7 +267,7 @@ describe('the tree view settings', () => {
     await open()
     expect(treeWindows().at(-1)).toEqual(['2', null])
     await openView()
-    expect(limitField('ancestors').props('value')).toBe(2)
+    expect(limitField('ancestors').props('modelValue')).toBe(2)
   })
 
   it('"+N" at the edge of a limited window saves one generation more', async () => {
@@ -320,8 +324,8 @@ describe('the tree view settings', () => {
     // Misaka 19338: a note that changes with the switch says which state it describes.
     const note = () =>
       toggle
-        .closest('.inator-toggle-field')!
-        .querySelector('.inator-toggle-field__description')!
+        .closest('.ik-toggle-field')!
+        .querySelector('.ik-toggle-field__description')!
         .textContent!.trim()
     expect(note()).toBe('On: children above, ancestors below.')
     toggle.click()
@@ -331,7 +335,7 @@ describe('the tree view settings', () => {
     expect(topOf('Kateryna')).toBeLessThan(topOf('Mykola'))
     expect(topOf('Petro Mykolaiovych')).toBeGreaterThan(topOf('Mykola'))
     // The generation limits follow the drawing: ancestors first.
-    expect(limitFields().map((select) => select.props('ariaLabel'))).toEqual([
+    expect(limitFields().map((select) => select.find('select').attributes('aria-label'))).toEqual([
       'Generations of ancestors',
       'Generations of descendants',
     ])
@@ -345,7 +349,9 @@ describe('the tree view settings', () => {
     saveFails = true
     radio('Blood').click()
     await flushPromises()
-    expect(mocks.error).toHaveBeenCalledWith('Couldn’t save the tree view. Try again.')
+    expect(document.body.querySelector('[role="alert"]')?.textContent).toContain(
+      'Couldn’t save the tree view. Try again.',
+    )
     expect(radio('Direct').getAttribute('aria-checked')).toBe('true')
     expect(treeModes().at(-1)).toBe('direct')
     expect(useTreeSettingsStore().mode).toBe('direct')
