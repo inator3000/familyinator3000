@@ -18,7 +18,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@inator/ui-kit": "1.52.0",
+    "@inator/ui-kit": "1.52.1",
     "@vicons/ionicons5": "^0.13.0",
     "leaflet": "1.9.4",
     "leaflet.markercluster": "1.5.3",
