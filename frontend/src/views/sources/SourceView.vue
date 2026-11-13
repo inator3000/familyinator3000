@@ -148,7 +148,7 @@ function saved(record: SourceRecord) {
     <Loading v-if="loading && !s" label="Loading…" />
     <Card v-else-if="notFound">
       <EmptyState title="Not in the archive" description="This source may have been deleted.">
-        <template #actions><Button to="/sources">All sources</Button></template>
+        <template #actions><Button variant="primary" to="/sources">All sources</Button></template>
       </EmptyState>
     </Card>
     <LoadFailure v-else-if="failure && !s" :message="failure" :retrying="loading" @retry="load" />
