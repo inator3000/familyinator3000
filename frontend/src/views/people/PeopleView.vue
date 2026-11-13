@@ -1,27 +1,29 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NSelect } from 'naive-ui'
 import { AddOutline, CloudUploadOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
+  Icon,
+  Select,
+  CardContent,
+  useMediaQuery,
   ActionMenu,
   AutoLoadMore,
-  CardAction,
   EmptyState,
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  LoadFailure,
-  LoadingState,
-  PageCard,
+  Loading,
+  Card,
   PageHeader,
   PageShell,
-  ResponsivePageAction,
+  PageAction,
   SelectChip,
   useCursorPager,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { LoadFailure } from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { PersonListItem, PersonSummary, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -31,6 +33,7 @@ import { count } from '../../lib/people'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
+const isPhone = useMediaQuery('(max-width: 767px)')
 const archive = useArchiveImportStore()
 
 const route = useRoute()
@@ -223,7 +226,7 @@ const headerMenu = [
   {
     key: 'import',
     label: 'Import GEDCOM',
-    icon: () => h(NIcon, { 'aria-hidden': 'true' }, () => h(CloudUploadOutline)),
+    icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(CloudUploadOutline)),
   },
 ]
 watch(
@@ -239,67 +242,69 @@ watch(
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
-    <PageHeader title="People" :subtitle="subtitle">
-      <template #mobile-actions>
-        <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
+  <PageShell>
+    <PageHeader title="People" :description="subtitle">
+      <template #actions>
         <ActionMenu
+          v-if="isPhone"
           :options="headerMenu"
           aria-label="More people actions"
           @select="(key) => key === 'import' && (importing = true)"
         />
-      </template>
-      <template #actions>
-        <CardAction
-          page
-          label="Import GEDCOM"
-          :icon="CloudUploadOutline"
+        <Button
+          v-else
+          variant="soft"
+          icon-only
+          aria-label="Import GEDCOM"
+          title="Import GEDCOM"
           @click="importing = true"
-        />
-        <ResponsivePageAction
+          ><Icon><CloudUploadOutline /></Icon></Button
+        >
+        <PageAction
+          v-if="!adding"
           label="Add person"
-          :floating-hidden="adding"
           :disabled="archive.active"
           @click="adding = true"
         >
           <template #icon
-            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
+            ><Icon><AddOutline /></Icon></template
           >
-        </ResponsivePageAction>
+        </PageAction>
       </template>
     </PageHeader>
 
     <div class="fam-stack">
-      <PageCard compact>
-        <FilterToolbar
-          v-model:search="query"
-          v-model:show-filters="filtersOpen"
-          search-placeholder="Search names in any script…"
-          search-aria-label="Search people"
-          :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
-          :active-count="activeFilters"
-          @reset="resetFilters"
-        >
-          <FilterField label="Living">
-            <n-select v-model:value="living" :options="livingOptions" />
-          </FilterField>
-          <FilterField label="Sex">
-            <n-select v-model:value="sex" :options="sexOptions" />
-          </FilterField>
-          <FilterField label="Conflicting records">
-            <n-select v-model:value="conflicts" :options="yesNo" />
-          </FilterField>
-          <FilterField label="Missing a parent">
-            <n-select v-model:value="missingParents" :options="yesNo" />
-          </FilterField>
-          <FilterField label="Without a source">
-            <n-select v-model:value="unsourced" :options="yesNo" />
-          </FilterField>
-          <template #trailing>
-            <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
-          </template>
-        </FilterToolbar>
-      </PageCard>
+      <Card
+        ><CardContent padding="compact">
+          <FilterToolbar
+            v-model:search="query"
+            v-model:show-filters="filtersOpen"
+            search-placeholder="Search names in any script…"
+            search-aria-label="Search people"
+            :active-count="activeFilters"
+            @reset="resetFilters"
+          >
+            <FilterField label="Living">
+              <Select v-model="living" :options="livingOptions" />
+            </FilterField>
+            <FilterField label="Sex">
+              <Select v-model="sex" :options="sexOptions" />
+            </FilterField>
+            <FilterField label="Conflicting records">
+              <Select v-model="conflicts" :options="yesNo" />
+            </FilterField>
+            <FilterField label="Missing a parent">
+              <Select v-model="missingParents" :options="yesNo" />
+            </FilterField>
+            <FilterField label="Without a source">
+              <Select v-model="unsourced" :options="yesNo" />
+            </FilterField>
+            <template #trailing>
+              <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
+            </template>
+          </FilterToolbar>
+        </CardContent></Card
+      >
 
       <LoadFailure
         v-if="loadError"
@@ -307,34 +312,36 @@ watch(
         :retrying="loading || restarting"
         @retry="start"
       />
-      <LoadingState v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
-      <PageCard v-else-if="!items.length && !loadError">
-        <EmptyState
-          v-if="filtered"
-          title="Nobody matches"
-          description="Try another spelling or script, or clear a filter."
-          size="compact"
-        />
-        <EmptyState
-          v-else
-          title="No people yet"
-          description="Start with yourself or the oldest relative you know."
-        >
-          <template #actions
-            ><ActionButton :disabled="archive.active" @click="adding = true"
-              >Add person</ActionButton
-            ></template
+      <Loading v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
+      <Card v-else-if="!items.length && !loadError"
+        ><CardContent padding="even">
+          <EmptyState
+            v-if="filtered"
+            title="Nobody matches"
+            description="Try another spelling or script, or clear a filter."
+            size="compact"
+          />
+          <EmptyState
+            v-else
+            title="No people yet"
+            description="Start with yourself or the oldest relative you know."
           >
-        </EmptyState>
-      </PageCard>
-      <PageCard v-else flush>
+            <template #actions
+              ><Button variant="primary" :disabled="archive.active" @click="adding = true"
+                >Add person</Button
+              ></template
+            >
+          </EmptyState>
+        </CardContent></Card
+      >
+      <Card v-else>
         <PersonRow
           v-for="(person, index) in items"
           :key="person.id"
           :person="person"
           :last="index === items.length - 1"
         />
-      </PageCard>
+      </Card>
       <AutoLoadMore :pager="pager" />
     </div>
 
