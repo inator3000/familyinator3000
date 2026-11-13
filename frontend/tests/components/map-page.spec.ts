@@ -1,9 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { readFileSync } from 'node:fs'
-const kitCss = readFileSync(`${process.cwd()}/node_modules/@inator/ui-kit/dist/core.css`, 'utf8')
+import { createRequire } from 'node:module'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+const kitCss = readFileSync(
+  createRequire(import.meta.url).resolve('@inator/ui-kit/style/core.css'),
+  'utf8',
+)
 
 // The real API client and the real Leaflet run; only the network under them is replaced.
 const mocks = vi.hoisted(() => {
@@ -298,6 +303,9 @@ describe('the Map page', () => {
     try {
       // The page-level Fit control keeps its visible frame, including on touch.
       expect(getComputedStyle(fit).borderTopWidth).toBe('1px')
+      expect(getComputedStyle(fit).borderTopColor).not.toMatch(
+        /^(?:transparent|#0000|rgba\(0, 0, 0, 0\))$/,
+      )
     } finally {
       style.remove()
     }
