@@ -16,7 +16,9 @@ dependencies = [
     "starlette==1.10.0",
     # zoneinfo's zones (X-Timezone), whatever the runtime image ships.
     "tzdata==2026.6",
-    "uvicorn[standard]==0.54.0",
+    "uvicorn==0.54.0",
+    "httptools==0.9.0",
+    "uvloop==0.23.0",
 ]
 
 [project.optional-dependencies]
