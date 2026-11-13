@@ -27,7 +27,7 @@ import {
 } from '../support/proofFixtures'
 import { failOnce, tryAgain } from '../support/loadRetry'
 import { whileAnImportRuns } from '../support/archiveBusy'
-import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
+import { device, expectNoTooltip } from '../support/tooltips'
 import { path } from '../support/sources'
 
 const STAMP = '2026-10-19T00:00:00Z'
@@ -165,8 +165,8 @@ const taras = () =>
   })
 
 const card = (title: string) =>
-  [...document.body.querySelectorAll<HTMLElement>('.inator-page-card')].find(
-    (element) => element.querySelector('.inator-section-header__title')?.textContent === title,
+  [...document.body.querySelectorAll<HTMLElement>('.ik-card')].find(
+    (element) => element.querySelector('.ik-card__title')?.textContent === title,
   )!
 
 describe('Event page', () => {
@@ -356,7 +356,7 @@ describe('Event page', () => {
     it('names it to a mouse', async () => {
       device({ hover: true })
       await visit()
-      await expectTooltip(pencil(), 'Edit')
+      expect(pencil().getAttribute('title')).toBe('Edit')
     })
   })
 

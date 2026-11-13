@@ -1,23 +1,20 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { NIcon, NTooltip } from 'naive-ui'
 import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
+import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import {
-  ActionButton,
+  Button,
   CardAction,
   EmptyState,
-  Eyebrow,
   InlineNotice,
-  LoadFailure,
-  LoadingState,
-  PageCard,
+  Loading,
+  Card,
+  CardContent,
+  CardHeader,
+  Icon,
   PageShell,
-  SectionHeader,
-  SoftButton,
-  useAsyncAction,
-  useMediaQuery,
-} from '@inator/ui-kit'
+} from '@inator/ui-kit/v2'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { EventPage, Person } from '../../api/contracts'
@@ -35,10 +32,6 @@ import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
-
-// As the kit's CardAction, which takes neither `tone` nor `loading`: a tap on a touch screen
-// would leave the tooltip standing over the page.
-const canHover = useMediaQuery('(hover: hover)')
 
 // One event to read: its date and place, who took part, what it says, the sources that show
 // it and its photos and scans in the gallery's viewer. The pencil opens the event form of a
@@ -207,80 +200,74 @@ function deleted() {
 
 <template>
   <PageShell :padding-bottom="96">
-    <LoadingState v-if="loading && !e" label="Loading…" />
-    <PageCard v-else-if="notFound">
+    <Loading v-if="loading && !e" label="Loading…" />
+    <Card v-else-if="notFound">
       <EmptyState title="Not in the archive" description="This event may have been deleted.">
-        <template #actions><ActionButton to="/timeline">Timeline</ActionButton></template>
+        <template #actions><Button variant="primary" to="/timeline">Timeline</Button></template>
       </EmptyState>
-    </PageCard>
+    </Card>
     <LoadFailure v-else-if="failure && !e" :message="failure" :retrying="loading" @retry="load" />
 
     <div v-else-if="e" class="fam-stack">
-      <PageCard>
-        <div class="event-head">
-          <span class="event-head__icon" aria-hidden="true">
-            <n-icon aria-hidden="true" :component="CalendarOutline" size="22" />
-          </span>
-          <div class="event-head__copy">
-            <Eyebrow>Event</Eyebrow>
-            <h1 class="event-head__title">{{ e.label }}</h1>
-            <div v-if="about.length" class="event-head__about">
-              <template v-for="(someone, index) in about" :key="someone.key">
-                <span v-if="index" aria-hidden="true"> & </span>
-                <router-link
-                  v-if="someone.id"
-                  class="fam-quiet-link"
-                  :to="`/people/${someone.id}`"
-                  >{{
-                    someone.name
-                  }}</router-link
-                >
-                <span v-else>{{ someone.name }}</span>
-              </template>
-            </div>
-            <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
-          </div>
-          <div v-if="auth.canWrite && anchorId" class="event-head__actions">
-            <n-tooltip :disabled="!canHover" trigger="hover">
-              <template #trigger>
-                <SoftButton
-                  icon-only
-                  aria-label="Edit"
-                  :loading="opening"
-                  :disabled="archive.active"
-                  @click="edit"
-                >
-                  <template #icon
-                    ><n-icon aria-hidden="true" :component="CreateOutline" /></template
+      <Card
+        ><CardContent padding="even">
+          <div class="event-head">
+            <span class="event-head__icon" aria-hidden="true">
+              <Icon :size="22"><component :is="CalendarOutline" /></Icon>
+            </span>
+            <div class="event-head__copy">
+              <Eyebrow>Event</Eyebrow>
+              <h1 class="event-head__title">{{ e.label }}</h1>
+              <div v-if="about.length" class="event-head__about">
+                <template v-for="(someone, index) in about" :key="someone.key">
+                  <span v-if="index" aria-hidden="true"> & </span>
+                  <router-link
+                    v-if="someone.id"
+                    class="fam-quiet-link"
+                    :to="`/people/${someone.id}`"
+                    >{{
+                      someone.name
+                    }}</router-link
                   >
-                </SoftButton>
-              </template>
-              Edit
-            </n-tooltip>
+                  <span v-else>{{ someone.name }}</span>
+                </template>
+              </div>
+              <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
+            </div>
+            <div v-if="auth.canWrite && anchorId" class="event-head__actions">
+              <Button
+                title="Edit"
+                size="medium"
+                icon-only
+                aria-label="Edit"
+                :loading="opening"
+                :disabled="archive.active"
+                @click="edit"
+              >
+                <template #icon
+                  ><Icon><component :is="CreateOutline" /></Icon></template
+                >
+              </Button>
+            </div>
           </div>
-        </div>
-        <dl class="event-head__details">
-          <dt>Date</dt>
-          <dd>{{ e.date?.display ?? 'Not known' }}</dd>
-          <template v-if="e.place || e.place_text">
-            <dt>Place</dt>
-            <dd><PlaceLines :place="e.place" :text="e.place_text" /></dd>
-          </template>
-          <dt>Proof</dt>
-          <dd><ProofChip :state="e.proof" /></dd>
-        </dl>
-        <InlineNotice v-if="editFailure" tone="error" class="event-head__notice">{{
-          editFailure
-        }}</InlineNotice>
-      </PageCard>
+          <dl class="event-head__details">
+            <dt>Date</dt>
+            <dd>{{ e.date?.display ?? 'Not known' }}</dd>
+            <template v-if="e.place || e.place_text">
+              <dt>Place</dt>
+              <dd><PlaceLines :place="e.place" :text="e.place_text" /></dd>
+            </template>
+            <dt>Proof</dt>
+            <dd><ProofChip :state="e.proof" /></dd>
+          </dl>
+          <InlineNotice v-if="editFailure" tone="error" class="event-head__notice">{{
+            editFailure
+          }}</InlineNotice>
+        </CardContent></Card
+      >
 
-      <PageCard>
-        <SectionHeader
-          class="fam-head-inline"
-          title="Photos & scans"
-          :hint="media.length ? String(media.length) : ''"
-          size="sm"
-        >
+      <Card>
+        <CardHeader title="Photos & scans" :hint="media.length ? String(media.length) : ''">
           <template v-if="auth.canWrite" #actions>
             <CardAction
               label="Add photos"
@@ -289,78 +276,75 @@ function deleted() {
               @click="uploading = true"
             />
           </template>
-        </SectionHeader>
-        <MediaGallery v-if="media.length" :media="media" @open="open = $event" />
-        <p v-else-if="!auth.canWrite" class="event-none">No photos yet</p>
-        <button
-          v-else
-          type="button"
-          class="event-none"
-          :disabled="archive.active"
-          @click="uploading = true"
-        >
-          <n-icon aria-hidden="true" :size="18"><ImagesOutline /></n-icon>
-          <span>No photos yet · <span class="event-none__add">Add</span></span>
-        </button>
-      </PageCard>
+        </CardHeader><CardContent>
+          <MediaGallery v-if="media.length" :media="media" @open="open = $event" />
+          <p v-else-if="!auth.canWrite" class="event-none">No photos yet</p>
+          <button
+            v-else
+            type="button"
+            class="event-none"
+            :disabled="archive.active"
+            @click="uploading = true"
+          >
+            <Icon :size="18"><ImagesOutline /></Icon>
+            <span>No photos yet · <span class="event-none__add">Add</span></span>
+          </button>
+        </CardContent></Card
+      >
 
-      <PageCard>
-        <SectionHeader
-          class="fam-head-inline"
-          title="People"
-          :hint="String(people.length)"
-          size="sm"
-        />
-        <p v-if="!people.length" class="event-muted">Nobody is named in it.</p>
-        <ul v-else class="event-people">
-          <li v-for="someone in people" :key="someone.key" class="event-person">
-            <span class="event-person__name">
-              <router-link v-if="someone.id" :to="`/people/${someone.id}`">{{
-                someone.name
-              }}</router-link>
-              <span v-else>{{ someone.name }}</span>
-              <span v-if="someone.lifespan" class="fam-years event-person__life">{{
-                someone.lifespan
-              }}</span>
-            </span>
-            <span v-if="someone.role" class="event-person__role">{{ someone.role }}</span>
-          </li>
-        </ul>
-      </PageCard>
+      <Card>
+        <CardHeader title="People" :hint="String(people.length)" />
+        <CardContent>
+          <p v-if="!people.length" class="event-muted">Nobody is named in it.</p>
+          <ul v-else class="event-people">
+            <li v-for="someone in people" :key="someone.key" class="event-person">
+              <span class="event-person__name">
+                <router-link v-if="someone.id" :to="`/people/${someone.id}`">{{
+                  someone.name
+                }}</router-link>
+                <span v-else>{{ someone.name }}</span>
+                <span v-if="someone.lifespan" class="fam-years event-person__life">{{
+                  someone.lifespan
+                }}</span>
+              </span>
+              <span v-if="someone.role" class="event-person__role">{{ someone.role }}</span>
+            </li>
+          </ul>
+        </CardContent></Card
+      >
 
-      <PageCard>
-        <SectionHeader
-          class="fam-head-inline"
-          title="Sources"
-          :hint="e.citations.length ? String(e.citations.length) : ''"
-          size="sm"
-        />
-        <p v-if="!e.citations.length" class="event-muted">
-          No source cites it yet. Cite one in the event form.
-        </p>
-        <ul v-else class="event-cites">
-          <li v-for="citation in e.citations" :key="citation.id" class="event-cite">
-            <div class="event-cite__source">
-              <SourceBadge :source="citation.source" :link="false" />
-              <router-link class="event-cite__title" :to="`/sources/${citation.source.id}`">{{
-                citation.source.title
-              }}</router-link>
-            </div>
-            <div v-if="citation.page || citation.quality" class="fam-row-sub event-cite__meta">
-              {{ [citation.page, qualityLabel(citation.quality)].filter(Boolean).join(' · ') }}
-            </div>
-            <blockquote v-if="citation.excerpt" class="event-cite__excerpt">{{
-              citation.excerpt
-            }}</blockquote>
-            <p v-if="citation.note" class="event-text">{{ citation.note }}</p>
-          </li>
-        </ul>
-      </PageCard>
+      <Card>
+        <CardHeader title="Sources" :hint="e.citations.length ? String(e.citations.length) : ''" />
+        <CardContent>
+          <p v-if="!e.citations.length" class="event-muted">
+            No source cites it yet. Cite one in the event form.
+          </p>
+          <ul v-else class="event-cites">
+            <li v-for="citation in e.citations" :key="citation.id" class="event-cite">
+              <div class="event-cite__source">
+                <SourceBadge :source="citation.source" :link="false" />
+                <router-link class="event-cite__title" :to="`/sources/${citation.source.id}`">{{
+                  citation.source.title
+                }}</router-link>
+              </div>
+              <div v-if="citation.page || citation.quality" class="fam-row-sub event-cite__meta">
+                {{ [citation.page, qualityLabel(citation.quality)].filter(Boolean).join(' · ') }}
+              </div>
+              <blockquote v-if="citation.excerpt" class="event-cite__excerpt">{{
+                citation.excerpt
+              }}</blockquote>
+              <p v-if="citation.note" class="event-text">{{ citation.note }}</p>
+            </li>
+          </ul>
+        </CardContent></Card
+      >
 
-      <PageCard v-if="e.note">
-        <SectionHeader title="Note" size="sm" />
-        <p class="event-text event-note">{{ e.note }}</p>
-      </PageCard>
+      <Card v-if="e.note">
+        <CardHeader title="Note" />
+        <CardContent>
+          <p class="event-text event-note">{{ e.note }}</p>
+        </CardContent></Card
+      >
     </div>
 
     <MediaViewer v-model:index="open" :ids="ids" :media="media" @changed="load" @deleted="load" />
