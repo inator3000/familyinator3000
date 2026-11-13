@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { Modal } from '@inator/ui-kit/v2'
 // GEDCOM import in a popup, opened from People. Its content mounts
 // while it is open; a job keeps running on the server when it closes.
 import { ref, watch } from 'vue'
-import { Modal } from '@inator/ui-kit/v2'
 import ImportFlow from './ImportFlow.vue'
 
 const show = defineModel<boolean>('show', { required: true })

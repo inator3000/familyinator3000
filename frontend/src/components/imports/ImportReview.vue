@@ -1,6 +1,17 @@
 <script setup lang="ts">
-import { SectionHeader } from '@inator/ui-kit'
-import { Icon } from '@inator/ui-kit/v2'
+import {
+  Icon,
+  Field,
+  Select,
+  FormStack,
+  MetricCard,
+  MetricGrid,
+  Card,
+  CardContent,
+  CardHeader,
+  Button,
+  ToneChip,
+} from '@inator/ui-kit/v2'
 import { computed } from 'vue'
 import {
   AlertCircleOutline,
@@ -14,18 +25,6 @@ import {
   TimeOutline,
   WarningOutline,
 } from '@vicons/ionicons5'
-import {
-  Field,
-  Select,
-  FormStack,
-  MetricCard,
-  MetricGrid,
-  Card,
-  CardContent,
-  CardHeader,
-  Button,
-  ToneChip,
-} from '@inator/ui-kit/v2'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import RelationChoice from '../RelationChoice.vue'
 import {
@@ -252,7 +251,7 @@ const after = computed(() => {
             <MetricCard label="Sources" :value="preview.counts.sources" />
           </MetricGrid>
           <div class="import-encoding">
-            <Field label="Character set" :hint="encodingNote" surface>
+            <Field label="Character set" :hint="encodingNote">
               <Select
                 aria-label="Character set"
                 :model-value="encodingValue"
@@ -290,13 +289,10 @@ const after = computed(() => {
       >
 
       <Card
-        ><CardContent padding="even">
-          <!-- v2 CardHeader clips this title at 360px beside the complete hint; keep the readable root header. -->
-          <SectionHeader
-            size="sm"
-            title="To review"
-            :hint="items.length ? `${n(items.length, 'item')} · none blocks the import` : 'Nothing to review'"
-          />
+        ><CardHeader
+          title="To review"
+          :aside="items.length ? `${n(items.length, 'item')} · none blocks the import` : 'Nothing to review'"
+        /><CardContent padding="even">
           <ul class="import-review">
             <li v-for="item in items" :key="item.key" class="import-review__item">
               <span

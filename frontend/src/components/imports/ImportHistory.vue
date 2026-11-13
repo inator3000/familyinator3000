@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import { Icon } from '@inator/ui-kit/v2'
-import { computed, ref } from 'vue'
-import { ArrowUndoOutline } from '@vicons/ionicons5'
 import {
+  Icon,
   InlineNotice,
   Modal,
   ModalFooter,
@@ -11,9 +9,11 @@ import {
   CardHeader,
   Button,
   ToneChip,
+  requestFailureMessage,
 } from '@inator/ui-kit/v2'
+import { computed, ref } from 'vue'
+import { ArrowUndoOutline } from '@vicons/ionicons5'
 import { TimeAgo, useAsyncAction } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { isApiError } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord, UndoCounts } from '../../api/contracts'
@@ -145,8 +145,8 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
 <template>
   <Card
     ><CardHeader title="Import history" :hint="history.length ? '' : 'No imports yet'" />
-    <CardContent padding="even">
-      <ul v-if="history.length" class="import-history">
+    <CardContent v-if="history.length" padding="even">
+      <ul class="import-history">
         <li v-for="job in history" :key="job.id" class="import-history__row">
           <div class="import-history__copy">
             <div class="fam-row-title fam-ellipsis">{{ job.file_name }}</div>

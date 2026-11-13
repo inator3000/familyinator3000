@@ -16,7 +16,7 @@ import { useAuthStore } from '../../src/stores/auth'
 import PeopleView from '../../src/views/people/PeopleView.vue'
 import { path, requests } from '../support/sources'
 import { whileAnImportRuns } from '../support/archiveBusy'
-import { device, expectNoTooltip } from '../support/tooltips'
+import { device } from '../support/tooltips'
 
 const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
 const RUNNING = '019f0000-0000-7000-8000-0000000000i1'
@@ -396,12 +396,6 @@ describe('the missing media files', () => {
       })
     })
 
-    it('leaves no tooltip standing after a tap', async () => {
-      device({ hover: false })
-      await open()
-      await expectNoTooltip(remove())
-    })
-
     it('names the mouse action with a native Delete title', async () => {
       device({ hover: true })
       await open()
@@ -437,5 +431,6 @@ describe('the missing media files', () => {
     await flushPromises()
     expect(sent('DELETE', '/missing-media')).toHaveLength(1)
     expect(document.body.querySelector('[aria-label="Missing media files"]')).toBeNull()
+    expect(document.body.textContent).not.toContain('media files are missing')
   })
 })

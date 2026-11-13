@@ -1,13 +1,7 @@
 <script setup lang="ts">
-import { Progress } from '@inator/ui-kit/v2'
-import { Icon } from '@inator/ui-kit/v2'
-// The import popup's content: pick a file, review it, run it, see the result;
-// the history and the missing media files below. It mounts when the popup
-// opens. The job runs on the server, so closing the popup only stops
-// following it, and opening it again finds the running job.
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
 import {
+  Progress,
+  Icon,
   Button,
   FileDropzone,
   InlineNotice,
@@ -18,9 +12,15 @@ import {
   CardContent,
   CardHeader,
   usePolling,
+  requestFailureMessage,
 } from '@inator/ui-kit/v2'
+// The import popup's content: pick a file, review it, run it, see the result;
+// the history and the missing media files below. It mounts when the popup
+// opens. The job runs on the server, so closing the popup only stops
+// following it, and opening it again finds the running job.
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
 import { useAsyncAction } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import {
@@ -264,7 +264,7 @@ watch(
         <template v-if="auth.canWrite" #action>
           <Button
             variant="primary"
-            block
+            style="width: 100%"
             :loading="starting"
             :disabled="busy || anyActive"
             @click="start"
