@@ -490,32 +490,26 @@ const OFF_IN_UPCOMING =
         >
       </Card>
 
-      <Card v-if="noPeople"
-        ><CardContent padding="even">
-          <EmptyState
-            title="No people yet"
-            description="Add the first person on the tree; their lives and their family's events line up here."
+      <Card v-if="noPeople">
+        <EmptyState
+          title="No people yet"
+          description="Add the first person on the tree; their lives and their family's events line up here."
+        >
+          <template #actions><Button variant="primary" to="/tree">Open the tree</Button></template>
+        </EmptyState>
+      </Card>
+      <Card v-else-if="missingPerson">
+        <EmptyState
+          title="This person is not in the archive"
+          description="They may have been deleted. The timeline can show your home person instead."
+        >
+          <template #actions
+            ><Button variant="primary" @click="go({ person: null })"
+              >Show the home person</Button
+            ></template
           >
-            <template #actions
-              ><Button variant="primary" to="/tree">Open the tree</Button></template
-            >
-          </EmptyState>
-        </CardContent></Card
-      >
-      <Card v-else-if="missingPerson"
-        ><CardContent padding="even">
-          <EmptyState
-            title="This person is not in the archive"
-            description="They may have been deleted. The timeline can show your home person instead."
-          >
-            <template #actions
-              ><Button variant="primary" @click="go({ person: null })"
-                >Show the home person</Button
-              ></template
-            >
-          </EmptyState>
-        </CardContent></Card
-      >
+        </EmptyState>
+      </Card>
       <template v-else>
         <Card v-if="!filters.upcoming">
           <CardHeader title="Lifespans" :hint="focusName" />
@@ -531,7 +525,7 @@ const OFF_IN_UPCOMING =
               v-else-if="nobodyInScope && focus"
               :title="scopeEmpty.title"
               :description="scopeEmpty.text"
-              size="compact"
+              compact
             >
               <template #actions
                 ><Button variant="primary" :to="`/people/${focus.id}`"
@@ -607,7 +601,7 @@ const OFF_IN_UPCOMING =
               v-else-if="allKindsOff"
               title="Upcoming dates are off"
               description="Birthdays, wedding and death anniversaries are all off for this archive, in Settings → Upcoming dates."
-              size="compact"
+              compact
             >
               <template #actions
                 ><Button variant="primary" to="/settings">Open Settings</Button></template
@@ -617,7 +611,7 @@ const OFF_IN_UPCOMING =
               v-else-if="!upcomingItems.length"
               :title="activeFilters ? 'No dates match' : 'Nothing comes round'"
               :description="`No ${activeFilters ? 'such ' : ''}${upcomingNouns(upcoming)} in the next ${upcoming.days} days.`"
-              size="compact"
+              compact
             >
               <template v-if="activeFilters" #actions
                 ><Button variant="primary" @click="resetFilters"
@@ -649,7 +643,7 @@ const OFF_IN_UPCOMING =
                   ? 'Try other types or another place, or clear the filters.'
                   : 'Births, marriages, moves and deaths of the people in scope show here.'
               "
-              size="compact"
+              compact
             >
               <template v-if="activeFilters" #actions
                 ><Button variant="primary" @click="resetFilters"

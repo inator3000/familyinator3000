@@ -244,6 +244,31 @@ describe('Timeline', () => {
     expect(router.currentRoute.value.query).toEqual({ person: 'P-HANNA' })
   })
 
+  it('searches places through the native input and applies the picked place to the address', async () => {
+    answers['/places'] = (query) =>
+      page(query.get('q') === 'Kyiv' ? [{ id: 'PL-KYIV', full_name: 'Kyiv, Ukraine' }] : [])
+    await visit('/timeline')
+    wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
+    await flushPromises()
+    const input = document.body.querySelector<HTMLInputElement>(
+      'input[aria-label="Search places"]',
+    )!
+    input.focus()
+    input.value = 'Kyiv'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await wait(260)
+    await flushPromises()
+    expect(sent('/places').at(-1)!.get('q')).toBe('Kyiv')
+    const option = [...document.body.querySelectorAll<HTMLElement>('[role="option"]')].find((el) =>
+      el.textContent?.includes('Kyiv, Ukraine'),
+    )!
+    expect(option).toBeDefined()
+    option.click()
+    await flushPromises()
+    expect(router.currentRoute.value.query.place).toBe('PL-KYIV')
+    expect(sent('/timeline').at(-1)!.get('place_id')).toBe('PL-KYIV')
+  })
+
   it("never shows the previous person's events when the next person's fail", async () => {
     await visit('/timeline')
     expect(document.body.querySelectorAll('.tl-event')).toHaveLength(1)
