@@ -268,8 +268,8 @@ const limits = computed(() => {
   min-width: 0;
   padding: 12px 12px 14px;
 }
-.fam-tree-view__group > :deep(.inator-form-field--group > .inator-form-field__label) {
-  padding-bottom: 2px;
+.fam-tree-view__group > :deep(.ik-field--group > .ik-field__label) {
+  padding-bottom: var(--ik-field-gap);
   color: var(--color-text-strong);
   font-size: var(--inator-font-body);
   font-weight: 750;

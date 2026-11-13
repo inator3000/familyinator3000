@@ -14,6 +14,8 @@ import {
   TelescopeOutline,
 } from '@vicons/ionicons5'
 import {
+  isNotFoundFailure,
+  requestFailureMessage,
   Button,
   Icon,
   CardContent,
@@ -29,7 +31,6 @@ import {
   useStoredChoice,
 } from '@inator/ui-kit/v2'
 import { FloatingPanel, LoadFailure, formatCount } from '@inator/ui-kit'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -1241,7 +1242,6 @@ const focusLabel = computed(() =>
   padding: 24px;
 }
 .tree-page__state-card {
-  --inator-page-card-padding: 28px;
   width: min(390px, calc(100% - 40px));
   text-align: center;
 }
