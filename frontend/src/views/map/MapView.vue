@@ -5,17 +5,17 @@
 // coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
 import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
-import { FloatingPanel, LoadFailure, useStoredChoice } from '@inator/ui-kit'
+import { FloatingPanel, LoadFailure } from '@inator/ui-kit'
 import {
   Button,
   Card,
   CardContent,
-  CardAction,
   EmptyState,
   Icon,
   InlineNotice,
   Loading,
   Toggle,
+  useStoredChoice,
   requestFailureMessage,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
@@ -132,7 +132,9 @@ function openPhoto(photo: MapPhoto) {
             <span>Photos</span>
             <Toggle v-model="showPhotos" aria-label="Show photos on the map" />
           </label>
-          <CardAction :label="fitLabel" @click="map?.fit()"><ExpandOutline /></CardAction>
+          <Button icon-only :aria-label="fitLabel" @click="map?.fit()"
+            ><template #icon><ExpandOutline /></template></Button
+          >
         </div>
         <router-link
           v-if="data.without_coordinates"

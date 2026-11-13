@@ -1,4 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { readFileSync } from 'node:fs'
+const kitCss = readFileSync(`${process.cwd()}/node_modules/@inator/ui-kit/dist/core.css`, 'utf8')
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -290,6 +292,15 @@ describe('the Map page', () => {
     expect(fit.tagName).toBe('BUTTON')
     expect(fit.querySelector('svg')).not.toBeNull()
     expect(fit.textContent?.trim()).toBe('')
+    const style = document.createElement('style')
+    style.textContent = kitCss
+    document.head.append(style)
+    try {
+      // The page-level Fit control keeps its visible frame, including on touch.
+      expect(getComputedStyle(fit).borderTopWidth).toBe('1px')
+    } finally {
+      style.remove()
+    }
   })
 
   it('fits the photos too while they are shown', async () => {
