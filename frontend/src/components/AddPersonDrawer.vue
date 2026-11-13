@@ -1,23 +1,22 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
-import { NInput } from 'naive-ui'
 import {
-  ActionButton,
-  FormField,
-  FormSelect,
+  TextInput,
+  Button,
+  Field,
+  Select,
   FormStack,
   InlineNotice,
-  InteractiveRow,
+  Row,
   ModalFooter,
-  ModalCard,
+  Modal,
   SearchInput,
   SegmentedPicker,
-  SoftButton,
   ToggleField,
-  useAsyncAction,
   useRequestGate,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   ChildRelation,
@@ -249,7 +248,7 @@ function reset() {
 }
 
 // What the user can change, as the form opened: closing asks before throwing a change
-// away (the kit's ModalCard `dirty`). What the form fills in by itself once its answers
+// away (the kit's Modal `dirty`). What the form fills in by itself once its answers
 // are in (the other parent, «this is me») is not a change of theirs. A person search
 // counts only through the choice that shows it, and a choice only while it shows: gone,
 // nothing is left on the sheet to lose. Saved with a warning, the sheet only says so.
@@ -602,7 +601,7 @@ async function submit() {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     :title="title"
     :subtitle="subtitle"
@@ -615,24 +614,24 @@ async function submit() {
     </FormStack>
     <form v-else class="fam-add" @submit.prevent="save">
       <FormStack>
-        <FormField v-if="anchor && !presetFamily" group label="Relation">
+        <Field v-if="anchor && !presetFamily" group label="Relation">
           <SegmentedPicker
             v-model="relation"
             :options="relationOptions"
             aria-label="Relation"
             size="small"
           />
-        </FormField>
-        <FormField v-if="anchor && !presetFamily" group label="Who">
+        </Field>
+        <Field v-if="anchor && !presetFamily" group label="Who">
           <SegmentedPicker
             v-model="who"
             :options="whoOptions"
             aria-label="New or existing person"
             size="small"
           />
-        </FormField>
+        </Field>
 
-        <FormField
+        <Field
           v-if="asksOtherParent"
           group
           label="Other parent"
@@ -642,14 +641,13 @@ async function submit() {
             (familyRuleText ?? '')
           "
         >
-          <FormSelect
-            :value="otherParent || null"
+          <Select
+            :model-value="otherParent || null"
             :options="otherParentOptions"
-            :loading="!familiesLoaded"
             :disabled="!familiesLoaded"
             :placeholder="familiesLoaded ? 'The families could not be loaded' : 'Loading the families…'"
             aria-label="Other parent"
-            @update:value="(value) => (otherParent = String(value ?? ''))"
+            @update:model-value="(value) => (otherParent = String(value ?? ''))"
           />
           <template v-if="otherParent === SOMEONE">
             <SearchInput
@@ -659,10 +657,9 @@ async function submit() {
               aria-label="Search the other parent"
             />
             <div v-if="otherResults.length" class="fam-add__results">
-              <InteractiveRow
-                v-for="(item, index) in otherResults"
+              <Row
+                v-for="item in otherResults"
                 :key="item.id"
-                :last="index === otherResults.length - 1"
                 :class="{ 'fam-add__picked': otherPicked?.id === item.id }"
                 @activate="otherPicked = item"
               >
@@ -671,19 +668,19 @@ async function submit() {
                 >
                 <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
                 <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-              </InteractiveRow>
+              </Row>
             </div>
             <p v-else-if="otherQuery.trim()" class="fam-add__empty">Nobody by that name yet.</p>
           </template>
           <p v-if="otherParentSummary" class="fam-add__empty">{{ otherParentSummary }}</p>
-        </FormField>
+        </Field>
 
         <template v-if="who === 'new'">
           <div class="fam-add__grid">
             <div>
-              <FormField label="Given name" :error="nameError || errorAt(errors, 'given')">
-                <n-input v-model:value="given" placeholder="e.g. Mykola" maxlength="120" />
-              </FormField>
+              <Field label="Given name" :error="nameError || errorAt(errors, 'given')">
+                <TextInput v-model="given" placeholder="e.g. Mykola" maxlength="120" />
+              </Field>
               <NameChips
                 field="Given name"
                 :values="givenChips.values"
@@ -693,9 +690,9 @@ async function submit() {
               />
             </div>
             <div>
-              <FormField label="Patronymic" optional>
-                <n-input v-model:value="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
-              </FormField>
+              <Field label="Patronymic" optional>
+                <TextInput v-model="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
+              </Field>
               <NameChips
                 field="Patronymic"
                 :values="patronymicChips.values"
@@ -706,13 +703,13 @@ async function submit() {
             </div>
           </div>
           <div>
-            <FormField
+            <Field
               label="Birth surname"
               optional
               hint="The surname at birth; married names come later"
             >
-              <n-input v-model:value="surname" placeholder="e.g. Kovalenko" maxlength="120" />
-            </FormField>
+              <TextInput v-model="surname" placeholder="e.g. Kovalenko" maxlength="120" />
+            </Field>
             <NameChips
               field="Birth surname"
               :values="surnameChips.values"
@@ -721,7 +718,7 @@ async function submit() {
               @pick="(value) => (surname = value)"
             />
           </div>
-          <FormField group label="Sex">
+          <Field group label="Sex">
             <SegmentedPicker
               :model-value="sex"
               :options="SEX_OPTIONS"
@@ -731,15 +728,15 @@ async function submit() {
               @update:model-value="chooseSex"
             />
             <p v-if="sexNote" class="fam-add__empty">{{ sexNote }}</p>
-          </FormField>
-          <FormField label="Born" optional :error="errorAt(errors, 'birth', 'date')">
-            <n-input
-              v-model:value="birthDate"
+          </Field>
+          <Field label="Born" optional :error="errorAt(errors, 'birth', 'date')">
+            <TextInput
+              v-model="birthDate"
               placeholder="14 May 1921, abt. 1890"
               maxlength="120"
-              :input-props="{ 'aria-label': 'Born' }"
+              aria-label="Born"
             />
-          </FormField>
+          </Field>
           <PlacePicker
             :key="`birth-${formKey}`"
             v-model="birthPlace"
@@ -749,14 +746,14 @@ async function submit() {
             @pending="(value: boolean) => (placesPending.birth = value)"
             @typing="(value: boolean) => (placesTyped.birth = value)"
           />
-          <FormField label="Died" optional :error="errorAt(errors, 'death', 'date')">
-            <n-input
-              v-model:value="deathDate"
+          <Field label="Died" optional :error="errorAt(errors, 'death', 'date')">
+            <TextInput
+              v-model="deathDate"
               placeholder="bef. 1920, 1941–1945"
               maxlength="120"
-              :input-props="{ 'aria-label': 'Died' }"
+              aria-label="Died"
             />
-          </FormField>
+          </Field>
           <PlacePicker
             :key="`death-${formKey}`"
             v-model="deathPlace"
@@ -773,7 +770,7 @@ async function submit() {
           />
         </template>
 
-        <FormField
+        <Field
           v-else
           group
           label="Person"
@@ -785,10 +782,9 @@ async function submit() {
             aria-label="Search people"
           />
           <div v-if="results.length" class="fam-add__results">
-            <InteractiveRow
-              v-for="(item, index) in results"
+            <Row
+              v-for="item in results"
               :key="item.id"
-              :last="index === results.length - 1"
               :class="{ 'fam-add__picked': picked?.id === item.id }"
               @activate="picked = item"
             >
@@ -797,12 +793,12 @@ async function submit() {
               >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </InteractiveRow>
+            </Row>
           </div>
           <p v-else-if="query.trim()" class="fam-add__empty">Nobody by that name yet.</p>
-        </FormField>
+        </Field>
 
-        <FormField
+        <Field
           v-if="showsChildRelation"
           group
           label="Child relation"
@@ -817,7 +813,7 @@ async function submit() {
           <p v-if="relation === 'parent'" class="fam-add__empty">
             A step-parent is a parent's partner: add them on that parent's page.
           </p>
-        </FormField>
+        </Field>
 
         <ToggleField
           v-if="offerMe && who === 'new'"
@@ -829,8 +825,8 @@ async function submit() {
           failure || otherRule?.message
         }}</InlineNotice>
         <div v-if="rule?.existingFamilyId">
-          <SoftButton size="small" @click="openExisting(rule.existingFamilyId)"
-            >Open the existing family</SoftButton
+          <Button variant="soft" size="small" @click="openExisting(rule.existingFamilyId)"
+            >Open the existing family</Button
           >
         </div>
       </FormStack>
@@ -838,19 +834,20 @@ async function submit() {
     </form>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="busy" @click="requestClose">
+        <Button variant="soft" :disabled="busy" @click="requestClose">
           {{ warned.length ? 'Close' : 'Cancel' }}
-        </SoftButton>
-        <ActionButton
+        </Button>
+        <Button
+          variant="primary"
           v-if="!warned.length"
           :loading="saving"
           :disabled="archive.active || placePending"
           @click="save"
-          >Save</ActionButton
+          >Save</Button
         >
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

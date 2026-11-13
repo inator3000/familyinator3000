@@ -1,8 +1,12 @@
 <script setup lang="ts">
+import {
+  TextInput,
+  Field,
+  ComboBox,
+  SegmentedPicker,
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
 import { computed, onMounted, ref, watch } from 'vue'
-import { NInput } from 'naive-ui'
-import { FormField, FormSelect, SegmentedPicker } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { Repository } from '../api/contracts'
 import { problemAt, type RepositoryChoice } from '../lib/sources'
@@ -77,7 +81,8 @@ function setMode(mode: Mode) {
   else send(lastNew ?? { mode: 'new', name: '', short_name: '' })
 }
 
-function pick(id: string | number | null) {
+function pick(id: string | number | (string | number)[] | null) {
+  if (Array.isArray(id)) return
   send({ mode: 'existing', id: id ? String(id) : '' })
 }
 
@@ -90,7 +95,7 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
 </script>
 
 <template>
-  <FormField surface group label="Repository" optional hint="the archive or library that keeps it">
+  <Field group label="Repository" optional hint="the archive or library that keeps it">
     <SegmentedPicker
       :model-value="modelValue.mode"
       :options="MODES"
@@ -101,15 +106,15 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
       @update:model-value="setMode"
     />
     <template v-if="modelValue.mode === 'existing'">
-      <FormSelect
-        :value="modelValue.id || null"
+      <ComboBox
+        :model-value="modelValue.id || null"
         :options="options"
         :loading="loading"
         :disabled="disabled"
         filterable
         placeholder="Choose a repository"
         aria-label="Choose a repository"
-        @update:value="pick"
+        @update:model-value="pick"
       />
       <p v-if="loadFailure" class="fam-repo__error" role="alert">{{ loadFailure }}</p>
       <p v-else-if="pickError" class="fam-repo__error" role="alert">{{ pickError }}</p>
@@ -118,33 +123,28 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
       </p>
     </template>
     <div v-else-if="modelValue.mode === 'new'" class="fam-repo__new">
-      <FormField surface label="Name" :error="problemAt(problems, 'repository.name')">
-        <n-input
-          :value="modelValue.name"
+      <Field label="Name" :error="problemAt(problems, 'repository.name')">
+        <TextInput
+          :model-value="modelValue.name"
           :disabled="disabled"
           placeholder="State Archive of Poltava Oblast"
           maxlength="300"
-          :input-props="{ 'aria-label': 'Repository name' }"
-          @update:value="(value: string) => setNew('name', value)"
+          aria-label="Repository name"
+          @update:model-value="(value: string) => setNew('name', value)"
         />
-      </FormField>
-      <FormField
-        surface
-        label="Short name"
-        optional
-        :error="problemAt(problems, 'repository.short_name')"
-      >
-        <n-input
-          :value="modelValue.short_name"
+      </Field>
+      <Field label="Short name" optional :error="problemAt(problems, 'repository.short_name')">
+        <TextInput
+          :model-value="modelValue.short_name"
           :disabled="disabled"
           placeholder="DAPO"
           maxlength="50"
-          :input-props="{ 'aria-label': 'Repository short name' }"
-          @update:value="(value: string) => setNew('short_name', value)"
+          aria-label="Repository short name"
+          @update:model-value="(value: string) => setNew('short_name', value)"
         />
-      </FormField>
+      </Field>
     </div>
-  </FormField>
+  </Field>
 </template>
 
 <style scoped>

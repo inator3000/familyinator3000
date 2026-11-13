@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { TextInput, Field, SegmentedPicker, ToggleField, useRequestGate } from '@inator/ui-kit/v2'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { NInput } from 'naive-ui'
-import { FormField, SegmentedPicker, ToggleField, useRequestGate } from '@inator/ui-kit'
 import { isApiError } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { DateQualifier, DateRead, DateValue } from '../api/contracts'
@@ -103,13 +102,7 @@ function setQualifier(next: DateQualifier) {
 
 <template>
   <div class="fam-date">
-    <FormField
-      surface
-      group
-      :label="label ?? 'Date'"
-      hint="year, month or full date"
-      :error="shownError"
-    >
+    <Field group :label="label ?? 'Date'" hint="year, month or full date" :error="shownError">
       <SegmentedPicker
         class="fam-date__qualifier"
         :model-value="draft.qualifier"
@@ -119,18 +112,18 @@ function setQualifier(next: DateQualifier) {
         @update:model-value="setQualifier"
       />
       <div class="fam-date__parts" :class="{ 'fam-date__parts--ranged': ranged }">
-        <n-input
-          v-model:value="draft.start"
+        <TextInput
+          v-model="draft.start"
           :placeholder="ranged ? '1880' : '14 May 1921, 07.07.2012, May 1921, 1921'"
-          :input-props="{ 'aria-label': ranged ? `${label ?? 'Date'}, first` : (label ?? 'Date') }"
+          :aria-label="ranged ? `${label ?? 'Date'}, first` : (label ?? 'Date')"
           maxlength="90"
         />
         <template v-if="ranged">
           <span class="fam-date__joiner">{{ joiner }}</span>
-          <n-input
-            v-model:value="draft.end"
+          <TextInput
+            v-model="draft.end"
             placeholder="1885"
-            :input-props="{ 'aria-label': `${label ?? 'Date'}, ${joiner}` }"
+            :aria-label="`${label ?? 'Date'}, ${joiner}`"
             maxlength="90"
           />
         </template>
@@ -141,16 +134,15 @@ function setQualifier(next: DateQualifier) {
       <p v-else-if="shownPreview && !shownError" class="fam-date__preview" aria-live="polite">
         Reads as <strong>{{ shownPreview }}</strong>
       </p>
-    </FormField>
+    </Field>
     <ToggleField
       v-model="draft.julian"
       label="Julian calendar (O.S.)"
       description="Metric books before 1918 use the Julian calendar"
-      size="small"
     />
-    <FormField surface v-if="keepsPhrase" label="Date phrase" optional hint="kept with the date">
-      <n-input v-model:value="draft.phrase" maxlength="500" />
-    </FormField>
+    <Field v-if="keepsPhrase" label="Date phrase" optional hint="kept with the date">
+      <TextInput v-model="draft.phrase" maxlength="500" />
+    </Field>
   </div>
 </template>
 

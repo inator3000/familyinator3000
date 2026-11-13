@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { Icon, Field, Row, SearchInput, Button, useRequestGate } from '@inator/ui-kit/v2'
 import { onMounted, ref, watch } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
-import { FormField, InteractiveRow, SearchInput, SoftButton, useRequestGate } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { SourceSummary } from '../api/contracts'
 import { type CitedSource, sourceWhere } from '../lib/citations'
@@ -53,7 +52,7 @@ function create() {
 </script>
 
 <template>
-  <FormField surface group label="Cite a source" class="fam-cite-pick">
+  <Field group label="Cite a source" class="fam-cite-pick">
     <SearchInput
       v-model="query"
       placeholder="Title, author, call number, archive"
@@ -62,32 +61,28 @@ function create() {
     />
     <p v-if="!query.trim() && results.length" class="fam-cite-pick__muted">Cited lately</p>
     <div v-if="results.length" class="fam-cite-pick__results">
-      <InteractiveRow
-        v-for="(item, index) in results"
-        :key="item.id"
-        :last="index === results.length - 1"
-        :disabled="disabled"
-        @activate="pick(item)"
-      >
+      <Row v-for="item in results" :key="item.id" :disabled="disabled" @activate="pick(item)">
         <template #leading><SourceBadge :label="item.label" /></template>
         <span class="fam-row-title fam-cite-pick__title">{{ item.title }}</span>
         <span v-if="sourceWhere(item)" class="fam-row-sub fam-ellipsis">{{
           sourceWhere(item)
         }}</span>
-      </InteractiveRow>
+      </Row>
     </div>
     <p v-else-if="searched && query.trim()" class="fam-cite-pick__muted">
       No source matches; add it as a new one.
     </p>
     <div class="fam-cite-pick__actions">
-      <SoftButton size="small" :disabled="disabled" @click="create">
-        <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>New source
-      </SoftButton>
-      <SoftButton size="small" variant="quiet" :disabled="disabled" @click="emit('cancel')"
-        >Cancel</SoftButton
+      <Button variant="soft" size="small" :disabled="disabled" @click="create">
+        <template #icon
+          ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+        >New source
+      </Button>
+      <Button size="small" variant="quiet" :disabled="disabled" @click="emit('cancel')"
+        >Cancel</Button
       >
     </div>
-  </FormField>
+  </Field>
 </template>
 
 <style scoped>

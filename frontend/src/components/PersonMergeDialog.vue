@@ -1,23 +1,23 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
-import { NIcon } from 'naive-ui'
-import { AlertCircle, GitMergeOutline, SwapHorizontalOutline } from '@vicons/ionicons5'
 import {
-  Eyebrow,
-  FormField,
+  Icon,
+  Field,
   FormStack,
   InlineNotice,
-  InteractiveRow,
-  LoadingState,
-  ModalCard,
+  Row,
+  Loading,
+  Modal,
   ModalFooter,
   SearchInput,
-  SoftButton,
+  Button,
   ToneChip,
-  useAsyncAction,
   useRequestGate,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { Eyebrow } from '@inator/ui-kit'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { AlertCircle, GitMergeOutline, SwapHorizontalOutline } from '@vicons/ionicons5'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   ChildRelation,
@@ -285,7 +285,7 @@ const title = computed(() =>
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     :show="show"
     :title="title"
     :size="other ? 'wide' : 'compact'"
@@ -294,17 +294,16 @@ const title = computed(() =>
   >
     <div class="person-merge">
       <template v-if="!other">
-        <FormField group label="The person they are a duplicate of">
+        <Field group label="The person they are a duplicate of">
           <SearchInput
             v-model="query"
             placeholder="Search by name, any script"
             aria-label="Search the person to merge into"
           />
           <div v-if="results.length" class="person-merge__results">
-            <InteractiveRow
-              v-for="(item, index) in results"
+            <Row
+              v-for="item in results"
               :key="item.id"
-              :last="index === results.length - 1"
               :aria-label="`${item.display_name}, ${item.lifespan}`"
               @activate="pick(item.id)"
             >
@@ -313,10 +312,10 @@ const title = computed(() =>
               >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </InteractiveRow>
+            </Row>
           </div>
           <p v-else-if="query.trim()" class="person-merge__empty">Nobody by that name.</p>
-        </FormField>
+        </Field>
         <p class="person-merge__lead">
           Pick the record that describes the same person. You compare the two and see everything the
           merge does before anything changes.
@@ -360,21 +359,21 @@ const title = computed(() =>
           </section>
         </div>
         <div class="person-merge__swap">
-          <SoftButton size="small" :disabled="pending" @click="swap">
+          <Button variant="soft" size="small" :disabled="pending" @click="swap">
             <template #icon
-              ><n-icon aria-hidden="true" :component="SwapHorizontalOutline" /></template
+              ><Icon aria-hidden="true"><component :is="SwapHorizontalOutline" /></Icon></template
             >Keep
             {{ shortName(source!) }}
             instead
-          </SoftButton>
-          <SoftButton size="small" variant="quiet" :disabled="pending" @click="back"
-            >Pick another person</SoftButton
+          </Button>
+          <Button size="small" variant="quiet" :disabled="pending" @click="back"
+            >Pick another person</Button
           >
         </div>
 
         <section class="person-merge__preview" aria-label="What the merge does">
           <Eyebrow>What the merge does</Eyebrow>
-          <LoadingState v-if="loadingPreview" label="Checking the merge…" />
+          <Loading v-if="loadingPreview" label="Checking the merge…" />
           <InlineNotice v-else-if="refused" tone="error">{{ refused }}</InlineNotice>
           <template v-else-if="preview">
             <ul class="person-merge__moves">
@@ -385,7 +384,7 @@ const title = computed(() =>
               <span class="fam-chip-row">
                 <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
                   <template #leading
-                    ><n-icon aria-hidden="true" :component="AlertCircle" /></template
+                    ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
                   >{{ text }}
                 </ToneChip>
               </span>
@@ -433,24 +432,27 @@ const title = computed(() =>
           </template>
         </section>
       </template>
-      <LoadingState v-else-if="!failure" label="Loading…" />
+      <Loading v-else-if="!failure" label="Loading…" />
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
     </div>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="pending" @click="close">Cancel</SoftButton>
-        <SoftButton
+        <Button variant="soft" :disabled="pending" @click="close">Cancel</Button>
+        <Button
+          variant="soft"
           v-if="other"
           tone="danger"
           :loading="pending"
           :disabled="archive.active || !preview || loadingPreview"
           @click="merge"
         >
-          <template #icon><n-icon aria-hidden="true" :component="GitMergeOutline" /></template>Merge
-        </SoftButton>
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="GitMergeOutline" /></Icon></template
+          >Merge
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

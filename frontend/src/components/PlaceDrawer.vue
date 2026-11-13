@@ -1,20 +1,21 @@
 <script setup lang="ts">
-import { computed, h, nextTick, ref, watch } from 'vue'
-import { NIcon, NInput } from 'naive-ui'
-import { AddOutline, ArrowDownOutline, ArrowUpOutline, TrashOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
-  FormField,
-  FormSelect,
+  TextInput,
+  TextArea,
+  Icon,
+  Button,
+  Field,
+  Select,
   FormStack,
   InlineNotice,
   ModalFooter,
-  ModalCard,
+  Modal,
   SectionHeader,
-  SoftButton,
-  useAsyncAction,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, nextTick, ref, watch } from 'vue'
+import { AddOutline, ArrowDownOutline, ArrowUpOutline, TrashOutline } from '@vicons/ionicons5'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -114,7 +115,7 @@ watch(show, (open) => {
 })
 
 // What the user can change, as the form opened: closing asks before throwing a change
-// away (the kit's ModalCard `dirty`).
+// away (the kit's Modal `dirty`).
 function snapshot() {
   return draftSnapshot([
     type.value,
@@ -129,15 +130,7 @@ const opened = ref('')
 const dirty = computed(() => snapshot() !== opened.value)
 
 const title = computed(() => (editing.value ? 'Edit place' : 'Add place'))
-const typeOptions = PLACE_TYPES.map((item) => ({
-  value: item.value,
-  label: () =>
-    h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' }, [
-      h(NIcon, { component: item.icon, size: 16, 'aria-hidden': 'true' }),
-      item.label,
-    ]),
-  text: item.label,
-}))
+const typeOptions = PLACE_TYPES.map((item) => ({ value: item.value, label: item.label }))
 
 // -- what goes to the server ----------------------------------------------------
 
@@ -341,7 +334,7 @@ async function submit() {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     :title="title"
     :subtitle="editing?.name"
@@ -351,9 +344,9 @@ async function submit() {
   >
     <form @submit.prevent="save">
       <FormStack>
-        <FormField label="Type" :error="at('type')">
-          <FormSelect v-model:value="type" :options="typeOptions" aria-label="Place type" />
-        </FormField>
+        <Field label="Type" :error="at('type')">
+          <Select v-model="type" :options="typeOptions" aria-label="Place type" />
+        </Field>
 
         <SectionHeader
           title="Names"
@@ -370,8 +363,8 @@ async function submit() {
           <div class="fam-place-edit__head">
             <span class="fam-place-edit__title">Name {{ index + 1 }}</span>
             <span class="fam-place-edit__tools">
-              <SoftButton
-                size="tiny"
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Move name ${index + 1} up`"
@@ -379,10 +372,12 @@ async function submit() {
                 :disabled="index === 0 || saving"
                 @click="move(index, -1)"
               >
-                <template #icon><n-icon aria-hidden="true" :component="ArrowUpOutline" /></template>
-              </SoftButton>
-              <SoftButton
-                size="tiny"
+                <template #icon
+                  ><Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon></template
+                >
+              </Button>
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Move name ${index + 1} down`"
@@ -391,68 +386,78 @@ async function submit() {
                 @click="move(index, 1)"
               >
                 <template #icon
-                  ><n-icon aria-hidden="true" :component="ArrowDownOutline" /></template
+                  ><Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon></template
                 >
-              </SoftButton>
-              <SoftButton
-                size="tiny"
+              </Button>
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Remove name ${index + 1}`"
                 :disabled="names.length === 1 || saving"
                 @click="removeName(index)"
               >
-                <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
-              </SoftButton>
+                <template #icon
+                  ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+                >
+              </Button>
             </span>
           </div>
           <div class="fam-place-edit__name">
-            <FormField label="Name" :error="nameAt(row, 'name')">
-              <n-input
-                v-model:value="row.name"
+            <Field label="Name" :error="nameAt(row, 'name')">
+              <TextInput
+                v-model="row.name"
                 placeholder="Velyki Sorochyntsi"
                 maxlength="500"
-                :input-props="{ 'aria-label': `Name ${index + 1}` }"
+                :aria-label="`Name ${index + 1}`"
               />
-            </FormField>
-            <FormField label="Language" optional :error="nameAt(row, 'lang')">
-              <n-input
-                v-model:value="row.lang"
+            </Field>
+            <Field label="Language" optional :error="nameAt(row, 'lang')">
+              <TextInput
+                v-model="row.lang"
                 placeholder="uk"
                 maxlength="16"
-                :input-props="{ 'aria-label': `Name ${index + 1} language` }"
+                :aria-label="`Name ${index + 1} language`"
               />
-            </FormField>
+            </Field>
           </div>
-          <FormField
+          <Field
             group
             label="In use"
             :hint="recordedAs(row) || 'A year or a date; both empty: always'"
             :error="nameAt(row, 'valid')"
           >
             <div class="fam-place-edit__range">
-              <n-input
-                v-model:value="row.valid.from"
+              <TextInput
+                v-model="row.valid.from"
                 placeholder="from, e.g. 1919"
                 maxlength="90"
-                :input-props="{ 'aria-label': `Name ${index + 1} in use from` }"
+                :aria-label="`Name ${index + 1} in use from`"
               />
-              <n-input
-                v-model:value="row.valid.to"
+              <TextInput
+                v-model="row.valid.to"
                 placeholder="until, e.g. 1925"
                 maxlength="90"
-                :input-props="{ 'aria-label': `Name ${index + 1} in use until` }"
+                :aria-label="`Name ${index + 1} in use until`"
               />
             </div>
-          </FormField>
+          </Field>
           <InlineNotice v-if="rowAt('names', row)" tone="error">{{
             rowAt('names', row)
           }}</InlineNotice>
         </section>
         <InlineNotice v-if="listAt('names')" tone="error">{{ listAt('names') }}</InlineNotice>
-        <SoftButton size="small" class="fam-place-edit__add" :disabled="saving" @click="addName">
-          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add name
-        </SoftButton>
+        <Button
+          variant="soft"
+          size="small"
+          class="fam-place-edit__add"
+          :disabled="saving"
+          @click="addName"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+          >Add name
+        </Button>
 
         <SectionHeader
           title="Lies in"
@@ -469,16 +474,18 @@ async function submit() {
           <div class="fam-place-edit__head">
             <span class="fam-place-edit__title">Jurisdiction {{ index + 1 }}</span>
             <span class="fam-place-edit__tools">
-              <SoftButton
-                size="tiny"
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Remove jurisdiction ${index + 1}`"
                 :disabled="saving"
                 @click="parents.splice(index, 1)"
               >
-                <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
-              </SoftButton>
+                <template #icon
+                  ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+                >
+              </Button>
             </span>
           </div>
           <PlaceSearchPick
@@ -491,7 +498,7 @@ async function submit() {
             :error="parentAt(row, 'parent_id')"
             @pick="(place) => pickParent(row, place)"
           />
-          <FormField v-else group label="Lay in" :error="parentAt(row, 'parent_id')">
+          <Field v-else group label="Lay in" :error="parentAt(row, 'parent_id')">
             <div class="fam-place-edit__picked">
               <span class="fam-place-edit__picked-name">
                 <span class="fam-row-title">{{ row.parent.name }}</span>
@@ -499,83 +506,92 @@ async function submit() {
                   placeWithin(row.parent)
                 }}</span>
               </span>
-              <SoftButton size="tiny" :disabled="saving" @click="row.picking = true"
-                >Change<span class="sr-only"> jurisdiction {{ index + 1 }}</span></SoftButton
+              <Button variant="soft" size="small" :disabled="saving" @click="row.picking = true"
+                >Change<span class="sr-only"> jurisdiction {{ index + 1 }}</span></Button
               >
             </div>
-          </FormField>
-          <FormField
+          </Field>
+          <Field
             group
             label="When"
             :hint="recordedAs(row) || 'A year or a date; both empty: always'"
             :error="parentAt(row, 'valid')"
           >
             <div class="fam-place-edit__range">
-              <n-input
-                v-model:value="row.valid.from"
+              <TextInput
+                v-model="row.valid.from"
                 placeholder="from, e.g. 1923"
                 maxlength="90"
-                :input-props="{ 'aria-label': `Jurisdiction ${index + 1} from` }"
+                :aria-label="`Jurisdiction ${index + 1} from`"
               />
-              <n-input
-                v-model:value="row.valid.to"
+              <TextInput
+                v-model="row.valid.to"
                 placeholder="until, e.g. 1937"
                 maxlength="90"
-                :input-props="{ 'aria-label': `Jurisdiction ${index + 1} until` }"
+                :aria-label="`Jurisdiction ${index + 1} until`"
               />
             </div>
-          </FormField>
+          </Field>
           <InlineNotice v-if="rowAt('parents', row)" tone="error">{{
             rowAt('parents', row)
           }}</InlineNotice>
         </section>
         <InlineNotice v-if="listAt('parents')" tone="error">{{ listAt('parents') }}</InlineNotice>
-        <SoftButton size="small" class="fam-place-edit__add" :disabled="saving" @click="addParent">
-          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add
-          jurisdiction
-        </SoftButton>
+        <Button
+          variant="soft"
+          size="small"
+          class="fam-place-edit__add"
+          :disabled="saving"
+          @click="addParent"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+          >Add jurisdiction
+        </Button>
 
         <div class="fam-place-edit__coords">
-          <FormField label="Latitude" optional hint="Both or neither" :error="at('latitude')">
-            <n-input
-              v-model:value="latitude"
+          <Field label="Latitude" optional hint="Both or neither" :error="at('latitude')">
+            <TextInput
+              v-model="latitude"
               placeholder="49.98"
               maxlength="20"
-              :input-props="{ 'aria-label': 'Latitude', inputmode: 'decimal' }"
+              :aria-label="'Latitude'"
+              inputmode="decimal"
             />
-          </FormField>
-          <FormField label="Longitude" optional :error="at('longitude')">
-            <n-input
-              v-model:value="longitude"
+          </Field>
+          <Field label="Longitude" optional :error="at('longitude')">
+            <TextInput
+              v-model="longitude"
               placeholder="33.62"
               maxlength="20"
-              :input-props="{ 'aria-label': 'Longitude', inputmode: 'decimal' }"
+              :aria-label="'Longitude'"
+              inputmode="decimal"
             />
-          </FormField>
+          </Field>
         </div>
-        <FormField label="Note" optional :error="at('note')">
-          <n-input
-            v-model:value="note"
-            type="textarea"
-            :autosize="{ minRows: 2, maxRows: 8 }"
+        <Field label="Note" optional :error="at('note')">
+          <TextArea
+            v-model="note"
+            :min-rows="2"
+            :max-rows="8"
             maxlength="20000"
             placeholder="What is known about the place, where its records are"
-            :input-props="{ 'aria-label': 'Place note' }"
+            aria-label="Place note"
           />
-        </FormField>
+        </Field>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="archive.active" @click="save">
+        <Button variant="soft" :disabled="saving" @click="requestClose">Cancel</Button>
+        <Button variant="primary" :loading="saving" :disabled="archive.active" @click="save">
           {{ editing ? 'Save place' : 'Add place' }}
-        </ActionButton>
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

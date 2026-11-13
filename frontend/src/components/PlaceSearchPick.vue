@@ -1,7 +1,6 @@
 <script setup lang="ts">
+import { Icon, Field, Row, SearchInput, useRequestGate } from '@inator/ui-kit/v2'
 import { computed, onMounted, ref, watch } from 'vue'
-import { NIcon } from 'naive-ui'
-import { FormField, InteractiveRow, SearchInput, useRequestGate } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { PlaceSummary } from '../api/contracts'
 import { placeWithin, placeTypeIcon, placeTypeLabel } from '../lib/places'
@@ -63,7 +62,7 @@ function sub(place: PlaceSummary): string {
 </script>
 
 <template>
-  <FormField surface group :label="label" :hint="hint" :error="error">
+  <Field group :label="label" :hint="hint" :error="error">
     <SearchInput
       v-model="query"
       placeholder="Any name, any era: Poltava, Полтава"
@@ -71,28 +70,24 @@ function sub(place: PlaceSummary): string {
       :disabled="disabled"
     />
     <div v-if="results.length" class="fam-place-pick__results">
-      <InteractiveRow
-        v-for="(item, index) in results.slice(0, 8)"
+      <Row
+        v-for="item in results.slice(0, 8)"
         :key="item.id"
-        :last="index === Math.min(results.length, 8) - 1"
         :disabled="disabled"
         :aria-label="`${item.full_name}, ${placeTypeLabel(item.type)}`"
         @activate="emit('pick', item)"
       >
         <template #leading>
-          <n-icon
-            class="fam-place-pick__icon"
-            :component="placeTypeIcon(item.type)"
-            size="16"
-            aria-hidden="true"
-          />
+          <Icon class="fam-place-pick__icon" :size="16" aria-hidden="true"
+            ><component :is="placeTypeIcon(item.type)" /></Icon
+          >
         </template>
         <span class="fam-row-title">{{ item.name }}</span>
         <span v-if="sub(item)" class="fam-row-sub fam-ellipsis">{{ sub(item) }}</span>
-      </InteractiveRow>
+      </Row>
     </div>
     <p v-else-if="searched && query.trim()" class="fam-place-pick__muted">No place matches.</p>
-  </FormField>
+  </Field>
 </template>
 
 <style scoped>

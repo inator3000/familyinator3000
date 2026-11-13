@@ -1,7 +1,7 @@
 <script setup lang="ts">
+import { TextInput, TextArea, Field, Select } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { NInput } from 'naive-ui'
-import { FormField, FormSelect, type FormSelectValue } from '@inator/ui-kit'
+import { type FormSelectValue } from '@inator/ui-kit'
 import type { CitationDraft } from '../lib/citations'
 import { CITATION_QUALITIES, type CitationQuality, problemsUnder } from '../lib/sources'
 import SourceFields from './SourceFields.vue'
@@ -43,48 +43,48 @@ const at = (path: string) => props.problems?.[path] ?? ''
     <SourceFields v-model="draft.source.draft" compact :problems="ownSource" :disabled="disabled" />
   </div>
   <div class="fam-cite-fields__grid">
-    <FormField surface label="Page" optional :error="at('page')">
-      <n-input
-        v-model:value="draft.page"
+    <Field label="Page" optional :error="at('page')">
+      <TextInput
+        v-model="draft.page"
         placeholder="ark. 45, p. 2"
         maxlength="500"
         :disabled="disabled"
-        :input-props="{ 'aria-label': 'Page' }"
+        aria-label="Page"
       />
-    </FormField>
-    <FormField surface group label="Quality" :error="at('quality')">
-      <FormSelect
-        :value="quality"
+    </Field>
+    <Field group label="Quality" :error="at('quality')">
+      <Select
+        :model-value="quality"
         :options="qualityOptions"
         :disabled="disabled"
         aria-label="Quality"
-        @update:value="setQuality"
+        @update:model-value="setQuality"
       />
-    </FormField>
+    </Field>
   </div>
   <p class="fam-cite-fields__hint">{{ qualityHint }}</p>
-  <FormField surface label="Text of the record" optional :error="at('excerpt')">
-    <n-input
-      v-model:value="draft.excerpt"
-      type="textarea"
+  <Field label="Text of the record" optional :error="at('excerpt')">
+    <TextArea
+      v-model="draft.excerpt"
       placeholder="What the record says, as written"
-      :autosize="{ minRows: 2, maxRows: 10 }"
+      :min-rows="2"
+      :max-rows="10"
       maxlength="20000"
       :disabled="disabled"
-      :input-props="{ 'aria-label': 'Text of the record' }"
+      aria-label="Text of the record"
     />
-  </FormField>
-  <FormField surface label="Note" optional :error="at('note')">
-    <n-input
-      v-model:value="draft.note"
-      type="textarea"
+  </Field>
+  <Field label="Note" optional :error="at('note')">
+    <TextArea
+      v-model="draft.note"
       placeholder="What you make of it"
-      :autosize="{ minRows: 1, maxRows: 6 }"
+      :min-rows="1"
+      :max-rows="6"
       maxlength="20000"
       :disabled="disabled"
-      :input-props="{ 'aria-label': 'Citation note' }"
+      aria-label="Citation note"
     />
-  </FormField>
+  </Field>
 </template>
 
 <style scoped>

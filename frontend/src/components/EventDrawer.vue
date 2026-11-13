@@ -1,25 +1,26 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { NIcon, NInput } from 'naive-ui'
-import { AddOutline, CloseOutline, TrashOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
-  FormField,
-  FormSelect,
-  type FormSelectOption,
+  TextInput,
+  TextArea,
+  Icon,
+  Button,
+  Field,
+  Select,
+  type SelectOption,
   FormStack,
   InlineNotice,
-  InteractiveRow,
-  ModalCard,
+  Row,
+  Modal,
   ModalFooter,
   SearchInput,
   SectionHeader,
   SegmentedPicker,
-  SoftButton,
-  useAsyncAction,
   useRequestGate,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, ref, watch } from 'vue'
+import { AddOutline, CloseOutline, TrashOutline } from '@vicons/ionicons5'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -135,22 +136,16 @@ const typeLabel = computed(() => {
   return [...PERSON_TYPES, ...FAMILY_TYPES].find((t) => t.value === choice.value)?.label ?? 'Event'
 })
 const typeOptions = computed(() => {
-  const groups: FormSelectOption[] = [
-    {
-      type: 'group',
-      label: 'Person',
-      key: 'person',
-      children: [...PERSON_TYPES, { label: 'Custom event', value: 'custom' }],
-    },
-  ]
+  const options: SelectOption[] = [...PERSON_TYPES, { label: 'Custom event', value: 'custom' }].map(
+    (item) => ({ ...item, group: 'Person' }),
+  )
   if (families.value.length || forFamily.value)
-    groups.push({
-      type: 'group',
-      label: 'Family',
-      key: 'family',
-      children: [...FAMILY_TYPES, { label: 'Custom family event', value: 'family_custom' }],
-    })
-  return groups
+    options.push(
+      ...[...FAMILY_TYPES, { label: 'Custom family event', value: 'family_custom' }].map(
+        (item) => ({ ...item, group: 'Family' }),
+      ),
+    )
+  return options
 })
 const familyOptions = computed(() => {
   const options = families.value.map((family) => ({
@@ -299,7 +294,7 @@ function open(request: EventRequest = {}) {
 }
 
 // What the user can change, as the form opened: closing asks before throwing a change
-// away (the kit's ModalCard `dirty`). Photos are stored as they are added.
+// away (the kit's Modal `dirty`). Photos are stored as they are added.
 function snapshot() {
   return draftSnapshot([
     choice.value,
@@ -502,7 +497,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     :title="title"
     :subtitle="person.display_name"
@@ -512,18 +507,18 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
   >
     <form class="fam-event" @submit.prevent="save">
       <FormStack>
-        <FormField label="Event type" :error="typeError">
-          <FormSelect
-            :value="choice"
+        <Field label="Event type" :error="typeError">
+          <Select
+            :model-value="choice"
             :options="typeOptions"
             placeholder="Choose a type"
             aria-label="Event type"
-            @update:value="(value) => (choice = value as TypeChoice)"
+            @update:model-value="(value) => (choice = value as TypeChoice)"
           />
-        </FormField>
-        <FormField v-if="isCustom" label="Event name" :error="customError">
-          <n-input v-model:value="customType" placeholder="e.g. Name day" maxlength="100" />
-        </FormField>
+        </Field>
+        <Field v-if="isCustom" label="Event name" :error="customError">
+          <TextInput v-model="customType" placeholder="e.g. Name day" maxlength="100" />
+        </Field>
 
         <DateInput
           :key="formKey"
@@ -541,24 +536,24 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           @pending="(value: boolean) => (placePending = value)"
           @typing="(value: boolean) => (placeTyped = value)"
         />
-        <FormField
+        <Field
           label="As written in the record"
           optional
           hint="the place in the record's own words"
           :error="errorAt(errors, 'place_text')"
         >
-          <n-input
-            v-model:value="placeText"
+          <TextInput
+            v-model="placeText"
             placeholder="s. Sorochintsy, Myrgorod uyezd"
             maxlength="500"
-            :input-props="{ 'aria-label': 'Place as written in the record' }"
+            aria-label="Place as written in the record"
           />
-        </FormField>
-        <FormField label="Description" optional :error="errorAt(errors, 'description')">
-          <n-input v-model:value="description" placeholder="Fitter, Red Army, …" maxlength="500" />
-        </FormField>
+        </Field>
+        <Field label="Description" optional :error="errorAt(errors, 'description')">
+          <TextInput v-model="description" placeholder="Fitter, Red Army, …" maxlength="500" />
+        </Field>
 
-        <FormField v-if="forFamily" group label="Family" :error="peopleError">
+        <Field v-if="forFamily" group label="Family" :error="peopleError">
           <SegmentedPicker
             v-if="familyOptions.length > 1"
             v-model="familyId"
@@ -571,8 +566,8 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           <p v-else class="fam-event__muted"
             >Add a partner first: family events belong to a family.</p
           >
-        </FormField>
-        <FormField v-else group label="People" hint="who the event is about" :error="peopleError">
+        </Field>
+        <Field v-else group label="People" hint="who the event is about" :error="peopleError">
           <div class="fam-chip-row">
             <span v-for="someone in principals" :key="someone.id" class="fam-event__chip">
               <Portrait :id="someone.id" :url="someone.portrait_url" :size="20" />
@@ -584,7 +579,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
                 :aria-label="`Remove ${someone.name}`"
                 @click="dropPrincipal(someone.id)"
               >
-                <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
+                <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
               </button>
             </span>
             <button
@@ -593,12 +588,12 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               class="fam-event__add"
               @click="startPicking('principal')"
             >
-              <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add principal
+              <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add principal
             </button>
           </div>
-        </FormField>
+        </Field>
 
-        <FormField group label="Others" optional hint="witnesses, godparents, officiant, informant">
+        <Field group label="Others" optional hint="witnesses, godparents, officiant, informant">
           <div class="fam-chip-row">
             <span v-for="other in others" :key="other.id" class="fam-event__chip">
               <Portrait :id="other.id" :url="other.portrait_url" :size="20" />
@@ -611,7 +606,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
                 :aria-label="`Remove ${other.name}`"
                 @click="dropOther(other.id)"
               >
-                <n-icon aria-hidden="true" :component="CloseOutline" size="14" />
+                <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
               </button>
             </span>
             <button
@@ -620,12 +615,12 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               class="fam-event__add"
               @click="startPicking('other')"
             >
-              <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add person
+              <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add person
             </button>
           </div>
-        </FormField>
+        </Field>
 
-        <FormField
+        <Field
           v-if="picking"
           group
           :label="picking === 'principal' ? 'Add principal' : 'Add a witness or another role'"
@@ -644,24 +639,19 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
             aria-label="Search people"
           />
           <div v-if="shownResults.length" class="fam-event__results">
-            <InteractiveRow
-              v-for="(item, index) in shownResults"
-              :key="item.id"
-              :last="index === shownResults.length - 1"
-              @activate="pick(item)"
-            >
+            <Row v-for="item in shownResults" :key="item.id" @activate="pick(item)">
               <template #leading
                 ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
               >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </InteractiveRow>
+            </Row>
           </div>
           <p v-else-if="query.trim()" class="fam-event__muted">Nobody by that name yet.</p>
           <div>
-            <SoftButton size="tiny" @click="stopPicking">Done</SoftButton>
+            <Button variant="soft" size="small" @click="stopPicking">Done</Button>
           </div>
-        </FormField>
+        </Field>
 
         <SectionHeader
           title="Sources"
@@ -688,15 +678,15 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           />
         </template>
 
-        <FormField label="Note" optional :error="errorAt(errors, 'note')">
-          <n-input
-            v-model:value="note"
-            type="textarea"
+        <Field label="Note" optional :error="errorAt(errors, 'note')">
+          <TextArea
+            v-model="note"
             placeholder="What the record or the family says"
-            :autosize="{ minRows: 2, maxRows: 8 }"
+            :min-rows="2"
+            :max-rows="8"
             maxlength="20000"
           />
-        </FormField>
+        </Field>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
@@ -704,21 +694,29 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
     <template #footer="{ requestClose }">
       <ModalFooter>
         <template v-if="editing" #meta>
-          <SoftButton tone="danger" :disabled="archive.active || busy" @click="confirming = true">
-            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-          </SoftButton>
+          <Button
+            variant="soft"
+            tone="danger"
+            :disabled="archive.active || busy"
+            @click="confirming = true"
+          >
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            >Delete
+          </Button>
         </template>
-        <SoftButton :disabled="busy" @click="requestClose">Cancel</SoftButton>
-        <ActionButton
+        <Button variant="soft" :disabled="busy" @click="requestClose">Cancel</Button>
+        <Button
+          variant="primary"
           :loading="saving"
           :disabled="archive.active || deleting || placePending"
           @click="save"
-          >Save event</ActionButton
+          >Save event</Button
         >
       </ModalFooter>
     </template>
-  </ModalCard>
-  <ModalCard
+  </Modal>
+  <Modal
     :show="confirming"
     :title="deleteTitle"
     size="compact"
@@ -729,13 +727,21 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
     <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-        </SoftButton>
+        <Button variant="soft" :disabled="deleting" @click="confirming = false">Cancel</Button>
+        <Button
+          variant="soft"
+          tone="danger"
+          :loading="deleting"
+          :disabled="archive.active"
+          @click="remove"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          >Delete
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

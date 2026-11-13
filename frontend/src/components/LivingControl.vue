@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Field, SegmentedPicker } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { FormField, SegmentedPicker } from '@inator/ui-kit'
 import { choiceOf, type LivingChoice, overrideOf, overrideText } from '../lib/living'
 
 const props = defineProps<{
@@ -28,10 +28,10 @@ const sentence = computed(() =>
 </script>
 
 <template>
-  <FormField surface group label="Living" :error="error">
+  <Field group label="Living" :error="error">
     <SegmentedPicker v-model="choice" :options="options" aria-label="Living" size="small" />
     <p v-if="sentence" class="fam-living-control__why" aria-live="polite">{{ sentence }}</p>
-  </FormField>
+  </Field>
 </template>
 
 <style scoped>

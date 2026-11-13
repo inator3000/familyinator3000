@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { SelectChip } from '@inator/ui-kit'
+import { SelectChip } from '@inator/ui-kit/v2'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,9 +9,9 @@ const mocks = vi.hoisted(() => {
   globalThis.fetch = (...args) => fetcher(...args)
   return { fetcher, success: vi.fn(), warning: vi.fn() }
 })
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: mocks.success, error: vi.fn(), warning: mocks.warning }),
+vi.mock('@inator/ui-kit/v2', async (original) => ({
+  ...(await original<typeof import('@inator/ui-kit/v2')>()),
+  useToast: () => ({ success: mocks.success, error: vi.fn(), warning: mocks.warning }),
 }))
 
 import { setTokensFromResponse } from '../../src/api/client'
@@ -194,7 +194,7 @@ describe('Edit a family', () => {
     await new Promise((resolve) => setTimeout(resolve, 400))
     await flushPromises()
   }
-  const focusedPopup = () => document.activeElement?.closest('[role="dialog"]')?.textContent ?? ''
+  const focusedPopup = () => document.activeElement?.closest('dialog[open]')?.textContent ?? ''
 
   async function open(familyId = FAMILY) {
     wrapper = mount(FamilyEditorDrawer, {
@@ -296,11 +296,10 @@ describe('Edit a family', () => {
     await opened()
     expect(focusedPopup()).toContain('stay in the archive')
 
-    document.dispatchEvent(
-      new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
-    )
+    const confirmation = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)!
+    confirmation.dispatchEvent(new Event('cancel', { cancelable: true }))
     await opened()
-    expect(text()).not.toContain('stay in the archive')
+    expect(confirmation.open).toBe(false)
     expect(text()).toContain('Petro Kovalenko')
     expect(sent('DELETE')).toEqual([])
   })
@@ -310,7 +309,7 @@ describe('Edit a family', () => {
     const chip = button('Andrii Kovalenko to Liudmyla Sydorenko: Birth')
     chip.click()
     await flushPromises()
-    const options = [...document.body.querySelectorAll<HTMLElement>('.n-dropdown-option')]
+    const options = [...chip.parentElement!.querySelectorAll<HTMLElement>('[role=option]')]
     // A step-parent is a partner of the child's parent, never a link: no Step here.
     expect(options.map((option) => option.textContent?.trim())).toEqual([
       'Birth',
@@ -319,7 +318,7 @@ describe('Edit a family', () => {
       'Unknown',
     ])
     const foster = options.find((option) => option.textContent?.trim() === 'Foster')
-    foster!.querySelector<HTMLElement>('.n-dropdown-option-body')!.click()
+    foster!.click()
     await flushPromises()
 
     const changes = sent().filter((request) => request.method === 'PATCH')
@@ -334,7 +333,10 @@ describe('Edit a family', () => {
     button('Remove Liudmyla Sydorenko from the family').click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')
+        ?.disabled,
+    ).toBe(true)
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )
@@ -564,7 +566,7 @@ describe('Edit a family', () => {
     button('Add a new child').click()
     await flushPromises()
 
-    const dialogs = [...document.body.querySelectorAll('[role="dialog"]')]
+    const dialogs = [...document.body.querySelectorAll('dialog[open]')]
     expect(dialogs).toHaveLength(2)
     // The add form opens over the editor.
     const form = dialogs[1]!
@@ -738,9 +740,9 @@ describe('Edit a family', () => {
       await flushPromises()
 
       expect(sent('POST')).toEqual([])
-      expect(
-        control('Source title', andrii()).closest('.inator-form-field')!.textContent,
-      ).toContain('Give the source a title')
+      expect(control('Source title', andrii()).closest('.ik-field')!.textContent).toContain(
+        'Give the source a title',
+      )
     })
 
     it('shows the server’s message for a new source’s title on that field', async () => {
@@ -757,7 +759,7 @@ describe('Edit a family', () => {
       buttonNamed('Add evidence', andrii()).click()
       await flushPromises()
 
-      const field = control('Source title', andrii()).closest('.inator-form-field')!
+      const field = control('Source title', andrii()).closest('.ik-field')!
       expect(field.textContent).toContain('Title is too long')
       expect(andrii().querySelector('.fam-family__evidence-body > [role="alert"]')).toBeNull()
     })

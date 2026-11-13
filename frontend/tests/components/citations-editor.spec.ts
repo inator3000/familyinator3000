@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FormSelect } from '@inator/ui-kit'
+import { Select as FormSelect } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Citation } from '../../src/api/contracts'
 import CitationFields from '../../src/components/CitationFields.vue'
@@ -92,7 +92,7 @@ describe('Citations editor', () => {
     wrapper!
       .findAllComponents(CitationFields)
       [index]!.findComponent(FormSelect)
-      .vm.$emit('update:value', value)
+      .vm.$emit('update:modelValue', value)
   }
 
   it('cites an existing source found by search, with its page and quality', async () => {

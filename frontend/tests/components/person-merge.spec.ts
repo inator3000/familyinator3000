@@ -113,7 +113,9 @@ function buttons(label: string): HTMLButtonElement[] {
   )
 }
 const modalText = () =>
-  [...document.body.querySelectorAll('.n-modal')].map((modal) => modal.textContent ?? '').join(' ')
+  [...document.body.querySelectorAll('dialog[open]')]
+    .map((modal) => modal.textContent ?? '')
+    .join(' ')
 
 async function open(id: string = mykolaTree.focus_id) {
   router = createRouter({
@@ -136,13 +138,13 @@ async function pickTheTwin() {
   await flushPromises()
   await new Promise((resolve) => setTimeout(resolve, 0))
   await flushPromises()
-  const offered = [...document.body.querySelectorAll('.n-modal [aria-label$="1998"]')].map((row) =>
-    row.getAttribute('aria-label'),
+  const offered = [...document.body.querySelectorAll('dialog[open] [aria-label$="1998"]')].map(
+    (row) => row.getAttribute('aria-label'),
   )
   // Never the person themself.
   expect(offered).toEqual(['Микола Коваленко, 1922 – 1998'])
   document.body
-    .querySelector<HTMLElement>('.n-modal [aria-label="Микола Коваленко, 1922 – 1998"]')!
+    .querySelector<HTMLElement>('dialog[open] [aria-label="Микола Коваленко, 1922 – 1998"]')!
     .click()
   await flushPromises()
 }
@@ -183,8 +185,8 @@ describe('merging a duplicate person', () => {
     await pickTheTwin()
 
     // Side by side: the page's person goes, the picked one stays.
-    const sides = [...document.body.querySelectorAll('.n-modal section[aria-label]')].map((side) =>
-      side.getAttribute('aria-label'),
+    const sides = [...document.body.querySelectorAll('dialog[open] section[aria-label]')].map(
+      (side) => side.getAttribute('aria-label'),
     )
     expect(sides.slice(0, 2)).toEqual(['Merged and deleted', 'Stays'])
     const text = modalText()
@@ -206,7 +208,9 @@ describe('merging a duplicate person', () => {
     buttons('Merge').at(-1)!.click()
     buttons('Merge').at(-1)!.click()
     await flushPromises()
-    expect(buttons('Cancel').at(-1)!.disabled).toBe(true)
+    expect(
+      buttons('Cancel').find((button) => !button.closest('dialog:not([open])'))!.disabled,
+    ).toBe(true)
     answer(Response.json({ person: after(), moves: MOVES, relation_conflicts: [] }))
     await flushPromises()
 
@@ -295,7 +299,7 @@ describe('merging a duplicate person', () => {
       })
     await open()
     await pickTheTwin()
-    const groups = [...document.body.querySelectorAll<HTMLElement>('.n-modal fieldset')]
+    const groups = [...document.body.querySelectorAll<HTMLElement>('dialog[open] fieldset')]
     expect(groups.map((group) => group.textContent)).toEqual([
       expect.stringContaining('child of Петро Коваленко with Ольга'),
       expect.stringContaining('child of Петро Коваленко with Марія'),
@@ -337,12 +341,12 @@ describe('merging a duplicate person', () => {
       })
     await open()
     await pickTheTwin()
-    const groups = [...document.body.querySelectorAll<HTMLElement>('.n-modal fieldset')]
+    const groups = [...document.body.querySelectorAll<HTMLElement>('dialog[open] fieldset')]
     expect(groups.map((group) => group.textContent)).toEqual([
       expect.stringContaining('child of Петро Коваленко in family 1 of 2'),
       expect.stringContaining('child of Петро Коваленко in family 2 of 2'),
     ])
-    const labelled = [...document.body.querySelectorAll('.n-modal fieldset [aria-label]')]
+    const labelled = [...document.body.querySelectorAll('dialog[open] fieldset [aria-label]')]
     expect(labelled.map((control) => control.getAttribute('aria-label'))).toEqual([
       expect.stringContaining('in family 1 of 2'),
       expect.stringContaining('in family 2 of 2'),
@@ -409,7 +413,7 @@ describe('merging a duplicate person', () => {
       })
     await open()
     await pickTheTwin()
-    const group = document.body.querySelector<HTMLElement>('.n-modal fieldset')!
+    const group = document.body.querySelector<HTMLElement>('dialog[open] fieldset')!
     expect(group.textContent).toContain('Іван Коваленко, child of Микола Коваленко')
     expect(modalText()).not.toContain('are both children of one family')
     const radios = [...group.querySelectorAll<HTMLElement>('[role="radio"]')]

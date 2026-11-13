@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { Icon, Button } from '@inator/ui-kit/v2'
 import { ref, watch } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
-import { SoftButton } from '@inator/ui-kit'
 import {
   type CitationDraft,
   type CitationProblems,
@@ -91,10 +90,12 @@ const rowError = (key: number) => props.problems?.[key]?.[''] ?? ''
     </ol>
     <CiteSourcePicker v-if="picking" :disabled="disabled" @pick="add" @cancel="picking = false" />
     <div v-else>
-      <SoftButton size="small" :disabled="disabled" @click="picking = true">
-        <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>
+      <Button variant="soft" size="small" :disabled="disabled" @click="picking = true">
+        <template #icon
+          ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+        >
         {{ addLabel ?? 'Cite a source' }}
-      </SoftButton>
+      </Button>
     </div>
   </div>
 </template>

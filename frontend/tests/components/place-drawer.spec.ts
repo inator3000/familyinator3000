@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ModalCard } from '@inator/ui-kit'
+import { Modal as ModalCard } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { PlaceRecord } from '../../src/api/contracts'
 import PlaceDrawer from '../../src/components/PlaceDrawer.vue'
@@ -279,7 +279,10 @@ describe('Place sheet', () => {
     button('Add place').click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')
+        ?.disabled,
+    ).toBe(true)
     expect(button('Cancel').disabled).toBe(true)
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),

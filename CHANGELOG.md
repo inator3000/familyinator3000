@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shared person, family, event, source and place editing forms use native ui-kit v2.
+
 - Shared photo viewer, media editing, linking, upload and crop dialogs use native ui-kit v2.
 
 - GEDCOM import, review, history and missing-file dialogs use native ui-kit v2 controls.

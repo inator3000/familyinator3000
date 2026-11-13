@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
-import { ModalCard } from '@inator/ui-kit'
+import { Modal as ModalCard } from '@inator/ui-kit/v2'
 import EventDrawer from '../../src/components/EventDrawer.vue'
 import {
   buttonNamed,
@@ -408,7 +408,7 @@ describe('Event sheet', () => {
       button('Save event').click()
       await flushPromises()
 
-      const titleField = control('Source title').closest('.inator-form-field')!
+      const titleField = control('Source title').closest('.ik-field')!
       expect(titleField.textContent).toContain('String should have at most 500 characters')
       expect(document.body.textContent).not.toContain('The event could not be saved')
       expect(sheetOpen()).toBe(true)
@@ -445,7 +445,7 @@ describe('Event sheet', () => {
       await flushPromises()
 
       expect(sent('POST', '/events')).toEqual([])
-      expect(control('Source title').closest('.inator-form-field')!.textContent).toContain(
+      expect(control('Source title').closest('.ik-field')!.textContent).toContain(
         'Give the source a title',
       )
     })
@@ -546,7 +546,10 @@ describe('Event sheet', () => {
     button('Save event').click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')
+        ?.disabled,
+    ).toBe(true)
     expect(button('Cancel').disabled).toBe(true)
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),

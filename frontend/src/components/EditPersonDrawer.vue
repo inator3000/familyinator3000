@@ -1,6 +1,20 @@
 <script setup lang="ts">
+import {
+  TextInput,
+  TextArea,
+  Icon,
+  Button,
+  Field,
+  Select,
+  FormStack,
+  InlineNotice,
+  ModalFooter,
+  Modal,
+  SectionHeader,
+  SegmentedPicker,
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
 import { computed, nextTick, ref, watch } from 'vue'
-import { NIcon, NInput } from 'naive-ui'
 import {
   AddOutline,
   ArrowDownOutline,
@@ -9,20 +23,7 @@ import {
   ChevronForwardOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
-import {
-  ActionButton,
-  FormField,
-  FormSelect,
-  FormStack,
-  InlineNotice,
-  ModalFooter,
-  ModalCard,
-  SectionHeader,
-  SegmentedPicker,
-  SoftButton,
-  useAsyncAction,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { Name, NameType, Person, PersonPatch, Sex } from '../api/contracts'
 import {
@@ -143,7 +144,7 @@ function reset() {
 }
 
 // What the user can change, as the form opened (a research suggestion included):
-// closing asks before throwing a change away (the kit's ModalCard `dirty`).
+// closing asks before throwing a change away (the kit's Modal `dirty`).
 function snapshot() {
   return draftSnapshot([
     rows.value.map((row) => [nameIn(row), row.citations]),
@@ -317,7 +318,7 @@ async function submit() {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     title="Edit person"
     :subtitle="person?.display_name ?? ''"
@@ -342,8 +343,8 @@ async function submit() {
           <div class="fam-edit__name-head">
             <span class="fam-edit__name-title">{{ rowLabel(index) }}</span>
             <span class="fam-edit__tools">
-              <SoftButton
-                size="tiny"
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Move name ${index + 1} up`"
@@ -351,10 +352,12 @@ async function submit() {
                 :disabled="index === 0 || saving"
                 @click="move(index, -1)"
               >
-                <template #icon><n-icon aria-hidden="true" :component="ArrowUpOutline" /></template>
-              </SoftButton>
-              <SoftButton
-                size="tiny"
+                <template #icon
+                  ><Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon></template
+                >
+              </Button>
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Move name ${index + 1} down`"
@@ -363,42 +366,44 @@ async function submit() {
                 @click="move(index, 1)"
               >
                 <template #icon
-                  ><n-icon aria-hidden="true" :component="ArrowDownOutline" /></template
+                  ><Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon></template
                 >
-              </SoftButton>
-              <SoftButton
-                size="tiny"
+              </Button>
+              <Button
+                size="small"
                 variant="quiet"
                 icon-only
                 :aria-label="`Remove name ${index + 1}`"
                 :disabled="rows.length === 1 || saving"
                 @click="remove(index)"
               >
-                <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
-              </SoftButton>
+                <template #icon
+                  ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+                >
+              </Button>
             </span>
           </div>
-          <FormField label="Type" :error="fieldError(row, 'type')">
-            <FormSelect v-model:value="row.type" :options="TYPE_OPTIONS" aria-label="Name type" />
-          </FormField>
+          <Field label="Type" :error="fieldError(row, 'type')">
+            <Select v-model="row.type" :options="TYPE_OPTIONS" aria-label="Name type" />
+          </Field>
           <div class="fam-edit__grid">
-            <FormField label="Given name" :error="fieldError(row, 'given')">
-              <n-input v-model:value="row.given" placeholder="e.g. Hanna" maxlength="200" />
-            </FormField>
-            <FormField label="Patronymic" optional :error="fieldError(row, 'patronymic')">
-              <n-input v-model:value="row.patronymic" placeholder="e.g. Ivanivna" maxlength="200" />
-            </FormField>
+            <Field label="Given name" :error="fieldError(row, 'given')">
+              <TextInput v-model="row.given" placeholder="e.g. Hanna" maxlength="200" />
+            </Field>
+            <Field label="Patronymic" optional :error="fieldError(row, 'patronymic')">
+              <TextInput v-model="row.patronymic" placeholder="e.g. Ivanivna" maxlength="200" />
+            </Field>
           </div>
-          <FormField
+          <Field
             label="Surname"
             optional
             hint="Leave empty when unknown"
             :error="fieldError(row, 'surname')"
           >
-            <n-input v-model:value="row.surname" placeholder="e.g. Shevchuk" maxlength="200" />
-          </FormField>
-          <SoftButton
-            size="tiny"
+            <TextInput v-model="row.surname" placeholder="e.g. Shevchuk" maxlength="200" />
+          </Field>
+          <Button
+            size="small"
             variant="quiet"
             class="fam-edit__more"
             :aria-expanded="row.more"
@@ -406,36 +411,35 @@ async function submit() {
             @click="row.more = !row.more"
           >
             <template #icon
-              ><n-icon
-                aria-hidden="true"
-                :component="row.more ? ChevronDownOutline : ChevronForwardOutline"
-              /></template
+              ><Icon aria-hidden="true"
+                ><component :is="row.more ? ChevronDownOutline : ChevronForwardOutline" /></Icon
+              ></template
             >
             {{ row.more ? 'Less' : 'More' }}: prefix, suffix, nickname, note
-          </SoftButton>
+          </Button>
           <div v-if="row.more" :id="`fam-edit-more-${row.key}`" class="fam-edit__extra">
             <div class="fam-edit__grid">
-              <FormField label="Prefix" optional :error="fieldError(row, 'prefix')">
-                <n-input v-model:value="row.prefix" placeholder="e.g. Rev." maxlength="100" />
-              </FormField>
-              <FormField label="Suffix" optional :error="fieldError(row, 'suffix')">
-                <n-input v-model:value="row.suffix" placeholder="e.g. Jr." maxlength="100" />
-              </FormField>
+              <Field label="Prefix" optional :error="fieldError(row, 'prefix')">
+                <TextInput v-model="row.prefix" placeholder="e.g. Rev." maxlength="100" />
+              </Field>
+              <Field label="Suffix" optional :error="fieldError(row, 'suffix')">
+                <TextInput v-model="row.suffix" placeholder="e.g. Jr." maxlength="100" />
+              </Field>
             </div>
-            <FormField label="Nickname" optional :error="fieldError(row, 'nickname')">
-              <n-input v-model:value="row.nickname" placeholder="e.g. Hanusia" maxlength="200" />
-            </FormField>
-            <FormField label="Note" optional :error="fieldError(row, 'note')">
-              <n-input
-                v-model:value="row.note"
-                type="textarea"
-                :autosize="{ minRows: 2, maxRows: 6 }"
+            <Field label="Nickname" optional :error="fieldError(row, 'nickname')">
+              <TextInput v-model="row.nickname" placeholder="e.g. Hanusia" maxlength="200" />
+            </Field>
+            <Field label="Note" optional :error="fieldError(row, 'note')">
+              <TextArea
+                v-model="row.note"
+                :min-rows="2"
+                :max-rows="6"
                 placeholder="Where this name comes from"
               />
-            </FormField>
+            </Field>
           </div>
-          <SoftButton
-            size="tiny"
+          <Button
+            size="small"
             variant="quiet"
             class="fam-edit__more"
             :aria-expanded="row.sources"
@@ -443,13 +447,12 @@ async function submit() {
             @click="row.sources = !row.sources"
           >
             <template #icon
-              ><n-icon
-                aria-hidden="true"
-                :component="row.sources ? ChevronDownOutline : ChevronForwardOutline"
-              /></template
+              ><Icon aria-hidden="true"
+                ><component :is="row.sources ? ChevronDownOutline : ChevronForwardOutline" /></Icon
+              ></template
             >
             Sources for this name{{ row.citations.length ? ` · ${row.citations.length}` : '' }}
-          </SoftButton>
+          </Button>
           <div v-if="row.sources" :id="`fam-edit-sources-${row.key}`">
             <CitationsEditor
               v-model="row.citations"
@@ -463,11 +466,19 @@ async function submit() {
           }}</InlineNotice>
         </section>
         <InlineNotice v-if="errors.names" tone="error">{{ errors.names }}</InlineNotice>
-        <SoftButton size="small" class="fam-edit__add" :disabled="saving" @click="addName">
-          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add name
-        </SoftButton>
+        <Button
+          variant="soft"
+          size="small"
+          class="fam-edit__add"
+          :disabled="saving"
+          @click="addName"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+          >Add name
+        </Button>
 
-        <FormField group label="Sex" :error="errors.sex">
+        <Field group label="Sex" :error="errors.sex">
           <SegmentedPicker
             v-model="sex"
             :options="SEX_OPTIONS"
@@ -475,27 +486,29 @@ async function submit() {
             size="small"
             fit="content"
           />
-        </FormField>
+        </Field>
         <LivingControl v-model="override" :records="records" :error="errors.living_override" />
-        <FormField label="Biography" optional :error="errors.biography">
-          <n-input
-            v-model:value="biography"
-            type="textarea"
-            :autosize="{ minRows: 4, maxRows: 14 }"
+        <Field label="Biography" optional :error="errors.biography">
+          <TextArea
+            v-model="biography"
+            :min-rows="4"
+            :max-rows="14"
             placeholder="What the family remembers: work, moves, stories"
           />
-        </FormField>
+        </Field>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="archive.active" @click="save">Save</ActionButton>
+        <Button variant="soft" :disabled="saving" @click="requestClose">Cancel</Button>
+        <Button variant="primary" :loading="saving" :disabled="archive.active" @click="save"
+          >Save</Button
+        >
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
-import { FormSelect } from '@inator/ui-kit'
+import { Select as FormSelect } from '@inator/ui-kit/v2'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import { pressOutside } from '../support/modal'
 
@@ -179,7 +179,7 @@ describe('Add a relative', () => {
     const options = otherParent().props('options') as { label: string; value: string }[]
     const option = options.find((item) => item.label === label)
     if (!option) throw new Error(`no ${label} option`)
-    otherParent().vm.$emit('update:value', option.value)
+    otherParent().vm.$emit('update:modelValue', option.value)
     await flushPromises()
   }
   async function saveIvan() {
@@ -219,20 +219,20 @@ describe('Add a relative', () => {
       'Without a partner',
       'Someone else…',
     ])
-    expect(otherParent().props('value')).toBe(HANNA_FAMILY)
+    expect(otherParent().props('modelValue')).toBe(HANNA_FAMILY)
     expect((await saveIvan()).family_id).toBe(HANNA_FAMILY)
   })
 
   it('starts on the latest ongoing partner', async () => {
     // Undated: the one added last.
     await open()
-    expect(otherParent().props('value')).toBe(OTHER_FAMILY)
+    expect(otherParent().props('modelValue')).toBe(OTHER_FAMILY)
     wrapper!.unmount()
 
     // An ended family is not the default while another is ongoing.
     partnerFamilies = [family(HANNA_FAMILY, HANNA), family(OTHER_FAMILY, LIUDMYLA, { ended: true })]
     await open()
-    expect(otherParent().props('value')).toBe(HANNA_FAMILY)
+    expect(otherParent().props('modelValue')).toBe(HANNA_FAMILY)
     wrapper!.unmount()
 
     // Dated: the latest marriage, whatever order they were added in.
@@ -241,7 +241,7 @@ describe('Add a relative', () => {
       family(OTHER_FAMILY, LIUDMYLA, { marriage: married(1950) }),
     ]
     await open()
-    expect(otherParent().props('value')).toBe(HANNA_FAMILY)
+    expect(otherParent().props('modelValue')).toBe(HANNA_FAMILY)
   })
 
   it('starts on Without a partner when there is no partner, and sends it', async () => {
@@ -296,7 +296,7 @@ describe('Add a relative', () => {
       family(BIRTH_ALONE, null, { children: [child('Marko', 'birth')] }),
     ]
     await open()
-    expect(otherParent().props('value')).toBe(BIRTH_ALONE)
+    expect(otherParent().props('modelValue')).toBe(BIRTH_ALONE)
     wrapper!.unmount()
     // Two of them: which one is not for the form to guess.
     const SECOND_ALONE = '01a1556d-0000-7000-8000-00000000000f'
@@ -305,7 +305,7 @@ describe('Add a relative', () => {
       family(SECOND_ALONE, null, { children: [child('Luka', 'birth')] }),
     ]
     await open()
-    expect(otherParent().props('value')).toBe('new-without-partner')
+    expect(otherParent().props('modelValue')).toBe('new-without-partner')
     wrapper!.unmount()
     partnerFamilies = [family(ADOPTED_ALONE, null, { children: [child('Yarema', 'adopted')] })]
     await open()
@@ -314,7 +314,7 @@ describe('Add a relative', () => {
       'Without a partner, a new family',
       'Someone else…',
     ])
-    expect(otherParent().props('value')).toBe('new-without-partner')
+    expect(otherParent().props('modelValue')).toBe('new-without-partner')
   })
 
   it('keeps the field shut until the person’s families are in', async () => {
@@ -327,11 +327,11 @@ describe('Add a relative', () => {
     })
     await open()
     expect(otherParent().props('disabled')).toBe(true)
-    expect(otherParent().props('value')).toBe(null)
+    expect(otherParent().props('modelValue')).toBe(null)
     release()
     await flushPromises()
     expect(otherParent().props('disabled')).toBe(false)
-    expect(otherParent().props('value')).toBe(OTHER_FAMILY)
+    expect(otherParent().props('modelValue')).toBe(OTHER_FAMILY)
   })
 
   it('makes a new couple with someone else picked by a search, leaving out the partners', async () => {
@@ -778,7 +778,10 @@ describe('Add a relative', () => {
     button('Save').click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')
+        ?.disabled,
+    ).toBe(true)
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
     )

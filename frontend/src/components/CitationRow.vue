@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { Icon, Button } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { NIcon } from 'naive-ui'
 import { ChevronDownOutline, ChevronForwardOutline, CloseOutline } from '@vicons/ionicons5'
-import { SoftButton } from '@inator/ui-kit'
 import SourceBadge from './SourceBadge.vue'
 
 /**
@@ -41,16 +40,12 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
           <span class="fam-cite__title">{{ title }}</span>
           <span v-if="meta" class="fam-row-sub fam-ellipsis">{{ meta }}</span>
         </span>
-        <n-icon
-          aria-hidden="true"
-          v-if="expandable"
-          class="fam-cite__chevron"
-          :component="expanded ? ChevronDownOutline : ChevronForwardOutline"
-          size="14"
-        />
+        <Icon aria-hidden="true" v-if="expandable" class="fam-cite__chevron" :size="14"
+          ><component :is="expanded ? ChevronDownOutline : ChevronForwardOutline" /></Icon
+        >
       </component>
-      <SoftButton
-        size="tiny"
+      <Button
+        size="small"
         variant="quiet"
         icon-only
         :disabled="disabled"
@@ -58,8 +53,10 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
         :aria-label="`Remove the citation of ${name}`"
         @click="emit('remove')"
       >
-        <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
-      </SoftButton>
+        <template #icon
+          ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+        >
+      </Button>
     </div>
     <p v-if="error" class="fam-cite__error" role="alert">{{ error }}</p>
     <div v-if="expanded && $slots.default" class="fam-cite__body"><slot /></div>

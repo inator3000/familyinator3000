@@ -42,7 +42,7 @@ vi.mock('../../src/lib/media', async (original) => {
   return { ...real, uploadFile: upload.file }
 })
 
-import { FormSelect } from '@inator/ui-kit'
+import { Select as FormSelect } from '@inator/ui-kit/v2'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import CropEditor from '../../src/components/CropEditor.vue'
 import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'
@@ -703,9 +703,9 @@ async function segment(label: string) {
 async function choose(label: string, value: string) {
   const select = wrapper!
     .findAllComponents(FormSelect)
-    .find((item) => item.props('ariaLabel') === label)
+    .find((item) => item.find('select').attributes('aria-label') === label)
   if (!select) throw new Error(`no ${label} select`)
-  select.vm.$emit('update:value', value)
+  select.vm.$emit('update:modelValue', value)
   await flushPromises()
 }
 const SEARCH_WAIT = 300
@@ -1005,8 +1005,8 @@ describe('text the form no longer holds', () => {
     await openNewChild()
     const select = wrapper!
       .findAllComponents(FormSelect)
-      .find((item) => item.props('ariaLabel') === 'Other parent')
-    const opening = select!.props('value') as string
+      .find((item) => item.find('select').attributes('aria-label') === 'Other parent')
+    const opening = select!.props('modelValue') as string
     await choose('Other parent', 'someone-else')
     await type('Search the other parent', 'Iv')
     await choose('Other parent', opening)

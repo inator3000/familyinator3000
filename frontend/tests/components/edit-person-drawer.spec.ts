@@ -332,7 +332,10 @@ describe('Edit a person', () => {
     button('Save').click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')
+        ?.disabled,
+    ).toBe(true)
     expect(button('Cancel').disabled).toBe(true)
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
@@ -485,7 +488,7 @@ describe('Edit a person', () => {
       button('Save').click()
       await flushPromises()
 
-      const field = control('Source title', row('Name 2')).closest('.inator-form-field')!
+      const field = control('Source title', row('Name 2')).closest('.ik-field')!
       expect(field.textContent).toContain('Title is too long')
       expect(document.body.textContent).not.toContain('The changes could not be saved')
     })

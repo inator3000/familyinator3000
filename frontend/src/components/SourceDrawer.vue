@@ -1,15 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
 import {
-  ActionButton,
+  Button,
   FormStack,
   InlineNotice,
-  ModalCard,
+  Modal,
   ModalFooter,
-  SoftButton,
-  useAsyncAction,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, ref, watch } from 'vue'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { SourceRecord } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
@@ -60,7 +59,7 @@ watch(show, (open) => {
   placeTyped.value = false
 })
 
-// Something changed and not saved: closing asks first (the kit's ModalCard `dirty`).
+// Something changed and not saved: closing asks first (the kit's Modal `dirty`).
 const dirty = computed(
   () => placeTyped.value || draftSnapshot(draft.value) !== draftSnapshot(before.value),
 )
@@ -155,7 +154,7 @@ async function submit() {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     :title="title"
     :subtitle="editing?.title"
@@ -180,11 +179,16 @@ async function submit() {
     </form>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="busy" @click="requestClose">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="archive.active || placePending" @click="save">
+        <Button variant="soft" :disabled="busy" @click="requestClose">Cancel</Button>
+        <Button
+          variant="primary"
+          :loading="saving"
+          :disabled="archive.active || placePending"
+          @click="save"
+        >
           {{ editing ? 'Save source' : 'Add source' }}
-        </ActionButton>
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>

@@ -1,6 +1,23 @@
 <script setup lang="ts">
+import {
+  Icon,
+  useToast,
+  Button,
+  Field,
+  FormStack,
+  InlineNotice,
+  Row,
+  Loading,
+  Modal,
+  ModalFooter,
+  SearchInput,
+  SegmentedPicker,
+  SelectChip,
+  useRequestGate,
+  isNotFoundFailure,
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { NIcon, useMessage } from 'naive-ui'
 import {
   AddOutline,
   ArrowDownOutline,
@@ -11,23 +28,7 @@ import {
   PersonAddOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
-import {
-  ActionButton,
-  FormField,
-  FormStack,
-  InlineNotice,
-  InteractiveRow,
-  LoadingState,
-  ModalCard,
-  ModalFooter,
-  SearchInput,
-  SegmentedPicker,
-  SelectChip,
-  SoftButton,
-  useAsyncAction,
-  useRequestGate,
-} from '@inator/ui-kit'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   ChildRelation,
@@ -84,7 +85,7 @@ const linking = ref<Slot | 'child' | null>(null)
 const linkRelation = ref<ChildRelation>('birth')
 /** Linking a partner into a family with children: are those children theirs too? */
 const theirsToo = ref<'yes' | 'no'>('yes')
-const message = useMessage()
+const message = useToast()
 const query = ref('')
 const results = ref<PersonSummary[]>([])
 const problem = ref<{ key: string; message: string; existingFamilyId: string | null } | null>(null)
@@ -172,7 +173,7 @@ const newChildTarget = computed<AddTarget | null>(() => {
   }
 })
 // The editor saves each change as it is made: what can be lost is a link search typed
-// in, or new evidence not added yet (the kit's ModalCard `dirty`).
+// in, or new evidence not added yet (the kit's Modal `dirty`).
 const dirty = computed(() => !!query.value.trim() || !!evidenceDraft.value)
 /** Only a family with children and a partner already in it asks whose children they are. */
 const asksTheirsToo = computed(() => !!otherPartner.value && children.value.length > 0)
@@ -509,7 +510,7 @@ const deleteText = computed(() => {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     title="Edit family"
     :subtitle="subtitle"
@@ -517,11 +518,11 @@ const deleteText = computed(() => {
     :busy="pending"
     :dirty="dirty"
   >
-    <LoadingState v-if="loading && !family" label="Loading the family…" />
+    <Loading v-if="loading && !family" label="Loading the family…" />
     <InlineNotice v-else-if="loadFailure" tone="error">{{ loadFailure }}</InlineNotice>
 
     <FormStack v-else-if="family">
-      <FormField group label="Relationship" :error="problemAt('kind')?.message">
+      <Field group label="Relationship" :error="problemAt('kind')?.message">
         <SegmentedPicker
           :model-value="family.kind"
           :options="kindOptions"
@@ -532,19 +533,20 @@ const deleteText = computed(() => {
         />
         <InlineNotice v-if="shownMarried" class="fam-family__shown" tone="info">
           Shown as married: there is a Marriage event.
-          <template #action>
-            <SoftButton
+          <template #actions>
+            <Button
+              variant="soft"
               size="small"
               :disabled="archive.active || pending"
               :loading="busyKey === 'kind'"
               @click="setKind('married')"
-              >Set to Married</SoftButton
+              >Set to Married</Button
             >
           </template>
         </InlineNotice>
-      </FormField>
+      </Field>
 
-      <FormField group label="Partners">
+      <Field group label="Partners">
         <div v-for="entry in slots" :key="entry.slot" class="fam-family__slot">
           <div v-if="entry.person" class="fam-family__member">
             <Portrait :id="entry.person.id" :url="entry.person.portrait_url" :size="32" />
@@ -552,9 +554,9 @@ const deleteText = computed(() => {
               <span class="fam-row-title fam-ellipsis">{{ shortName(entry.person) }}</span>
               <span class="fam-row-sub fam-ellipsis fam-years">{{ entry.person.lifespan }}</span>
             </div>
-            <SoftButton
+            <Button
               v-if="canRemove"
-              size="tiny"
+              size="small"
               variant="quiet"
               icon-only
               :disabled="archive.active || pending"
@@ -562,18 +564,22 @@ const deleteText = computed(() => {
               :aria-label="`Remove ${shortName(entry.person)} from the family`"
               @click="removePartner(entry.slot)"
             >
-              <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
-            </SoftButton>
+              <template #icon
+                ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+              >
+            </Button>
           </div>
-          <SoftButton
+          <Button
+            variant="soft"
             v-else-if="linking !== entry.slot"
             size="small"
             :disabled="archive.active || pending"
             @click="openLink(entry.slot)"
           >
-            <template #icon><n-icon aria-hidden="true" :component="PersonAddOutline" /></template
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="PersonAddOutline" /></Icon></template
             >Link a partner
-          </SoftButton>
+          </Button>
           <p v-if="problemAt(entry.slot)" class="fam-family__error" role="alert">
             {{ problemAt(entry.slot)!.message }}
           </p>
@@ -581,10 +587,10 @@ const deleteText = computed(() => {
         <InlineNotice v-for="warning in family.warnings" :key="warning.family_id" tone="warning">
           {{ familyWarningText(warning) }}
         </InlineNotice>
-      </FormField>
+      </Field>
 
       <section v-if="linking" class="fam-family__link" :aria-label="linkTitle">
-        <FormField
+        <Field
           v-if="linking === 'child'"
           group
           label="Child relation"
@@ -597,8 +603,8 @@ const deleteText = computed(() => {
             aria-label="Relation"
             size="small"
           />
-        </FormField>
-        <FormField v-else-if="asksTheirsToo" group label="Are these children theirs too?">
+        </Field>
+        <Field v-else-if="asksTheirsToo" group label="Are these children theirs too?">
           <SegmentedPicker
             v-model="theirsToo"
             :options="theirsTooOptions"
@@ -614,8 +620,8 @@ const deleteText = computed(() => {
                 : `They and ${shortName(otherPartner!)} become a couple in a new family; this family and its children stay as they are.`
             }}
           </p>
-        </FormField>
-        <FormField group :label="linkTitle">
+        </Field>
+        <Field group :label="linkTitle">
           <SearchInput
             v-model="query"
             placeholder="Search by name, any script"
@@ -623,18 +629,18 @@ const deleteText = computed(() => {
           />
           <div v-if="problemAt('link')" class="fam-family__problem">
             <p class="fam-family__error" role="alert">{{ problemAt('link')!.message }}</p>
-            <SoftButton
+            <Button
+              variant="soft"
               v-if="problemAt('link')!.existingFamilyId"
-              size="tiny"
+              size="small"
               @click="openExisting(problemAt('link')!.existingFamilyId!)"
-              >Open the existing family</SoftButton
+              >Open the existing family</Button
             >
           </div>
           <div v-if="results.length" class="fam-family__results">
-            <InteractiveRow
-              v-for="(item, index) in results"
+            <Row
+              v-for="item in results"
               :key="item.id"
-              :last="index === results.length - 1"
               :disabled="archive.active || pending"
               @activate="pick(item)"
             >
@@ -643,16 +649,16 @@ const deleteText = computed(() => {
               >
               <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
               <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </InteractiveRow>
+            </Row>
           </div>
           <p v-else-if="query.trim()" class="fam-family__note">Nobody by that name yet.</p>
-        </FormField>
+        </Field>
         <div>
-          <SoftButton size="small" :disabled="pending" @click="closeLink">Cancel</SoftButton>
+          <Button variant="soft" size="small" :disabled="pending" @click="closeLink">Cancel</Button>
         </div>
       </section>
 
-      <FormField group label="Children" hint="In birth order">
+      <Field group label="Children" hint="In birth order">
         <p v-if="!children.length" class="fam-family__note">No children in this family.</p>
         <ol v-else class="fam-family__children">
           <li v-for="(child, index) in children" :key="child.person.id" class="fam-family__child">
@@ -663,8 +669,8 @@ const deleteText = computed(() => {
                 <span class="fam-row-sub fam-ellipsis fam-years">{{ child.person.lifespan }}</span>
               </div>
               <div class="fam-family__tools">
-                <SoftButton
-                  size="tiny"
+                <Button
+                  size="small"
                   variant="quiet"
                   icon-only
                   :disabled="archive.active || pending || index === 0"
@@ -672,11 +678,11 @@ const deleteText = computed(() => {
                   @click="move(child, index, -1)"
                 >
                   <template #icon
-                    ><n-icon aria-hidden="true" :component="ArrowUpOutline" /></template
+                    ><Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon></template
                   >
-                </SoftButton>
-                <SoftButton
-                  size="tiny"
+                </Button>
+                <Button
+                  size="small"
                   variant="quiet"
                   icon-only
                   :disabled="archive.active || pending || index === children.length - 1"
@@ -684,12 +690,12 @@ const deleteText = computed(() => {
                   @click="move(child, index, 1)"
                 >
                   <template #icon
-                    ><n-icon aria-hidden="true" :component="ArrowDownOutline" /></template
+                    ><Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon></template
                   >
-                </SoftButton>
-                <SoftButton
+                </Button>
+                <Button
                   v-if="canRemove"
-                  size="tiny"
+                  size="small"
                   variant="quiet"
                   icon-only
                   :disabled="archive.active || pending"
@@ -697,8 +703,10 @@ const deleteText = computed(() => {
                   :aria-label="`Remove ${shortName(child.person)} from the family`"
                   @click="removeChild(child)"
                 >
-                  <template #icon><n-icon aria-hidden="true" :component="CloseOutline" /></template>
-                </SoftButton>
+                  <template #icon
+                    ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+                  >
+                </Button>
               </div>
             </div>
             <div v-if="filledSlots.length" class="fam-family__relations">
@@ -717,23 +725,24 @@ const deleteText = computed(() => {
               {{ problemAt(`child:${child.person.id}`)!.message }}
             </p>
             <div class="fam-family__evidence">
-              <SoftButton
-                size="tiny"
+              <Button
+                size="small"
                 variant="quiet"
                 :aria-expanded="evidenceOpen.has(child.person.id)"
                 :aria-controls="`fam-evidence-${child.person.id}`"
                 @click="toggleEvidence(child.person.id)"
               >
                 <template #icon
-                  ><n-icon
-                    aria-hidden="true"
-                    :component="
+                  ><Icon aria-hidden="true"
+                    ><component
+                      :is="
                       evidenceOpen.has(child.person.id) ? ChevronDownOutline : ChevronForwardOutline
                     "
-                  /></template
+                    /></Icon
+                  ></template
                 >
                 Evidence{{ child.citations.length ? ` · ${child.citations.length}` : '' }}
-              </SoftButton>
+              </Button>
               <div
                 v-if="evidenceOpen.has(child.person.id)"
                 :id="`fam-evidence-${child.person.id}`"
@@ -776,28 +785,31 @@ const deleteText = computed(() => {
                       />
                     </CitationRow>
                     <div class="fam-family__evidence-actions">
-                      <SoftButton size="small" :disabled="pending" @click="closeEvidence"
-                        >Cancel</SoftButton
+                      <Button variant="soft" size="small" :disabled="pending" @click="closeEvidence"
+                        >Cancel</Button
                       >
-                      <ActionButton
+                      <Button
+                        variant="primary"
                         size="small"
                         :loading="busyKey === `evidence-add:${child.person.id}`"
                         :disabled="archive.active || pending"
                         @click="addEvidence(child)"
-                        >Add evidence</ActionButton
+                        >Add evidence</Button
                       >
                     </div>
                   </section>
                 </template>
                 <div v-else>
-                  <SoftButton
+                  <Button
+                    variant="soft"
                     size="small"
                     :disabled="archive.active || pending"
                     @click="startEvidence(child.person.id)"
                   >
-                    <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template
+                    <template #icon
+                      ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
                     >Add evidence
-                  </SoftButton>
+                  </Button>
                 </div>
                 <p v-if="evidenceProblem(child.person.id)" class="fam-family__error" role="alert">
                   {{ evidenceProblem(child.person.id)!.message }}
@@ -807,33 +819,47 @@ const deleteText = computed(() => {
           </li>
         </ol>
         <div v-if="linking !== 'child'" class="fam-family__add">
-          <SoftButton size="small" :disabled="archive.active || pending" @click="openLink('child')">
-            <template #icon><n-icon aria-hidden="true" :component="PersonAddOutline" /></template
+          <Button
+            variant="soft"
+            size="small"
+            :disabled="archive.active || pending"
+            @click="openLink('child')"
+          >
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="PersonAddOutline" /></Icon></template
             >Link a child
-          </SoftButton>
-          <SoftButton
+          </Button>
+          <Button
+            variant="soft"
             v-if="newChildTarget"
             size="small"
             :disabled="archive.active || pending"
             @click="addingChild = true"
           >
-            <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add a
-            new child
-          </SoftButton>
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+            >Add a new child
+          </Button>
         </div>
-      </FormField>
+      </Field>
     </FormStack>
 
     <template v-if="family" #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton tone="danger" :disabled="archive.active || pending" @click="confirming = true">
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-          family
-        </SoftButton>
-        <ActionButton :disabled="pending" @click="requestClose">Done</ActionButton>
+        <Button
+          variant="soft"
+          tone="danger"
+          :disabled="archive.active || pending"
+          @click="confirming = true"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          >Delete family
+        </Button>
+        <Button variant="primary" :disabled="pending" @click="requestClose">Done</Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 
   <AddPersonDrawer
     v-if="newChildTarget"
@@ -842,7 +868,7 @@ const deleteText = computed(() => {
     @saved="childAdded"
   />
 
-  <ModalCard
+  <Modal
     :show="Boolean(unciting)"
     title="Remove this evidence?"
     :subtitle="unciting?.citation.source.title"
@@ -856,15 +882,17 @@ const deleteText = computed(() => {
     }}</InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="uncitingBusy" @click="unciting = null">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="uncitingBusy" @click="removeEvidence">
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Remove
-        </SoftButton>
+        <Button variant="soft" :disabled="uncitingBusy" @click="unciting = null">Cancel</Button>
+        <Button variant="soft" tone="danger" :loading="uncitingBusy" @click="removeEvidence">
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          >Remove
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 
-  <ModalCard
+  <Modal
     :show="confirming"
     title="Delete this family?"
     :subtitle="subtitle"
@@ -879,13 +907,15 @@ const deleteText = computed(() => {
     }}</InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="deleting" @click="deleteFamily">
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-        </SoftButton>
+        <Button variant="soft" :disabled="deleting" @click="confirming = false">Cancel</Button>
+        <Button variant="soft" tone="danger" :loading="deleting" @click="deleteFamily">
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          >Delete
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

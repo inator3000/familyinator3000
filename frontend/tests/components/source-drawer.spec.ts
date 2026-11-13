@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FormSelect, ModalCard } from '@inator/ui-kit'
+import { ComboBox, Modal as ModalCard } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { SourceRecord } from '../../src/api/contracts'
 import SourceDrawer from '../../src/components/SourceDrawer.vue'
@@ -124,7 +124,7 @@ describe('Source sheet', () => {
     await open()
     await type('Source title', 'Census 1897')
     await mode('Existing')
-    wrapper!.findAllComponents(FormSelect).at(-1)!.vm.$emit('update:value', DAPO)
+    wrapper!.findComponent(ComboBox).vm.$emit('update:modelValue', DAPO)
     await flushPromises()
     button('Add source').click()
     await flushPromises()
@@ -197,7 +197,10 @@ describe('Source sheet', () => {
     button('Add source').click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    expect(
+      document.querySelector<HTMLButtonElement>('dialog[open] button[aria-label="Close"]')
+        ?.disabled,
+    ).toBe(true)
     expect(button('Cancel').disabled).toBe(true)
     document.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),

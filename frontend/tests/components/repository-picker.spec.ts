@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FormSelect } from '@inator/ui-kit'
 import { setTokensFromResponse } from '../../src/api/client'
 import RepositoryPicker from '../../src/components/RepositoryPicker.vue'
 import type { RepositoryChoice } from '../../src/lib/sources'
@@ -68,12 +67,15 @@ describe('Repository picker', () => {
     await flushPromises()
     expect(choice()).toEqual({ mode: 'existing', id: '' })
 
-    const select = wrapper!.findComponent(FormSelect)
-    expect(select.props('options')).toContainEqual({
-      value: DAPO,
-      label: 'State Archive of Poltava Oblast · DAPO',
-    })
-    select.vm.$emit('update:value', DAPO)
+    const input = document.querySelector<HTMLInputElement>('input[role="combobox"]')!
+    input.value = 'DAPO'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    await flushPromises()
+    const options = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+    expect(options.map((option) => option.textContent?.trim())).toEqual([
+      'State Archive of Poltava Oblast · DAPO',
+    ])
+    options[0]!.click()
     await flushPromises()
 
     expect(choice()).toEqual({ mode: 'existing', id: DAPO })
@@ -120,7 +122,7 @@ describe('Repository picker', () => {
     )
 
     const name = document.body.querySelector('input[aria-label="Repository name"]')!
-    expect(name.closest('label, fieldset, .inator-form-field')?.textContent ?? '').toContain(
+    expect(name.closest('label, fieldset, .ik-field')?.textContent ?? '').toContain(
       'String should have at least 1 character',
     )
   })
