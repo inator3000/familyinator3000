@@ -376,7 +376,7 @@ onMounted(() => {
           v-if="filtered"
           title="Nothing matches"
           description="Try another word, or clear a filter."
-          size="compact"
+          compact
         />
         <EmptyState
           v-else
