@@ -1,14 +1,13 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
 import {
-  ActionButton,
+  Button,
   InlineNotice,
-  ModalCard,
+  Modal,
   ModalFooter,
-  SoftButton,
   useAuthedImage,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { Box, MediaRecord, PortraitRecord } from '../api/contracts'
 import {
@@ -212,7 +211,7 @@ async function save() {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     title="Set as portrait"
     :subtitle="person ? `${person.name} · ${media?.title ?? ''}` : media?.title"
@@ -270,13 +269,13 @@ async function save() {
     </div>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="archive.active || !src" @click="save"
-          >Save portrait</ActionButton
+        <Button variant="soft" :disabled="saving" @click="requestClose">Cancel</Button>
+        <Button variant="primary" :loading="saving" :disabled="archive.active || !src" @click="save"
+          >Save portrait</Button
         >
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

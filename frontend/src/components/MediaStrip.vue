@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Icon } from '@inator/ui-kit/v2'
 import { computed, ref } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import type { MediaKind } from '../api/contracts'
 import type { MediaTileItem, UploadTarget } from '../lib/media'
@@ -64,7 +64,7 @@ function closed(value: boolean) {
       :disabled="archive.active"
       @click="uploading = true"
     >
-      <n-icon aria-hidden="true" :size="18"><AddOutline /></n-icon>
+      <Icon aria-hidden="true" :size="18"><AddOutline /></Icon>
       <span>{{ addLabel }}</span>
     </button>
     <MediaViewer
@@ -77,7 +77,7 @@ function closed(value: boolean) {
     <UploadDrawer
       :show="uploading"
       :target="target"
-      :subtitle="`Of ${of}`"
+      :description="`Of ${of}`"
       :kind="kind"
       @update:show="closed"
       @uploaded="onUploaded"

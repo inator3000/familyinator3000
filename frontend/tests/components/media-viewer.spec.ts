@@ -80,7 +80,7 @@ const sent = (route: string, method = 'GET') =>
   requests(mocks.fetcher.mock.calls).filter(
     (request) => path(request.url) === route && request.method === method,
   )
-const dialog = () => document.body.querySelector<HTMLElement>('[role="dialog"]')!
+const dialog = () => document.body.querySelector<HTMLElement>('dialog[open]')!
 const named = (label: string) =>
   [...document.body.querySelectorAll('button')].filter(
     (b) => b.getAttribute('aria-label') === label || b.textContent?.trim() === label,
@@ -182,7 +182,7 @@ describe('the photo viewer', () => {
     await open()
 
     await press('Delete')
-    const confirm = [...document.body.querySelectorAll('[role="dialog"]')].find((d) =>
+    const confirm = [...document.body.querySelectorAll('dialog[open]')].find((d) =>
       d.textContent?.includes('The file goes for good.'),
     )
     expect(confirm?.textContent).toContain('It comes off Oksana Hrytsenko and Birth · 1931.')
@@ -294,7 +294,7 @@ describe('the photo viewer', () => {
     await wrapper!.setProps({ ids: ['M1', 'M2'] })
     await flushPromises()
     expect(wrapper!.props('index')).toBeNull()
-    expect(document.body.querySelector('[role="dialog"]')?.textContent ?? '').not.toContain(
+    expect(document.body.querySelector('dialog[open]')?.textContent ?? '').not.toContain(
       'Oksana at the well',
     )
   })

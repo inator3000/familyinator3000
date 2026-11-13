@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { computed, h, onBeforeUnmount, ref, watch } from 'vue'
-import { NIcon, NInput } from 'naive-ui'
-import { AddOutline } from '@vicons/ionicons5'
 import {
-  FormField,
-  FormSelect,
-  InteractiveRow,
+  TextInput,
+  Icon,
+  Field,
+  Select,
+  Row,
   SearchInput,
-  SoftButton,
-  useAsyncAction,
+  Button,
   useRequestGate,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { AddOutline } from '@vicons/ionicons5'
+import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { PlaceAt, PlaceRef, PlaceSummary, PlaceType } from '../api/contracts'
 import { errorAt } from '../lib/errors'
@@ -142,15 +143,7 @@ function cancelCreate() {
   mode.value = props.modelValue ? null : 'search'
 }
 
-const typeOptions = PLACE_TYPES.map((type) => ({
-  value: type.value,
-  label: () =>
-    h('span', { style: 'display: inline-flex; align-items: center; gap: 8px' }, [
-      h(NIcon, { component: type.icon, size: 16, 'aria-hidden': 'true' }),
-      type.label,
-    ]),
-  text: type.label,
-}))
+const typeOptions = PLACE_TYPES.map((type) => ({ value: type.value, label: type.label }))
 
 // Gone with the component: an answer for a closed or reopened sheet picks nothing.
 const createGate = useRequestGate()
@@ -195,14 +188,11 @@ const busy = computed(() => props.disabled || creating.value)
 </script>
 
 <template>
-  <FormField surface group :label="label" optional :hint="hint" :error="error">
+  <Field group :label="label" optional :hint="hint" :error="error">
     <div v-if="modelValue && mode !== 'search'" class="fam-place-pick__picked">
-      <n-icon
-        class="fam-place-pick__icon"
-        :component="placeTypeIcon(modelValue.type)"
-        size="16"
-        :aria-label="placeTypeLabel(modelValue.type)"
-      />
+      <Icon class="fam-place-pick__icon" :size="16" :aria-label="placeTypeLabel(modelValue.type)"
+        ><component :is="placeTypeIcon(modelValue.type)" /></Icon
+      >
       <span class="fam-place-pick__text">
         <span class="fam-row-title fam-place-pick__name">{{ modelValue.name }}</span>
         <span v-if="placeWithin(modelValue)" class="fam-row-sub fam-place-pick__wrap">{{
@@ -211,10 +201,15 @@ const busy = computed(() => props.disabled || creating.value)
         <span v-if="then" class="fam-row-sub fam-place-pick__wrap">then: {{ then }}</span>
       </span>
       <span v-if="mode === null" class="fam-place-pick__actions">
-        <SoftButton size="tiny" :disabled="busy" :aria-label="`Change ${lower}`" @click="change"
-          >Change</SoftButton
+        <Button
+          variant="soft"
+          size="small"
+          :disabled="busy"
+          :aria-label="`Change ${lower}`"
+          @click="change"
+          >Change</Button
         >
-        <SoftButton size="tiny" variant="quiet" :disabled="busy" @click="clear">Clear</SoftButton>
+        <Button size="small" variant="quiet" :disabled="busy" @click="clear">Clear</Button>
       </span>
     </div>
 
@@ -229,20 +224,11 @@ const busy = computed(() => props.disabled || creating.value)
         />
       </div>
       <div v-if="results.length" class="fam-place-pick__results">
-        <InteractiveRow
-          v-for="(item, index) in results"
-          :key="item.id"
-          :last="index === results.length - 1"
-          :disabled="busy"
-          @activate="pick(item)"
-        >
+        <Row v-for="item in results" :key="item.id" :disabled="busy" @activate="pick(item)">
           <template #leading>
-            <n-icon
-              class="fam-place-pick__icon"
-              :component="placeTypeIcon(item.type)"
-              size="16"
-              :aria-label="placeTypeLabel(item.type)"
-            />
+            <Icon class="fam-place-pick__icon" :size="16" :aria-label="placeTypeLabel(item.type)"
+              ><component :is="placeTypeIcon(item.type)" /></Icon
+            >
           </template>
           <span class="fam-row-title fam-place-pick__name">{{ item.name }}</span>
           <span v-if="placeWithin(item)" class="fam-row-sub fam-ellipsis">{{
@@ -251,51 +237,49 @@ const busy = computed(() => props.disabled || creating.value)
           <span v-if="otherNames(item)" class="fam-row-sub fam-place-pick__dim fam-ellipsis">{{
             otherNames(item)
           }}</span>
-        </InteractiveRow>
+        </Row>
       </div>
       <p v-else-if="searched && query.trim()" class="fam-place-pick__muted">
         No place by that name yet{{ creatable ? '; add it as a new one.' : '.' }}
       </p>
       <div v-if="creatable || modelValue" class="fam-place-pick__row">
-        <SoftButton
+        <Button
+          variant="soft"
           v-if="creatable"
           size="small"
           :disabled="archive.active || busy"
           @click="startCreate"
         >
-          <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>New place
-        </SoftButton>
-        <SoftButton
-          v-if="modelValue"
-          size="small"
-          variant="quiet"
-          :disabled="busy"
-          @click="mode = null"
-          >Keep {{ modelValue.name }}</SoftButton
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+          >New place
+        </Button>
+        <Button v-if="modelValue" size="small" variant="quiet" :disabled="busy" @click="mode = null"
+          >Keep {{ modelValue.name }}</Button
         >
       </div>
     </template>
 
     <div v-else-if="mode === 'create'" class="fam-place-pick__new">
-      <FormField surface label="Name" :error="errorAt(problems, 'names')">
-        <n-input
-          v-model:value="newName"
+      <Field label="Name" :error="errorAt(problems, 'names')">
+        <TextInput
+          v-model="newName"
           :disabled="busy"
           placeholder="Lubny"
           maxlength="300"
-          :input-props="{ 'aria-label': 'New place name' }"
+          aria-label="New place name"
           @keydown.enter.prevent="create"
         />
-      </FormField>
-      <FormField surface label="Type" :error="errorAt(problems, 'type')">
-        <FormSelect
-          :value="newType"
+      </Field>
+      <Field label="Type" :error="errorAt(problems, 'type')">
+        <Select
+          :model-value="newType"
           :options="typeOptions"
           :disabled="busy"
           aria-label="New place type"
-          @update:value="(value) => (newType = (value ?? 'settlement') as PlaceType)"
+          @update:model-value="(value) => (newType = (value ?? 'settlement') as PlaceType)"
         />
-      </FormField>
+      </Field>
       <PlacePicker
         v-model="parent"
         label="Inside which place"
@@ -306,15 +290,18 @@ const busy = computed(() => props.disabled || creating.value)
       />
       <p v-if="failure" class="fam-place-pick__error" role="alert">{{ failure }}</p>
       <div class="fam-place-pick__row">
-        <SoftButton size="small" :loading="creating" :disabled="archive.active" @click="create"
-          >Add place</SoftButton
+        <Button
+          variant="soft"
+          size="small"
+          :loading="creating"
+          :disabled="archive.active"
+          @click="create"
+          >Add place</Button
         >
-        <SoftButton size="small" variant="quiet" :disabled="busy" @click="cancelCreate"
-          >Cancel</SoftButton
-        >
+        <Button size="small" variant="quiet" :disabled="busy" @click="cancelCreate">Cancel</Button>
       </div>
     </div>
-  </FormField>
+  </Field>
 </template>
 
 <style scoped>

@@ -197,15 +197,21 @@ async function pressEscape() {
 
 function button(label: string) {
   const found = [...document.body.querySelectorAll('button')].filter(
-    (node) => node.textContent?.trim() === label,
+    (node) => !node.closest('dialog:not([open])') && node.textContent?.trim() === label,
   )
   if (!found.length) throw new Error(`no ${label} button`)
   return found.at(-1)!
 }
 
 async function click(label: string) {
+  const native = Boolean(document.querySelector('dialog.ik-confirm[open]'))
+  // A real click follows the native dialog's opening animation.
+  if (native) await new Promise((resolve) => setTimeout(resolve, 300))
   button(label).click()
   await flushPromises()
+  if (native && (label === 'Keep editing' || label === 'Discard')) {
+    await vi.waitFor(() => expect(question()).toBeNull())
+  }
 }
 
 const question = () =>
@@ -621,7 +627,7 @@ describe('the portrait crop', () => {
     await click('Cancel')
     expect(question()).toBe('Discard changes?')
     await click('Discard')
-    expect(show.value).toBe(false)
+    await vi.waitFor(() => expect(show.value).toBe(false))
   })
 })
 

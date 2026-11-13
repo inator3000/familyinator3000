@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shared photo viewer, media editing, linking, upload and crop dialogs use native ui-kit v2.
+
 - GEDCOM import, review, history and missing-file dialogs use native ui-kit v2 controls.
 
 - GEDCOM and tree-image export dialogs use native ui-kit v2 controls and sheets.

@@ -1,16 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { NIcon } from 'naive-ui'
-import { AlertCircle, CheckmarkCircle } from '@vicons/ionicons5'
+// Move the navigation guard with the shell ConfirmHost in the final shell lane.
 import {
+  Icon,
   FileDropzone,
-  FormField,
+  Field,
   ModalFooter,
-  ModalCard,
+  Modal,
   SegmentedPicker,
-  SoftButton,
-  useDiscardGuard,
-} from '@inator/ui-kit'
+  Button,
+} from '@inator/ui-kit/v2'
+import { useDiscardGuard } from '@inator/ui-kit'
+import { computed, ref, watch } from 'vue'
+import { AlertCircle, CheckmarkCircle } from '@vicons/ionicons5'
 import type { MediaKind, MediaRecord } from '../api/contracts'
 import {
   ACCEPT,
@@ -151,9 +152,9 @@ function percent(row: Row) {
 </script>
 
 <template>
-  <ModalCard v-model:show="show" title="Upload" :subtitle="subtitle" size="compact">
+  <Modal v-model:show="show" title="Upload" :subtitle="subtitle" size="compact">
     <div class="fam-upload">
-      <FormField v-if="kindOptions.length > 1" group label="These files are">
+      <Field v-if="kindOptions.length > 1" group label="These files are">
         <SegmentedPicker
           v-model="kind"
           :options="kindOptions"
@@ -161,7 +162,7 @@ function percent(row: Row) {
           size="small"
           fit="content"
         />
-      </FormField>
+      </Field>
       <FileDropzone
         v-model="picked"
         :accept="ACCEPT[kind]"
@@ -184,19 +185,15 @@ function percent(row: Row) {
           <div class="fam-upload__line">
             <span class="fam-upload__name fam-ellipsis">{{ row.file.name }}</span>
             <span class="fam-upload__size">{{ formatBytes(row.file.size) }}</span>
-            <n-icon
-              v-if="row.state === 'done'"
-              :size="16"
-              class="fam-upload__ok"
-              aria-label="Stored"
-              ><CheckmarkCircle /></n-icon
+            <Icon v-if="row.state === 'done'" :size="16" class="fam-upload__ok" aria-label="Stored"
+              ><CheckmarkCircle /></Icon
             >
-            <n-icon
+            <Icon
               v-else-if="row.state === 'failed'"
               :size="16"
               class="fam-upload__bad"
               aria-label="Refused"
-              ><AlertCircle /></n-icon
+              ><AlertCircle /></Icon
             >
             <span v-else class="fam-upload__percent">{{
               row.state === 'waiting' ? 'waiting' : percent(row)
@@ -223,11 +220,11 @@ function percent(row: Row) {
           <template v-if="sending || pending">{{ pending + 1 }} to go</template>
           <template v-else-if="doneCount">{{ doneCount }} stored</template>
         </span>
-        <SoftButton v-if="sending || pending" @click="stop">Stop</SoftButton>
-        <SoftButton v-else @click="show = false">Done</SoftButton>
+        <Button variant="soft" v-if="sending || pending" @click="stop">Stop</Button>
+        <Button variant="soft" v-else @click="show = false">Done</Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

@@ -1,7 +1,14 @@
 <script setup lang="ts">
+import {
+  Icon,
+  InlineNotice,
+  PhotoViewer,
+  type PhotoViewerAction,
+  type PhotoViewerItem,
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { NIcon } from 'naive-ui'
 import {
   CloseOutline,
   CreateOutline,
@@ -11,13 +18,6 @@ import {
   PersonRemoveOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
-import {
-  InlineNotice,
-  PhotoViewer,
-  type PhotoViewerAction,
-  type PhotoViewerItem,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api } from '../api/client'
 import type { MediaLink, MediaRecord } from '../api/contracts'
@@ -326,7 +326,6 @@ async function removePortrait(media: MediaRecord) {
     :busy="busy"
     :action-error="failure"
     label="Photos and scans"
-    info-key="familyinator.media.info"
     @update:index="onViewerIndex"
     @action="onAction"
   >
@@ -360,7 +359,7 @@ async function removePortrait(media: MediaRecord) {
             :disabled="archive.active || busy"
             @click="unlink(recordOf(item)!, link)"
           >
-            <n-icon aria-hidden="true" :size="12"><CloseOutline /></n-icon>
+            <Icon aria-hidden="true" :size="12"><CloseOutline /></Icon>
           </button>
         </span>
       </div>

@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
 import {
   InlineNotice,
-  InteractiveRow,
-  ModalCard,
+  Row,
+  Modal,
   SearchInput,
   SegmentedPicker,
   useRequestGate,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { MediaRecord, SourceRef } from '../api/contracts'
 import Portrait from './Portrait.vue'
@@ -121,7 +121,7 @@ async function pick(item: Found) {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     title="Link to…"
     :subtitle="media?.title"
@@ -138,10 +138,9 @@ async function pick(item: Found) {
       />
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       <div class="fam-rows">
-        <InteractiveRow
-          v-for="(item, index) in found"
+        <Row
+          v-for="item in found"
           :key="item.id"
-          :last="index === found.length - 1"
           :disabled="archive.active || linked.has(item.id) || busy"
           @activate="pick(item)"
         >
@@ -153,11 +152,11 @@ async function pick(item: Found) {
           <div class="fam-row-sub">
             {{ linked.has(item.id) ? 'Already linked' : item.sub }}
           </div>
-        </InteractiveRow>
+        </Row>
         <p v-if="!found.length" class="fam-link__none">Nothing found.</p>
       </div>
     </div>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

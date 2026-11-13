@@ -1,9 +1,8 @@
 <script setup lang="ts">
+import { Icon, PhotoBackdrop, useAuthedImage } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
 import { RouterLink, type RouteLocationRaw } from 'vue-router'
-import { NIcon } from 'naive-ui'
 import { DocumentTextOutline } from '@vicons/ionicons5'
-import { PhotoBackdrop, useAuthedImage } from '@inator/ui-kit'
 import { images } from '../lib/media'
 
 // One media item as a picture: the whole image over a blurred copy of itself
@@ -51,7 +50,7 @@ const pdf = computed(() => props.item.content_type === 'application/pdf')
       </template>
     </template>
     <span v-else class="fam-tile__doc">
-      <n-icon aria-hidden="true" :size="26"><DocumentTextOutline /></n-icon>
+      <Icon aria-hidden="true" :size="26"><DocumentTextOutline /></Icon>
       <span class="fam-tile__doc-kind">{{ pdf ? 'PDF' : 'Text' }}</span>
     </span>
     <span v-if="more" class="fam-tile__more">+{{ more }}</span>

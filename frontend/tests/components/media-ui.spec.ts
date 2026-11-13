@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FileDropzone } from '@inator/ui-kit'
+import { FileDropzone } from '@inator/ui-kit/v2'
 import { SelectChip } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
@@ -88,7 +88,7 @@ const buttons = (label: string) =>
   )
 // The viewer's own actions, in its top row.
 const viewerActions = () =>
-  [...document.body.querySelectorAll('[role="dialog"] [data-action]')].map((b) =>
+  [...document.body.querySelectorAll('dialog[open] [data-action]')].map((b) =>
     b.getAttribute('aria-label'),
   )
 
@@ -503,7 +503,7 @@ describe('after the review', () => {
       global: { stubs: { RouterLink: { template: '<a><slot /></a>' } } },
     })
     await flushPromises()
-    const frame = document.body.querySelector<HTMLElement>('[role="dialog"] [tabindex="0"]')!
+    const frame = document.body.querySelector<HTMLElement>('dialog[open] [tabindex="0"]')!
     frame.focus()
     frame.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     expect(wrapper.emitted('update:index')).toEqual([[1]])
@@ -576,7 +576,11 @@ describe('after the review', () => {
     })
     // No button at all: neither the header's Add nor the empty card's "No photos yet · Add".
     expect(document.body.querySelectorAll('.fam-photos__none')).toHaveLength(1)
-    expect(document.body.querySelector('button')).toBeNull()
+    expect(
+      [...document.body.querySelectorAll('button')].filter(
+        (button) => !button.closest('dialog:not([open])'),
+      ),
+    ).toHaveLength(0)
   })
 })
 

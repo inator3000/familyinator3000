@@ -183,7 +183,7 @@ describe('place picker', () => {
       buttonNamed('Add place').click()
       await flushPromises()
 
-      const name = control('New place name').closest('.inator-form-field')!
+      const name = control('New place name').closest('.ik-field')!
       expect(name.textContent).toContain('String should have at most 300 characters')
       expect(groupNamed('Inside which place').textContent).not.toContain('String should')
       expect(picked.value).toBeNull()

@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
-import { NInput } from 'naive-ui'
 import {
-  ActionButton,
-  FormField,
+  TextInput,
+  TextArea,
+  Button,
+  Field,
   FormStack,
   InlineNotice,
   ModalFooter,
-  ModalCard,
+  Modal,
   SegmentedPicker,
-  SoftButton,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
+import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { MediaKind, MediaRecord, PlaceRef } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
@@ -60,7 +60,7 @@ watch(show, (open) => {
 })
 
 // What the user can change, as the form opened: closing asks before throwing a
-// change away (the kit's ModalCard `dirty`).
+// change away (the kit's Modal `dirty`).
 function snapshot() {
   return draftSnapshot([
     title.value,
@@ -111,7 +111,7 @@ const at = (key: string) =>
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     v-model:show="show"
     title="Edit"
     :subtitle="media?.title"
@@ -121,16 +121,16 @@ const at = (key: string) =>
   >
     <form @submit.prevent="save">
       <FormStack>
-        <FormField label="Title" :error="at('title')">
-          <n-input
-            v-model:value="title"
+        <Field label="Title" :error="at('title')">
+          <TextInput
+            v-model="title"
             :disabled="saving"
             placeholder="Wedding, Lubny, 1947"
             maxlength="500"
-            :input-props="{ 'aria-label': 'Title' }"
+            aria-label="Title"
           />
-        </FormField>
-        <FormField v-if="kindOptions.length > 1" group label="Kind" :error="at('kind')">
+        </Field>
+        <Field v-if="kindOptions.length > 1" group label="Kind" :error="at('kind')">
           <SegmentedPicker
             v-model="kind"
             :options="kindOptions"
@@ -138,16 +138,16 @@ const at = (key: string) =>
             size="small"
             fit="content"
           />
-        </FormField>
-        <FormField label="Date" optional hint="1947; abt. 1953; 12 Oct 1947" :error="at('date')">
-          <n-input
-            v-model:value="dateText"
+        </Field>
+        <Field label="Date" optional hint="1947; abt. 1953; 12 Oct 1947" :error="at('date')">
+          <TextInput
+            v-model="dateText"
             :disabled="saving"
             placeholder="When it was taken or made"
             maxlength="200"
-            :input-props="{ 'aria-label': 'Date' }"
+            aria-label="Date"
           />
-        </FormField>
+        </Field>
         <PlacePicker
           :key="formKey"
           v-model="place"
@@ -158,30 +158,31 @@ const at = (key: string) =>
           @pending="(value: boolean) => (placePending = value)"
           @typing="(value: boolean) => (placeTyped = value)"
         />
-        <FormField label="Description" optional :error="at('description')">
-          <n-input
-            v-model:value="description"
-            type="textarea"
-            :autosize="{ minRows: 3, maxRows: 8 }"
+        <Field label="Description" optional :error="at('description')">
+          <TextArea
+            v-model="description"
+            :min-rows="3"
+            :max-rows="8"
             :disabled="saving"
             placeholder="Who is on it, where it was kept, what is written on the back"
-            :input-props="{ 'aria-label': 'Description' }"
+            aria-label="Description"
           />
-        </FormField>
+        </Field>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
       <button type="submit" hidden :disabled="archive.active" />
     </form>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton :disabled="saving" @click="requestClose">Cancel</SoftButton>
-        <ActionButton
+        <Button variant="soft" :disabled="saving" @click="requestClose">Cancel</Button>
+        <Button
+          variant="primary"
           :loading="saving"
           :disabled="archive.active || placePending || !title.trim()"
           @click="save"
-          >Save</ActionButton
+          >Save</Button
         >
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
