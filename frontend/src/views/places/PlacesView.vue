@@ -243,7 +243,9 @@ onMounted(() => void pager.reset())
           description="Villages, towns, parishes, cemeteries: add the places your family lived in, with the names they had then."
         >
           <template #actions
-            ><Button :disabled="archive.active" @click="adding = true">Add place</Button></template
+            ><Button variant="primary" :disabled="archive.active" @click="adding = true"
+              >Add place</Button
+            ></template
           >
         </EmptyState>
       </Card>
