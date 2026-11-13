@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SelectChip } from '@inator/ui-kit'
+import { SelectChip } from '@inator/ui-kit/v2'
 
 // The real API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {
@@ -175,7 +175,7 @@ async function mountHome() {
 }
 
 const card = () =>
-  [...document.body.querySelectorAll('.inator-section-header')].find((header) =>
+  [...document.body.querySelectorAll('.ik-card__header')].find((header) =>
     header.textContent?.includes('Upcoming'),
   )!.parentElement!
 const rowTexts = () =>

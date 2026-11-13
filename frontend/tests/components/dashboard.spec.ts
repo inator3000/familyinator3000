@@ -155,9 +155,9 @@ describe('the Dashboard', () => {
   // Misaka 18973: a profile opens in a new tab from any list (Cmd/Ctrl+click, a middle click).
   it('makes a recently edited person a link to their profile', async () => {
     const router = await mountDashboard()
-    const links = [
-      ...document.body.querySelectorAll<HTMLAnchorElement>('a.inator-interactive-row__main'),
-    ].filter((link) => link.textContent?.includes(zoriana.display_name))
+    const links = [...document.body.querySelectorAll<HTMLAnchorElement>('a.ik-row__main')].filter(
+      (link) => link.textContent?.includes(zoriana.display_name),
+    )
     expect(links.map((link) => link.getAttribute('href'))).toEqual([`/people/${zoriana.id}`])
     links[0]!.click()
     await flushPromises()
@@ -216,7 +216,7 @@ describe('the Dashboard', () => {
     await mountDashboard()
     expect(text()).toContain(' · 1908–2017')
     expect(text().split('1908–2017')).toHaveLength(2)
-    const years = [...document.body.querySelectorAll('.inator-metric-card')].find((card) =>
+    const years = [...document.body.querySelectorAll('.ik-metric')].find((card) =>
       card.textContent?.includes('Years'),
     )!
     expect(years.textContent?.replace(/\s+/g, '')).toBe('Years109')

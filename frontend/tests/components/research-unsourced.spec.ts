@@ -93,13 +93,13 @@ async function mountAt(path: string) {
 describe('facts without a source', () => {
   it('the dashboard counts them and opens the filtered People list', async () => {
     const router = await mountAt('/')
-    const row = [...document.body.querySelectorAll('.inator-interactive-row')].find((element) =>
+    const row = [...document.body.querySelectorAll('.ik-row')].find((element) =>
       element.textContent?.includes('without a source'),
     )!
     expect(row.textContent?.replace(/\s+/g, ' ').trim()).toBe(
       '12 facts without a source · in 5 people',
     )
-    row.querySelector<HTMLButtonElement>('.inator-interactive-row__main')!.click()
+    row.querySelector<HTMLButtonElement>('.ik-row__main')!.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe('/people?unsourced=true')
     expect(peopleRequests().at(-1)?.searchParams.get('unsourced')).toBe('true')
@@ -118,9 +118,8 @@ describe('facts without a source', () => {
 
   it('Home totals count the sources', async () => {
     await mountAt('/')
-    const card = [...document.body.querySelectorAll('.inator-metric-card')].find(
-      (element) =>
-        element.querySelector('.inator-metric-card__label')?.textContent?.trim() === 'Sources',
+    const card = [...document.body.querySelectorAll('.ik-metric')].find(
+      (element) => element.querySelector('.ik-metric__label')?.textContent?.trim() === 'Sources',
     )
     expect(card?.textContent?.replace('Sources', '').trim()).toBe('8')
   })

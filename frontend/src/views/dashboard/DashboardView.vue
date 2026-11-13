@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { type Component, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
 import {
   AddOutline,
   AlertCircleOutline,
@@ -13,28 +12,27 @@ import {
   HelpOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
+import { Eyebrow, LoadFailure, TimeAgo } from '@inator/ui-kit'
 import {
-  ActionButton,
+  Button,
+  Icon,
   DashboardHeader,
   EmptyState,
-  Eyebrow,
   InlineNotice,
-  LoadFailure,
-  InteractiveRow,
-  LoadingState,
+  Row,
+  Loading,
   MetricCard,
   MetricGrid,
-  PageCard,
+  Card,
+  CardContent,
+  CardHeader,
   PageShell,
-  ResponsivePageAction,
-  SectionHeader,
+  PageAction,
   SelectChip,
-  SoftButton,
-  TimeAgo,
   useRequestGate,
   useStoredChoice,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, UpcomingPage } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -289,156 +287,158 @@ function saved(person: PersonSummary) {
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
+  <PageShell>
     <DashboardHeader :username="auth.user?.username ?? ''">
       <template #actions>
-        <ResponsivePageAction
-          v-if="!empty"
+        <PageAction
+          v-if="!empty && !adding"
           label="Add person"
-          :floating-hidden="adding"
           :disabled="archive.active"
           @click="adding = true"
         >
           <template #icon
-            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
+            ><Icon aria-hidden="true"><AddOutline /></Icon></template
           >
-        </ResponsivePageAction>
+        </PageAction>
       </template>
     </DashboardHeader>
 
-    <LoadingState v-if="loading && !board" label="Loading…" />
+    <Loading v-if="loading && !board" label="Loading…" />
     <LoadFailure
       v-else-if="failure && !board"
       :message="failure"
       :retrying="loading"
       @retry="load"
     />
-    <PageCard v-else-if="empty">
-      <EmptyState
-        title="No people yet"
-        description="Start with yourself or the oldest relative you know; the tree grows from there."
-      >
-        <p class="home-note">
-          Have a GEDCOM file?
-          <RouterLink :to="{ path: '/people', query: { import: '1' } }"
-            >Import it on People</RouterLink
-          >.
-        </p>
-        <template #actions>
-          <ActionButton :disabled="archive.active" @click="adding = true">Add person</ActionButton>
-        </template>
-      </EmptyState>
-    </PageCard>
+    <Card v-else-if="empty"
+      ><CardContent padding="even">
+        <EmptyState
+          title="No people yet"
+          description="Start with yourself or the oldest relative you know; the tree grows from there."
+        >
+          <p class="home-note">
+            Have a GEDCOM file?
+            <RouterLink :to="{ path: '/people', query: { import: '1' } }"
+              >Import it on People</RouterLink
+            >.
+          </p>
+          <template #actions>
+            <Button variant="primary" :disabled="archive.active" @click="adding = true"
+              >Add person</Button
+            >
+          </template>
+        </EmptyState>
+      </CardContent></Card
+    >
 
     <template v-else-if="board && totals">
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
 
       <div class="fam-grid fam-grid--main">
         <div class="fam-stack">
-          <PageCard v-if="home">
-            <div class="home-person">
-              <Portrait
-                :id="home.person.id"
-                :url="home.person.portrait_url"
-                :size="56"
-                shape="rounded"
-              />
-              <div class="home-person__copy">
-                <Eyebrow>Home person · you</Eyebrow>
-                <RouterLink
-                  class="home-person__name fam-ellipsis"
-                  :to="`/people/${home.person.id}`"
-                >
-                  {{ home.person.display_name }}
-                </RouterLink>
-                <div class="fam-row-sub home-person__life">{{ lifeLine(home.person) }}</div>
-              </div>
-            </div>
-            <div v-if="tree || familyFailure" class="home-tree">
-              <FamilyDiagram
-                :tree="tree"
-                :person-id="home.person.id"
-                :failure="familyFailure"
-                :retrying="familyRetrying"
-                @retry="retryFamily"
-                @add-parents="router.push(`/people/${home.person.id}`)"
-              >
-                <template #line>
-                  <div class="home-counts">{{ counts }}</div>
-                </template>
-              </FamilyDiagram>
-            </div>
-            <div v-else class="home-counts">{{ counts }}</div>
-            <div
-              v-if="coverage.length"
-              class="coverage"
-              aria-label="Known ancestors per generation"
-            >
-              <div v-for="item in coverage" :key="item.generation" class="coverage__item">
-                <span class="coverage__bar"
-                  ><i :style="{ width: `${(item.known / item.of) * 100}%` }" /></span
-                >
-                <span class="coverage__label fam-ellipsis">{{ item.label }}</span>
-                <b class="coverage__count">{{ item.known }}/{{ item.of }}</b>
-              </div>
-            </div>
-          </PageCard>
-          <PageCard v-else>
-            <SectionHeader title="Choose your home person" size="sm" />
-            <p class="home-note"
-              >The tree opens on them and the dashboard counts your ancestors. Who here is you?</p
-            >
-            <div class="fam-rows home-rows">
-              <InteractiveRow
-                v-for="(item, index) in board.recent"
-                :key="item.person.id"
-                :last="index === board.recent.length - 1"
-                :interactive="false"
-              >
-                <template #leading
-                  ><Portrait
-                    :id="item.person.id"
-                    :url="item.person.portrait_url"
-                    :size="30"
-                  /></template
-                >
-                <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
-                <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
-                <template #trailing>
-                  <SoftButton
-                    size="tiny"
-                    :loading="choosing === item.person.id"
-                    @click="chooseHome(item.person)"
+          <Card v-if="home"
+            ><CardContent padding="even">
+              <div class="home-person">
+                <Portrait
+                  :id="home.person.id"
+                  :url="home.person.portrait_url"
+                  :size="56"
+                  shape="rounded"
+                />
+                <div class="home-person__copy">
+                  <Eyebrow>Home person · you</Eyebrow>
+                  <RouterLink
+                    class="home-person__name fam-ellipsis"
+                    :to="`/people/${home.person.id}`"
                   >
-                    This is me
-                  </SoftButton>
-                </template>
-              </InteractiveRow>
-            </div>
-          </PageCard>
+                    {{ home.person.display_name }}
+                  </RouterLink>
+                  <div class="fam-row-sub home-person__life">{{ lifeLine(home.person) }}</div>
+                </div>
+              </div>
+              <div v-if="tree || familyFailure" class="home-tree">
+                <FamilyDiagram
+                  :tree="tree"
+                  :person-id="home.person.id"
+                  :failure="familyFailure"
+                  :retrying="familyRetrying"
+                  @retry="retryFamily"
+                  @add-parents="router.push(`/people/${home.person.id}`)"
+                >
+                  <template #line>
+                    <div class="home-counts">{{ counts }}</div>
+                  </template>
+                </FamilyDiagram>
+              </div>
+              <div v-else class="home-counts">{{ counts }}</div>
+              <div
+                v-if="coverage.length"
+                class="coverage"
+                aria-label="Known ancestors per generation"
+              >
+                <div v-for="item in coverage" :key="item.generation" class="coverage__item">
+                  <span class="coverage__bar"
+                    ><i :style="{ width: `${(item.known / item.of) * 100}%` }" /></span
+                  >
+                  <span class="coverage__label fam-ellipsis">{{ item.label }}</span>
+                  <b class="coverage__count">{{ item.known }}/{{ item.of }}</b>
+                </div>
+              </div>
+            </CardContent></Card
+          >
+          <Card v-else
+            ><CardHeader title="Choose your home person" />
+            <CardContent>
+              <p class="home-note"
+                >The tree opens on them and the dashboard counts your ancestors. Who here is you?</p
+              >
+              <div class="fam-rows home-rows">
+                <Row v-for="item in board.recent" :key="item.person.id" :interactive="false">
+                  <template #leading
+                    ><Portrait
+                      :id="item.person.id"
+                      :url="item.person.portrait_url"
+                      :size="30"
+                    /></template
+                  >
+                  <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
+                  <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
+                  <template #trailing>
+                    <Button
+                      size="small"
+                      :loading="choosing === item.person.id"
+                      @click="chooseHome(item.person)"
+                    >
+                      This is me
+                    </Button>
+                  </template>
+                </Row>
+              </div>
+            </CardContent></Card
+          >
 
-          <PageCard>
-            <SectionHeader
+          <Card
+            ><CardHeader
               title="Archive"
               :hint="`${count(totals.generations, 'generation', 'generations')} · ${span}`"
-              size="sm"
-            />
-            <MetricGrid :columns="3" :mobile-columns="2" class="home-totals">
-              <MetricCard label="People" :value="totals.people" />
-              <MetricCard label="Families" :value="totals.families" />
-              <MetricCard label="Events" :value="totals.events" />
-              <MetricCard label="Living" :value="totals.living" />
-              <MetricCard label="Sources" :value="totals.sources" />
-              <!-- The span itself is the header's hint (Misaka 19138). -->
-              <MetricCard label="Years" :value="years" />
-            </MetricGrid>
-          </PageCard>
+            /><CardContent>
+              <MetricGrid :columns="3" :mobile-columns="2" class="home-totals">
+                <MetricCard label="People" :value="totals.people" />
+                <MetricCard label="Families" :value="totals.families" />
+                <MetricCard label="Events" :value="totals.events" />
+                <MetricCard label="Living" :value="totals.living" />
+                <MetricCard label="Sources" :value="totals.sources" />
+                <!-- The span itself is the header's hint (Misaka 19138). -->
+                <MetricCard label="Years" :value="years" />
+              </MetricGrid>
+            </CardContent></Card
+          >
         </div>
 
         <div class="fam-stack">
           <!-- Waits for its answer: with every kind off in Settings there is no card at all. -->
-          <PageCard v-if="upcomingAnswered && !(upcoming && everyKindOff(upcoming))">
-            <SectionHeader title="Upcoming" size="sm">
+          <Card v-if="upcomingAnswered && !(upcoming && everyKindOff(upcoming))"
+            ><CardHeader title="Upcoming">
               <template #actions>
                 <SelectChip
                   v-model="upcomingDays"
@@ -446,88 +446,91 @@ function saved(person: PersonSummary) {
                   aria-label="How far ahead"
                 />
               </template>
-            </SectionHeader>
-            <LoadFailure v-if="upcomingFailure" :message="upcomingFailure" @retry="loadUpcoming" />
-            <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
-              >No {{ upcomingNouns(upcoming) }} in the next {{ upcoming.days }} days.</p
-            >
-            <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcoming.items" />
-            <div v-if="upcoming && upcoming.total > CARD_ROWS" class="home-see-all">
-              <SoftButton size="small" variant="quiet" :to="seeAllUpcoming">
-                See all {{ upcoming.total }}
-              </SoftButton>
-            </div>
-          </PageCard>
+            </CardHeader><CardContent>
+              <LoadFailure
+                v-if="upcomingFailure"
+                :message="upcomingFailure"
+                @retry="loadUpcoming"
+              />
+              <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
+                >No {{ upcomingNouns(upcoming) }} in the next {{ upcoming.days }} days.</p
+              >
+              <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcoming.items" />
+              <div v-if="upcoming && upcoming.total > CARD_ROWS" class="home-see-all">
+                <Button size="small" variant="quiet" :to="seeAllUpcoming">
+                  See all {{ upcoming.total }}
+                </Button>
+              </div>
+            </CardContent></Card
+          >
 
-          <PageCard v-if="research.length">
-            <SectionHeader title="Research to-do" size="sm" />
-            <div class="fam-rows home-rows">
-              <template v-for="(item, index) in research" :key="item.key">
-                <InteractiveRow v-if="item.to" :last="index === research.length - 1" :to="item.to">
-                  <template #leading>
-                    <span v-if="item.key === 'unsourced'" class="home-mark"
-                      ><ProofMark state="unconfirmed" :size="16" /></span
+          <Card v-if="research.length"
+            ><CardHeader title="Research to-do" />
+            <CardContent>
+              <div class="fam-rows home-rows">
+                <template v-for="item in research" :key="item.key">
+                  <Row v-if="item.to" :to="item.to">
+                    <template #leading>
+                      <span v-if="item.key === 'unsourced'" class="home-mark"
+                        ><ProofMark state="unconfirmed" :size="16" /></span
+                      >
+                      <Icon
+                        aria-hidden="true"
+                        v-else
+                        :size="18"
+                        :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
+                        ><component
+                          :is="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
+                        /></Icon
+                      >
+                    </template>
+                    <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
+                    <template #trailing
+                      ><Icon aria-hidden="true" class="home-dim" :size="16"
+                        ><component :is="ChevronForwardOutline" /></Icon
+                      ></template
                     >
-                    <n-icon
-                      aria-hidden="true"
-                      v-else
-                      :component="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
-                      size="18"
-                      :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
-                    />
-                  </template>
-                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
-                  <template #trailing
-                    ><n-icon
-                      aria-hidden="true"
-                      class="home-dim"
-                      :component="ChevronForwardOutline"
-                      size="16"
+                  </Row>
+                  <Row v-else :interactive="false">
+                    <template #leading>
+                      <span v-if="item.key === 'unsourced'" class="home-mark"
+                        ><ProofMark state="unconfirmed" :size="16" /></span
+                      >
+                      <Icon aria-hidden="true" v-else :size="18" class="home-dim"
+                        ><component :is="ICONS[item.key] ?? PeopleOutline" /></Icon
+                      >
+                    </template>
+                    <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
+                  </Row>
+                </template>
+              </div>
+            </CardContent></Card
+          >
+          <Card
+            ><CardHeader title="Recently edited" />
+            <CardContent>
+              <div class="fam-rows home-rows">
+                <Row
+                  v-for="item in board.recent"
+                  :key="item.person.id"
+                  :to="`/people/${item.person.id}`"
+                >
+                  <template #leading
+                    ><Portrait
+                      :id="item.person.id"
+                      :url="item.person.portrait_url"
+                      :size="30"
                     /></template
                   >
-                </InteractiveRow>
-                <InteractiveRow v-else :last="index === research.length - 1" :interactive="false">
-                  <template #leading>
-                    <span v-if="item.key === 'unsourced'" class="home-mark"
-                      ><ProofMark state="unconfirmed" :size="16" /></span
-                    >
-                    <n-icon
-                      aria-hidden="true"
-                      v-else
-                      :component="ICONS[item.key] ?? PeopleOutline"
-                      size="18"
-                      class="home-dim"
-                    />
-                  </template>
-                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
-                </InteractiveRow>
-              </template>
-            </div>
-          </PageCard>
-          <PageCard>
-            <SectionHeader title="Recently edited" size="sm" />
-            <div class="fam-rows home-rows">
-              <InteractiveRow
-                v-for="(item, index) in board.recent"
-                :key="item.person.id"
-                :last="index === board.recent.length - 1"
-                :to="`/people/${item.person.id}`"
-              >
-                <template #leading
-                  ><Portrait
-                    :id="item.person.id"
-                    :url="item.person.portrait_url"
-                    :size="30"
-                  /></template
-                >
-                <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
-                <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
-                <template #trailing
-                  ><TimeAgo class="home-when" :value="item.updated_at" /></template
-                >
-              </InteractiveRow>
-            </div>
-          </PageCard>
+                  <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
+                  <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
+                  <template #trailing
+                    ><TimeAgo class="home-when" :value="item.updated_at" /></template
+                  >
+                </Row>
+              </div>
+            </CardContent></Card
+          >
         </div>
       </div>
     </template>

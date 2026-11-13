@@ -112,15 +112,22 @@ async function mountHome() {
 }
 
 const upcomingCard = () =>
-  [...document.body.querySelectorAll('.inator-section-header')].find((header) =>
+  [...document.body.querySelectorAll('.ik-card__header')].find((header) =>
     header.textContent?.includes('Upcoming'),
   )!.parentElement!
 
 describe('the floating Add person button', () => {
   // Scrolled on a phone it shrinks to its icon alone; without one it was an empty square (Misaka 18591).
   it('carries the same "+" icon as People, Places and Photos', async () => {
+    const media = window.matchMedia('(max-width: 767px)')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      ...media,
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
     await mountHome()
-    const fab = document.body.querySelector<HTMLElement>('.ak-floating-action')
+    const fab = document.body.querySelector<HTMLElement>('.ik-page-action--floating')
     expect(fab?.getAttribute('aria-label')).toBe('Add person')
     expect(fab?.querySelector('svg')).not.toBeNull()
   })
