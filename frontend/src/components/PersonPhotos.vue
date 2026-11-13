@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
-import { CardAction, PageCard, SectionHeader } from '@inator/ui-kit'
+import { Icon, CardContent, CardAction, Card, CardHeader } from '@inator/ui-kit/v2'
 import type { Box, MediaRecord, MediaRef, PortraitRecord } from '../api/contracts'
 import { useAuthStore } from '../stores/auth'
 import CropEditor from './CropEditor.vue'
@@ -68,41 +67,36 @@ function uploadClosed(value: boolean) {
 </script>
 
 <template>
-  <PageCard id="person-photos">
-    <SectionHeader
+  <Card id="person-photos">
+    <CardHeader
       class="fam-head-inline"
       title="Photos & scans"
       :hint="media.length ? String(media.length) : ''"
-      size="sm"
     >
       <template v-if="auth.canWrite" #actions>
-        <CardAction
-          label="Add photos"
-          :icon="AddOutline"
-          :disabled="archive.active"
-          @click="uploading = true"
-        />
+        <CardAction label="Add photos" :disabled="archive.active" @click="uploading = true"
+          ><Icon><component :is="AddOutline" /></Icon></CardAction
+        >
       </template>
-    </SectionHeader>
-    <MediaGallery
-      v-if="media.length"
-      :media="media"
-      :strip="{ size: STRIP, more: { path: '/photos', query: { person: person.id } } }"
-      @open="open = $event"
-    />
-    <p v-else-if="!auth.canWrite" class="fam-photos__none">No photos yet</p>
-    <button
-      v-else
-      type="button"
-      class="fam-photos__none"
-      :disabled="archive.active"
-      @click="uploading = true"
-    >
-      <n-icon aria-hidden="true" :size="18"><ImagesOutline /></n-icon>
-      <span>No photos yet · <span class="fam-photos__add">Add</span></span>
-    </button>
-
-    <MediaViewer
+    </CardHeader><CardContent>
+      <MediaGallery
+        v-if="media.length"
+        :media="media"
+        :strip="{ size: STRIP, more: { path: '/photos', query: { person: person.id } } }"
+        @open="open = $event"
+      />
+      <p v-else-if="!auth.canWrite" class="fam-photos__none">No photos yet</p>
+      <button
+        v-else
+        type="button"
+        class="fam-photos__none"
+        :disabled="archive.active"
+        @click="uploading = true"
+      >
+        <Icon aria-hidden="true" :size="18"><ImagesOutline /></Icon>
+        <span>No photos yet · <span class="fam-photos__add">Add</span></span>
+      </button>
+    </CardContent><MediaViewer
       v-model:index="open"
       :ids="ids"
       :media="media"
@@ -125,7 +119,7 @@ function uploadClosed(value: boolean) {
       :start="person.portrait?.media_id === cropMedia?.id ? person.portrait?.crop : null"
       @saved="portraitSaved"
     />
-  </PageCard>
+  </Card>
 </template>
 
 <style scoped>
@@ -134,7 +128,7 @@ function uploadClosed(value: boolean) {
   align-items: center;
   gap: 10px;
   width: 100%;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 4px 0;
   border: 0;
   background: none;

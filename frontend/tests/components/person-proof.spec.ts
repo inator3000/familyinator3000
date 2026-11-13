@@ -71,8 +71,10 @@ async function open(person: Person) {
 }
 
 const card = (title: string): HTMLElement => {
-  const found = [...document.body.querySelectorAll<HTMLElement>('.inator-page-card')].find(
-    (element) => element.querySelector('.inator-section-header__title')?.textContent === title,
+  const found = [...document.body.querySelectorAll<HTMLElement>('.ik-card')].find(
+    (element) =>
+      element.querySelector('.ik-card__title, .inator-section-header__title')?.textContent ===
+      title,
   )
   if (!found) throw new Error(`no ${title} card`)
   return found
@@ -181,7 +183,7 @@ describe('proof on the person page', () => {
     expect(words.some((word) => word?.includes('without a source'))).toBe(false)
     const timeline = card('Events')
     expect(timeline.querySelectorAll('.timeline__item')).toHaveLength(3)
-    expect(text(timeline.querySelector('.inator-section-header')!)).not.toContain('unsourced')
+    expect(text(timeline.querySelector('.ik-card__header')!)).not.toContain('unsourced')
     expect(timeline.querySelector('.timeline__note')).toBeNull()
   })
 
@@ -192,14 +194,13 @@ describe('proof on the person page', () => {
     ]
     const router = await open(personRecord({ sources }))
 
-    const rows = [...card('Sources').querySelectorAll('.inator-interactive-row')]
+    const rows = [...card('Sources').querySelectorAll('.ik-row')]
     expect(rows.map((row) => badges(row)[0])).toEqual(['S3', 'S1'])
     expect(text(rows[1]!)).toContain('Birth · 14 May 1921, Baptism, Name')
     // The row is the link to the source; its badge is no second link inside it.
-    expect([...rows[0]!.querySelectorAll('a')].map((link) => link.className)).toEqual([
-      'inator-interactive-row__main',
-    ])
-    rows[0]!.querySelector<HTMLAnchorElement>('.inator-interactive-row__main')!.click()
+    expect(rows[0]!.querySelectorAll('a')).toHaveLength(1)
+    expect(rows[0]!.querySelector('a')?.getAttribute('href')).toBe(`/sources/${S3.id}`)
+    rows[0]!.querySelector<HTMLAnchorElement>('.ik-row__main')!.click()
     await flushPromises()
     expect(router.currentRoute.value.fullPath).toBe(`/sources/${S3.id}`)
   })

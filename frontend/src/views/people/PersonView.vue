@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { NIcon } from 'naive-ui'
 import {
   AddOutline,
   AlertCircle,
@@ -11,26 +10,26 @@ import {
   TrashOutline,
 } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
   ActionMenu,
   CardAction,
   EmptyState,
-  Eyebrow,
   firstQueryValue,
   InlineNotice,
-  LoadFailure,
-  InteractiveRow,
-  LoadingState,
-  ModalCard,
+  Row,
+  Loading,
+  Modal,
   ModalFooter,
-  PageCard,
+  Card,
+  CardContent,
+  CardRows,
+  Icon,
   PageShell,
-  SectionHeader,
-  SoftButton,
+  CardHeader,
   ToneChip,
-  useAsyncAction,
-} from '@inator/ui-kit'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
+import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -383,209 +382,214 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 </script>
 
 <template>
-  <PageShell :padding-bottom="48">
-    <LoadingState v-if="loading && !p" label="Loading…" />
-    <PageCard v-else-if="notFound">
-      <EmptyState title="Not in the archive" description="This person may have been deleted.">
-        <template #actions><ActionButton to="/people">All people</ActionButton></template>
-      </EmptyState>
-    </PageCard>
+  <PageShell>
+    <Loading v-if="loading && !p" label="Loading…" />
+    <Card v-else-if="notFound"
+      ><CardContent padding="even">
+        <EmptyState title="Not in the archive" description="This person may have been deleted.">
+          <template #actions><Button variant="primary" to="/people">All people</Button></template>
+        </EmptyState>
+      </CardContent></Card
+    >
     <LoadFailure v-else-if="failure && !p" :message="failure" :retrying="loading" @retry="load" />
 
     <template v-else-if="p">
-      <PageCard class="person-head" :class="{ 'person-head--corner': isMobile }">
-        <div class="person-head__row">
-          <Portrait :id="p.id" :url="p.portrait_url" :size="isMobile ? 72 : 96" shape="rounded" />
-          <div class="person-head__copy">
-            <Eyebrow>
-              Person<template v-if="p.birth_surname !== 'unknown'">
-                · {{ p.birth_surname }} family</template
-              >
-            </Eyebrow>
-            <h1 class="person-head__name">
-              {{ titleParts.head
-              }}<span class="person-head__glue"
-                >{{ titleParts.tail
-                }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span
-                ><span
-                  v-if="
+      <Card class="person-head" :class="{ 'person-head--corner': isMobile }"
+        ><CardContent padding="even">
+          <div class="person-head__row">
+            <Portrait :id="p.id" :url="p.portrait_url" :size="isMobile ? 72 : 96" shape="rounded" />
+            <div class="person-head__copy">
+              <Eyebrow>
+                Person<template v-if="p.birth_surname !== 'unknown'">
+                  · {{ p.birth_surname }} family</template
+                >
+              </Eyebrow>
+              <h1 class="person-head__name">
+                {{ titleParts.head
+                }}<span class="person-head__glue"
+                  >{{ titleParts.tail
+                  }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span
+                  ><span
+                    v-if="
                     primaryName &&
                     (primaryName.proof === 'unconfirmed' || primaryName.citations.length)
                   "
-                  class="person-head__proof"
+                    class="person-head__proof"
+                  >
+                    <ProofMark
+                      v-if="primaryName.proof === 'unconfirmed'"
+                      state="unconfirmed"
+                      :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                    />
+                    <SourceBadge
+                      v-for="source in citedSources(primaryName.citations)"
+                      :key="source.id"
+                      :source="source"
+                    />
+                  </span></span
                 >
-                  <ProofMark
-                    v-if="primaryName.proof === 'unconfirmed'"
-                    state="unconfirmed"
-                    :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
-                  />
-                  <SourceBadge
-                    v-for="source in citedSources(primaryName.citations)"
-                    :key="source.id"
-                    :source="source"
-                  />
-                </span></span
-              >
-            </h1>
-            <div v-for="name in otherNames" :key="name.id" class="person-head__other">
-              {{ name.display }}
-              <span class="person-head__glue"
-                ><span class="person-head__type"
-                  >· {{ otherNameLabel(name, p.display_script) }}</span
-                ><span
-                  v-if="name.proof === 'unconfirmed' || name.citations.length"
-                  class="person-head__proof"
-                >
-                  <ProofMark
-                    v-if="name.proof === 'unconfirmed'"
-                    state="unconfirmed"
-                    :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
-                  />
-                  <SourceBadge
-                    v-for="source in citedSources(name.citations)"
-                    :key="source.id"
-                    :source="source"
-                  />
-                </span></span
-              >
-            </div>
-            <div class="person-head__life">
-              <div v-if="p.birth">
-                b. {{ vitalText(p.birth) }}
-                <ToneChip
-                  v-for="year in birthAlso"
-                  :key="String(year)"
-                  class="person-head__or"
-                  compact
-                  color="var(--fam-conflict)"
-                  >or {{ year }}</ToneChip
+              </h1>
+              <div v-for="name in otherNames" :key="name.id" class="person-head__other">
+                {{ name.display }}
+                <span class="person-head__glue"
+                  ><span class="person-head__type"
+                    >· {{ otherNameLabel(name, p.display_script) }}</span
+                  ><span
+                    v-if="name.proof === 'unconfirmed' || name.citations.length"
+                    class="person-head__proof"
+                  >
+                    <ProofMark
+                      v-if="name.proof === 'unconfirmed'"
+                      state="unconfirmed"
+                      :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                    />
+                    <SourceBadge
+                      v-for="source in citedSources(name.citations)"
+                      :key="source.id"
+                      :source="source"
+                    />
+                  </span></span
                 >
               </div>
-              <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
-              <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
+              <div class="person-head__life">
+                <div v-if="p.birth">
+                  b. {{ vitalText(p.birth) }}
+                  <ToneChip
+                    v-for="year in birthAlso"
+                    :key="String(year)"
+                    class="person-head__or"
+                    compact
+                    color="var(--fam-conflict)"
+                    >or {{ year }}</ToneChip
+                  >
+                </div>
+                <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
+                <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
+              </div>
+              <p v-if="p.places.length" class="person-head__places">
+                <span class="person-head__places-label">Places</span>
+                <template v-for="(place, index) in p.places" :key="place.id">
+                  <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
+                  <RouterLink class="fam-quiet-link" :to="placePath(place.id)">{{
+                    place.full_name
+                  }}</RouterLink>
+                </template>
+              </p>
+              <div class="fam-chip-row person-head__chips">
+                <ToneChip v-if="homeId === p.id" compact tone="brand">
+                  <template #leading
+                    ><Icon aria-hidden="true"><component :is="HomeOutline" /></Icon></template
+                  >Home person
+                </ToneChip>
+                <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
+                <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
+                  <template #leading
+                    ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+                  >
+                  {{ text }}
+                </ToneChip>
+                <ProofChip
+                  v-if="proof.confirmed"
+                  state="confirmed"
+                  :label="count(proof.confirmed, 'fact confirmed', 'facts confirmed')"
+                />
+                <ProofChip
+                  v-if="proof.unconfirmed"
+                  state="unconfirmed"
+                  :label="count(proof.unconfirmed, 'without a source', 'without a source')"
+                />
+                <ToneChip v-if="p.approx" compact>Dates approximate</ToneChip>
+                <ToneChip v-if="ageChip" compact>{{ ageChip }}</ToneChip>
+                <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
+              </div>
             </div>
-            <p v-if="p.places.length" class="person-head__places">
-              <span class="person-head__places-label">Places</span>
-              <template v-for="(place, index) in p.places" :key="place.id">
-                <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
-                <RouterLink class="fam-quiet-link" :to="placePath(place.id)">{{
-                  place.full_name
-                }}</RouterLink>
-              </template>
-            </p>
-            <div class="fam-chip-row person-head__chips">
-              <ToneChip v-if="homeId === p.id" compact tone="brand">
-                <template #leading><n-icon aria-hidden="true" :component="HomeOutline" /></template
-                >Home person
-              </ToneChip>
-              <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
-              <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
-                <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template>
-                {{ text }}
-              </ToneChip>
-              <ProofChip
-                v-if="proof.confirmed"
-                state="confirmed"
-                :label="count(proof.confirmed, 'fact confirmed', 'facts confirmed')"
-              />
-              <ProofChip
-                v-if="proof.unconfirmed"
-                state="unconfirmed"
-                :label="count(proof.unconfirmed, 'without a source', 'without a source')"
-              />
-              <ToneChip v-if="p.approx" compact>Dates approximate</ToneChip>
-              <ToneChip v-if="ageChip" compact>{{ ageChip }}</ToneChip>
-              <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
-            </div>
-          </div>
-          <!-- A desktop: the two everyday actions as icons, the rest in «…». A phone: only «…»,
+            <!-- A desktop: the two everyday actions as icons, the rest in «…». A phone: only «…»,
                in the card's top-right corner. -->
-          <div v-if="isMobile" class="person-head__corner">
-            <ActionMenu
-              :options="menu"
-              aria-label="More actions"
-              :disabled="homeBusy"
-              @select="onMenu"
-            />
+            <div v-if="isMobile" class="person-head__corner">
+              <ActionMenu
+                :options="menu"
+                aria-label="More actions"
+                :disabled="homeBusy"
+                @select="onMenu"
+              />
+            </div>
+            <div v-else class="person-head__actions">
+              <CardAction page label="Open in tree" :to="{ path: '/tree', query: { focus: p.id } }"
+                ><Icon><component :is="GitNetworkOutline" /></Icon></CardAction
+              >
+              <CardAction
+                v-if="auth.canWrite"
+                page
+                label="Edit"
+                :disabled="archive.active"
+                @click="editing = true"
+                ><Icon><component :is="CreateOutline" /></Icon></CardAction
+              >
+              <ActionMenu
+                v-if="menu.length"
+                :options="menu"
+                aria-label="More actions"
+                :disabled="homeBusy"
+                @select="onMenu"
+              />
+            </div>
           </div>
-          <div v-else class="person-head__actions">
-            <CardAction
-              page
-              label="Open in tree"
-              :icon="GitNetworkOutline"
-              :to="{ path: '/tree', query: { focus: p.id } }"
-            />
-            <CardAction
-              v-if="auth.canWrite"
-              page
-              label="Edit"
-              :icon="CreateOutline"
-              :disabled="archive.active"
-              @click="editing = true"
-            />
-            <ActionMenu
-              v-if="menu.length"
-              :options="menu"
-              aria-label="More actions"
-              :disabled="homeBusy"
-              @select="onMenu"
-            />
+          <div v-if="tree || familyFailure" class="person-mini">
+            <FamilyDiagram
+              :tree="tree"
+              :person-id="p.id"
+              :self-link="false"
+              :failure="familyFailure"
+              :retrying="familyRetrying"
+              @retry="retryFamily"
+              @add-parents="miniAddParents"
+            >
+              <template #line>
+                <div class="person-mini__foot">{{ familySummary }}</div>
+              </template>
+            </FamilyDiagram>
           </div>
-        </div>
-        <div v-if="tree || familyFailure" class="person-mini">
-          <FamilyDiagram
-            :tree="tree"
-            :person-id="p.id"
-            :self-link="false"
-            :failure="familyFailure"
-            :retrying="familyRetrying"
-            @retry="retryFamily"
-            @add-parents="miniAddParents"
-          >
-            <template #line>
-              <div class="person-mini__foot">{{ familySummary }}</div>
-            </template>
-          </FamilyDiagram>
-        </div>
-      </PageCard>
+        </CardContent></Card
+      >
 
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
 
       <div class="fam-grid fam-grid--wide">
         <div class="fam-stack">
           <PersonEvents ref="events" :person="p" :refresh="load" />
-          <PageCard v-if="suggestions.length" id="person-suggestions">
-            <ResearchSuggestions
-              :suggestions="suggestions"
-              :compact="isMobile"
-              @follow="follow"
-              :locked="archive.active"
-              @dismiss="dismiss"
-            />
-          </PageCard>
-          <PageCard v-if="p.biography">
-            <SectionHeader title="Biography" size="sm" />
-            <p class="person-bio">{{ p.biography }}</p>
-          </PageCard>
+          <Card v-if="suggestions.length" id="person-suggestions"
+            ><CardContent padding="even">
+              <ResearchSuggestions
+                :suggestions="suggestions"
+                :compact="isMobile"
+                @follow="follow"
+                :locked="archive.active"
+                @dismiss="dismiss"
+              />
+            </CardContent></Card
+          >
+          <Card v-if="p.biography"
+            ><CardHeader title="Biography" />
+            <CardContent>
+              <p class="person-bio">{{ p.biography }}</p>
+            </CardContent></Card
+          >
         </div>
 
         <div class="fam-stack">
-          <PageCard>
-            <SectionHeader class="fam-head-inline" title="Relatives" size="sm">
+          <Card
+            ><CardHeader class="fam-head-inline" title="Relatives">
               <template v-if="auth.canWrite" #actions>
-                <CardAction
-                  label="Add relative"
-                  :icon="AddOutline"
-                  :disabled="archive.active"
-                  @click="addRelative"
-                />
+                <CardAction label="Add relative" :disabled="archive.active" @click="addRelative"
+                  ><Icon><component :is="AddOutline" /></Icon></CardAction
+                >
               </template>
-            </SectionHeader>
+            </CardHeader>
             <!-- Sections: the parents, one per family of this person (its partner, marriage and
                  children), then the brothers and sisters. A section's editor is the pencil at the
                  end of its header row, one column for all; person rows carry none. -->
-            <div class="fam-rows person-rel">
-              <section v-if="parentsShown" class="person-rel__section">
+            <div class="person-rel">
+              <CardRows v-if="parentsShown" class="person-rel__section">
                 <div v-if="!p.relatives.parents.length" class="person-rel__head">
                   <Eyebrow>Parents</Eyebrow>
                 </div>
@@ -603,12 +607,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <CardAction
                       v-if="auth.canWrite"
                       label="Edit parents' family"
-                      :icon="CreateOutline"
                       :disabled="archive.active"
                       @click="editFamily(family.family_id)"
-                    />
+                      ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                    >
                   </div>
-                  <InteractiveRow
+                  <Row
                     v-for="parent in family.parents"
                     :key="`${family.family_id}-${parent.person.id}`"
                     :to="`/people/${parent.person.id}`"
@@ -631,7 +635,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <template v-if="parent.person.living" #trailing
                       ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                     >
-                  </InteractiveRow>
+                  </Row>
                 </template>
                 <div
                   v-if="auth.canWrite && (missingParents.father || missingParents.mother)"
@@ -644,7 +648,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     :disabled="archive.active"
                     @click="openAdd('parent', 'male')"
                   >
-                    <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add father
+                    <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add
+                    father
                   </button>
                   <button
                     v-if="missingParents.mother"
@@ -653,10 +658,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     :disabled="archive.active"
                     @click="openAdd('parent', 'female')"
                   >
-                    <n-icon aria-hidden="true" :component="AddOutline" size="14" />Add mother
+                    <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add
+                    mother
                   </button>
                 </div>
-                <InteractiveRow
+                <Row
                   v-for="step in p.relatives.step_parents"
                   :key="`step-${step.family_id}-${step.person.id}`"
                   :to="`/people/${step.person.id}`"
@@ -676,10 +682,10 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <template v-if="step.person.living" #trailing
                     ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
-                </InteractiveRow>
-              </section>
+                </Row>
+              </CardRows>
 
-              <section
+              <CardRows
                 v-for="family in p.relatives.families"
                 :key="family.family_id"
                 class="person-rel__section"
@@ -693,13 +699,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                         ? `Edit family with ${shortName(family.partner)}`
                         : 'Edit family'
                     "
-                    :icon="CreateOutline"
                     :disabled="archive.active"
                     @click="editFamily(family.family_id)"
-                  />
+                    ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                  >
                 </div>
                 <template v-if="family.partner">
-                  <InteractiveRow last :to="`/people/${family.partner.id}`">
+                  <Row :to="`/people/${family.partner.id}`">
                     <template #leading
                       ><Portrait
                         :id="family.partner.id"
@@ -718,13 +724,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <template v-if="family.partner.living" #trailing
                       ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                     >
-                  </InteractiveRow>
+                  </Row>
                   <FamilyEventLinks
                     :family="family"
                     @open="(request) => events?.openEvent(request)"
                   />
                 </template>
-                <InteractiveRow
+                <Row
                   v-for="child in family.children"
                   :key="`${family.family_id}-${child.person.id}`"
                   :indent="family.partner ? 1 : 0"
@@ -746,9 +752,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <template v-if="child.person.living" #trailing
                     ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
-                </InteractiveRow>
+                </Row>
                 <template v-if="family.partner">
-                  <InteractiveRow
+                  <Row
                     v-for="child in family.stepchildren"
                     :key="`${family.family_id}-step-${child.person.id}`"
                     :indent="1"
@@ -771,15 +777,15 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     <template v-if="child.person.living" #trailing
                       ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                     >
-                  </InteractiveRow>
+                  </Row>
                 </template>
-              </section>
+              </CardRows>
 
-              <section v-if="p.relatives.siblings.length" class="person-rel__section">
+              <CardRows v-if="p.relatives.siblings.length" class="person-rel__section">
                 <div class="person-rel__head">
                   <Eyebrow>Brothers and sisters</Eyebrow>
                 </div>
-                <InteractiveRow
+                <Row
                   v-for="sibling in p.relatives.siblings"
                   :key="`s-${sibling.family_id}-${sibling.person.id}`"
                   :to="`/people/${sibling.person.id}`"
@@ -801,39 +807,37 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <template v-if="sibling.person.living" #trailing
                     ><span class="fam-living-dot" role="img" aria-label="Living" /></template
                   >
-                </InteractiveRow>
-              </section>
-              <p
+                </Row>
+              </CardRows>
+              <CardContent
                 v-if="
                   !p.relatives.parents.length &&
                   !p.relatives.families.length &&
                   !p.relatives.siblings.length
                 "
-                class="person-note"
+                ><p class="person-note">
+                  <template v-if="auth.canWrite"
+                    >No relatives yet: add {{ givenName(p) }}'s parents, partner or
+                    children.</template
+                  >
+                  <template v-else>No relatives recorded yet.</template>
+                </p></CardContent
               >
-                <template v-if="auth.canWrite"
-                  >No relatives yet: add {{ givenName(p) }}'s parents, partner or
-                  children.</template
-                >
-                <template v-else>No relatives recorded yet.</template>
-              </p>
             </div>
-          </PageCard>
+          </Card>
 
           <PersonPhotos ref="photos" :person="p" @changed="load" />
 
-          <PageCard>
-            <SectionHeader
+          <Card
+            ><CardHeader
               class="fam-head-inline"
               title="Sources"
               :hint="p.sources.length ? String(p.sources.length) : ''"
-              size="sm"
             />
-            <div v-if="p.sources.length" class="fam-rows person-sources">
-              <InteractiveRow
-                v-for="(item, index) in p.sources"
+            <CardRows v-if="p.sources.length" class="person-sources">
+              <Row
+                v-for="item in p.sources"
                 :key="item.source.id"
-                :last="index === p.sources.length - 1"
                 :aria-label="`${item.source.label}: ${item.source.title}`"
                 :to="`/sources/${item.source.id}`"
               >
@@ -843,23 +847,22 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   item.supports.join(', ')
                 }}</span>
                 <template #trailing>
-                  <n-icon
-                    :component="sourceKindIcon(item.source.kind)"
-                    size="16"
+                  <Icon
+                    :size="16"
                     class="person-sources__kind"
-                    role="img"
-                    :aria-label="sourceKindLabel(item.source.kind)"
-                  />
+                    :label="sourceKindLabel(item.source.kind)"
+                    ><component :is="sourceKindIcon(item.source.kind)" /></Icon
+                  >
                 </template>
-              </InteractiveRow>
-            </div>
-            <div v-else class="person-sources__empty">
+              </Row>
+            </CardRows>
+            <CardContent v-else>
               <p class="person-note">No sources yet.</p>
               <p class="person-sources__hint">
                 Cite a metric book, a certificate, a letter or an interview from an event's Edit.
               </p>
-            </div>
-          </PageCard>
+            </CardContent>
+          </Card>
         </div>
       </div>
     </template>
@@ -883,7 +886,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       :into="mergeInto"
       @merged="merged"
     />
-    <ModalCard
+    <Modal
       :show="confirming"
       :title="`Delete ${p?.display_name ?? 'person'}?`"
       size="compact"
@@ -894,13 +897,15 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
       <template #footer>
         <ModalFooter>
-          <SoftButton :disabled="deleting" @click="confirming = false">Cancel</SoftButton>
-          <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-            <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-          </SoftButton>
+          <Button :disabled="deleting" @click="confirming = false">Cancel</Button>
+          <Button tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            >Delete
+          </Button>
         </ModalFooter>
       </template>
-    </ModalCard>
+    </Modal>
   </PageShell>
 </template>
 
@@ -1008,12 +1013,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   color: var(--color-text-dim);
 }
 .person-note {
-  margin: 10px 0 2px;
+  margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
 }
 .person-bio {
-  margin: 12px 0 0;
+  margin: 0;
   font-size: 13.5px;
   line-height: 1.55;
   white-space: pre-line;
@@ -1021,7 +1026,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 /* --person-rel-pencil is CardAction's rendered width (ui-kit's tiny icon-only button). */
 .person-rel {
   --person-rel-pencil: 28px;
-  margin: 6px -6px 0;
+  margin: 0;
 }
 .person-rel__section + .person-rel__section {
   margin-top: 10px;
@@ -1034,7 +1039,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   align-items: center;
   gap: 4px 8px;
   min-height: var(--person-rel-pencil);
-  padding: 0 6px;
+  padding: 0 var(--ik-card-inset);
 }
 .person-rel__head > .inator-eyebrow {
   flex: 1 1 auto;
@@ -1042,9 +1047,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   overflow-wrap: anywhere;
 }
 /* A section's last row draws no divider: the next header's gap separates them. */
-.person-rel__section > :deep(.inator-interactive-row:last-child) {
-  border-bottom-color: transparent;
-}
 /* Long names wrap by words rather than end in "…". */
 .person-rel__name {
   display: block;
@@ -1057,9 +1059,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   gap: 4px;
   font-size: 12px;
   color: var(--color-text-muted);
-}
-.person-sources {
-  margin: 6px -6px 0;
 }
 .person-sources__title {
   display: -webkit-box;
@@ -1081,9 +1080,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   color: var(--color-text-dim);
 }
 /* Its note's 10 px collapse into this: 12 px under the header, as on every card. */
-.person-sources__empty {
-  margin-top: 12px;
-}
 .person-sources__hint {
   margin: 4px 0 2px;
   font-size: 12.5px;

@@ -18,7 +18,8 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ActionMenu, ModalCard } from '@inator/ui-kit'
+import { ModalCard } from '@inator/ui-kit'
+import { ActionMenu } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { MediaRef, Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
@@ -29,7 +30,7 @@ import PersonView from '../../src/views/people/PersonView.vue'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { failOnce, tryAgain } from '../support/loadRetry'
 import { whileAnImportRuns } from '../support/archiveBusy'
-import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
+import { device, expectNoTooltip } from '../support/tooltips'
 import { sorochyntsiAt } from '../support/placePickerFixtures'
 import {
   dateOf,
@@ -170,26 +171,26 @@ async function open(query = '', change: (person: Person) => void = () => {}) {
 
 /** The Relatives card. */
 function relativesCard(): HTMLElement {
-  return [...document.body.querySelectorAll<HTMLElement>('.inator-page-card')].find(
-    (card) => card.querySelector('.inator-section-header__title')?.textContent === 'Relatives',
+  return [...document.body.querySelectorAll<HTMLElement>('.ik-card')].find(
+    (card) => card.querySelector('.ik-card__title')?.textContent === 'Relatives',
   )!
 }
-const relativeRows = () => [
-  ...relativesCard().querySelectorAll<HTMLElement>('.inator-interactive-row'),
-]
+const relativeRows = () => [...relativesCard().querySelectorAll<HTMLElement>('.ik-row')]
 const rowName = (row: HTMLElement) =>
   row.querySelector('.fam-row-title')?.textContent?.replace(/\s+/g, ' ').trim()
 /** The Relatives card's sections: each one's header line, its title and its person rows. */
 function sections() {
-  return [...relativesCard().querySelectorAll<HTMLElement>('section')].map((element) => {
-    const head = element.firstElementChild as HTMLElement
-    return {
-      element,
-      head,
-      title: head.querySelector('.inator-eyebrow')?.textContent?.trim() ?? '',
-      rows: [...element.querySelectorAll<HTMLElement>('.inator-interactive-row')],
-    }
-  })
+  return [...relativesCard().querySelectorAll<HTMLElement>('.person-rel__section')].map(
+    (element) => {
+      const head = element.firstElementChild as HTMLElement
+      return {
+        element,
+        head,
+        title: head.querySelector('.inator-eyebrow')?.textContent?.trim() ?? '',
+        rows: [...element.querySelectorAll<HTMLElement>('.ik-row')],
+      }
+    },
+  )
 }
 function section(title: string) {
   const found = sections().find((item) => item.title === title)
@@ -303,9 +304,7 @@ describe('the person page’s actions', () => {
       ]
       person.relatives.families[0]!.stepchildren = [{ person: stepson, family_id: 'hanna-1' }]
     })
-    const rows = [
-      ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
-    ]
+    const rows = [...document.body.querySelectorAll<HTMLElement>('.person-rel .ik-row')]
     const row = (name: string) => rows.find((item) => item.textContent?.includes(name))!
     expect(row('Oksana Kovalenko').textContent).toContain("Stepmother · Petro's wife")
     expect(row('Lev Kovalenko').textContent).toContain("Stepson · Hanna's son")
@@ -324,9 +323,7 @@ describe('the person page’s actions', () => {
     await open('', (person) => {
       person.sources = [personSource(book, [])]
     })
-    const links = [
-      ...document.body.querySelectorAll('.person-sources a.inator-interactive-row__main'),
-    ]
+    const links = [...document.body.querySelectorAll('.person-sources a.ik-row__main')]
     expect(links.map((link) => link.getAttribute('href'))).toEqual([`/sources/${book.id}`])
   })
 
@@ -334,12 +331,10 @@ describe('the person page’s actions', () => {
   // Cmd/Ctrl+click, a middle click and a long press work as on any link.
   it('makes every relative’s row a link to their profile, its pencil outside it', async () => {
     await open()
-    const rows = [
-      ...document.body.querySelectorAll<HTMLElement>('.person-rel .inator-interactive-row'),
-    ]
+    const rows = [...document.body.querySelectorAll<HTMLElement>('.person-rel .ik-row')]
     expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) {
-      const links = row.querySelectorAll('a.inator-interactive-row__main')
+      const links = row.querySelectorAll('a.ik-row__main')
       expect(links.length, row.textContent ?? '').toBe(1)
       expect(links[0]!.getAttribute('href')).toMatch(/^\/people\/[\w-]+$/)
       expect(links[0]!.querySelector('button, a')).toBeNull()
@@ -367,8 +362,10 @@ describe('the person page’s actions', () => {
   it('names Open in tree and Edit in a tooltip to a mouse', async () => {
     device({ hover: true })
     await open()
-    await expectTooltip(head().querySelector('a[aria-label="Open in tree"]')!, 'Open in tree')
-    await expectTooltip(named('Edit')!, 'Edit')
+    expect(head().querySelector('a[aria-label="Open in tree"]')?.getAttribute('title')).toBe(
+      'Open in tree',
+    )
+    expect(named('Edit')?.getAttribute('title')).toBe('Edit')
   })
 
   it('opens the tree from the header, and the "..." menu does not offer it twice', async () => {
@@ -383,10 +380,12 @@ describe('the person page’s actions', () => {
   // іконками»; «на мобільному ці кнопки сховай в ... і ... перенеси в кут карточки».
   it('heads a desktop page with two icons, Open in tree and Edit, and no Add relative', async () => {
     await open()
-    const icons = [...head().querySelectorAll<HTMLElement>('a, button')].map((element) => ({
-      name: element.getAttribute('aria-label'),
-      text: element.textContent?.trim(),
-    }))
+    const icons = [...head().querySelectorAll<HTMLElement>('a, button')]
+      .filter((element) => !element.closest('[popover], dialog'))
+      .map((element) => ({
+        name: element.getAttribute('aria-label'),
+        text: element.textContent?.trim(),
+      }))
     expect(icons).toEqual([
       { name: 'Open in tree', text: '' },
       { name: 'Edit', text: '' },
@@ -400,7 +399,9 @@ describe('the person page’s actions', () => {
 
   it('sets the home person from the "..." menu, which then offers it no more', async () => {
     await open()
-    expect(head().textContent).not.toContain('Set as home person')
+    expect(head().querySelector('[aria-label="More actions"]')?.getAttribute('aria-expanded')).toBe(
+      'false',
+    )
     expect(menuLabels()).toEqual([
       'Set as home person',
       'Merge into another person…',
@@ -430,7 +431,7 @@ describe('the person page’s actions', () => {
     // Every control in the header but the place links under the dates.
     const buttons = [
       ...card.querySelectorAll<HTMLElement>('.person-head__row a, .person-head__row button'),
-    ].filter((element) => !element.closest('.person-head__places'))
+    ].filter((element) => !element.closest('.person-head__places, [popover], dialog'))
     expect(buttons.map((element) => element.getAttribute('aria-label'))).toEqual(['More actions'])
     expect(card.textContent).not.toContain('Add relative')
     expect(menuLabels()).toEqual([
@@ -457,7 +458,9 @@ describe('the person page’s actions', () => {
     asViewer()
     await open()
     expect(
-      [...head().querySelectorAll('a, button')].map((x) => x.getAttribute('aria-label')),
+      [...head().querySelectorAll('a, button')]
+        .filter((element) => !element.closest('[popover], dialog'))
+        .map((x) => x.getAttribute('aria-label')),
     ).toEqual(['Open in tree', 'More actions'])
     expect(menuLabels()).toEqual(['Set as home person'])
     wrapper!.unmount()

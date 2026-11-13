@@ -1,17 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AddOutline, AlertCircle, CreateOutline, LocationOutline } from '@vicons/ionicons5'
 import {
+  Icon,
+  CardContent,
   CardAction,
   InlineNotice,
-  PageCard,
-  SectionHeader,
-  SoftButton,
+  Card,
+  CardHeader,
+  Button,
   ToneChip,
-  useAsyncAction,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { useAsyncAction } from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
 import { competingClaims, eventPath } from '../lib/events'
@@ -143,130 +144,137 @@ function thumbLabel(event: PersonEvent): string {
 </script>
 
 <template>
-  <PageCard id="person-events">
-    <SectionHeader class="fam-head-inline" title="Events" :hint="hint" size="sm">
+  <Card id="person-events">
+    <CardHeader class="fam-head-inline" title="Events" :hint="hint">
       <template #actions>
-        <CardAction
-          label="Add event"
-          :icon="AddOutline"
-          :disabled="archive.active"
-          @click="openEvent()"
-        />
+        <CardAction label="Add event" :disabled="archive.active" @click="openEvent()"
+          ><Icon><component :is="AddOutline" /></Icon></CardAction
+        >
       </template>
-    </SectionHeader>
-    <InlineNotice v-if="failure" tone="error" class="timeline__notice">{{ failure }}</InlineNotice>
-    <p v-if="!timeline.length" class="timeline__empty">No events recorded yet.</p>
-    <ol v-else class="timeline">
-      <li
-        v-for="item in timeline"
-        :key="item.event.id"
-        class="timeline__item"
-        :class="`timeline__item--${item.event.proof}`"
-      >
-        <div class="timeline__date">
-          <DateText v-if="item.event.date" :text="item.event.date.display" />
-          <template v-else>no date</template>
-        </div>
-        <div class="timeline__dot">
-          <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
-        </div>
-        <div class="timeline__body">
-          <div class="timeline__head">
-            <span class="timeline__title">
-              <router-link class="timeline__type fam-quiet-link" :to="eventPath(item.event.id)">{{
-                item.event.label
-              }}</router-link>
-              <span v-if="item.others.length" class="timeline__people fam-ellipsis">
-                <template v-for="(other, index) in item.others" :key="index"
-                  ><template v-if="index"> · </template>{{ roleWord(other.role) }}
-                  <router-link v-if="other.id" class="fam-quiet-link" :to="`/people/${other.id}`">{{
-                    other.name
-                  }}</router-link><template v-else>{{ other.name }}</template></template
-                >
+    </CardHeader><CardContent>
+      <InlineNotice v-if="failure" tone="error" class="timeline__notice">{{
+        failure
+      }}</InlineNotice>
+      <p v-if="!timeline.length" class="timeline__empty">No events recorded yet.</p>
+      <ol v-else class="timeline">
+        <li
+          v-for="item in timeline"
+          :key="item.event.id"
+          class="timeline__item"
+          :class="`timeline__item--${item.event.proof}`"
+        >
+          <div class="timeline__date">
+            <DateText v-if="item.event.date" :text="item.event.date.display" />
+            <template v-else>no date</template>
+          </div>
+          <div class="timeline__dot">
+            <ProofMark :state="item.event.proof" :label="PROOF_LABELS[item.event.proof]" />
+          </div>
+          <div class="timeline__body">
+            <div class="timeline__head">
+              <span class="timeline__title">
+                <router-link class="timeline__type fam-quiet-link" :to="eventPath(item.event.id)">{{
+                  item.event.label
+                }}</router-link>
+                <span v-if="item.others.length" class="timeline__people fam-ellipsis">
+                  <template v-for="(other, index) in item.others" :key="index"
+                    ><template v-if="index"> · </template>{{ roleWord(other.role) }}
+                    <router-link
+                      v-if="other.id"
+                      class="fam-quiet-link"
+                      :to="`/people/${other.id}`"
+                      >{{
+                        other.name
+                      }}</router-link
+                    ><template v-else>{{ other.name }}</template></template
+                  >
+                </span>
               </span>
-            </span>
-            <span class="timeline__actions">
-              <SourceBadge
-                v-for="source in citedSources(item.event.citations)"
-                :key="source.id"
-                :source="source"
-              />
-              <CardAction
-                :label="`Edit ${item.event.label.toLowerCase()}`"
-                :icon="CreateOutline"
-                class="timeline__edit"
-                :disabled="archive.active"
-                @click="openEvent({ eventId: item.event.id })"
-              />
-            </span>
-          </div>
-          <div v-if="item.event.media.length" class="timeline__thumb">
-            <MediaTile
-              :item="item.event.media[0]!"
-              :label="thumbLabel(item.event)"
-              @open="viewMedia(item.event)"
-            />
-            <span v-if="item.event.media.length > 1" class="timeline__more" aria-hidden="true"
-              >+{{ item.event.media.length - 1 }}</span
-            >
-          </div>
-          <div v-if="item.event.place || item.event.place_text" class="timeline__place">
-            <n-icon
-              aria-hidden="true"
-              class="timeline__pin"
-              :component="LocationOutline"
-              size="12"
-            />
-            <PlaceLines :place="item.event.place" :text="item.event.place_text" />
-          </div>
-          <div v-if="item.event.description" class="timeline__text">{{
-            item.event.description
-          }}</div>
-          <div v-if="unsourcedOwn(item.event)" class="timeline__note">
-            <ProofChip state="unconfirmed" />
-          </div>
-          <div v-if="item.claims.length" class="timeline__claims">
-            <div class="timeline__compare">
-              <ToneChip compact color="var(--fam-conflict)">
-                <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template>
-                Preferred of {{ item.claims.length + 1 }} records
-              </ToneChip>
-              <span class="timeline__versus">
-                <template
-                  v-for="(side, index) in claimComparison([item.event, ...item.claims])"
-                  :key="side.id"
-                >
-                  <span v-if="index" class="timeline__vs">vs</span>
-                  <span class="timeline__side">
-                    {{ side.text }}
-                    <SourceBadge v-for="source in side.sources" :key="source.id" :source="source" />
-                    <SourceBadge v-if="!side.sources.length" />
-                  </span>
-                </template>
-              </span>
-            </div>
-            <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
-              <span class="timeline__claim-text">
-                <span class="timeline__claim-label">Also recorded</span>
-                {{ claimText(claim) }}
-              </span>
-              <span class="timeline__claim-actions">
-                <SoftButton size="tiny" :loading="switching" @click="makePreferred(claim)"
-                  >Make preferred</SoftButton
-                >
-                <CardAction
-                  :label="`Edit the ${claim.date?.display ?? 'undated'} record`"
-                  :icon="CreateOutline"
-                  :disabled="archive.active || switching"
-                  @click="openEvent({ eventId: claim.id })"
+              <span class="timeline__actions">
+                <SourceBadge
+                  v-for="source in citedSources(item.event.citations)"
+                  :key="source.id"
+                  :source="source"
                 />
+                <CardAction
+                  :label="`Edit ${item.event.label.toLowerCase()}`"
+                  class="timeline__edit"
+                  :disabled="archive.active"
+                  @click="openEvent({ eventId: item.event.id })"
+                  ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                >
               </span>
             </div>
+            <div v-if="item.event.media.length" class="timeline__thumb">
+              <MediaTile
+                :item="item.event.media[0]!"
+                :label="thumbLabel(item.event)"
+                @open="viewMedia(item.event)"
+              />
+              <span v-if="item.event.media.length > 1" class="timeline__more" aria-hidden="true"
+                >+{{ item.event.media.length - 1 }}</span
+              >
+            </div>
+            <div v-if="item.event.place || item.event.place_text" class="timeline__place">
+              <Icon aria-hidden="true" class="timeline__pin" :size="12"
+                ><component :is="LocationOutline" /></Icon
+              >
+              <PlaceLines :place="item.event.place" :text="item.event.place_text" />
+            </div>
+            <div v-if="item.event.description" class="timeline__text">{{
+              item.event.description
+            }}</div>
+            <div v-if="unsourcedOwn(item.event)" class="timeline__note">
+              <ProofChip state="unconfirmed" />
+            </div>
+            <div v-if="item.claims.length" class="timeline__claims">
+              <div class="timeline__compare">
+                <ToneChip compact color="var(--fam-conflict)">
+                  <template #leading
+                    ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+                  >
+                  Preferred of {{ item.claims.length + 1 }} records
+                </ToneChip>
+                <span class="timeline__versus">
+                  <template
+                    v-for="(side, index) in claimComparison([item.event, ...item.claims])"
+                    :key="side.id"
+                  >
+                    <span v-if="index" class="timeline__vs">vs</span>
+                    <span class="timeline__side">
+                      {{ side.text }}
+                      <SourceBadge
+                        v-for="source in side.sources"
+                        :key="source.id"
+                        :source="source"
+                      />
+                      <SourceBadge v-if="!side.sources.length" />
+                    </span>
+                  </template>
+                </span>
+              </div>
+              <div v-for="claim in item.claims" :key="claim.id" class="timeline__claim">
+                <span class="timeline__claim-text">
+                  <span class="timeline__claim-label">Also recorded</span>
+                  {{ claimText(claim) }}
+                </span>
+                <span class="timeline__claim-actions">
+                  <Button size="small" :loading="switching" @click="makePreferred(claim)"
+                    >Make preferred</Button
+                  >
+                  <CardAction
+                    :label="`Edit the ${claim.date?.display ?? 'undated'} record`"
+                    :disabled="archive.active || switching"
+                    @click="openEvent({ eventId: claim.id })"
+                    ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                  >
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-      </li>
-    </ol>
-    <MediaViewer
+        </li>
+      </ol>
+    </CardContent><MediaViewer
       v-model:index="viewerAt"
       :ids="viewingIds"
       :media="viewing"
@@ -274,20 +282,20 @@ function thumbLabel(event: PersonEvent): string {
       @deleted="changed"
     />
     <EventDrawer ref="drawer" :person="person" @saved="changed" @deleted="changed" />
-  </PageCard>
+  </Card>
 </template>
 
 <style scoped>
 .timeline__notice {
-  margin-top: 10px;
+  margin-top: 0;
 }
 .timeline__empty {
-  margin: 10px 0 2px;
+  margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
 }
 .timeline {
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
 }

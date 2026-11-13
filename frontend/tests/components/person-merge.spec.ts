@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ActionMenu } from '@inator/ui-kit'
+import { ActionMenu } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'

@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { NIcon } from 'naive-ui'
 import { AddOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
-import { CardAction } from '@inator/ui-kit'
+import { Icon, CardAction } from '@inator/ui-kit/v2'
 import type { PartnerFamily } from '../api/contracts'
 import { eventPath } from '../lib/events'
 import { placeFull } from '../lib/places'
@@ -42,7 +41,9 @@ const lines = computed(() =>
 <template>
   <div class="fam-family-events">
     <div v-for="line in lines" :key="line.type" class="fam-family-events__line">
-      <n-icon aria-hidden="true" class="fam-family-events__icon" :component="line.icon" size="13" />
+      <Icon aria-hidden="true" class="fam-family-events__icon" :size="13"
+        ><component :is="line.icon" /></Icon
+      >
       <span class="fam-family-events__text" :title="line.place || undefined">
         <RouterLink class="fam-quiet-link fam-family-events__when" :to="eventPath(line.eventId)"
           >{{ line.verb }} <DateText :text="line.date" /></RouterLink
@@ -54,22 +55,19 @@ const lines = computed(() =>
       </span>
     </div>
     <div v-if="!family.marriage" class="fam-family-events__line">
-      <n-icon
-        aria-hidden="true"
-        class="fam-family-events__icon"
-        :component="HeartOutline"
-        size="13"
-      />
+      <Icon aria-hidden="true" class="fam-family-events__icon" :size="13"
+        ><component :is="HeartOutline" /></Icon
+      >
       <span class="fam-family-events__text fam-family-events__text--none"
         >No marriage recorded</span
       >
       <CardAction
         v-if="auth.canWrite"
         label="Add marriage"
-        :icon="AddOutline"
         :disabled="archive.active"
         @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
-      />
+        ><Icon><component :is="AddOutline" /></Icon></CardAction
+      >
     </div>
   </div>
 </template>
