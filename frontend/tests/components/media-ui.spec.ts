@@ -395,6 +395,7 @@ describe('after the review', () => {
     })
     buttons('Add scans')[0]!.click()
     await flushPromises()
+    expect(document.querySelector('dialog[open]')!.textContent).toContain('Of S1')
     wrapper.findComponent(FileDropzone).vm.$emit('update:modelValue', [new File(['1'], 'p.jpg')])
     await flushPromises()
     wrapper.findComponent(UploadDrawer).vm.$emit('update:show', false)

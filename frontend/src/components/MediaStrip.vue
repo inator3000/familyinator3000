@@ -77,7 +77,7 @@ function closed(value: boolean) {
     <UploadDrawer
       :show="uploading"
       :target="target"
-      :description="`Of ${of}`"
+      :subtitle="`Of ${of}`"
       :kind="kind"
       @update:show="closed"
       @uploaded="onUploaded"
