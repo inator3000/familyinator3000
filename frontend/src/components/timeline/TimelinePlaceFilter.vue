@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { NSelect } from 'naive-ui'
-import { useRequestGate } from '@inator/ui-kit'
+import { ComboBox, useRequestGate } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 
 /**
@@ -67,17 +66,16 @@ onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
-  <n-select
-    :value="modelValue"
+  <ComboBox
+    :model-value="modelValue"
     :options="options"
     :loading="searching"
-    filterable
-    remote
+    :filterable="false"
     clearable
     placeholder="Any place"
-    :input-props="{ 'aria-label': 'Search places' }"
+    aria-label="Search places"
     @search="onSearch"
-    @focus="options.length <= 1 && find('')"
-    @update:value="(value: string | null) => emit('update:modelValue', value ?? null)"
+    @focusin="options.length <= 1 && find('')"
+    @update:model-value="(value) => emit('update:modelValue', Array.isArray(value) ? value[0] ?? null : value)"
   />
 </template>

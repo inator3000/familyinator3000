@@ -10,8 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit'
-import { NSelect } from 'naive-ui'
+import { ComboBox, FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Lifespan, TimelinePeople } from '../../src/api/contracts'
 import LifespanChart from '../../src/components/timeline/LifespanChart.vue'
@@ -206,7 +205,7 @@ describe('Timeline', () => {
 
     wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
     await flushPromises()
-    wrapper!.findComponent(NSelect).vm.$emit('update:value', ['marriage', 'birth'])
+    wrapper!.findComponent(ComboBox).vm.$emit('update:modelValue', ['marriage', 'birth'])
     await flushPromises()
     wrapper!.findComponent(TimelinePlaceFilter).vm.$emit('update:modelValue', 'PL7')
     await flushPromises()

@@ -1,29 +1,30 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { type LocationQuery, useRoute, useRouter } from 'vue-router'
-import { NSelect } from 'naive-ui'
 import {
-  ActionButton,
+  Button,
   AutoLoadMore,
   EmptyState,
-  Eyebrow,
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  LoadFailure,
-  InteractiveRow,
-  LoadingState,
-  PageCard,
+  Row,
+  Loading,
+  Card,
+  CardContent,
+  CardRows,
+  ComboBox,
   PageHeader,
   PageShell,
-  SectionHeader,
+  CardHeader,
   SegmentedPicker,
   SelectChip,
   useCursorPager,
   useRequestGate,
   useStoredChoice,
-} from '@inator/ui-kit'
-import { apiErrorCode, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { Eyebrow, LoadFailure } from '@inator/ui-kit'
+import { apiErrorCode, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type {
   EventType,
@@ -415,119 +416,117 @@ const OFF_IN_UPCOMING =
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
-    <PageHeader title="Timeline" :subtitle="subtitle">
-      <template #mobile-actions>
-        <SelectChip
-          v-model="scope"
-          :options="SCOPES"
-          :disabled="!!filters.upcoming"
-          aria-label="Whose relatives"
-        />
-      </template>
-    </PageHeader>
+  <PageShell>
+    <PageHeader title="Timeline" :description="subtitle" />
 
     <div class="fam-stack">
-      <PageCard compact>
-        <FilterToolbar
-          v-model:search="personQuery"
-          v-model:show-filters="filtersOpen"
-          :search-placeholder="filters.upcoming ? 'Everyone’s dates' : 'Whose timeline?'"
-          :search-disabled="!!filters.upcoming"
-          search-aria-label="Search people for the timeline"
-          :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
-          :active-count="activeFilters"
-          @reset="resetFilters"
-        >
-          <FilterField label="Event types">
-            <p v-if="filters.upcoming && everyKindOff({ off_types: upcomingOff })" class="tl-off"
-              >All are off in Settings.</p
-            >
-            <n-select
-              v-else-if="filters.upcoming"
-              v-model:value="upcomingTypes"
-              :options="upcomingTypeOptions"
-              multiple
-              clearable
-              max-tag-count="responsive"
-              :placeholder="upcomingTypesPlaceholder"
-              :input-props="{ 'aria-label': 'Event types' }"
-            />
-            <n-select
-              v-else
-              v-model:value="types"
-              :options="TIMELINE_TYPES"
-              multiple
-              clearable
-              max-tag-count="responsive"
-              placeholder="Any type"
-              :input-props="{ 'aria-label': 'Event types' }"
-            />
-          </FilterField>
-          <FilterField label="Place">
-            <p v-if="filters.upcoming" class="tl-off">{{ OFF_IN_UPCOMING }}</p>
-            <TimelinePlaceFilter v-else v-model="place" />
-          </FilterField>
-          <template #trailing>
-            <SelectChip
-              v-model="scope"
-              :options="SCOPES"
-              :disabled="!!filters.upcoming"
-              aria-label="Whose relatives"
-            />
-          </template>
-        </FilterToolbar>
-        <div v-if="personQuery.trim()" class="tl-pick">
-          <Eyebrow class="tl-pick__heading">{{
-            searched && !matches.length ? 'Nobody by that name' : 'Show the timeline of'
-          }}</Eyebrow>
-          <InteractiveRow
-            v-for="(person, index) in matches"
-            :key="person.id"
-            :last="index === matches.length - 1"
-            :aria-label="`Show the timeline of ${person.display_name}`"
-            @activate="pickPerson(person)"
+      <Card
+        ><CardContent padding="compact">
+          <FilterToolbar
+            v-model:search="personQuery"
+            v-model:show-filters="filtersOpen"
+            :search-placeholder="filters.upcoming ? 'Everyone’s dates' : 'Whose timeline?'"
+            :search-disabled="!!filters.upcoming"
+            search-aria-label="Search people for the timeline"
+            :active-count="activeFilters"
+            @reset="resetFilters"
           >
-            <template #leading
-              ><Portrait :id="person.id" :url="person.portrait_url" :size="26" /></template
+            <FilterField label="Event types">
+              <p v-if="filters.upcoming && everyKindOff({ off_types: upcomingOff })" class="tl-off"
+                >All are off in Settings.</p
+              >
+              <ComboBox
+                v-else-if="filters.upcoming"
+                v-model="upcomingTypes"
+                :options="upcomingTypeOptions"
+                multiple
+                clearable
+                :placeholder="upcomingTypesPlaceholder"
+                aria-label="Event types"
+              />
+              <ComboBox
+                v-else
+                v-model="types"
+                :options="TIMELINE_TYPES"
+                multiple
+                clearable
+                placeholder="Any type"
+                aria-label="Event types"
+              />
+            </FilterField>
+            <FilterField label="Place">
+              <p v-if="filters.upcoming" class="tl-off">{{ OFF_IN_UPCOMING }}</p>
+              <TimelinePlaceFilter v-else v-model="place" />
+            </FilterField>
+            <template #trailing>
+              <SelectChip
+                v-model="scope"
+                :options="SCOPES"
+                :disabled="!!filters.upcoming"
+                aria-label="Whose relatives"
+              />
+            </template>
+          </FilterToolbar></CardContent
+        >
+        <template v-if="personQuery.trim()"
+          ><CardContent>
+            <Eyebrow>{{
+              searched && !matches.length ? 'Nobody by that name' : 'Show the timeline of'
+            }}</Eyebrow></CardContent
+          ><CardRows>
+            <Row
+              v-for="person in matches"
+              :key="person.id"
+              :aria-label="`Show the timeline of ${person.display_name}`"
+              @activate="pickPerson(person)"
             >
-            <span class="fam-row-title fam-ellipsis">{{ person.display_name }}</span>
-            <span class="fam-row-sub fam-ellipsis">{{ person.lifespan }}</span>
-          </InteractiveRow>
-        </div>
-      </PageCard>
+              <template #leading
+                ><Portrait :id="person.id" :url="person.portrait_url" :size="26" /></template
+              >
+              <span class="fam-row-title fam-ellipsis">{{ person.display_name }}</span>
+              <span class="fam-row-sub fam-ellipsis">{{ person.lifespan }}</span>
+            </Row>
+          </CardRows></template
+        >
+      </Card>
 
-      <PageCard v-if="noPeople">
-        <EmptyState
-          title="No people yet"
-          description="Add the first person on the tree; their lives and their family's events line up here."
-        >
-          <template #actions><ActionButton to="/tree">Open the tree</ActionButton></template>
-        </EmptyState>
-      </PageCard>
-      <PageCard v-else-if="missingPerson">
-        <EmptyState
-          title="This person is not in the archive"
-          description="They may have been deleted. The timeline can show your home person instead."
-        >
-          <template #actions
-            ><ActionButton @click="go({ person: null })"
-              >Show the home person</ActionButton
-            ></template
+      <Card v-if="noPeople"
+        ><CardContent padding="even">
+          <EmptyState
+            title="No people yet"
+            description="Add the first person on the tree; their lives and their family's events line up here."
           >
-        </EmptyState>
-      </PageCard>
+            <template #actions
+              ><Button variant="primary" to="/tree">Open the tree</Button></template
+            >
+          </EmptyState>
+        </CardContent></Card
+      >
+      <Card v-else-if="missingPerson"
+        ><CardContent padding="even">
+          <EmptyState
+            title="This person is not in the archive"
+            description="They may have been deleted. The timeline can show your home person instead."
+          >
+            <template #actions
+              ><Button variant="primary" @click="go({ person: null })"
+                >Show the home person</Button
+              ></template
+            >
+          </EmptyState>
+        </CardContent></Card
+      >
       <template v-else>
-        <PageCard v-if="!filters.upcoming">
-          <SectionHeader title="Lifespans" :hint="focusName" size="sm" />
-          <div class="tl-card-body">
+        <Card v-if="!filters.upcoming">
+          <CardHeader title="Lifespans" :hint="focusName" />
+          <CardContent>
             <LoadFailure
               v-if="chartError"
               :message="chartError"
               :retrying="chartLoading"
               @retry="loadChart"
             />
-            <LoadingState v-else-if="chartLoading && !chart" label="Loading lifespans…" />
+            <Loading v-else-if="chartLoading && !chart" label="Loading lifespans…" />
             <EmptyState
               v-else-if="nobodyInScope && focus"
               :title="scopeEmpty.title"
@@ -535,8 +534,8 @@ const OFF_IN_UPCOMING =
               size="compact"
             >
               <template #actions
-                ><ActionButton :to="`/people/${focus.id}`"
-                  >Open {{ focusName }}</ActionButton
+                ><Button variant="primary" :to="`/people/${focus.id}`"
+                  >Open {{ focusName }}</Button
                 ></template
               >
             </EmptyState>
@@ -550,15 +549,14 @@ const OFF_IN_UPCOMING =
             >
               <template #more><AutoLoadMore :pager="lifespans" /></template>
             </LifespanChart>
-          </div>
-        </PageCard>
+          </CardContent>
+        </Card>
 
-        <PageCard>
-          <SectionHeader
+        <Card>
+          <CardHeader
             class="tl-list-head"
             :title="filters.upcoming ? 'Upcoming' : 'Events'"
             :hint="filters.upcoming ? upcomingHint : eventsHint"
-            size="sm"
           >
             <template v-if="!isMobile" #actions>
               <SelectChip
@@ -575,10 +573,10 @@ const OFF_IN_UPCOMING =
                 fit="content"
               />
             </template>
-          </SectionHeader>
+          </CardHeader>
           <!-- A phone keeps the header's count whole: the switch takes a row of its own and fills
                it, the range at its right end, or under it, still on the right, when they do not fit. -->
-          <div v-if="isMobile" class="tl-order">
+          <CardContent v-if="isMobile" class="tl-order">
             <SegmentedPicker
               v-model="listOrder"
               :options="LIST_ORDERS"
@@ -593,15 +591,15 @@ const OFF_IN_UPCOMING =
                 aria-label="How far ahead"
               />
             </div>
-          </div>
-          <div v-if="filters.upcoming" class="tl-card-body">
+          </CardContent>
+          <CardContent v-if="filters.upcoming">
             <LoadFailure
               v-if="upcomingError"
               :message="upcomingError"
               :retrying="upcomingLoading"
               @retry="loadUpcoming"
             />
-            <LoadingState
+            <Loading
               v-else-if="!upcoming || (upcomingLoading && !upcomingItems.length)"
               label="Loading dates…"
             />
@@ -612,7 +610,7 @@ const OFF_IN_UPCOMING =
               size="compact"
             >
               <template #actions
-                ><ActionButton to="/settings">Open Settings</ActionButton></template
+                ><Button variant="primary" to="/settings">Open Settings</Button></template
               >
             </EmptyState>
             <EmptyState
@@ -622,7 +620,9 @@ const OFF_IN_UPCOMING =
               size="compact"
             >
               <template v-if="activeFilters" #actions
-                ><ActionButton @click="resetFilters">Clear the filters</ActionButton></template
+                ><Button variant="primary" @click="resetFilters"
+                  >Clear the filters</Button
+                ></template
               >
             </EmptyState>
             <UpcomingRows
@@ -632,15 +632,15 @@ const OFF_IN_UPCOMING =
               :today="upcoming.today"
               grouped
             />
-          </div>
-          <div v-else class="tl-card-body">
+          </CardContent>
+          <CardContent v-else>
             <LoadFailure
               v-if="eventsError"
               :message="eventsError"
               :retrying="eventsLoading"
               @retry="pager.reset()"
             />
-            <LoadingState v-if="eventsLoading && !events.length" label="Loading events…" />
+            <Loading v-if="eventsLoading && !events.length" label="Loading events…" />
             <EmptyState
               v-else-if="!events.length && !eventsError"
               :title="activeFilters ? 'No events match' : 'No events yet'"
@@ -652,12 +652,14 @@ const OFF_IN_UPCOMING =
               size="compact"
             >
               <template v-if="activeFilters" #actions
-                ><ActionButton @click="resetFilters">Clear the filters</ActionButton></template
+                ><Button variant="primary" @click="resetFilters"
+                  >Clear the filters</Button
+                ></template
               >
             </EmptyState>
             <TimelineEvents v-else-if="events.length" :events="events" />
-          </div>
-        </PageCard>
+          </CardContent>
+        </Card>
         <AutoLoadMore :pager="filters.upcoming ? upcomingPager : pager" />
       </template>
     </div>
@@ -665,9 +667,6 @@ const OFF_IN_UPCOMING =
 </template>
 
 <style scoped>
-.tl-card-body {
-  margin-top: 12px;
-}
 .tl-list-head {
   /* A narrow computer: title and count stay whole, the actions take a line of their own. */
   flex-wrap: wrap;
@@ -677,12 +676,11 @@ const OFF_IN_UPCOMING =
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  margin-top: 10px;
 }
 /* The switch fills its row in every order: beside the range it takes the room left of it, and
    the range wraps under it (still on the right) where the two do not fit. `width: auto` (not
    the kit's 100%) is what lets them share the row: the switch grows from its labels' width. */
-.tl-order :deep(.inator-segmented-picker) {
+.tl-order :deep(.ik-segments) {
   flex: 1 1 auto;
   width: auto;
 }
@@ -696,13 +694,5 @@ const OFF_IN_UPCOMING =
   margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
-}
-.tl-pick {
-  margin-top: 10px;
-  padding-top: 6px;
-  border-top: 1px solid var(--color-divider);
-}
-.tl-pick__heading {
-  margin: 4px 4px 2px;
 }
 </style>

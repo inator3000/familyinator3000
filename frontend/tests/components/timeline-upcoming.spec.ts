@@ -13,8 +13,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit'
-import { NSelect } from 'naive-ui'
+import { ComboBox, FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import TimelinePlaceFilter from '../../src/components/timeline/TimelinePlaceFilter.vue'
 import TimelineView from '../../src/views/timeline/TimelineView.vue'
@@ -341,7 +340,7 @@ describe('the Timeline’s Upcoming order', () => {
 
   // Misaka 20820: «Timeline - Upcoming - range picker - move to right side».
   const rangeButton = () =>
-    [...document.body.querySelectorAll<HTMLElement>('.inator-select-chip')].find((chip) =>
+    [...document.body.querySelectorAll<HTMLElement>('.ik-select-chip')].find((chip) =>
       chip.textContent?.includes('Next 14 days'),
     )!
   const orderControl = () =>
@@ -351,9 +350,9 @@ describe('the Timeline’s Upcoming order', () => {
 
   it('keeps the range in the header, left of the order switch, on a computer', async () => {
     await visit('/timeline?scope=everyone&upcoming=14')
-    const header = rangeButton().closest('.inator-section-header')!
+    const header = rangeButton().closest('.ik-card__header')!
     expect(header.textContent).toContain('Upcoming')
-    expect(orderControl().closest('.inator-section-header')).toBe(header)
+    expect(orderControl().closest('.ik-card__header')).toBe(header)
     expect(comesBefore(rangeButton(), orderControl())).toBe(true)
   })
 
@@ -387,8 +386,8 @@ describe('the Timeline’s Upcoming order', () => {
   it('takes the range to the order switch’s row on a phone, after the switch', async () => {
     onAPhone()
     await visit('/timeline?scope=everyone&upcoming=14')
-    expect(rangeButton().closest('.inator-section-header')).toBeNull()
-    expect(orderControl().closest('.inator-section-header')).toBeNull()
+    expect(rangeButton().closest('.ik-card__header')).toBeNull()
+    expect(orderControl().closest('.ik-card__header')).toBeNull()
     expect(comesBefore(orderControl(), rangeButton())).toBe(true)
     // In the switch's own row: what holds the two holds nothing of the list.
     let row: Element = rangeButton()
@@ -476,14 +475,14 @@ describe('the Timeline’s Upcoming order', () => {
   it('narrows to births, weddings or deaths by the event-type filter', async () => {
     await visit('/timeline?scope=everyone&upcoming=14')
     await openFilters()
-    const typeSelect = wrapper!.findComponent(NSelect)
+    const typeSelect = wrapper!.findComponent(ComboBox)
     expect(typeSelect.props('placeholder')).toBe('Births, marriages and deaths')
     expect(typeSelect.props('options').map((o: { value: string }) => o.value)).toEqual([
       'birth',
       'death',
       'marriage',
     ])
-    typeSelect.vm.$emit('update:value', ['birth'])
+    typeSelect.vm.$emit('update:modelValue', ['birth'])
     await flushPromises()
     expect(router.currentRoute.value.query.type).toEqual(['birth'])
     expect(rows()).toEqual(['Sofiia Hrytsenko turns 39', 'Stepan Hrytsenko would be 100'])
@@ -498,7 +497,7 @@ describe('the Timeline’s Upcoming order', () => {
     offTypes = ['marriage']
     await visit('/timeline?scope=everyone&upcoming=14&type=marriage')
     await openFilters()
-    const typeSelect = wrapper!.findComponent(NSelect)
+    const typeSelect = wrapper!.findComponent(ComboBox)
     expect(typeSelect.props('options').map((o: { value: string }) => o.value)).toEqual([
       'birth',
       'death',
@@ -548,7 +547,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(sent('/upcoming')).toHaveLength(2)
     expect(document.body.textContent).toContain('Try again')
     await openFilters()
-    expect(wrapper!.findComponent(NSelect).props('placeholder')).toBe('Births and deaths')
+    expect(wrapper!.findComponent(ComboBox).props('placeholder')).toBe('Births and deaths')
   })
 
   it('still says all kinds are off when a page fails after that', async () => {
@@ -569,7 +568,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(document.body.textContent).toContain('Try again')
     expect(rangeChip()).toBeUndefined()
     await openFilters()
-    expect(wrapper!.findComponent(NSelect).exists()).toBe(false)
+    expect(wrapper!.findComponent(ComboBox).exists()).toBe(false)
     expect(document.body.textContent).toContain('All are off in Settings.')
   })
 
@@ -598,7 +597,7 @@ describe('the Timeline’s Upcoming order', () => {
     offTypes = ['birth', 'marriage']
     await visit('/timeline?scope=everyone&upcoming=14')
     await openFilters()
-    expect(wrapper!.findComponent(NSelect).props('placeholder')).toBe('Deaths')
+    expect(wrapper!.findComponent(ComboBox).props('placeholder')).toBe('Deaths')
   })
 
   it('says all kinds are off and points to Settings, with no range to pick', async () => {
@@ -611,7 +610,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(rangeChip()).toBeUndefined()
     expect(document.body.textContent).not.toContain('0 dates')
     await openFilters()
-    expect(wrapper!.findComponent(NSelect).exists()).toBe(false)
+    expect(wrapper!.findComponent(ComboBox).exists()).toBe(false)
     expect(document.body.textContent).toContain('All are off in Settings.')
   })
 
