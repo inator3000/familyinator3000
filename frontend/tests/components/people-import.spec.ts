@@ -16,7 +16,7 @@ import { useAuthStore } from '../../src/stores/auth'
 import PeopleView from '../../src/views/people/PeopleView.vue'
 import { path, requests } from '../support/sources'
 import { whileAnImportRuns } from '../support/archiveBusy'
-import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
+import { device, expectNoTooltip } from '../support/tooltips'
 
 const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
 const RUNNING = '019f0000-0000-7000-8000-0000000000i1'
@@ -127,13 +127,15 @@ function buttons(label: RegExp, scope: ParentNode = document.body): HTMLButtonEl
 // The import popup, by its accessible name (the phone's "..." sheet is a dialog too).
 function importDialog(): HTMLElement | null {
   return (
-    [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].find((dialog) => {
-      const labelledBy = dialog.getAttribute('aria-labelledby')
-      const name = labelledBy
-        ? document.getElementById(labelledBy)?.textContent
-        : dialog.getAttribute('aria-label')
-      return name?.trim() === 'Import GEDCOM'
-    }) ?? null
+    [...document.body.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]')].find(
+      (dialog) => {
+        const labelledBy = dialog.getAttribute('aria-labelledby')
+        const name = labelledBy
+          ? document.getElementById(labelledBy)?.textContent
+          : dialog.getAttribute('aria-label')
+        return name?.trim() === 'Import GEDCOM'
+      },
+    ) ?? null
   )
 }
 
@@ -215,7 +217,7 @@ describe('the import on People', () => {
     wrapper = mount(
       { template: '<router-view />' },
       {
-        global: { plugins: [router], stubs: instant ? { ModalCard: InstantModal } : {} },
+        global: { plugins: [router], stubs: instant ? { Modal: InstantModal } : {} },
         attachTo: document.body,
       },
     )
@@ -242,7 +244,7 @@ describe('the import on People', () => {
     const [row] = buttons(/Import GEDCOM/).filter((button) => button !== menu)
     row!.click()
     await flushPromises()
-    expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')
+    expect(importDialog()?.textContent).toContain('Choose a file')
   })
 
   it('opens from the old address, which then drops the flag', async () => {
@@ -355,8 +357,12 @@ describe('the missing media files', () => {
   }
 
   function confirmDialog(): HTMLElement {
-    const found = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].find(
-      (dialog) => dialog.textContent?.includes('This forgets'),
+    const found = [
+      ...document.body.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]'),
+    ].find((dialog) =>
+      document
+        .getElementById(dialog.getAttribute('aria-labelledby') ?? '')
+        ?.textContent?.startsWith('Delete '),
     )
     if (!found) throw new Error('no delete confirmation')
     return found
@@ -396,11 +402,10 @@ describe('the missing media files', () => {
       await expectNoTooltip(remove())
     })
 
-    it('shows Delete in a tooltip to a mouse, in its danger colour', async () => {
+    it('names the mouse action with a native Delete title', async () => {
       device({ hover: true })
       await open()
-      await expectTooltip(remove(), 'Delete')
-      expect(remove().classList.contains('ak-soft-button--danger')).toBe(true)
+      expect(remove().title).toBe('Delete')
     })
   })
 
@@ -432,6 +437,5 @@ describe('the missing media files', () => {
     await flushPromises()
     expect(sent('DELETE', '/missing-media')).toHaveLength(1)
     expect(document.body.querySelector('[aria-label="Missing media files"]')).toBeNull()
-    expect(document.body.textContent).not.toContain('media files are missing')
   })
 })

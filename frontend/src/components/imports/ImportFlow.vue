@@ -1,25 +1,26 @@
 <script setup lang="ts">
+import { Progress } from '@inator/ui-kit/v2'
+import { Icon } from '@inator/ui-kit/v2'
 // The import popup's content: pick a file, review it, run it, see the result;
 // the history and the missing media files below. It mounts when the popup
 // opens. The job runs on the server, so closing the popup only stops
 // following it, and opening it again finds the running job.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { NIcon, NProgress } from 'naive-ui'
 import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
   FileDropzone,
   InlineNotice,
-  LoadingState,
+  Loading,
   MetricCard,
   MetricGrid,
-  PageCard,
-  SectionHeader,
-  SoftButton,
-  useAsyncAction,
+  Card,
+  CardContent,
+  CardHeader,
   usePolling,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { useAsyncAction } from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import {
@@ -241,10 +242,10 @@ watch(
       }}
     </p>
 
-    <LoadingState v-if="loading" label="Loading…" />
+    <Loading v-if="loading" label="Loading…" />
     <InlineNotice v-else-if="loadFailure" tone="error">
       {{ loadFailure }}
-      <template #action><SoftButton size="tiny" @click="load">Retry</SoftButton></template>
+      <template #actions><Button variant="soft" size="small" @click="load">Retry</Button></template>
     </InlineNotice>
 
     <template v-else>
@@ -261,120 +262,130 @@ watch(
         @relation="(key, value) => (relationChoices = { ...relationChoices, [key]: value })"
       >
         <template v-if="auth.canWrite" #action>
-          <ActionButton block :loading="starting" :disabled="busy || anyActive" @click="start">
+          <Button
+            variant="primary"
+            block
+            :loading="starting"
+            :disabled="busy || anyActive"
+            @click="start"
+          >
             {{ peopleLabel }}
-          </ActionButton>
+          </Button>
         </template>
       </ImportReview>
 
       <!-- Progress -->
-      <PageCard v-else-if="current && isActive(current)">
-        <SectionHeader
-          size="sm"
+      <Card v-else-if="current && isActive(current)"
+        ><CardHeader
           :title="current.status === 'undoing' ? 'Undoing the import' : 'Importing'"
           :hint="current.file_name"
-        />
-        <n-progress
-          type="line"
-          :percentage="percent"
-          :show-indicator="false"
-          :height="10"
-          :border-radius="5"
-          class="import-progress"
-          :aria-label="`Imported ${percent}%`"
-        />
-        <div class="import-progress__line">
-          <span>
-            {{
-              current.cancel_requested
+        /><CardContent padding="even">
+          <Progress :value="percent" class="import-progress" :aria-label="`Imported ${percent}%`" />
+          <div class="import-progress__line">
+            <span>
+              {{
+                current.cancel_requested
                 ? 'Stopping and removing what was written…'
                 : `${percent}% · ${current.done.toLocaleString('en')} of ${current.total.toLocaleString('en')} records`
-            }}
-          </span>
-          <SoftButton
-            v-if="current.status !== 'undoing' && auth.canWrite"
-            size="small"
-            tone="danger"
-            :loading="cancelling"
-            :disabled="current.cancel_requested"
-            @click="cancel"
-          >
-            Cancel
-          </SoftButton>
-        </div>
-        <p class="import-progress__hint">
-          It runs on the server: you can close this and come back.
-        </p>
-      </PageCard>
+              }}
+            </span>
+            <Button
+              variant="soft"
+              v-if="current.status !== 'undoing' && auth.canWrite"
+              size="small"
+              tone="danger"
+              :loading="cancelling"
+              :disabled="current.cancel_requested"
+              @click="cancel"
+            >
+              Cancel
+            </Button>
+          </div>
+          <p class="import-progress__hint">
+            It runs on the server: you can close this and come back.
+          </p>
+        </CardContent></Card
+      >
 
       <!-- Result -->
-      <PageCard v-else-if="current && current.status === 'done'">
-        <SectionHeader size="sm" title="Imported" :hint="current.file_name" />
-        <MetricGrid :columns="4" :mobile-columns="2">
-          <MetricCard label="People" :value="resultNumber(current, 'people')" tone="brand" />
-          <MetricCard label="Families" :value="resultNumber(current, 'families')" />
-          <MetricCard label="Events" :value="resultNumber(current, 'events')" />
-          <MetricCard label="Sources" :value="resultNumber(current, 'sources')" />
-        </MetricGrid>
-        <p class="import-result__line">
-          {{ count(resultNumber(current, 'places_created'), 'new place', 'new places') }}
-          ·
-          {{ count(resultNumber(current, 'media'), 'photo or scan', 'photos and scans') }}
-          ·
-          {{ count(resultNumber(current, 'missing_media'), 'missing file', 'missing files') }}
-        </p>
-        <p v-if="firstPerson && current.preview?.first_person" class="import-result__line">
-          It opens on {{ current.preview.first_person }}, the first person in the file.
-        </p>
-        <div class="import-result__actions">
-          <ActionButton v-if="firstPerson" :to="{ path: '/tree', query: { focus: firstPerson } }">
-            <template #icon><n-icon aria-hidden="true" :component="GitNetworkOutline" /></template>
-            Open the tree
-          </ActionButton>
-          <SoftButton @click="startOver">Import another file</SoftButton>
-        </div>
-      </PageCard>
+      <Card v-else-if="current && current.status === 'done'"
+        ><CardHeader title="Imported" :hint="current.file_name" />
+        <CardContent padding="even">
+          <MetricGrid :columns="4">
+            <MetricCard label="People" :value="resultNumber(current, 'people')" tone="brand" />
+            <MetricCard label="Families" :value="resultNumber(current, 'families')" />
+            <MetricCard label="Events" :value="resultNumber(current, 'events')" />
+            <MetricCard label="Sources" :value="resultNumber(current, 'sources')" />
+          </MetricGrid>
+          <p class="import-result__line">
+            {{ count(resultNumber(current, 'places_created'), 'new place', 'new places') }}
+            ·
+            {{ count(resultNumber(current, 'media'), 'photo or scan', 'photos and scans') }}
+            ·
+            {{ count(resultNumber(current, 'missing_media'), 'missing file', 'missing files') }}
+          </p>
+          <p v-if="firstPerson && current.preview?.first_person" class="import-result__line">
+            It opens on {{ current.preview.first_person }}, the first person in the file.
+          </p>
+          <div class="import-result__actions">
+            <Button
+              variant="primary"
+              v-if="firstPerson"
+              :to="{ path: '/tree', query: { focus: firstPerson } }"
+            >
+              <template #icon
+                ><Icon aria-hidden="true"><component :is="GitNetworkOutline" /></Icon></template
+              >
+              Open the tree
+            </Button>
+            <Button variant="soft" @click="startOver">Import another file</Button>
+          </div>
+        </CardContent></Card
+      >
 
       <!-- Upload -->
-      <PageCard v-else-if="auth.canWrite">
-        <InlineNotice v-if="current?.status === 'failed'" tone="error">
-          The import of {{ current.file_name }} stopped: {{ current.error }}
-        </InlineNotice>
-        <InlineNotice v-else-if="current && keptOnCancel(current)" tone="warning">
-          The import of {{ current.file_name }} was cancelled part-way; what it had imported stays,
-          because some of it was edited meanwhile. See Import history.
-        </InlineNotice>
-        <InlineNotice v-else-if="current?.status === 'cancelled'" tone="info">
-          The import of {{ current.file_name }} was cancelled; nothing of it stays.
-        </InlineNotice>
-        <InlineNotice v-if="anyActive" tone="info">
-          An import or an undo is running. You can upload the next file when it ends.
-        </InlineNotice>
-        <FileDropzone
-          v-else-if="!uploading"
-          v-model="picked"
-          :accept="GEDCOM_ACCEPT"
-          title="Drop a GEDCOM file or a ZIP here, or click to choose"
-          active-title="Drop to read it"
-          hint=".ged (GEDCOM 5.5.1 or 7.0) · .zip / .gdz with the photos · read first, imported only when you say so"
-        />
-        <div v-if="progress !== null" class="import-upload">
-          <n-progress
-            type="line"
-            :percentage="Math.round(progress * 100)"
-            :show-indicator="false"
-            :height="6"
-            :aria-label="`Uploaded ${Math.round(progress * 100)}%`"
+      <Card v-else-if="auth.canWrite"
+        ><CardContent padding="even">
+          <InlineNotice v-if="current?.status === 'failed'" tone="error">
+            The import of {{ current.file_name }} stopped: {{ current.error }}
+          </InlineNotice>
+          <InlineNotice v-else-if="current && keptOnCancel(current)" tone="warning">
+            The import of {{ current.file_name }} was cancelled part-way; what it had imported
+            stays, because some of it was edited meanwhile. See Import history.
+          </InlineNotice>
+          <InlineNotice v-else-if="current?.status === 'cancelled'" tone="info">
+            The import of {{ current.file_name }} was cancelled; nothing of it stays.
+          </InlineNotice>
+          <InlineNotice v-if="anyActive" tone="info">
+            An import or an undo is running. You can upload the next file when it ends.
+          </InlineNotice>
+          <FileDropzone
+            v-else-if="!uploading"
+            v-model="picked"
+            :accept="GEDCOM_ACCEPT"
+            title="Drop a GEDCOM file or a ZIP here, or click to choose"
+            active-title="Drop to read it"
+            hint=".ged (GEDCOM 5.5.1 or 7.0) · .zip / .gdz with the photos · read first, imported only when you say so"
           />
-          <div class="import-upload__line">
-            <span class="fam-row-sub">
-              {{ progress < 1 ? `Uploading… ${Math.round(progress * 100)}%` : 'Reading the file…' }}
-            </span>
-            <SoftButton v-if="progress < 1" size="tiny" @click="cancelUpload"> Cancel </SoftButton>
+          <div v-if="progress !== null" class="import-upload">
+            <Progress
+              :value="Math.round(progress * 100)"
+              :aria-label="`Uploaded ${Math.round(progress * 100)}%`"
+            />
+            <div class="import-upload__line">
+              <span class="fam-row-sub">
+                {{
+                  progress < 1 ? `Uploading… ${Math.round(progress * 100)}%` : 'Reading the file…'
+                }}
+              </span>
+              <Button variant="soft" v-if="progress < 1" size="small" @click="cancelUpload">
+                Cancel
+              </Button>
+            </div>
           </div>
-        </div>
-        <InlineNotice v-if="uploadFailure" tone="error">{{ uploadFailure }}</InlineNotice>
-      </PageCard>
+          <InlineNotice v-if="uploadFailure" tone="error">{{ uploadFailure }}</InlineNotice>
+        </CardContent></Card
+      >
 
       <!-- Missing media -->
       <MissingMedia
@@ -385,7 +396,7 @@ watch(
 
       <ImportHistory :items="jobs" :can-write="auth.canWrite" @changed="adopt" />
       <p v-if="!auth.canWrite" class="fam-row-sub">
-        <n-icon aria-hidden="true" :component="CloudUploadOutline" />
+        <Icon aria-hidden="true"><component :is="CloudUploadOutline" /></Icon>
         Only owners and editors import.
       </p>
     </template>

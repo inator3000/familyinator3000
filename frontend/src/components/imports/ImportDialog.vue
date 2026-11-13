@@ -2,7 +2,7 @@
 // GEDCOM import in a popup, opened from People. Its content mounts
 // while it is open; a job keeps running on the server when it closes.
 import { ref, watch } from 'vue'
-import { ModalCard } from '@inator/ui-kit'
+import { Modal } from '@inator/ui-kit/v2'
 import ImportFlow from './ImportFlow.vue'
 
 const show = defineModel<boolean>('show', { required: true })
@@ -20,12 +20,12 @@ watch(show, (open) => {
 </script>
 
 <template>
-  <ModalCard v-model:show="show" title="Import GEDCOM" size="wide" :busy="busy">
+  <Modal v-model:show="show" title="Import GEDCOM" size="wide" :busy="busy">
     <ImportFlow
       v-model:current="current"
       v-model:running="running"
       @busy="(value: boolean) => (busy = value)"
       @changed="emit('changed')"
     />
-  </ModalCard>
+  </Modal>
 </template>

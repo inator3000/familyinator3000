@@ -1,19 +1,20 @@
 <script setup lang="ts">
+import { Icon } from '@inator/ui-kit/v2'
 import { computed, ref } from 'vue'
-import { NIcon } from 'naive-ui'
 import { ArrowUndoOutline } from '@vicons/ionicons5'
 import {
   InlineNotice,
-  ModalCard,
+  Modal,
   ModalFooter,
-  PageCard,
-  SectionHeader,
-  SoftButton,
-  TimeAgo,
+  Card,
+  CardContent,
+  CardHeader,
+  Button,
   ToneChip,
-  useAsyncAction,
-} from '@inator/ui-kit'
-import { isApiError, requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { TimeAgo, useAsyncAction } from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/v2'
+import { isApiError } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord, UndoCounts } from '../../api/contracts'
 import {
@@ -142,53 +143,53 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
 </script>
 
 <template>
-  <PageCard>
-    <SectionHeader
-      size="sm"
-      title="Import history"
-      :hint="history.length ? '' : 'No imports yet'"
-    />
-    <ul v-if="history.length" class="import-history">
-      <li v-for="job in history" :key="job.id" class="import-history__row">
-        <div class="import-history__copy">
-          <div class="fam-row-title fam-ellipsis">{{ job.file_name }}</div>
-          <div class="fam-row-sub">
-            <TimeAgo :value="job.created_at" />
-            <template v-if="job.created_by"> · {{ job.created_by }}</template>
-            · {{ summary(job) }}
+  <Card
+    ><CardHeader title="Import history" :hint="history.length ? '' : 'No imports yet'" />
+    <CardContent padding="even">
+      <ul v-if="history.length" class="import-history">
+        <li v-for="job in history" :key="job.id" class="import-history__row">
+          <div class="import-history__copy">
+            <div class="fam-row-title fam-ellipsis">{{ job.file_name }}</div>
+            <div class="fam-row-sub">
+              <TimeAgo :value="job.created_at" />
+              <template v-if="job.created_by"> · {{ job.created_by }}</template>
+              · {{ summary(job) }}
+            </div>
+            <div v-if="job.status === 'undone' && job.undone_at" class="fam-row-sub">
+              Undone <TimeAgo :value="job.undone_at" />
+              <template v-if="job.undone_by"> by {{ job.undone_by }}</template>
+            </div>
+            <div v-if="job.error" class="fam-row-sub import-history__error">{{ job.error }}</div>
+            <div v-if="keptOnCancel(job)" class="fam-row-sub">{{ KEPT_ON_CANCEL_TEXT }}</div>
+            <div
+              v-if="canWrite && undoable(job) && changedSinceText(job.changed)"
+              class="fam-row-sub import-history__changed"
+            >
+              {{ changedSinceText(job.changed) }}
+            </div>
           </div>
-          <div v-if="job.status === 'undone' && job.undone_at" class="fam-row-sub">
-            Undone <TimeAgo :value="job.undone_at" />
-            <template v-if="job.undone_by"> by {{ job.undone_by }}</template>
+          <div class="import-history__side">
+            <ToneChip compact :tone="STATUS_TONES[job.status]">{{
+              STATUS_LABELS[job.status]
+            }}</ToneChip>
+            <Button
+              variant="soft"
+              v-if="canWrite && undoable(job) && !changedSinceText(job.changed)"
+              size="small"
+              :disabled="anyActive"
+              @click="ask(job)"
+            >
+              <template #icon
+                ><Icon aria-hidden="true"><component :is="ArrowUndoOutline" /></Icon></template
+              >Undo this import
+            </Button>
           </div>
-          <div v-if="job.error" class="fam-row-sub import-history__error">{{ job.error }}</div>
-          <div v-if="keptOnCancel(job)" class="fam-row-sub">{{ KEPT_ON_CANCEL_TEXT }}</div>
-          <div
-            v-if="canWrite && undoable(job) && changedSinceText(job.changed)"
-            class="fam-row-sub import-history__changed"
-          >
-            {{ changedSinceText(job.changed) }}
-          </div>
-        </div>
-        <div class="import-history__side">
-          <ToneChip compact :tone="STATUS_TONES[job.status]">{{
-            STATUS_LABELS[job.status]
-          }}</ToneChip>
-          <SoftButton
-            v-if="canWrite && undoable(job) && !changedSinceText(job.changed)"
-            size="small"
-            :disabled="anyActive"
-            @click="ask(job)"
-          >
-            <template #icon><n-icon aria-hidden="true" :component="ArrowUndoOutline" /></template
-            >Undo this import
-          </SoftButton>
-        </div>
-      </li>
-    </ul>
-  </PageCard>
+        </li>
+      </ul>
+    </CardContent></Card
+  >
 
-  <ModalCard
+  <Modal
     :show="target !== null"
     :title="`Undo the import of ${target?.file_name ?? ''}?`"
     size="compact"
@@ -202,19 +203,21 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
     <InlineNotice v-if="undoFailure" tone="error">{{ undoFailure }}</InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="undoing" @click="close">Cancel</SoftButton>
-        <SoftButton
+        <Button variant="soft" :disabled="undoing" @click="close">Cancel</Button>
+        <Button
+          variant="soft"
           tone="danger"
           :loading="undoing"
           :disabled="!counts || Boolean(refusal)"
           @click="undo"
         >
-          <template #icon><n-icon aria-hidden="true" :component="ArrowUndoOutline" /></template>Undo
-          import
-        </SoftButton>
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="ArrowUndoOutline" /></Icon></template
+          >Undo import
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

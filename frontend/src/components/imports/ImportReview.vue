@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { SectionHeader } from '@inator/ui-kit'
+import { Icon } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { NIcon } from 'naive-ui'
 import {
   AlertCircleOutline,
   CopyOutline,
@@ -14,16 +15,17 @@ import {
   WarningOutline,
 } from '@vicons/ionicons5'
 import {
-  FormField,
-  FormSelect,
+  Field,
+  Select,
   FormStack,
   MetricCard,
   MetricGrid,
-  PageCard,
-  SectionHeader,
-  SoftButton,
+  Card,
+  CardContent,
+  CardHeader,
+  Button,
   ToneChip,
-} from '@inator/ui-kit'
+} from '@inator/ui-kit/v2'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import RelationChoice from '../RelationChoice.vue'
 import {
@@ -217,119 +219,128 @@ const after = computed(() => {
 <template>
   <div class="fam-grid fam-grid--main">
     <div class="fam-stack">
-      <PageCard>
-        <div class="import-file">
-          <span class="import-file__icon" aria-hidden="true">
-            <n-icon aria-hidden="true" :component="DocumentTextOutline" :size="22" />
-          </span>
-          <div class="import-file__copy">
-            <div class="import-file__name fam-ellipsis">{{ job.file_name }}</div>
-            <div class="fam-chip-row">
-              <ToneChip v-if="file.gedcom_version" compact
-                >GEDCOM {{ file.gedcom_version }}</ToneChip
-              >
-              <ToneChip v-if="file.program" compact>
-                {{ file.program }}{{ file.program_version ? ` ${file.program_version}` : '' }}
-              </ToneChip>
-              <ToneChip compact>{{ formatBytes(job.size_bytes) }}</ToneChip>
-              <ToneChip compact>{{ file.encoding_label }}</ToneChip>
-              <ToneChip v-if="file.is_zip" compact tone="info"
-                >ZIP · {{ file.gedcom_name }}</ToneChip
-              >
+      <Card
+        ><CardContent padding="even">
+          <div class="import-file">
+            <span class="import-file__icon" aria-hidden="true">
+              <Icon aria-hidden="true" :size="22"><component :is="DocumentTextOutline" /></Icon>
+            </span>
+            <div class="import-file__copy">
+              <div class="import-file__name fam-ellipsis">{{ job.file_name }}</div>
+              <div class="fam-chip-row">
+                <ToneChip v-if="file.gedcom_version" compact
+                  >GEDCOM {{ file.gedcom_version }}</ToneChip
+                >
+                <ToneChip v-if="file.program" compact>
+                  {{ file.program }}{{ file.program_version ? ` ${file.program_version}` : '' }}
+                </ToneChip>
+                <ToneChip compact>{{ formatBytes(job.size_bytes) }}</ToneChip>
+                <ToneChip compact>{{ file.encoding_label }}</ToneChip>
+                <ToneChip v-if="file.is_zip" compact tone="info"
+                  >ZIP · {{ file.gedcom_name }}</ToneChip
+                >
+              </div>
             </div>
+            <Button variant="soft" size="small" :disabled="busy" @click="emit('replace')"
+              >Replace</Button
+            >
           </div>
-          <SoftButton size="small" :disabled="busy" @click="emit('replace')">Replace</SoftButton>
-        </div>
-        <MetricGrid :columns="2" :mobile-columns="2" class="import-file__metrics">
-          <MetricCard label="People" :value="preview.counts.people" tone="brand" />
-          <MetricCard label="Families" :value="preview.counts.families" />
-          <MetricCard label="Events" :value="preview.counts.events" />
-          <MetricCard label="Sources" :value="preview.counts.sources" />
-        </MetricGrid>
-        <div class="import-encoding">
-          <FormField label="Character set" :hint="encodingNote" surface>
-            <FormSelect
-              aria-label="Character set"
-              :value="encodingValue"
-              :options="encodingOptions"
-              :disabled="busy"
-              @update:value="(value: string | number | null) => emit('encoding', value ? String(value) : null)"
-            />
-          </FormField>
-        </div>
-      </PageCard>
+          <MetricGrid :columns="2" class="import-file__metrics">
+            <MetricCard label="People" :value="preview.counts.people" tone="brand" />
+            <MetricCard label="Families" :value="preview.counts.families" />
+            <MetricCard label="Events" :value="preview.counts.events" />
+            <MetricCard label="Sources" :value="preview.counts.sources" />
+          </MetricGrid>
+          <div class="import-encoding">
+            <Field label="Character set" :hint="encodingNote" surface>
+              <Select
+                aria-label="Character set"
+                :model-value="encodingValue"
+                :options="encodingOptions"
+                :disabled="busy"
+                @update:model-value="(value: string | number | null) => emit('encoding', value ? String(value) : null)"
+              />
+            </Field>
+          </div>
+        </CardContent></Card
+      >
 
-      <PageCard v-if="disagreements.length">
-        <SectionHeader
-          size="sm"
+      <Card v-if="disagreements.length"
+        ><CardHeader
           title="Families that disagree"
           :hint="`${n(disagreements.length, 'choice')} · pick what to keep`"
-        />
-        <p class="import-disagree__intro">
-          The file has two families of the same couple; they become one. They say different things
-          about how a child belongs to a parent. The first family's answer is chosen.
-        </p>
-        <FormStack>
-          <RelationChoice
-            v-for="row in disagreements"
-            :key="relationKey(row)"
-            :child="row.child_name"
-            :parent="row.parent_name"
-            :claims="row.claims"
-            :disabled="busy"
-            :model-value="relations[relationKey(row)] ?? row.chosen"
-            @update:model-value="(value: ChildRelation) => emit('relation', relationKey(row), value)"
-          />
-        </FormStack>
-      </PageCard>
+        /><CardContent padding="even">
+          <p class="import-disagree__intro">
+            The file has two families of the same couple; they become one. They say different things
+            about how a child belongs to a parent. The first family's answer is chosen.
+          </p>
+          <FormStack>
+            <RelationChoice
+              v-for="row in disagreements"
+              :key="relationKey(row)"
+              :child="row.child_name"
+              :parent="row.parent_name"
+              :claims="row.claims"
+              :disabled="busy"
+              :model-value="relations[relationKey(row)] ?? row.chosen"
+              @update:model-value="(value: ChildRelation) => emit('relation', relationKey(row), value)"
+            />
+          </FormStack>
+        </CardContent></Card
+      >
 
-      <PageCard>
-        <SectionHeader
-          size="sm"
-          title="To review"
-          :hint="items.length ? `${n(items.length, 'item')} · none blocks the import` : 'Nothing to review'"
-        />
-        <ul class="import-review">
-          <li v-for="item in items" :key="item.key" class="import-review__item">
-            <span
-              class="import-review__icon"
-              :class="`import-review__icon--${item.tone}`"
-              aria-hidden="true"
-            >
-              <n-icon aria-hidden="true" :component="item.icon" :size="17" />
-            </span>
-            <div class="import-review__copy">
-              <div class="import-review__title">{{ item.title }}</div>
-              <p v-if="item.text" class="import-review__text">{{ item.text }}</p>
-              <ul v-if="item.examples.length" class="import-review__examples">
-                <li v-for="example in item.examples" :key="example" class="fam-ellipsis">{{
-                  example
-                }}</li>
-              </ul>
-            </div>
-          </li>
-        </ul>
-      </PageCard>
+      <Card
+        ><CardContent padding="even">
+          <!-- v2 CardHeader clips this title at 360px beside the complete hint; keep the readable root header. -->
+          <SectionHeader
+            size="sm"
+            title="To review"
+            :hint="items.length ? `${n(items.length, 'item')} · none blocks the import` : 'Nothing to review'"
+          />
+          <ul class="import-review">
+            <li v-for="item in items" :key="item.key" class="import-review__item">
+              <span
+                class="import-review__icon"
+                :class="`import-review__icon--${item.tone}`"
+                aria-hidden="true"
+              >
+                <Icon aria-hidden="true" :size="17"><component :is="item.icon" /></Icon>
+              </span>
+              <div class="import-review__copy">
+                <div class="import-review__title">{{ item.title }}</div>
+                <p v-if="item.text" class="import-review__text">{{ item.text }}</p>
+                <ul v-if="item.examples.length" class="import-review__examples">
+                  <li v-for="example in item.examples" :key="example" class="fam-ellipsis">{{
+                    example
+                  }}</li>
+                </ul>
+              </div>
+            </li>
+          </ul>
+        </CardContent></Card
+      >
     </div>
 
     <div class="fam-stack">
-      <PageCard>
-        <SectionHeader size="sm" title="After import" />
-        <dl class="import-after">
-          <template v-for="row in after" :key="row.label">
-            <dt>{{ row.label }}</dt>
-            <dd>
-              {{ row.value
-              }}<span v-if="row.note" class="import-after__note"> · {{ row.note }}</span>
-            </dd>
-          </template>
-        </dl>
-        <p class="import-after__notice">
-          Everything is added to this archive as new records, listed under this file in the import
-          history: one “Undo this import” removes it all again.
-        </p>
-        <slot name="action" />
-      </PageCard>
+      <Card
+        ><CardHeader title="After import" />
+        <CardContent padding="even">
+          <dl class="import-after">
+            <template v-for="row in after" :key="row.label">
+              <dt>{{ row.label }}</dt>
+              <dd>
+                {{ row.value
+                }}<span v-if="row.note" class="import-after__note"> · {{ row.note }}</span>
+              </dd>
+            </template>
+          </dl>
+          <p class="import-after__notice">
+            Everything is added to this archive as new records, listed under this file in the import
+            history: one “Undo this import” removes it all again.
+          </p>
+          <slot name="action" />
+        </CardContent></Card
+      >
     </div>
   </div>
 </template>

@@ -1,22 +1,23 @@
 <script setup lang="ts">
+import { Progress } from '@inator/ui-kit/v2'
+import { Icon } from '@inator/ui-kit/v2'
 // The media files imports pointed to but never got: each file as the GEDCOM
 // wrote it and what it is shown with. Upload them to attach, or forget one
 // or all of them.
 import { computed, onMounted, ref, watch } from 'vue'
-import { NIcon, NProgress, NTooltip } from 'naive-ui'
 import { ImagesOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   FileDropzone,
   InlineNotice,
-  ModalCard,
+  Modal,
   ModalFooter,
-  PageCard,
-  SectionHeader,
-  SoftButton,
-  useAsyncAction,
-  useMediaQuery,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  Card,
+  CardContent,
+  CardHeader,
+  Button,
+} from '@inator/ui-kit/v2'
+import { useAsyncAction } from '@inator/ui-kit'
+import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MissingMediaItem, MissingMediaList } from '../../api/contracts'
 import { attachMissing, importFailureMessage } from '../../lib/imports'
@@ -27,9 +28,7 @@ import { useArchiveImportStore } from '../../stores/archiveImport'
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
 
-// As the kit's CardAction, which takes neither `tone` nor `loading`: a tap on a touch screen
-// would leave the tooltip standing over the page.
-const canHover = useMediaQuery('(hover: hover)')
+// Native button titles do not leave a floating tooltip over a touch target.
 
 const props = defineProps<{
   // Bumped by the import when a job ends: read the list again.
@@ -168,11 +167,10 @@ watch(attaching, (value) => emit('attaching', value))
 <template>
   <InlineNotice v-if="loadFailure" tone="error">
     {{ loadFailure }}
-    <template #action><SoftButton size="tiny" @click="load">Retry</SoftButton></template>
+    <template #actions><Button variant="soft" size="small" @click="load">Retry</Button></template>
   </InlineNotice>
-  <PageCard v-if="total || note">
-    <SectionHeader
-      size="sm"
+  <Card v-if="total || note"
+    ><CardHeader
       :title="
         total
           ? count(total, 'media file is missing', 'media files are missing')
@@ -180,95 +178,96 @@ watch(attaching, (value) => emit('attaching', value))
       "
     >
       <template v-if="total" #actions>
-        <SoftButton
+        <Button
+          variant="soft"
           size="small"
           tone="danger"
           :disabled="archive.active || deleting"
           @click="ask(null)"
         >
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-          all
-        </SoftButton>
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          >Delete all
+        </Button>
       </template>
-    </SectionHeader>
-
-    <ul v-if="items.length" class="missing-list" aria-label="Missing media files">
-      <li v-for="item in items" :key="item.id" class="missing-list__row">
-        <div class="missing-list__copy">
-          <div class="missing-list__path">{{ item.path }}</div>
-          <div class="fam-row-sub">
-            <template v-if="REASONS[item.reason]">{{ REASONS[item.reason] }} · </template>
-            <template v-if="item.targets.length">
-              Shown with
-              <template
-                v-for="(target, index) in item.targets"
-                :key="`${target.kind}:${target.id}`"
-              >
-                <template v-if="index">, </template>
-                <RouterLink
-                  v-if="targetTo(target)"
-                  :to="targetTo(target)!"
-                  class="missing-list__link"
+    </CardHeader><CardContent padding="even">
+      <ul v-if="items.length" class="missing-list" aria-label="Missing media files">
+        <li v-for="item in items" :key="item.id" class="missing-list__row">
+          <div class="missing-list__copy">
+            <div class="missing-list__path">{{ item.path }}</div>
+            <div class="fam-row-sub">
+              <template v-if="REASONS[item.reason]">{{ REASONS[item.reason] }} · </template>
+              <template v-if="item.targets.length">
+                Shown with
+                <template
+                  v-for="(target, index) in item.targets"
+                  :key="`${target.kind}:${target.id}`"
                 >
-                  {{ targetText(target) }}
-                </RouterLink>
-                <span v-else>{{ targetText(target) }}</span>
+                  <template v-if="index">, </template>
+                  <RouterLink
+                    v-if="targetTo(target)"
+                    :to="targetTo(target)!"
+                    class="missing-list__link"
+                  >
+                    {{ targetText(target) }}
+                  </RouterLink>
+                  <span v-else>{{ targetText(target) }}</span>
+                </template>
               </template>
-            </template>
-            <template v-else>Shown with nothing that still exists</template>
+              <template v-else>Shown with nothing that still exists</template>
+            </div>
           </div>
-        </div>
-        <n-tooltip :disabled="!canHover" trigger="hover">
-          <template #trigger>
-            <SoftButton
-              icon-only
-              size="small"
-              tone="danger"
-              :aria-label="`Delete ${fileName(item.path)}`"
-              :disabled="archive.active || deleting"
-              @click="ask(item)"
+
+          <Button
+            variant="soft"
+            icon-only
+            size="small"
+            tone="danger"
+            :aria-label="`Delete ${fileName(item.path)}`"
+            title="Delete"
+            :disabled="archive.active || deleting"
+            @click="ask(item)"
+          >
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
             >
-              <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
-            </SoftButton>
-          </template>
-          Delete
-        </n-tooltip>
-      </li>
-    </ul>
-    <p v-if="more > 0" class="fam-row-sub missing-list__more">
-      and {{ count(more, 'more file', 'more files') }}
-    </p>
-
-    <template v-if="total">
-      <p class="missing-text">
-        Imported records point to these files by path. Upload them, or a ZIP of the program's photo
-        folder: each is matched by its name (a ZIP by the path the GEDCOM file wrote) and appears
-        where the file showed it.
+          </Button>
+        </li>
+      </ul>
+      <p v-if="more > 0" class="fam-row-sub missing-list__more">
+        and {{ count(more, 'more file', 'more files') }}
       </p>
-      <FileDropzone
-        v-model="picked"
-        multiple
-        accept="image/*,.pdf,.txt,.zip,.gdz"
-        title="Drop the missing photos or a ZIP"
-        active-title="Drop to attach"
-      />
-    </template>
-    <div v-if="progress !== null" class="missing-upload">
-      <n-progress
-        type="line"
-        :percentage="Math.round(progress * 100)"
-        :show-indicator="false"
-        :height="6"
-        :aria-label="`Attached ${Math.round(progress * 100)}%`"
-      />
-    </div>
-    <InlineNotice v-if="note" tone="info">
-      <template #icon><n-icon aria-hidden="true" :component="ImagesOutline" /></template>{{ note }}
-    </InlineNotice>
-    <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
-  </PageCard>
 
-  <ModalCard
+      <template v-if="total">
+        <p class="missing-text">
+          Imported records point to these files by path. Upload them, or a ZIP of the program's
+          photo folder: each is matched by its name (a ZIP by the path the GEDCOM file wrote) and
+          appears where the file showed it.
+        </p>
+        <FileDropzone
+          v-model="picked"
+          multiple
+          accept="image/*,.pdf,.txt,.zip,.gdz"
+          title="Drop the missing photos or a ZIP"
+          active-title="Drop to attach"
+        />
+      </template>
+      <div v-if="progress !== null" class="missing-upload">
+        <Progress
+          :value="Math.round(progress * 100)"
+          :aria-label="`Attached ${Math.round(progress * 100)}%`"
+        />
+      </div>
+      <InlineNotice v-if="note" tone="info">
+        <template #icon
+          ><Icon aria-hidden="true"><component :is="ImagesOutline" /></Icon></template
+        >{{ note }}
+      </InlineNotice>
+      <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
+    </CardContent></Card
+  >
+
+  <Modal
     :show="asked !== null"
     :title="confirmTitle"
     size="compact"
@@ -279,14 +278,22 @@ watch(attaching, (value) => emit('attaching', value))
     <InlineNotice v-if="deleteFailure" tone="error">{{ deleteFailure }}</InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="deleting" @click="close">Cancel</SoftButton>
-        <SoftButton tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>
+        <Button variant="soft" :disabled="deleting" @click="close">Cancel</Button>
+        <Button
+          variant="soft"
+          tone="danger"
+          :loading="deleting"
+          :disabled="archive.active"
+          @click="remove"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          >
           {{ asked?.item ? 'Delete file' : 'Delete all' }}
-        </SoftButton>
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

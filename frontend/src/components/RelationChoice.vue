@@ -4,7 +4,7 @@
 // to keep (Misaka 20484, 20820). The import's review screen and the merge preview both ask
 // with this.
 import { computed } from 'vue'
-import { FormField, SegmentedPicker } from '@inator/ui-kit'
+import { Field, SegmentedPicker } from '@inator/ui-kit/v2'
 import type { ChildRelation } from '../api/contracts'
 
 const RELATION_WORDS: Record<ChildRelation, string> = {
@@ -32,7 +32,7 @@ const options = computed(() =>
 </script>
 
 <template>
-  <FormField group :label="`${child}, child of ${parent}${inFamily}`">
+  <Field group :label="`${child}, child of ${parent}${inFamily}`">
     <SegmentedPicker
       v-model="relation"
       :options="options"
@@ -41,5 +41,5 @@ const options = computed(() =>
       fit="content"
       size="small"
     />
-  </FormField>
+  </Field>
 </template>
