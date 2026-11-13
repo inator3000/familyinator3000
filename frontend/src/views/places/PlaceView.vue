@@ -718,7 +718,12 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
       <template #footer>
         <ModalFooter>
           <Button :disabled="mergePending" @click="merging = false">Cancel</Button>
-          <Button :loading="mergePending" :disabled="archive.active || !target" @click="merge">
+          <Button
+            variant="primary"
+            :loading="mergePending"
+            :disabled="archive.active || !target"
+            @click="merge"
+          >
             Merge
           </Button>
         </ModalFooter>
