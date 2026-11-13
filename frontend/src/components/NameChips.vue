@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { Button } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { SoftButton } from '@inator/ui-kit'
 
 /** Suggested values under a name field: one tap fills the field, nothing fills it alone. */
 const props = defineProps<{
@@ -18,15 +18,16 @@ const shown = computed(() => props.values.filter((value) => value !== props.curr
 
 <template>
   <div v-if="shown.length" class="fam-chips">
-    <SoftButton
+    <Button
+      variant="soft"
       v-for="value in shown"
       :key="value"
-      size="tiny"
+      size="small"
       :aria-label="`${field}: ${value} (${source})`"
       @click="emit('pick', value)"
       >{{
         value
-      }}</SoftButton
+      }}</Button
     >
     <span class="fam-chips__source">· {{ source }}</span>
   </div>

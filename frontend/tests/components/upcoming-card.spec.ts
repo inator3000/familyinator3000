@@ -267,7 +267,7 @@ describe('the Upcoming card (Misaka 19771)', () => {
       'Oryna Hrytsenko turns 70',
       'Mykola Hrytsenko turns 71',
     ])
-    const trailing = [...card().querySelectorAll('.upcoming-when, .inator-tone-chip')].map((el) =>
+    const trailing = [...card().querySelectorAll('.upcoming-when, .ik-chip')].map((el) =>
       el.textContent!.trim(),
     )
     expect(trailing).toEqual([

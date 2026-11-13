@@ -1,8 +1,7 @@
 <script setup lang="ts">
+import { Row, ToneChip, Icon } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
-import { InteractiveRow, ToneChip } from '@inator/ui-kit'
 import type { PersonListItem } from '../api/contracts'
 import { bornAs, otherScriptNames } from '../lib/people'
 import { PROOF_LABELS } from '../lib/sources'
@@ -43,7 +42,7 @@ const label = computed(() =>
 </script>
 
 <template>
-  <InteractiveRow :last="last" :aria-label="label" :to="`/people/${person.id}`">
+  <Row :aria-label="label" :to="`/people/${person.id}`">
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>
@@ -62,7 +61,8 @@ const label = computed(() =>
           compact
           color="var(--fam-conflict)"
         >
-          <template #leading><n-icon aria-hidden="true" :component="AlertCircle" /></template
+          <template #leading
+            ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
           >conflict
         </ToneChip>
         <ToneChip
@@ -73,12 +73,12 @@ const label = computed(() =>
           color="var(--fam-living)"
           >Living</ToneChip
         >
-        <n-icon
+        <Icon
           v-if="person.conflict"
           class="fam-person-row__glyph fam-person-row__glyph--conflict"
-          :component="AlertCircle"
           aria-label="Conflicting records"
-        />
+          ><component :is="AlertCircle" /></Icon
+        >
         <span
           v-if="person.living"
           class="fam-person-row__glyph fam-living-dot"
@@ -91,15 +91,12 @@ const label = computed(() =>
           state="unconfirmed"
           :label="PROOF_LABELS.unconfirmed"
         />
-        <n-icon
-          aria-hidden="true"
-          :size="16"
-          class="fam-person-row__chevron"
-          :component="ChevronForwardOutline"
-        />
+        <Icon aria-hidden="true" :size="16" class="fam-person-row__chevron"
+          ><component :is="ChevronForwardOutline" /></Icon
+        >
       </span>
     </template>
-  </InteractiveRow>
+  </Row>
 </template>
 
 <style scoped>

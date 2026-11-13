@@ -1,8 +1,8 @@
-import { INATOR_MOBILE_BREAKPOINT, useMediaQuery } from '@inator/ui-kit'
+import { IK_MOBILE_BREAKPOINT, useMediaQuery } from '@inator/ui-kit/v2'
 
 /** Phone layout: the kit's breakpoint, the same one its scaffold and popups use. */
 export function useIsMobile() {
-  return useMediaQuery(`(max-width: ${INATOR_MOBILE_BREAKPOINT}px)`)
+  return useMediaQuery(`(max-width: ${IK_MOBILE_BREAKPOINT}px)`)
 }
 
 /** Phones under 375 px: the tree toolbar's corner keeps View and Research & edit, Export moves into the View sheet. */

@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { NIcon } from 'naive-ui'
+import { Row, SectionHeader, Button, Icon } from '@inator/ui-kit/v2'
 import { SearchOutline } from '@vicons/ionicons5'
-import { InteractiveRow, SectionHeader, SoftButton } from '@inator/ui-kit'
 import type { Suggestion } from '../lib/suggestions'
 
 /** A person's Research suggestions, each with its action button: the person page's card and
@@ -29,50 +28,42 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
     />
     <div class="fam-rows fam-suggest__rows">
       <!-- A row is no control of its own: Tab goes straight to its buttons (audit 2 C-P2-1). -->
-      <InteractiveRow
-        v-for="(item, index) in suggestions"
-        :key="item.key"
-        :interactive="false"
-        :hoverable="false"
-        :last="index === suggestions.length - 1"
-      >
+      <Row v-for="item in suggestions" :key="item.key" :interactive="false">
         <template v-if="!compact" #leading
-          ><n-icon
-            aria-hidden="true"
-            :component="SearchOutline"
-            size="18"
-            class="fam-suggest__icon"
-          /></template
+          ><Icon aria-hidden="true" :size="18" class="fam-suggest__icon"
+            ><component :is="SearchOutline" /></Icon
+          ></template
         >
         <div class="fam-row-title">{{ item.title }}</div>
         <div class="fam-row-sub">{{ item.text }}</div>
         <template #trailing>
           <span class="fam-suggest__actions">
-            <SoftButton size="tiny" :disabled="locked" @click="emit('follow', item)">{{
+            <Button variant="soft" size="small" :disabled="locked" @click="emit('follow', item)">{{
               item.button
-            }}</SoftButton>
-            <SoftButton
+            }}</Button>
+            <Button
+              variant="soft"
               v-if="item.second"
-              size="tiny"
+              size="small"
               :disabled="locked"
               @click="emit('follow', { ...item, action: item.second.action })"
               >{{
                 item.second.button
-              }}</SoftButton
+              }}</Button
             >
-            <SoftButton
+            <Button
               v-if="item.dismiss"
-              size="tiny"
+              size="small"
               variant="quiet"
               :disabled="locked"
               @click="emit('dismiss', item)"
               >{{
                 item.dismiss
-              }}</SoftButton
+              }}</Button
             >
           </span>
         </template>
-      </InteractiveRow>
+      </Row>
     </div>
   </div>
 </template>

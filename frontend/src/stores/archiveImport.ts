@@ -1,4 +1,4 @@
-import { usePolling } from '@inator/ui-kit'
+import { usePolling } from '@inator/ui-kit/v2'
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, onArchiveReadOnly } from '../api/client'

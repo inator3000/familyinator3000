@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { DateGroupHeader } from '@inator/ui-kit/v2'
 // Upcoming dates as rows: who, the original date and settlement, and when it comes round;
 // grouped (the Timeline's Upcoming), one group per day under its title instead.
 import { computed } from 'vue'
-import { DateGroupHeader } from '@inator/ui-kit'
 import type { Upcoming } from '../api/contracts'
 import { dayTitle } from '../lib/upcoming'
 import UpcomingRow from './UpcomingRow.vue'

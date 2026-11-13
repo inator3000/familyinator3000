@@ -135,8 +135,7 @@ describe('the couple’s mini profile', () => {
     })
     await flushPromises()
   }
-  const rowEl = (index = 0) =>
-    document.body.querySelectorAll<HTMLElement>('.inator-interactive-row')[index]!
+  const rowEl = (index = 0) => document.body.querySelectorAll<HTMLElement>('.ik-row')[index]!
   const rowLink = (index = 0) => rowEl(index).querySelector<HTMLAnchorElement>('a')!
   const profile = () => document.body.querySelector<HTMLElement>('.upcoming-profile')
   // A closing popover stays in the DOM for its leave transition, which happy-dom never ends.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { ToneChip } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { ToneChip } from '@inator/ui-kit'
 import { PROOF_LABELS, type ProofState } from '../lib/sources'
 import ProofMark from './ProofMark.vue'
 

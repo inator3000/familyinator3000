@@ -7,14 +7,14 @@ let heldRow: symbol | null = null
 </script>
 
 <script setup lang="ts">
+import { Row, ToneChip, useMediaQuery, Icon } from '@inator/ui-kit/v2'
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
 // pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
 // keyboard focus. It is teleported, not nested in the row's link, so Tab is walked by hand:
 // row → the profile's names → the next row.
 import { RouterLink } from 'vue-router'
-import { NIcon, NPopover } from 'naive-ui'
+import { NPopover } from 'naive-ui'
 import { CalendarOutline, FlowerOutline, GiftOutline, HeartOutline } from '@vicons/ionicons5'
-import { InteractiveRow, ToneChip, useMediaQuery } from '@inator/ui-kit'
 import type { Upcoming } from '../api/contracts'
 import { placeSettlement } from '../lib/places'
 import { upcomingText, whenText } from '../lib/upcoming'
@@ -151,8 +151,7 @@ onBeforeUnmount(() => {
     :disabled="!hasProfile"
   >
     <template #trigger>
-      <InteractiveRow
-        :last="last"
+      <Row
         :to="`/people/${item.people[0]!.id}`"
         @mouseenter="pointerEnters"
         @mouseleave="pointerLeaves"
@@ -162,7 +161,7 @@ onBeforeUnmount(() => {
       >
         <template #leading>
           <span class="upcoming-icon" :class="`is-${item.kind}`">
-            <n-icon aria-hidden="true" :component="ICONS[item.kind]" size="16" />
+            <Icon aria-hidden="true" :size="16"><component :is="ICONS[item.kind]" /></Icon>
           </span>
         </template>
         <span class="fam-row-title">{{ upcomingText(item) }}</span>
@@ -173,7 +172,7 @@ onBeforeUnmount(() => {
           >
           <span v-else class="upcoming-when">{{ whenText(item) }}</span>
         </template>
-      </InteractiveRow>
+      </Row>
     </template>
     <div
       ref="profile"

@@ -124,7 +124,7 @@ describe('the Timeline’s Upcoming order', () => {
       .find((chip) => chip.props('ariaLabel') === 'How far ahead')!
   const groups = () =>
     [...document.body.querySelectorAll('.upcoming-groups section')].map((section) => ({
-      day: section.querySelector('.inator-date-group-header, header, h3')?.textContent?.trim(),
+      day: section.querySelector('.ik-date-group, header, h3')?.textContent?.trim(),
       rows: [...section.querySelectorAll('.fam-row-title')].map((row) => row.textContent!.trim()),
     }))
   const rows = () => groups().flatMap((group) => group.rows)

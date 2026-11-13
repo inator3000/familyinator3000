@@ -1,6 +1,6 @@
 <script setup lang="ts">
+import { useAuthedImage } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { useAuthedImage } from '@inator/ui-kit'
 import { images } from '../lib/media'
 
 // A person's portrait (their square, fetched with the API's credentials) or,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { NIcon } from 'naive-ui'
+import { Icon } from '@inator/ui-kit/v2'
 import { AlertCircle, CheckmarkCircle } from '@vicons/ionicons5'
 import type { MarkState } from '../lib/proof'
 
@@ -25,18 +25,12 @@ withDefaults(defineProps<{ state: MarkState; label?: string; size?: number }>(),
     :aria-hidden="label ? undefined : 'true'"
     :title="label || undefined"
   >
-    <n-icon
-      aria-hidden="true"
-      v-if="state === 'confirmed'"
-      :component="CheckmarkCircle"
-      :size="size"
-    />
-    <n-icon
-      aria-hidden="true"
-      v-else-if="state === 'conflicting'"
-      :component="AlertCircle"
-      :size="size"
-    />
+    <Icon aria-hidden="true" v-if="state === 'confirmed'" :size="size"
+      ><component :is="CheckmarkCircle" /></Icon
+    >
+    <Icon aria-hidden="true" v-else-if="state === 'conflicting'" :size="size"
+      ><component :is="AlertCircle" /></Icon
+    >
   </span>
 </template>
 

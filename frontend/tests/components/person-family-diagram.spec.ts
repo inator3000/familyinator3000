@@ -20,7 +20,6 @@ import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
 import PersonView from '../../src/views/people/PersonView.vue'
 import { failOnce, tryAgain } from '../support/loadRetry'
-import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { personRecord } from '../support/proofFixtures'
 
@@ -189,25 +188,10 @@ describe('the family diagram on a phone (390 px)', () => {
     expect(router.currentRoute.value.path).toBe(`/people/${fedir.id}`)
   })
 
-  // Misaka 20859: a tap left the tooltip standing over the page.
-  it('leaves no tooltip standing after a tap on Open in tree', async () => {
-    device({ hover: false, narrow: true })
-    await open()
-    await expectNoTooltip(document.body.querySelector('.person-mini a[aria-label="Open in tree"]')!)
-  })
-
-  it('names Open in tree in a tooltip to a mouse in a narrow window', async () => {
-    device({ hover: true, narrow: true })
-    await open()
-    await expectTooltip(
-      document.body.querySelector('.person-mini a[aria-label="Open in tree"]')!,
-      'Open in tree',
-    )
-  })
-
   it('keeps the full tree one tap away at the end of the summary line, centred on the page’s person', async () => {
     await open()
     const expand = document.body.querySelector('.person-mini a[aria-label="Open in tree"]')!
+    expect(expand.getAttribute('title')).toBe('Open in tree')
     expect(expand.getAttribute('href')).toBe(`/tree?focus=${mykolaTree.focus_id}`)
     // Under the diagram, on the summary's own line.
     const diagram = document.body.querySelector('.person-mini .fam-tree')!

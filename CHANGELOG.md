@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Shared people, upcoming, research and tree controls use native ui-kit v2 rows, chips and icons.
+
 - Shared person, family, event, source and place editing forms use native ui-kit v2.
 
 - Shared photo viewer, media editing, linking, upload and crop dialogs use native ui-kit v2.
