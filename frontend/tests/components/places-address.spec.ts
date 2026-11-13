@@ -10,8 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FilterToolbar, SelectChip } from '@inator/ui-kit'
-import { NSelect } from 'naive-ui'
+import { FilterToolbar, SelectChip, Select } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import PlacesView from '../../src/views/places/PlacesView.vue'
 import { placeRows, SOROCHYNTSI } from '../support/placesUi'
@@ -82,6 +81,22 @@ describe('Places and the address', () => {
     expect(requestsTo(mocks.fetcher, '/places')).toBe(2)
   })
 
+  it('hides the phone Add place action while the place dialog is open', async () => {
+    const media = window.matchMedia('(max-width: 767px)')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      ...media,
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+    await visit('/places')
+    const action = document.body.querySelector<HTMLButtonElement>('.ik-page-action--floating')
+    expect(action?.getAttribute('aria-label')).toBe('Add place')
+    action!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+  })
+
   it('searches, filters and sorts by what the address says', async () => {
     await visit('/places?q=Sorochyntsi&type=parish&sort=people')
 
@@ -114,7 +129,7 @@ describe('Places and the address', () => {
 
     wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
     await flushPromises()
-    wrapper!.findComponent(NSelect).vm.$emit('update:value', 'settlement')
+    wrapper!.findComponent(Select).vm.$emit('update:modelValue', 'settlement')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ type: 'settlement', sort: 'people' })
 
@@ -151,8 +166,8 @@ describe('Places and the address', () => {
     await visit('/places')
     wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
     await flushPromises()
-    const [, byCoordinates] = wrapper!.findAllComponents(NSelect)
-    byCoordinates!.vm.$emit('update:value', 'with')
+    const [, byCoordinates] = wrapper!.findAllComponents(Select)
+    byCoordinates!.vm.$emit('update:modelValue', 'with')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ coordinates: 'with' })
     expect(listRequests().at(-1)!.searchParams.get('coordinates')).toBe('with')

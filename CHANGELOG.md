@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Places list cards, rows, filters and add action use native ui-kit v2.
+
 - Source detail cards, controls and delete confirmation use native ui-kit v2.
 
 - Sources list cards, rows, filters and add action use native ui-kit v2.

@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NSelect } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
   AutoLoadMore,
   EmptyState,
-  FilterField,
+  Field,
   FilterToolbar,
   firstQueryValue,
-  LoadFailure,
-  InteractiveRow,
-  LoadingState,
-  PageCard,
+  Row,
+  Loading,
+  Card,
   PageHeader,
   PageShell,
-  ResponsivePageAction,
+  PageAction,
   SelectChip,
   useCursorPager,
-} from '@inator/ui-kit'
+  Icon,
+  Select,
+  CardContent,
+  CardRows,
+} from '@inator/ui-kit/v2'
+import { LoadFailure } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type {
@@ -181,46 +184,44 @@ onMounted(() => void pager.reset())
 
 <template>
   <PageShell :padding-bottom="96">
-    <PageHeader title="Places" :subtitle="subtitle">
-      <template #mobile-actions>
-        <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort places" />
-      </template>
+    <PageHeader title="Places" :description="subtitle">
       <template #actions>
-        <ResponsivePageAction
+        <PageAction
           label="Add place"
-          :floating-hidden="adding"
+          v-if="!adding"
           :disabled="archive.active"
           @click="adding = true"
         >
           <template #icon
-            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
+            ><Icon><AddOutline /></Icon></template
           >
-        </ResponsivePageAction>
+        </PageAction>
       </template>
     </PageHeader>
 
     <div class="fam-stack">
-      <PageCard compact>
-        <FilterToolbar
-          v-model:search="query"
-          v-model:show-filters="filtersOpen"
-          search-placeholder="Any name, any era…"
-          search-aria-label="Search places"
-          :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
-          :active-count="activeFilters"
-          @reset="resetFilters"
+      <Card
+        ><CardContent padding="even">
+          <FilterToolbar
+            v-model:search="query"
+            v-model:show-filters="filtersOpen"
+            search-placeholder="Any name, any era…"
+            search-aria-label="Search places"
+            :active-count="activeFilters"
+            @reset="resetFilters"
+          >
+            <Field label="Type">
+              <Select v-model="type" :options="typeOptions" />
+            </Field>
+            <Field label="Coordinates">
+              <Select v-model="coordinates" :options="coordinateOptions" />
+            </Field>
+            <template #trailing>
+              <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort places" />
+            </template>
+          </FilterToolbar></CardContent
         >
-          <FilterField label="Type">
-            <n-select v-model:value="type" :options="typeOptions" />
-          </FilterField>
-          <FilterField label="Coordinates">
-            <n-select v-model:value="coordinates" :options="coordinateOptions" />
-          </FilterField>
-          <template #trailing>
-            <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort places" />
-          </template>
-        </FilterToolbar>
-      </PageCard>
+      </Card>
 
       <LoadFailure
         v-if="loadError"
@@ -228,13 +229,13 @@ onMounted(() => void pager.reset())
         :retrying="loading"
         @retry="pager.reset()"
       />
-      <LoadingState v-if="loading && !items.length" label="Loading places…" />
-      <PageCard v-else-if="!items.length && !loadError">
+      <Loading v-if="loading && !items.length" label="Loading places…" />
+      <Card v-else-if="!items.length && !loadError">
         <EmptyState
           v-if="filtered"
           title="No places match"
           description="Try another spelling, an older name or another script, or clear the filters."
-          size="compact"
+          compact
         />
         <EmptyState
           v-else
@@ -242,40 +243,41 @@ onMounted(() => void pager.reset())
           description="Villages, towns, parishes, cemeteries: add the places your family lived in, with the names they had then."
         >
           <template #actions
-            ><ActionButton :disabled="archive.active" @click="adding = true"
-              >Add place</ActionButton
-            ></template
+            ><Button :disabled="archive.active" @click="adding = true">Add place</Button></template
           >
         </EmptyState>
-      </PageCard>
-      <PageCard v-else flush>
-        <InteractiveRow
-          v-for="(place, index) in items"
-          :key="place.id"
-          :last="index === items.length - 1"
-          :aria-label="rowLabel(place)"
-          :to="placePath(place.id)"
+      </Card>
+      <Card v-else
+        ><CardRows>
+          <Row
+            v-for="place in items"
+            :key="place.id"
+            :aria-label="rowLabel(place)"
+            :to="placePath(place.id)"
+          >
+            <template #leading>
+              <span
+                class="fam-places__icon"
+                role="img"
+                :aria-label="placeTypeLabel(place.type)"
+                :title="placeTypeLabel(place.type)"
+              >
+                <Icon :size="18"><component :is="placeTypeIcon(place.type)" /></Icon>
+              </span>
+            </template>
+            <span class="fam-places__name">{{ place.name }}</span>
+            <span v-if="placeWithin(place)" class="fam-row-sub fam-ellipsis">{{
+              placeWithin(place)
+            }}</span>
+            <span v-if="alsoText(place)" class="fam-row-sub fam-ellipsis">{{
+              alsoText(place)
+            }}</span>
+            <template #trailing>
+              <span class="fam-places__count">{{ count(place.people, 'person', 'people') }}</span>
+            </template>
+          </Row></CardRows
         >
-          <template #leading>
-            <span
-              class="fam-places__icon"
-              role="img"
-              :aria-label="placeTypeLabel(place.type)"
-              :title="placeTypeLabel(place.type)"
-            >
-              <n-icon aria-hidden="true" :component="placeTypeIcon(place.type)" size="18" />
-            </span>
-          </template>
-          <span class="fam-places__name">{{ place.name }}</span>
-          <span v-if="placeWithin(place)" class="fam-row-sub fam-ellipsis">{{
-            placeWithin(place)
-          }}</span>
-          <span v-if="alsoText(place)" class="fam-row-sub fam-ellipsis">{{ alsoText(place) }}</span>
-          <template #trailing>
-            <span class="fam-places__count">{{ count(place.people, 'person', 'people') }}</span>
-          </template>
-        </InteractiveRow>
-      </PageCard>
+      </Card>
       <AutoLoadMore :pager="pager" />
     </div>
 
