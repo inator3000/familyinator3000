@@ -78,7 +78,7 @@ const lines = computed(() =>
 .fam-family-events {
   display: flex;
   flex-direction: column;
-  margin: -1px 6px -1px calc(6px + 32px + 12px);
+  margin: -1px var(--ik-card-inset) -1px calc(var(--ik-card-inset) + 32px + 12px);
 }
 /* Top-aligned, so a line that wraps keeps its icon and "+" by its first line: the text and the
    icon sit where centring on the 29 px "+" puts them on one line. */

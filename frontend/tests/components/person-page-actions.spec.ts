@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -280,6 +281,27 @@ afterEach(() => {
 })
 
 describe('the person page’s actions', () => {
+  it('keeps the page header actions visibly framed at rest', async () => {
+    await open()
+    const sheet = document.createElement('style')
+    sheet.textContent = readFileSync(
+      createRequire(import.meta.url).resolve('@inator/ui-kit/style/core.css'),
+      'utf8',
+    )
+    document.head.append(sheet)
+    try {
+      for (const label of ['Open in tree', 'Edit']) {
+        const action = head().querySelector(`[aria-label="${label}"]`)!
+        expect(getComputedStyle(action).borderTopWidth).toBe('1px')
+        expect(getComputedStyle(action).borderTopColor).not.toMatch(
+          /^(?:transparent|#0000|rgba\(0, 0, 0, 0\))$/,
+        )
+      }
+    } finally {
+      sheet.remove()
+    }
+  })
+
   // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
   it('offers «Try again» when the person could not be loaded, and shows them after', async () => {
     failOnce(mocks.fetcher, `/people/${mykola().id}`)

@@ -10,9 +10,9 @@ import {
   CardHeader,
   Button,
   ToneChip,
+  requestFailureMessage,
 } from '@inator/ui-kit/v2'
 import { useAsyncAction } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
 import { competingClaims, eventPath } from '../lib/events'
@@ -145,7 +145,7 @@ function thumbLabel(event: PersonEvent): string {
 
 <template>
   <Card id="person-events">
-    <CardHeader class="fam-head-inline" title="Events" :hint="hint">
+    <CardHeader title="Events" :hint="hint">
       <template #actions>
         <CardAction label="Add event" :disabled="archive.active" @click="openEvent()"
           ><Icon><component :is="AddOutline" /></Icon></CardAction

@@ -68,11 +68,7 @@ function uploadClosed(value: boolean) {
 
 <template>
   <Card id="person-photos">
-    <CardHeader
-      class="fam-head-inline"
-      title="Photos & scans"
-      :hint="media.length ? String(media.length) : ''"
-    >
+    <CardHeader title="Photos & scans" :hint="media.length ? String(media.length) : ''">
       <template v-if="auth.canWrite" #actions>
         <CardAction label="Add photos" :disabled="archive.active" @click="uploading = true"
           ><Icon><component :is="AddOutline" /></Icon></CardAction

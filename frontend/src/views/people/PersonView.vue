@@ -27,9 +27,10 @@ import {
   PageShell,
   CardHeader,
   ToneChip,
+  isNotFoundFailure,
+  requestFailureMessage,
 } from '@inator/ui-kit/v2'
 import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -384,13 +385,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 <template>
   <PageShell>
     <Loading v-if="loading && !p" label="Loading…" />
-    <Card v-else-if="notFound"
-      ><CardContent padding="even">
-        <EmptyState title="Not in the archive" description="This person may have been deleted.">
-          <template #actions><Button variant="primary" to="/people">All people</Button></template>
-        </EmptyState>
-      </CardContent></Card
-    >
+    <Card v-else-if="notFound">
+      <EmptyState title="Not in the archive" description="This person may have been deleted.">
+        <template #actions><Button variant="primary" to="/people">All people</Button></template>
+      </EmptyState>
+    </Card>
     <LoadFailure v-else-if="failure && !p" :message="failure" :retrying="loading" @retry="load" />
 
     <template v-else-if="p">
@@ -514,16 +513,27 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               />
             </div>
             <div v-else class="person-head__actions">
-              <CardAction page label="Open in tree" :to="{ path: '/tree', query: { focus: p.id } }"
-                ><Icon><component :is="GitNetworkOutline" /></Icon></CardAction
+              <Button
+                variant="soft"
+                icon-only
+                aria-label="Open in tree"
+                title="Open in tree"
+                :to="{ path: '/tree', query: { focus: p.id } }"
+                ><template #icon
+                  ><Icon><component :is="GitNetworkOutline" /></Icon></template
+                ></Button
               >
-              <CardAction
+              <Button
+                variant="soft"
+                icon-only
                 v-if="auth.canWrite"
-                page
-                label="Edit"
+                aria-label="Edit"
+                title="Edit"
                 :disabled="archive.active"
                 @click="editing = true"
-                ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                ><template #icon
+                  ><Icon><component :is="CreateOutline" /></Icon></template
+                ></Button
               >
               <ActionMenu
                 v-if="menu.length"
@@ -578,7 +588,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 
         <div class="fam-stack">
           <Card
-            ><CardHeader class="fam-head-inline" title="Relatives">
+            ><CardHeader title="Relatives">
               <template v-if="auth.canWrite" #actions>
                 <CardAction label="Add relative" :disabled="archive.active" @click="addRelative"
                   ><Icon><component :is="AddOutline" /></Icon></CardAction
@@ -829,11 +839,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <PersonPhotos ref="photos" :person="p" @changed="load" />
 
           <Card
-            ><CardHeader
-              class="fam-head-inline"
-              title="Sources"
-              :hint="p.sources.length ? String(p.sources.length) : ''"
-            />
+            ><CardHeader title="Sources" :hint="p.sources.length ? String(p.sources.length) : ''" />
             <CardRows v-if="p.sources.length" class="person-sources">
               <Row
                 v-for="item in p.sources"
@@ -1046,7 +1052,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A section's last row draws no divider: the next header's gap separates them. */
 /* Long names wrap by words rather than end in "…". */
 .person-rel__name {
   display: block;
@@ -1079,7 +1084,6 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 .person-sources__kind {
   color: var(--color-text-dim);
 }
-/* Its note's 10 px collapse into this: 12 px under the header, as on every card. */
 .person-sources__hint {
   margin: 4px 0 2px;
   font-size: 12.5px;
@@ -1089,7 +1093,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  margin: 8px 6px;
+  margin: 8px var(--ik-card-inset);
 }
 .person-ghost {
   display: inline-flex;
