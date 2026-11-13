@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { NIcon } from 'naive-ui'
 import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
-import { CardAction, InlineNotice, PageCard, SectionHeader } from '@inator/ui-kit'
+import { CardAction, InlineNotice, Card, CardContent, CardHeader, Icon } from '@inator/ui-kit/v2'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { MediaSummary } from '../api/contracts'
@@ -78,13 +77,8 @@ function uploadClosed(value: boolean) {
 </script>
 
 <template>
-  <PageCard>
-    <SectionHeader
-      class="fam-head-inline"
-      title="Photos & scans"
-      :hint="total ? String(total) : ''"
-      size="sm"
-    >
+  <Card>
+    <CardHeader title="Photos & scans" :hint="total ? String(total) : ''">
       <template v-if="auth.canWrite" #actions>
         <CardAction
           label="Add photos"
@@ -93,24 +87,29 @@ function uploadClosed(value: boolean) {
           @click="uploading = true"
         />
       </template>
-    </SectionHeader>
-    <InlineNotice v-if="failure" tone="error" class="place-photos__failure">{{
-      failure
-    }}</InlineNotice>
-    <MediaGallery v-else-if="media.length" :media="media" :strip="STRIP" @open="open = $event" />
-    <p v-else-if="!auth.canWrite" class="place-photos__none">No photos yet</p>
-    <button
-      v-else
-      type="button"
-      class="place-photos__none"
-      :disabled="archive.active"
-      @click="uploading = true"
-    >
-      <n-icon aria-hidden="true" :size="18"><ImagesOutline /></n-icon>
-      <span>No photos yet · <span class="place-photos__add">Add</span></span>
-    </button>
-
-    <MediaViewer v-model:index="open" :ids="ids" :media="media" @changed="load" @deleted="load" />
+    </CardHeader><CardContent>
+      <InlineNotice v-if="failure" tone="error" class="place-photos__failure">{{
+        failure
+      }}</InlineNotice>
+      <MediaGallery v-else-if="media.length" :media="media" :strip="STRIP" @open="open = $event" />
+      <p v-else-if="!auth.canWrite" class="place-photos__none">No photos yet</p>
+      <button
+        v-else
+        type="button"
+        class="place-photos__none"
+        :disabled="archive.active"
+        @click="uploading = true"
+      >
+        <Icon :size="18"><ImagesOutline /></Icon>
+        <span>No photos yet · <span class="place-photos__add">Add</span></span>
+      </button>
+    </CardContent><MediaViewer
+      v-model:index="open"
+      :ids="ids"
+      :media="media"
+      @changed="load"
+      @deleted="load"
+    />
     <UploadDrawer
       :show="uploading"
       :place-id="place.id"
@@ -118,7 +117,7 @@ function uploadClosed(value: boolean) {
       @update:show="uploadClosed"
       @uploaded="onUploaded"
     />
-  </PageCard>
+  </Card>
 </template>
 
 <style scoped>

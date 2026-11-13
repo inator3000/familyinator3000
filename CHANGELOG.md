@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Place detail and photo-card frames, controls and confirmations use native ui-kit v2.
+
 - Places list cards, rows, filters and add action use native ui-kit v2.
 
 - Source detail cards, controls and delete confirmation use native ui-kit v2.

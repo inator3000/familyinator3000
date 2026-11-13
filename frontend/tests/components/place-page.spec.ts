@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { FileDropzone, ModalCard } from '@inator/ui-kit'
+import { Modal } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { MediaSummary, PlaceRecord } from '../../src/api/contracts'
 import MediaViewer from '../../src/components/MediaViewer.vue'
@@ -27,7 +28,7 @@ import {
 } from '../support/placesUi'
 import { failOnce, tryAgain } from '../support/loadRetry'
 import { whileAnImportRuns } from '../support/archiveBusy'
-import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
+import { device, expectNoTooltip } from '../support/tooltips'
 import { path, requests } from '../support/sources'
 
 let record: PlaceRecord
@@ -71,7 +72,7 @@ function buttons(label: string): HTMLButtonElement[] {
 }
 
 const modalText = () =>
-  [...document.body.querySelectorAll('.n-modal-container, .n-modal')]
+  [...document.body.querySelectorAll('dialog[open], .n-modal-container, .n-modal')]
     .map((modal) => modal.textContent ?? '')
     .join(' ')
 
@@ -156,7 +157,7 @@ describe('Place page', () => {
   }
 
   const modal = (title: string) =>
-    wrapper!.findAllComponents(ModalCard).find((card) => card.props('title').startsWith(title))!
+    wrapper!.findAllComponents(Modal).find((card) => card.props('title').startsWith(title))!
 
   it('shows its names and jurisdictions over time and where it lies today', async () => {
     await visit()
@@ -180,11 +181,15 @@ describe('Place page', () => {
 
   // A card by the title of its header.
   const card = (title: string) =>
-    [...document.body.querySelectorAll<HTMLElement>('.inator-page-card')].find(
-      (element) => element.querySelector('.inator-section-header__title')?.textContent === title,
+    [...document.body.querySelectorAll<HTMLElement>('.ik-card')].find(
+      (element) =>
+        element.querySelector('.ik-card__title, .inator-section-header__title')?.textContent ===
+        title,
     )
   const cardTitles = () =>
-    [...document.body.querySelectorAll('.inator-section-header__title')].map((h) => h.textContent)
+    [...document.body.querySelectorAll('.ik-card__title, .inator-section-header__title')].map(
+      (h) => h.textContent,
+    )
   // Each row's text pieces (name, chip, range), one space apart.
   function pieces(element: Node): string[] {
     if (element.nodeType === Node.TEXT_NODE)
@@ -207,7 +212,7 @@ describe('Place page', () => {
     })
     await visit()
     const raion = document.body.querySelector(`a[href="/places/${MYRHOROD_RAION}"]`)!
-    const lies = raion.closest('.inator-page-card')!
+    const lies = raion.closest('.ik-card')!
     expect(rows(lies)).toEqual(['Myrhorod raion, Poltava oblast'])
     expect(times(lies.textContent ?? '', 'Myrhorod raion')).toBe(1)
   })
@@ -215,7 +220,7 @@ describe('Place page', () => {
   it('shows several jurisdictions once each, in time order with their ranges', async () => {
     await visit()
     const raion = document.body.querySelector(`a[href="/places/${MYRHOROD_RAION}"]`)!
-    const lies = raion.closest('.inator-page-card')!
+    const lies = raion.closest('.ik-card')!
     expect(rows(lies)).toEqual([
       'Myrhorod uyezd, Poltava gubernia until 1923',
       'Myrhorod raion, Poltava oblast Today from 1923',
@@ -300,7 +305,7 @@ describe('Place page', () => {
     expect(query.get('place_id')).toBe(SOROCHYNTSI)
     expect(query.get('place_inside')).toBe('true')
     const gallery = card('Photos & scans')!
-    expect(gallery.querySelector('.inator-section-header')?.textContent).toContain('2')
+    expect(gallery.querySelector('.ik-card__header')?.textContent).toContain('2')
     const tiles = [...gallery.querySelectorAll('button')]
       .map((b) => b.getAttribute('aria-label'))
       .filter((label) => label?.startsWith('Open '))
@@ -476,10 +481,12 @@ describe('Place page', () => {
 
   // The header card's buttons: the icon-only ones carry no text, only their name.
   const headerButtons = () =>
-    [...document.body.querySelectorAll('.place-head button')].map((b) => ({
-      name: b.getAttribute('aria-label'),
-      text: b.textContent?.trim(),
-    }))
+    [...document.body.querySelectorAll('.place-head button')]
+      .filter((b) => !b.closest('[popover], dialog'))
+      .map((b) => ({
+        name: b.getAttribute('aria-label'),
+        text: b.textContent?.trim(),
+      }))
 
   it('puts Edit, Merge and Delete at the top of the header as named icon buttons on a desktop', async () => {
     record = unused()
@@ -518,8 +525,8 @@ describe('Place page', () => {
       record = unused()
       await visit()
       const remove = buttons('Delete')[0]!
-      await expectTooltip(remove, 'Delete')
-      expect(remove.classList.contains('ak-soft-button--danger')).toBe(true)
+      expect(remove.getAttribute('title')).toBe('Delete')
+      expect(remove.classList.contains('ik-button--danger')).toBe(true)
       remove.click()
       await flushPromises()
       expect(modal('Delete').props('show')).toBe(true)
@@ -557,7 +564,9 @@ describe('Place page', () => {
 
   it('offers delete only when nothing uses the place', async () => {
     await visit()
-    expect(buttons('Delete')).toHaveLength(0)
+    expect(
+      buttons('Delete').filter((b) => !b.closest('dialog:not([open]), [popover]')),
+    ).toHaveLength(0)
   })
 
   it('deletes an unused place and goes to the list', async () => {
@@ -611,13 +620,15 @@ describe('Place page', () => {
     await flushPromises()
 
     const offered = [
-      ...document.body.querySelectorAll('.n-modal [aria-label$=", Settlement"]'),
+      ...document.body.querySelectorAll('dialog[open] [aria-label$=", Settlement"]'),
     ].map((item) => item.getAttribute('aria-label'))
     expect(offered).toContain('Poltava, Poltava oblast, Settlement')
     expect(offered.some((label) => label?.startsWith('Velyki Sorochyntsi'))).toBe(false)
 
     document.body
-      .querySelector<HTMLElement>('.n-modal [aria-label="Poltava, Poltava oblast, Settlement"]')!
+      .querySelector<HTMLElement>(
+        'dialog[open] [aria-label="Poltava, Poltava oblast, Settlement"]',
+      )!
       .click()
     await flushPromises()
     expect(modalText()).toContain(
@@ -661,13 +672,15 @@ describe('Place page', () => {
     buttons('Merge into another place')[0]!.click()
     await flushPromises()
     document.body
-      .querySelector<HTMLElement>('.n-modal [aria-label="Poltava, Poltava oblast, Settlement"]')!
+      .querySelector<HTMLElement>(
+        'dialog[open] [aria-label="Poltava, Poltava oblast, Settlement"]',
+      )!
       .click()
     await flushPromises()
     buttons('Merge').at(-1)!.click()
     await flushPromises()
 
-    const field = [...document.body.querySelectorAll('.n-modal fieldset')].find((item) =>
+    const field = [...document.body.querySelectorAll('dialog[open] fieldset')].find((item) =>
       item.textContent?.includes('The place that stays'),
     )
     expect(field?.textContent).toContain('A place cannot lie inside itself')
@@ -697,7 +710,8 @@ describe('Place page', () => {
       expect(right.parentElement).toBe(left.parentElement)
       const titles = (stack: Element) =>
         [...stack.children].map(
-          (child) => child.querySelector('.inator-section-header__title')?.textContent,
+          (child) =>
+            child.querySelector('.ik-card__title, .inator-section-header__title')?.textContent,
         )
       expect(titles(left)).toEqual(LEFT)
       expect(titles(right)).toEqual(RIGHT)
@@ -748,7 +762,10 @@ describe('Place page', () => {
         expect(cards).toContain(card('Photos & scans'))
         const titles = cards
           .sort((a, b) => Number(a.style.order) - Number(b.style.order))
-          .map((element) => element.querySelector('.inator-section-header__title')?.textContent)
+          .map(
+            (element) =>
+              element.querySelector('.ik-card__title, .inator-section-header__title')?.textContent,
+          )
         expect(titles).toEqual([
           'Note',
           'Photos & scans',
