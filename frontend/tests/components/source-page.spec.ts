@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ModalCard } from '@inator/ui-kit'
+import { Modal } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { SourceRecord } from '../../src/api/contracts'
 import SourceView from '../../src/views/sources/SourceView.vue'
@@ -80,10 +80,10 @@ describe('Source page', () => {
     expect(document.body.textContent).toContain('Mykola Kovalenko')
   })
 
-  // The delete confirmation (the page's scans viewer is a ModalCard too).
+  // The native source delete confirmation.
   const confirmOpen = () =>
     wrapper!
-      .findAllComponents(ModalCard)
+      .findAllComponents(Modal)
       .some((card) => String(card.props('title')).startsWith('Delete') && card.props('show'))
 
   it('shows what the source shows, by person, with the excerpt', async () => {
@@ -149,7 +149,7 @@ describe('Source page', () => {
     buttons('Delete')[0]!.click()
     await flushPromises()
 
-    const modal = document.body.querySelector('.n-modal-container, .n-modal')?.textContent ?? ''
+    const modal = document.body.querySelector('dialog[open]')?.textContent ?? ''
     expect(modal).toContain('S1 and its 4 citations go:')
     expect(modal).toContain('Mykola Kovalenko — Birth · 14 May 1921')
     expect(modal).toContain('Mykola Kovalenko — Name · Николай Петровичъ Коваленко')
