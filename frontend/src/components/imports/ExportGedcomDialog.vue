@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { NIcon } from 'naive-ui'
 import { DownloadOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
-  FormField,
+  Button,
+  Field,
   FormStack,
   InlineNotice,
-  ModalCard,
+  Modal,
   ModalFooter,
   SegmentedPicker,
-  SoftButton,
   ToggleField,
   requestFailureMessage,
-  useAsyncAction,
-} from '@inator/ui-kit'
+  Icon,
+} from '@inator/ui-kit/v2'
+import { useAsyncAction } from '@inator/ui-kit'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api, type GedcomVersion } from '../../api/client'
 import { photosLeftOut, zipComment, type LeftOut } from '../../lib/exportSummary'
@@ -98,7 +97,7 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
 </script>
 
 <template>
-  <ModalCard
+  <Modal
     :show="show"
     title="Export GEDCOM"
     size="compact"
@@ -106,7 +105,7 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
     @update:show="(value: boolean) => emit('update:show', value)"
   >
     <FormStack>
-      <FormField surface group label="Version">
+      <Field surface group label="Version">
         <SegmentedPicker
           v-model="version"
           :options="versionOptions"
@@ -114,7 +113,7 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
           size="small"
           :disabled="downloading"
         />
-      </FormField>
+      </Field>
       <ToggleField
         v-model="withMedia"
         label="Include photos and scans"
@@ -147,16 +146,17 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
     </InlineNotice>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="downloading" @click="emit('update:show', false)">
+        <Button :disabled="downloading" @click="emit('update:show', false)">
           {{ left ? 'Close' : 'Cancel' }}
-        </SoftButton>
-        <ActionButton :loading="downloading" @click="download">
-          <template #icon><n-icon aria-hidden="true" :component="DownloadOutline" /></template
+        </Button>
+        <Button variant="primary" :loading="downloading" @click="download">
+          <template #icon
+            ><Icon><component :is="DownloadOutline" /></Icon></template
           >Download
-        </ActionButton>
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

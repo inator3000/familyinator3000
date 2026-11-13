@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- GEDCOM and tree-image export dialogs use native ui-kit v2 controls and sheets.
+
 - Settings account, token/invite, name-form and archive-switch panels use native ui-kit v2.
 
 - Place detail and photo-card frames, controls and confirmations use native ui-kit v2.

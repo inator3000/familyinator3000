@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { NIcon, useMessage } from 'naive-ui'
 import { DownloadOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
-  FormField,
+  Button,
+  Field,
   FormStack,
-  ModalCard,
+  Modal,
   ModalFooter,
   SegmentedPicker,
-  SoftButton,
   ToggleField,
-  useAsyncAction,
-} from '@inator/ui-kit'
+  Icon,
+  useToast,
+} from '@inator/ui-kit/v2'
+import { useAsyncAction } from '@inator/ui-kit'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import type { Tree } from '../api/contracts'
 import { localDay } from '../lib/dates'
@@ -38,7 +38,7 @@ const props = defineProps<{
   sides: boolean
 }>()
 const show = defineModel<boolean>('show', { required: true })
-const message = useMessage()
+const message = useToast()
 
 type Format = 'svg' | 'png'
 type Colours = 'light' | 'screen'
@@ -110,9 +110,9 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
 </script>
 
 <template>
-  <ModalCard v-model:show="show" title="Export image" size="compact" :busy="pending">
+  <Modal v-model:show="show" title="Export image" size="compact" :busy="pending">
     <FormStack>
-      <FormField group label="Format">
+      <Field group label="Format">
         <SegmentedPicker
           v-model="format"
           :options="FORMATS"
@@ -124,14 +124,14 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
           The tree is too wide for a sharp PNG: names come out small. The SVG keeps them readable at
           any size.
         </p>
-      </FormField>
+      </Field>
       <ToggleField
         v-model="photos"
         label="Photos"
         on-description="each card shows its photo; a bigger file."
         off-description="a smaller file, with the placeholder in each card."
       />
-      <FormField group label="Colours">
+      <Field group label="Colours">
         <SegmentedPicker
           v-model="colours"
           :options="COLOURS"
@@ -139,21 +139,23 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
           size="small"
           fit="content"
         />
-      </FormField>
+      </Field>
       <p class="tree-export__note">
         The whole tree as it is drawn now: the same people, card lines and photo size.
       </p>
     </FormStack>
     <template #footer>
       <ModalFooter>
-        <SoftButton :disabled="pending" @click="show = false">Cancel</SoftButton>
-        <ActionButton :loading="pending" @click="exportImage">
-          <template #icon><n-icon aria-hidden="true" :component="DownloadOutline" /></template>
+        <Button :disabled="pending" @click="show = false">Cancel</Button>
+        <Button variant="primary" :loading="pending" @click="exportImage">
+          <template #icon
+            ><Icon><component :is="DownloadOutline" /></Icon></template
+          >
           Export
-        </ActionButton>
+        </Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

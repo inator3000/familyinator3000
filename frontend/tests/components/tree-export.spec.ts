@@ -24,6 +24,8 @@ vi.mock('../../src/lib/treeExportFiles', async (original) => ({
 import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
 import TreeExportDialog from '../../src/components/TreeExportDialog.vue'
+import { Toaster, clearToasts } from '@inator/ui-kit/v2'
+let toaster: ReturnType<typeof mount> | null = null
 import { localDay } from '../../src/lib/dates'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
@@ -73,7 +75,7 @@ const button = (text: string) =>
     (item) => item.textContent?.trim() === text,
   )
 const dialog = () =>
-  [...document.body.querySelectorAll('[role="dialog"]')].find((item) =>
+  [...document.body.querySelectorAll('dialog[open]')].find((item) =>
     item.textContent?.includes('Export image'),
   )
 /** The toolbar's icon button (Misaka 18778): right after View on both widths. */
@@ -86,6 +88,8 @@ describe('exporting the tree', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    clearToasts()
+    toaster = mount(Toaster, { attachTo: document.body })
     mocks.fetcher.mockReset()
     mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
@@ -107,6 +111,9 @@ describe('exporting the tree', () => {
   })
 
   afterEach(() => {
+    toaster?.unmount()
+    toaster = null
+    clearToasts()
     wrapper?.unmount()
     wrapper = null
     happy.setViewport({ width: 1024, height: 768 })
@@ -144,8 +151,8 @@ describe('exporting the tree', () => {
       )!
       viewButton.click()
       await vi.waitFor(() => expect(viewButton.getAttribute('aria-expanded')).toBe('true'))
-      const viewWindow = [...document.body.querySelectorAll('[role="dialog"]')].find((item) =>
-        item.textContent?.includes('Which relatives'),
+      const viewWindow = [...document.body.querySelectorAll('[role="dialog"], dialog[open]')].find(
+        (item) => item.textContent?.includes('Which relatives'),
       )!
       expect(viewWindow).toBeTruthy()
       expect(viewWindow.textContent).not.toContain('Export image')
@@ -160,10 +167,10 @@ describe('exporting the tree', () => {
   // while the switch was on).
   it('starts the Photos note with «On:» or «Off:», as the switch stands', async () => {
     await openExport()
-    const row = [...dialog()!.querySelectorAll<HTMLElement>('.inator-toggle-field')].find((field) =>
+    const row = [...dialog()!.querySelectorAll<HTMLElement>('.ik-toggle-field')].find((field) =>
       field.textContent?.includes('Photos'),
     )!
-    const note = () => row.querySelector('.inator-toggle-field__description')!.textContent!.trim()
+    const note = () => row.querySelector('.ik-toggle-field__description')!.textContent!.trim()
     const toggle = row.querySelector<HTMLElement>('[role="switch"]')!
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     expect(note()).toBe('On: each card shows its photo; a bigger file.')
@@ -185,7 +192,7 @@ describe('exporting the tree', () => {
     for (const person of mykola.people) expect(svg).toContain(`data-person="${person.id}"`)
     expect(svg).toContain('Mykola Petrovych Kovalenko — family tree')
     await vi.waitFor(() => expect(dialog()).toBeUndefined())
-    expect(mocks.error).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toContain('Couldn’t export the tree. Try again.')
   })
 
   it('gives the cards the years’ second row when a lifespan needs one, as the page does', async () => {
@@ -222,7 +229,7 @@ describe('exporting the tree', () => {
     })
     button('Export')!.click()
     await vi.waitFor(() =>
-      expect(mocks.error).toHaveBeenCalledWith('Couldn’t export the tree. Try again.'),
+      expect(document.body.textContent).toContain('Couldn’t export the tree. Try again.'),
     )
     expect(saved).toHaveLength(0)
     expect(dialog()).toBeTruthy()

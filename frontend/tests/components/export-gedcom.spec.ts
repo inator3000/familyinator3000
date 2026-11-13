@@ -91,12 +91,12 @@ describe('the GEDCOM export dialog', () => {
   it('starts each switch note with «On:» or «Off:», as the switch stands', async () => {
     await open()
     const note = (label: string) =>
-      [...document.body.querySelectorAll<HTMLElement>('.inator-toggle-field')]
+      [...document.body.querySelectorAll<HTMLElement>('.ik-toggle-field')]
         .find((row) => row.textContent?.includes(label))!
-        .querySelector('.inator-toggle-field__description')!
+        .querySelector('.ik-toggle-field__description')!
         .textContent!.trim()
     const flip = (label: string) =>
-      [...document.body.querySelectorAll<HTMLElement>('.inator-toggle-field')]
+      [...document.body.querySelectorAll<HTMLElement>('.ik-toggle-field')]
         .find((row) => row.textContent?.includes(label))!
         .querySelector<HTMLElement>('[role="switch"]')!
         .click()
