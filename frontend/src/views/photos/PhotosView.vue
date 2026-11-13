@@ -1,25 +1,28 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NSelect } from 'naive-ui'
 import { CloudUploadOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
+  Icon,
+  Select,
+  ComboBox,
+  CardContent,
+  requestFailureMessage,
   AutoLoadMore,
   EmptyState,
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  LoadFailure,
-  LoadingState,
-  PageCard,
+  Loading,
+  Card,
   PageHeader,
   PageShell,
-  ResponsivePageAction,
+  PageAction,
   SelectChip,
   useCursorPager,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { LoadFailure } from '@inator/ui-kit'
 import { api } from '../../api/client'
 import type { MediaKind, MediaRecord, MediaSort, MediaSummary } from '../../api/contracts'
 import MediaTile from '../../components/MediaTile.vue'
@@ -301,78 +304,74 @@ onMounted(() => {
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
-    <PageHeader title="Photos" :subtitle="subtitle">
-      <template #mobile-actions>
-        <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort photos" />
-      </template>
+  <PageShell>
+    <PageHeader title="Photos" :description="subtitle">
       <template v-if="auth.canWrite" #actions>
-        <ResponsivePageAction
+        <PageAction
           label="Upload"
-          :floating-hidden="uploading"
+          v-if="!uploading"
           :disabled="archive.active"
           @click="uploading = true"
         >
           <template #icon
-            ><n-icon aria-hidden="true"><CloudUploadOutline /></n-icon></template
+            ><Icon aria-hidden="true"><CloudUploadOutline /></Icon></template
           >
-        </ResponsivePageAction>
+        </PageAction>
       </template>
     </PageHeader>
 
     <div class="fam-stack">
-      <PageCard compact>
-        <FilterToolbar
-          v-model:search="query"
-          v-model:show-filters="filtersOpen"
-          search-placeholder="Search titles and descriptions…"
-          search-aria-label="Search photos"
-          :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
-          :active-count="activeFilters"
-          @reset="resetFilters"
-        >
-          <FilterField label="Kind">
-            <n-select v-model:value="kind" :options="kindOptions" />
-          </FilterField>
-          <FilterField label="Person">
-            <n-select
-              v-model:value="person"
-              :options="personOptions"
-              filterable
-              remote
-              clearable
-              placeholder="Anyone"
-              @search="searchPeople"
-              @clear="person = ''"
-            />
-          </FilterField>
-          <FilterField label="Place">
-            <n-select
-              v-model:value="place"
-              :options="placeOptions"
-              filterable
-              remote
-              clearable
-              placeholder="Anywhere"
-              @search="searchPlaces"
-              @clear="place = ''"
-            />
-          </FilterField>
-          <FilterField label="Decade">
-            <n-select v-model:value="decadeText" :options="decadeOptions" />
-          </FilterField>
-          <FilterField label="Links">
-            <n-select v-model:value="linkedText" :options="linkedOptions" />
-          </FilterField>
-          <template #trailing>
-            <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort photos" />
-          </template>
-        </FilterToolbar>
-      </PageCard>
+      <Card
+        ><CardContent padding="compact">
+          <FilterToolbar
+            v-model:search="query"
+            v-model:show-filters="filtersOpen"
+            search-placeholder="Search titles and descriptions…"
+            search-aria-label="Search photos"
+            :active-count="activeFilters"
+            @reset="resetFilters"
+          >
+            <FilterField label="Kind">
+              <Select v-model="kind" :options="kindOptions" />
+            </FilterField>
+            <FilterField label="Person">
+              <ComboBox
+                :model-value="person || null"
+                @update:model-value="value => person = typeof value === 'string' ? value : ''"
+                :options="personOptions"
+                :filterable="false"
+                clearable
+                placeholder="Anyone"
+                @search="searchPeople"
+              />
+            </FilterField>
+            <FilterField label="Place">
+              <ComboBox
+                :model-value="place || null"
+                @update:model-value="value => place = typeof value === 'string' ? value : ''"
+                :options="placeOptions"
+                :filterable="false"
+                clearable
+                placeholder="Anywhere"
+                @search="searchPlaces"
+              />
+            </FilterField>
+            <FilterField label="Decade">
+              <Select v-model="decadeText" :options="decadeOptions" />
+            </FilterField>
+            <FilterField label="Links">
+              <Select v-model="linkedText" :options="linkedOptions" />
+            </FilterField>
+            <template #trailing>
+              <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort photos" />
+            </template>
+          </FilterToolbar>
+        </CardContent></Card
+      >
 
       <LoadFailure v-if="loadError" :message="loadError" :retrying="loading" @retry="refresh" />
-      <LoadingState v-if="loading && !items.length" label="Loading photos…" />
-      <PageCard v-else-if="!items.length && !loadError">
+      <Loading v-if="loading && !items.length" label="Loading photos…" />
+      <Card v-else-if="!items.length && !loadError">
         <EmptyState
           v-if="filtered"
           title="Nothing matches"
@@ -385,12 +384,12 @@ onMounted(() => {
           description="Wedding photos, portraits, metric book pages, certificates: upload them and link them to the people they show."
         >
           <template v-if="auth.canWrite" #actions
-            ><ActionButton :disabled="archive.active" @click="uploading = true"
-              >Upload</ActionButton
+            ><Button variant="primary" :disabled="archive.active" @click="uploading = true"
+              >Upload</Button
             ></template
           >
         </EmptyState>
-      </PageCard>
+      </Card>
       <ul v-else class="fam-gallery" aria-label="Photos and scans">
         <li v-for="(item, index) in items" :key="item.id" class="fam-gallery__item">
           <div class="fam-gallery__frame">

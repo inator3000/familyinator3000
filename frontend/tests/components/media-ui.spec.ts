@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FileDropzone, SelectChip } from '@inator/ui-kit'
+import { FileDropzone } from '@inator/ui-kit'
+import { SelectChip } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import MediaStrip from '../../src/components/MediaStrip.vue'
@@ -174,6 +175,22 @@ describe('the gallery', () => {
     expect(query.get('year_from')).toBe('1940')
     expect(query.get('year_to')).toBe('1949')
     expect(query.get('unlinked')).toBe('true')
+  })
+
+  it('hides the phone Upload action while its upload dialog is open', async () => {
+    const media = window.matchMedia('(max-width: 767px)')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      ...media,
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+    await visit('/photos')
+    const action = document.body.querySelector<HTMLButtonElement>('.ik-page-action--floating')
+    expect(action?.getAttribute('aria-label')).toBe('Upload')
+    action!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
   })
 
   it('writes the sort back into the address', async () => {
