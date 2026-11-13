@@ -447,7 +447,7 @@ const after = computed(() => {
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 8px 20px;
-  margin: 8px 0 0;
+  margin: 0;
   font-size: 14px;
 }
 .import-after dt {

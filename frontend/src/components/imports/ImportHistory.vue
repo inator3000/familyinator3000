@@ -223,7 +223,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
 <style scoped>
 .import-history {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
 }
 .import-history__row {

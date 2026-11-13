@@ -299,7 +299,7 @@ watch(attaching, (value) => emit('attaching', value))
 <style scoped>
 .missing-list {
   list-style: none;
-  margin: 8px 0 0;
+  margin: 0;
   padding: 0;
 }
 .missing-list__row {

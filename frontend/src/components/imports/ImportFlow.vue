@@ -411,7 +411,7 @@ watch(
   color: var(--color-text-muted);
 }
 .import-progress {
-  margin-top: 12px;
+  margin-top: 0;
 }
 .import-progress__line {
   display: flex;
