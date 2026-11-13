@@ -7,7 +7,7 @@ import {
   Icon,
   Select,
   CardContent,
-  useMediaQuery,
+  requestFailureMessage,
   ActionMenu,
   AutoLoadMore,
   EmptyState,
@@ -23,7 +23,7 @@ import {
   useCursorPager,
 } from '@inator/ui-kit/v2'
 import { LoadFailure } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/v2'
+import { useIsMobile } from '../../lib/viewport'
 import { api } from '../../api/client'
 import type { PersonListItem, PersonSummary, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -33,7 +33,7 @@ import { count } from '../../lib/people'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
-const isPhone = useMediaQuery('(max-width: 767px)')
+const isPhone = useIsMobile()
 const archive = useArchiveImportStore()
 
 const route = useRoute()

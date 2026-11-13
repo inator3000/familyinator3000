@@ -43,6 +43,31 @@ describe('People and the address', () => {
     wrapper = null
   })
 
+  it('hides the phone Add person action while its drawer is open', async () => {
+    const media = window.matchMedia('(max-width: 767px)')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      ...media,
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/people', component: PeopleView }],
+    })
+    await router.push('/people')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    const action = document.body.querySelector<HTMLButtonElement>('.ik-page-action--floating')
+    expect(action?.getAttribute('aria-label')).toBe('Add person')
+    action!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+  })
+
   it('follows the address when it changes under the page (Home link, then the menu)', async () => {
     const router = createRouter({
       history: createMemoryHistory(),
