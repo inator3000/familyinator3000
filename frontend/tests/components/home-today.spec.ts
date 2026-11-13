@@ -130,6 +130,17 @@ describe('the floating Add person button', () => {
     const fab = document.body.querySelector<HTMLElement>('.ik-page-action--floating')
     expect(fab?.getAttribute('aria-label')).toBe('Add person')
     expect(fab?.querySelector('svg')).not.toBeNull()
+  })
+  it('hides while the Add person drawer is open', async () => {
+    const media = window.matchMedia('(max-width: 767px)')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      ...media,
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+    await mountHome()
+    const fab = document.body.querySelector<HTMLElement>('.ik-page-action--floating')
     fab!.click()
     await flushPromises()
     expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
