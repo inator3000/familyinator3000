@@ -628,8 +628,6 @@ function saved(person: PersonSummary) {
   width: 18px;
   justify-content: center;
 }
-.home-totals {
-}
 .home-when {
   font-size: 12px;
   color: var(--color-text-dim);
