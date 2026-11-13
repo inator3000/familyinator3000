@@ -190,7 +190,7 @@ const summary = computed(() =>
 
 <style scoped>
 .fam-switches__intro {
-  margin: 4px 0 0;
+  margin: 0;
   color: var(--color-text-muted);
   font-size: 13px;
   line-height: 1.5;

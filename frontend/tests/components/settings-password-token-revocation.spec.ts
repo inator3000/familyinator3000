@@ -10,13 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+  return { fetcher }
 })
-
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: mocks.success, error: mocks.error, warning: mocks.warning }),
-}))
 
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
@@ -93,7 +88,6 @@ describe('Settings password change ending API tokens', () => {
     clearToasts()
     toaster = mount(Toaster, { attachTo: document.body })
     mocks.fetcher.mockReset()
-    mocks.success.mockReset()
     mocks.fetcher.mockImplementation(async (input: unknown) =>
       endpoint(input) === '/auth/password'
         ? new Response(null, { status: 204 })
