@@ -313,27 +313,25 @@ watch(
         @retry="start"
       />
       <Loading v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
-      <Card v-else-if="!items.length && !loadError"
-        ><CardContent padding="even">
-          <EmptyState
-            v-if="filtered"
-            title="Nobody matches"
-            description="Try another spelling or script, or clear a filter."
-            size="compact"
-          />
-          <EmptyState
-            v-else
-            title="No people yet"
-            description="Start with yourself or the oldest relative you know."
+      <Card v-else-if="!items.length && !loadError">
+        <EmptyState
+          v-if="filtered"
+          title="Nobody matches"
+          description="Try another spelling or script, or clear a filter."
+          compact
+        />
+        <EmptyState
+          v-else
+          title="No people yet"
+          description="Start with yourself or the oldest relative you know."
+        >
+          <template #actions
+            ><Button variant="primary" :disabled="archive.active" @click="adding = true"
+              >Add person</Button
+            ></template
           >
-            <template #actions
-              ><Button variant="primary" :disabled="archive.active" @click="adding = true"
-                >Add person</Button
-              ></template
-            >
-          </EmptyState>
-        </CardContent></Card
-      >
+        </EmptyState>
+      </Card>
       <Card v-else>
         <PersonRow
           v-for="(person, index) in items"
