@@ -10,8 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FileDropzone, ModalCard } from '@inator/ui-kit'
-import { Modal } from '@inator/ui-kit/v2'
+import { FileDropzone, Modal } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { MediaSummary, PlaceRecord } from '../../src/api/contracts'
 import MediaViewer from '../../src/components/MediaViewer.vue'
@@ -369,9 +368,7 @@ describe('Place page', () => {
 
       buttons('Add photos')[0]!.click()
       await flushPromises()
-      const upload = wrapper!
-        .findAllComponents(ModalCard)
-        .find((m) => m.props('title') === 'Upload')!
+      const upload = wrapper!.findAllComponents(Modal).find((m) => m.props('title') === 'Upload')!
       expect(upload.props('show')).toBe(true)
       expect(upload.props('subtitle')).toBe('At Velyki Sorochyntsi')
       photos = [...photos, stored]

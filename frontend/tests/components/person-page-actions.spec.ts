@@ -900,7 +900,7 @@ describe('the person page’s actions', () => {
     given.dispatchEvent(new Event('input'))
     await flushPromises()
     const save = [...document.body.querySelectorAll('button')].find(
-      (button) => button.textContent?.trim() === 'Save',
+      (button) => !button.closest('dialog:not([open])') && button.textContent?.trim() === 'Save',
     )!
     save.click()
     await flushPromises()

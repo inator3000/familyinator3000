@@ -273,7 +273,7 @@ describe('Person timeline', () => {
     expect(opened[0]).toBe(WEDDING)
     expect(document.body.textContent).toContain('Wedding, Lubny, 1947')
     document.body
-      .querySelector('[role="dialog"]')!
+      .querySelector('dialog[open]')!
       .dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }))
     await flushPromises()
     // The next one was loaded ahead, once.

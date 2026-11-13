@@ -158,7 +158,7 @@ describe('the cover photo', () => {
     )!
     tile.click()
     await flushPromises()
-    const viewer = [...document.body.querySelectorAll('[role="dialog"]')].at(-1)!
+    const viewer = [...document.body.querySelectorAll('dialog[open]')].at(-1)!
     expect(viewer.textContent).toContain('wedding_scan_0042')
   })
 })

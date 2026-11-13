@@ -62,7 +62,7 @@ afterEach(() => {
 
 /** The popups on screen, bottom first, by the name they are announced with. */
 function popups(): string[] {
-  return [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+  return [...document.body.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]')]
     .filter((dialog) => dialog.isConnected && dialog.style.display !== 'none')
     .map((dialog) => {
       const label = dialog.getAttribute('aria-label')
@@ -78,6 +78,11 @@ async function settled() {
 }
 
 function pressEscape() {
+  const top = [...document.querySelectorAll('dialog[open], [role="dialog"]')].at(-1)
+  if (top?.tagName === 'DIALOG') {
+    top.dispatchEvent(new Event('cancel', { cancelable: true }))
+    return
+  }
   document.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
   )
@@ -117,7 +122,9 @@ describe('a popup opened from a form', () => {
     await settled()
     const confirmation = popups().at(-1)!
     expect(confirmation).toMatch(/^Delete residence/)
-    const top = [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].at(-1)!
+    const top = [
+      ...document.body.querySelectorAll<HTMLElement>('dialog[open], [role="dialog"]'),
+    ].at(-1)!
     expect(top.contains(document.activeElement)).toBe(true)
 
     pressEscape()
