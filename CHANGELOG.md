@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sign-in and registration use ui-kit v2 native forms and auth frames, keeping the family archive artwork and existing wording.
+
 No version is tagged yet, so this section describes the whole app as a self-hoster installing it today gets it, then the migrations that build its database. The first release tag publishes its image (Security & operations, «The image»). Read the last two blocks before any upgrade, and back up the database and the photo directory first.
 
 ### People & families

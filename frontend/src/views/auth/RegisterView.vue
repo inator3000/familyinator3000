@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SignUpPage } from '@inator/ui-kit'
+import { SignUpPage } from '@inator/ui-kit/v2'
 import FamilyBackdrop from '../../components/auth/FamilyBackdrop.vue'
 import { useAuthStore } from '../../stores/auth'
 
@@ -9,7 +9,7 @@ const auth = useAuthStore()
 <template>
   <SignUpPage
     logo-name="Family"
-    tagline="Start your family tree."
+    description="Start your family tree."
     :register="
       (details) =>
         auth.register({
