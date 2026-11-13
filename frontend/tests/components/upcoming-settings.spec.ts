@@ -65,17 +65,19 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
 }
 
 const switchOf = (label: string) => {
-  const control = [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].find((item) =>
+  const control = [
+    ...document.body.querySelectorAll<HTMLElement>('dialog[open] [role="switch"]'),
+  ].find((item) =>
     item
-      .closest('.inator-toggle-field')!
-      .querySelector('.inator-toggle-field__label')
+      .closest('.ik-toggle-field')!
+      .querySelector('.ik-toggle-field__label')
       ?.textContent?.includes(label),
   )!
   return {
     control,
     on: control.getAttribute('aria-checked') === 'true',
-    text: control.closest('.inator-toggle-field')!.textContent ?? '',
-    disabled: control.classList.contains('n-switch--disabled'),
+    text: control.closest('.ik-toggle-field')!.textContent ?? '',
+    disabled: (control as HTMLInputElement).disabled,
   }
 }
 
@@ -115,7 +117,7 @@ describe('Settings → Upcoming dates', () => {
   // Misaka 20820: «Upcoming dates settings - move to попап».
   it('keeps the switches in a popup: the card has the button and how many are on', async () => {
     await mountCard()
-    expect(document.body.querySelectorAll('[role="switch"]')).toHaveLength(0)
+    expect(document.body.querySelectorAll('dialog[open] [role="switch"]')).toHaveLength(0)
     expect(document.body.textContent).toContain('4 of 5 options on')
 
     button('Edit upcoming dates')!.click()

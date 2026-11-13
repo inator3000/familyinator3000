@@ -1,19 +1,20 @@
 <script setup lang="ts" generic="Key extends string">
 import { computed, onMounted, ref } from 'vue'
-import { NIcon } from 'naive-ui'
 import { OptionsOutline } from '@vicons/ionicons5'
 import {
+  ToggleField,
   FormStack,
   InlineNotice,
-  LoadingState,
-  ModalCard,
+  Loading,
+  Modal,
   ModalFooter,
-  PageCard,
-  SectionHeader,
-  SoftButton,
-  ToggleField,
+  Card,
+  Button,
   useRequestGate,
-} from '@inator/ui-kit'
+  Icon,
+  CardHeader,
+  CardContent,
+} from '@inator/ui-kit/v2'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
@@ -104,6 +105,13 @@ async function toggle(key: Key, on: boolean) {
 // Offline the save and the read after it fail in one sentence: it is said once, with its Retry.
 const refusal = computed(() => (failure.value === loadFailure.value ? '' : failure.value))
 const isOn = (key: Key) => (state.value as Record<Key, boolean> | null)?.[key] ?? false
+// ui-kit#232: native Toggle retains a click's checked state when an async save is refused.
+// Keep the DOM on the confirmed value; a successful response updates modelValue normally.
+function keepConfirmed(event: Event, key: Key) {
+  const input = event.target
+  if (input instanceof HTMLInputElement) input.checked = isOn(key)
+}
+
 const summary = computed(() =>
   state.value
     ? `${props.switches.filter((item) => isOn(item.key)).length} of ${props.switches.length} ${props.unit} on`
@@ -112,29 +120,33 @@ const summary = computed(() =>
 </script>
 
 <template>
-  <PageCard>
-    <SectionHeader :title="title" />
-    <p class="fam-switches__intro">{{ intro }}</p>
-    <InlineNotice v-if="loadFailure && !open" tone="error" class="fam-switches__notice">
-      {{ loadFailure }}
-      <template #action>
-        <SoftButton size="tiny" :disabled="loading" @click="retry">Retry</SoftButton>
-      </template>
-    </InlineNotice>
-    <!-- The popup can close while a save is on its way: a refusal still has to be seen. -->
-    <InlineNotice v-if="refusal && !open" tone="error" class="fam-switches__notice">
-      {{ refusal }}
-    </InlineNotice>
-    <div class="fam-switches__open">
-      <SoftButton @click="openPopup">
-        <template #icon><n-icon aria-hidden="true" :component="OptionsOutline" /></template>
-        {{ canChange ? 'Edit' : 'Show' }} {{ what }}
-      </SoftButton>
-      <span v-if="summary" class="fam-switches__count">{{ summary }}</span>
-    </div>
-  </PageCard>
+  <Card>
+    <CardHeader :title="title" />
+    <CardContent>
+      <p class="fam-switches__intro">{{ intro }}</p>
+      <InlineNotice v-if="loadFailure && !open" tone="error" class="fam-switches__notice">
+        {{ loadFailure }}
+        <template #actions>
+          <Button size="small" :disabled="loading" @click="retry">Retry</Button>
+        </template>
+      </InlineNotice>
+      <!-- The popup can close while a save is on its way: a refusal still has to be seen. -->
+      <InlineNotice v-if="refusal && !open" tone="error" class="fam-switches__notice">
+        {{ refusal }}
+      </InlineNotice>
+      <div class="fam-switches__open">
+        <Button @click="openPopup">
+          <template #icon
+            ><Icon><component :is="OptionsOutline" /></Icon></template
+          >
+          {{ canChange ? 'Edit' : 'Show' }} {{ what }}
+        </Button>
+        <span v-if="summary" class="fam-switches__count">{{ summary }}</span>
+      </div>
+    </CardContent></Card
+  >
 
-  <ModalCard
+  <Modal
     :show="open"
     :title="title"
     size="medium"
@@ -148,11 +160,11 @@ const summary = computed(() =>
     </InlineNotice>
     <InlineNotice v-if="loadFailure" tone="error" class="fam-switches__notice">
       {{ loadFailure }}
-      <template #action>
-        <SoftButton size="tiny" :disabled="loading" @click="retry">Retry</SoftButton>
+      <template #actions>
+        <Button size="small" :disabled="loading" @click="retry">Retry</Button>
       </template>
     </InlineNotice>
-    <LoadingState v-else-if="!state" :label="`Loading the ${what}…`" />
+    <Loading v-else-if="!state" :label="`Loading the ${what}…`" />
     <template v-else>
       <FormStack class="fam-switches__list">
         <ToggleField
@@ -164,15 +176,16 @@ const summary = computed(() =>
           :off-description="item.off"
           :disabled="!canChange || saving !== null || (!!item.needs && !isOn(item.needs))"
           @update:model-value="toggle(item.key, $event)"
+          @change="keepConfirmed($event, item.key)"
         />
       </FormStack>
     </template>
     <template #footer>
       <ModalFooter>
-        <SoftButton @click="closePopup">Close</SoftButton>
+        <Button @click="closePopup">Close</Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ModalCard } from '@inator/ui-kit'
+import { Modal } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import NameFormsCard from '../../src/components/NameFormsCard.vue'
 import { useAuthStore } from '../../src/stores/auth'
@@ -59,12 +59,12 @@ function button(label: string, root: ParentNode = document.body): HTMLButtonElem
   return found
 }
 function section(label: string): HTMLElement {
-  return document.body.querySelector<HTMLElement>(`section[aria-label="${label}"]`)!
+  return document.body.querySelector<HTMLElement>(`dialog[open] section[aria-label="${label}"]`)!
 }
 const rowTitles = (label: string) =>
   [...section(label).querySelectorAll('.fam-row-title')].map((row) => row.textContent?.trim())
 // The rule form opens over the Name forms popup: the topmost dialog is the last one.
-const dialogs = () => [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')]
+const dialogs = () => [...document.body.querySelectorAll<HTMLElement>('dialog[open]')]
 const dialog = () => dialogs().at(-1) ?? null
 async function fill(label: string, value: string) {
   const input = document.body.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)
@@ -111,7 +111,7 @@ describe('Settings → Name forms', () => {
   // The dialogs open now, by title (a closed one plays its leave transition on the page).
   const shown = () =>
     wrapper!
-      .findAllComponents(ModalCard)
+      .findAllComponents(Modal)
       .filter((card) => card.props('show'))
       .map((card) => card.props('title'))
 
@@ -129,7 +129,7 @@ describe('Settings → Name forms', () => {
     await mountCard()
     expect(wrapper!.text()).toContain('3 patronymic rules · 1 surname rule')
     expect(section('Patronymics')).toBeNull()
-    expect(document.body.querySelector('input[aria-label="Try a name"]')).toBeNull()
+    expect(document.body.querySelector('dialog[open] input[aria-label="Try a name"]')).toBeNull()
 
     button('Edit name forms').click()
     await flushPromises()
@@ -167,7 +167,9 @@ describe('Settings → Name forms', () => {
 
   it('tries a name in a field of the popup, like the popup’s other fields', async () => {
     await open()
-    const field = document.body.querySelector<HTMLInputElement>('input[aria-label="Try a name"]')!
+    const field = document.body.querySelector<HTMLInputElement>(
+      'dialog[open] input[aria-label="Try a name"]',
+    )!
     // In the kit's dialog, which styles its controls, not on the bare page card.
     expect(dialog()!.contains(field)).toBe(true)
     // Its visible label names it, as on every kit FormField.

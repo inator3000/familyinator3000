@@ -18,6 +18,8 @@ vi.mock('naive-ui', async (original) => ({
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import SettingsView from '../../src/views/settings/SettingsView.vue'
+import { Toaster, clearToasts } from '@inator/ui-kit/v2'
+let toaster: ReturnType<typeof mount> | null = null
 
 const misaka: User = {
   id: '019f71aa-0000-7000-8000-000000000001',
@@ -53,7 +55,11 @@ function passwordRequests(): Request[] {
 }
 
 function dialog(): HTMLElement | null {
-  return document.body.querySelector<HTMLElement>('[role="dialog"]')
+  return (
+    [...document.body.querySelectorAll<HTMLElement>('dialog[open]')].find(
+      (element) => element.querySelector('h2')?.textContent?.trim() === 'Change password',
+    ) ?? null
+  )
 }
 
 function button(label: string, scope: ParentNode = document.body): HTMLButtonElement {
@@ -94,6 +100,8 @@ describe('Settings password change', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    clearToasts()
+    toaster = mount(Toaster, { attachTo: document.body })
     mocks.fetcher.mockReset()
     mocks.success.mockReset()
     passwordReply = () => new Response(null, { status: 204 })
@@ -106,6 +114,9 @@ describe('Settings password change', () => {
   })
 
   afterEach(() => {
+    toaster?.unmount()
+    toaster = null
+    clearToasts()
     wrapper?.unmount()
     wrapper = null
   })
@@ -114,7 +125,7 @@ describe('Settings password change', () => {
     wrapper = mount(SettingsView, { attachTo: document.body })
     await flushPromises()
 
-    expect(document.body.querySelector('input[type="password"]')).toBeNull()
+    expect(document.body.querySelector('dialog[open] input[type="password"]')).toBeNull()
     await changePassword('old-password', 'new-password-1')
 
     const [sent, ...more] = passwordRequests()
@@ -126,8 +137,8 @@ describe('Settings password change', () => {
       current_password: 'old-password',
       new_password: 'new-password-1',
     })
-    expect(dialog()).toBeNull()
-    expect(mocks.success).toHaveBeenCalledWith('Password changed. Other devices were signed out.')
+    await vi.waitFor(() => expect(dialog()).toBeNull())
+    expect(document.body.textContent).toContain('Password changed. Other devices were signed out.')
   })
 
   it('shows the server refusal in the dialog and keeps what was typed', async () => {
@@ -151,6 +162,8 @@ describe('Settings password change', () => {
     expect(dialog()?.querySelector<HTMLInputElement>('input[name="current-password"]')?.value).toBe(
       'wrong-password',
     )
-    expect(mocks.success).not.toHaveBeenCalled()
+    expect(document.body.textContent).not.toContain(
+      'Password changed. Other devices were signed out.',
+    )
   })
 })

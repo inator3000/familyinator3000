@@ -54,7 +54,7 @@ function tokenCreates(): Request[] {
 }
 
 function dialog(): HTMLElement {
-  const found = document.body.querySelector<HTMLElement>('[role="dialog"]')
+  const found = document.body.querySelector<HTMLElement>('dialog[open]')
   if (!found) throw new Error('no dialog is open')
   return found
 }

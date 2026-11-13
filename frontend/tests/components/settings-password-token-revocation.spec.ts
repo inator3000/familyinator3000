@@ -21,6 +21,8 @@ vi.mock('naive-ui', async (original) => ({
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import SettingsView from '../../src/views/settings/SettingsView.vue'
+import { Toaster, clearToasts } from '@inator/ui-kit/v2'
+let toaster: ReturnType<typeof mount> | null = null
 
 const misaka: User = {
   id: '019f71aa-0000-7000-8000-000000000001',
@@ -54,7 +56,11 @@ function passwordRequests(): Request[] {
 }
 
 function dialog(): HTMLElement | null {
-  return document.body.querySelector<HTMLElement>('[role="dialog"]')
+  return (
+    [...document.body.querySelectorAll<HTMLElement>('dialog[open]')].find(
+      (element) => element.querySelector('h2')?.textContent?.trim() === 'Change password',
+    ) ?? null
+  )
 }
 
 function button(label: string, scope: ParentNode = document.body): HTMLButtonElement {
@@ -84,6 +90,8 @@ describe('Settings password change ending API tokens', () => {
 
   beforeEach(() => {
     document.body.innerHTML = ''
+    clearToasts()
+    toaster = mount(Toaster, { attachTo: document.body })
     mocks.fetcher.mockReset()
     mocks.success.mockReset()
     mocks.fetcher.mockImplementation(async (input: unknown) =>
@@ -97,6 +105,9 @@ describe('Settings password change ending API tokens', () => {
   })
 
   afterEach(() => {
+    toaster?.unmount()
+    toaster = null
+    clearToasts()
     wrapper?.unmount()
     wrapper = null
   })
@@ -107,7 +118,7 @@ describe('Settings password change ending API tokens', () => {
 
     button('Change password', accountCard()).click()
     await flushPromises()
-    const option = dialog()?.querySelector<HTMLInputElement>('input[name="revoke-api-tokens"]')
+    const option = dialog()?.querySelector<HTMLInputElement>('input[role="switch"]')
     if (!option) throw new Error('the password dialog offers no API token revocation')
     option.click()
     await flushPromises()
@@ -124,7 +135,7 @@ describe('Settings password change ending API tokens', () => {
       new_password: 'new-password-1',
       revoke_api_tokens: true,
     })
-    expect(mocks.success).toHaveBeenCalledWith(
+    expect(document.body.textContent).toContain(
       'Password changed. Other devices were signed out and API tokens revoked.',
     )
   })

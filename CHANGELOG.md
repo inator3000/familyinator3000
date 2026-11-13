@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Settings account, token/invite, name-form and archive-switch panels use native ui-kit v2.
+
 - Place detail and photo-card frames, controls and confirmations use native ui-kit v2.
 
 - Places list cards, rows, filters and add action use native ui-kit v2.

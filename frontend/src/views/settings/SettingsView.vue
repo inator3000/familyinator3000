@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { NIcon } from 'naive-ui'
 import { CloudDownloadOutline } from '@vicons/ionicons5'
-import { useMessage } from 'naive-ui'
 import {
   AccountSettingsCard,
   CreateTokenModal,
@@ -10,14 +8,13 @@ import {
   InlineNotice,
   InviteList,
   InviteRevealModal,
-  PageCard,
+  Card,
   PageHeader,
   PageShell,
   PasswordChangeButton,
   RevokeInviteModal,
   RevokeTokenModal,
-  SectionHeader,
-  SoftButton,
+  Button,
   TokenList,
   TokenRevealModal,
   requestFailureMessage,
@@ -25,7 +22,11 @@ import {
   usePasswordChange,
   useTokenManager,
   type TokenCreatePayload,
-} from '@inator/ui-kit'
+  Icon,
+  CardHeader,
+  CardContent,
+  useToast,
+} from '@inator/ui-kit/v2'
 import { kit, transport } from '../../api/client'
 import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
 import NameFormsCard from '../../components/NameFormsCard.vue'
@@ -34,7 +35,7 @@ import UpcomingSettingsCard from '../../components/UpcomingSettingsCard.vue'
 import { useAuthStore } from '../../stores/auth'
 
 const auth = useAuthStore()
-const message = useMessage()
+const message = useToast()
 const exportOpen = ref(false)
 const baseUrl = window.location.origin
 
@@ -181,25 +182,19 @@ onMounted(() => {
       :base-url="baseUrl"
       @generate="inviteManager.openCreate"
       @revoke="inviteManager.openRevoke"
-      @copy-code="() => message.success('Invite code copied')"
-      @copy-link="() => message.success('Invite link copied')"
     />
 
     <InlineNotice v-if="tokensError" tone="error">
       {{ tokensError }}
-      <template #action>
-        <SoftButton size="tiny" :disabled="tokensLoading" @click="tokenManager.load">
-          Retry
-        </SoftButton>
+      <template #actions>
+        <Button size="small" :disabled="tokensLoading" @click="tokenManager.load"> Retry </Button>
       </template>
     </InlineNotice>
 
     <InlineNotice v-if="invitesError" tone="error">
       {{ invitesError }}
-      <template #action>
-        <SoftButton size="tiny" :disabled="invitesLoading" @click="inviteManager.load">
-          Retry
-        </SoftButton>
+      <template #actions>
+        <Button size="small" :disabled="invitesLoading" @click="inviteManager.load"> Retry </Button>
       </template>
     </InlineNotice>
 
@@ -208,18 +203,21 @@ onMounted(() => {
     <UpcomingSettingsCard />
 
     <!-- The import lives on People; the tree's view settings on the tree page. -->
-    <PageCard>
-      <SectionHeader title="Export" />
-      <p class="settings-data__text">
-        Take the archive to another family tree program as a GEDCOM file.
-      </p>
-      <div class="settings-data">
-        <SoftButton @click="exportOpen = true">
-          <template #icon><n-icon aria-hidden="true" :component="CloudDownloadOutline" /></template
-          >Export GEDCOM
-        </SoftButton>
-      </div>
-    </PageCard>
+    <Card>
+      <CardHeader title="Export" />
+      <CardContent>
+        <p class="settings-data__text">
+          Take the archive to another family tree program as a GEDCOM file.
+        </p>
+        <div class="settings-data">
+          <Button @click="exportOpen = true">
+            <template #icon
+              ><Icon><component :is="CloudDownloadOutline" /></Icon></template
+            >Export GEDCOM
+          </Button>
+        </div>
+      </CardContent></Card
+    >
     <ExportGedcomDialog v-model:show="exportOpen" />
 
     <CreateTokenModal

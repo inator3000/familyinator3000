@@ -1,24 +1,26 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { NIcon, NInput } from 'naive-ui'
 import { AddOutline, OptionsOutline, TrashOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
-  FormField,
+  Button,
+  Field,
   FormStack,
   InlineNotice,
-  InteractiveRow,
-  LoadingState,
-  ModalCard,
+  Row,
+  Loading,
+  Modal,
   ModalFooter,
-  PageCard,
+  Card,
   SearchInput,
   SectionHeader,
   SegmentedPicker,
-  SoftButton,
-  useAsyncAction,
   useRequestGate,
-} from '@inator/ui-kit'
+  Icon,
+  CardHeader,
+  CardContent,
+  TextInput,
+} from '@inator/ui-kit/v2'
+import { useAsyncAction } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { NameForms, NameTry, PatronymicRule, SurnameRule } from '../api/contracts'
@@ -309,50 +311,54 @@ const busy = computed(() => saving.value || deleting.value)
 </script>
 
 <template>
-  <PageCard>
-    <SectionHeader title="Name forms" />
-    <p class="fam-names__intro">
-      How the add form and the research list suggest a patronymic or a surname. Nothing is filled in
-      until you tap a suggestion.
-    </p>
-    <InlineNotice v-if="loadFailure && !editorOpen" tone="error" class="fam-names__notice">
-      {{ loadFailure }}
-      <template #action>
-        <SoftButton size="tiny" @click="load">Retry</SoftButton>
-      </template>
-    </InlineNotice>
-    <div class="fam-names__open">
-      <SoftButton :disabled="archive.active" @click="openEditor">
-        <template #icon><n-icon aria-hidden="true" :component="OptionsOutline" /></template>
-        {{ auth.canWrite ? 'Edit name forms' : 'Show name forms' }}
-      </SoftButton>
-      <span v-if="summary" class="fam-names__count">{{ summary }}</span>
-    </div>
-  </PageCard>
+  <Card>
+    <CardHeader title="Name forms" />
+    <CardContent>
+      <p class="fam-names__intro">
+        How the add form and the research list suggest a patronymic or a surname. Nothing is filled
+        in until you tap a suggestion.
+      </p>
+      <InlineNotice v-if="loadFailure && !editorOpen" tone="error" class="fam-names__notice">
+        {{ loadFailure }}
+        <template #actions>
+          <Button size="small" @click="load">Retry</Button>
+        </template>
+      </InlineNotice>
+      <div class="fam-names__open">
+        <Button :disabled="archive.active" @click="openEditor">
+          <template #icon
+            ><Icon><component :is="OptionsOutline" /></Icon></template
+          >
+          {{ auth.canWrite ? 'Edit name forms' : 'Show name forms' }}
+        </Button>
+        <span v-if="summary" class="fam-names__count">{{ summary }}</span>
+      </div>
+    </CardContent></Card
+  >
 
-  <ModalCard
+  <Modal
     :show="editorOpen"
     title="Name forms"
     size="medium"
     @update:show="(value: boolean) => !value && closeEditor()"
   >
-    <LoadingState v-if="loading && !rules" label="Loading the name forms…" />
+    <Loading v-if="loading && !rules" label="Loading the name forms…" />
     <InlineNotice v-else-if="loadFailure" tone="error">
       {{ loadFailure }}
-      <template #action>
-        <SoftButton size="tiny" @click="load">Retry</SoftButton>
+      <template #actions>
+        <Button size="small" @click="load">Retry</Button>
       </template>
     </InlineNotice>
     <template v-else-if="rules">
       <FormStack>
-        <FormField label="Try a name" hint="What the rules make of it, before you rely on them">
-          <n-input
-            v-model:value="trying"
+        <Field label="Try a name" hint="What the rules make of it, before you rely on them">
+          <TextInput
+            v-model="trying"
             placeholder="e.g. Микола, Ковальська, Петрович"
             maxlength="60"
-            :input-props="{ 'aria-label': 'Try a name' }"
+            aria-label="Try a name"
           />
-        </FormField>
+        </Field>
       </FormStack>
       <dl v-if="tryLines.length" class="fam-names__tried" aria-live="polite">
         <div v-for="line in tryLines" :key="line.label" class="fam-names__line">
@@ -374,40 +380,42 @@ const busy = computed(() => saving.value || deleting.value)
       <section class="fam-names__list" aria-label="Patronymics">
         <SectionHeader title="Patronymics" size="sm">
           <template v-if="auth.canWrite" #actions>
-            <SoftButton size="small" :disabled="archive.active" @click="openPatronymic()">
-              <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add
-            </SoftButton>
+            <Button size="small" :disabled="archive.active" @click="openPatronymic()">
+              <template #icon
+                ><Icon><component :is="AddOutline" /></Icon></template
+              >Add
+            </Button>
           </template>
         </SectionHeader>
         <p v-if="!patronymics.length" class="fam-names__empty">No rule matches.</p>
         <div v-else class="fam-rows fam-names__rows">
-          <InteractiveRow
-            v-for="(rule, index) in patronymics"
+          <Row
+            v-for="rule in patronymics"
             :key="rule.id"
-            :last="index === patronymics.length - 1"
             :interactive="auth.canWrite"
             @activate="openPatronymic(rule)"
           >
             <span class="fam-row-title fam-ellipsis">{{ patronymicTitle(rule) }}</span>
             <span class="fam-row-sub fam-ellipsis">{{ patronymicText(rule) }}</span>
-          </InteractiveRow>
+          </Row>
         </div>
       </section>
 
       <section class="fam-names__list" aria-label="Surnames">
         <SectionHeader title="Surnames" size="sm">
           <template v-if="auth.canWrite" #actions>
-            <SoftButton size="small" :disabled="archive.active" @click="openSurname()">
-              <template #icon><n-icon aria-hidden="true" :component="AddOutline" /></template>Add
-            </SoftButton>
+            <Button size="small" :disabled="archive.active" @click="openSurname()">
+              <template #icon
+                ><Icon><component :is="AddOutline" /></Icon></template
+              >Add
+            </Button>
           </template>
         </SectionHeader>
         <p v-if="!surnames.length" class="fam-names__empty">No rule matches.</p>
         <div v-else class="fam-rows fam-names__rows">
-          <InteractiveRow
-            v-for="(rule, index) in surnames"
+          <Row
+            v-for="rule in surnames"
             :key="rule.id"
-            :last="index === surnames.length - 1"
             :interactive="auth.canWrite"
             @activate="openSurname(rule)"
           >
@@ -415,19 +423,19 @@ const busy = computed(() => saving.value || deleting.value)
               >-{{ rule.masculine }}
               ↔ -{{ rule.feminine }}</span
             >
-          </InteractiveRow>
+          </Row>
         </div>
         <p class="fam-names__empty">A surname no rule fits stays the same for both (Гаврилюк).</p>
       </section>
     </template>
     <template #footer>
       <ModalFooter>
-        <SoftButton @click="closeEditor">Close</SoftButton>
+        <Button @click="closeEditor">Close</Button>
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 
-  <ModalCard
+  <Modal
     :show="Boolean(draft)"
     :title="formTitle"
     :subtitle="formSubtitle"
@@ -439,67 +447,67 @@ const busy = computed(() => saving.value || deleting.value)
     <form v-if="draft" @submit.prevent="save">
       <FormStack>
         <template v-if="draft.type === 'patronymic'">
-          <FormField group label="Matches">
+          <Field group label="Matches">
             <SegmentedPicker
               v-model="draft.kind"
               :options="kindOptions"
               aria-label="Exact name or ending"
               size="small"
             />
-          </FormField>
-          <FormField
+          </Field>
+          <Field
             :label="draft.kind === 'exact' ? 'Father’s given name' : 'Ending'"
             :optional="draft.kind === 'ending'"
             :hint="draft.kind === 'ending' ? 'Empty: any name no other rule fits' : ''"
             :error="problems.name"
           >
-            <n-input
-              v-model:value="draft.name"
+            <TextInput
+              v-model="draft.name"
               :placeholder="draft.kind === 'exact' ? 'e.g. Микола' : 'e.g. ій'"
               maxlength="60"
-              :input-props="{ 'aria-label': draft.kind === 'exact' ? 'Father’s given name' : 'Ending' }"
+              :aria-label="draft.kind === 'exact' ? 'Father’s given name' : 'Ending'"
             />
-          </FormField>
-          <FormField
+          </Field>
+          <Field
             :label="draft.kind === 'exact' ? 'Son’s patronymic' : 'Son’s ending'"
             :error="problems.son"
           >
-            <n-input
-              v-model:value="draft.son"
+            <TextInput
+              v-model="draft.son"
               :placeholder="draft.kind === 'exact' ? 'e.g. Миколайович' : 'e.g. ійович'"
               maxlength="60"
-              :input-props="{ 'aria-label': 'Son’s form' }"
+              :aria-label="'Son’s form'"
             />
-          </FormField>
-          <FormField
+          </Field>
+          <Field
             :label="draft.kind === 'exact' ? 'Daughter’s patronymic' : 'Daughter’s ending'"
             :error="problems.daughter"
           >
-            <n-input
-              v-model:value="draft.daughter"
+            <TextInput
+              v-model="draft.daughter"
               :placeholder="draft.kind === 'exact' ? 'e.g. Миколаївна' : 'e.g. іївна'"
               maxlength="60"
-              :input-props="{ 'aria-label': 'Daughter’s form' }"
+              :aria-label="'Daughter’s form'"
             />
-          </FormField>
+          </Field>
         </template>
         <template v-else>
-          <FormField label="Masculine ending" :error="problems.masculine">
-            <n-input
-              v-model:value="draft.masculine"
+          <Field label="Masculine ending" :error="problems.masculine">
+            <TextInput
+              v-model="draft.masculine"
               placeholder="e.g. ський"
               maxlength="60"
-              :input-props="{ 'aria-label': 'Masculine ending' }"
+              :aria-label="'Masculine ending'"
             />
-          </FormField>
-          <FormField label="Feminine ending" :error="problems.feminine">
-            <n-input
-              v-model:value="draft.feminine"
+          </Field>
+          <Field label="Feminine ending" :error="problems.feminine">
+            <TextInput
+              v-model="draft.feminine"
               placeholder="e.g. ська"
               maxlength="60"
-              :input-props="{ 'aria-label': 'Feminine ending' }"
+              :aria-label="'Feminine ending'"
             />
-          </FormField>
+          </Field>
         </template>
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>
@@ -507,22 +515,24 @@ const busy = computed(() => saving.value || deleting.value)
     </form>
     <template #footer="{ requestClose }">
       <ModalFooter>
-        <SoftButton
+        <Button
           v-if="draft?.id"
           tone="danger"
           :loading="deleting"
           :disabled="archive.active || busy"
           @click="remove"
         >
-          <template #icon><n-icon aria-hidden="true" :component="TrashOutline" /></template>Delete
-        </SoftButton>
-        <SoftButton :disabled="busy" @click="requestClose">Cancel</SoftButton>
-        <ActionButton :loading="saving" :disabled="archive.active || busy" @click="save"
-          >Save</ActionButton
+          <template #icon
+            ><Icon><component :is="TrashOutline" /></Icon></template
+          >Delete
+        </Button>
+        <Button :disabled="busy" @click="requestClose">Cancel</Button>
+        <Button variant="primary" :loading="saving" :disabled="archive.active || busy" @click="save"
+          >Save</Button
         >
       </ModalFooter>
     </template>
-  </ModalCard>
+  </Modal>
 </template>
 
 <style scoped>

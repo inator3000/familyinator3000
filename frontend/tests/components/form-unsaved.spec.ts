@@ -182,6 +182,12 @@ async function type(label: string, value: string) {
 }
 
 async function pressEscape() {
+  const native = [...document.querySelectorAll('dialog[open]')].at(-1)
+  if (native) {
+    native.dispatchEvent(new Event('cancel', { cancelable: true }))
+    await flushPromises()
+    return
+  }
   const target = document.activeElement ?? document.body
   target.dispatchEvent(
     new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }),
@@ -203,7 +209,11 @@ async function click(label: string) {
 }
 
 const question = () =>
-  document.querySelector('.inator-confirm-dialog__title')?.textContent?.trim() ?? null
+  document
+    .querySelector(
+      '.inator-confirm-dialog__title, dialog.ik-confirm[open] > .ik-confirm__panel > .ik-confirm__title',
+    )
+    ?.textContent?.trim() ?? null
 
 interface Form {
   name: string

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ModalCard, PageCard } from '@inator/ui-kit'
+import { Modal, Card } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import ResearchSettingsCard from '../../src/components/ResearchSettingsCard.vue'
 import { useArchiveImportStore } from '../../src/stores/archiveImport'
@@ -77,17 +77,19 @@ async function reply(input: unknown, init?: RequestInit): Promise<Response> {
 
 // Each switch: whether it is on, its label and note, whether it can be used.
 const switches = () =>
-  [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].map((control) => {
-    const row = control.closest('.inator-toggle-field')!
-    return {
-      on: control.getAttribute('aria-checked') === 'true',
-      text: row.textContent ?? '',
-      disabled: control.classList.contains('n-switch--disabled'),
-    }
-  })
+  [...document.body.querySelectorAll<HTMLElement>('dialog[open] [role="switch"]')].map(
+    (control) => {
+      const row = control.closest('.ik-toggle-field')!
+      return {
+        on: control.getAttribute('aria-checked') === 'true',
+        text: row.textContent ?? '',
+        disabled: (control as HTMLInputElement).disabled,
+      }
+    },
+  )
 const switchOf = (label: string) =>
-  [...document.body.querySelectorAll<HTMLElement>('[role="switch"]')].find((control) =>
-    control.closest('.inator-toggle-field')!.textContent?.includes(label),
+  [...document.body.querySelectorAll<HTMLElement>('dialog[open] [role="switch"]')].find((control) =>
+    control.closest('.ik-toggle-field')!.textContent?.includes(label),
   )!
 
 describe('Settings → Research suggestions', () => {
@@ -165,7 +167,7 @@ describe('Settings → Research suggestions', () => {
     expect(switches().find((item) => item.text.includes('Photo'))!.on).toBe(false)
   })
 
-  const popup = () => wrapper!.findComponent(ModalCard)
+  const popup = () => wrapper!.findComponent(Modal)
 
   it('closes by its Close button and by the kit’s own ways out', async () => {
     await openPopup()
@@ -185,16 +187,14 @@ describe('Settings → Research suggestions', () => {
   it('says a failed load on the card while closed, in the popup while open', async () => {
     failing = true
     await mountCard()
-    const card = () => wrapper!.findComponent(PageCard)
+    const card = () => wrapper!.findComponent(Card)
     expect(card().text()).toContain('Cannot read now')
     expect(popup().props('show')).toBe(false)
 
     button('Edit research suggestions')!.click()
     await flushPromises()
     expect(card().text()).not.toContain('Cannot read now')
-    expect(document.body.querySelector('.inator-modal-card')!.textContent).toContain(
-      'Cannot read now',
-    )
+    expect(document.body.querySelector('dialog[open]')!.textContent).toContain('Cannot read now')
 
     failing = false
     button('Retry')!.click()
@@ -222,15 +222,13 @@ describe('Settings → Research suggestions', () => {
     await flushPromises()
     answer(Response.json({ detail: 'Try later' }, { status: 409 }))
     await flushPromises()
-    expect(wrapper!.findComponent(PageCard).text()).toContain('Try later')
-    expect(wrapper!.findComponent(PageCard).text()).toContain('9 of 9 checks on')
+    expect(wrapper!.findComponent(Card).text()).toContain('Try later')
+    expect(wrapper!.findComponent(Card).text()).toContain('9 of 9 checks on')
 
     // Seen there, it does not follow into the popup.
     button('Edit research suggestions')!.click()
     await flushPromises()
-    expect(document.body.querySelector('.inator-modal-card')!.textContent).not.toContain(
-      'Try later',
-    )
+    expect(document.body.querySelector('dialog[open]')!.textContent).not.toContain('Try later')
   })
 
   it('does not let a read begun during a save answer after it', async () => {
@@ -256,8 +254,8 @@ describe('Settings → Research suggestions', () => {
     off = ['names']
     switchOf('Photo').click()
     await flushPromises()
-    const card = () => wrapper!.findComponent(PageCard).text()
-    expect(document.body.querySelector('.inator-modal-card')!.textContent).toContain('Try later')
+    const card = () => wrapper!.findComponent(Card).text()
+    expect(document.body.querySelector('dialog[open]')!.textContent).toContain('Try later')
     expect(card()).not.toContain('Try later')
     expect(card()).toContain('8 of 9 checks on')
 
@@ -274,7 +272,7 @@ describe('Settings → Research suggestions', () => {
     await flushPromises()
     popup().vm.$emit('update:show', false)
     await flushPromises()
-    expect(wrapper!.findComponent(PageCard).text()).not.toContain('Try later')
+    expect(wrapper!.findComponent(Card).text()).not.toContain('Try later')
   })
 
   it('says it once when the save and the read after it fail alike, and Retry clears it', async () => {
@@ -282,7 +280,7 @@ describe('Settings → Research suggestions', () => {
     mocks.fetcher.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
     switchOf('Photo').click()
     await flushPromises()
-    const notices = () => document.body.querySelectorAll('.inator-modal-card .inator-inline-notice')
+    const notices = () => document.body.querySelectorAll('dialog[open] .ik-notice')
     expect(notices()).toHaveLength(1)
 
     mocks.fetcher.mockImplementation(reply)
@@ -308,8 +306,7 @@ describe('Settings → Research suggestions', () => {
     mocks.fetcher.mockImplementation(() => Promise.reject(new TypeError('Failed to fetch')))
     fail(new TypeError('Failed to fetch'))
     await flushPromises()
-    const notices = () =>
-      wrapper!.findComponent(PageCard).element.querySelectorAll('.inator-inline-notice')
+    const notices = () => wrapper!.findComponent(Card).element.querySelectorAll('.ik-notice')
     expect(notices()).toHaveLength(1)
 
     mocks.fetcher.mockImplementation(reply)
@@ -324,16 +321,14 @@ describe('Settings → Research suggestions', () => {
     failing = true
     switchOf('Photo').click()
     await flushPromises()
-    const popupText = document.body.querySelector('.inator-modal-card')!.textContent
+    const popupText = document.body.querySelector('dialog[open]')!.textContent
     expect(popupText).toContain('Try later')
     expect(popupText).toContain('Cannot read now')
 
     failing = false
     button('Retry')!.click()
     await flushPromises()
-    expect(document.body.querySelector('.inator-modal-card')!.textContent).not.toContain(
-      'Try later',
-    )
+    expect(document.body.querySelector('dialog[open]')!.textContent).not.toContain('Try later')
   })
 
   it('tells only someone who cannot change them that they cannot', async () => {
@@ -422,6 +417,7 @@ describe('Settings → Research suggestions', () => {
     await openPopup()
     switchOf('Sex').click()
     await flushPromises()
+    expect((switchOf('Sex') as HTMLInputElement).checked).toBe(true)
     expect(switches().find((item) => item.text.includes('Sex'))!.on).toBe(true)
     expect(document.body.textContent).toContain('Try later')
 
