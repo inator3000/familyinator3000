@@ -4,20 +4,20 @@
 // the photos layer is off until switched on (kept on the device), except in an archive whose only
 // coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
-import { NIcon, NSwitch } from 'naive-ui'
 import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
+import { FloatingPanel, LoadFailure, useStoredChoice } from '@inator/ui-kit'
 import {
-  ActionButton,
+  Button,
+  Card,
+  CardContent,
   CardAction,
   EmptyState,
-  FloatingPanel,
+  Icon,
   InlineNotice,
-  LoadFailure,
-  LoadingState,
-  PageCard,
-  useStoredChoice,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+  Loading,
+  Toggle,
+  requestFailureMessage,
+} from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MapData, MapPhoto, MapPlace } from '../../api/contracts'
 import MapPlaceSheet from '../../components/MapPlaceSheet.vue'
@@ -96,19 +96,21 @@ function openPhoto(photo: MapPhoto) {
     <h1 class="sr-only">Map</h1>
     <div v-if="!data" class="map-page__state">
       <LoadFailure v-if="failure" :message="failure" :retrying="loading" @retry="load" />
-      <LoadingState v-else label="Loading the map…" />
+      <Loading v-else label="Loading the map…" />
     </div>
     <div v-else-if="empty" class="map-page__state">
-      <PageCard>
-        <EmptyState
-          title="No places on the map yet"
-          description="A place shows here once it has coordinates: set its latitude and longitude in Edit place, or import a GEDCOM file whose places have them."
-        >
-          <template #actions>
-            <ActionButton to="/places">Open Places</ActionButton>
-          </template>
-        </EmptyState>
-      </PageCard>
+      <Card
+        ><CardContent padding="even">
+          <EmptyState
+            title="No places on the map yet"
+            description="A place shows here once it has coordinates: set its latitude and longitude in Edit place, or import a GEDCOM file whose places have them."
+          >
+            <template #actions>
+              <Button variant="primary" to="/places">Open Places</Button>
+            </template>
+          </EmptyState>
+        </CardContent></Card
+      >
     </div>
     <template v-else>
       <PlacesMap
@@ -126,11 +128,11 @@ function openPhoto(photo: MapPhoto) {
         <div class="map-page__bar inator-glass">
           <span class="map-page__count">{{ summary }}</span>
           <label class="map-page__switch">
-            <n-icon aria-hidden="true" :component="ImagesOutline" size="16" />
+            <Icon :size="16"><ImagesOutline /></Icon>
             <span>Photos</span>
-            <n-switch v-model:value="showPhotos" size="small" aria-label="Show photos on the map" />
+            <Toggle v-model="showPhotos" aria-label="Show photos on the map" />
           </label>
-          <CardAction page :label="fitLabel" :icon="ExpandOutline" @click="map?.fit()" />
+          <CardAction :label="fitLabel" @click="map?.fit()"><ExpandOutline /></CardAction>
         </div>
         <router-link
           v-if="data.without_coordinates"
@@ -153,7 +155,9 @@ function openPhoto(photo: MapPhoto) {
       >
         <MapPlaceSheet v-if="selected" :place-id="selected.id" />
         <template #footer>
-          <ActionButton v-if="selected" :to="`/places/${selected.id}`">Open place</ActionButton>
+          <Button variant="primary" v-if="selected" :to="`/places/${selected.id}`"
+            >Open place</Button
+          >
         </template>
       </FloatingPanel>
       <MediaViewer v-model:index="viewerIndex" :ids="viewing" />
