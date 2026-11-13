@@ -3,8 +3,8 @@
 // photos (with the places inside it, as its page counts them). The place and its photos load
 // apart: a failure of the photos leaves the place's facts, and each failure has «Try again».
 import { computed, ref, shallowRef } from 'vue'
-import { Eyebrow, LoadFailure, LoadingState, useScopedLoader } from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+import { Eyebrow, LoadFailure, useScopedLoader } from '@inator/ui-kit'
+import { Loading, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { MediaSummary, PlaceRecord } from '../api/contracts'
 import { eventPath } from '../lib/events'
@@ -72,7 +72,7 @@ const ids = computed(() => photos.value.map((item) => item.id))
 
 <template>
   <LoadFailure v-if="failure" :message="failure" :retrying="loading" @retry="loadPlace" />
-  <LoadingState v-else-if="!place" label="Loading the place…" />
+  <Loading v-else-if="!place" label="Loading the place…" />
   <div v-else class="map-sheet">
     <p class="map-sheet__where">
       {{ where }}
