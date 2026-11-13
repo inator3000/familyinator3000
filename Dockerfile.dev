@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
 
-FROM gitea.misaka.ai/inator3000/python-builder:3.14.10-uv0.13.6-r11@sha256:2eef6243630a1ed319e39312c7ec612944759c2088968cfb26e9ccda3e01b131 AS backend-base
+FROM gitea.misaka.ai/inator3000/python-builder:3.15.2-uv0.13.7-r12@sha256:9d8d51cfad40d5a702e45d4dc2c65a056147023cc745415a1f3d2a00855281cb AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN --mount=type=secret,id=registry_user,required=true \
@@ -19,12 +19,12 @@ COPY backend/db/ db/
 COPY backend/scripts/ scripts/
 RUN .venv/bin/python -m scripts.export_openapi --output /tmp/openapi.json
 
-FROM gitea.misaka.ai/inator3000/node-builder:22.23.4-npm12.0.2-r9@sha256:2efe026f1e01089215765b3a23b05fadc3a96dee00c56cd1fe54f972c187dfdf AS frontend
+FROM gitea.misaka.ai/inator3000/node-builder:26.13.1-npm12.0.2-r10@sha256:951565a094b3017a00a818fc5b3f2d7dcea6f23d2114c40913e86805dfb6a36b AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN --mount=type=secret,id=registry_password,required=true \
     set -eu; \
-    test "$(node --version)" = "v22.23.4"; \
+    test "$(node --version)" = "v26.13.1"; \
     test "$(npm --version)" = "12.0.2"; \
     registry_password="$(cat /run/secrets/registry_password)"; \
     test -n "${registry_password}"; \
@@ -72,7 +72,7 @@ RUN uv run ruff check app db scripts tests \
  && uv run python -m compileall -q app db scripts tests \
  && touch /tmp/backend-checks-passed
 
-FROM gitea.misaka.ai/inator3000/python-runtime:3.14.10-r11@sha256:93ac8396b9e0423fde41015d4e8dbf7d94ae02544bd73bc7096b6de5723f0601 AS runtime
+FROM gitea.misaka.ai/inator3000/python-runtime:3.15.2-r12@sha256:8a560d168af8dbcdb1b9efb7f3292a3873247fd9c742b190dffa77c4e8d9b3ff AS runtime
 ARG APP_NAME=familyinator3000
 ARG APP_VERSION=0.0.0+local
 ARG APP_REVISION=unknown
@@ -81,8 +81,8 @@ LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_REVISION}" \
       org.opencontainers.image.ref.name="${APP_REF_NAME}" \
       ai.misaka.inator.app="${APP_NAME}" \
-      ai.misaka.inator.python.runtime.digest="sha256:93ac8396b9e0423fde41015d4e8dbf7d94ae02544bd73bc7096b6de5723f0601" \
-      ai.misaka.inator.python.runtime.revision="5c8a30972672ec0712f8725762d4400c38cb39af"
+      ai.misaka.inator.python.runtime.digest="sha256:8a560d168af8dbcdb1b9efb7f3292a3873247fd9c742b190dffa77c4e8d9b3ff" \
+      ai.misaka.inator.python.runtime.revision="05b54a7b835416800f9e48d4ca5bd2c4d38a4689"
 USER root
 WORKDIR /app/backend
 # An empty file store owned by 10001:10001. The managed and self-hosted

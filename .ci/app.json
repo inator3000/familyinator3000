@@ -3,12 +3,12 @@
   "name": "familyinator3000",
   "repository": "inator3000/familyinator3000",
   "python": {
-    "version": "3.14.10",
+    "version": "3.15.2",
     "uv_version": "0.13.6",
     "run_api_contracts": true
   },
   "node": {
-    "version": "22.23.4",
+    "version": "26.13.1",
     "run_frontend_tooling": true,
     "run_knip": true
   },
