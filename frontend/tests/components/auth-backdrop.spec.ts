@@ -43,6 +43,9 @@ describe('auth page backdrop', () => {
   for (const path of ['/login', '/register']) {
     it(`${path} draws the family archive behind the card, hidden from assistive tech`, async () => {
       await open(path)
+      expect(document.body.textContent).toContain(
+        path === '/login' ? 'Your family tree is waiting.' : 'Start your family tree.',
+      )
       const art = document.body.querySelector('[data-testid="family-backdrop"]')
       expect(art).not.toBeNull()
       expect(art?.closest('[aria-hidden="true"]')).not.toBeNull()
