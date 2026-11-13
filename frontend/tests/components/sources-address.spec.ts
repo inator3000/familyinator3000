@@ -10,8 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FilterToolbar, SelectChip } from '@inator/ui-kit'
-import { NSelect } from 'naive-ui'
+import { FilterToolbar, Select, SelectChip } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import SourcesView from '../../src/views/sources/SourcesView.vue'
 import { path, requests, sourceS1 } from '../support/sources'
@@ -67,6 +66,22 @@ describe('Sources and the address', () => {
     expect(requestsTo(mocks.fetcher, '/sources')).toBe(2)
   })
 
+  it('hides the phone Add source action while the source dialog is open', async () => {
+    const media = window.matchMedia('(max-width: 767px)')
+    vi.spyOn(window, 'matchMedia').mockReturnValue({
+      ...media,
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })
+    await visit('/sources')
+    const action = document.body.querySelector<HTMLButtonElement>('.ik-page-action--floating')
+    expect(action?.getAttribute('aria-label')).toBe('Add source')
+    action!.click()
+    await flushPromises()
+    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+  })
+
   it('searches, filters and sorts by what the address says', async () => {
     await visit('/sources?q=DAPO&kind=church_record&sort=most_cited')
 
@@ -97,7 +112,7 @@ describe('Sources and the address', () => {
 
     wrapper!.findComponent(FilterToolbar).vm.$emit('update:showFilters', true)
     await flushPromises()
-    wrapper!.findComponent(NSelect).vm.$emit('update:value', 'letter')
+    wrapper!.findComponent(Select).vm.$emit('update:modelValue', 'letter')
     await flushPromises()
     expect(router.currentRoute.value.query).toEqual({ kind: 'letter', sort: 'most_cited' })
 

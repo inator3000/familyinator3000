@@ -2,26 +2,29 @@
 import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NIcon, NSelect } from 'naive-ui'
 import { AddOutline } from '@vicons/ionicons5'
 import {
-  ActionButton,
+  Button,
+  Icon,
+  Select,
+  CardContent,
+  CardRows,
+  requestFailureMessage,
   AutoLoadMore,
   EmptyState,
   FilterField,
   FilterToolbar,
   firstQueryValue,
-  LoadFailure,
-  InteractiveRow,
-  LoadingState,
-  PageCard,
+  Row,
+  Loading,
+  Card,
   PageHeader,
   PageShell,
-  ResponsivePageAction,
+  PageAction,
   SelectChip,
   useCursorPager,
-} from '@inator/ui-kit'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator/ui-kit/v2'
+import { LoadFailure } from '@inator/ui-kit'
 import { api } from '../../api/client'
 import type { SourceRecord, SourceSort, SourceSummary } from '../../api/contracts'
 import SourceDrawer from '../../components/SourceDrawer.vue'
@@ -147,44 +150,42 @@ onMounted(() => void pager.reset())
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
-    <PageHeader title="Sources" :subtitle="subtitle">
-      <template #mobile-actions>
-        <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort sources" />
-      </template>
+  <PageShell>
+    <PageHeader title="Sources" :description="subtitle">
       <template #actions>
-        <ResponsivePageAction
+        <PageAction
           label="Add source"
-          :floating-hidden="adding"
+          v-if="!adding"
           :disabled="archive.active"
           @click="adding = true"
         >
           <template #icon
-            ><n-icon aria-hidden="true"><AddOutline /></n-icon></template
+            ><Icon aria-hidden="true"><AddOutline /></Icon></template
           >
-        </ResponsivePageAction>
+        </PageAction>
       </template>
     </PageHeader>
 
     <div class="fam-stack">
-      <PageCard compact>
-        <FilterToolbar
-          v-model:search="query"
-          v-model:show-filters="filtersOpen"
-          search-placeholder="Search titles, authors, call numbers, archives…"
-          search-aria-label="Search sources"
-          :search-input-props="{ enterkeyhint: 'search', autocomplete: 'off' }"
-          :active-count="activeFilters"
-          @reset="kind = ''"
-        >
-          <FilterField label="Kind">
-            <n-select v-model:value="kind" :options="kindOptions" />
-          </FilterField>
-          <template #trailing>
-            <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort sources" />
-          </template>
-        </FilterToolbar>
-      </PageCard>
+      <Card
+        ><CardContent padding="compact">
+          <FilterToolbar
+            v-model:search="query"
+            v-model:show-filters="filtersOpen"
+            search-placeholder="Search titles, authors, call numbers, archives…"
+            search-aria-label="Search sources"
+            :active-count="activeFilters"
+            @reset="kind = ''"
+          >
+            <FilterField label="Kind">
+              <Select v-model="kind" :options="kindOptions" />
+            </FilterField>
+            <template #trailing>
+              <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort sources" />
+            </template>
+          </FilterToolbar>
+        </CardContent></Card
+      >
 
       <LoadFailure
         v-if="loadError"
@@ -192,13 +193,13 @@ onMounted(() => void pager.reset())
         :retrying="loading"
         @retry="pager.reset()"
       />
-      <LoadingState v-if="loading && !items.length" label="Loading sources…" />
-      <PageCard v-else-if="!items.length && !loadError">
+      <Loading v-if="loading && !items.length" label="Loading sources…" />
+      <Card v-else-if="!items.length && !loadError">
         <EmptyState
           v-if="filtered"
           title="No sources match"
           description="Try another word or script, or clear the kind."
-          size="compact"
+          compact
         />
         <EmptyState
           v-else
@@ -206,42 +207,43 @@ onMounted(() => void pager.reset())
           description="Metric books, certificates, letters, interviews: add the records your facts come from."
         >
           <template #actions
-            ><ActionButton :disabled="archive.active" @click="adding = true"
-              >Add source</ActionButton
+            ><Button variant="primary" :disabled="archive.active" @click="adding = true"
+              >Add source</Button
             ></template
           >
         </EmptyState>
-      </PageCard>
-      <PageCard v-else flush>
-        <InteractiveRow
-          v-for="(source, index) in items"
-          :key="source.id"
-          :last="index === items.length - 1"
-          :aria-label="rowLabel(source)"
-          :to="`/sources/${source.id}`"
-        >
-          <template #leading>
-            <span
-              class="fam-sources__icon"
-              role="img"
-              :aria-label="sourceKindLabel(source.kind)"
-              :title="sourceKindLabel(source.kind)"
-            >
-              <n-icon aria-hidden="true" :component="sourceKindIcon(source.kind)" size="18" />
+      </Card>
+      <Card v-else
+        ><CardRows>
+          <Row
+            v-for="source in items"
+            :key="source.id"
+            :aria-label="rowLabel(source)"
+            :to="`/sources/${source.id}`"
+          >
+            <template #leading>
+              <span
+                class="fam-sources__icon"
+                role="img"
+                :aria-label="sourceKindLabel(source.kind)"
+                :title="sourceKindLabel(source.kind)"
+              >
+                <Icon :size="18"><component :is="sourceKindIcon(source.kind)" /></Icon>
+              </span>
+            </template>
+            <span class="fam-sources__title">
+              <SourceBadge class="fam-sources__label" :source="source" :link="false" />
+              {{ source.title }}
             </span>
-          </template>
-          <span class="fam-sources__title">
-            <SourceBadge class="fam-sources__label" :source="source" :link="false" />
-            {{ source.title }}
-          </span>
-          <span v-if="where(source)" class="fam-row-sub fam-ellipsis">{{ where(source) }}</span>
-          <template #trailing>
-            <span class="fam-sources__count">{{
-              count(source.citations, 'citation', 'citations')
-            }}</span>
-          </template>
-        </InteractiveRow>
-      </PageCard>
+            <span v-if="where(source)" class="fam-row-sub fam-ellipsis">{{ where(source) }}</span>
+            <template #trailing>
+              <span class="fam-sources__count">{{
+                count(source.citations, 'citation', 'citations')
+              }}</span>
+            </template>
+          </Row>
+        </CardRows></Card
+      >
       <AutoLoadMore :pager="pager" />
     </div>
 

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Sources list cards, rows, filters and add action use native ui-kit v2.
+
 No version is tagged yet, so this section describes the whole app as a self-hoster installing it today gets it, then the migrations that build its database. The first release tag publishes its image (Security & operations, «The image»). Read the last two blocks before any upgrade, and back up the database and the photo directory first.
 
 ### People & families
