@@ -21,7 +21,7 @@ import { upcomingText, whenText } from '../lib/upcoming'
 import Portrait from './Portrait.vue'
 
 /** `when`: the row says when it comes round itself (no day group above it). */
-const props = defineProps<{ item: Upcoming; last?: boolean; when?: boolean }>()
+const props = defineProps<{ item: Upcoming; when?: boolean }>()
 
 const ICONS = {
   birthday: GiftOutline,

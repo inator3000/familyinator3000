@@ -567,17 +567,16 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       <div class="fam-grid fam-grid--wide">
         <div class="fam-stack">
           <PersonEvents ref="events" :person="p" :refresh="load" />
-          <Card v-if="suggestions.length" id="person-suggestions"
-            ><CardContent padding="even">
-              <ResearchSuggestions
-                :suggestions="suggestions"
-                :compact="isMobile"
-                @follow="follow"
-                :locked="archive.active"
-                @dismiss="dismiss"
-              />
-            </CardContent></Card
-          >
+          <Card v-if="suggestions.length" id="person-suggestions">
+            <ResearchSuggestions
+              card
+              :suggestions="suggestions"
+              :compact="isMobile"
+              @follow="follow"
+              :locked="archive.active"
+              @dismiss="dismiss"
+            />
+          </Card>
           <Card v-if="p.biography"
             ><CardHeader title="Biography" />
             <CardContent>

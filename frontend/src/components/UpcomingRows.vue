@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { DateGroupHeader } from '@inator/ui-kit/v2'
+import { CardRows, DateGroupHeader } from '@inator/ui-kit/v2'
 // Upcoming dates as rows: who, the original date and settlement, and when it comes round;
 // grouped (the Timeline's Upcoming), one group per day under its title instead.
 import { computed } from 'vue'
@@ -36,23 +36,12 @@ const groups = computed(() => {
       <DateGroupHeader :title="group.title">
         <template v-if="group.meta" #meta>{{ group.meta }}</template>
       </DateGroupHeader>
-      <div class="fam-rows">
-        <UpcomingRow
-          v-for="(item, index) in group.items"
-          :key="item.event_id"
-          :item="item"
-          :last="index === group.items.length - 1"
-        />
-      </div>
+      <CardRows>
+        <UpcomingRow v-for="item in group.items" :key="item.event_id" :item="item" />
+      </CardRows>
     </section>
   </div>
-  <div v-else class="fam-rows">
-    <UpcomingRow
-      v-for="(item, index) in items"
-      :key="item.event_id"
-      :item="item"
-      :last="index === items.length - 1"
-      when
-    />
-  </div>
+  <CardRows v-else>
+    <UpcomingRow v-for="item in items" :key="item.event_id" :item="item" when />
+  </CardRows>
 </template>

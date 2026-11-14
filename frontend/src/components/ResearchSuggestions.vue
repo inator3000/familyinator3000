@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Row, SectionHeader, Button, Icon } from '@inator/ui-kit/v2'
+import { Row, CardHeader, CardRows, SectionHeader, Button, Icon } from '@inator/ui-kit/v2'
 import { SearchOutline } from '@vicons/ionicons5'
 import type { Suggestion } from '../lib/suggestions'
 
@@ -10,23 +10,32 @@ withDefaults(
     suggestions: Suggestion[]
     /** Phones: no leading icon. */
     compact?: boolean
+    /** A native card owns the insets; tree panels use standalone rows. */
+    card?: boolean
     /** Read-only while an import or undo runs (Misaka 20484): its answers are off. */
     locked?: boolean
   }>(),
-  { compact: false, locked: false },
+  { compact: false, card: false, locked: false },
 )
 const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestion: Suggestion] }>()
 </script>
 
 <template>
   <div class="fam-suggest">
+    <CardHeader
+      v-if="card"
+      class="fam-head-inline"
+      title="Research suggestions"
+      hint="next steps"
+    />
     <SectionHeader
+      v-else
       class="fam-head-inline"
       title="Research suggestions"
       hint="next steps"
       size="sm"
     />
-    <div class="fam-rows fam-suggest__rows">
+    <component :is="card ? CardRows : 'div'">
       <!-- A row is no control of its own: Tab goes straight to its buttons (audit 2 C-P2-1). -->
       <Row v-for="item in suggestions" :key="item.key" :interactive="false">
         <template v-if="!compact" #leading
@@ -64,14 +73,11 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
           </span>
         </template>
       </Row>
-    </div>
+    </component>
   </div>
 </template>
 
 <style scoped>
-.fam-suggest__rows {
-  margin: 6px -6px 0;
-}
 /* A second answer ("Not a duplicate", "Male" under "Female") stands under the first: side by
    side they would squeeze the text in the tree's panel. */
 .fam-suggest__actions {

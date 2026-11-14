@@ -447,7 +447,9 @@ function saved(person: PersonSummary) {
                   aria-label="How far ahead"
                 />
               </template>
-            </CardHeader><CardContent>
+            </CardHeader><CardContent
+              v-if="upcomingFailure || (upcoming && !upcoming.items.length)"
+            >
               <LoadFailure
                 v-if="upcomingFailure"
                 :message="upcomingFailure"
@@ -456,8 +458,10 @@ function saved(person: PersonSummary) {
               <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
                 >No {{ upcomingNouns(upcoming) }} in the next {{ upcoming.days }} days.</p
               >
-              <UpcomingRows v-else-if="upcoming" class="home-rows" :items="upcoming.items" />
-              <div v-if="upcoming && upcoming.total > CARD_ROWS" class="home-see-all">
+            </CardContent>
+            <UpcomingRows v-else-if="upcoming" :items="upcoming.items" />
+            <CardContent v-if="upcoming && upcoming.total > CARD_ROWS">
+              <div class="home-see-all">
                 <Button size="small" variant="quiet" :to="seeAllUpcoming">
                   See all {{ upcoming.total }}
                 </Button>
@@ -619,9 +623,6 @@ function saved(person: PersonSummary) {
   margin: 0;
   font-size: 13px;
   color: var(--color-text-muted);
-}
-.home-rows {
-  margin: 6px -6px 0;
 }
 .home-mark {
   display: inline-flex;

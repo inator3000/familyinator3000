@@ -7,6 +7,7 @@ import {
   Icon,
   Select,
   CardContent,
+  CardRows,
   requestFailureMessage,
   ActionMenu,
   AutoLoadMore,
@@ -333,12 +334,9 @@ watch(
         </EmptyState>
       </Card>
       <Card v-else>
-        <PersonRow
-          v-for="(person, index) in items"
-          :key="person.id"
-          :person="person"
-          :last="index === items.length - 1"
-        />
+        <CardRows>
+          <PersonRow v-for="person in items" :key="person.id" :person="person" />
+        </CardRows>
       </Card>
       <AutoLoadMore :pager="pager" />
     </div>

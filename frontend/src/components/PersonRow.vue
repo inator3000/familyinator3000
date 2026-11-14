@@ -11,13 +11,12 @@ import ProofMark from './ProofMark.vue'
 const props = withDefaults(
   defineProps<{
     person: PersonListItem
-    last?: boolean
     /** A second line instead of the lifespan with the city. */
     meta?: string
     /** Show the trailing chevron and chips. */
     chips?: boolean
   }>(),
-  { last: false, meta: '', chips: true },
+  { meta: '', chips: true },
 )
 
 // Quiet after the name, the birth name in another script (from tablets up); then

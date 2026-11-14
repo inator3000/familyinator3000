@@ -586,47 +586,45 @@ const OFF_IN_UPCOMING =
               />
             </div>
           </CardContent>
-          <CardContent v-if="filters.upcoming">
-            <LoadFailure
-              v-if="upcomingError"
-              :message="upcomingError"
-              :retrying="upcomingLoading"
-              @retry="loadUpcoming"
-            />
-            <Loading
-              v-else-if="!upcoming || (upcomingLoading && !upcomingItems.length)"
-              label="Loading dates…"
-            />
-            <EmptyState
-              v-else-if="allKindsOff"
-              title="Upcoming dates are off"
-              description="Birthdays, wedding and death anniversaries are all off for this archive, in Settings → Upcoming dates."
-              compact
+          <template v-if="filters.upcoming">
+            <CardContent
+              v-if="upcomingError || !upcoming || (upcomingLoading && !upcomingItems.length) || allKindsOff || !upcomingItems.length"
             >
-              <template #actions
-                ><Button variant="primary" to="/settings">Open Settings</Button></template
+              <LoadFailure
+                v-if="upcomingError"
+                :message="upcomingError"
+                :retrying="upcomingLoading"
+                @retry="loadUpcoming"
+              />
+              <Loading
+                v-else-if="!upcoming || (upcomingLoading && !upcomingItems.length)"
+                label="Loading dates…"
+              />
+              <EmptyState
+                v-else-if="allKindsOff"
+                title="Upcoming dates are off"
+                description="Birthdays, wedding and death anniversaries are all off for this archive, in Settings → Upcoming dates."
+                compact
               >
-            </EmptyState>
-            <EmptyState
-              v-else-if="!upcomingItems.length"
-              :title="activeFilters ? 'No dates match' : 'Nothing comes round'"
-              :description="`No ${activeFilters ? 'such ' : ''}${upcomingNouns(upcoming)} in the next ${upcoming.days} days.`"
-              compact
-            >
-              <template v-if="activeFilters" #actions
-                ><Button variant="primary" @click="resetFilters"
-                  >Clear the filters</Button
-                ></template
+                <template #actions
+                  ><Button variant="primary" to="/settings">Open Settings</Button></template
+                >
+              </EmptyState>
+              <EmptyState
+                v-else-if="!upcomingItems.length"
+                :title="activeFilters ? 'No dates match' : 'Nothing comes round'"
+                :description="`No ${activeFilters ? 'such ' : ''}${upcomingNouns(upcoming)} in the next ${upcoming.days} days.`"
+                compact
               >
-            </EmptyState>
-            <UpcomingRows
-              v-else
-              class="tl-upcoming"
-              :items="upcomingItems"
-              :today="upcoming.today"
-              grouped
-            />
-          </CardContent>
+                <template v-if="activeFilters" #actions
+                  ><Button variant="primary" @click="resetFilters"
+                    >Clear the filters</Button
+                  ></template
+                >
+              </EmptyState>
+            </CardContent>
+            <UpcomingRows v-else :items="upcomingItems" :today="upcoming.today" grouped />
+          </template>
           <CardContent v-else>
             <LoadFailure
               v-if="eventsError"
@@ -680,9 +678,6 @@ const OFF_IN_UPCOMING =
 }
 .tl-order__range {
   margin-left: auto;
-}
-.tl-upcoming {
-  margin-top: 8px;
 }
 .tl-off {
   margin: 0;
