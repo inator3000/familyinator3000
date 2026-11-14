@@ -123,8 +123,10 @@ const sent = (method: string, route: string) =>
   )
 
 function buttons(label: RegExp): HTMLButtonElement[] {
-  return [...document.body.querySelectorAll('button')].filter((b) =>
-    label.test(b.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
+  return [...document.body.querySelectorAll('button')].filter(
+    (b) =>
+      !b.closest('dialog:not([open])') &&
+      label.test(b.textContent?.replace(/\s+/g, ' ').trim() ?? ''),
   )
 }
 

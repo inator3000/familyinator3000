@@ -149,7 +149,11 @@ describe('the Dashboard', () => {
     expect(text()).toContain('Recently edited')
     expect(named('Import GEDCOM')).toEqual([])
     expect(text()).not.toContain('Import GEDCOM')
-    expect(document.body.querySelector('[role="search"], input')).toBeNull()
+    expect(
+      [...document.body.querySelectorAll('[role="search"], input')].filter(
+        (element) => !element.closest('dialog:not([open])'),
+      ),
+    ).toEqual([])
   })
 
   // Misaka 18973: a profile opens in a new tab from any list (Cmd/Ctrl+click, a middle click).

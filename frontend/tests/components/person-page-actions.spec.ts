@@ -19,7 +19,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ModalCard } from '@inator/ui-kit'
+import { Modal as ModalCard } from '@inator/ui-kit/v2'
 import { ActionMenu } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { MediaRef, Person, User } from '../../src/api/contracts'

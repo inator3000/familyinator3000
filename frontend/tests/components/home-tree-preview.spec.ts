@@ -112,7 +112,7 @@ describe('the tree preview on the dashboard', () => {
   it('has no Family / Tree switch: the computer always draws the mini tree', async () => {
     await openHome()
     expect(document.body.querySelector('.home-tree .fam-tree')).not.toBeNull()
-    expect(document.body.querySelector('[role="radiogroup"]')).toBeNull()
+    expect(document.body.querySelector('.home-tree [role="radiogroup"]')).toBeNull()
     expect(document.body.querySelector('.home-tree [aria-label="Open in tree"]')).toBeNull()
   })
 
