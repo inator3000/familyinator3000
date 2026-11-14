@@ -123,9 +123,11 @@ describe('the Timeline’s Upcoming order', () => {
       .findAllComponents(SelectChip)
       .find((chip) => chip.props('ariaLabel') === 'How far ahead')!
   const groups = () =>
-    [...document.body.querySelectorAll('.upcoming-groups section')].map((section) => ({
-      day: section.querySelector('.ik-date-group, header, h3')?.textContent?.trim(),
-      rows: [...section.querySelectorAll('.fam-row-title')].map((row) => row.textContent!.trim()),
+    [...document.body.querySelectorAll('.ik-date-group')].map((band) => ({
+      day: band.textContent?.trim(),
+      rows: [...(band.nextElementSibling?.querySelectorAll('.fam-row-title') ?? [])].map((row) =>
+        row.textContent!.trim(),
+      ),
     }))
   const rows = () => groups().flatMap((group) => group.rows)
   async function openFilters() {
@@ -657,7 +659,7 @@ describe('the Timeline’s Upcoming order', () => {
 
   it('comes back to the same list from a person', async () => {
     await visit('/timeline?scope=everyone&upcoming=30&type=death')
-    document.body.querySelector<HTMLAnchorElement>('.upcoming-groups a')!.click()
+    document.body.querySelector<HTMLAnchorElement>('.ik-date-group + .ik-card__rows a')!.click()
     await flushPromises()
     expect(router.currentRoute.value.path).toBe(`/people/${hnat.id}`)
     router.back()

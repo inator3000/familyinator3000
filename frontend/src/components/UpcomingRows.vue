@@ -31,16 +31,16 @@ const groups = computed(() => {
 </script>
 
 <template>
-  <div v-if="grouped" class="upcoming-groups">
-    <section v-for="group in groups" :key="group.key">
+  <template v-if="grouped">
+    <template v-for="group in groups" :key="group.key">
       <DateGroupHeader :title="group.title">
         <template v-if="group.meta" #meta>{{ group.meta }}</template>
       </DateGroupHeader>
       <CardRows>
         <UpcomingRow v-for="item in group.items" :key="item.event_id" :item="item" />
       </CardRows>
-    </section>
-  </div>
+    </template>
+  </template>
   <CardRows v-else>
     <UpcomingRow v-for="item in items" :key="item.event_id" :item="item" when />
   </CardRows>
