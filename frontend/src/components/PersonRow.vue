@@ -76,7 +76,7 @@ const label = computed(() =>
         <Icon
           v-if="person.conflict"
           class="fam-person-row__glyph fam-person-row__glyph--conflict"
-          aria-label="Conflicting records"
+          label="Conflicting records"
           ><component :is="AlertCircle" /></Icon
         >
         <span

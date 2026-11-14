@@ -40,6 +40,14 @@ describe('a People row', () => {
     expect(link.getAttribute('aria-label')).toContain(person.display_name)
   })
 
+  it('exposes a conflicting record indicator to assistive technology', async () => {
+    await open()
+    await wrapper!.setProps({ person: { ...person, conflict: true } })
+    const indicator = document.querySelector('[aria-label="Conflicting records"]')!
+    expect(indicator).not.toBeNull()
+    expect(indicator.closest('[aria-hidden="true"]')).toBeNull()
+  })
+
   it('opens the profile in the app on a click', async () => {
     const { router, link } = await open()
     link.click()
