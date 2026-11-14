@@ -73,8 +73,7 @@ async function open(person: Person) {
 const card = (title: string): HTMLElement => {
   const found = [...document.body.querySelectorAll<HTMLElement>('.ik-card')].find(
     (element) =>
-      element.querySelector('.ik-card__title, .inator-section-header__title')?.textContent ===
-      title,
+      element.querySelector('.ik-card__title, .ik-section-header__title')?.textContent === title,
   )
   if (!found) throw new Error(`no ${title} card`)
   return found
@@ -117,7 +116,7 @@ describe('proof on the person page', () => {
     expect(text(items[0]!)).not.toContain('No source')
     // The unsourced one has no badge, a quiet chip instead.
     expect(badges(items[1]!)).toEqual([])
-    expect(items[1]!.querySelector('.inator-tone-chip')?.textContent?.trim()).toBe('No source')
+    expect(items[1]!.querySelector('.ik-chip')?.textContent?.trim()).toBe('No source')
   })
 
   it('shows each competing record with its sources beside "also recorded"', async () => {
@@ -158,7 +157,7 @@ describe('proof on the person page', () => {
     ]
     await open(personRecord({ names, events }))
 
-    const chips = [...document.body.querySelectorAll('.person-head__chips .inator-tone-chip')]
+    const chips = [...document.body.querySelectorAll('.person-head__chips .ik-chip')]
     const words = chips.map((chip) => chip.textContent?.trim())
     expect(words).toContain('3 facts confirmed')
     expect(words).toContain('2 without a source')
@@ -176,7 +175,7 @@ describe('proof on the person page', () => {
     ]
     await open(personRecord({ names, events }))
 
-    const chips = [...document.body.querySelectorAll('.person-head__chips .inator-tone-chip')]
+    const chips = [...document.body.querySelectorAll('.person-head__chips .ik-chip')]
     const words = chips.map((chip) => chip.textContent?.trim())
     // The birth and the name: the godparent's baptism and marriage are other people's facts.
     expect(words).toContain('2 facts confirmed')
@@ -237,10 +236,10 @@ describe('proof on the person page', () => {
         ],
       }),
     )
-    const row = [...card('Research suggestions').querySelectorAll('.inator-interactive-row')].find(
-      (element) => text(element).includes('Find a source for the birth'),
+    const row = [...card('Research suggestions').querySelectorAll('.ik-row')].find((element) =>
+      text(element).includes('Find a source for the birth'),
     )!
-    row.querySelector<HTMLButtonElement>('.inator-interactive-row__trailing button')!.click()
+    row.querySelector<HTMLButtonElement>('.ik-row__trailing button')!.click()
     await flushPromises()
     expect(document.body.textContent).toContain('Edit birth')
   })
