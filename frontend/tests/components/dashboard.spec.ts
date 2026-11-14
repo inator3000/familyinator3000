@@ -136,7 +136,7 @@ describe('the Dashboard', () => {
     wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
     await flushPromises()
 
-    const menu = [...document.body.querySelectorAll('.n-menu-item-content')].map((item) =>
+    const menu = [...document.body.querySelectorAll('nav a, nav button')].map((item) =>
       item.textContent?.trim(),
     )
     expect(menu).toContain('Dashboard')

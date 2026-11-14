@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { installInatorRouterLifecycle, NotFoundPage } from '@inator/ui-kit'
+import { installInatorRouterLifecycle, NotFoundPage } from '@inator/ui-kit/v2'
 import { useAuthStore } from './stores/auth'
 
 export const router = createRouter({

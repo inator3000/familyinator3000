@@ -56,7 +56,7 @@ describe('signing out while the server is down', () => {
     wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
     await flushPromises()
 
-    const signOut = [...document.body.querySelectorAll<HTMLElement>('.n-menu-item-content')].find(
+    const signOut = [...document.body.querySelectorAll<HTMLElement>('nav a, nav button')].find(
       (item) => item.textContent?.trim() === 'Sign out',
     )
     if (!signOut) throw new Error('no Sign out menu item')

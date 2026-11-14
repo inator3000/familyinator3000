@@ -65,8 +65,8 @@ describe('the person page’s address', () => {
       await router.push(address)
       wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
       await flushPromises()
-      const current = [...document.body.querySelectorAll('.n-menu-item-content--selected')].map(
-        (item) => item.textContent?.trim(),
+      const current = [...document.body.querySelectorAll('nav [aria-current="page"]')].map((item) =>
+        item.textContent?.trim(),
       )
       expect(current, address).toContain('People')
       wrapper.unmount()

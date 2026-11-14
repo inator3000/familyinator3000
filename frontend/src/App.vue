@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import {
   ArchiveOutline,
   GitNetworkOutline,
@@ -10,13 +10,14 @@ import {
   PeopleOutline,
   TimeOutline,
 } from '@vicons/ionicons5'
-import { AppScaffold, createInatorTheme, InlineNotice, menuItem, navIcons } from '@inator/ui-kit'
+import { AppScaffold, InlineNotice, menuItem, navIcons } from '@inator/ui-kit/v2'
+import { createInatorTheme } from '@inator/ui-kit'
+import { NConfigProvider, NDialogProvider, darkTheme } from 'naive-ui'
 import '@inator/ui-kit/style/core.css'
 import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
 
-const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 
@@ -59,44 +60,45 @@ const bottomMenuOptions = [
   menuItem('Sign out', '__logout', navIcons.logout),
 ]
 
-const themeOverrides = createInatorTheme({
+const brandColors = {
   primary: '#8b9ef7',
   primaryHover: '#a5b4fa',
   primaryPressed: '#6f82e6',
-})
-
-async function onMenuSelect(key: string) {
-  await router.push(key)
 }
+// FloatingPanel and the custom couple profile still use naive components.
+const themeOverrides = createInatorTheme(brandColors)
 </script>
 
 <template>
-  <AppScaffold
-    :authenticated="auth.isAuthenticated"
-    :public-page="isPublic"
-    :menu-options="menuOptions"
-    :menu-value="menuValue"
-    :content-mode="contentMode"
-    :bottom-menu-options="bottomMenuOptions"
-    :sign-out="auth.logout"
-    brand-name="Family"
-    :theme-overrides="themeOverrides"
-    @menu-select="onMenuSelect"
-  >
-    <template #public><router-view /></template>
-    <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
-      {{ auth.sessionError }}
-    </InlineNotice>
-    <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
+  <NConfigProvider :theme="darkTheme" :theme-overrides="themeOverrides">
+    <NDialogProvider>
+      <AppScaffold
+        :authenticated="auth.isAuthenticated"
+        :public-page="isPublic"
+        :nav="menuOptions"
+        :current="menuValue"
+        :content-mode="contentMode"
+        :bottom-nav="bottomMenuOptions"
+        :sign-out="auth.logout"
+        brand-name="Family"
+        :brand-colors="brandColors"
+      >
+        <template #public><router-view /></template>
+        <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
+          {{ auth.sessionError }}
+        </InlineNotice>
+        <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
          it in a column there. -->
-    <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
-      <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
-        {{ archiveReadOnlyText(archive.job) }}
-        <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
-      </InlineNotice>
-      <router-view />
-    </div>
-  </AppScaffold>
+        <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
+          <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
+            {{ archiveReadOnlyText(archive.job) }}
+            <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
+          </InlineNotice>
+          <router-view />
+        </div>
+      </AppScaffold>
+    </NDialogProvider>
+  </NConfigProvider>
 </template>
 
 <style scoped>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-// Move the navigation guard with the shell ConfirmHost in the final shell lane.
 import {
   Icon,
+  useDiscardGuard,
   FileDropzone,
   Field,
   ModalFooter,
@@ -9,7 +9,6 @@ import {
   SegmentedPicker,
   Button,
 } from '@inator/ui-kit/v2'
-import { useDiscardGuard } from '@inator/ui-kit'
 import { computed, ref, watch } from 'vue'
 import { AlertCircle, CheckmarkCircle } from '@vicons/ionicons5'
 import type { MediaKind, MediaRecord } from '../api/contracts'
