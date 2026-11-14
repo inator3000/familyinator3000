@@ -12,7 +12,7 @@ import {
 } from '@vicons/ionicons5'
 import { AppScaffold, InlineNotice, menuItem, navIcons } from '@inator/ui-kit/v2'
 import { createInatorTheme } from '@inator/ui-kit'
-import { NConfigProvider, NDialogProvider, darkTheme } from 'naive-ui'
+import { NConfigProvider, darkTheme } from 'naive-ui'
 import '@inator/ui-kit/style/core.css'
 import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
@@ -71,33 +71,31 @@ const themeOverrides = createInatorTheme(brandColors)
 
 <template>
   <NConfigProvider :theme="darkTheme" :theme-overrides="themeOverrides">
-    <NDialogProvider>
-      <AppScaffold
-        :authenticated="auth.isAuthenticated"
-        :public-page="isPublic"
-        :nav="menuOptions"
-        :current="menuValue"
-        :content-mode="contentMode"
-        :bottom-nav="bottomMenuOptions"
-        :sign-out="auth.logout"
-        brand-name="Family"
-        :brand-colors="brandColors"
-      >
-        <template #public><router-view /></template>
-        <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
-          {{ auth.sessionError }}
-        </InlineNotice>
-        <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
+    <AppScaffold
+      :authenticated="auth.isAuthenticated"
+      :public-page="isPublic"
+      :nav="menuOptions"
+      :current="menuValue"
+      :content-mode="contentMode"
+      :bottom-nav="bottomMenuOptions"
+      :sign-out="auth.logout"
+      brand-name="Family"
+      :brand-colors="brandColors"
+    >
+      <template #public><router-view /></template>
+      <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
+        {{ auth.sessionError }}
+      </InlineNotice>
+      <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
          it in a column there. -->
-        <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
-          <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
-            {{ archiveReadOnlyText(archive.job) }}
-            <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
-          </InlineNotice>
-          <router-view />
-        </div>
-      </AppScaffold>
-    </NDialogProvider>
+      <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
+        <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
+          {{ archiveReadOnlyText(archive.job) }}
+          <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
+        </InlineNotice>
+        <router-view />
+      </div>
+    </AppScaffold>
   </NConfigProvider>
 </template>
 
