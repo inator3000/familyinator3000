@@ -35,7 +35,7 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
       hint="next steps"
       size="sm"
     />
-    <component :is="card ? CardRows : 'div'">
+    <component :is="card ? CardRows : 'div'" :class="{ 'fam-suggest__rows--standalone': !card }">
       <!-- A row is no control of its own: Tab goes straight to its buttons (audit 2 C-P2-1). -->
       <Row v-for="item in suggestions" :key="item.key" :interactive="false">
         <template v-if="!compact" #leading
@@ -78,6 +78,11 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
 </template>
 
 <style scoped>
+/* A tree panel owns its outer inset; standalone rows retain its shared hover bleed. */
+.fam-suggest__rows--standalone {
+  margin: 6px -6px 0;
+}
+
 /* A second answer ("Not a duplicate", "Male" under "Female") stands under the first: side by
    side they would squeeze the text in the tree's panel. */
 .fam-suggest__actions {
