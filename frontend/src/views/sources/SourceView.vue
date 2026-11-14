@@ -4,7 +4,7 @@ import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CreateOutline, OpenOutline, TrashOutline } from '@vicons/ionicons5'
-import { Eyebrow, LoadFailure, SectionHeader, useAsyncAction } from '@inator/ui-kit'
+import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import {
   Button,
   Card,
@@ -224,9 +224,8 @@ function saved(record: SourceRecord) {
       </Card>
 
       <Card>
-        <!-- v2 1.52.1 cuts this title beside its citation summary at 390/360px; keep the wrapping root header. -->
-        <CardContent padding="even"
-          ><SectionHeader title="What this source shows" :hint="summary" size="sm" />
+        <CardHeader title="What this source shows" :aside="summary" />
+        <CardContent class="source-shows">
           <p v-if="!s.shows.length" class="source-muted">
             Nothing cites it yet. Cite it from an event, a name or a family.
           </p>
@@ -303,6 +302,10 @@ function saved(record: SourceRecord) {
 </template>
 
 <style scoped>
+.source-shows > :first-child,
+.source-shows > .source-person:first-child {
+  margin-top: 0;
+}
 .source-head {
   display: flex;
   gap: 14px;
