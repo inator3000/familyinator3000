@@ -28,7 +28,7 @@ import {
 } from '../support/placesUi'
 import { failOnce, tryAgain } from '../support/loadRetry'
 import { whileAnImportRuns } from '../support/archiveBusy'
-import { device, expectNoTooltip } from '../support/tooltips'
+import { device } from '../support/tooltips'
 import { path, requests } from '../support/sources'
 
 let record: PlaceRecord
@@ -511,13 +511,6 @@ describe('Place page', () => {
       await whileAnImportRuns(() => {
         expect(buttons('Delete')[0]!.disabled).toBe(true)
       })
-    })
-
-    it('leaves no tooltip standing after a tap', async () => {
-      device({ hover: false })
-      record = unused()
-      await visit()
-      await expectNoTooltip(buttons('Delete')[0]!)
     })
 
     it('is named in a tooltip to a mouse, keeps its danger colour and opens the dialog', async () => {

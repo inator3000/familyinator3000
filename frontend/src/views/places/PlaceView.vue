@@ -20,7 +20,7 @@ import {
   Icon,
   CardContent,
 } from '@inator/ui-kit/v2'
-import { Eyebrow, LoadFailure, SectionHeader, useAsyncAction } from '@inator/ui-kit'
+import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { PersonSummary, PlaceRecord, PlaceSummary } from '../../api/contracts'
@@ -319,7 +319,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 </script>
 
 <template>
-  <PageShell :padding-bottom="96">
+  <PageShell>
     <Loading v-if="loading && !p" label="Loading…" />
     <Card v-else-if="notFound">
       <EmptyState
@@ -433,18 +433,17 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               </CardContent></Card
             >
             <Card v-else-if="section === 'events'" :style="sectionStyle(section)">
-              <!-- v2 1.52.1 clips this title beside the event summary on phones; keep the wrapping root header. -->
-              <CardContent padding="even"
-                ><SectionHeader title="Events here" :hint="summary" size="sm">
-                  <template v-if="p.events_here.length && !isMobile" #actions>
-                    <SegmentedPicker
-                      v-model="eventsBy"
-                      :options="EVENTS_BY"
-                      aria-label="Show the events here"
-                      fit="content"
-                    />
-                  </template>
-                </SectionHeader>
+              <CardHeader title="Events here" :aside="summary">
+                <template v-if="p.events_here.length && !isMobile" #actions>
+                  <SegmentedPicker
+                    v-model="eventsBy"
+                    :options="EVENTS_BY"
+                    aria-label="Show the events here"
+                    fit="content"
+                  />
+                </template>
+              </CardHeader>
+              <CardContent class="place-events-content">
                 <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
                 <SegmentedPicker
                   v-if="p.events_here.length && isMobile"
@@ -691,7 +690,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
       @update:show="(value: boolean) => (merging = value)"
     >
       <div class="place-merge">
-        <Field v-if="target" surface group label="The place that stays" :error="mergeError">
+        <Field v-if="target" group label="The place that stays" :error="mergeError">
           <div class="place-merge__picked">
             <span class="place-merge__picked-name">
               <span class="fam-row-title">{{ target.name }}</span>
@@ -733,6 +732,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 </template>
 
 <style scoped>
+.place-events-content > :first-child {
+  margin-top: 0;
+}
 .place-head {
   display: flex;
   gap: 14px;
