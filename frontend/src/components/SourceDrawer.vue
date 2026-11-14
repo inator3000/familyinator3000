@@ -162,7 +162,7 @@ async function submit() {
     :busy="busy"
     :dirty="dirty"
   >
-    <form @submit.prevent="save">
+    <form v-if="show" @submit.prevent="save">
       <FormStack>
         <SourceFields
           :key="formKey"

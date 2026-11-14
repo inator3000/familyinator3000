@@ -14,10 +14,9 @@ import {
   useRequestGate,
   requestFailureMessage,
 } from '@inator/ui-kit/v2'
-import { Eyebrow } from '@inator/ui-kit'
+import { Eyebrow, useAsyncAction } from '@inator/ui-kit'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { AlertCircle, GitMergeOutline, SwapHorizontalOutline } from '@vicons/ionicons5'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   ChildRelation,

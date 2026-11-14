@@ -102,6 +102,26 @@ describe('Source sheet', () => {
     await flushPromises()
   }
 
+  it('loads repositories only when opened and refreshes them on reopening', async () => {
+    wrapper = mount(SourceDrawer, {
+      attachTo: document.body,
+      props: {
+        show: false,
+        'onUpdate:show': (value: boolean) => wrapper!.setProps({ show: value }),
+      },
+    })
+    await flushPromises()
+    expect(sent('GET', '/repositories')).toHaveLength(0)
+    await open()
+    expect(sent('GET', '/repositories')).toHaveLength(1)
+    button('Cancel').click()
+    await flushPromises()
+    expect(sheetOpen()).toBe(false)
+    expect(sent('GET', '/repositories')).toHaveLength(1)
+    await open()
+    expect(sent('GET', '/repositories')).toHaveLength(2)
+  })
+
   it('makes a new repository with the source', async () => {
     await open()
     await type('Source title', '  Metric book, 1921 ')
