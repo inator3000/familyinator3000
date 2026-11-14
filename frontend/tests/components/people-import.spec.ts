@@ -229,6 +229,7 @@ describe('the import on People', () => {
     expect(importDialog()).toBeNull()
     const [open] = buttons(/^Import GEDCOM$/)
     expect(open).toBeDefined()
+    expect(open!.querySelector('svg')).not.toBeNull()
     open!.click()
     await flushPromises()
     expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')

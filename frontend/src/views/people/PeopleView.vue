@@ -259,7 +259,9 @@ watch(
           aria-label="Import GEDCOM"
           title="Import GEDCOM"
           @click="importing = true"
-          ><Icon><CloudUploadOutline /></Icon></Button
+          ><template #icon
+            ><Icon><CloudUploadOutline /></Icon></template
+          ></Button
         >
         <PageAction
           v-if="!adding"

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restore the upload icon on the People page’s Import GEDCOM button.
+
 - The app shell, navigation and route lifecycle use native ui-kit v2, with the shared native confirmation host.
 
 - Shared people, upcoming, research and tree controls use native ui-kit v2 rows, chips and icons.
