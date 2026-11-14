@@ -19,8 +19,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Modal as ModalCard } from '@inator/ui-kit/v2'
-import { ActionMenu } from '@inator/ui-kit/v2'
+import { ActionMenu, Modal } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { MediaRef, Person, User } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
@@ -251,7 +250,7 @@ function asViewer() {
 /** The open event form's title, or null while none is open. */
 const eventSheet = () =>
   wrapper!
-    .findAllComponents(ModalCard)
+    .findAllComponents(Modal)
     .find((popup) => popup.props('show') && popup.props('subtitle') === record.display_name)
     ?.props('title') ?? null
 
@@ -831,7 +830,7 @@ describe('the person page’s actions', () => {
       person.suggestions = [{ key: 'names-source', kind: 'names_source', count: 1 }]
     })
     const sheet = wrapper!
-      .findAllComponents(ModalCard)
+      .findAllComponents(Modal)
       .find((popup) => popup.props('show') && popup.props('title') === 'Edit person')
     expect(sheet).toBeDefined()
     expect(router.currentRoute.value.query).toEqual({})
@@ -839,7 +838,7 @@ describe('the person page’s actions', () => {
 
   it('ignores a suggestion the record no longer has', async () => {
     await open('?suggest=names-source')
-    expect(wrapper!.findAllComponents(ModalCard).filter((popup) => popup.props('show'))).toEqual([])
+    expect(wrapper!.findAllComponents(Modal).filter((popup) => popup.props('show'))).toEqual([])
     expect(router.currentRoute.value.query).toEqual({})
   })
 

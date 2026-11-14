@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Modal as ModalCard } from '@inator/ui-kit/v2'
+import { Modal } from '@inator/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { EventPage } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'
@@ -312,7 +312,7 @@ describe('Event page', () => {
     await flushPromises()
 
     const form = wrapper!
-      .findAllComponents(ModalCard)
+      .findAllComponents(Modal)
       .find((modal) => modal.props('title') === 'Edit marriage')
     expect(form?.props('show')).toBe(true)
   })
