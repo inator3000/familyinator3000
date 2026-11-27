@@ -571,6 +571,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/invites/by-id/{invite_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke Invite By Id */
+        delete: operations["revoke_invite_by_id_api_invites_by_id__invite_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites/{code}": {
         parameters: {
             query?: never;
@@ -1448,6 +1465,23 @@ export interface paths {
         put?: never;
         /** Create Token */
         post: operations["create_token_api_tokens_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tokens/whoami": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whoami */
+        get: operations["whoami_api_tokens_whoami_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2797,6 +2831,8 @@ export interface components {
             redeemed_as: string | null;
             /** Redeemed At */
             redeemed_at: string | null;
+            /** Revoked At */
+            revoked_at?: string | null;
             /**
              * Status
              * @enum {string}
@@ -5924,6 +5960,28 @@ export interface components {
          * @enum {string}
          */
         TimelineScope: "self" | "ancestors" | "descendants" | "everyone";
+        /**
+         * TokenWhoamiOut
+         * @description ``GET /tokens/whoami``: the account a credential acts as.
+         *
+         *     ``via`` says which credential answered; for an API token its name, expiry
+         *     and workspace (None for a session, or a token of no workspace).
+         */
+        TokenWhoamiOut: {
+            /** Token Expires At */
+            token_expires_at?: string | null;
+            /** Token Name */
+            token_name?: string | null;
+            /** Username */
+            username: string;
+            /**
+             * Via
+             * @enum {string}
+             */
+            via: "api_token" | "jwt";
+            /** Workspace Id */
+            workspace_id?: string | null;
+        };
         /** TotalsOut */
         TotalsOut: {
             /** Events */
@@ -6633,10 +6691,8 @@ export interface components {
              */
             role: "owner" | "editor" | "viewer";
         };
-        /** _CreateTokenWithPasswordIn */
-        _CreateTokenWithPasswordIn: {
-            /** Currentpassword */
-            currentPassword: string;
+        /** _CreateTokenIn */
+        _CreateTokenIn: {
             /**
              * Expiresin
              * @default 90d
@@ -12214,6 +12270,90 @@ export interface operations {
                                 [key: string]: string | number | boolean | null;
                             };
                         };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    revoke_invite_by_id_api_invites_by_id__invite_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationOkOut"];
+                };
+            };
+            /** @description The invite was already redeemed or revoked */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string;
+                    };
+                };
+            };
+            /** @description The access token is missing, invalid or expired, or its session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string;
+                    };
+                };
+            };
+            /** @description The user has no such invite */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string;
                     };
                 };
             };
@@ -22466,7 +22606,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["_CreateTokenWithPasswordIn"];
+                "application/json": components["schemas"]["_CreateTokenIn"];
             };
         };
         responses: {
@@ -22479,7 +22619,7 @@ export interface operations {
                     "application/json": components["schemas"]["WorkspaceApiTokenCreatedOut"];
                 };
             };
-            /** @description The current password is incorrect; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces; expires_in is not a lifetime the server accepts */
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces; expires_in is not a lifetime the server accepts */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -22488,7 +22628,7 @@ export interface operations {
                     "application/json": {
                         detail: string | {
                             /** @enum {string} */
-                            code: "current_password_invalid" | "workspace_id_invalid" | "workspace_required";
+                            code: "workspace_id_invalid" | "workspace_required";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -22497,7 +22637,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The API token is not bound to a workspace; The access token is missing, invalid or expired, or its session has ended; The account was deleted during the request */
+            /** @description The API token is not bound to a workspace; The access token is missing, invalid or expired, or its session has ended */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -22596,10 +22736,10 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
-            /** @description Too many password attempts from this client; retry after the Retry-After delay */
-            429: {
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
                 headers: {
-                    /** @description Seconds until the next attempt can be accepted */
+                    /** @description Seconds to wait before retrying */
                     "Retry-After"?: string;
                     [name: string]: unknown;
                 };
@@ -22607,12 +22747,43 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "token_create_rate_limited";
+                            code: "database_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
                             };
                         };
+                    };
+                };
+            };
+        };
+    };
+    whoami_api_tokens_whoami_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenWhoamiOut"];
+                };
+            };
+            /** @description The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string;
                     };
                 };
             };

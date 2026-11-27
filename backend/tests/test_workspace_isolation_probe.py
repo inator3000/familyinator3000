@@ -308,6 +308,17 @@ SEPARATE = dict(
         _own("DELETE /api/name-forms/surnames/{rule_id}", rule_id="sur_rule"),
     ]
 )
+# B's twin of a row only A's control needs fresh: no read B makes returns it, and the
+# kit probe (backend-kit 1.14+) refuses a foreign id B never sees (it may not exist).
+# A's refusal is the same for B's long-lived row, which the probe leaves untouched.
+SEEN_BY_B = {
+    "DELETE /api/events/{event_id}": {"event_id": "event_id"},
+    "DELETE /api/families/{family_id}": {"family_id": "family_id"},
+    "PATCH /api/families/{family_id}/children/{person_id}": {"family_id": "family_id"},
+    "DELETE /api/families/{family_id}/children/{person_id}": {"family_id": "family_id"},
+    "POST /api/people/{person_id}/merge": {"family_id": "family_id"},
+    "POST /api/people/{person_id}/merge-preview": {"family_id": "family_id"},
+}
 # The export's HEAD names the moment it was written.
 _EXPORT_TIME = re.compile(r"\n1 DATE [^\n]*\n2 TIME [0-9:]+")
 
@@ -334,7 +345,9 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
 
     route_ids = {
         route: RouteIds(
-            foreign={param: b[key] for param, key in names.items()},
+            foreign={
+                param: b[SEEN_BY_B.get(route, {}).get(param, key)] for param, key in names.items()
+            },
             own={param: a[key] for param, key in names.items()},
         )
         for route, names in SEPARATE.items()
@@ -527,6 +540,10 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             "POST /api/auth/revoke-all": "the caller's own sessions",
             "POST /api/auth/password": "the caller's own password",
             "PATCH /api/auth/me": "the caller's own account",
+            "DELETE /api/invites/by-id/{invite_id}": (
+                "invites keep their plaintext code (no code-hint column), so no response "
+                "names an invite id; DELETE /api/invites/{code} is probed"
+            ),
             "POST /api/imports/gedcom": "a raw upload; the kit probe sends JSON",
             "POST /api/media": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/files": "multipart; the kit probe sends JSON",

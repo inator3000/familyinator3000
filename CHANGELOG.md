@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Kits: @inator/ui-kit 1.92.4 and inator-backend-kit 1.18.0 (the last 1.x). Minting an API token no longer asks for the current password (fleet decision, backend-kit 1.12): an account that signs in through single sign-on has none.
+
 - Restore the upload icon on the People page’s Import GEDCOM button.
 
 - The app shell, navigation and route lifecycle use native ui-kit v2, with the shared native confirmation host.

@@ -3319,6 +3319,17 @@
             ],
             "title": "Redeemed At"
           },
+          "revoked_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Revoked At"
+          },
           "status": {
             "enum": [
               "unused",
@@ -11000,6 +11011,64 @@
         "title": "TimelineScope",
         "type": "string"
       },
+      "TokenWhoamiOut": {
+        "additionalProperties": false,
+        "description": "``GET /tokens/whoami``: the account a credential acts as.\n\n``via`` says which credential answered; for an API token its name, expiry\nand workspace (None for a session, or a token of no workspace).",
+        "properties": {
+          "token_expires_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Expires At"
+          },
+          "token_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token Name"
+          },
+          "username": {
+            "title": "Username",
+            "type": "string"
+          },
+          "via": {
+            "enum": [
+              "api_token",
+              "jwt"
+            ],
+            "title": "Via",
+            "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspace Id"
+          }
+        },
+        "required": [
+          "username",
+          "via"
+        ],
+        "title": "TokenWhoamiOut",
+        "type": "object"
+      },
       "TotalsOut": {
         "additionalProperties": false,
         "properties": {
@@ -12768,14 +12837,8 @@
         "title": "WorkspaceOut",
         "type": "object"
       },
-      "_CreateTokenWithPasswordIn": {
+      "_CreateTokenIn": {
         "properties": {
-          "currentPassword": {
-            "maxLength": 72,
-            "minLength": 1,
-            "title": "Currentpassword",
-            "type": "string"
-          },
           "expiresIn": {
             "anyOf": [
               {
@@ -12796,10 +12859,9 @@
           }
         },
         "required": [
-          "name",
-          "currentPassword"
+          "name"
         ],
-        "title": "_CreateTokenWithPasswordIn",
+        "title": "_CreateTokenIn",
         "type": "object"
       },
       "_GenerateInviteIn": {
@@ -28775,6 +28837,171 @@
           }
         ],
         "summary": "Create Invite",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/api/invites/by-id/{invite_id}": {
+      "delete": {
+        "operationId": "revoke_invite_by_id_api_invites_by_id__invite_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "title": "Invite Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationOkOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The invite was already redeemed or revoked"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The access token is missing, invalid or expired, or its session has ended"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no such invite"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Revoke Invite By Id",
         "tags": [
           "invites"
         ]
@@ -59157,7 +59384,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/_CreateTokenWithPasswordIn"
+                "$ref": "#/components/schemas/_CreateTokenIn"
               }
             }
           },
@@ -59189,7 +59416,6 @@
                           "properties": {
                             "code": {
                               "enum": [
-                                "current_password_invalid",
                                 "workspace_id_invalid",
                                 "workspace_required"
                               ],
@@ -59237,7 +59463,7 @@
                 }
               }
             },
-            "description": "The current password is incorrect; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces; expires_in is not a lifetime the server accepts"
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces; expires_in is not a lifetime the server accepts"
           },
           "401": {
             "content": {
@@ -59300,7 +59526,7 @@
                 }
               }
             },
-            "description": "The API token is not bound to a workspace; The access token is missing, invalid or expired, or its session has ended; The account was deleted during the request"
+            "description": "The API token is not bound to a workspace; The access token is missing, invalid or expired, or its session has ended"
           },
           "403": {
             "content": {
@@ -59537,70 +59763,6 @@
             },
             "description": "Validation Error"
           },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "token_create_rate_limited"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Too many password attempts from this client; retry after the Retry-After delay",
-            "headers": {
-              "Retry-After": {
-                "description": "Seconds until the next attempt can be accepted",
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
           "503": {
             "content": {
               "application/json": {
@@ -59672,6 +59834,114 @@
           }
         ],
         "summary": "Create Token",
+        "tags": [
+          "tokens"
+        ]
+      }
+    },
+    "/api/tokens/whoami": {
+      "get": {
+        "operationId": "whoami_api_tokens_whoami_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenWhoamiOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The access token or API token is missing, invalid, revoked or expired"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Whoami",
         "tags": [
           "tokens"
         ]

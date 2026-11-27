@@ -41,12 +41,6 @@ const baseUrl = window.location.origin
 
 const tokenManager = useTokenManager({
   ...kit.tokens,
-  // The dialog asks for the current password (require-current-password);
-  // the backend refuses a token without it.
-  create: (payload, context) => {
-    if (payload.currentPassword === undefined) throw new Error('Enter your current password')
-    return kit.tokens.create(payload, context)
-  },
   errorMessage: (error, operation) =>
     requestFailureMessage(
       error,
@@ -222,7 +216,6 @@ onMounted(() => {
 
     <CreateTokenModal
       v-if="tokenCreateOpen"
-      require-current-password
       :loading="tokenCreateLoading"
       @close="tokenManager.closeCreate"
       @submit="createToken"

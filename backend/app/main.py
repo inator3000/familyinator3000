@@ -116,10 +116,6 @@ auth = create_auth_bundle(
     after_register_fn=provision_personal_workspace,
     me_extra_fn=workspace_me_extra,
     get_current_workspace=get_jwt_workspace,
-    # Minting an API token asks for the account's current password: a token
-    # outlives the browser session that creates it. Each attempt spends the
-    # client's login budget (the kit default, 30 a minute), which this needs.
-    token_requires_password=True,
     browser_session=browser_session_config_from_env(
         cookie_name="familyinator_refresh_token",
         session_model=BrowserSession,
