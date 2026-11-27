@@ -1,5 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import { installInatorRouterLifecycle, NotFoundPage } from '@inator/ui-kit/v2'
+import {
+  installInatorRouterLifecycle,
+  installModalRoutes,
+  modalRoute,
+  NotFoundPage,
+} from '@inator/ui-kit/v2'
 import { useAuthStore } from './stores/auth'
 
 export const router = createRouter({
@@ -86,11 +91,13 @@ export const router = createRouter({
       path: '/import',
       redirect: { path: '/people', query: { import: '1' } },
     },
-    {
-      path: '/settings',
-      component: () => import('./views/settings/SettingsView.vue'),
+    // Settings is a dialog over the page the user is on (App.vue's AppSettings),
+    // each section at /settings/<key>; opened from no page (a link, a reload,
+    // the old /settings) it stands over the Dashboard.
+    modalRoute('/settings/:rest(.*)*', {
+      fallback: '/',
       meta: { title: 'Settings', requiresAuth: true },
-    },
+    }),
     {
       path: '/:pathMatch(.*)*',
       component: NotFoundPage,
@@ -98,6 +105,9 @@ export const router = createRouter({
     },
   ],
 })
+
+// Before the app mounts, so a reload on /settings/... is seen as the dialog's.
+installModalRoutes(router)
 
 installInatorRouterLifecycle({
   router,

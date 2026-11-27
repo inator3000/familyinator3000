@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Settings is the kit's dialog over the page (`/settings/<section>`; the old `/settings` opens it over the Dashboard): Account (password), Preferences (date format, clock, first day of the week and time zone, kept on the account: `PATCH /api/auth/preferences`, `preferences` on `/api/auth/me`), API tokens, Invites, Security → Sessions (where the account is signed in, with browser, address and how it signed in; sign out one or all others) and Archive (name forms, research suggestions, upcoming dates, GEDCOM export, as they were). The time zone chosen in Preferences is the server's "today" (`X-Timezone`), else the browser's. The account menu at the sidebar's foot holds Settings and Sign out; on a phone the tab bar has Dashboard, Tree, People and Photos, the rest in More. Migrations `0023_browser_session_device` (four nullable columns on `browser_sessions`; sessions stay signed in) and `0024_user_preferences` (a new table, empty until a change).
+
 - Search: "/" or Ctrl K on any page (the magnifier on a phone) finds people, places and sources by name, in any script, and the app's pages (`GET /api/search`).
 
 - Kits: @inator/ui-kit 2.34.0 and inator-backend-kit 2.11.1. An invite's lifetime is the server's `INVITE_TTL_DAYS` (7 days when unset): the Generate invite dialog no longer offers one (it defaulted to 30 days) and the reveal says when the code expires.

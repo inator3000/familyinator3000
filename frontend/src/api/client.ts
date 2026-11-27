@@ -4,6 +4,7 @@ import {
   createKitRoutes,
   type ApiRequestOptions,
 } from '@inator/ui-kit/api'
+import { browserTimeZone, preferredTimeZone } from '@inator/ui-kit/v2'
 import type {
   ApiToken,
   NameForms,
@@ -105,13 +106,10 @@ export type * from './contracts'
 // intentionally same-origin in production and through Vite's development proxy.
 const BASE = '/api'
 
-/** The browser's IANA time zone ("Europe/Kyiv"), or '' when it has none. */
+/** The viewer's IANA time zone ("Europe/Kyiv"): the one chosen in Settings →
+ * Preferences, else the browser's; '' when neither says. */
 function viewerZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone ?? ''
-  } catch {
-    return ''
-  }
+  return preferredTimeZone() ?? browserTimeZone() ?? ''
 }
 
 const apiContext = createInatorApiContext({

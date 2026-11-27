@@ -603,11 +603,11 @@ const OFF_IN_UPCOMING =
               <EmptyState
                 v-else-if="allKindsOff"
                 title="Upcoming dates are off"
-                description="Birthdays, wedding and death anniversaries are all off for this archive, in Settings → Upcoming dates."
+                description="Birthdays, wedding and death anniversaries are all off for this archive, in Settings → Archive → Upcoming dates."
                 compact
               >
                 <template #actions
-                  ><Button variant="primary" to="/settings">Open Settings</Button></template
+                  ><Button variant="primary" to="/settings/archive">Open Settings</Button></template
                 >
               </EmptyState>
               <EmptyState
