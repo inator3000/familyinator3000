@@ -108,3 +108,37 @@ async def test_search_needs_a_signed_in_member(api_database) -> None:
     )
 
     assert status == 401
+
+
+@pytest.mark.asyncio
+async def test_a_whole_name_past_the_lists_first_page_comes_first(api_database) -> None:
+    """The list sorts by surname and puts a person without one last: the search
+    still ranks every match, so the lone "Ivan" beats 45 surnamed namesakes."""
+
+    alice = await member(api_database, "alice")
+    for index in range(45):
+        await alice.person(name("Ivan", f"Surname{index:02d}"))
+    whole = (await alice.person(name("Ivan")))["id"]
+
+    people = _group(await _search(alice, "Ivan", limit=3), "people")
+
+    assert people["hits"][0]["id"] == whole
+    assert people["hits"][0]["score"] == 1.0
+    assert len(people["hits"]) == 3
+    assert people["total"] == 46
+
+
+@pytest.mark.asyncio
+async def test_a_place_and_a_source_past_the_first_rows_come_first(api_database) -> None:
+    alice = await member(api_database, "alice")
+    for index in range(45):
+        await _place(alice, f"Aaa Lviv {index:02d}")
+        await _source(alice, f"Aaa Lviv letters {index:02d}")
+    place = await _place(alice, "Lviv")
+    source = await _source(alice, "Lviv")
+
+    answer = await _search(alice, "Lviv", limit=2)
+
+    assert _group(answer, "places")["hits"][0]["id"] == place
+    assert _group(answer, "sources")["hits"][0]["id"] == source
+    assert _group(answer, "places")["total"] == 46

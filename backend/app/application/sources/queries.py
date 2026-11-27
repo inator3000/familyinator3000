@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable, Sequence
 from datetime import UTC, datetime
 from uuid import UUID
 
@@ -199,10 +199,15 @@ async def list_sources(
     cursor: str | None,
     workspace: OperationContext,
     db: AsyncSession,
+    rank: Callable[[str, Sequence[str]], float] | None = None,
 ) -> SourcePageOut:
     """Search, sorts by citation counts and the people each source is about
     need every citation, so the list pages over the workspace's sources in
-    Python; a cursor holds the last row's sort key."""
+    Python; a cursor holds the last row's sort key.
+
+    ``rank`` (the global search) scores each selected row by its title and other
+    names; higher scores come first, ties in the list's own order, before the
+    page is cut, so no match is lost past the first page. No cursor then."""
 
     workspace_id = workspace.workspace_id
     codec = SOURCE_CURSORS[sort]
@@ -240,13 +245,15 @@ async def list_sources(
         )
     selected.sort(key=lambda item: item[0])
     total = len(selected)
+    if rank is not None:
+        selected.sort(key=lambda item: -rank(item[1].title, ()))
     if after is not None:
         mark = _comparable(tuple(after))
         selected = [item for item in selected if item[0] > mark]
     page = selected[:limit]
     has_more = len(selected) > limit
     next_cursor = None
-    if has_more and page:
+    if has_more and page and rank is None:
         last = page[-1]
         next_cursor = codec.encode(*_sort_key(sort, last[1], citations[last[1].id]), query=query)
     graph = (await store.load_graph(db, workspace_id)).graph

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from datetime import datetime
 from uuid import UUID
 
@@ -101,10 +102,15 @@ async def list_people(
     cursor: str | None,
     workspace: OperationContext,
     db: AsyncSession,
+    rank: Callable[[str, Sequence[str]], float] | None = None,
 ) -> PersonPageOut:
     """Search, filters and sorts need what every summary derives (living,
     conflicts), so the listing reads the workspace's archive and pages over
-    it in Python; a cursor holds the last row's sort key."""
+    it in Python; a cursor holds the last row's sort key.
+
+    ``rank`` (the global search) scores each selected row by its title and other
+    names; higher scores come first, ties in the list's own order, before the
+    page is cut, so no match is lost past the first page. No cursor then."""
 
     codec = PERSON_CURSORS[sort]
     query = {
@@ -144,6 +150,8 @@ async def list_people(
     descending = sort is PersonSort.UPDATED
     selected.sort(key=lambda item: _comparable(item[0]), reverse=descending)
     total = len(selected)
+    if rank is not None:
+        selected.sort(key=lambda item: -_rank_person(rank, snap.summary(item[1])))
     if after is not None:
         mark = _comparable(tuple(after))
         selected = [
@@ -153,7 +161,9 @@ async def list_people(
         ]
     page = selected[:limit]
     has_more = len(selected) > limit
-    next_cursor = codec.encode(*page[-1][0], query=query) if has_more and page else None
+    next_cursor = (
+        codec.encode(*page[-1][0], query=query) if has_more and page and rank is None else None
+    )
     return PersonPageOut.model_validate(
         {
             "items": [
@@ -165,6 +175,10 @@ async def list_people(
             "total": total,
         }
     )
+
+
+def _rank_person(rank: Callable[[str, Sequence[str]], float], summary: dict) -> float:
+    return rank(summary["display_name"], [name["display"] for name in summary["other_names"]])
 
 
 def _comparable(key: tuple) -> tuple:

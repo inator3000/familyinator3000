@@ -2,15 +2,15 @@
 
 People, places and sources go through the queries behind ``GET /people``,
 ``GET /places`` and ``GET /sources``: the same words (any case, accents and
-script: "Kovalenko" finds "Коваленко"), the same workspace filter. Of the
-first matches in the list's own order, the closest titles come first; a row
-the list found by another name, script or field ranks after them. Nothing is
-stored.
+script: "Kovalenko" finds "Коваленко"), the same workspace filter. Every row
+the list selects is ranked (its ``rank`` hook) before the page is cut: the
+closest titles first, then a row the list found by another script or field,
+ties in the list's own order. Nothing is stored.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from urllib.parse import urlencode
 
 from inator_backend_kit.context import OperationContext
@@ -30,10 +30,6 @@ from app.contracts.people import PersonSort
 from app.contracts.places import PlaceSort
 from app.contracts.sources import SourceSort
 
-# How many rows a list is asked for to pick the best few by title: the lists
-# sort by name, the dialog wants the closest names first.
-CANDIDATES = 40
-
 
 def _score(text: str, title: str, others: Iterable[str] = ()) -> float:
     """The best of the title and the other names; a row the list matched by
@@ -43,9 +39,8 @@ def _score(text: str, title: str, others: Iterable[str] = ()) -> float:
     return best or title_score(text, title, other_field=True)
 
 
-def _ranked(scored: list[tuple[float, SearchHit]], limit: int) -> list[SearchHit]:
-    # sorted() is stable: equal scores keep the list's own (name) order.
-    return [hit for _score_, hit in sorted(scored, key=lambda pair: -pair[0])][:limit]
+def _rank(text: str) -> Callable[[str, Iterable[str]], float]:
+    return lambda title, others: _score(text, title, others)
 
 
 def _more(path: str, text: str) -> str:
@@ -67,12 +62,13 @@ class PeopleProvider:
             conflicts=None,
             missing=None,
             sort=PersonSort.NAME,
-            limit=CANDIDATES,
+            limit=request.limit,
             cursor=None,
             workspace=context,
             db=db,
+            rank=_rank(request.text),
         )
-        scored = []
+        hits = []
         for person in page.items:
             score = _score(
                 request.text, person.display_name, (name.display for name in person.other_names)
@@ -88,9 +84,9 @@ class PeopleProvider:
                 icon="people",
                 score=score,
             )
-            scored.append((score, hit))
+            hits.append(hit)
         return SearchResult(
-            hits=_ranked(scored, request.limit),
+            hits=hits,
             total=page.total,
             more_url=_more("/people", request.text),
         )
@@ -108,12 +104,13 @@ class PlacesProvider:
             q=request.text,
             type=None,
             sort=PlaceSort.NAME,
-            limit=CANDIDATES,
+            limit=request.limit,
             cursor=None,
             workspace=context,
             db=db,
+            rank=_rank(request.text),
         )
-        scored = []
+        hits = []
         for place in page.items:
             score = _score(request.text, place.name, place.other_names)
             hit = SearchHit(
@@ -124,9 +121,9 @@ class PlacesProvider:
                 icon="places",
                 score=score,
             )
-            scored.append((score, hit))
+            hits.append(hit)
         return SearchResult(
-            hits=_ranked(scored, request.limit),
+            hits=hits,
             total=page.total,
             more_url=_more("/places", request.text),
         )
@@ -144,25 +141,26 @@ class SourcesProvider:
             q=request.text,
             kind=None,
             sort=SourceSort.TITLE,
-            limit=CANDIDATES,
+            limit=request.limit,
             cursor=None,
             workspace=context,
             db=db,
+            rank=_rank(request.text),
         )
-        scored = []
+        hits = []
         for source in page.items:
             score = _score(request.text, source.title)
             hit = SearchHit(
                 id=str(source.id),
                 title=source.title,
                 url=f"/sources/{source.id}",
-                subtitle=" · ".join(part for part in (source.label, source.author) if part),
+                subtitle=" · ".join(part for part in (source.label, source.author) if part) or None,
                 icon="sources",
                 score=score,
             )
-            scored.append((score, hit))
+            hits.append(hit)
         return SearchResult(
-            hits=_ranked(scored, request.limit),
+            hits=hits,
             total=page.total,
             more_url=_more("/sources", request.text),
         )

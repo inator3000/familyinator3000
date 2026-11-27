@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
@@ -132,9 +133,14 @@ async def list_places(
     workspace: OperationContext,
     db: AsyncSession,
     coordinates: PlaceCoordinates | None = None,
+    rank: Callable[[str, Sequence[str]], float] | None = None,
 ) -> PlacePageOut:
     """Search over every name a place ever had, in any script; pages in
-    Python like the sources list (a cursor holds the last row's sort key)."""
+    Python like the sources list (a cursor holds the last row's sort key).
+
+    ``rank`` (the global search) scores each selected row by its title and other
+    names; higher scores come first, ties in the list's own order, before the
+    page is cut, so no match is lost past the first page. No cursor then."""
 
     workspace_id = workspace.workspace_id
     codec = PLACE_CURSORS[sort]
@@ -165,13 +171,17 @@ async def list_places(
         selected.append((_comparable(_sort_key(sort, item)), item))
     selected.sort(key=lambda entry: entry[0])
     total = len(selected)
+    if rank is not None:
+        selected.sort(key=lambda entry: -rank(entry[1]["name"], entry[1]["other_names"]))
     if after is not None:
         mark = _comparable(tuple(after))
         selected = [entry for entry in selected if entry[0] > mark]
     page = selected[:limit]
     has_more = len(selected) > limit
     next_cursor = (
-        codec.encode(*_sort_key(sort, page[-1][1]), query=query) if has_more and page else None
+        codec.encode(*_sort_key(sort, page[-1][1]), query=query)
+        if has_more and page and rank is None
+        else None
     )
     return PlacePageOut.model_validate(
         {
