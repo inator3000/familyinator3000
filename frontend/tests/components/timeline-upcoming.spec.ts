@@ -607,8 +607,8 @@ describe('the Timeline’s Upcoming order', () => {
     offTypes = ['birth', 'marriage', 'death']
     await visit('/timeline?scope=everyone&upcoming=14')
     expect(document.body.textContent).toContain('Upcoming dates are off')
-    expect(document.body.textContent).toContain('Settings → Upcoming dates')
-    expect(document.body.querySelector('a[href="/settings"]')).not.toBeNull()
+    expect(document.body.textContent).toContain('Settings → Archive → Upcoming dates')
+    expect(document.body.querySelector('a[href="/settings/archive"]')).not.toBeNull()
     expect(rangeChip()).toBeUndefined()
     expect(document.body.textContent).not.toContain('0 dates')
     await openFilters()

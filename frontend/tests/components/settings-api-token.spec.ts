@@ -17,7 +17,7 @@ vi.mock('naive-ui', async (original) => ({
 
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
-import SettingsView from '../../src/views/settings/SettingsView.vue'
+import { openSettings, overSettings } from './settingsDialog'
 
 const misaka: User = {
   id: '019f71aa-0000-7000-8000-000000000001',
@@ -54,7 +54,8 @@ function tokenCreates(): Request[] {
 }
 
 function dialog(): HTMLElement {
-  const found = document.body.querySelector<HTMLElement>('dialog[open]')
+  // The page's own dialog, over the Settings dialog.
+  const found = overSettings()
   if (!found) throw new Error('no dialog is open')
   return found
 }
@@ -79,7 +80,8 @@ function passwordField(): HTMLInputElement | null {
 }
 
 async function openTokenDialog() {
-  button('Create token').click()
+  // The page's action, in the Settings dialog's header.
+  button('+ Create token').click()
   await flushPromises()
   await fill(
     dialog().querySelector<HTMLInputElement>('input:not([type="password"])'),
@@ -111,7 +113,7 @@ describe('Settings API token creation', () => {
   })
 
   it('asks for no password and sends the name and expiry only', async () => {
-    wrapper = mount(SettingsView, { attachTo: document.body })
+    wrapper = (await openSettings('tokens')).wrapper
     await flushPromises()
 
     await openTokenDialog()

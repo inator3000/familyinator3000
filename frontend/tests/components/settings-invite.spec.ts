@@ -19,7 +19,7 @@ vi.mock('naive-ui', async (original) => ({
 
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
-import SettingsView from '../../src/views/settings/SettingsView.vue'
+import { openSettings, overSettings } from './settingsDialog'
 
 const misaka: User = {
   id: '019f71aa-0000-7000-8000-000000000001',
@@ -57,7 +57,8 @@ function inviteCreates(): Request[] {
 }
 
 function dialog(): HTMLElement {
-  const found = document.body.querySelector<HTMLElement>('dialog[open], [role="dialog"]')
+  // The page's own dialog, over the Settings dialog.
+  const found = overSettings()
   if (!found) throw new Error('no dialog is open')
   return found
 }
@@ -94,10 +95,10 @@ describe('Settings invite generation', () => {
   })
 
   it('offers no lifetime, sends only the note and says when the code stops working', async () => {
-    wrapper = mount(SettingsView, { attachTo: document.body })
+    wrapper = (await openSettings('invites')).wrapper
     await flushPromises()
 
-    button(/^(Generate|New) invite/).click()
+    button(/^(\+ )?(Generate|New) invite/).click()
     await flushPromises()
     expect(dialog().textContent).not.toContain('Expires in')
     const note = dialog().querySelector<HTMLInputElement>('input, textarea')

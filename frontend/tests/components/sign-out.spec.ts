@@ -56,10 +56,13 @@ describe('signing out while the server is down', () => {
     wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
     await flushPromises()
 
-    const signOut = [...document.body.querySelectorAll<HTMLElement>('nav a, nav button')].find(
+    // Sign out is in the account menu at the sidebar's foot.
+    document.body.querySelector<HTMLElement>('[aria-haspopup="menu"][aria-expanded]')?.click()
+    await flushPromises()
+    const signOut = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
       (item) => item.textContent?.trim() === 'Sign out',
     )
-    if (!signOut) throw new Error('no Sign out menu item')
+    if (!signOut) throw new Error('no Sign out in the account menu')
     signOut.click()
     await flushPromises()
 

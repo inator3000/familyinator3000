@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
-import SettingsView from '../../src/views/settings/SettingsView.vue'
+import { openSettings, overSettings } from './settingsDialog'
 import { Toaster, clearToasts } from '@inator/ui-kit/v2'
 let toaster: ReturnType<typeof mount> | null = null
 
@@ -66,10 +66,15 @@ function button(label: string, scope: ParentNode = document.body): HTMLButtonEle
   return found
 }
 
-function accountCard(): HTMLElement {
-  const card = document.body.querySelector<HTMLElement>('section[aria-label="Account"]')
-  if (!card) throw new Error('the page has no account card')
-  return card
+// Settings → Account's Sign-in group, where Change password is.
+function signInGroup(): HTMLElement {
+  const group = [...document.body.querySelectorAll<HTMLElement>('section[aria-labelledby]')].find(
+    (one) =>
+      document.getElementById(one.getAttribute('aria-labelledby') ?? '')?.textContent?.trim() ===
+      'Sign-in',
+  )
+  if (!group) throw new Error('Settings → Account has no Sign-in group')
+  return group
 }
 
 async function type(name: string, value: string) {
@@ -107,10 +112,10 @@ describe('Settings password change ending API tokens', () => {
   })
 
   it('sends revoke_api_tokens when the user ticks the option and says so', async () => {
-    wrapper = mount(SettingsView, { attachTo: document.body })
+    wrapper = (await openSettings('account')).wrapper
     await flushPromises()
 
-    button('Change password', accountCard()).click()
+    button('Change password', signInGroup()).click()
     await flushPromises()
     const option = dialog()?.querySelector<HTMLInputElement>('input[role="switch"]')
     if (!option) throw new Error('the password dialog offers no API token revocation')

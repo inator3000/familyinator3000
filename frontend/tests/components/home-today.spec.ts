@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
+import { connectAccountPreferences, disconnectAccountPreferences } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
@@ -158,6 +159,42 @@ describe('today on the dashboard', () => {
     await mountHome()
     const [, init] = dashboardCalls()[0]!
     expect(new Headers(init.headers).get('X-Timezone')).toBe('Europe/Kyiv')
+  })
+
+  it('names the zone chosen in Settings → Preferences over the browser’s', async () => {
+    const resolved = Intl.DateTimeFormat.prototype.resolvedOptions
+    vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockImplementation(function (
+      this: Intl.DateTimeFormat,
+    ) {
+      return { ...resolved.call(this), timeZone: 'Europe/Kyiv' }
+    })
+    // As /auth/me brings it for a signed-in account.
+    await connectAccountPreferences({
+      preferences: {
+        date_format: 'auto',
+        clock: 'auto',
+        week_start: 'auto',
+        time_zone: 'America/New_York',
+        detected_time_zone: 'Europe/Kyiv',
+        detected_locale: 'en-US',
+      },
+      save: async (patch) => ({
+        date_format: 'auto',
+        clock: 'auto',
+        week_start: 'auto',
+        time_zone: 'America/New_York',
+        detected_time_zone: 'Europe/Kyiv',
+        detected_locale: 'en-US',
+        ...patch,
+      }),
+    })
+    try {
+      await mountHome()
+      const [, init] = dashboardCalls()[0]!
+      expect(new Headers(init.headers).get('X-Timezone')).toBe('America/New_York')
+    } finally {
+      disconnectAccountPreferences()
+    }
   })
 
   it('Upcoming says Today for the day the server counted from, not the browser’s', async () => {
