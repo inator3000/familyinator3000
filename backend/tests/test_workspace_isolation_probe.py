@@ -538,6 +538,9 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             "POST /api/auth/refresh": "the caller's own session",
             "POST /api/auth/register": "makes a new account and workspace",
             "POST /api/auth/revoke-all": "the caller's own sessions",
+            "DELETE /api/auth/sessions/{session_id}": (
+                "the caller's own browser sessions, kept per account, not per workspace"
+            ),
             "POST /api/auth/password": "the caller's own password",
             "PATCH /api/auth/me": "the caller's own account",
             "DELETE /api/invites/by-id/{invite_id}": (

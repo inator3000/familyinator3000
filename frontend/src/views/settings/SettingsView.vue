@@ -111,7 +111,7 @@ async function revokeToken() {
   }
 }
 
-async function createInvite(payload: { note: string; expiresIn: string }) {
+async function createInvite(payload: { note: string }) {
   const result = await inviteManager.create(payload)
   if (result.status === 'failed') {
     message.error(inviteManager.createError.value || 'Invite generation failed')
@@ -239,7 +239,6 @@ onMounted(() => {
     <GenerateInviteModal
       v-if="inviteCreateOpen"
       :loading="inviteCreateLoading"
-      default-expiry="30d"
       @close="inviteManager.closeCreate"
       @submit="createInvite"
     />
