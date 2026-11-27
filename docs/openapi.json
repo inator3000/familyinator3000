@@ -46,7 +46,7 @@
         "type": "object"
       },
       "AuthMeOut": {
-        "additionalProperties": true,
+        "additionalProperties": false,
         "properties": {
           "avatar_url": {
             "anyOf": [
@@ -102,6 +102,9 @@
             ],
             "title": "Locale"
           },
+          "preferences": {
+            "$ref": "#/components/schemas/DateTimePreferencesOut"
+          },
           "username": {
             "title": "Username",
             "type": "string"
@@ -115,6 +118,7 @@
           }
         },
         "required": [
+          "preferences",
           "workspaces",
           "default_workspace_id",
           "id",
@@ -1300,6 +1304,180 @@
         ],
         "title": "DateQualifier",
         "type": "string"
+      },
+      "DateTimePreferencesIn": {
+        "additionalProperties": false,
+        "description": "The fields to change; a field left out stays as it is.",
+        "properties": {
+          "clock": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "24h",
+                  "12h"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clock"
+          },
+          "date_format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "named",
+                  "dotted",
+                  "iso"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format"
+          },
+          "detected_locale": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Locale"
+          },
+          "detected_time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Time Zone"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
+          },
+          "week_start": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "mon",
+                  "sun",
+                  "sat"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Week Start"
+          }
+        },
+        "title": "DateTimePreferencesIn",
+        "type": "object"
+      },
+      "DateTimePreferencesOut": {
+        "additionalProperties": false,
+        "properties": {
+          "clock": {
+            "enum": [
+              "auto",
+              "24h",
+              "12h"
+            ],
+            "title": "Clock",
+            "type": "string"
+          },
+          "date_format": {
+            "enum": [
+              "auto",
+              "named",
+              "dotted",
+              "iso"
+            ],
+            "title": "Date Format",
+            "type": "string"
+          },
+          "detected_locale": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Locale"
+          },
+          "detected_time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Detected Time Zone"
+          },
+          "time_zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Zone"
+          },
+          "week_start": {
+            "enum": [
+              "auto",
+              "mon",
+              "sun",
+              "sat"
+            ],
+            "title": "Week Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date_format",
+          "clock",
+          "week_start",
+          "time_zone",
+          "detected_time_zone",
+          "detected_locale"
+        ],
+        "title": "DateTimePreferencesOut",
+        "type": "object"
       },
       "DismissableSuggestion": {
         "description": "The suggestions that can be true of a record and still not apply.",
@@ -14610,6 +14788,246 @@
         "summary": "Change Password",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/auth/preferences": {
+      "patch": {
+        "operationId": "change_preferences_api_auth_preferences_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DateTimePreferencesIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DateTimePreferencesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The access token is missing, invalid or expired, or its session has ended"
+          },
+          "408": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_timeout"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body was not received in time"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "request_body_too_large"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The request body is larger than 1048576 bytes"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Preferences",
+        "tags": [
+          "preferences"
         ]
       }
     },

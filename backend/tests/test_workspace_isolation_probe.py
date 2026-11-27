@@ -543,6 +543,10 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             ),
             "POST /api/auth/password": "the caller's own password",
             "PATCH /api/auth/me": "the caller's own account",
+            "PATCH /api/auth/preferences": (
+                "the caller's own date and time preferences, kept per account; "
+                "test_datetime_preferences_api: each account's own"
+            ),
             "DELETE /api/invites/by-id/{invite_id}": (
                 "invites keep their plaintext code (no code-hint column), so no response "
                 "names an invite id; DELETE /api/invites/{code} is probed"

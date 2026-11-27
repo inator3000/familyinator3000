@@ -13,6 +13,7 @@ from app.transport.http import (
     name_forms,
     people,
     places,
+    preferences,
     research,
     search,
     sources,
@@ -40,3 +41,4 @@ router.include_router(exports.router, prefix="/api")
 router.include_router(name_forms.router, prefix="/api")
 router.include_router(research.router, prefix="/api")
 router.include_router(search.router, prefix="/api")
+router.include_router(preferences.router, prefix="/api")

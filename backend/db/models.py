@@ -5,6 +5,8 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 from inator_backend_kit import (
+    BrowserSessionClientMixin,
+    BrowserSessionSignInMixin,
     UUIDv7ActorAuditMixin,
     UUIDv7ApiTokenMixin,
     UUIDv7AuthUserMixin,
@@ -15,6 +17,7 @@ from inator_backend_kit import (
     UUIDv7WorkspaceMembershipMixin,
     WorkspaceOwnedMixin,
 )
+from inator_backend_kit.preferences import UUIDv7UserPreferencesMixin
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -69,8 +72,23 @@ class User(UUIDv7AuthUserMixin, Base):
     )
 
 
-class BrowserSession(UUIDv7BrowserSessionMixin, Base):
+class BrowserSession(
+    UUIDv7BrowserSessionMixin, BrowserSessionClientMixin, BrowserSessionSignInMixin, Base
+):
+    """One signed-in browser; the User-Agent and address it last refreshed from
+    and how it signed in, for Settings → Security → Sessions (backend-kit
+    records them)."""
+
     __tablename__ = "browser_sessions"
+
+
+class UserPreferences(UUIDv7UserPreferencesMixin, Base):
+    """How the account wants dates and times written (backend-kit
+    ``preferences``): date format, clock, first day of the week and zone, the
+    same in every browser. One row per account, none until its first change,
+    gone with it."""
+
+    __tablename__ = "user_preferences"
 
 
 class Workspace(UUIDv7UserWorkspaceMixin, Base):

@@ -16,6 +16,7 @@ from inator_backend_kit.dependency_error_responses import (
     declare_dependency_error_responses,
 )
 from inator_backend_kit.http_errors import install_application_error_handler
+from inator_backend_kit.preferences import preferences_me_extra
 
 from app import config
 from app.application.imports import runner as import_runner
@@ -34,7 +35,7 @@ from app.transport.dependencies import (
 from app.transport.http.router import router as api_router
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
 from app.transport.timezone import ViewerZoneMiddleware
-from db.models import ApiToken, BrowserSession, InviteCode, User
+from db.models import ApiToken, BrowserSession, InviteCode, User, UserPreferences
 from db.session import dispose_database, get_session
 
 # Seconds between two looks for a queued import while none waits.
@@ -114,7 +115,8 @@ auth = create_auth_bundle(
     token_prefix="family_",
     profile_fields=("avatar_url", "locale", "email"),
     after_register_fn=provision_personal_workspace,
-    me_extra_fn=workspace_me_extra,
+    # The workspaces and how the account wants dates and times written (``preferences``).
+    me_extra_fn=preferences_me_extra(UserPreferences, workspace_me_extra),
     get_current_workspace=get_jwt_workspace,
     browser_session=browser_session_config_from_env(
         cookie_name="familyinator_refresh_token",
