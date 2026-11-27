@@ -93,11 +93,11 @@ Public HTTP origins are rejected at startup; only local/LAN hosts are accepted
 in this mode. `HttpOnly`, `SameSite=Strict`, rotation, replay detection, and
 server-side revocation stay enabled.
 
-Creating an API token (`POST /api/tokens`) needs the account's current
-password as `currentPassword`, next to `name` and `expiresIn`: a token outlives
-the browser session that creates it. A wrong password answers 400
-`current_password_invalid`, and every attempt spends the client's sign-in budget
-(30 a minute). Scripts that mint tokens must send it.
+Creating an API token (`POST /api/tokens`) takes `name` and `expiresIn` from a
+signed-in session; it does not ask for the account's password (an account that
+signs in through single sign-on has none). A `currentPassword` sent by an older
+script is ignored. `GET /api/tokens/whoami` with `X-API-Token` says which
+account and workspace a token acts for.
 
 Optional settings, listed with their defaults at the end of `.env.example`:
 Swagger UI at `/docs` and ReDoc at `/redoc` are on; `ENABLE_API_DOCS=0`
