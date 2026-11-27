@@ -56,7 +56,7 @@ async def _mint_token(access_token: str) -> str:
     status, created, _cookies = await app_request(
         "POST",
         "/api/tokens",
-        payload={"name": "script", "expiresIn": "90d", "currentPassword": OLD_PASSWORD},
+        payload={"name": "script", "expiresIn": "90d"},
         headers={"authorization": f"Bearer {access_token}"},
     )
     assert status == 200, created

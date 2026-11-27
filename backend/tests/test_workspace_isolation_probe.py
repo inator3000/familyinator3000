@@ -26,7 +26,7 @@ from inator_backend_kit.workspace_testing import (
 
 from app.application import clock
 from tests.app_http import app_request_raw
-from tests.family_support import PASSWORD, Member, member, name, vital
+from tests.family_support import Member, member, name, vital
 from tests.gedcom_support import ftb_bytes, imported
 from tests.gedcom_support import upload as upload_gedcom
 from tests.media_support import gps_jpeg, image_bytes, upload
@@ -195,7 +195,7 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
             {"masculine": f"Kov{tag}skyi", "feminine": f"Kov{tag}ska"},
         )
     )["id"]
-    token = await m.ok("POST", "/api/tokens", {"name": f"tok{tag}", "currentPassword": PASSWORD})
+    token = await m.ok("POST", "/api/tokens", {"name": f"tok{tag}"})
     ids["token_id"] = token.get("id") or token["token"]["id"]
     ids["code"] = (await m.ok("POST", "/api/invites", {"note": f"inv{tag}"}))["code"]
 
