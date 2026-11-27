@@ -14,6 +14,7 @@ from app.transport.http import (
     people,
     places,
     research,
+    search,
     sources,
     timeline,
     tree,
@@ -38,3 +39,4 @@ router.include_router(imports.router, prefix="/api")
 router.include_router(exports.router, prefix="/api")
 router.include_router(name_forms.router, prefix="/api")
 router.include_router(research.router, prefix="/api")
+router.include_router(search.router, prefix="/api")
