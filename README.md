@@ -49,10 +49,12 @@ docker compose exec app /app/backend/.venv/bin/python -m inator_backend_kit.boot
 ```
 
 Open the Register page, paste the code and create the first account; invite
-everyone else from Settings. An invite made there stays redeemable for
-`INVITE_TTL_DAYS` days (7 when unset); the dialog does not ask. The command prints the expiry on stderr and exits
+everyone else from Settings. The command prints the expiry on stderr and exits
 1 when no usable invite exists. Until someone has registered, every start
 creates a fresh invite when the last one expired unused.
+
+An invite made in Settings stays redeemable for `INVITE_TTL_DAYS` days (7 when
+unset); the Generate invite dialog does not ask.
 
 The default `docker-compose.yml` is runtime-only; source builds explicitly add
 `docker-compose.build.yml`. For a combined build and startup, use:
