@@ -171,7 +171,7 @@ above. A 5 000-person file (2.2 MB) imports in about 10 s at 160 MiB, a
 
 ### GEDCOM export
 
-`GET /api/export/gedcom?version=7.0|5.5.1` (Settings → Data, or the Import
+`GET /api/export/gedcom?version=7.0|5.5.1` (Settings → Archive, or the Import
 page) streams the whole archive as one UTF-8 `.ged`; `&with_media=true` makes it
 a GEDZIP (`.gdz`, 7.0) or a ZIP with a `media/` folder (5.5.1) holding the
 stored files. Pointers stay the same from one export to the next (an imported
@@ -254,7 +254,7 @@ photos that are not there, and files newer than the database are never shown.
 Keep the copies off this host. The deploy host's root disk also holds the
 images and other apps.
 
-A GEDCOM / GEDZIP export (Settings → Data) is a spare copy for other programs,
+A GEDCOM / GEDZIP export (Settings → Archive) is a spare copy for other programs,
 not a backup. Importing it again gives back the people, families, events,
 sources and photos, but not the accounts, members, invites, tree and other
 settings, name-form rules or the place structure (the places come back as the

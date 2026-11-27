@@ -153,6 +153,19 @@ describe('Settings', () => {
     ])
   })
 
+  it('shows the account’s picture on Account', async () => {
+    misaka.avatar_url = 'https://family.example.test/misaka.png'
+    try {
+      await signIn()
+      ;({ wrapper } = await openSettings('account'))
+
+      const pictures = [...document.body.querySelectorAll<HTMLImageElement>('dialog[open] img')]
+      expect(pictures.map((one) => one.getAttribute('src'))).toContain(misaka.avatar_url)
+    } finally {
+      misaka.avatar_url = null
+    }
+  })
+
   it('keeps the archive’s own settings and the export under Archive, not the import or the tree’s', async () => {
     await signIn()
     ;({ wrapper } = await openSettings('archive'))

@@ -100,7 +100,8 @@ application_error_handler = install_application_error_handler(
     catalog=APPLICATION_ERROR_CATALOG,
 )
 app.include_router(api_router)
-# "Today" is the viewer's date: the browser's zone in X-Timezone, else UTC.
+# "Today" is the viewer's date in X-Timezone: the zone chosen in Settings →
+# Preferences, else the browser's (the client sends one); UTC without it.
 app.add_middleware(ViewerZoneMiddleware)
 # Statements are bounded unless DB_STATEMENT_TIMEOUT_SECONDS=0: one the database
 # cancels answers 503 database_busy with Retry-After, on any route that opens a

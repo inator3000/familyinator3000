@@ -114,6 +114,7 @@ const invites = useInviteManager({
         v-if="section === 'account'"
         :user="{ name: auth.user?.username ?? '', email: auth.user?.email ?? undefined }"
         :password="passwordChange"
+        :avatar-url="auth.user?.avatar_url ?? null"
         :preferences="false"
         @password-changed="passwordChanged"
       />
