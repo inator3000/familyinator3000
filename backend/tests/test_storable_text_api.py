@@ -120,6 +120,10 @@ DATE_PARTS = {"text", "phrase"}
 # The kit trims a pasted invite code (and its line break) in the route; only a
 # NUL is refused by the schema.
 NUL_ONLY = {("POST", "/api/auth/register", ("invite_code",))}
+# Checked against their own stricter rule, which refuses a line break by the
+# field's name too: a time zone is an IANA name from the zone list, a locale a
+# BCP 47 tag (backend-kit preferences).
+OWN_RULE = {("PATCH", "/api/auth/preferences")}
 
 
 def _keeps_lines(path: str, field: tuple) -> bool:
@@ -148,9 +152,11 @@ async def test_every_text_field_is_one_line_or_named_multi_line(api_database, me
         if _keeps_lines(path, field) or (method, path, field) in NUL_ONLY:
             if named:
                 wrong.append((field, "refused", named))
-        # Name forms keep their own stricter one-word rule.
+        # Name forms keep their own stricter one-word rule; so do the preferences.
         elif not named or (
-            named != ["text_not_single_line"] and not path.startswith("/api/name-forms")
+            named != ["text_not_single_line"]
+            and not path.startswith("/api/name-forms")
+            and (method, path) not in OWN_RULE
         ):
             wrong.append((field, "kept", status, str(body)[:160]))
     assert wrong == [], wrong
