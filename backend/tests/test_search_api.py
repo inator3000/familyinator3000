@@ -142,3 +142,35 @@ async def test_a_place_and_a_source_past_the_first_rows_come_first(api_database)
     assert _group(answer, "places")["hits"][0]["id"] == place
     assert _group(answer, "sources")["hits"][0]["id"] == source
     assert _group(answer, "places")["total"] == 46
+
+
+@pytest.mark.asyncio
+async def test_a_persons_whole_other_name_beats_partial_titles(api_database) -> None:
+    """Other names rank too: a person also known as "Petro" comes before more
+    partial title matches than ``limit``."""
+
+    alice = await member(api_database, "alice")
+    for index in range(3):
+        await alice.person(name("Petrovych", f"Aaa{index}"))
+    person = (await alice.person(name("Zenon", "Zzz"), name("Petro", type="also_known_as")))["id"]
+
+    people = _group(await _search(alice, "Petro", limit=1), "people")
+
+    assert [(hit["id"], hit["score"]) for hit in people["hits"]] == [(person, 1.0)]
+
+
+@pytest.mark.asyncio
+async def test_a_places_whole_other_name_beats_partial_titles(api_database) -> None:
+    """A place once called "Lviv" comes before more partial title matches than
+    ``limit``."""
+
+    alice = await member(api_database, "alice")
+    for index in range(3):
+        await _place(alice, f"Aaa Lviv {index}")
+    place = (await alice.ok("POST", "/api/places", {"names": [{"name": "Zzz"}, {"name": "Lviv"}]}))[
+        "id"
+    ]
+
+    places = _group(await _search(alice, "Lviv", limit=1), "places")
+
+    assert [(hit["id"], hit["score"]) for hit in places["hits"]] == [(place, 1.0)]
