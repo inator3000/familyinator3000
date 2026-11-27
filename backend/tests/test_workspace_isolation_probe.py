@@ -547,6 +547,10 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                 "invites keep their plaintext code (no code-hint column), so no response "
                 "names an invite id; DELETE /api/invites/{code} is probed"
             ),
+            "GET /api/search": (
+                "takes no id, only text; test_search_api: each group finds its own "
+                "workspace's rows only"
+            ),
             "POST /api/imports/gedcom": "a raw upload; the kit probe sends JSON",
             "POST /api/media": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/files": "multipart; the kit probe sends JSON",

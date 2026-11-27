@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Search: "/" or Ctrl K on any page (the magnifier on a phone) finds people, places and sources by name, in any script, and the app's pages (`GET /api/search`).
+
 - Kits: @inator/ui-kit 2.34.0 and inator-backend-kit 2.11.1. An invite's lifetime is the server's `INVITE_TTL_DAYS` (7 days when unset): the Generate invite dialog no longer offers one (it defaulted to 30 days) and the reveal says when the code expires.
 
 - Runtime train r13 and ci-kit 1.2.1 (`ffe9df90`, from `0bcbd681`): python-builder `3.15.2-uv0.13.7-r13` and python-runtime `3.15.2-r13` carry glibc 2.41-12+deb13u5, which fixes CVE-2026-19499 and CVE-2026-5435 (High) that the image scan rejects in every r12 image (it blocked the deploy of the kit repin, run 14573). Same CPython and uv; node-builder stays r10.

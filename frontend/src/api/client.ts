@@ -164,6 +164,11 @@ async function request<T>(path: string, init: ApiRequestOptions = {}): Promise<T
   }
 }
 
+/** The global search's request (`createApiSearchSource`): the session, the
+ * workspace and the archive's read-only notice like every other call. */
+export const searchRequest = <T>(route: string, init: ApiRequestOptions): Promise<T> =>
+  request<T>(route, init)
+
 // backend-kit's own routes come typed from ui-kit: `/auth/me` and `/invites` without
 // workspace context, `/tokens` bound to the active workspace. The type arguments hold the
 // kit's copy of both models to this backend's contract.

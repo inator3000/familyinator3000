@@ -14,6 +14,7 @@ import { AppScaffold, InlineNotice, menuItem, navIcons } from '@inator/ui-kit/v2
 import { createInatorTheme } from '@inator/ui-kit'
 import { NConfigProvider, darkTheme } from 'naive-ui'
 import '@inator/ui-kit/style/core.css'
+import { searchSources } from './lib/globalSearch'
 import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
@@ -60,6 +61,9 @@ const bottomMenuOptions = [
   menuItem('Sign out', '__logout', navIcons.logout),
 ]
 
+// "/" or Ctrl K on any page, the magnifier in the phone bar: people, places
+// and sources by name, then the sidebar's pages and Settings.
+const search = searchSources([...menuOptions, bottomMenuOptions[0]!])
 const brandColors = {
   primary: '#8b9ef7',
   primaryHover: '#a5b4fa',
@@ -78,6 +82,9 @@ const themeOverrides = createInatorTheme(brandColors)
       :current="menuValue"
       :content-mode="contentMode"
       :bottom-nav="bottomMenuOptions"
+      :search="search"
+      search-namespace="familyinator"
+      search-placeholder="Search people, places, sources…"
       :sign-out="auth.logout"
       brand-name="Family"
       :brand-colors="brandColors"
