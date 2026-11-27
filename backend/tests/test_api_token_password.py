@@ -1,4 +1,9 @@
-"""Minting an API token through Familyinator's own app needs the current password."""
+"""Minting an API token does not ask for the current password.
+
+Fleet decision (backend-kit 1.12): an account that signs in through single
+sign-on has no password, so `POST /api/tokens` mints from the signed-in
+session alone; a stray `currentPassword` (old clients) is ignored.
+"""
 
 from __future__ import annotations
 
@@ -63,30 +68,20 @@ async def _listed_names(access_token: str) -> list[str]:
 
 
 @pytest.mark.asyncio
-async def test_a_token_without_the_current_password_is_refused(access_token: str) -> None:
-    status, body = await _create_token(access_token)
-
-    assert status == 422
-    assert ["body", "currentPassword"] in [error["loc"] for error in body["detail"]]
-    assert await _listed_names(access_token) == []
-
-
-@pytest.mark.asyncio
-async def test_a_token_with_a_wrong_password_is_refused_and_not_stored(
-    access_token: str,
-) -> None:
-    status, body = await _create_token(access_token, currentPassword="not-the-password")
-
-    assert status == 400
-    assert body["detail"]["code"] == "current_password_invalid"
-    assert await _listed_names(access_token) == []
-
-
-@pytest.mark.asyncio
-async def test_the_current_password_mints_a_listed_token(access_token: str) -> None:
-    status, created = await _create_token(access_token, currentPassword=PASSWORD)
+async def test_a_token_is_minted_without_the_current_password(access_token: str) -> None:
+    status, created = await _create_token(access_token)
 
     assert status == 200, created
     assert created["name"] == "home assistant"
     assert created["plaintext"].startswith("family_")
+    assert await _listed_names(access_token) == ["home assistant"]
+
+
+@pytest.mark.asyncio
+async def test_a_stray_current_password_from_an_old_client_is_ignored(
+    access_token: str,
+) -> None:
+    status, created = await _create_token(access_token, currentPassword="not-the-password")
+
+    assert status == 200, created
     assert await _listed_names(access_token) == ["home assistant"]

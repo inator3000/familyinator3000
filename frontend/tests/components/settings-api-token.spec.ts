@@ -110,38 +110,19 @@ describe('Settings API token creation', () => {
     wrapper = null
   })
 
-  it('asks for the current password and sends nothing without it', async () => {
+  it('asks for no password and sends the name and expiry only', async () => {
     wrapper = mount(SettingsView, { attachTo: document.body })
     await flushPromises()
 
     await openTokenDialog()
-
-    const field = passwordField()
-    expect(field?.name).toBe('current-password')
-    expect(field?.autocomplete).toBe('current-password')
-    expect(button('Create token', dialog()).disabled).toBe(true)
-    button('Create token', dialog()).click()
-    await flushPromises()
-    expect(tokenCreates()).toEqual([])
-  })
-
-  it('sends the typed password as currentPassword', async () => {
-    wrapper = mount(SettingsView, { attachTo: document.body })
-    await flushPromises()
-
-    await openTokenDialog()
-    await fill(passwordField(), 'my-current-password')
+    expect(passwordField()).toBeNull()
     button('Create token', dialog()).click()
     await flushPromises()
 
     const [sent, ...more] = tokenCreates()
     expect(more).toEqual([])
     expect(sent?.headers.get('authorization')).toBe('Bearer this-tab-access-token')
-    expect(await sent?.json()).toEqual({
-      name: 'home assistant',
-      expiresIn: '90d',
-      currentPassword: 'my-current-password',
-    })
+    expect(await sent?.json()).toEqual({ name: 'home assistant', expiresIn: '90d' })
     expect(document.body.textContent).toContain(created.plaintext)
   })
 })
