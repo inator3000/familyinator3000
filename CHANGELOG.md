@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Runtime train r13 and ci-kit 1.2.1 (`ffe9df90`, from `0bcbd681`): python-builder `3.15.2-uv0.13.7-r13` and python-runtime `3.15.2-r13` carry glibc 2.41-12+deb13u5, which fixes CVE-2026-19499 and CVE-2026-5435 (High) that the image scan rejects in every r12 image (it blocked the deploy of the kit repin, run 14573). Same CPython and uv; node-builder stays r10.
+
 - Kits: @inator/ui-kit 1.92.4 and inator-backend-kit 1.18.0 (the last 1.x). Minting an API token no longer asks for the current password (fleet decision, backend-kit 1.12): an account that signs in through single sign-on has none.
 
 - Restore the upload icon on the People page’s Import GEDCOM button.
