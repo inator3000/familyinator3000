@@ -408,11 +408,40 @@ async def _no_rules(_db, _workspace_id) -> None:
     return None
 
 
+# Today's sign-in writes each session's browser and how it signed in (0023) and
+# /auth/me reads the account's preferences (0024). On PostgreSQL at 0010 the
+# member signs in with today's code, so those columns and that table are there
+# for the import's run and go again before the upgrade to head brings them.
+SESSION_COLUMNS = (
+    ("user_agent", 512),
+    ("ip_address", 64),
+    ("auth_method", 16),
+    ("auth_provider", 64),
+)
+
+
+def _todays_sign_in(connection) -> None:
+    for column, length in SESSION_COLUMNS:
+        connection.exec_driver_sql(
+            f"ALTER TABLE browser_sessions ADD COLUMN {column} VARCHAR({length})"
+        )
+    Base.metadata.tables["user_preferences"].create(connection)
+
+
+def _before_todays_sign_in(connection) -> None:
+    Base.metadata.tables["user_preferences"].drop(connection)
+    for column, _length in SESSION_COLUMNS:
+        connection.exec_driver_sql(f"ALTER TABLE browser_sessions DROP COLUMN {column}")
+
+
 @pytest.mark.asyncio
 async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     database, stores, monkeypatch
 ):
     engine, url = database
+    if engine.dialect.name == "postgresql":
+        with engine.begin() as connection:
+            _todays_sign_in(connection)
     # The import as it ran before 0011: step links written as they came.
     monkeypatch.setattr(writer, "derive_step_links", lambda plans, _report: plans)
     # Nor did a new archive get name-form rules then (0013 brings their tables).
@@ -465,6 +494,7 @@ async def test_an_imported_family_split_by_the_migration_goes_with_the_undo(
     # the SQLite archive was built with every table of today).
     if engine.dialect.name == "postgresql":
         with engine.begin() as connection:
+            _before_todays_sign_in(connection)
             _alembic(connection, command.upgrade, "head")
     async with database_bundle_on(url) as bundle:
         await owner.ok("POST", f"/api/imports/{job['id']}/undo")
