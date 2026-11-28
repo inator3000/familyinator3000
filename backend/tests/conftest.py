@@ -61,9 +61,10 @@ async def api_database(api_database_url: str) -> AsyncIterator[AsyncSessionBundl
 
 
 @pytest.fixture
-def stores(tmp_path):
+def stores(tmp_path, monkeypatch):
     from inator_backend_kit import DiskSpaceGuard
 
+    from app import config
     from app.infrastructure.file_store import DiskFileStore, get_file_store
     from app.infrastructure.import_archives import DiskImportArchives, get_import_archives
     from app.main import app
@@ -74,6 +75,11 @@ def stores(tmp_path):
     archives = DiskImportArchives(tmp_path / "family-files" / ".imports", store.guard)
     app.dependency_overrides[get_file_store] = lambda: store
     app.dependency_overrides[get_import_archives] = lambda: archives
+    # A workspace delete takes the folders through the providers themselves: they
+    # point at this test's directory too.
+    monkeypatch.setattr(config, "FAMILY_FILES_DIR", str(store.root))
+    get_file_store.cache_clear()
+    get_import_archives.cache_clear()
     app.dependency_overrides[get_import_limits] = lambda: LIMITS
     app.dependency_overrides[get_file_limits] = lambda: FILE_LIMITS
     try:
@@ -81,6 +87,8 @@ def stores(tmp_path):
     finally:
         for dependency in (get_file_store, get_import_archives, get_import_limits, get_file_limits):
             app.dependency_overrides.pop(dependency, None)
+        get_file_store.cache_clear()
+        get_import_archives.cache_clear()
 
 
 @pytest_asyncio.fixture

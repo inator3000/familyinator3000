@@ -13395,6 +13395,8 @@
         "type": "object"
       },
       "WorkspaceContentsOut": {
+        "additionalProperties": false,
+        "description": "What the archive holds, so Settings → General can say what a delete takes.",
         "properties": {
           "families": {
             "title": "Families",

@@ -15,7 +15,6 @@ import contextlib
 import logging
 import os
 import secrets
-import shutil
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -26,7 +25,7 @@ from inator_backend_kit.disk_space import INSUFFICIENT_STORAGE, INSUFFICIENT_STO
 from inator_backend_kit.errors import InsufficientStorageError
 
 from app import config
-from app.infrastructure.file_store import get_file_store
+from app.infrastructure.file_store import get_file_store, remove_workspace_folder
 
 LOGGER = logging.getLogger(__name__)
 
@@ -99,13 +98,7 @@ class DiskImportArchives:
     def remove_workspace(self, workspace_id: UUID) -> None:
         """A deleted workspace's uploads (the sweep would take them later anyway)."""
 
-        folder = self.root / workspace_id.hex
-        if folder.is_symlink() or not folder.is_dir():
-            return
-        try:
-            shutil.rmtree(folder)
-        except OSError:
-            LOGGER.warning("Could not remove a deleted workspace's uploads path=%s", folder)
+        remove_workspace_folder(self.root / workspace_id.hex)
 
     def sweep(self, keep: set[tuple[UUID, UUID]], older_than_seconds: float) -> int:
         """Remove uploads no import row names and received parts a killed

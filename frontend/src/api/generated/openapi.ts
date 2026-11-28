@@ -7090,7 +7090,10 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** WorkspaceContentsOut */
+        /**
+         * WorkspaceContentsOut
+         * @description What the archive holds, so Settings → General can say what a delete takes.
+         */
         WorkspaceContentsOut: {
             /** Families */
             families: number;

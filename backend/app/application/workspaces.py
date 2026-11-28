@@ -18,27 +18,13 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
-from inator_backend_kit.workspace_management import WorkspaceDetailOut
-from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.imports.preview import refuse_while_importing
 from app.application.name_forms import rules as name_form_rules
+from app.contracts.workspaces import WorkspaceContentsOut
 from db.models import Family, Media, Person, Place, Source
-
-
-class WorkspaceContentsOut(BaseModel):
-    people: int
-    families: int
-    places: int
-    sources: int
-    media: int
-    file_bytes: int
-
-
-class FamilyWorkspaceDetailOut(WorkspaceDetailOut):
-    contents: WorkspaceContentsOut
 
 
 async def seed_new_workspace(db: AsyncSession, workspace: Any, _owner: Any) -> None:

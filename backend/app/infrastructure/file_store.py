@@ -13,12 +13,15 @@ import logging
 import os
 import shutil
 from functools import lru_cache
+from pathlib import Path
 from uuid import UUID
 
 from inator_backend_kit import DiskSpaceGuard, file_storage
 
 from app import config
 from app.ports.files import Variant
+
+LOGGER = logging.getLogger(__name__)
 
 
 class DiskFileStore(file_storage.DiskFileStore[Variant]):
@@ -30,19 +33,18 @@ class DiskFileStore(file_storage.DiskFileStore[Variant]):
     def remove_workspace(self, workspace_id: UUID) -> None:
         """Every stored object of a deleted workspace: its folder, once the delete committed."""
 
-        _remove_tree(self.root / workspace_id.hex)
+        remove_workspace_folder(self.root / workspace_id.hex)
 
 
-def _remove_tree(path) -> None:
+def remove_workspace_folder(path: Path) -> None:
+    """A deleted workspace's folder in a store; a failure is logged, the delete stands."""
+
     if path.is_symlink() or not path.is_dir():
         return
     try:
         shutil.rmtree(path)
     except OSError:
         LOGGER.warning("Could not remove a deleted workspace's files path=%s", path, exc_info=True)
-
-
-LOGGER = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)
