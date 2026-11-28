@@ -30,8 +30,9 @@ upgrade, and back up the database.
 ### Setup
 
 Copy `.env.example` to `.env`, replace every placeholder (`JWT_SECRET` needs at
-least 32 bytes, or the app refuses to start), and expose read-only package
-credentials while building:
+least 32 bytes, or the app refuses to start), set `BOOTSTRAP_CODE`
+(`openssl rand -hex 16`; against an empty database the app refuses to start
+without it), and expose read-only package credentials while building:
 
 ```bash
 export REGISTRY_USER=your-gitea-user
@@ -40,12 +41,10 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml build
 docker compose up -d
 ```
 
-Before the first start, set `BOOTSTRAP_CODE` in `.env` (`openssl rand -hex 16`):
-against an empty database the app refuses to start without it. Open the
-Register page and create the first account with that code as its invite code;
-that account is the instance admin. Then remove the variable from `.env` (with
-accounts it is ignored, one warning) and invite everyone else from Settings →
-Invites. See "First account, admin and single sign-on".
+Open the Register page and create the first account with the `BOOTSTRAP_CODE`
+from `.env` as its invite code; that account is the instance admin. Then remove
+the variable from `.env` (with accounts it is ignored, one warning) and invite
+everyone else from Settings → Invites. See "First account, admin and single sign-on".
 
 An invite made in Settings stays redeemable for `INVITE_TTL_DAYS` days (7 when
 unset); the Generate invite dialog does not ask.
