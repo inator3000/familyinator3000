@@ -40,18 +40,12 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml build
 docker compose up -d
 ```
 
-Registration is invite-only. On its first start against an empty database the
-app creates one invite, valid for seven days; its code is not written to the
-logs. Print it with:
-
-```bash
-docker compose exec app /app/backend/.venv/bin/python -m inator_backend_kit.bootstrap_invite
-```
-
-Open the Register page, paste the code and create the first account; invite
-everyone else from Settings. The command prints the expiry on stderr and exits
-1 when no usable invite exists. Until someone has registered, every start
-creates a fresh invite when the last one expired unused.
+Before the first start, set `BOOTSTRAP_CODE` in `.env` (`openssl rand -hex 16`):
+against an empty database the app refuses to start without it. Open the
+Register page and create the first account with that code as its invite code;
+that account is the instance admin. Then remove the variable from `.env` (with
+accounts it is ignored, one warning) and invite everyone else from Settings →
+Invites. See "First account, admin and single sign-on".
 
 An invite made in Settings stays redeemable for `INVITE_TTL_DAYS` days (7 when
 unset); the Generate invite dialog does not ask.
@@ -110,6 +104,51 @@ turns them off (`/openapi.json` is always served). `DB_POOL_SIZE` (5) and
 `DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS` (60) let PostgreSQL cancel a longer
 statement and end a session left idle inside a transaction; `0` leaves
 PostgreSQL's own setting (no limit by default).
+
+## First account, admin and single sign-on
+
+The first account registers with `BOOTSTRAP_CODE` and is the instance admin.
+An install upgraded from an earlier release (migration `0026_instance_admin`)
+makes its oldest account the admin when it has none; an install that already
+has an admin keeps its roles.
+
+The admin has Settings → Instance: **Users** (make or remove admins, disable
+and enable accounts, a one-time password-reset link; Familyinator deletes no
+accounts, since an archive keeps who wrote what: disable one instead) and
+**Registration** (open, invite-only or closed; who may make invites: everyone
+on an install that had accounts before the upgrade, as before, the admin only
+on a new one). Disabling an account signs it out and revokes its API tokens;
+enabling it again lets it sign in, its old tokens stay revoked. Invites are
+stored as their SHA-256 and last four characters: the list shows
+`FAMILY-••••-••••-XXXX`, and the code itself only once, as it is made. Codes
+handed out before the upgrade keep working.
+
+Every account may set a picture (Settings → Account); the server crops and
+re-encodes it. A workspace has its own picture (Settings → Workspace → General).
+
+Single sign-on with an OpenID Connect provider (Authentik first) is off until
+`OIDC_ISSUER` and `OIDC_CLIENT_ID` are set. The provider's redirect URI is
+`<BROWSER_SESSION_PUBLIC_ORIGIN>/api/auth/oidc/sso/callback` (Settings →
+Instance → Registration shows it); accounts link it from Settings → Account.
+Accounts are matched by the provider's subject only, never by e-mail.
+
+| variable | default | meaning |
+|---|---|---|
+| `OIDC_ISSUER` | unset | the provider's issuer URL, `https://` only, exactly as its discovery document names it |
+| `OIDC_CLIENT_ID` | unset | the client ID at the provider |
+| `OIDC_CLIENT_SECRET` | unset | the client secret; unset makes a public client (PKCE only). Never stored or shown |
+| `OIDC_BUTTON_LABEL` | `SSO` | the provider's name on the sign-in button: "Sign in with Authentik" |
+| `OIDC_ENABLED` | `on` once configured | `off` hides the button and keeps the other values |
+| `OIDC_AUTO_REGISTER` | `off` | `on` makes an account on the first sign-in of an identity nobody has linked |
+| `PASSWORD_LOGIN` | `on` | `off` turns password sign-in off for everyone, but only once an admin has linked their own account |
+| `PASSWORD_LOGIN_BREAK_GLASS` | `off` | emergency only, see below |
+
+`PASSWORD_LOGIN_BREAK_GLASS` (`1`, `true`, `yes` or `on` count as on) lets admins
+sign in with their password while `PASSWORD_LOGIN=off`, for when the provider is
+down: set it, restart, sign in as an admin, then remove it and restart again.
+
+If a value cannot be used, the app does not start, and the log names the
+variable.
 
 ## Storage
 
