@@ -207,6 +207,26 @@ describe('workspaces', () => {
     expect(document.body.textContent).toContain('Only its owners can delete it.')
   })
 
+  it('an owner who makes themselves an editor is offered no invite action at once', async () => {
+    const owned = [TWO[0]!, { ...TWO[1]!, role: 'owner' }]
+    const router = await openApp('/', owned)
+    useAuthStore().setActiveWorkspace(SHARED)
+    await router.push('/settings/members')
+    await flushPromises()
+    expect(buttonNamed('+ Invite member')).toBeDefined()
+
+    // Another owner stays; the server now answers the caller as an editor.
+    ;(server.me as ReturnType<typeof account>).workspaces[1]!.role = 'editor'
+    const { SettingsMembersPage } = await import('@inator/ui-kit/v2')
+    wrapper!
+      .findComponent(SettingsMembersPage)
+      .vm.$emit('changed', [member('owner'), member('editor', true)])
+    await flushPromises()
+
+    expect(buttonNamed('+ Invite member')).toBeUndefined()
+    expect(sectionLabels()).not.toContain('Member invites')
+  })
+
   it('an owner makes a new archive from the Settings switcher and works in it', async () => {
     const router = await openApp('/settings/general', [TWO[0]!])
     expect(sectionLabels()).toContain('Member invites')

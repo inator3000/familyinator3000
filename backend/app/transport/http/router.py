@@ -1,7 +1,5 @@
 from fastapi import APIRouter
 
-from app.infrastructure.file_store import get_file_store
-from app.infrastructure.import_archives import get_import_archives
 from app.transport.http import (
     dates,
     events,
@@ -25,10 +23,7 @@ from app.transport.http import (
 )
 
 router = APIRouter()
-router.include_router(
-    workspaces.create_router(file_store=get_file_store, import_archives=get_import_archives),
-    prefix="/api",
-)
+router.include_router(workspaces.router, prefix="/api")
 router.include_router(people.router, prefix="/api")
 router.include_router(families.router, prefix="/api")
 router.include_router(events.router, prefix="/api")

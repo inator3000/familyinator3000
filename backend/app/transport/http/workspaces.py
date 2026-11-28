@@ -29,6 +29,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import workspaces
 from app.contracts.workspaces import FamilyWorkspaceDetailOut
+from app.infrastructure.file_store import get_file_store
+from app.infrastructure.import_archives import get_import_archives
 from app.transport.dependencies import jwt_workspace_config
 from db.models import ApiToken, BrowserSession, User, WorkspaceAvatar, WorkspaceInvite
 
@@ -80,3 +82,6 @@ def create_router(
         )
     )
     return router
+
+
+router = create_router(file_store=get_file_store, import_archives=get_import_archives)

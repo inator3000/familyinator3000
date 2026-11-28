@@ -144,12 +144,17 @@ async def test_a_delete_takes_the_rows_and_the_files_and_waits_for_an_import(api
         "DELETE", f"/api/workspaces/{workspace_id}", {"confirm_name": "doomed"}
     )
     assert (status, code) == (400, "workspace_confirm_mismatch")
+    # An upload left in the workspace's import folder goes with it too.
+    uploads = stores[1].root / workspace_id.replace("-", "")
+    uploads.mkdir(parents=True, exist_ok=True)
+    (uploads / "left-behind.upload").write_bytes(b"0 HEAD")
     await alice.ok("DELETE", f"/api/workspaces/{workspace_id}", {"confirm_name": "Doomed"})
 
     assert workspace_id not in [
         w["id"] for w in (await alice.ok("GET", "/api/auth/me"))["workspaces"]
     ]
     assert not folder.exists()
+    assert not uploads.exists()
     status, _code, _ = await in_shared.refused("GET", "/api/people")
     assert status in (403, 404)
 
