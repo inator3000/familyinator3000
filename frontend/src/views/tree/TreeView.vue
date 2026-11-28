@@ -671,21 +671,26 @@ watch(panel, (component) => {
   sheetRise.value = 0
   const element = component?.$el as HTMLElement | undefined
   if (!element) return
-  observer = new ResizeObserver(() => {
-    const host = canvas.value?.$el as HTMLElement | undefined
-    if (!host) return
-    const rise = host.getBoundingClientRect().bottom - element.getBoundingClientRect().top
-    sheetRise.value = Math.max(0, rise)
-  })
+  observer = new ResizeObserver(measureSheet)
   observer.observe(element, { box: 'border-box' })
 })
 onBeforeUnmount(() => observer?.disconnect())
+function measureSheet() {
+  const element = panel.value?.$el as HTMLElement | undefined
+  const host = canvas.value?.$el as HTMLElement | undefined
+  if (!element || !host) return
+  const rise = host.getBoundingClientRect().bottom - element.getBoundingClientRect().top
+  sheetRise.value = Math.max(0, rise)
+}
 const coverRight = computed(() => (isMobile.value || !selectedPerson.value ? 0 : 328 + 24))
 /** The phone's floating tab bar stands over the canvas's foot (the canvas runs on under it):
  * its reach, `--ik-app-tabs-height` (the safe area while the bar is away), measured off the
  * probe `.tree-foot`; nothing on a desktop. */
 const foot = ref<HTMLElement | null>(null)
 const footInset = useBoxHeight(() => foot.value)
+// The card moves with the bar (it hides while the keyboard is up) without changing its size,
+// which its observer would not see: measure its rise again.
+watch(footInset, measureSheet, { flush: 'post' })
 const coverBottom = computed(() =>
   isMobile.value && selectedPerson.value && !expanded.value
     ? sheetRise.value + 4
