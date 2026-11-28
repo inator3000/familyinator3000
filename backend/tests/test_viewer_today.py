@@ -1,5 +1,6 @@
-""" "Today" is the viewer's calendar date: the IANA zone their browser sends in
-X-Timezone, UTC without a valid one. At 2026-10-20 21:30 UTC it is already
+""" "Today" is the viewer's calendar date: the zone the account chose, else the
+IANA zone their browser sends in X-Timezone, else the one the account last
+reported, UTC without any. At 2026-10-20 21:30 UTC it is already
 21 October in Kyiv (00:30) and still 20 October in New York (17:30)."""
 
 from __future__ import annotations
@@ -111,3 +112,25 @@ async def test_no_request_is_the_utc_date(instant):
     finally:
         clock.viewer_zone.reset(token)
     assert clock.today().isoformat() == "2026-10-20"
+
+
+async def test_the_zone_the_account_chose_counts_without_the_header(api_database, instant):
+    """backend-kit's order: the account's choice, then X-Timezone, then the zone
+    it last reported, then UTC; a client without the header (a script with a
+    token) still counts in the chosen zone."""
+
+    alice = await member(api_database, "alice")
+    await born_21_october(alice)
+    new_york = replace(alice, zone="America/New_York")
+
+    await alice.ok("PATCH", "/api/auth/preferences", {"detected_time_zone": "Europe/Kyiv"})
+    assert (await alice.ok("GET", "/api/upcoming", days=1))["today"] == "2026-10-21"
+    assert (await new_york.ok("GET", "/api/upcoming", days=1))["today"] == "2026-10-20"
+
+    await alice.ok(
+        "PATCH", "/api/auth/preferences", {"time_zone": "Europe/Kyiv", "detected_time_zone": None}
+    )
+    for client in (alice, new_york):
+        page = await client.ok("GET", "/api/upcoming", days=1)
+        assert page["today"] == "2026-10-21", client.zone
+        assert (await client.ok("GET", "/api/dashboard"))["today"] == "2026-10-21", client.zone

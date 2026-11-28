@@ -10,13 +10,15 @@ from inator_backend_kit import (
     create_backend_dependencies,
     create_workspace_dependency_bundle,
     declare_dependency_error_responses,
+    iana_timezone,
     make_workspace_operation_dependency,
 )
 from inator_backend_kit.context import OperationContext
+from inator_backend_kit.preferences import load_preferences, request_time_zone
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
-from app.application import errors
+from app.application import clock, errors
 from app.application.imports.preview import refuse_while_importing
 from app.application.name_forms import rules as name_form_rules
 from app.application.places.map import MapTiles
@@ -27,6 +29,7 @@ from db.models import (
     ApiToken,
     BrowserSession,
     User,
+    UserPreferences,
     Workspace,
     WorkspaceAvatar,
     WorkspaceMembership,
@@ -98,6 +101,14 @@ async def get_family_context(
 
     if request.method.upper() not in READ_METHODS:
         await refuse_while_importing(db, workspace.workspace_id)
+    # The viewer's "today" (app/application/clock.py) once the account is known:
+    # backend-kit's request_time_zone, i.e. the zone chosen in Preferences, else
+    # the request's X-Timezone, else the zone the account last reported, else UTC.
+    # A client without the header (a script with a token) still counts in the
+    # chosen zone. ViewerZoneMiddleware set the header's zone for the request and
+    # resets the value when it ends.
+    preferences = await load_preferences(db, UserPreferences, workspace.actor_id)
+    clock.viewer_zone.set(iana_timezone(request_time_zone(request, preferences)))
     return workspace
 
 

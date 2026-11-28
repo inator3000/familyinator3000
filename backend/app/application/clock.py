@@ -1,10 +1,11 @@
-"""The viewer's "today": the calendar date in the time zone of the browser
-that asked.
+"""The viewer's "today": the calendar date in the viewer's time zone.
 
-A request names its IANA zone in the ``X-Timezone`` header (the UI kit's
-client sends it); the transport puts it in ``viewer_zone`` for the request
-(app/transport/timezone.py, backend-kit's ``header_time_zone``). Without one
-(a missing or unknown zone, jobs, the CLI) today is the UTC date.
+The transport puts the zone in ``viewer_zone`` for the request: the one the
+``X-Timezone`` header names (the UI kit's client sends it; app/transport/
+timezone.py, backend-kit's ``header_time_zone``), and on archive routes, once
+the account is known, backend-kit's ``request_time_zone`` (the zone chosen in
+Preferences, else the header's, else the one the account last reported;
+``get_family_context``). Without one (jobs, the CLI) today is the UTC date.
 
 An ambient request value, on purpose and as an exception: the viewer's day
 reaches every summary (ages, living, upcoming dates) and every "today" place

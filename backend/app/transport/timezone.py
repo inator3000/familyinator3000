@@ -4,7 +4,9 @@ The UI kit's API client names the page's zone on every call (the one chosen in
 Settings → Preferences, else the browser's), so "today" (upcoming dates, ages,
 years, living, today's place names) is the viewer's calendar date, not the
 server's. backend-kit's ``header_time_zone`` reads it: only a zone is taken
-from the client, never a date; a missing or unknown one is none (UTC).
+from the client, never a date; a missing or unknown one is none (UTC). Archive
+routes then replace it with the account's ``request_time_zone``
+(``get_family_context``): a zone chosen in Preferences beats the header.
 """
 
 from __future__ import annotations
