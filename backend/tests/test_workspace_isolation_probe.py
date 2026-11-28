@@ -12,6 +12,7 @@ PostgreSQL alike.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 import re
 from datetime import UTC, datetime
 
@@ -42,7 +43,10 @@ def client(m: Member):
             request.url,
             body=body,
             content_type="application/json" if body is not None else None,
-            headers={"authorization": f"Bearer {m.token}"},
+            headers={
+                "authorization": f"Bearer {m.token}",
+                **({"x-workspace-id": m.workspace} if m.workspace is not None else {}),
+            },
             client_host=m.host,
         )
         return ProbeResponse(status, out.decode("utf-8", "replace"))
@@ -234,6 +238,18 @@ async def seed(m: Member, tag: str, database, stores) -> dict[str, str]:
     ids["import_review"] = job["id"]
     entries = (await m.ok("GET", "/api/missing-media"))["items"]
     ids["entry_id"] = entries[0]["id"]
+    # Workspace management: a shared archive of m's with a pending invite and two
+    # members (one to change, one to remove), and one to delete.
+    shared = await m.ok("POST", "/api/workspaces", {"name": f"Shared{tag}"})
+    ids["workspace_id"] = shared["id"]
+    invites = f"/api/workspaces/{shared['id']}/invites"
+    ids["invite_id"] = (await m.ok("POST", invites, {"note": f"Invite{tag}"}))["id"]
+    for key in ("member_id", "member2_id"):
+        joiner = await member(database, f"joiner{tag.lower()}")
+        code = (await m.ok("POST", invites, {}))["code"]
+        await joiner.ok("POST", f"/api/workspace-invites/{code}/accept")
+        ids[key] = (await joiner.ok("GET", "/api/auth/me"))["id"]
+    ids["doomed_workspace"] = (await m.ok("POST", "/api/workspaces", {"name": "Doomed"}))["id"]
     # Lists of the latest edits show this person again, not only the import's.
     await m.ok("PATCH", f"/api/people/{ids['person_id']}", {"biography": f"Bio{tag}"})
     return ids
@@ -306,6 +322,8 @@ SEPARATE = dict(
         _own("DELETE /api/name-forms/patronymics/{rule_id}", rule_id="pat_rule"),
         _own("PATCH /api/name-forms/surnames/{rule_id}", rule_id="sur_rule"),
         _own("DELETE /api/name-forms/surnames/{rule_id}", rule_id="sur_rule"),
+        _own("DELETE /api/workspaces/{workspace_id}", workspace_id="doomed_workspace"),
+        _own("DELETE /api/workspaces/{workspace_id}/members/{member_id}", member_id="member2_id"),
     ]
 )
 # B's twin of a row only A's control needs fresh: no read B makes returns it, and the
@@ -323,9 +341,15 @@ SEEN_BY_B = {
 _EXPORT_TIME = re.compile(r"\n1 DATE [^\n]*\n2 TIME [0-9:]+")
 
 
+async def in_personal(m: Member) -> Member:
+    """``m`` sending its personal workspace: with a shared one too, the header is required."""
+
+    return replace(m, workspace=(await m.ok("GET", "/api/auth/me"))["default_workspace_id"])
+
+
 async def test_no_route_tells_another_workspace_apart_from_nothing(api_database, stores, today):
-    alice = await member(api_database, "alice")
-    bob = await member(api_database, "bob")
+    alice = await in_personal(await member(api_database, "alice"))
+    bob = await in_personal(await member(api_database, "bob"))
     a = await seed(alice, "Aaa", api_database, stores)
     b = await seed(bob, "Bbb", api_database, stores)
     from app.main import app
@@ -374,6 +398,8 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             "NoteBbb",
             "invBbb",
             "tokBbb",
+            "SharedBbb",
+            "InviteBbb",
         ],
         shared_values={"name": "Ostap", "relation": "child"},
         route_ids=route_ids,
@@ -531,6 +557,10 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             "PATCH /api/name-forms/patronymics/{rule_id}": {"son": "x"},
             "PATCH /api/name-forms/surnames/{rule_id}": {"feminine": "x"},
             "POST /api/imports/{import_id}/encoding": {"encoding": None},
+            "PATCH /api/workspaces/{workspace_id}": {"name": "Renamed"},
+            "DELETE /api/workspaces/{workspace_id}": {"confirm_name": "Doomed"},
+            "PATCH /api/workspaces/{workspace_id}/members/{member_id}": {"role": "viewer"},
+            "POST /api/workspaces/{workspace_id}/invites": {"role": "viewer"},
         },
         excluded={
             "POST /api/auth/login": "signs in by name, no workspace id",
@@ -556,6 +586,24 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                 "workspace's rows only"
             ),
             "POST /api/imports/gedcom": "a raw upload; the kit probe sends JSON",
+            "PUT /api/workspaces/{workspace_id}/avatar": (
+                "a multipart upload the kit probe cannot send; "
+                "test_workspace_management: another workspace's id is 404 workspace_not_found"
+            ),
+            "GET /api/workspaces/{workspace_id}/avatar/{version}": (
+                "the version is the picture's digest, which the probe cannot know; "
+                "test_workspace_management: a non-member is 404 avatar.not_found"
+            ),
+            **{
+                route: (
+                    "an invite link's code is the capability to join its workspace, by "
+                    "design; test_workspace_management covers a used code"
+                )
+                for route in (
+                    "GET /api/workspace-invites/{code}",
+                    "POST /api/workspace-invites/{code}/accept",
+                )
+            },
             "POST /api/media": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/files": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/zip": "a raw ZIP; the kit probe sends JSON",
@@ -594,6 +642,11 @@ NOT_OWNED_MODELS = {
     "suggestion_dismissals": "Not needed answers, keyed by (workspace, person, kind)",
     "suggestion_groups_off": "the archive's Research suggestions switches, keyed by (workspace, group)",
     "archive_switches": "the archive's Settings switches (Upcoming), keyed by (workspace, switch)",
+    "workspace_avatars": "backend-kit workspace_avatars: one picture per workspace (its key)",
+    "workspace_invites": (
+        "backend-kit workspace_management: an invite link is looked up by its code from "
+        "outside the workspace"
+    ),
 }
 
 

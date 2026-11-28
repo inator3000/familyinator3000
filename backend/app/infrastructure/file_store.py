@@ -9,8 +9,11 @@ ever comes from the client. Writes are atomic and the kit's
 
 from __future__ import annotations
 
+import logging
 import os
+import shutil
 from functools import lru_cache
+from uuid import UUID
 
 from inator_backend_kit import DiskSpaceGuard, file_storage
 
@@ -23,6 +26,23 @@ class DiskFileStore(file_storage.DiskFileStore[Variant]):
 
     def __init__(self, root: str | os.PathLike[str], guard: DiskSpaceGuard | None = None) -> None:
         super().__init__(root, guard, variants=Variant)
+
+    def remove_workspace(self, workspace_id: UUID) -> None:
+        """Every stored object of a deleted workspace: its folder, once the delete committed."""
+
+        _remove_tree(self.root / workspace_id.hex)
+
+
+def _remove_tree(path) -> None:
+    if path.is_symlink() or not path.is_dir():
+        return
+    try:
+        shutil.rmtree(path)
+    except OSError:
+        LOGGER.warning("Could not remove a deleted workspace's files path=%s", path, exc_info=True)
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 @lru_cache(maxsize=1)

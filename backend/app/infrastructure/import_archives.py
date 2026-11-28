@@ -15,6 +15,7 @@ import contextlib
 import logging
 import os
 import secrets
+import shutil
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -94,6 +95,17 @@ class DiskImportArchives:
             path.unlink(missing_ok=True)
         except OSError:
             LOGGER.warning("Could not remove an import archive path=%s", path, exc_info=True)
+
+    def remove_workspace(self, workspace_id: UUID) -> None:
+        """A deleted workspace's uploads (the sweep would take them later anyway)."""
+
+        folder = self.root / workspace_id.hex
+        if folder.is_symlink() or not folder.is_dir():
+            return
+        try:
+            shutil.rmtree(folder)
+        except OSError:
+            LOGGER.warning("Could not remove a deleted workspace's uploads path=%s", folder)
 
     def sweep(self, keep: set[tuple[UUID, UUID]], older_than_seconds: float) -> int:
         """Remove uploads no import row names and received parts a killed

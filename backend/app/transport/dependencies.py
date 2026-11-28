@@ -23,7 +23,14 @@ from app.application.places.map import MapTiles
 from app.ports.files import FileLimits
 from app.ports.imports import ImportLimits
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import ApiToken, BrowserSession, User, Workspace, WorkspaceMembership
+from db.models import (
+    ApiToken,
+    BrowserSession,
+    User,
+    Workspace,
+    WorkspaceAvatar,
+    WorkspaceMembership,
+)
 from db.session import get_session
 
 _deps = create_backend_dependencies(
@@ -43,6 +50,8 @@ _workspace_dependencies = create_workspace_dependency_bundle(
     membership_model=WorkspaceMembership,
     dependencies=_deps,
     personal_workspace_name=lambda _user: "Personal",
+    # Each workspace's picture in /auth/me and GET /workspaces (``avatar``).
+    workspace_avatar_model=WorkspaceAvatar,
 )
 
 jwt_workspace_config: WorkspaceConfig = _workspace_dependencies.jwt_config

@@ -165,7 +165,10 @@ async def upload(member: Member, data: bytes, name: str = "family.ged") -> tuple
         f"/api/imports/gedcom?name={name}",
         body=data,
         content_type="application/octet-stream",
-        headers={"authorization": f"Bearer {member.token}"},
+        headers={
+            "authorization": f"Bearer {member.token}",
+            **({"x-workspace-id": member.workspace} if member.workspace is not None else {}),
+        },
         client_host=member.host,
     )
     return status, json.loads(body) if body else {}

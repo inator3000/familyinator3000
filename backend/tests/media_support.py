@@ -155,7 +155,10 @@ async def upload_many(member: Member, files: list[tuple[bytes, str]], **fields: 
         "/api/media",
         body=body,
         content_type=multipart_type,
-        headers={"authorization": f"Bearer {member.token}"},
+        headers={
+            "authorization": f"Bearer {member.token}",
+            **({"x-workspace-id": member.workspace} if member.workspace is not None else {}),
+        },
         client_host=member.host,
     )
     return status, (json.loads(response) if response else {})

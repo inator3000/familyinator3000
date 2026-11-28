@@ -18,6 +18,8 @@ from inator_backend_kit import (
     WorkspaceOwnedMixin,
 )
 from inator_backend_kit.preferences import UUIDv7UserPreferencesMixin
+from inator_backend_kit.workspace_avatars import WorkspaceAvatarMixin
+from inator_backend_kit.workspace_management import UUIDv7UserWorkspaceInviteMixin
 from sqlalchemy import (
     JSON,
     BigInteger,
@@ -119,6 +121,23 @@ class WorkspaceMembership(UUIDv7WorkspaceMembershipMixin, Base):
     workspace: Mapped[Workspace] = relationship(back_populates="memberships")
     user: Mapped[User] = relationship(
         back_populates="workspace_memberships", foreign_keys="WorkspaceMembership.user_id"
+    )
+
+
+class WorkspaceAvatar(WorkspaceAvatarMixin, Base):
+    """A workspace's picture (backend-kit ``workspace_avatars``), deleted with it."""
+
+    __tablename__ = "workspace_avatars"
+
+
+class WorkspaceInvite(UUIDv7UserWorkspaceInviteMixin, Base):
+    """A link that brings an existing account into a workspace as an editor or a viewer
+    (backend-kit ``workspace_management``): only its code's SHA-256 is kept, it is good
+    once, and it goes with the workspace."""
+
+    __tablename__ = "workspace_invites"
+    __table_args__ = (
+        CheckConstraint("role IN ('editor', 'viewer')", name="ck_workspace_invites_role"),
     )
 
 
