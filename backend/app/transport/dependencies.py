@@ -89,6 +89,21 @@ get_import_context = make_workspace_operation_dependency(
 )
 
 
+async def count_days_in_the_accounts_zone(
+    request: Request, db: AsyncSession, workspace: OperationContext
+) -> None:
+    """The viewer's "today" (app/application/clock.py) once the account is known:
+    backend-kit's ``request_time_zone``, i.e. the zone chosen in Preferences, else
+    the request's X-Timezone, else the zone the account last reported, else UTC.
+    A client without the header (a script with a token) still counts in the
+    chosen zone. Every workspace context calls it (``get_family_context``,
+    ``get_member_context``); ViewerZoneMiddleware set the header's zone for the
+    request and resets the value when it ends."""
+
+    preferences = await load_preferences(db, UserPreferences, workspace.actor_id)
+    clock.viewer_zone.set(iana_timezone(request_time_zone(request, preferences)))
+
+
 async def get_family_context(
     request: Request,
     workspace: OperationContext = Depends(get_import_context),
@@ -101,14 +116,7 @@ async def get_family_context(
 
     if request.method.upper() not in READ_METHODS:
         await refuse_while_importing(db, workspace.workspace_id)
-    # The viewer's "today" (app/application/clock.py) once the account is known:
-    # backend-kit's request_time_zone, i.e. the zone chosen in Preferences, else
-    # the request's X-Timezone, else the zone the account last reported, else UTC.
-    # A client without the header (a script with a token) still counts in the
-    # chosen zone. ViewerZoneMiddleware set the header's zone for the request and
-    # resets the value when it ends.
-    preferences = await load_preferences(db, UserPreferences, workspace.actor_id)
-    clock.viewer_zone.set(iana_timezone(request_time_zone(request, preferences)))
+    await count_days_in_the_accounts_zone(request, db, workspace)
     return workspace
 
 
@@ -125,13 +133,22 @@ declare_dependency_error_responses(
 
 # A member's own settings (the home person): every member, viewers too, and open
 # while an import runs (they are not the archive's).
-get_member_context = make_workspace_operation_dependency(
+_get_member_operation_context = make_workspace_operation_dependency(
     get_current_workspace,
     get_db,
     read_methods=READ_METHODS,
     write_roles={"owner", "editor", "viewer"},
     close_authorization_transaction=False,
 )
+
+
+async def get_member_context(
+    request: Request,
+    workspace: OperationContext = Depends(_get_member_operation_context),
+    db: AsyncSession = Depends(get_db),
+) -> OperationContext:
+    await count_days_in_the_accounts_zone(request, db, workspace)
+    return workspace
 
 
 def mutation_uow_factory(db: AsyncSession) -> UnitOfWorkFactory:

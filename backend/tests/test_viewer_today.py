@@ -120,7 +120,8 @@ async def test_the_zone_the_account_chose_counts_without_the_header(api_database
     token) still counts in the chosen zone."""
 
     alice = await member(api_database, "alice")
-    await born_21_october(alice)
+    zoriana = await born_21_october(alice)
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": zoriana["id"]})
     new_york = replace(alice, zone="America/New_York")
 
     await alice.ok("PATCH", "/api/auth/preferences", {"detected_time_zone": "Europe/Kyiv"})
@@ -134,3 +135,6 @@ async def test_the_zone_the_account_chose_counts_without_the_header(api_database
         page = await client.ok("GET", "/api/upcoming", days=1)
         assert page["today"] == "2026-10-21", client.zone
         assert (await client.ok("GET", "/api/dashboard"))["today"] == "2026-10-21", client.zone
+        # The member's own routes count in the same zone as the archive's.
+        assert (await client.ok("GET", f"/api/people/{zoriana['id']}"))["age"] == 9, client.zone
+        assert (await client.ok("GET", "/api/me/home-person"))["person"]["age"] == 9, client.zone

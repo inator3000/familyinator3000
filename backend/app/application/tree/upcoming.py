@@ -1,7 +1,7 @@
 """Upcoming dates: birthdays, wedding and death anniversaries in the next N days.
 
 The Dashboard card and the Timeline's Upcoming order read the same list. Days
-count from the viewer's today (``clock.today``: the browser's zone), today
+count from the viewer's today (``clock.today``: the viewer's zone, see clock.py), today
 included. An exact single-day date recurs; a 29 February falls on 28 February in
 a common year. An event in its own year (0 years) is not an anniversary yet.
 
