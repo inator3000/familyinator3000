@@ -1,15 +1,20 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import {
   SettingsAccountPage,
   SettingsDialog,
   SettingsInvitesPage,
+  SettingsMemberInvitesPage,
   SettingsPreferencesPage,
   SettingsSessionsPage,
   SettingsTokensPage,
   icons,
+  navIcons,
+  newWorkspaceDialogOpen,
   requestFailureMessage,
   settingsSections,
+  switchWorkspace,
   useInviteManager,
   usePasswordChange,
   useToast,
@@ -18,27 +23,60 @@ import {
 } from '@inator/ui-kit/v2'
 import { kit, transport } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
+import { ROLE_HINTS } from '../../lib/workspaces'
 import ArchiveSettings from './ArchiveSettings.vue'
+import WorkspaceGeneral from './WorkspaceGeneral.vue'
+import WorkspaceMembers from './WorkspaceMembers.vue'
 
 // Settings as the kit's dialog over the page, each page one flat URL
 // (/settings/<key>) in the kit's groups: Account (Account, Preferences: how
 // dates and times are written, kept on the account; API tokens, Invites),
-// Security (Sessions: where the account is signed in) and Workspace (Archive:
+// Security (Sessions: where the account is signed in) and Workspace (General:
+// the archive's picture, name, contents, leaving and deleting it; Members and,
+// for its owners, Member invites: backend-kit's workspace management; Archive:
 // name forms, research suggestions, upcoming dates and the GEDCOM export, the
-// archive's own settings). Family has no workspace management, no instance
-// admin and no notifications, so no General, Members, Users, Registration or
-// Notifications.
+// archive's own settings). The Workspace heading switches archives and makes a
+// new one. Family has no instance admin and no notifications.
 const auth = useAuthStore()
 const router = useRouter()
 const toast = useToast()
 const origin = window.location.origin
 
-const sections: SettingsDialogSection[] = [
+// The archives to switch between (the dialog's Workspace heading) and the one in use.
+const workspaces = computed(() =>
+  (auth.user?.workspaces ?? []).map((one) => ({
+    id: String(one.id),
+    name: one.name,
+    avatar: one.avatar ?? null,
+  })),
+)
+const activeId = computed(() =>
+  String(auth.activeWorkspaceId ?? auth.user?.default_workspace_id ?? ''),
+)
+const active = computed(() =>
+  auth.user?.workspaces?.find((one) => String(one.id) === activeId.value),
+)
+const owner = computed(() => active.value?.role === 'owner')
+
+const sections = computed<SettingsDialogSection[]>(() => [
   settingsSections.account,
   settingsSections.preferences,
   settingsSections.tokens,
   settingsSections.invites,
   settingsSections.sessions,
+  settingsSections.general,
+  settingsSections.members,
+  ...(owner.value
+    ? [
+        {
+          key: 'member-invites',
+          label: 'Member invites',
+          group: 'workspace',
+          icon: navIcons.invites,
+          keywords: ['invite', 'link', 'join'],
+        } satisfies SettingsDialogSection,
+      ]
+    : []),
   {
     key: 'archive',
     label: 'Archive',
@@ -56,6 +94,26 @@ const sections: SettingsDialogSection[] = [
       'export',
       'gedcom',
     ],
+  },
+])
+
+// Switched from the dialog's heading: the same Settings page opens again in the new archive.
+function selectWorkspace(id: string | number) {
+  void switchWorkspace(
+    router,
+    auth.setActiveWorkspace,
+    String(id),
+    router.currentRoute.value.fullPath,
+  )
+}
+const workspaceActions = [
+  {
+    key: 'new',
+    label: 'New workspace',
+    icon: navIcons.add,
+    onSelect: () => {
+      newWorkspaceDialogOpen.value = true
+    },
   },
 ]
 
@@ -108,7 +166,14 @@ const invites = useInviteManager({
 </script>
 
 <template>
-  <SettingsDialog :sections="sections" searchable>
+  <SettingsDialog
+    :sections="sections"
+    searchable
+    :workspaces="workspaces"
+    :active-workspace="activeId"
+    :workspace-actions="workspaceActions"
+    @select-workspace="selectWorkspace"
+  >
     <template #default="{ section }">
       <SettingsAccountPage
         v-if="section === 'account'"
@@ -129,6 +194,20 @@ const invites = useInviteManager({
         v-else-if="section === 'sessions'"
         :routes="kit.sessions"
         @signed-out="signedOut"
+      />
+      <WorkspaceGeneral v-else-if="section === 'general'" :id="activeId" />
+      <WorkspaceMembers
+        v-else-if="section === 'members'"
+        :id="activeId"
+        :name="active?.name ?? ''"
+        :owner="owner"
+      />
+      <SettingsMemberInvitesPage
+        v-else-if="section === 'member-invites' && owner"
+        :routes="kit.workspaces"
+        :workspace-id="activeId"
+        :workspace-name="active?.name ?? ''"
+        :role-hints="ROLE_HINTS"
       />
       <ArchiveSettings v-else-if="section === 'archive'" />
     </template>

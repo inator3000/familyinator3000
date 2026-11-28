@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Settings is the kit's dialog over the page (/settings/<section>): the
 // account, how dates and times are written (the account's, saved on the
-// server), API tokens, invites, where the account is signed in, and the
-// archive's own settings. The real API client runs; only the network under it
+// server), API tokens, invites, where the account is signed in, the archive's
+// General, Members and Member invites, and the archive's own settings. The real API client runs; only the network under it
 // is replaced.
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
@@ -149,6 +149,11 @@ describe('Settings', () => {
       ['API tokens', '/settings/tokens'],
       ['Invites', '/settings/invites'],
       ['Sessions', '/settings/sessions'],
+      // Workspace: the archive's General and Members, an owner's Member invites, and
+      // the archive's own settings.
+      ['General', '/settings/general'],
+      ['Members', '/settings/members'],
+      ['Member invites', '/settings/member-invites'],
       ['Archive', '/settings/archive'],
     ])
   })

@@ -1,4 +1,4 @@
-import type { KitInvite } from '@inator/ui-kit/api'
+import type { KitInvite, KitWorkspaceDetail } from '@inator/ui-kit/api'
 import type { components, paths } from './generated/openapi'
 
 type Component<Name extends keyof components['schemas']> = components['schemas'][Name]
@@ -55,6 +55,15 @@ export type ApiToken = DeclaredFields<Component<'WorkspaceApiTokenOut'>>
  * @public
  */
 export const sameInvite: KitInvite = {} as Component<'InviteOut'>
+/** `GET /workspaces/{id}`: the kit's detail and what the archive holds (`contents`). */
+export type WorkspaceDetail = DeclaredFields<Component<'FamilyWorkspaceDetailOut'>>
+export type WorkspaceContents = DeclaredFields<Component<'WorkspaceContentsOut'>>
+/**
+ * Holds the kit's copy of the workspace detail (`createKitRoutes().workspaces.detail`) to
+ * this backend's contract; it only has to compile.
+ * @public
+ */
+export const sameWorkspaceDetail: KitWorkspaceDetail = {} as WorkspaceDetail
 
 type Query<Path extends keyof paths> = paths[Path] extends {
   get: { parameters: { query?: infer Q } }

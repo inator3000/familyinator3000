@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   ArchiveOutline,
   GitNetworkOutline,
@@ -10,10 +10,22 @@ import {
   PeopleOutline,
   TimeOutline,
 } from '@vicons/ionicons5'
-import { AppScaffold, InlineNotice, menuItem, navIcons, PageRouterView } from '@inator/ui-kit/v2'
+import {
+  AppScaffold,
+  InlineNotice,
+  JoinWorkspaceRoute,
+  menuItem,
+  NewWorkspaceDialog,
+  navIcons,
+  newWorkspaceDialogOpen,
+  PageRouterView,
+  switchWorkspace,
+  useModalRoute,
+} from '@inator/ui-kit/v2'
 import { createInatorTheme } from '@inator/ui-kit'
 import { NConfigProvider, darkTheme } from 'naive-ui'
 import '@inator/ui-kit/style/core.css'
+import { kit } from './api/client'
 import { searchSources } from './lib/globalSearch'
 import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
@@ -21,6 +33,7 @@ import { useAuthStore } from './stores/auth'
 import AppSettings from './views/settings/AppSettings.vue'
 
 const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
@@ -29,7 +42,7 @@ const isPublic = computed(() => !!route.meta.public)
 const archive = useArchiveImportStore()
 const signedIn = computed(() => auth.isAuthenticated && !isPublic.value)
 watch(
-  [signedIn, () => route.path],
+  [signedIn, () => route.path, () => auth.activeWorkspaceId],
   ([yes]) => {
     if (yes) void archive.check()
     else archive.reset()
@@ -77,6 +90,29 @@ const search = searchSources([
 // The account block at the sidebar's foot (the phone's More): its menu holds
 // Settings and Sign out.
 const account = computed(() => (auth.user ? { name: auth.user.username || 'Account' } : undefined))
+// The account block at the sidebar's foot: the user and the archives to switch between,
+// each with its picture (backend-kit workspace avatars), the initial without one.
+const workspaces = computed(() =>
+  (auth.user?.workspaces ?? []).map((one) => ({
+    id: String(one.id),
+    name: one.name,
+    avatar: one.avatar ?? null,
+  })),
+)
+// Under the workspaces in the account menu; Settings → Workspace's switcher makes a new one.
+const workspaceNav = [menuItem('Manage workspaces', '/settings/general', navIcons.workspaces)]
+// Switching works in place: the page and Settings' screen load the new archive's data.
+function selectWorkspace(id: string | number) {
+  void switchWorkspace(router, auth.setActiveWorkspace, String(id))
+}
+async function openWorkspace(workspace: { id: string | number }) {
+  await auth.refreshMe()
+  return switchWorkspace(router, auth.setActiveWorkspace, String(workspace.id))
+}
+// An invite's link (/join/<code>) is a dialog over the page.
+const joinModal = useModalRoute()
+const joinCode = computed(() => (route.name === 'join' ? String(route.params.code ?? '') : ''))
+
 const brandColors = {
   primary: '#8b9ef7',
   primaryHover: '#a5b4fa',
@@ -100,6 +136,10 @@ const themeOverrides = createInatorTheme(brandColors)
       search-placeholder="Search people, places, sources…"
       :sign-out="auth.logout"
       :account="account"
+      :workspaces="workspaces"
+      :active-workspace="auth.activeWorkspaceId ?? undefined"
+      :workspace-nav="workspaceNav"
+      @select-workspace="selectWorkspace"
       phone-tabs
       phone-tabs-more="always"
       phone-tabs-style="floating"
@@ -120,6 +160,21 @@ const themeOverrides = createInatorTheme(brandColors)
         <PageRouterView />
       </div>
       <AppSettings />
+      <!-- Settings → Workspace's switcher opens it over the dialog. -->
+      <NewWorkspaceDialog
+        v-model:show="newWorkspaceDialogOpen"
+        :create="kit.workspaces.create"
+        :open="openWorkspace"
+        hint="You can rename it later. People, places and sources start empty."
+      />
+      <JoinWorkspaceRoute
+        :code="joinCode"
+        :routes="kit.workspaces"
+        :workspaces="workspaces"
+        :refresh="auth.refreshMe"
+        :switch-to="(id) => switchWorkspace(router, auth.setActiveWorkspace, id)"
+        @close="joinModal.close()"
+      />
     </AppScaffold>
   </NConfigProvider>
 </template>
