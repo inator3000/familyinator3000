@@ -119,7 +119,12 @@ MULTI_LINE = {"note", "biography", "description", "address", "excerpt"}
 DATE_PARTS = {"text", "phrase"}
 # The kit trims a pasted invite code (and its line break) in the route; only a
 # NUL is refused by the schema.
-NUL_ONLY = {("POST", "/api/auth/register", ("invite_code",))}
+# A workspace's delete confirmation is compared with its name, never stored:
+# a line break only fails the comparison (backend-kit 2.16.3).
+NUL_ONLY = {
+    ("POST", "/api/auth/register", ("invite_code",)),
+    ("DELETE", "/api/workspaces/workspace_id", ("confirm_name",)),
+}
 # Checked against their own stricter rule, which refuses a line break by the
 # field's name too: a time zone is an IANA name from the zone list, a locale a
 # BCP 47 tag (backend-kit preferences).
@@ -128,8 +133,8 @@ OWN_RULE = {("PATCH", "/api/auth/preferences")}
 
 def _keeps_lines(path: str, field: tuple) -> bool:
     leaf = field[-1]
-    if path == "/api/invites":
-        return False  # the kit's invite note is one line
+    if path in ("/api/invites", "/api/workspaces/workspace_id/invites"):
+        return False  # the kit's invite notes (instance and workspace) are one line
     if leaf in MULTI_LINE:
         return True
     # A date, or a place name's or parent link's period of validity.
