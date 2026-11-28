@@ -12,8 +12,8 @@ PostgreSQL alike.
 from __future__ import annotations
 
 import json
-from dataclasses import replace
 import re
+from dataclasses import replace
 from datetime import UTC, datetime
 
 import pytest

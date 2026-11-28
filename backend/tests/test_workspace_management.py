@@ -95,7 +95,9 @@ async def test_an_editor_manages_no_member_and_no_invite_but_may_leave(api_datab
     assert status == 403
 
     await bob.ok("DELETE", f"/api/workspaces/{workspace_id}/members/{bob_in_user(detail)}")
-    assert workspace_id not in [w["id"] for w in (await bob.ok("GET", "/api/auth/me"))["workspaces"]]
+    assert workspace_id not in [
+        w["id"] for w in (await bob.ok("GET", "/api/auth/me"))["workspaces"]
+    ]
     status, _code, _ = await bob_in.refused("GET", "/api/people")
     assert status in (403, 404)
 
@@ -118,9 +120,7 @@ async def test_the_only_owner_keeps_the_workspace_and_a_personal_one_stays(api_d
     assert (status, code) == (409, "workspace_personal")
 
 
-async def test_a_delete_takes_the_rows_and_the_files_and_waits_for_an_import(
-    api_database, stores
-):
+async def test_a_delete_takes_the_rows_and_the_files_and_waits_for_an_import(api_database, stores):
     alice = await member(api_database, "alice")
     workspace_id, in_shared = await shared(alice, "Doomed")
     await in_shared.person(name("Gone", "Soon"))
@@ -164,9 +164,7 @@ async def test_a_used_invite_link_is_not_good_again(api_database):
     preview = await bob.ok("GET", f"/api/workspace-invites/{invite['code']}")
     assert (preview["workspace_name"], preview["role"]) == ("Kovalenko archive", "editor")
     await bob.ok("POST", f"/api/workspace-invites/{invite['code']}/accept")
-    status, code, _ = await carol.refused(
-        "POST", f"/api/workspace-invites/{invite['code']}/accept"
-    )
+    status, code, _ = await carol.refused("POST", f"/api/workspace-invites/{invite['code']}/accept")
     assert (status, code) == (404, "workspace_invite_not_found")
 
 
