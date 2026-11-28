@@ -409,15 +409,24 @@ async def _no_rules(_db, _workspace_id) -> None:
 
 
 # Today's sign-in writes each session's browser and how it signed in (0023) and
-# /auth/me reads the account's preferences (0024). On PostgreSQL at 0010 the
-# member signs in with today's code, so those columns and that table are there
-# for the import's run and go again before the upgrade to head brings them.
+# /auth/me reads the account's preferences (0024); an account carries its admin
+# columns, an invite its hint, and sign-up reads the instance settings and the
+# account's picture (0026). On PostgreSQL at 0010 the member signs in with
+# today's code, so those columns and tables are there for the import's run and
+# go again before the upgrade to head brings them.
 SESSION_COLUMNS = (
     ("user_agent", 512),
     ("ip_address", 64),
     ("auth_method", 16),
     ("auth_provider", 64),
 )
+TODAYS_COLUMNS = (
+    ("users", "disabled_at", "TIMESTAMP WITH TIME ZONE"),
+    ("users", "password_reset_hash", "VARCHAR(64)"),
+    ("users", "password_reset_expires_at", "TIMESTAMP WITH TIME ZONE"),
+    ("invite_codes", "code_hint", "VARCHAR(8)"),
+)
+TODAYS_TABLES = ("user_preferences", "kit_settings", "user_avatars", "oidc_identities")
 
 
 def _todays_sign_in(connection) -> None:
@@ -425,11 +434,17 @@ def _todays_sign_in(connection) -> None:
         connection.exec_driver_sql(
             f"ALTER TABLE browser_sessions ADD COLUMN {column} VARCHAR({length})"
         )
-    Base.metadata.tables["user_preferences"].create(connection)
+    for table, column, kind in TODAYS_COLUMNS:
+        connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
+    for table in TODAYS_TABLES:
+        Base.metadata.tables[table].create(connection)
 
 
 def _before_todays_sign_in(connection) -> None:
-    Base.metadata.tables["user_preferences"].drop(connection)
+    for table in reversed(TODAYS_TABLES):
+        Base.metadata.tables[table].drop(connection)
+    for table, column, _kind in TODAYS_COLUMNS:
+        connection.exec_driver_sql(f"ALTER TABLE {table} DROP COLUMN {column}")
     for column, _length in SESSION_COLUMNS:
         connection.exec_driver_sql(f"ALTER TABLE browser_sessions DROP COLUMN {column}")
 
