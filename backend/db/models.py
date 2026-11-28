@@ -5,8 +5,11 @@ from datetime import UTC, date, datetime
 from uuid import UUID
 
 from inator_backend_kit import (
+    AdminUserFieldsMixin,
     BrowserSessionClientMixin,
     BrowserSessionSignInMixin,
+    InviteCodeHintMixin,
+    KitSettingMixin,
     UUIDv7ActorAuditMixin,
     UUIDv7ApiTokenMixin,
     UUIDv7AuthUserMixin,
@@ -17,6 +20,8 @@ from inator_backend_kit import (
     UUIDv7WorkspaceMembershipMixin,
     WorkspaceOwnedMixin,
 )
+from inator_backend_kit.avatar_models import UUIDv7UserAvatarMixin
+from inator_backend_kit.oidc_models import UUIDv7OidcIdentityMixin
 from inator_backend_kit.preferences import UUIDv7UserPreferencesMixin
 from inator_backend_kit.workspace_avatars import WorkspaceAvatarMixin
 from inator_backend_kit.workspace_management import UUIDv7UserWorkspaceInviteMixin
@@ -50,7 +55,7 @@ from app.domain.places import PLACE_TYPES
 from db.base import Base
 
 
-class User(UUIDv7AuthUserMixin, Base):
+class User(UUIDv7AuthUserMixin, AdminUserFieldsMixin, Base):
     __tablename__ = "users"
 
     default_workspace_id: Mapped[UUID | None] = mapped_column(
@@ -141,8 +146,33 @@ class WorkspaceInvite(UUIDv7UserWorkspaceInviteMixin, Base):
     )
 
 
-class InviteCode(UUIDv7InviteCodeMixin, Base):
+class InviteCode(UUIDv7InviteCodeMixin, InviteCodeHintMixin, Base):
+    """An invite that makes an account here (backend-kit): only the code's
+    SHA-256 and its last four characters (``code_hint``) are kept."""
+
     __tablename__ = "invite_codes"
+
+
+class KitSetting(KitSettingMixin, Base):
+    """Instance-wide settings an admin changes in Settings → Instance
+    (registration mode, who may create invites) and the bootstrap claim
+    (backend-kit ``kit_settings``)."""
+
+    __tablename__ = "kit_settings"
+
+
+class UserAvatar(UUIDv7UserAvatarMixin, Base):
+    """The account's picture (backend-kit ``avatars``): a 256 px WebP the
+    server re-encoded, one row per account, deleted with it."""
+
+    __tablename__ = "user_avatars"
+
+
+class OidcIdentity(UUIDv7OidcIdentityMixin, Base):
+    """Which single sign-on account signs which user in, by (issuer, subject)
+    only; ``email`` is shown in Settings → Account and never looked up."""
+
+    __tablename__ = "oidc_identities"
 
 
 class ApiToken(UUIDv7ApiTokenMixin, Base):

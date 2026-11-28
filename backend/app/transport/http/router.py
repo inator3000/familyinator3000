@@ -1,6 +1,7 @@
 from fastapi import APIRouter
 
 from app.transport.http import (
+    avatars,
     dates,
     events,
     exports,
@@ -42,3 +43,6 @@ router.include_router(name_forms.router, prefix="/api")
 router.include_router(research.router, prefix="/api")
 router.include_router(search.router, prefix="/api")
 router.include_router(preferences.router, prefix="/api")
+# The account's picture (Settings → Account): PUT/DELETE /api/auth/avatar,
+# GET /api/avatars/{user_id}/{version}.
+router.include_router(avatars.router, prefix="/api")

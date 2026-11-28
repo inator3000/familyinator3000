@@ -7,9 +7,14 @@
       "POST /api/auth/refresh": "BrowserRefreshCookie"
     },
     "public_operations": [
+      "GET /api/auth/oidc/{slug}/callback",
+      "GET /api/auth/oidc/{slug}/start",
+      "GET /api/auth/registration",
+      "GET /api/auth/sign-in-options",
       "GET /api/health",
       "GET /api/version",
       "POST /api/auth/login",
+      "POST /api/auth/password-reset",
       "POST /api/auth/register"
     ],
     "required_operations": [
@@ -59,7 +64,8 @@
     "/timeline",
     "/events/00000000-0000-0000-0000-000000000000",
     "/import",
-    "/settings"
+    "/settings",
+    "/reset-password"
   ],
   "pwa": {
     "manifest_path": "/manifest.webmanifest",

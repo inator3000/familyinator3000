@@ -9,8 +9,8 @@ from uuid import uuid4
 
 from inator_backend_kit import AsyncSessionBundle
 
-from db.models import InviteCode
 from tests.app_http import app_request
+from tests.invites_support import admins_invite
 
 PASSWORD = "family-test-password-1"
 
@@ -62,10 +62,8 @@ class Member:
 async def member(database: AsyncSessionBundle, label: str) -> Member:
     """A user registered through the API, so they own a personal workspace."""
 
-    invite = f"invite-{uuid4().hex}"
     async with database.session_factory() as db:
-        db.add(InviteCode(code=invite))
-        await db.commit()
+        invite = await admins_invite(db)
     host = f"{label}-{uuid4().hex[:6]}"
     status, body, _cookies = await app_request(
         "POST",

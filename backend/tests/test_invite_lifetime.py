@@ -15,9 +15,9 @@ import pytest
 import pytest_asyncio
 
 from db.base import Base
-from db.models import InviteCode
 from db.session import get_engine, get_session
 from tests.app_http import app_request
+from tests.invites_support import admins_invite, everyone_creates_invites
 
 PASSWORD = "invite-owner-password"
 
@@ -29,10 +29,10 @@ async def access_token() -> AsyncIterator[str]:
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.drop_all)
         await connection.run_sync(Base.metadata.create_all)
-    invite = f"invite-{uuid4().hex}"
     async with get_session()() as db:
-        db.add(InviteCode(code=invite))
-        await db.commit()
+        invite = await admins_invite(db)
+        # An install that had accounts before 0026: everyone still invites.
+        await everyone_creates_invites(db)
 
     status, registered, _cookies = await app_request(
         "POST",

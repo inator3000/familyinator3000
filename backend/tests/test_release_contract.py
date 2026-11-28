@@ -22,6 +22,10 @@ def test_success_responses_have_typed_schemas():
             responses = operation["responses"]
             if "204" in responses:
                 continue
+            # Single sign-on's start and callback only redirect the browser
+            # (303 to the provider, or back to /login with sso_error).
+            if set(responses) & {"302", "303", "307"} and not (set(responses) & {"200", "201"}):
+                continue
             success = responses.get("200") or responses.get("201")
             assert success is not None, f"{method.upper()} {path} has no success response"
             content = success["content"]

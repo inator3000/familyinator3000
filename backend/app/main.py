@@ -6,16 +6,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from inator_backend_kit import (
     SupervisedWorkers,
+    bootstrap_from_env,
     browser_session_config_from_env,
     create_auth_bundle,
     inator_spa_delivery,
     setup_inator_app,
 )
+from inator_backend_kit.avatars import avatar_me_extra
 from inator_backend_kit.dependency_error_responses import (
     DATABASE_BUSY_RESPONSE,
     declare_dependency_error_responses,
 )
 from inator_backend_kit.http_errors import install_application_error_handler
+from inator_backend_kit.oidc import oidc_config_from_env
 from inator_backend_kit.preferences import preferences_me_extra
 
 from app import config
@@ -35,7 +38,16 @@ from app.transport.dependencies import (
 from app.transport.http.router import router as api_router
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
 from app.transport.timezone import ViewerZoneMiddleware
-from db.models import ApiToken, BrowserSession, InviteCode, User, UserPreferences
+from db.models import (
+    ApiToken,
+    BrowserSession,
+    InviteCode,
+    KitSetting,
+    OidcIdentity,
+    User,
+    UserAvatar,
+    UserPreferences,
+)
 from db.session import dispose_database, get_session
 
 # Seconds between two looks for a queued import while none waits.
@@ -108,6 +120,11 @@ app.add_middleware(ViewerZoneMiddleware)
 # session. The kit answers it; this lists it in the OpenAPI document.
 declare_dependency_error_responses(get_db, DATABASE_BUSY_RESPONSE)
 
+# Single sign-on (backend-kit ``oidc``): off until OIDC_ISSUER and
+# OIDC_CLIENT_ID are set (.env.example "Single sign-on"). A value that cannot
+# be used stops the app at startup with the variable's name.
+sso = oidc_config_from_env(OidcIdentity)
+
 auth = create_auth_bundle(
     user_model=User,
     invite_model=InviteCode,
@@ -116,13 +133,30 @@ auth = create_auth_bundle(
     token_prefix="family_",
     profile_fields=("avatar_url", "locale", "email"),
     after_register_fn=provision_personal_workspace,
-    # The workspaces and how the account wants dates and times written (``preferences``).
-    me_extra_fn=preferences_me_extra(UserPreferences, workspace_me_extra),
+    # The workspaces, the account's picture (``avatar``) and how it wants
+    # dates and times written (``preferences``).
+    me_extra_fn=preferences_me_extra(
+        UserPreferences, avatar_me_extra(UserAvatar, workspace_me_extra)
+    ),
     get_current_workspace=get_jwt_workspace,
+    # Invite codes are kept as their SHA-256 and last four characters; a new
+    # one reads FAMILY-XXXX-XXXX-XXXX and is shown once, when it is made.
+    invite_code_prefix="FAMILY",
+    # The instance admin's accounts and settings (Settings → Instance: Users,
+    # Registration). Family deletes no accounts (no delete_user_fn): an
+    # archive keeps who wrote what; an admin disables an account instead.
+    setting_model=KitSetting,
+    # Each account row carries its picture (Settings → Instance → Users).
+    avatar_model=UserAvatar,
+    # The first account registers with BOOTSTRAP_CODE and is the admin. With
+    # no account and no code the app refuses to start; once accounts exist
+    # the variable is ignored.
+    bootstrap=bootstrap_from_env(),
     browser_session=browser_session_config_from_env(
         cookie_name="familyinator_refresh_token",
         session_model=BrowserSession,
     ),
+    oidc=sso,
 )
 setup_inator_app(
     app,

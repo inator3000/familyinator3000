@@ -32,7 +32,14 @@ from app.contracts.workspaces import FamilyWorkspaceDetailOut
 from app.infrastructure.file_store import get_file_store
 from app.infrastructure.import_archives import get_import_archives
 from app.transport.dependencies import jwt_workspace_config
-from db.models import ApiToken, BrowserSession, User, WorkspaceAvatar, WorkspaceInvite
+from db.models import (
+    ApiToken,
+    BrowserSession,
+    User,
+    UserAvatar,
+    WorkspaceAvatar,
+    WorkspaceInvite,
+)
 
 
 class WorkspaceFolders(Protocol):
@@ -73,6 +80,8 @@ def create_router(
                 before_delete=before_delete,
                 detail_extra=workspaces.detail_extra,
                 detail_response_model=FamilyWorkspaceDetailOut,
+                # Each member's picture (Settings → Account), the initial without one.
+                user_avatar_model=UserAvatar,
             )
         )
     )

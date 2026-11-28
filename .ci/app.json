@@ -39,6 +39,9 @@
     "compose": "kit",
     "database": "familyinator3000",
     "writable_paths": ["/app/family-files"],
+    "environment": {
+      "BOOTSTRAP_CODE": "tagged-release-only-bootstrap-code"
+    },
     "canary": {
       "auth": "app.main:auth"
     }

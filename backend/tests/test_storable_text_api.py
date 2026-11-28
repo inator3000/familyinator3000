@@ -33,7 +33,12 @@ NOT_STORED = {"password", "current_password", "new_password", "currentPassword",
 _PLAIN = {"uuid", "date", "date-time", "binary"}
 # Checked in the kit's route against its username pattern (422
 # username_invalid) before any lookup, so the schema publishes no limit.
-CHECKED_IN_THE_ROUTE = {("POST", "/api/auth/register", ("username",))}
+CHECKED_IN_THE_ROUTE = {
+    ("POST", "/api/auth/register", ("username",)),
+    # An admin's password-reset code: only its SHA-256 is looked up, never
+    # stored as text (backend-kit admin).
+    ("POST", "/api/auth/password-reset", ("code",)),
+}
 
 
 def _text_fields(schema: dict, components: dict, path: tuple, seen: frozenset) -> list[tuple]:

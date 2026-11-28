@@ -30,6 +30,7 @@ from tests.app_http import app_request_raw
 from tests.family_support import Member, member, name, vital
 from tests.gedcom_support import ftb_bytes, imported
 from tests.gedcom_support import upload as upload_gedcom
+from tests.invites_support import everyone_creates_invites
 from tests.media_support import gps_jpeg, image_bytes, upload
 
 pytestmark = pytest.mark.asyncio
@@ -348,6 +349,9 @@ async def in_personal(m: Member) -> Member:
 
 
 async def test_no_route_tells_another_workspace_apart_from_nothing(api_database, stores, today):
+    # An install from before 0026_instance_admin: every account makes invites.
+    async with api_database.session_factory() as db:
+        await everyone_creates_invites(db)
     alice = await in_personal(await member(api_database, "alice"))
     bob = await in_personal(await member(api_database, "bob"))
     a = await seed(alice, "Aaa", api_database, stores)
@@ -577,9 +581,51 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                 "the caller's own date and time preferences, kept per account; "
                 "test_datetime_preferences_api: each account's own"
             ),
-            "DELETE /api/invites/by-id/{invite_id}": (
-                "invites keep their plaintext code (no code-hint column), so no response "
-                "names an invite id; DELETE /api/invites/{code} is probed"
+            **{
+                route: (
+                    "an instance invite is its creator's, in no workspace; its code is kept "
+                    "hashed, so after the POST that makes it no response names it, and its "
+                    "id would clash with the workspace invite's {invite_id}; "
+                    "test_instance_parity revokes one by id"
+                )
+                for route in (
+                    "DELETE /api/invites/by-id/{invite_id}",
+                    "DELETE /api/invites/{code}",
+                )
+            },
+            **{
+                route: (
+                    "Settings → Instance, the instance admin's, in no workspace; "
+                    "test_instance_parity: anyone else is 403 admin_required"
+                )
+                for route in (
+                    "PATCH /api/admin/users/{user_id}",
+                    "DELETE /api/admin/users/{user_id}",
+                    "POST /api/admin/users/{user_id}/disable",
+                    "POST /api/admin/users/{user_id}/enable",
+                    "POST /api/admin/users/{user_id}/password-reset",
+                )
+            },
+            "POST /api/auth/password-reset": (
+                "signs in with an admin's one-time reset code, no workspace id"
+            ),
+            "POST /api/auth/identities/{identity_id}/unlink": (
+                "the caller's own single sign-on links, kept per account"
+            ),
+            **{
+                route: (
+                    "single sign-on by provider slug, no workspace id; off until OIDC_ISSUER "
+                    "is set (test_instance_parity)"
+                )
+                for route in (
+                    "GET /api/auth/oidc/{slug}/start",
+                    "GET /api/auth/oidc/{slug}/callback",
+                    "POST /api/auth/oidc/{slug}/link",
+                )
+            },
+            "GET /api/avatars/{user_id}/{version}": (
+                "an account's picture, in no workspace; the version is its digest; "
+                "test_instance_parity: who shares no workspace with it gets 404"
             ),
             "GET /api/search": (
                 "takes no id, only text; test_search_api: each group finds its own "

@@ -12,9 +12,9 @@ from uuid import uuid4
 
 import pytest
 
-from db.models import InviteCode
 from tests.app_http import app_request
 from tests.family_support import PASSWORD
+from tests.invites_support import admins_invite
 
 pytestmark = pytest.mark.asyncio
 
@@ -26,10 +26,8 @@ IPHONE = (
 
 
 async def _account(database, label: str) -> str:
-    invite = f"invite-{uuid4().hex}"
     async with database.session_factory() as db:
-        db.add(InviteCode(code=invite))
-        await db.commit()
+        invite = await admins_invite(db)
     username = f"{label}-{uuid4().hex[:8]}"
     status, body, _cookies = await app_request(
         "POST",
