@@ -96,8 +96,9 @@ async def count_days_in_the_accounts_zone(
     backend-kit's ``request_time_zone``, i.e. the zone chosen in Preferences, else
     the request's X-Timezone, else the zone the account last reported, else UTC.
     A client without the header (a script with a token) still counts in the
-    chosen zone. Every workspace context calls it (``get_family_context``,
-    ``get_member_context``); ViewerZoneMiddleware set the header's zone for the
+    chosen zone. The contexts whose routes count in days call it
+    (``get_family_context``, ``get_member_context``; ``get_import_context``
+    routes read no ``clock``); ViewerZoneMiddleware set the header's zone for the
     request and resets the value when it ends."""
 
     preferences = await load_preferences(db, UserPreferences, workspace.actor_id)

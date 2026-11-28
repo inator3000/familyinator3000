@@ -2,10 +2,10 @@
 
 The transport puts the zone in ``viewer_zone`` for the request: the one the
 ``X-Timezone`` header names (the UI kit's client sends it; app/transport/
-timezone.py, backend-kit's ``header_time_zone``), and on archive routes, once
-the account is known, backend-kit's ``request_time_zone`` (the zone chosen in
-Preferences, else the header's, else the one the account last reported;
-``get_family_context``). Without one (jobs, the CLI) today is the UTC date.
+timezone.py, backend-kit's ``header_time_zone``), and on workspace routes,
+once the account is known, backend-kit's ``request_time_zone`` (the zone chosen
+in Preferences, else the header's, else the one the account last reported;
+``count_days_in_the_accounts_zone`` in app/transport/dependencies.py). Without one (jobs, the CLI) today is the UTC date.
 
 An ambient request value, on purpose and as an exception: the viewer's day
 reaches every summary (ages, living, upcoming dates) and every "today" place
