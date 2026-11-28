@@ -1,19 +1,20 @@
 """The viewer's time zone for one request, from the ``X-Timezone`` header.
 
-The browser sends its IANA zone (``Intl.DateTimeFormat().resolvedOptions()
-.timeZone``) on every API call, so "today" (upcoming dates, ages, years, living,
-today's place names) is the viewer's calendar date, not the server's. Only a
-zone is taken from the client, never a date; a missing or unknown one is UTC.
+The UI kit's API client names the page's zone on every call (the one chosen in
+Settings → Preferences, else the browser's), so "today" (upcoming dates, ages,
+years, living, today's place names) is the viewer's calendar date, not the
+server's. backend-kit's ``header_time_zone`` reads it: only a zone is taken
+from the client, never a date; a missing or unknown one is none (UTC).
 """
 
 from __future__ import annotations
 
-from starlette.datastructures import Headers
+from inator_backend_kit import iana_timezone
+from inator_backend_kit.preferences import header_time_zone
+from starlette.requests import HTTPConnection
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.application import clock
-
-HEADER = "X-Timezone"
 
 
 class ViewerZoneMiddleware:
@@ -24,7 +25,8 @@ class ViewerZoneMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        token = clock.viewer_zone.set(clock.zone_named(Headers(scope=scope).get(HEADER)))
+        name = header_time_zone(HTTPConnection(scope))
+        token = clock.viewer_zone.set(iana_timezone(name) if name is not None else None)
         try:
             await self.app(scope, receive, send)
         finally:

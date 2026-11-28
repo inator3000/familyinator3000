@@ -1,11 +1,10 @@
 """The viewer's "today": the calendar date in the time zone of the browser
 that asked.
 
-A request names its IANA zone in the ``X-Timezone`` header; the transport
-puts it in ``viewer_zone`` for the request (app/transport/timezone.py).
-Without one (a missing or unknown zone, jobs, the CLI) today is the UTC date.
-The name is read by backend-kit's ``iana_timezone``: the IANA aliases
-(``Europe/Kiev``), and no host-specific file (``localtime``) counts as a zone.
+A request names its IANA zone in the ``X-Timezone`` header (the UI kit's
+client sends it); the transport puts it in ``viewer_zone`` for the request
+(app/transport/timezone.py, backend-kit's ``header_time_zone``). Without one
+(a missing or unknown zone, jobs, the CLI) today is the UTC date.
 
 An ambient request value, on purpose and as an exception: the viewer's day
 reaches every summary (ages, living, upcoming dates) and every "today" place
@@ -24,8 +23,6 @@ from contextvars import ContextVar
 from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
-from inator_backend_kit import InvalidTimezoneError, iana_timezone
-
 viewer_zone: ContextVar[ZoneInfo | None] = ContextVar("viewer_zone", default=None)
 
 
@@ -33,17 +30,6 @@ def now() -> datetime:
     """The current instant (the clock tests freeze)."""
 
     return datetime.now(UTC)
-
-
-def zone_named(name: str | None) -> ZoneInfo | None:
-    """The zone an IANA name names; None for a missing or unknown one."""
-
-    if not name:
-        return None
-    try:
-        return iana_timezone(name)
-    except InvalidTimezoneError:
-        return None
 
 
 def today() -> date:
