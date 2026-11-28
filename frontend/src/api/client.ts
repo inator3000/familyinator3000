@@ -4,6 +4,7 @@ import {
   createKitRoutes,
   type ApiRequestOptions,
 } from '@inator/ui-kit/api'
+import { createSsoRoutes } from '@inator/ui-kit/v2'
 import type {
   ApiToken,
   NameForms,
@@ -161,6 +162,10 @@ export const searchRequest = <T>(route: string, init: ApiRequestOptions): Promis
 // workspace context, `/tokens` bound to the active workspace. The type arguments hold the
 // kit's copy of both models to this backend's contract.
 export const kit = createKitRoutes<User, ApiToken>(transport)
+// Single sign-on (backend-kit's oidc routes): the sign-in button, Settings → Account's
+// linked identities and Settings → Registration's provider. Instance-wide, no workspace.
+// Off (no button) until the server's OIDC_ISSUER and OIDC_CLIENT_ID are set.
+export const sso = createSsoRoutes(transport)
 
 export type GedcomVersion = '7.0' | '5.5.1'
 

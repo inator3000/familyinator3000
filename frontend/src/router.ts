@@ -20,6 +20,12 @@ export const router = createRouter({
       component: () => import('./views/auth/RegisterView.vue'),
       meta: { title: 'Create account', public: true },
     },
+    // The link an admin's Reset password gives: /reset-password?code=…
+    {
+      path: '/reset-password',
+      component: () => import('./views/auth/ResetPasswordView.vue'),
+      meta: { title: 'Reset password', public: true },
+    },
     {
       path: '/',
       component: () => import('./views/dashboard/DashboardView.vue'),

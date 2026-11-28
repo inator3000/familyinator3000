@@ -17,6 +17,9 @@ test('tracked OpenAPI types every JSON success response', () => {
     for (const [method, operation] of Object.entries(pathItem)) {
       if (!HTTP_METHODS.has(method)) continue
       const success = Object.entries(operation.responses).find(([status]) => /^2\d\d$/.test(status))
+      // A redirect (single sign-on's start and callback) answers no body.
+      if (!success && Object.keys(operation.responses).some((status) => /^3\d\d$/.test(status)))
+        continue
       assert.ok(success, `${method.toUpperCase()} ${path} has no success response`)
       const [status, response] = success
       if (status === '204') continue

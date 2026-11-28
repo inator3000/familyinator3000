@@ -50,11 +50,14 @@ export type User = DeclaredFields<Component<'AuthMeOut'>>
 export type ApiToken = DeclaredFields<Component<'WorkspaceApiTokenOut'>>
 /**
  * `createKitRoutes` takes no type argument for invites, so this line is what holds the
- * kit's copy of the invite to this backend's contract. Nothing imports it: it only has
- * to compile.
+ * kit's copy of the invite to this backend's contract. Invites are stored hashed: the
+ * list answers `code: null`, which the kit's routes hand on as `''`. Nothing imports
+ * it: it only has to compile.
  * @public
  */
-export const sameInvite: KitInvite = {} as Component<'InviteOut'>
+export const sameInvite: KitInvite = {} as Omit<Component<'HashedInviteOut'>, 'code'> & {
+  code: string
+}
 /** `GET /workspaces/{id}`: the kit's detail and what the archive holds (`contents`). */
 export type WorkspaceDetail = DeclaredFields<Component<'FamilyWorkspaceDetailOut'>>
 export type WorkspaceContents = DeclaredFields<Component<'WorkspaceContentsOut'>>

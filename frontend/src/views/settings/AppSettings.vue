@@ -7,21 +7,24 @@ import {
   SettingsInvitesPage,
   SettingsMemberInvitesPage,
   SettingsPreferencesPage,
+  SettingsRegistrationPage,
   SettingsSessionsPage,
   SettingsTokensPage,
+  SettingsUsersPage,
   icons,
   navIcons,
   newWorkspaceDialogOpen,
   requestFailureMessage,
   settingsSections,
   switchWorkspace,
+  useAvatarUpload,
   useInviteManager,
   usePasswordChange,
   useToast,
   useTokenManager,
   type SettingsDialogSection,
 } from '@inator/ui-kit/v2'
-import { kit, transport } from '../../api/client'
+import { kit, sso, transport } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 import { ROLE_HINTS } from '../../lib/workspaces'
 import ArchiveSettings from './ArchiveSettings.vue'
@@ -95,6 +98,10 @@ const sections = computed<SettingsDialogSection[]>(() => [
       'gedcom',
     ],
   },
+  // Settings → Instance for an admin only (Users; Registration: who may
+  // register and create invites, single sign-on, password sign-in); the
+  // server refuses their routes to anyone else.
+  ...(auth.user?.is_admin ? [settingsSections.users, settingsSections.registration] : []),
 ])
 
 // Switched from the dialog's heading: the same Settings page opens again in the new archive.
@@ -121,6 +128,13 @@ const workspaceActions = [
 // The kit owns POST /auth/password: it signs out every other browser session.
 // API tokens survive unless the user ticks "Also revoke all API tokens".
 const passwordChange = usePasswordChange({ api: transport })
+
+// The account's picture (backend-kit avatars): the server crops, re-encodes
+// and strips it; the menu and the members lists read it from /auth/me again.
+const avatar = useAvatarUpload({ api: transport, onChange: () => void auth.refreshMe() })
+function avatarChanged(url: string | null) {
+  toast.success(url ? 'Picture saved' : 'Picture removed')
+}
 
 function passwordChanged({ revokedApiTokens }: { revokedApiTokens: boolean }) {
   toast.success(
@@ -179,9 +193,12 @@ const invites = useInviteManager({
         v-if="section === 'account'"
         :user="{ name: auth.user?.username ?? '', email: auth.user?.email ?? undefined }"
         :password="passwordChange"
-        :avatar-url="auth.user?.avatar_url ?? null"
+        :sso="sso"
+        :avatar="avatar"
+        :avatar-url="auth.user?.avatar ?? auth.user?.avatar_url ?? null"
         :preferences="false"
         @password-changed="passwordChanged"
+        @avatar-changed="avatarChanged"
       />
       <SettingsPreferencesPage v-else-if="section === 'preferences'" />
       <SettingsTokensPage v-else-if="section === 'tokens'" :manager="tokens" :base-url="origin" />
@@ -189,6 +206,8 @@ const invites = useInviteManager({
         v-else-if="section === 'invites'"
         :manager="invites"
         :base-url="origin"
+        code-prefix="FAMILY"
+        :settings="() => kit.inviteSettings()"
       />
       <SettingsSessionsPage
         v-else-if="section === 'sessions'"
@@ -210,6 +229,18 @@ const invites = useInviteManager({
         :role-hints="ROLE_HINTS"
       />
       <ArchiveSettings v-else-if="section === 'archive'" />
+      <SettingsUsersPage
+        v-else-if="section === 'users' && auth.user?.is_admin"
+        :routes="kit.admin"
+        :current-user-id="auth.user?.id"
+        :base-url="origin"
+        reset-path="/reset-password"
+      />
+      <SettingsRegistrationPage
+        v-else-if="section === 'registration' && auth.user?.is_admin"
+        :routes="kit.admin"
+        :sso="sso"
+      />
     </template>
   </SettingsDialog>
 </template>

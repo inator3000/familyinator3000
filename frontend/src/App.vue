@@ -89,7 +89,15 @@ const search = searchSources([
 ])
 // The account block at the sidebar's foot (the phone's More): its menu holds
 // Settings and Sign out.
-const account = computed(() => (auth.user ? { name: auth.user.username || 'Account' } : undefined))
+const account = computed(() =>
+  auth.user
+    ? {
+        name: auth.user.username || 'Account',
+        // The uploaded picture; the account's picture link until it uploads one.
+        avatar: auth.user.avatar ?? auth.user.avatar_url ?? null,
+      }
+    : undefined,
+)
 // The account block at the sidebar's foot: the user and the archives to switch between,
 // each with its picture (backend-kit workspace avatars), the initial without one.
 const workspaces = computed(() =>
