@@ -178,6 +178,12 @@ function openPhoto(photo: MapPhoto) {
   overflow: hidden;
   background: var(--color-surface-0);
 }
+/* The map runs on under the phone's floating tab bar; its bottom corners (zoom, attribution)
+   stand over it: `--ik-app-tabs-height` is how far the kit's bar reaches up from the foot (the
+   safe area while the bar is away, nothing on a desktop). */
+.map-page :deep(.leaflet-bottom) {
+  bottom: var(--ik-app-tabs-height, env(safe-area-inset-bottom, 0px));
+}
 .map-page__state {
   display: flex;
   align-items: center;

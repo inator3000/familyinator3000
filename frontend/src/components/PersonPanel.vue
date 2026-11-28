@@ -324,7 +324,8 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   position: absolute;
   top: 12px;
   right: 12px;
-  bottom: 12px;
+  /* Over the phone's floating tab bar: TreeView's --tree-foot. */
+  bottom: calc(12px + var(--tree-foot, 0px));
   z-index: 2;
   box-sizing: border-box;
   display: flex;
@@ -337,9 +338,9 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   top: auto;
   left: 10px;
   right: 10px;
-  bottom: 10px;
+  bottom: calc(10px + var(--tree-foot, 0px));
   width: auto;
-  max-height: calc(100% - 70px);
+  max-height: calc(100% - 70px - var(--tree-foot, 0px));
   padding: 12px 12px 6px;
 }
 .fam-panel__head {

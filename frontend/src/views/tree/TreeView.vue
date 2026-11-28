@@ -681,12 +681,15 @@ watch(panel, (component) => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 const coverRight = computed(() => (isMobile.value || !selectedPerson.value ? 0 : 328 + 24))
+/** The phone's floating tab bar stands over the canvas's foot (the canvas runs on under it):
+ * its reach, `--ik-app-tabs-height` (the safe area while the bar is away), measured off the
+ * probe `.tree-foot`; nothing on a desktop. */
+const foot = ref<HTMLElement | null>(null)
+const footInset = useBoxHeight(() => foot.value)
 const coverBottom = computed(() =>
   isMobile.value && selectedPerson.value && !expanded.value
     ? sheetRise.value + 4
-    : isMobile.value
-      ? 24
-      : 48,
+    : (isMobile.value ? 24 : 48) + footInset.value,
 )
 // The toolbar wraps onto a second line when the panel leaves it little room.
 const toolbar = ref<HTMLElement | null>(null)
@@ -724,9 +727,10 @@ const cornerFree = computed(() => !(isMobile.value && selectedPerson.value && ex
 const legendShown = computed(() => (isMobile.value ? legendOpen.value : desktopLegendShown.value))
 const legendButtonShown = computed(() => !legendShown.value && cornerFree.value)
 const cornerEdge = computed(() => (isMobile.value ? 10 : 12))
-/** The corner's bottom, from the canvas's bottom edge: on a phone it stands on the person card. */
+/** The corner's bottom, from the canvas's bottom edge: on a phone it stands on the person card
+ * (which stands over the tab bar), else over the tab bar. */
 const cornerBottom = computed(() =>
-  isMobile.value && selectedPerson.value ? sheetRise.value + 8 : cornerEdge.value,
+  isMobile.value && selectedPerson.value ? sheetRise.value + 8 : cornerEdge.value + footInset.value,
 )
 const coverBottomLeft = computed(() =>
   legendSize.value.w
@@ -831,6 +835,9 @@ const focusLabel = computed(() =>
   >
     <!-- The page's heading for screen readers; the canvas shows who the tree is of. -->
     <h1 class="sr-only">{{ focusPerson ? `Tree of ${shortName(focusPerson)}` : 'Tree' }}</h1>
+    <!-- How far the phone's tab bar reaches up over the canvas, measured for the room the
+         tree leaves (the bar's height is the kit's, so it is read, not copied). -->
+    <div ref="foot" class="tree-foot" aria-hidden="true" />
     <template v-if="tree && !empty">
       <TreeCanvas
         ref="canvas"
@@ -1228,6 +1235,10 @@ const focusLabel = computed(() =>
   /* The floating chrome is kit glass, see-through at 55 % over the tree (Misaka 18680). */
   --inator-glass-mix: 55%;
   --inator-glass-filter: blur(20px) saturate(160%);
+  /* How far the phone's floating tab bar reaches up from the canvas's foot (the kit's
+     AppScaffold publishes it; the safe area while the bar is away, nothing on a desktop):
+     every overlay anchored to the bottom stands this much higher. */
+  --tree-foot: var(--ik-app-tabs-height, env(safe-area-inset-bottom, 0px));
   position: relative;
   height: 100%;
   min-height: 480px;
@@ -1402,16 +1413,26 @@ const focusLabel = computed(() =>
 .tree-tool--corner {
   margin-left: auto;
 }
+/* The tab bar's reach, measured (TreeView's footInset); never seen. */
+.tree-foot {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 0;
+  height: var(--tree-foot);
+  visibility: hidden;
+  pointer-events: none;
+}
 .tree-notice {
   position: absolute;
   left: 12px;
-  bottom: 56px;
+  bottom: calc(56px + var(--tree-foot));
   z-index: 3;
 }
 .tree-legend {
   position: absolute;
   left: 12px;
-  bottom: 12px;
+  bottom: calc(12px + var(--tree-foot));
   z-index: 2;
   padding: 7px 12px;
   border-radius: var(--inator-page-card-radius);
@@ -1422,7 +1443,7 @@ const focusLabel = computed(() =>
 .tree-legend-open {
   position: absolute;
   left: 12px;
-  bottom: 12px;
+  bottom: calc(12px + var(--tree-foot));
   z-index: 2;
 }
 .tree-page--mobile .tree-legend-open {
