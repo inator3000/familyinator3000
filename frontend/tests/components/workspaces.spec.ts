@@ -217,6 +217,10 @@ describe('workspaces', () => {
 
     // Another owner stays; the server now answers the caller as an editor.
     ;(server.me as ReturnType<typeof account>).workspaces[1]!.role = 'editor'
+    const listReads = () =>
+      server.requests.filter((one) => one.method === 'GET' && one.path === `/workspaces/${SHARED}`)
+        .length
+    const readBefore = listReads()
     const { SettingsMembersPage } = await import('@inator/ui-kit/v2')
     wrapper!
       .findComponent(SettingsMembersPage)
@@ -225,6 +229,8 @@ describe('workspaces', () => {
 
     expect(buttonNamed('+ Invite member')).toBeUndefined()
     expect(sectionLabels()).not.toContain('Member invites')
+    // The list is read again, so no other row keeps an owner's actions.
+    expect(listReads()).toBeGreaterThan(readBefore)
   })
 
   it('an owner makes a new archive from the Settings switcher and works in it', async () => {

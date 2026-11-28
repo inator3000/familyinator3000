@@ -28,7 +28,14 @@ function changed(members: SettingsMember[]) {
 </script>
 
 <template>
-  <SettingsMembersPage :routes="routes" :workspace-name="name" avatars @changed="changed" />
+  <!-- Remounted when ownership changes: every row's actions are read again. -->
+  <SettingsMembersPage
+    :key="String(owner)"
+    :routes="routes"
+    :workspace-name="name"
+    avatars
+    @changed="changed"
+  />
   <template v-if="owner">
     <SettingsHeadParts>
       <template #actions>
