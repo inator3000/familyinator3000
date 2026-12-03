@@ -246,3 +246,52 @@ async def test_suggestions_are_the_home_persons_nearest_not_yet_in_the_list(api_
 
     # Bob, in the same archive with no Home person of his own, gets none of Alice's.
     assert await bob.ok("GET", "/api/me/close-family/suggestions") == {"home": None, "items": []}
+
+
+async def test_suggestions_name_the_relation_in_the_members_relation_language(api_database):
+    alice = await member(api_database, "alice")
+    olena = await alice.person(name("Olena", "Kovalenko"), sex="female")
+    petro = await alice.person(name("Petro", "Kovalenko"), sex="male")
+    maks = await alice.person(name("Maks", "Melnyk"), sex="male")
+    sofiia = await alice.person(name("Sofiia", "Melnyk"), sex="female")
+    await union(alice, petro, None, [olena])
+    await union(alice, None, olena, [sofiia])
+    await union(alice, None, sofiia, [maks])
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": olena["id"]})
+
+    def named(found: dict) -> dict[str, str]:
+        return {item["person"]["id"]: item["relation"] for item in found["items"]}
+
+    english = named(await alice.ok("GET", "/api/me/close-family/suggestions"))
+    assert (english[petro["id"]], english[maks["id"]]) == ("father", "grandson")
+
+    # The same words as on the tree and the path.
+    await alice.ok("PATCH", "/api/me/tree-settings", {"relation_language": "uk"})
+    ukrainian = named(await alice.ok("GET", "/api/me/close-family/suggestions"))
+    assert (ukrainian[petro["id"]], ukrainian[maks["id"]]) == ("батько", "онук")
+
+
+async def test_a_cursor_of_the_close_family_list_is_refused_by_the_whole_list(
+    api_database, instant
+):
+    alice = await member(api_database, "alice")
+    olena = await alice.person(name("Olena", "Kovalenko"), sex="female", birth=vital("5 DEC 1988"))
+    petro = await alice.person(name("Petro", "Kovalenko"), sex="male", birth=vital("9 DEC 1960"))
+    await alice.person(name("Hanna", "Kovalenko"), sex="female", birth=vital("20 DEC 1962"))
+    await alice.ok("POST", "/api/me/close-family", {"person_ids": [olena["id"], petro["id"]]})
+
+    # People: the close list's cursor would skip rows of the whole list.
+    page = await alice.ok("GET", "/api/people", close="true", limit=1)
+    assert page["has_more"]
+    status, _code, _params = await alice.refused(
+        "GET", "/api/people", limit=1, cursor=page["next_cursor"]
+    )
+    assert status == 400
+
+    # Upcoming: the same for the dates.
+    dates = await alice.ok("GET", "/api/upcoming", days=30, close="true", limit=1)
+    assert dates["has_more"]
+    status, _code, _params = await alice.refused(
+        "GET", "/api/upcoming", days=30, limit=1, cursor=dates["next_cursor"]
+    )
+    assert status == 400

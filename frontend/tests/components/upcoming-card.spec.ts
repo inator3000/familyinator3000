@@ -222,6 +222,22 @@ describe('the Upcoming card (Misaka 19771)', () => {
     expect(asked()).toEqual(['true'])
   })
 
+  it('says the close family has no dates, then links to it as a sentence of its own', async () => {
+    items = []
+    localStorage.clear()
+    await mountHome()
+    wrapper!
+      .findAllComponents(SelectChip)
+      .find((chip) => chip.props('ariaLabel') === 'Whose dates')!
+      .vm.$emit('update:modelValue', 'close')
+    await flushPromises()
+    const note = card().querySelector('.home-note')!
+    expect(note.textContent!.replace(/\s+/g, ' ').trim()).toMatch(
+      /in your close family in the next 14 days\. Your close family$/,
+    )
+    expect(note.querySelector('a')!.getAttribute('href')).toBe('/people?close=true')
+  })
+
   it('names births, weddings and deaths in his words, with when they come round', async () => {
     await mountHome()
     expect(rowTexts()).toEqual([

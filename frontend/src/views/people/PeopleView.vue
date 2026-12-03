@@ -65,7 +65,8 @@ const fromAddress = () => ({
     | ''
     | 'true',
   unsourced: (firstQueryValue(route.query.unsourced) === 'true' ? 'true' : '') as '' | 'true',
-  // The member's own Close family (Settings → Notifications links here with ?close=true).
+  // The member's own Close family (the Home card and the Timeline's Upcoming link here
+  // with ?close=true).
   close: firstQueryValue(route.query.close) === 'true',
   sort: pick<Sort>(
     firstQueryValue(route.query.sort),

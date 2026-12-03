@@ -480,7 +480,8 @@ function saved(person: PersonSummary) {
                 >No {{ upcomingNouns(upcoming) }}
                 {{ upcomingWho === 'close' ? 'in your close family ' : '' }}in the next
                 {{ upcoming.days }}
-                days.<template v-if="upcomingWho === 'close'">
+                days.
+                <template v-if="upcomingWho === 'close'">
                   <RouterLink
                     class="fam-quiet-link"
                     :to="{ path: '/people', query: { close: 'true' } }"

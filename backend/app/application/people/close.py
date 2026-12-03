@@ -16,9 +16,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.application.archive import store
 from app.application.archive.kinship import kinship_engine
 from app.application.archive.summaries import snapshot
+from app.application.tree.queries import NAMERS, tree_settings
 from app.contracts.people import CloseFamilyIn, CloseFamilyOut, CloseSuggestionsOut
 from app.domain.graph import FamilyGraph
-from app.domain.kinship import name_en
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import ClosePerson
 
@@ -117,7 +117,9 @@ async def suggest_close(workspace: OperationContext, db: AsyncSession) -> CloseS
     have = await store.close_person_ids(db, workspace_id, workspace.actor_id)
     wanted = [pid for pid in suggested_relatives(snap.graph, home) if pid not in have]
     engine = await kinship_engine(db, workspace_id, snap.rows)
-    relations = engine.relations(home, wanted, name_en)
+    # In the member's relation language, as the tree and the path name them.
+    language = (await tree_settings(db, workspace)).relation_language
+    relations = engine.relations(home, wanted, NAMERS[language])
     return CloseSuggestionsOut.model_validate(
         {
             "home": snap.summary(home),
