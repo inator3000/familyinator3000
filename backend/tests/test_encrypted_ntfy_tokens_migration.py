@@ -184,10 +184,12 @@ def test_a_deploy_creates_the_keyring_once_and_then_needs_it(migrated_engine, tm
     preflight = _entrypoint(engine, keyring, "--migration-preflight")
     assert preflight.returncode == 0, preflight.stderr[-2000:]
     assert keyring.is_file()
+    assert "Created the encryption keyring" in preflight.stdout
     created = keyring.read_bytes()
     migrated = _entrypoint(engine, keyring, "--migrate-only")
     assert migrated.returncode == 0, migrated.stderr[-2000:]
     assert keyring.read_bytes() == created
+    assert "Created the encryption keyring" not in migrated.stdout
 
     with engine.begin() as connection:
         stored = _tokens(connection)[user]

@@ -59,7 +59,13 @@ class FamilyinatorMigrationRuntime(AlembicMigrationRuntime):
 
     def _acquire_migration_lock(self, connection: sa.Connection) -> None:
         super()._acquire_migration_lock(connection)
-        ensure_database_keyring(connection, ScriptDirectory.from_config(self.alembic_config()))
+        if ensure_database_keyring(connection, ScriptDirectory.from_config(self.alembic_config())):
+            # Once per installation: the deploy log says when, so the volume gets backed up.
+            print(
+                "Created the encryption keyring (DATA_ENCRYPTION_KEYRING_FILE); "
+                "back up the data-secrets volume apart from the database",
+                flush=True,
+            )
 
     def _make_transaction_read_only(self, connection: sa.Connection) -> None:
         super()._make_transaction_read_only(connection)
