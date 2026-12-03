@@ -14,6 +14,7 @@
       "GET /api/health",
       "GET /api/version",
       "POST /api/auth/login",
+      "POST /api/auth/oidc/{slug}/backchannel-logout",
       "POST /api/auth/password-reset",
       "POST /api/auth/register"
     ],
