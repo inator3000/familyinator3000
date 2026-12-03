@@ -623,6 +623,10 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                     "POST /api/auth/oidc/{slug}/link",
                 )
             },
+            "POST /api/auth/oidc/{slug}/backchannel-logout": (
+                "the provider's signed logout token ends the sessions it names, in no "
+                "workspace (backend-kit 2.25.0); off until OIDC_ISSUER is set"
+            ),
             "GET /api/avatars/{user_id}/{version}": (
                 "an account's picture, in no workspace; the version is its digest; "
                 "test_instance_parity: who shares no workspace with it gets 404"

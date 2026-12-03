@@ -96,12 +96,6 @@ function sectionLabels(): string[] {
   )
 }
 
-function buttonNamed(text: string) {
-  return [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
-    (one) => one.textContent?.replace(/\s+/g, ' ').trim() === text,
-  )
-}
-
 describe('Thinginator parity in Settings', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
@@ -149,6 +143,14 @@ describe('Thinginator parity in Settings', () => {
     expect(shown).not.toContain(LINK)
     // A picture to change or remove, through the kit's cropping upload.
     expect(document.body.querySelector('dialog[open] input[type="file"]')).not.toBeNull()
-    expect(buttonNamed('Remove')).toBeDefined()
+    // Change and Remove live in the avatar's menu (ui-kit 2.47.0).
+    document.body
+      .querySelector<HTMLElement>('dialog[open] button[aria-label="Change photo"]')
+      ?.click()
+    await flushPromises()
+    const items = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].map(
+      (item) => item.textContent?.replace(/\s+/g, ' ').trim(),
+    )
+    expect(items).toEqual(expect.arrayContaining(['Upload photo', 'Remove photo']))
   })
 })
