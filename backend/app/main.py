@@ -111,7 +111,7 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         yield
     finally:
         await workers.stop()
-        # Closes the push sender's client.
+        # Closes the push and ntfy senders' clients.
         await wired.aclose()
         await dispose_database()
 

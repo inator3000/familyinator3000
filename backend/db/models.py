@@ -61,6 +61,7 @@ from app.domain.dates import CALENDARS, QUALIFIERS
 from app.domain.graph import CHILD_RELATIONS, FAMILY_KINDS
 from app.domain.people import EVENT_TYPES
 from app.domain.places import PLACE_TYPES
+from app.secret_storage import EncryptedText
 from db.base import Base
 
 
@@ -1393,10 +1394,12 @@ class NotificationPreference(NotificationPreferenceMixin, Base):
 
 
 class NotificationSettings(NotificationSettingsMixin, Base):
-    """An account's quiet hours, on its Preferences zone's clock. Familyinator
-    sends no ntfy, so its topic columns stay empty."""
+    """An account's quiet hours, on its Preferences zone's clock, and its own
+    ntfy topic with an optional access token, stored encrypted."""
 
     __tablename__ = "notification_settings"
+    # The purpose is part of every stored envelope (0029_encrypted_ntfy_tokens).
+    __ntfy_token_type__ = EncryptedText("notification_settings.ntfy_token")
 
 
 class PushSubscription(UUIDv7PushSubscriptionMixin, Base):

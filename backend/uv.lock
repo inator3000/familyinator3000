@@ -338,7 +338,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "fastapi" },
     { name = "httptools" },
-    { name = "inator-backend-kit", extra = ["oidc", "photos", "push"] },
+    { name = "inator-backend-kit", extra = ["ntfy", "oidc", "photos", "push", "secrets"] },
     { name = "pillow" },
     { name = "psycopg2-binary" },
     { name = "python-dotenv" },
@@ -353,7 +353,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "aiosqlite" },
-    { name = "inator-backend-kit", extra = ["oidc", "photos", "push", "testing"] },
+    { name = "inator-backend-kit", extra = ["ntfy", "oidc", "photos", "push", "secrets", "testing"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-xdist" },
@@ -367,8 +367,8 @@ requires-dist = [
     { name = "asyncpg", specifier = "==0.32.0" },
     { name = "fastapi", specifier = "==0.162.2" },
     { name = "httptools", specifier = "==0.9.0" },
-    { name = "inator-backend-kit", extras = ["oidc", "photos", "push"], specifier = "==2.27.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
-    { name = "inator-backend-kit", extras = ["oidc", "photos", "push", "testing"], marker = "extra == 'dev'", specifier = "==2.27.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
+    { name = "inator-backend-kit", extras = ["ntfy", "oidc", "photos", "push", "secrets"], specifier = "==2.27.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
+    { name = "inator-backend-kit", extras = ["ntfy", "oidc", "photos", "push", "secrets", "testing"], marker = "extra == 'dev'", specifier = "==2.27.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
@@ -583,6 +583,9 @@ wheels = [
 ]
 
 [package.optional-dependencies]
+ntfy = [
+    { name = "httpx" },
+]
 oidc = [
     { name = "authlib" },
     { name = "httpx" },
@@ -596,6 +599,9 @@ push = [
     { name = "cryptography" },
     { name = "http-ece" },
     { name = "httpx" },
+]
+secrets = [
+    { name = "cryptography" },
 ]
 testing = [
     { name = "aiosqlite" },
