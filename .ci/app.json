@@ -40,7 +40,8 @@
     "database": "familyinator3000",
     "writable_paths": ["/app/family-files", "/app/data-secrets"],
     "environment": {
-      "BOOTSTRAP_CODE": "tagged-release-only-bootstrap-code"
+      "BOOTSTRAP_CODE": "tagged-release-only-bootstrap-code",
+      "WEB_PUSH_VAPID_KEY_FILE": "/app/data-secrets/web-push-vapid.key"
     },
     "canary": {
       "auth": "app.main:auth"

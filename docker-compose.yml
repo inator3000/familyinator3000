@@ -44,6 +44,8 @@ services:
       - data-secrets:/app/data-secrets
     environment:
       FAMILY_FILES_DIR: /app/family-files
+      # The installation's Web Push key, made by the first start (README "Notifications").
+      WEB_PUSH_VAPID_KEY_FILE: /app/data-secrets/web-push-vapid.key
       # Existing self-hosted installs keep one-command pull/up upgrades. The
       # managed ci-kit deployment explicitly exports AUTO_MIGRATE=0.
       AUTO_MIGRATE: ${AUTO_MIGRATE:-1}

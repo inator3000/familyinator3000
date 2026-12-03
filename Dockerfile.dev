@@ -91,13 +91,12 @@ WORKDIR /app/backend
 # (`.ci/app.json` `writable_paths`), and Docker copies this ownership into
 # it, so the API can write there without the launcher's root start.
 # /app/data-secrets holds the installation's Web Push key, made by the first
-# start: a fresh named volume there takes this directory's owner (10001) and
-# mode (0700).
+# start where WEB_PUSH_VAPID_KEY_FILE names it (Compose sets it): a fresh named
+# volume there takes this directory's owner (10001) and mode (0700).
 RUN install -d -o 10001 -g 10001 -m 0750 /app/family-files \
  && install -d -o 10001 -g 10001 -m 0700 /app/data-secrets \
  && echo "${APP_VERSION}" > /app/VERSION \
  && chmod 0444 /app/VERSION
-ENV WEB_PUSH_VAPID_KEY_FILE=/app/data-secrets/web-push-vapid.key
 COPY --link=true --from=backend-base /app/backend/.venv /app/backend/.venv
 COPY --link=true backend/app/ app/
 COPY --link=true backend/db/ db/

@@ -342,7 +342,7 @@ is told nothing. A day the app was down past its time is not caught up the next
 day.
 
 The server needs nothing set: the first start makes the Web Push key in
-`WEB_PUSH_VAPID_KEY_FILE` (the image sets `/app/data-secrets/web-push-vapid.key`;
+`WEB_PUSH_VAPID_KEY_FILE` (the compose file sets `/app/data-secrets/web-push-vapid.key`;
 see "Backup and restore"). `WEB_PUSH_VAPID_PRIVATE_KEY` and
 `WEB_PUSH_VAPID_SUBJECT` override it (`.env.example`).
 
