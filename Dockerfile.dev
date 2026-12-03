@@ -91,8 +91,10 @@ WORKDIR /app/backend
 # (`.ci/app.json` `writable_paths`), and Docker copies this ownership into
 # it, so the API can write there without the launcher's root start.
 # /app/data-secrets holds the installation's Web Push key, made by the first
-# start where WEB_PUSH_VAPID_KEY_FILE names it (Compose sets it): a fresh named
-# volume there takes this directory's owner (10001) and mode (0700).
+# start where WEB_PUSH_VAPID_KEY_FILE names it, and the keyring of the ntfy
+# tokens, made by the migration step where DATA_ENCRYPTION_KEYRING_FILE names
+# it (Compose sets both): a fresh named volume there takes this directory's
+# owner (10001) and mode (0700).
 RUN install -d -o 10001 -g 10001 -m 0750 /app/family-files \
  && install -d -o 10001 -g 10001 -m 0700 /app/data-secrets \
  && echo "${APP_VERSION}" > /app/VERSION \
@@ -104,8 +106,14 @@ COPY --link=true \
     backend/scripts/__init__.py \
     backend/scripts/entrypoint.py \
     backend/scripts/runtime_launcher.py \
+    backend/scripts/secret_storage.py \
     scripts/
 COPY --link=true backend/alembic.ini ./
+# scripts/ is copied file by file: the entrypoint must import from what is
+# here, so a module it needs and the list misses fails this build, not every
+# command of the image. Nothing connects; -B writes no bytecode.
+RUN DATABASE_URL=postgresql+asyncpg://image-check@127.0.0.1:1/none \
+    /app/backend/.venv/bin/python -B -c "import scripts.entrypoint, scripts.secret_storage"
 COPY --link=true --from=backend-test /tmp/backend-checks-passed /tmp/backend-checks-passed
 COPY --link=true --from=frontend /app/frontend/dist /app/static
 EXPOSE 8000
