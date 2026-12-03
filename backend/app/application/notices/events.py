@@ -21,25 +21,25 @@ EVENTS = EventRegistry(
         NotificationEvent(
             BIRTHDAY,
             "Birthdays",
-            "A birthday in your Close family, on its day and Remind ahead's.",
+            "With the age they turn.",
             defaults=_EACH_DATE,
         ),
         NotificationEvent(
             WEDDING_ANNIVERSARY,
             "Wedding anniversaries",
-            "A wedding anniversary in your Close family, on its day and Remind ahead's.",
+            "With the years since the wedding.",
             defaults=_EACH_DATE,
         ),
         NotificationEvent(
             DEATH_ANNIVERSARY,
             "Death anniversaries",
-            "A death anniversary in your Close family, on its day and Remind ahead's.",
+            "With the years since they died.",
             defaults=_EACH_DATE,
         ),
         NotificationEvent(
             DIGEST,
             "Daily digest",
-            "Once a day per archive: your Close family's dates today and ahead.",
+            "One message a day per archive: today's dates and the ones coming up.",
             defaults={Channel.INBOX: False, Channel.PUSH: True},
         ),
     ]
