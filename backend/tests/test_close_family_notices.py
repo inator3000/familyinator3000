@@ -126,7 +126,11 @@ async def test_the_archives_upcoming_switches_apply(api_database):
 
     assert [row[:3] for row in await told(api_database, alice)] == [
         ("dates.death_anniversary", "Olena Kovalenko died 6 years ago", "Today"),
-        ("dates.digest", (await told(api_database, alice))[1][1], "Today: Olena Kovalenko died 6 years ago"),
+        (
+            "dates.digest",
+            (await told(api_database, alice))[1][1],
+            "Today: Olena Kovalenko died 6 years ago",
+        ),
     ]
 
 
@@ -160,7 +164,7 @@ async def test_29_february_is_told_on_28_february_of_a_common_year(api_database)
     assert await told(api_database, alice) == []
     await look(api_database, datetime(2027, 2, 28, 7, 5, tzinfo=UTC))
 
-    assert [row[:3] for row in await told(api_database, alice)][0] == (
+    assert (await told(api_database, alice))[0][:3] == (
         "dates.birthday",
         "Olena Kovalenko turns 27",
         "Today",
@@ -176,7 +180,9 @@ async def test_remind_ahead_tells_a_date_ahead_and_again_on_its_day(api_database
     assert await alice.ok("PUT", "/api/me/close-family/notices", {"remind_ahead": 3}) == {
         "remind_ahead": 3
     }
-    assert (await alice.refused("PUT", "/api/me/close-family/notices", {"remind_ahead": 2}))[0] == 422
+    assert (await alice.refused("PUT", "/api/me/close-family/notices", {"remind_ahead": 2}))[
+        0
+    ] == 422
 
     await look(api_database, SAT_5_DEC)
 
@@ -213,15 +219,20 @@ async def test_a_member_of_two_archives_gets_a_digest_per_archive(api_database):
 
     names = {one["id"]: one["name"] for one in (await me(alice))["workspaces"]}
     digests = sorted(
-        (title, body) for event, title, body, _url in await told(api_database, alice)
+        (title, body)
+        for event, title, body, _url in await told(api_database, alice)
         if event == "dates.digest"
     )
     assert digests == sorted(
         [
-            (f"Close family · {names[(await me(alice))['default_workspace_id']]}",
-             "Today: Olena Kovalenko turns 38"),
-            (f"Close family · {names[alice_in_bobs.workspace]}",
-             "Today: Stepan Hrytsenko turns 76"),
+            (
+                f"Close family · {names[(await me(alice))['default_workspace_id']]}",
+                "Today: Olena Kovalenko turns 38",
+            ),
+            (
+                f"Close family · {names[alice_in_bobs.workspace]}",
+                "Today: Stepan Hrytsenko turns 76",
+            ),
         ]
     )
 
