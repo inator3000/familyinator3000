@@ -36,6 +36,7 @@ import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '..
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
+import CloseFamilyToggle from '../../components/CloseFamilyToggle.vue'
 import PersonEvents from '../../components/PersonEvents.vue'
 import PersonPhotos from '../../components/PersonPhotos.vue'
 import FamilyEditorDrawer from '../../components/FamilyEditorDrawer.vue'
@@ -100,6 +101,8 @@ const {
   use: showFamily,
 } = useFamilyDiagram()
 const homeId = ref<string | null>(null)
+/** In the member's own Close family; null while unknown (the heart waits). */
+const inClose = ref<boolean | null>(null)
 const loading = ref(true)
 const failure = ref('')
 const notFound = ref(false)
@@ -125,11 +128,14 @@ async function load() {
   loading.value = true
   failure.value = ''
   notFound.value = false
+  inClose.value = null
   try {
-    const [record, family, home] = await Promise.all([
+    const [record, family, home, close] = await Promise.all([
       api.person(id.value),
       fetchFamily(id.value),
       api.homePerson(),
+      // The heart is the member's own list: its failure leaves the heart waiting, not the page.
+      api.closeFamily().catch(() => null),
       treeSettings.ensure(),
     ])
     if (mine !== generation) return
@@ -139,6 +145,7 @@ async function load() {
       return
     }
     person.value = record
+    inClose.value = close ? close.items.some((one) => one.id === record.id) : null
     showFamily(family)
     homeId.value = home.person?.id ?? null
   } catch (error) {
@@ -505,6 +512,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             <!-- A desktop: the two everyday actions as icons, the rest in «…». A phone: only «…»,
                in the card's top-right corner. -->
             <div v-if="isMobile" class="person-head__corner">
+              <CloseFamilyToggle v-model="inClose" :person-id="p.id" />
               <ActionMenu
                 :options="menu"
                 aria-label="More actions"
@@ -513,6 +521,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               />
             </div>
             <div v-else class="person-head__actions">
+              <CloseFamilyToggle v-model="inClose" :person-id="p.id" />
               <Button
                 variant="soft"
                 icon-only
@@ -1004,9 +1013,12 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   position: absolute;
   top: 8px;
   right: 8px;
+  display: flex;
+  gap: 4px;
 }
+/* Room for the heart and «…». */
 .person-head--corner .person-head__copy {
-  padding-right: 36px;
+  padding-right: 76px;
 }
 .person-mini {
   margin-top: 16px;

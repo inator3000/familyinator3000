@@ -299,6 +299,7 @@ class PersonListItemOut(PersonSummaryOut):
     city: CityOut | None = Field(
         description="The tree card's city: " + CITY_RULE + "; null when neither has a place"
     )
+    close: bool = Field(description="In the caller's own Close family in this archive")
 
 
 class PersonPageOut(StrictResponseModel):
@@ -762,3 +763,37 @@ class PersonMergeOut(StrictResponseModel):
     warnings: list[FamilyWarningOut] = Field(
         description="Partners the merge makes one another's ancestor (saved all the same)"
     )
+
+
+# -- Close family ------------------------------------------------------------------
+
+
+class CloseFamilyIn(StrictRequestModel):
+    person_ids: list[UUID] = Field(
+        min_length=1,
+        max_length=200,
+        description="People of this archive to add to the caller's Close family; one already "
+        "in it stays once",
+    )
+
+
+class CloseFamilyOut(StrictResponseModel):
+    """The caller's own Close family in this archive, by name. Nobody else sees it."""
+
+    items: list[PersonSummaryOut]
+    total: int
+
+
+class CloseSuggestionOut(StrictResponseModel):
+    person: PersonSummaryOut
+    relation: str = Field(description="Who they are to the Home person: mother, brother, grandson")
+
+
+class CloseSuggestionsOut(StrictResponseModel):
+    """The Home person's parents, partners, children, siblings, grandparents and grandchildren
+    who are not in the caller's Close family yet; nothing is added until the caller says so."""
+
+    home: PersonSummaryOut | None = Field(
+        description="The caller's Home person; null (and no items) without one"
+    )
+    items: list[CloseSuggestionOut]

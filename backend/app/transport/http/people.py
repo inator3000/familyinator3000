@@ -10,9 +10,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.families import commands as family_commands
+from app.application.people import close as close_family
 from app.application.people import commands, queries
 from app.contracts.families import RelativeIn, RelativeOut
 from app.contracts.people import (
+    CloseFamilyIn,
+    CloseFamilyOut,
+    CloseSuggestionsOut,
     NotDuplicateIn,
     NotNeededIn,
     PersonCreate,
@@ -27,7 +31,12 @@ from app.contracts.people import (
 )
 from app.infrastructure.file_store import get_file_store
 from app.ports.files import FileStore
-from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
+from app.transport.dependencies import (
+    get_db,
+    get_family_context,
+    get_member_context,
+    mutation_uow_factory,
+)
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
 
 router = APIRouter(tags=["people"])
@@ -66,6 +75,11 @@ async def list_people(
         description="Only people with a fact without a source (an own or family event, or a "
         "name, without a citation)",
     ),
+    close: bool | None = Query(
+        default=None,
+        description="Only the people in the caller's own Close family (false: only those not "
+        "in it)",
+    ),
     sort: PersonSort = Query(
         default=PersonSort.NAME,
         description=(
@@ -90,6 +104,7 @@ async def list_people(
         conflicts=conflicts,
         missing=missing_parents,
         unsourced=unsourced,
+        close=close,
         sort=sort,
         limit=limit,
         cursor=cursor,
@@ -330,3 +345,61 @@ async def not_needed(
         db=db,
         uow_factory=mutation_uow_factory(db),
     )
+
+
+# -- Close family: the caller's own, per archive ------------------------------------
+
+
+@router.get("/me/close-family", response_model=CloseFamilyOut)
+async def get_close_family(
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Your own Close family in this archive, by name; another member's is never shown."""
+
+    return await close_family.list_close(workspace=workspace, db=db)
+
+
+@router.post(
+    "/me/close-family",
+    response_model=CloseFamilyOut,
+    responses=_errors(errors.PERSON_NOT_FOUND),
+)
+async def add_close_family(
+    payload: CloseFamilyIn,
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Add people to your own Close family; viewers keep one too."""
+
+    return await close_family.add_close(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.delete(
+    "/me/close-family/{person_id}",
+    response_model=CloseFamilyOut,
+    responses=_errors(errors.PERSON_NOT_FOUND),
+)
+async def remove_close_family(
+    person_id: UUID,
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Take a person out of your own Close family (nothing else changes)."""
+
+    return await close_family.remove_close(
+        person_id=person_id, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.get("/me/close-family/suggestions", response_model=CloseSuggestionsOut)
+async def suggest_close_family(
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Your Home person's parents, partners, children, siblings, grandparents and
+    grandchildren not in your Close family yet. Nothing is added until you add them."""
+
+    return await close_family.suggest_close(workspace=workspace, db=db)

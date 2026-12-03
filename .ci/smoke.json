@@ -28,6 +28,8 @@
       "GET /api/tree",
       "GET /api/tree/path",
       "GET /api/me/home-person",
+      "GET /api/me/close-family",
+      "GET /api/me/close-family/suggestions",
       "GET /api/me/tree-settings",
       "GET /api/dashboard",
       "GET /api/places",

@@ -409,6 +409,7 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
         route_ids=route_ids,
         normalize=lambda text: _EXPORT_TIME.sub("", text),
         bodies={
+            "POST /api/me/close-family": lambda i: {"person_ids": [i["person_id"]]},
             "POST /api/people": lambda i: {
                 "names": [name("New")],
                 "birth": {"place_id": i["place_id"]},
@@ -686,6 +687,7 @@ NOT_OWNED_MODELS = {
     "api_tokens": "backend-kit auth: a user's API tokens, each bound to one workspace",
     "source_counters": "one row per workspace (its primary key): the next source number",
     "home_people": "a member's own Home person, keyed by (workspace, user)",
+    "close_people": "a member's own Close family, keyed by (workspace, user, person)",
     "tree_settings": "a member's own tree view settings, keyed by (workspace, user)",
     "merged_records": "merged ids, keyed by (workspace, kind, from_id); read with the workspace",
     "duplicate_dismissals": "dismissed pairs, keyed by (workspace, person1, person2)",

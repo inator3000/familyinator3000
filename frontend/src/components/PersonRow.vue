@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Row, ToneChip, Icon } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { AlertCircle, ChevronForwardOutline } from '@vicons/ionicons5'
+import { AlertCircle, ChevronForwardOutline, Heart } from '@vicons/ionicons5'
 import type { PersonListItem } from '../api/contracts'
 import { bornAs, otherScriptNames } from '../lib/people'
 import { PROOF_LABELS } from '../lib/sources'
@@ -33,6 +33,7 @@ const line = computed(() => {
 const label = computed(() =>
   [
     `${props.person.display_name}, ${props.person.lifespan}`,
+    props.person.close ? 'in close family' : '',
     props.person.sourced === false ? PROOF_LABELS.unconfirmed.toLowerCase() : '',
   ]
     .filter(Boolean)
@@ -45,6 +46,10 @@ const label = computed(() =>
     <template #leading><Portrait :id="person.id" :url="person.portrait_url" :size="34" /></template>
     <span class="fam-person-row__name">
       <span class="fam-person-row__display">{{ person.display_name }}</span>
+      <!-- In the member's own Close family. -->
+      <Icon v-if="person.close" class="fam-person-row__close" :size="12" label="In close family"
+        ><component :is="Heart" /></Icon
+      >
       <span v-if="otherScript" class="fam-person-row__other fam-person-row__script">{{
         otherScript
       }}</span>
@@ -114,6 +119,11 @@ const label = computed(() =>
   font-weight: 500;
   color: var(--color-text-strong);
   overflow-wrap: anywhere;
+}
+.fam-person-row__close {
+  flex: none;
+  align-self: center;
+  color: var(--color-brand);
 }
 .fam-person-row__other {
   flex: 0 4 auto;

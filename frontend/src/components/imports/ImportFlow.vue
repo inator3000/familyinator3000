@@ -285,8 +285,8 @@ watch(
             <span>
               {{
                 current.cancel_requested
-                ? 'Stopping and removing what was written…'
-                : `${percent}% · ${current.done.toLocaleString('en')} of ${current.total.toLocaleString('en')} records`
+                  ? 'Stopping and removing what was written…'
+                  : `${percent}% · ${current.done.toLocaleString('en')} of ${current.total.toLocaleString('en')} records`
               }}
             </span>
             <Button

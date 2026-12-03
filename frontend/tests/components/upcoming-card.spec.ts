@@ -186,7 +186,10 @@ describe('the Upcoming card (Misaka 19771)', () => {
     await mountHome()
     expect(askedDays()).toEqual(['14'])
 
-    wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', '7')
+    wrapper!
+      .findAllComponents(SelectChip)
+      .find((chip) => chip.props('ariaLabel') === 'How far ahead')!
+      .vm.$emit('update:modelValue', '7')
     await flushPromises()
     expect(askedDays()).toEqual(['14', '7'])
 
@@ -195,6 +198,28 @@ describe('the Upcoming card (Misaka 19771)', () => {
     mocks.fetcher.mockClear()
     await mountHome()
     expect(askedDays()).toEqual(['7'])
+  })
+
+  it('asks for the close family’s dates only once this device chose so, and keeps it', async () => {
+    await mountHome()
+    const asked = () =>
+      mocks.fetcher.mock.calls
+        .map(([input]) => urlOf(input))
+        .filter((url) => url.pathname === '/api/upcoming')
+        .map((url) => url.searchParams.get('close'))
+    expect(asked()).toEqual([null])
+
+    wrapper!
+      .findAllComponents(SelectChip)
+      .find((chip) => chip.props('ariaLabel') === 'Whose dates')!
+      .vm.$emit('update:modelValue', 'close')
+    await flushPromises()
+    expect(asked()).toEqual([null, 'true'])
+
+    wrapper!.unmount()
+    mocks.fetcher.mockClear()
+    await mountHome()
+    expect(asked()).toEqual(['true'])
   })
 
   it('names births, weddings and deaths in his words, with when they come round', async () => {

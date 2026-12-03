@@ -18,6 +18,7 @@ from app.domain import names as name_rules
 from app.domain.dates import GenealogicalDate, PartialDate
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import (
+    ClosePerson,
     Event,
     EventParticipant,
     Family,
@@ -207,6 +208,20 @@ async def home_person_id(db: AsyncSession, workspace_id: UUID, user_id: UUID) ->
             )
         )
     ).scalar_one_or_none()
+
+
+async def close_person_ids(db: AsyncSession, workspace_id: UUID, user_id: UUID) -> set[UUID]:
+    """The member's Close family in this archive: theirs alone, nobody else's."""
+
+    return set(
+        (
+            await db.execute(
+                select(ClosePerson.person_id).where(
+                    ClosePerson.workspace_id == workspace_id, ClosePerson.user_id == user_id
+                )
+            )
+        ).scalars()
+    )
 
 
 # -- names ---------------------------------------------------------------------

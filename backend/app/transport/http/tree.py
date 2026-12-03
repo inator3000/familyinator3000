@@ -189,6 +189,11 @@ async def get_upcoming(
         default=None, ge=1, le=200, description="A page of this many dates (all when none)"
     ),
     cursor: str | None = Query(default=None, max_length=2048),
+    close: bool = Query(
+        default=False,
+        description="Only the dates of the caller's own Close family: a wedding when either "
+        "partner is in it",
+    ),
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
@@ -197,6 +202,7 @@ async def get_upcoming(
         types=[kind.value for kind in types],
         limit=limit,
         cursor=cursor,
+        close=close,
         workspace=workspace,
         db=db,
     )

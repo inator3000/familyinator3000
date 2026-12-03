@@ -34,6 +34,8 @@ import type {
   Family,
   FamilyDeleted,
   FamilyPatch,
+  CloseFamily,
+  CloseSuggestions,
   HomePerson,
   ImportActivity,
   ImportDeleted,
@@ -228,6 +230,15 @@ export const api = {
   homePerson: (init: ApiRequestOptions = {}) => request<HomePerson>('/me/home-person', init),
   setHomePerson: (personId: string) =>
     request<HomePerson>('/me/home-person', { method: 'PUT', json: { person_id: personId } }),
+  /** The caller's own Close family in this archive; nobody else sees it. */
+  closeFamily: (init: ApiRequestOptions = {}) => request<CloseFamily>('/me/close-family', init),
+  addCloseFamily: (personIds: string[]) =>
+    request<CloseFamily>('/me/close-family', { method: 'POST', json: { person_ids: personIds } }),
+  removeCloseFamily: (personId: string) =>
+    request<CloseFamily>(`/me/close-family/${personId}`, { method: 'DELETE' }),
+  /** The Home person's nearest relatives not in the Close family yet; adds nothing. */
+  closeSuggestions: (init: ApiRequestOptions = {}) =>
+    request<CloseSuggestions>('/me/close-family/suggestions', init),
   treeSettings: (init: ApiRequestOptions = {}) => request<TreeSettings>('/me/tree-settings', init),
   updateTreeSettings: (data: TreeSettingsPatch) =>
     request<TreeSettings>('/me/tree-settings', { method: 'PATCH', json: data }),

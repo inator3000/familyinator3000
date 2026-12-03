@@ -199,6 +199,7 @@ async def upcoming(
     types: list[str] | None = None,
     limit: int | None = None,
     cursor: str | None = None,
+    close: bool = False,
     workspace: OperationContext,
     db: AsyncSession,
 ) -> UpcomingPageOut:
@@ -212,6 +213,12 @@ async def upcoming(
         "types": ",".join(sorted(types or ())) or None,
         "today": snap.today.isoformat(),
     }
+    # Only the caller's own Close family: a date counts when one of its people is in it
+    # (a wedding, either partner).
+    mine = None
+    if close:
+        query["close"] = "true"
+        mine = await store.close_person_ids(db, workspace.workspace_id, workspace.actor_id)
     after = UPCOMING_CURSOR.decode(cursor, query=query) if cursor else None
     settings = await load_settings(db, workspace.workspace_id)
     graph = snap.graph
@@ -276,7 +283,12 @@ async def upcoming(
                 entry["kind"] = UpcomingKind.BIRTHDAY
             else:
                 entry["kind"] = UpcomingKind.BIRTH
-    items = [entry for entry in found.values() if entry["people"]]
+    items = [
+        entry
+        for entry in found.values()
+        if entry["people"]
+        and (mine is None or any(person["id"] in mine for person in entry["people"]))
+    ]
     # Days soonest first, then the months without a day; on one day the living's birthdays
     # lead, then the oldest dates.
     items.sort(key=lambda entry: _comparable(_key(entry)))

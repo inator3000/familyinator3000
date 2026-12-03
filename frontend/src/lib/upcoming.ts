@@ -10,6 +10,13 @@ export const CARD_RANGES = [
 ] as const
 export const CARD_RANGE_KEY = 'familyinator.upcoming.days'
 export const DEFAULT_CARD_RANGE = '14'
+/** Whose dates: everyone's, or only the member's own Close family. */
+export const UPCOMING_WHO = [
+  { label: 'Everyone', value: 'all' },
+  { label: 'Close family', value: 'close' },
+] as const
+export type UpcomingWho = (typeof UPCOMING_WHO)[number]['value']
+export const CARD_WHO_KEY = 'familyinator.upcoming.who'
 /** Rows the card shows before «See all N». */
 export const CARD_ROWS = 6
 

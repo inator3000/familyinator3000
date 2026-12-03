@@ -57,6 +57,8 @@ import {
   TIMELINE_RANGE_VALUES,
   TIMELINE_RANGES,
   UPCOMING_TYPES,
+  UPCOMING_WHO,
+  type UpcomingWho,
   upcomingNouns,
   upcomingTypesText,
 } from '../../lib/upcoming'
@@ -83,6 +85,8 @@ interface Filters {
   place: string | null
   /** Days ahead while the list shows Upcoming dates (the third order), else null. */
   upcoming: string | null
+  /** Upcoming: only the member's own Close family. */
+  close: boolean
 }
 const filters = computed<Filters>(() => {
   const scope = firstQueryValue(route.query.scope)
@@ -95,6 +99,7 @@ const filters = computed<Filters>(() => {
       TYPE_VALUES.includes(type),
     ),
     place: firstQueryValue(route.query.place) || null,
+    close: firstQueryValue(route.query.close) === 'true',
   }
 })
 
@@ -107,6 +112,7 @@ function go(patch: Partial<Filters>) {
       type: next.types.length ? next.types : undefined,
       place: next.place ?? undefined,
       upcoming: next.upcoming ?? undefined,
+      close: next.upcoming && next.close ? 'true' : undefined,
     },
   })
 }
@@ -140,6 +146,12 @@ const upcomingTypes = computed({
 })
 const upcomingTypesPlaceholder = computed(() => upcomingTypesText(upcomingOff.value))
 const allKindsOff = computed(() => !!upcoming.value && everyKindOff(upcoming.value))
+// Upcoming: everyone's dates or the member's Close family, where the scope chip stands (the
+// scope does not narrow Upcoming).
+const upcomingWho = computed<UpcomingWho>({
+  get: () => (filters.value.close ? 'close' : 'all'),
+  set: (value) => go({ close: value === 'close' }),
+})
 const place = computed({
   get: () => filters.value.place,
   set: (value: string | null) => go({ place: value }),
@@ -299,6 +311,7 @@ const upcomingPager = useCursorPager<Upcoming, UpcomingPage>({
         {
           days: Number(filters.value.upcoming),
           types: kinds.length ? (kinds as UpcomingQuery['types']) : undefined,
+          close: filters.value.close ? true : undefined,
           limit: 50,
           cursor: cursor ?? undefined,
         },
@@ -339,7 +352,10 @@ async function loadUpcoming() {
   } else if (result.status === 'failed') upcoming.value = null
 }
 watch(
-  () => (filters.value.upcoming ? `${filters.value.upcoming}|${upcomingTypes.value}` : null),
+  () =>
+    filters.value.upcoming
+      ? `${filters.value.upcoming}|${upcomingTypes.value}|${filters.value.close}`
+      : null,
   (key) => {
     if (key) void loadUpcoming()
   },
@@ -464,11 +480,12 @@ const OFF_IN_UPCOMING =
             </FilterField>
             <template #trailing>
               <SelectChip
-                v-model="scope"
-                :options="SCOPES"
-                :disabled="!!filters.upcoming"
-                aria-label="Whose relatives"
+                v-if="filters.upcoming"
+                v-model="upcomingWho"
+                :options="UPCOMING_WHO"
+                aria-label="Whose dates"
               />
+              <SelectChip v-else v-model="scope" :options="SCOPES" aria-label="Whose relatives" />
             </template>
           </FilterToolbar></CardContent
         >
@@ -617,12 +634,17 @@ const OFF_IN_UPCOMING =
               <EmptyState
                 v-else-if="!upcomingItems.length"
                 :title="activeFilters ? 'No dates match' : 'Nothing comes round'"
-                :description="`No ${activeFilters ? 'such ' : ''}${upcomingNouns(upcoming)} in the next ${upcoming.days} days.`"
+                :description="`No ${activeFilters ? 'such ' : ''}${upcomingNouns(upcoming)}${filters.close ? ' in your close family' : ''} in the next ${upcoming.days} days.`"
                 compact
               >
                 <template v-if="activeFilters" #actions
                   ><Button variant="primary" @click="resetFilters"
                     >Clear the filters</Button
+                  ></template
+                >
+                <template v-else-if="filters.close" #actions
+                  ><Button variant="soft" :to="{ path: '/people', query: { close: 'true' } }"
+                    >Your close family</Button
                   ></template
                 >
               </EmptyState>

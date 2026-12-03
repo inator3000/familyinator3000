@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AddOutline, CloudUploadOutline } from '@vicons/ionicons5'
+import { AddOutline, CloudUploadOutline, Heart, HeartOutline } from '@vicons/ionicons5'
 import {
   Button,
   Icon,
@@ -28,6 +28,7 @@ import { useIsMobile } from '../../lib/viewport'
 import { api } from '../../api/client'
 import type { PersonListItem, PersonSummary, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
+import CloseSuggestDialog from '../../components/CloseSuggestDialog.vue'
 import ImportDialog from '../../components/imports/ImportDialog.vue'
 import PersonRow from '../../components/PersonRow.vue'
 import { count } from '../../lib/people'
@@ -41,6 +42,8 @@ const route = useRoute()
 const router = useRouter()
 
 type Sort = 'kin' | 'name' | 'birth' | 'updated'
+const SUGGEST_HINT =
+  'Suggestions come from your Home person: open your own page and choose ⋯ → Set as home person.'
 const SEXES: readonly string[] = ['male', 'female', 'other', 'unknown']
 const pick = <T extends string>(
   value: string | null | undefined,
@@ -62,6 +65,8 @@ const fromAddress = () => ({
     | ''
     | 'true',
   unsourced: (firstQueryValue(route.query.unsourced) === 'true' ? 'true' : '') as '' | 'true',
+  // The member's own Close family (Settings → Notifications links here with ?close=true).
+  close: firstQueryValue(route.query.close) === 'true',
   sort: pick<Sort>(
     firstQueryValue(route.query.sort),
     hasHome.value ? ['kin', 'name', 'birth', 'updated'] : ['name', 'birth', 'updated'],
@@ -75,6 +80,8 @@ const sex = ref(initial.sex)
 const conflicts = ref(initial.conflicts)
 const missingParents = ref(initial.missingParents)
 const unsourced = ref(initial.unsourced)
+const close = ref(initial.close)
+const suggesting = ref(false)
 const sort = ref(initial.sort)
 const filtersOpen = ref(false)
 const adding = ref(false)
@@ -109,7 +116,9 @@ const activeFilters = computed(
       Boolean,
     ).length,
 )
-const filtered = computed(() => !!query.value.trim() || activeFilters.value > 0)
+const filtered = computed(() => !!query.value.trim() || activeFilters.value > 0 || close.value)
+// The Close family filter alone and nobody in it: the list itself is empty.
+const closeEmpty = computed(() => close.value && !query.value.trim() && !activeFilters.value)
 
 function resetFilters() {
   living.value = ''
@@ -129,6 +138,7 @@ const pager = useCursorPager<PersonListItem>({
         conflicts: conflicts.value ? true : undefined,
         missing_parents: missingParents.value ? true : undefined,
         unsourced: unsourced.value ? true : undefined,
+        close: close.value ? true : undefined,
         sort: sort.value,
         limit: 50,
         cursor: cursor ?? undefined,
@@ -152,6 +162,7 @@ function reload() {
       conflicts: conflicts.value || undefined,
       missing_parents: missingParents.value || undefined,
       unsourced: unsourced.value || undefined,
+      close: close.value ? 'true' : undefined,
       sort: sort.value === defaultSort.value ? undefined : sort.value,
     },
   })
@@ -165,7 +176,7 @@ watch(query, () => {
   clearTimeout(searchTimer)
   if (started) searchTimer = setTimeout(reload, 250)
 })
-watch([living, sex, conflicts, missingParents, unsourced, sort], () => {
+watch([living, sex, conflicts, missingParents, unsourced, close, sort], () => {
   if (started) reload()
 })
 // The address can change under the page (the menu, back / forward): follow it. Values
@@ -180,6 +191,7 @@ watch(
     conflicts.value = next.conflicts
     missingParents.value = next.missingParents
     unsourced.value = next.unsourced
+    close.value = next.close
     sort.value = next.sort
   },
 )
@@ -190,6 +202,9 @@ const subtitle = computed(() => {
     ? count(total.value, 'match', 'matches')
     : count(total.value, 'person', 'people')
 })
+
+// With people in the Close family, the same suggestion is an action of the filtered page.
+const showSuggestAction = computed(() => close.value && items.value.length > 0)
 
 function added(person: PersonSummary) {
   void router.push(`/people/${person.id}`)
@@ -223,13 +238,28 @@ onMounted(start)
 
 // The import opens here, in a popup; /import and the dashboard's empty archive come as ?import=1.
 const importing = ref(false)
-const headerMenu = [
+const headerMenu = computed(() => [
+  ...(showSuggestAction.value
+    ? [
+        {
+          key: 'suggest',
+          label: 'Suggest from Home person',
+          disabled: !hasHome.value,
+          reason: hasHome.value ? undefined : SUGGEST_HINT,
+          icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(Heart)),
+        },
+      ]
+    : []),
   {
     key: 'import',
     label: 'Import GEDCOM',
     icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(CloudUploadOutline)),
   },
-]
+])
+function onHeaderMenu(key: string | number) {
+  if (key === 'import') importing.value = true
+  else if (key === 'suggest') suggesting.value = true
+}
 watch(
   () => route.query.import,
   (value) => {
@@ -250,10 +280,20 @@ watch(
           v-if="isPhone"
           :options="headerMenu"
           aria-label="More people actions"
-          @select="(key) => key === 'import' && (importing = true)"
+          @select="onHeaderMenu"
         />
         <Button
-          v-else
+          v-else-if="showSuggestAction"
+          variant="soft"
+          :disabled="!hasHome"
+          :title="hasHome ? undefined : SUGGEST_HINT"
+          @click="suggesting = true"
+          ><template #icon
+            ><Icon><Heart /></Icon></template
+          >Suggest from Home person</Button
+        >
+        <Button
+          v-if="!isPhone"
           variant="soft"
           icon-only
           aria-label="Import GEDCOM"
@@ -303,6 +343,20 @@ watch(
               <Select v-model="unsourced" :options="yesNo" />
             </FilterField>
             <template #trailing>
+              <Button
+                variant="soft"
+                size="toolbar"
+                class="fam-close-filter"
+                :class="{ 'fam-close-filter--on': close }"
+                :icon-only="isPhone"
+                aria-label="Close family"
+                title="Only your close family"
+                :aria-pressed="close ? 'true' : 'false'"
+                @click="close = !close"
+                ><template #icon
+                  ><Icon><component :is="close ? Heart : HeartOutline" /></Icon></template
+                ><template v-if="!isPhone">Close family</template></Button
+              >
               <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
             </template>
           </FilterToolbar>
@@ -318,7 +372,26 @@ watch(
       <Loading v-if="hasHome === null || (loading && !items.length)" label="Loading people…" />
       <Card v-else-if="!items.length && !loadError">
         <EmptyState
-          v-if="filtered"
+          v-if="closeEmpty"
+          title="No close family yet"
+          description="Add the people whose dates you want to keep in view: a heart on their page, or a few at once from your Home person's family."
+        >
+          <template #actions
+            ><Button variant="primary" :disabled="!hasHome" @click="suggesting = true"
+              ><template #icon
+                ><Icon><Heart /></Icon></template
+              >Suggest from Home person</Button
+            ></template
+          >
+          <p v-if="!hasHome" class="fam-close-hint">
+            {{ SUGGEST_HINT }}
+            <RouterLink class="fam-quiet-link" :to="{ path: '/people' }"
+              >Find yourself in People</RouterLink
+            >
+          </p>
+        </EmptyState>
+        <EmptyState
+          v-else-if="filtered"
           title="Nobody matches"
           description="Try another spelling or script, or clear a filter."
           compact
@@ -345,5 +418,17 @@ watch(
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="added" />
     <ImportDialog v-model:show="importing" @changed="pager.reset()" />
+    <CloseSuggestDialog v-model:show="suggesting" @added="pager.reset()" />
   </PageShell>
 </template>
+
+<style scoped>
+.fam-close-filter--on {
+  color: var(--color-brand);
+}
+.fam-close-hint {
+  margin: 8px 0 0;
+  font-size: 12.5px;
+  color: var(--color-text-dim);
+}
+</style>

@@ -28,6 +28,7 @@ from app.domain import duplicates
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import (
     Citation,
+    ClosePerson,
     DuplicateDismissal,
     Event,
     Family,
@@ -863,6 +864,28 @@ class Merger:
                 )
         await self.db.flush()
 
+    async def close_family(self, source: UUID, target: UUID) -> None:
+        """Every member's Close family follows the person who stays: a member who had
+        both keeps one row."""
+
+        mine = ClosePerson.workspace_id == self.workspace_id
+        await self.db.execute(
+            delete(ClosePerson).where(
+                mine,
+                ClosePerson.person_id == source,
+                ClosePerson.user_id.in_(
+                    select(ClosePerson.user_id).where(mine, ClosePerson.person_id == target)
+                ),
+            ),
+            execution_options=self._opts(),
+        )
+        await self.db.execute(
+            update(ClosePerson)
+            .where(mine, ClosePerson.person_id == source)
+            .values(person_id=target),
+            execution_options=self._opts(),
+        )
+
     async def person_fields(self) -> None:
         source, target = self.source, self.target
         if target.sex == "unknown":
@@ -903,6 +926,7 @@ class Merger:
                 execution_options=self._opts(),
             )
         ).rowcount or 0
+        await self.close_family(source, target)
         await self.person_fields()
         self.gone[("person", source)] = target
         await self.missing_media()

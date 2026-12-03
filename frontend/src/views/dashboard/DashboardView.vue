@@ -46,6 +46,8 @@ import { count, lifeLine } from '../../lib/people'
 import {
   CARD_RANGE_KEY,
   CARD_RANGES,
+  CARD_WHO_KEY,
+  UPCOMING_WHO,
   CARD_ROWS,
   DEFAULT_CARD_RANGE,
   everyKindOff,
@@ -105,6 +107,12 @@ const upcomingDays = useStoredChoice(
   CARD_RANGES.map((range) => range.value),
   DEFAULT_CARD_RANGE,
 )
+// Everyone's dates or only the member's Close family, kept on this device too.
+const upcomingWho = useStoredChoice(
+  CARD_WHO_KEY,
+  UPCOMING_WHO.map((who) => who.value),
+  'all',
+)
 const upcoming = shallowRef<UpcomingPage | null>(null)
 const upcomingFailure = ref('')
 // The card waits for the first answer, which may say every kind is off; after it, it stays.
@@ -114,7 +122,11 @@ async function loadUpcoming() {
   const request = upcomingGate.start()
   upcomingFailure.value = ''
   try {
-    const answer = await api.upcoming({ days: Number(upcomingDays.value), limit: CARD_ROWS })
+    const answer = await api.upcoming({
+      days: Number(upcomingDays.value),
+      limit: CARD_ROWS,
+      close: upcomingWho.value === 'close' ? true : undefined,
+    })
     if (!request.isCurrent()) return
     upcoming.value = answer
     upcomingAnswered.value = true
@@ -125,11 +137,15 @@ async function loadUpcoming() {
     upcomingFailure.value = requestFailureMessage(error, 'Upcoming dates could not be loaded')
   }
 }
-watch(upcomingDays, () => void loadUpcoming())
+watch([upcomingDays, upcomingWho], () => void loadUpcoming())
 // «See all» opens the Timeline's Upcoming order on the same range (Misaka 19816: «T»).
 const seeAllUpcoming = computed(() => ({
   path: '/timeline',
-  query: { scope: 'everyone', upcoming: upcomingDays.value },
+  query: {
+    scope: 'everyone',
+    upcoming: upcomingDays.value,
+    close: upcomingWho.value === 'close' ? 'true' : undefined,
+  },
 }))
 
 // A page left open past midnight asks again when it is looked at.
@@ -442,6 +458,11 @@ function saved(person: PersonSummary) {
             ><CardHeader title="Upcoming">
               <template #actions>
                 <SelectChip
+                  v-model="upcomingWho"
+                  :options="UPCOMING_WHO"
+                  aria-label="Whose dates"
+                />
+                <SelectChip
                   v-model="upcomingDays"
                   :options="CARD_RANGES"
                   aria-label="How far ahead"
@@ -456,7 +477,16 @@ function saved(person: PersonSummary) {
                 @retry="loadUpcoming"
               />
               <p v-else-if="upcoming && !upcoming.items.length" class="home-note"
-                >No {{ upcomingNouns(upcoming) }} in the next {{ upcoming.days }} days.</p
+                >No {{ upcomingNouns(upcoming) }}
+                {{ upcomingWho === 'close' ? 'in your close family ' : '' }}in the next
+                {{ upcoming.days }}
+                days.<template v-if="upcomingWho === 'close'">
+                  <RouterLink
+                    class="fam-quiet-link"
+                    :to="{ path: '/people', query: { close: 'true' } }"
+                    >Your close family</RouterLink
+                  ></template
+                ></p
               >
             </CardContent>
             <UpcomingRows v-else-if="upcoming" :items="upcoming.items" />

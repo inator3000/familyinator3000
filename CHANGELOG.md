@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Close family («Близькі»): each member keeps their own list of people in an archive; nobody else sees it. A heart on a person's page adds or removes them ("Add to close family" / "In close family"). People has a Close family filter (`?close=true`) and a small heart on its rows; with the list empty it offers **Suggest from Home person** (parents, partners, children, siblings, grandparents and grandchildren, all ticked, nothing added until Add; off with a hint without a Home person), and with people in it the same suggestion is an action of the page. Upcoming on the Dashboard and on the Timeline can show only the close family's dates ("Whose dates"; a wedding counts when either partner is in it). The list is not archive data: no GEDCOM export, a merge moves it to the person who stays, an import undo takes its people's rows and is never blocked by them. API: `GET/POST /api/me/close-family`, `DELETE /api/me/close-family/{person_id}`, `GET /api/me/close-family/suggestions`, `close` on `GET /api/people` and `GET /api/upcoming`. Migration `0027_close_people` adds an empty table.
+
 - Kits: @inator/ui-kit 2.51.1 and inator-backend-kit 2.26.0 (from 2.40.1 and 2.21.0). Signing out of a single sign-on session also signs out at the provider, and the provider can end sessions (`POST /api/auth/oidc/<slug>/backchannel-logout`). A window resized across the phone breakpoint keeps an open dialog and what was typed. The Timeline's Upcoming keeps its own day-aware restart past midnight (`restartOnRefusedCursor: false`).
   Build: minimatch override 11.0.10, glob 14.0.6 and ws 8.23.1 in the lock (GHSA-cf2h-pxjq-68xw, GHSA-c859-jr93-m5j4, GHSA-hqmv-qgp3-jx75, GHSA-qxr8-q827-836c, GHSA-37g9-w4hg-h9qr).
 

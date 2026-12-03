@@ -742,6 +742,30 @@ class HomePerson(Base):
     person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True))
 
 
+class ClosePerson(Base):
+    """One person in a member's Close family in one archive: theirs alone, never archive
+    data (no GEDCOM, no import change). Goes with the membership and with the person."""
+
+    __tablename__ = "close_people"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["workspace_memberships.workspace_id", "workspace_memberships.user_id"],
+            name="fk_close_people_workspace_membership",
+            ondelete="CASCADE",
+        ),
+        _person_key("person_id", "close_people", cascade=True),
+        # A person's rows, for a merge and for the cascade when the person goes.
+        Index("ix_close_people_workspace_person", "workspace_id", "person_id"),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+
+
 def json_type():
     return JSON().with_variant(JSONB(), "postgresql")
 

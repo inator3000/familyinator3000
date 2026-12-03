@@ -97,6 +97,7 @@ async def list_people(
     conflicts: bool | None,
     missing: bool | None,
     unsourced: bool | None = None,
+    close: bool | None = None,
     sort: PersonSort,
     limit: int,
     cursor: str | None,
@@ -121,8 +122,12 @@ async def list_people(
         "missing_parents": missing,
         "unsourced": unsourced,
     }
+    if close is not None:
+        query["close"] = close
     after = codec.decode(cursor, query=query) if cursor else None
     snap = await snapshot(db, workspace.workspace_id)
+    # The caller's own Close family: the rows' heart, and the filter.
+    mine = await store.close_person_ids(db, workspace.workspace_id, workspace.actor_id)
     kin = None
     if sort is PersonSort.KIN:
         home = await store.home_person_id(db, workspace.workspace_id, workspace.actor_id)
@@ -146,6 +151,8 @@ async def list_people(
             continue
         if unsourced is not None and has_unsourced(summary) != unsourced:
             continue
+        if close is not None and (person_id in mine) != close:
+            continue
         selected.append((_sort_key(snap, person_id, sort, kin), person_id))
     descending = sort is PersonSort.UPDATED
     selected.sort(key=lambda item: _comparable(item[0]), reverse=descending)
@@ -167,7 +174,11 @@ async def list_people(
     return PersonPageOut.model_validate(
         {
             "items": [
-                {**snap.summary(person_id), "city": city(snap, person_id)}
+                {
+                    **snap.summary(person_id),
+                    "city": city(snap, person_id),
+                    "close": person_id in mine,
+                }
                 for _key, person_id in page
             ],
             "next_cursor": next_cursor,

@@ -627,11 +627,11 @@ describe('the Timeline’s Upcoming order', () => {
 
   it('turns off the filters it cannot use, and says why', async () => {
     await visit('/timeline?scope=everyone&upcoming=14&place=pl-1&type=burial')
-    const scopes = wrapper!
-      .findAllComponents(SelectChip)
-      .filter((chip) => chip.props('ariaLabel') === 'Whose relatives')
-    expect(scopes.length).toBeGreaterThan(0)
-    for (const chip of scopes) expect(chip.props('disabled')).toBe(true)
+    // Whose relatives means nothing here: its place holds whose dates (everyone's or the
+    // close family's).
+    const labels = wrapper!.findAllComponents(SelectChip).map((chip) => chip.props('ariaLabel'))
+    expect(labels).not.toContain('Whose relatives')
+    expect(labels).toContain('Whose dates')
     await openFilters()
     expect(wrapper!.findComponent(FilterToolbar).props('searchDisabled')).toBe(true)
     expect(wrapper!.findComponent(TimelinePlaceFilter).exists()).toBe(false)
@@ -639,6 +639,25 @@ describe('the Timeline’s Upcoming order', () => {
     // A type that never comes round is no filter here.
     expect(wrapper!.findComponent(FilterToolbar).props('activeCount')).toBe(0)
     expect(rows()).toHaveLength(4)
+  })
+
+  it('asks for the close family’s dates only, kept in the address, where the scope chip stood', async () => {
+    await visit('/timeline?scope=everyone&upcoming=14')
+    expect(sent('/upcoming').at(-1)!.get('close')).toBeNull()
+
+    wrapper!
+      .findAllComponents(SelectChip)
+      .find((chip) => chip.props('ariaLabel') === 'Whose dates')!
+      .vm.$emit('update:modelValue', 'close')
+    await flushPromises()
+
+    expect(sent('/upcoming').at(-1)!.get('close')).toBe('true')
+    expect(router.currentRoute.value.query.close).toBe('true')
+
+    // Back to the events: the close family is an Upcoming filter only.
+    orderSwitch().vm.$emit('update:modelValue', 'newest')
+    await flushPromises()
+    expect(router.currentRoute.value.query.close).toBeUndefined()
   })
 
   it('switches between the events and Upcoming on the order switch', async () => {
