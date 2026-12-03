@@ -141,6 +141,18 @@ Accounts are matched by the provider's subject only, never by e-mail.
 | `OIDC_AUTO_REGISTER` | `off` | `on` makes an account on the first sign-in of an identity nobody has linked |
 | `PASSWORD_LOGIN` | `on` | `off` turns password sign-in off for everyone, but only once an admin has linked their own account |
 | `PASSWORD_LOGIN_BREAK_GLASS` | `off` | emergency only, see below |
+| `OIDC_LOGOUT_AT_PROVIDER` | `on` | signing out of a single sign-on session also signs out at the provider (its "You've logged out" page); `off` signs out of Familyinator only |
+
+Signing out at Authentik too (on by default): leave the provider's *Post logout
+redirect URIs* **empty** (a registered one makes Authentik demand an ID token
+Familyinator does not keep), and set the application's *Launch URL* to
+`https://<your origin>/login` (its "Log back into" button).
+
+Optional, so Authentik can end Familyinator sessions (sign-out at Authentik, a
+deactivated user): on the provider set *Logout URI*
+`https://<your origin>/api/auth/oidc/sso/backchannel-logout` and *Logout Method*
+**Back-channel** (Authentik 2025.8 or later). It ends every single sign-on
+session of that account in Familyinator.
 
 `PASSWORD_LOGIN_BREAK_GLASS` (`1`, `true`, `yes` or `on` count as on) lets admins
 sign in with their password while `PASSWORD_LOGIN=off`, for when the provider is
