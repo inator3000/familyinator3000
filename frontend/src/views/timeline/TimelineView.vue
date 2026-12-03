@@ -286,8 +286,12 @@ const showRange = computed(
 // day and range.
 // The day of the list last restarted: a list refused twice on the same day of its own is
 // not midnight, and shows as a failure instead of restarting for ever.
+// The kit's own restart (ui-kit 2.45.0) stays off here: it restarts once until a next page
+// succeeds, so a list left open across two midnights would fail the second, and it does not
+// hand back the new first page, whose day and switches this list reads.
 let upcomingRestartedFrom: string | null = null
 const upcomingPager = useCursorPager<Upcoming, UpcomingPage>({
+  restartOnRefusedCursor: false,
   fetchPage: async (cursor, { signal }) => {
     const kinds = upcomingTypes.value
     try {

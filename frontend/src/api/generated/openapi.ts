@@ -232,6 +232,29 @@ export interface paths {
         patch: operations["update_me_api_auth_me_patch"];
         trace?: never;
     };
+    "/api/auth/oidc/{slug}/backchannel-logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Backchannel Logout
+         * @description The provider ends sessions (OpenID Connect Back-Channel Logout 1.0).
+         *
+         *     Server to server: a form POST with one ``logout_token``, signed by the
+         *     provider's JWKS. No cookie, no Origin.
+         */
+        post: operations["backchannel_logout_api_auth_oidc__slug__backchannel_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/oidc/{slug}/callback": {
         parameters: {
             query?: never;
@@ -7854,6 +7877,8 @@ export interface components {
             expiresIn?: string | null;
             /** Name */
             name: string;
+            /** Workspaceid */
+            workspaceId?: string | null;
         };
         /** _GenerateInviteIn */
         _GenerateInviteIn: {
@@ -7874,6 +7899,8 @@ export interface components {
              * @constant
              */
             ok: true;
+            /** Provider Logout Url */
+            provider_logout_url?: string | null;
         };
         /** _PasswordChangeIn */
         _PasswordChangeIn: {
@@ -9570,6 +9597,51 @@ export interface operations {
                         };
                     };
                 };
+            };
+        };
+    };
+    backchannel_logout_api_auth_oidc__slug__backchannel_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sessions the logout token names are ended */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The logout token is refused (OAuth 2.0 error JSON) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The provider's keys could not be had; the provider may retry; The database is busy; retry after the Retry-After delay (database_busy) */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

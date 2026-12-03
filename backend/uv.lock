@@ -367,8 +367,8 @@ requires-dist = [
     { name = "asyncpg", specifier = "==0.32.0" },
     { name = "fastapi", specifier = "==0.162.2" },
     { name = "httptools", specifier = "==0.9.0" },
-    { name = "inator-backend-kit", extras = ["oidc", "photos"], specifier = "==2.21.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
-    { name = "inator-backend-kit", extras = ["oidc", "photos", "testing"], marker = "extra == 'dev'", specifier = "==2.21.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
+    { name = "inator-backend-kit", extras = ["oidc", "photos"], specifier = "==2.26.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
+    { name = "inator-backend-kit", extras = ["oidc", "photos", "testing"], marker = "extra == 'dev'", specifier = "==2.26.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
@@ -557,7 +557,7 @@ wheels = [
 
 [[package]]
 name = "inator-backend-kit"
-version = "2.21.0"
+version = "2.26.0"
 source = { registry = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" }
 dependencies = [
     { name = "alembic" },
@@ -568,9 +568,9 @@ dependencies = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "tzdata" },
 ]
-sdist = { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.21.0/inator_backend_kit-2.21.0.tar.gz", hash = "sha256:d2560bf750ddb98019191d29d96f960376f8352ccf6c071be2751766e4956cad" }
+sdist = { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.26.0/inator_backend_kit-2.26.0.tar.gz", hash = "sha256:2d2e7600e8ef514deaac99f49420dc58ec9596a19a87c08bdc480866dfa3bd84" }
 wheels = [
-    { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.21.0/inator_backend_kit-2.21.0-py3-none-any.whl", hash = "sha256:a46f491530706fea6d030ba159aa238afc2b8b6e86396418a99f7401cfeb7569" },
+    { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.26.0/inator_backend_kit-2.26.0-py3-none-any.whl", hash = "sha256:f05831af64d640ec1ed1bbe9087b14cfbe731c222111dea1082c925cfccdd32f" },
 ]
 
 [package.optional-dependencies]

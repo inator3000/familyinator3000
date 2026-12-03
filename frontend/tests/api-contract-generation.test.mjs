@@ -23,6 +23,9 @@ test('tracked OpenAPI types every JSON success response', () => {
       assert.ok(success, `${method.toUpperCase()} ${path} has no success response`)
       const [status, response] = success
       if (status === '204') continue
+      // The provider's back-channel logout (backend-kit 2.25.0) answers 200 with no body, as
+      // OpenID Connect Back-Channel Logout 1.0 says; only the provider calls it.
+      if (path.endsWith('/backchannel-logout') && !response?.content) continue
       // A download answers its bytes under their own media types.
       const content = Object.values(response?.content ?? {})
       if (

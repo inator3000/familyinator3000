@@ -14615,6 +14615,18 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "workspaceId": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workspaceid"
           }
         },
         "required": [
@@ -14671,6 +14683,17 @@
             "const": true,
             "title": "Ok",
             "type": "boolean"
+          },
+          "provider_logout_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Provider Logout Url"
           }
         },
         "required": [
@@ -18910,6 +18933,58 @@
         "summary": "Update Me",
         "tags": [
           "auth"
+        ]
+      }
+    },
+    "/api/auth/oidc/{slug}/backchannel-logout": {
+      "post": {
+        "description": "The provider ends sessions (OpenID Connect Back-Channel Logout 1.0).\n\nServer to server: a form POST with one ``logout_token``, signed by the\nprovider's JWKS. No cookie, no Origin.",
+        "operationId": "backchannel_logout_api_auth_oidc__slug__backchannel_logout_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+              "title": "Slug",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The sessions the logout token names are ended"
+          },
+          "400": {
+            "description": "The logout token is refused (OAuth 2.0 error JSON)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "description": "The provider's keys could not be had; the provider may retry; The database is busy; retry after the Retry-After delay (database_busy)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Backchannel Logout",
+        "tags": [
+          "auth",
+          "sso"
         ]
       }
     },
