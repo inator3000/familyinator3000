@@ -1,6 +1,12 @@
 x-runtime: &runtime
   image: ${APP_IMAGE:-gitea.misaka.ai/inator3000/familyinator3000:latest}
   env_file: .env
+  # The installation's secrets: the keyring of the encrypted columns (each
+  # account's ntfy token), created by the migration step and then needed by
+  # every start, and the Web Push key. Back the volume up apart from the
+  # database; a database dump without the keyring cannot be read back.
+  volumes:
+    - data-secrets:/app/data-secrets
   read_only: true
   tmpfs:
     # Every command runs as 10001:10001 after the launcher (the API after its
@@ -39,13 +45,16 @@ services:
     volumes:
       - ${FAMILY_FILES_HOST_DIR:-./family-files}:/app/family-files
       # The installation's Web Push key (web-push-vapid.key), made by the first
-      # start and kept for good: a new one makes every device subscribe again.
-      # Back it up with the database.
+      # start and kept for good: a new one makes every device subscribe again;
+      # and the keyring (keyring.json), made by the migration step. Back the
+      # volume up apart from the database.
       - data-secrets:/app/data-secrets
     environment:
       FAMILY_FILES_DIR: /app/family-files
       # The installation's Web Push key, made by the first start (README "Notifications").
       WEB_PUSH_VAPID_KEY_FILE: /app/data-secrets/web-push-vapid.key
+      # The keyring of the ntfy tokens, made by the migration step (README "Notifications").
+      DATA_ENCRYPTION_KEYRING_FILE: /app/data-secrets/keyring.json
       # Existing self-hosted installs keep one-command pull/up upgrades. The
       # managed ci-kit deployment explicitly exports AUTO_MIGRATE=0.
       AUTO_MIGRATE: ${AUTO_MIGRATE:-1}
@@ -77,6 +86,7 @@ services:
       - migration
     environment:
       AUTO_MIGRATE: "0"
+      DATA_ENCRYPTION_KEYRING_FILE: /app/data-secrets/keyring.json
     command:
       - /app/backend/.venv/bin/python
       - -m
@@ -90,6 +100,7 @@ services:
       - migration
     environment:
       AUTO_MIGRATE: "0"
+      DATA_ENCRYPTION_KEYRING_FILE: /app/data-secrets/keyring.json
     command:
       - /app/backend/.venv/bin/python
       - -m

@@ -22,6 +22,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
+import tempfile
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -42,6 +43,7 @@ from inator_backend_kit import (
     release_gate_harness,
 )
 
+from app.secret_storage import KEYRING_ENV
 from scripts.entrypoint import _assert_head_schema
 
 BACKEND_ROOT = Path(__file__).resolve().parents[1]
@@ -100,18 +102,20 @@ class _SchemaUnchanged:
             )
 
 
-def _scenarios(gate: PostgresReleaseGate) -> tuple[ReleaseScenario, ...]:
+def _scenarios(
+    gate: PostgresReleaseGate, environment: Mapping[str, str]
+) -> tuple[ReleaseScenario, ...]:
     head_schema = Step("head schema matches the runtime metadata", _verify_head_schema(gate))
     repeated = _SchemaUnchanged(gate)
     return (
         ReleaseScenario(
             "fresh",
             (
-                ConcurrentEntrypoints(arguments=MIGRATE_ONLY, environment=MIGRATION_ENVIRONMENT),
+                ConcurrentEntrypoints(arguments=MIGRATE_ONLY, environment=environment),
                 AssertRevision("head"),
                 head_schema,
                 Step("record the head schema", repeated.record),
-                RunEntrypoint(MIGRATE_ONLY, environment=MIGRATION_ENVIRONMENT),
+                RunEntrypoint(MIGRATE_ONLY, environment=environment),
                 Step("a repeated migration changed nothing", repeated.compare),
                 CheckMigrations(),
             ),
@@ -126,10 +130,10 @@ def _scenarios(gate: PostgresReleaseGate) -> tuple[ReleaseScenario, ...]:
                 ExpectEntrypointFailure(
                     reason=CONFLICT,
                     arguments=MIGRATE_ONLY,
-                    environment=MIGRATION_ENVIRONMENT,
+                    environment=environment,
                 ),
                 Step("drop the conflicting table", _execute(gate, "DROP TABLE api_tokens")),
-                RunEntrypoint(MIGRATE_ONLY, environment=MIGRATION_ENVIRONMENT),
+                RunEntrypoint(MIGRATE_ONLY, environment=environment),
                 AssertRevision("head"),
                 head_schema,
                 SameSchemaAs("fresh"),
@@ -173,7 +177,11 @@ def release_gate(environ: Mapping[str, str]) -> PostgresReleaseGate:
 def main(environ: Mapping[str, str] | None = None) -> None:
     source = os.environ if environ is None else environ
     gate = release_gate(source)
-    report = gate.run(_scenarios(gate))
+    # The migrations provision the keyring as a deploy's do: one file for
+    # every database of the gate, in a directory of its own.
+    keyring = Path(tempfile.mkdtemp(prefix="family-release-keyring-")) / "keyring.json"
+    environment = {**MIGRATION_ENVIRONMENT, KEYRING_ENV: str(keyring)}
+    report = gate.run(_scenarios(gate, environment))
     _run_postgres_test_leg(source["DATABASE_URL"])
     print(
         "PostgreSQL release gate passed: concurrent, idempotent, retried and rolled-back "

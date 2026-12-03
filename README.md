@@ -297,10 +297,18 @@ archive is two things, and they are one recovery unit:
   to the compose file; the original photos and scans, their WebP copies and the
   portraits). It is the only copy of the originals.
 
-The Web Push key (`web-push-vapid.key`, on the `data-secrets` Docker volume the
-compose file mounts at `/app/data-secrets`) is made by the first start and kept
-for good. Back it up too: without it the app starts with a new key, and every
-device that had notifications on asks for them again on its next visit.
+The `data-secrets` Docker volume (mounted at `/app/data-secrets`) holds the
+installation's two secrets, each made once and kept for good. Back the volume up
+too, apart from the database, and back it up again after a key rotation:
+
+- `keyring.json`, the keyring each account's ntfy access token is encrypted with
+  (`DATA_ENCRYPTION_KEYRING_FILE`), made by the first migration step. A database
+  restored without its keyring cannot read those tokens back: the migration
+  steps and the app refuse to start rather than make a new keyring, and the way
+  out is restoring the keyring that wrote them.
+- `web-push-vapid.key`, the Web Push key, made by the first start. Without it
+  the app starts with a new key, and every device that had notifications on
+  asks for them again on its next visit.
 
 Back both up in the same quiet window (stop the app, or at least make sure no
 upload or import runs), and keep the two copies as one named pair. Restore only
@@ -331,7 +339,11 @@ a restore, needs an app restart to show there.
 The bell and Settings → Notifications are backend-kit's notifications and the
 UI kit's pages: an in-app list, and Web Push to each device a member turns it on
 for (the browser asks first; on an iPhone or iPad only once the app is added to
-the Home Screen). Familyinator sends no ntfy.
+the Home Screen), and ntfy. For ntfy each account saves its own topic URL and,
+for a protected topic, an access token in Settings → Notifications, ticks ntfy
+for the notices it wants there, and can send a test message. The token is
+stored encrypted with the keyring and never shown again; the page only says
+that one is set.
 
 What it tells is each member's Close family dates, per archive: birthdays,
 wedding and death anniversaries on their day (in the app), and one daily digest
@@ -344,7 +356,16 @@ day.
 The server needs nothing set: the first start makes the Web Push key in
 `WEB_PUSH_VAPID_KEY_FILE` (the compose file sets `/app/data-secrets/web-push-vapid.key`;
 see "Backup and restore"). `WEB_PUSH_VAPID_PRIVATE_KEY` and
-`WEB_PUSH_VAPID_SUBJECT` override it (`.env.example`).
+`WEB_PUSH_VAPID_SUBJECT` override it (`.env.example`). The migration step makes
+the keyring in `DATA_ENCRYPTION_KEYRING_FILE` (the compose file sets
+`/app/data-secrets/keyring.json`), under its database lock, for a database that
+has never stored an encrypted token; from then on every start needs it.
+
+ntfy topics reach public addresses only. A self-hosted ntfy on your own network
+needs `NTFY_ALLOWED_NETWORKS` (CIDRs accepted besides public addresses; plain
+`http` only to an IP address in them; loopback only when listed, cloud metadata
+endpoints never). `NTFY_BLOCKED_NETWORKS` refuses networks whatever else says.
+A bad entry stops the start, naming the variable (`.env.example`).
 
 ## Managed releases
 

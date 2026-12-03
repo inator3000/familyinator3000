@@ -41,7 +41,8 @@
     "writable_paths": ["/app/family-files", "/app/data-secrets"],
     "environment": {
       "BOOTSTRAP_CODE": "tagged-release-only-bootstrap-code",
-      "WEB_PUSH_VAPID_KEY_FILE": "/app/data-secrets/web-push-vapid.key"
+      "WEB_PUSH_VAPID_KEY_FILE": "/app/data-secrets/web-push-vapid.key",
+      "DATA_ENCRYPTION_KEYRING_FILE": "/app/data-secrets/keyring.json"
     },
     "canary": {
       "auth": "app.main:auth"

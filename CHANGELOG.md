@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- ntfy for notifications: Settings → Notifications has an ntfy column and each account's own topic (URL, optional access token, Send test); the Close family dates and the daily digest reach it once ntfy is ticked for them.
+  Server: backend-kit's ntfy sender (public addresses only unless `NTFY_ALLOWED_NETWORKS`); the token is stored encrypted (`familyinator:enc:v1:` envelopes) with a keyring the migration step makes in `DATA_ENCRYPTION_KEYRING_FILE` (`/app/data-secrets/keyring.json`, beside the Web Push key, which stays as it is). Migration `0029_encrypted_ntfy_tokens` changes no column. Back the `data-secrets` volume up apart from the database.
+  Kits: inator-backend-kit 2.27.0 with the `ntfy` and `secrets` extras.
+
 - Notifications for your Close family's dates. The bell lists them; Settings → Notifications turns on Web Push for this device, lists your devices, and has a "Close family" group (how many, "Open on People", and "Remind ahead": Off, 1, 3 or 7 days before), each event's channels (Birthdays, Wedding anniversaries, Death anniversaries: in the app; Daily digest: pushed) and "Time of the day's notices" (09:00 by default, on your Preferences zone) and quiet hours. Once a day per archive each member is told their own Close family's dates of that day (and Remind ahead's), under the archive's Upcoming switches, as the Upcoming list words them; the digest, "Close family · {archive}", says "Today: … · In 3 days: …". Each opens its person (a wedding, its event) in its own archive (`?workspace=`). An empty Close family is told nothing (`GET`/`PUT /api/me/close-family/notices`; migration `0028_notifications`).
   Server: backend-kit's notification, push and daily-notice tables, routes and workers (delivery, prune, the daily look every 5 minutes); the Web Push key is made at the first start on the new `data-secrets` volume (`WEB_PUSH_VAPID_KEY_FILE`). No ntfy. Leaving an archive drops its notifications.
   Kits: @inator/ui-kit 2.52.0 and inator-backend-kit 2.27.0 (`push` extra).
