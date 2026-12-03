@@ -52,8 +52,10 @@ async def database_bundle(database_url: str) -> AsyncIterator[AsyncSessionBundle
     """An empty schema on ``database_url`` that every route of the app uses
     for the length of the block, through its database dependency."""
 
+    from app.infrastructure import notifications
     from app.main import app
     from app.transport.dependencies import get_db
+    from db.session import get_session
 
     bundle = create_async_session_bundle(database_url)
 
@@ -64,10 +66,13 @@ async def database_bundle(database_url: str) -> AsyncIterator[AsyncSessionBundle
     try:
         async with empty_schema(bundle.engine):
             app.dependency_overrides[get_db] = _db
+            # The push store's sessions too (app/infrastructure/notifications.py).
+            notifications.sessions = lambda: bundle.session_factory
             try:
                 yield bundle
             finally:
                 app.dependency_overrides.pop(get_db, None)
+                notifications.sessions = get_session
     finally:
         await bundle.dispose()
 
@@ -77,8 +82,10 @@ async def database_bundle_on(database_url: str) -> AsyncIterator[AsyncSessionBun
     """The app's routes on the schema already at ``database_url`` (a migration
     test's database), for the length of the block; the rows stay."""
 
+    from app.infrastructure import notifications
     from app.main import app
     from app.transport.dependencies import get_db
+    from db.session import get_session
 
     bundle = create_async_session_bundle(database_url)
 
@@ -87,10 +94,12 @@ async def database_bundle_on(database_url: str) -> AsyncIterator[AsyncSessionBun
             yield session
 
     app.dependency_overrides[get_db] = _db
+    notifications.sessions = lambda: bundle.session_factory
     try:
         yield bundle
     finally:
         app.dependency_overrides.pop(get_db, None)
+        notifications.sessions = get_session
         await bundle.dispose()
 
 

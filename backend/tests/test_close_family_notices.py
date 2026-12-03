@@ -285,3 +285,22 @@ async def test_a_wedding_anniversary_opens_the_wedding(api_database):
         "Today",
         f"/events/{wedding['id']}?workspace={space}",
     )
+
+
+async def test_a_month_only_date_is_told_on_its_months_first_day_and_never_ahead(api_database):
+    alice = await member(api_database, "alice")
+    olena = await alice.person(name("Olena", "Kovalenko"), birth=vital("DEC 1988"))
+    await close(alice, olena)
+    await alice.ok("PATCH", "/api/upcoming-settings", {"inexact_dates": True})
+    await alice.ok("PUT", "/api/me/close-family/notices", {"remind_ahead": 3})
+
+    await look(api_database, datetime(2026, 11, 28, 7, 5, tzinfo=UTC))
+    assert await told(api_database, alice) == []
+    await look(api_database, datetime(2026, 12, 1, 7, 5, tzinfo=UTC))
+    await look(api_database, SAT_5_DEC)
+
+    rows = await told(api_database, alice)
+    assert [row[:3] for row in rows] == [
+        ("dates.birthday", "Olena Kovalenko turns 38", "This month"),
+        ("dates.digest", rows[1][1], "This month: Olena Kovalenko turns 38"),
+    ]

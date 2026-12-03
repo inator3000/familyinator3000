@@ -38,6 +38,30 @@ CHECKED_IN_THE_ROUTE = {
     # An admin's password-reset code: only its SHA-256 is looked up, never
     # stored as text (backend-kit admin).
     ("POST", "/api/auth/password-reset", ("code",)),
+    # backend-kit notifications: times and a zone, parsed against the clock and the zone
+    # list (400 invalid_quiet_hours); ntfy, which Familyinator does not offer (400
+    # invalid_ntfy, nothing stored).
+    ("PUT", "/api/notifications/preferences", ("daily", "send_at")),
+    ("PUT", "/api/notifications/preferences", ("quiet_hours", "from")),
+    ("PUT", "/api/notifications/preferences", ("quiet_hours", "to")),
+    ("PUT", "/api/notifications/preferences", ("quiet_hours", "time_zone")),
+    ("PUT", "/api/notifications/preferences", ("ntfy", "url")),
+    ("PUT", "/api/notifications/preferences", ("ntfy", "token")),
+    # backend-kit push: an endpoint is an HTTPS URL at a known push service and the keys
+    # base64url P-256 material, checked in the route (422 push_subscription_invalid);
+    # unsubscribe and test only look an endpoint up.
+    ("POST", "/api/push/subscribe", ("endpoint",)),
+    ("POST", "/api/push/subscribe", ("keys", "auth")),
+    ("POST", "/api/push/subscribe", ("keys", "p256dh")),
+    ("POST", "/api/push/unsubscribe", ("endpoint",)),
+    ("POST", "/api/push/test", ("endpoint",)),
+}
+# A route that needs the rest of its body before a field is read: the field is set in it.
+WHOLE_BODY = {
+    ("POST", "/api/push/subscribe"): {
+        "endpoint": "https://fcm.googleapis.com/fcm/send/storable-text",
+        "keys": {"p256dh": "B" * 87, "auth": "A" * 22},
+    },
 }
 
 
@@ -81,13 +105,15 @@ def _json_text_fields() -> list[tuple[str, str, tuple]]:
     return cases
 
 
-def _body(field: tuple, value: str) -> Any:
-    """A body holding ``value`` at ``field`` and nothing else."""
+def _body(field: tuple, value: str, method: str = "", path: str = "") -> Any:
+    """A body holding ``value`` at ``field``, and nothing else but what the route needs
+    first (``WHOLE_BODY``)."""
 
     body: Any = value
     for step in reversed(field):
         body = [body] if isinstance(step, int) else {step: body}
-    return body
+    whole = WHOLE_BODY.get((method, path))
+    return {**whole, **body} if whole else body
 
 
 def _names(error: dict, field: tuple) -> bool:
@@ -111,7 +137,7 @@ async def test_a_nul_in_any_text_field_is_refused_by_name(api_database, method, 
     fields = [field for m, p, field in TEXT_FIELDS if (m, p) == (method, path)]
     stored = []
     for field in fields:
-        status, body, _ = await anna.call(method, _url(path), _body(field, NUL))
+        status, body, _ = await anna.call(method, _url(path), _body(field, NUL, method, path))
         named = status == 422 and any(_names(error, field) for error in body["detail"])
         if not named:
             stored.append((field, status, str(body)[:160]))
@@ -133,7 +159,12 @@ NUL_ONLY = {
 # Checked against their own stricter rule, which refuses a line break by the
 # field's name too: a time zone is an IANA name from the zone list, a locale a
 # BCP 47 tag (backend-kit preferences).
-OWN_RULE = {("PATCH", "/api/auth/preferences")}
+OWN_RULE = {
+    ("PATCH", "/api/auth/preferences"),
+    # A device's name is one line by backend-kit push's own rule (value_error by name).
+    ("POST", "/api/push/subscribe"),
+    ("PATCH", "/api/push/devices/device_id"),
+}
 
 
 def _keeps_lines(path: str, field: tuple) -> bool:
@@ -156,7 +187,9 @@ async def test_every_text_field_is_one_line_or_named_multi_line(api_database, me
     fields = [field for m, p, field in TEXT_FIELDS if (m, p) == (method, path)]
     wrong = []
     for field in fields:
-        status, body, _ = await anna.call(method, _url(path), _body(field, "Іван\nПетро"))
+        status, body, _ = await anna.call(
+            method, _url(path), _body(field, "Іван\nПетро", method, path)
+        )
         errors = body["detail"] if status == 422 and isinstance(body["detail"], list) else []
         named = [error["type"] for error in errors if _names(error, field)]
         if _keeps_lines(path, field) or (method, path, field) in NUL_ONLY:

@@ -14,6 +14,7 @@ the start."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from functools import lru_cache
 
 from inator_backend_kit.notifications import (
@@ -23,6 +24,7 @@ from inator_backend_kit.notifications import (
     notifications_for_installation,
 )
 from inator_backend_kit.push import InstallationPush, push_for_installation
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.application.notices.close_dates import DAILY
 from app.application.notices.events import EVENTS
@@ -40,10 +42,19 @@ TABLES = NotificationTables(
     Notification, NotificationDelivery, NotificationPreference, NotificationSettings
 )
 
+# Where the push store and the kit's workers open their sessions: the app's
+# database. Looked up on each use, so the tests' database_bundle can point it
+# at a test's own database, as it points the routes' get_db.
+sessions: Callable[[], async_sessionmaker[AsyncSession]] = get_session
+
+
+def _session() -> AsyncSession:
+    return sessions()()
+
 
 @lru_cache
 def push() -> InstallationPush:
-    return push_for_installation(get_session(), PushSubscription)
+    return push_for_installation(_session, PushSubscription)
 
 
 @lru_cache
@@ -51,7 +62,7 @@ def installation() -> InstallationNotifications:
     return notifications_for_installation(
         EVENTS,
         TABLES,
-        get_session(),
+        _session,
         push=push(),
         ntfy=False,
         # Quiet hours and the dates a notice names on each account's Preferences.

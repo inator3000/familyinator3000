@@ -655,6 +655,31 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                     "POST /api/workspace-invites/{code}/accept",
                 )
             },
+            "PUT /api/notifications/preferences": (
+                "the caller's own channels, quiet hours and time of the day's notices, kept "
+                "per account; its from/to are times, not ids"
+            ),
+            **{
+                route: (
+                    "the caller's own notifications, in their account's inbox, read by user "
+                    "only; backend-kit's tests: another account's is 404 notification.not_found"
+                )
+                for route in (
+                    "POST /api/notifications/{notification_id}/read",
+                    "POST /api/notifications/{notification_id}/unread",
+                )
+            },
+            **{
+                route: (
+                    "the caller's own Web Push devices, kept per account; backend-kit's tests: "
+                    "another account's is 404 push_device_not_found"
+                )
+                for route in (
+                    "DELETE /api/push/devices/{device_id}",
+                    "PATCH /api/push/devices/{device_id}",
+                    "POST /api/push/devices/{device_id}/test",
+                )
+            },
             "POST /api/media": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/files": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/zip": "a raw ZIP; the kit probe sends JSON",
@@ -689,6 +714,12 @@ NOT_OWNED_MODELS = {
     "home_people": "a member's own Home person, keyed by (workspace, user)",
     "close_people": "a member's own Close family, keyed by (workspace, user, person)",
     "tree_settings": "a member's own tree view settings, keyed by (workspace, user)",
+    "close_family_settings": "a member's own Remind ahead, keyed by (workspace, user)",
+    "notifications": (
+        "backend-kit notifications: an account's own inbox, read by user_id only; leaving "
+        "an archive forgets its rows"
+    ),
+    "daily_notice_state": "backend-kit daily notices: the day claimed, keyed by (user, workspace)",
     "merged_records": "merged ids, keyed by (workspace, kind, from_id); read with the workspace",
     "duplicate_dismissals": "dismissed pairs, keyed by (workspace, person1, person2)",
     "suggestion_dismissals": "Not needed answers, keyed by (workspace, person, kind)",

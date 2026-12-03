@@ -5,10 +5,10 @@ pair is the installation's (``WEB_PUSH_VAPID_KEY_FILE``)."""
 from __future__ import annotations
 
 from app.infrastructure import notifications
-from app.transport.dependencies import get_current_user
+from app.transport.dependencies import get_jwt_user
 
 router = notifications.push().router(
-    get_current_user,
+    get_jwt_user,
     test_title="Notifications are on",
     test_body="Familyinator will tell this device your close family's dates.",
 )
