@@ -399,7 +399,7 @@ describe('the person page’s actions', () => {
 
   // Misaka 19511: «add relative в профілі в топі прибери, open in tree і edit зроби просто
   // іконками»; «на мобільному ці кнопки сховай в ... і ... перенеси в кут карточки».
-  it('heads a desktop page with two icons, Open in tree and Edit, and no Add relative', async () => {
+  it('heads a desktop page with the close family heart, Open in tree and Edit, and no Add relative', async () => {
     await open()
     const icons = [...head().querySelectorAll<HTMLElement>('a, button')]
       .filter((element) => !element.closest('[popover], dialog'))
@@ -408,6 +408,7 @@ describe('the person page’s actions', () => {
         text: element.textContent?.trim(),
       }))
     expect(icons).toEqual([
+      { name: 'Add to close family', text: '' },
       { name: 'Open in tree', text: '' },
       { name: 'Edit', text: '' },
       { name: 'More actions', text: '' },
@@ -445,7 +446,7 @@ describe('the person page’s actions', () => {
     expect(menuLabels()).not.toContain('Set as home person')
   })
 
-  it('keeps every action in the "..." menu in the card’s corner on a phone', async () => {
+  it('keeps every action but the close family heart in the "..." menu in the card’s corner on a phone', async () => {
     phone()
     await open()
     const card = document.body.querySelector<HTMLElement>('.person-head')!
@@ -453,7 +454,10 @@ describe('the person page’s actions', () => {
     const buttons = [
       ...card.querySelectorAll<HTMLElement>('.person-head__row a, .person-head__row button'),
     ].filter((element) => !element.closest('.person-head__places, [popover], dialog'))
-    expect(buttons.map((element) => element.getAttribute('aria-label'))).toEqual(['More actions'])
+    expect(buttons.map((element) => element.getAttribute('aria-label'))).toEqual([
+      'Add to close family',
+      'More actions',
+    ])
     expect(card.textContent).not.toContain('Add relative')
     expect(menuLabels()).toEqual([
       'Open in tree',
@@ -475,14 +479,14 @@ describe('the person page’s actions', () => {
     expect(wrapper!.findComponent(EditPersonDrawer).props('show')).toBe(true)
   })
 
-  it('offers a viewer only the tree and their own home person, on a desktop and a phone', async () => {
+  it('offers a viewer only the tree, their own close family and home person, on a desktop and a phone', async () => {
     asViewer()
     await open()
     expect(
       [...head().querySelectorAll('a, button')]
         .filter((element) => !element.closest('[popover], dialog'))
         .map((x) => x.getAttribute('aria-label')),
-    ).toEqual(['Open in tree', 'More actions'])
+    ).toEqual(['Add to close family', 'Open in tree', 'More actions'])
     expect(menuLabels()).toEqual(['Set as home person'])
     wrapper!.unmount()
     phone()
