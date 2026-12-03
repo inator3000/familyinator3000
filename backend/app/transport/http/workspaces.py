@@ -29,6 +29,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import workspaces
 from app.contracts.workspaces import FamilyWorkspaceDetailOut
+from app.infrastructure import notifications
 from app.infrastructure.file_store import get_file_store
 from app.infrastructure.import_archives import get_import_archives
 from app.transport.dependencies import jwt_workspace_config
@@ -66,6 +67,9 @@ def create_router(
 
         return remove_files
 
+    async def forget_notifications(db: AsyncSession, workspace_id: UUID, user_id: UUID) -> None:
+        await notifications.notifier().forget(db, user_id, workspace_id)
+
     router = APIRouter()
     router.include_router(create_workspaces_router(jwt_workspace_config))
     router.include_router(
@@ -82,6 +86,8 @@ def create_router(
                 detail_response_model=FamilyWorkspaceDetailOut,
                 # Each member's picture (Settings → Account), the initial without one.
                 user_avatar_model=UserAvatar,
+                # A former member keeps no notifications about the archive.
+                on_member_removed=forget_notifications,
             )
         )
     )

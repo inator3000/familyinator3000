@@ -200,13 +200,15 @@ async def upcoming(
     limit: int | None = None,
     cursor: str | None = None,
     close: bool = False,
+    today: date | None = None,
     workspace: OperationContext,
     db: AsyncSession,
 ) -> UpcomingPageOut:
     """The dates of ``types`` (all that are on when none) in the next ``days``; with ``limit``
-    a page of them after ``cursor``."""
+    a page of them after ``cursor``. Days count from ``today``: the viewer's (``clock``)
+    unless a job names the member's own (the daily notices)."""
 
-    snap = await snapshot(db, workspace.workspace_id)
+    snap = await snapshot(db, workspace.workspace_id, today=today)
     # The key counts days from the viewer's today: a cursor of another day is refused.
     query = {
         "days": str(days),

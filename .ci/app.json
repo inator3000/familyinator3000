@@ -38,7 +38,7 @@
   "tagged_release": {
     "compose": "kit",
     "database": "familyinator3000",
-    "writable_paths": ["/app/family-files"],
+    "writable_paths": ["/app/family-files", "/app/data-secrets"],
     "environment": {
       "BOOTSTRAP_CODE": "tagged-release-only-bootstrap-code"
     },

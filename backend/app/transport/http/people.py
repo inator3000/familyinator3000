@@ -10,11 +10,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.families import commands as family_commands
+from app.application.notices import close_dates
 from app.application.people import close as close_family
 from app.application.people import commands, queries
 from app.contracts.families import RelativeIn, RelativeOut
 from app.contracts.people import (
     CloseFamilyIn,
+    CloseFamilyNoticesIn,
+    CloseFamilyNoticesOut,
     CloseFamilyOut,
     CloseSuggestionsOut,
     NotDuplicateIn,
@@ -391,6 +394,30 @@ async def remove_close_family(
 
     return await close_family.remove_close(
         person_id=person_id, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.get("/me/close-family/notices", response_model=CloseFamilyNoticesOut)
+async def get_close_family_notices(
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Your own Close family notices in this archive: Remind ahead (Settings → Notifications)."""
+
+    return await close_dates.get_notices(workspace=workspace, db=db)
+
+
+@router.put("/me/close-family/notices", response_model=CloseFamilyNoticesOut)
+async def set_close_family_notices(
+    payload: CloseFamilyNoticesIn,
+    workspace: OperationContext = Depends(get_member_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set how many days ahead your Close family's dates are told too (0 is Off); viewers
+    keep their own too."""
+
+    return await close_dates.set_notices(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
     )
 
 

@@ -35,6 +35,7 @@ import type {
   FamilyDeleted,
   FamilyPatch,
   CloseFamily,
+  CloseFamilyNotices,
   CloseSuggestions,
   HomePerson,
   ImportActivity,
@@ -236,6 +237,14 @@ export const api = {
     request<CloseFamily>('/me/close-family', { method: 'POST', json: { person_ids: personIds } }),
   removeCloseFamily: (personId: string) =>
     request<CloseFamily>(`/me/close-family/${personId}`, { method: 'DELETE' }),
+  /** Your own Close family notices in this archive: Remind ahead (0 is Off). */
+  closeFamilyNotices: (init: ApiRequestOptions = {}) =>
+    request<CloseFamilyNotices>('/me/close-family/notices', init),
+  setCloseFamilyNotices: (remindAhead: CloseFamilyNotices['remind_ahead']) =>
+    request<CloseFamilyNotices>('/me/close-family/notices', {
+      method: 'PUT',
+      json: { remind_ahead: remindAhead },
+    }),
   /** The Home person's nearest relatives not in the Close family yet; adds nothing. */
   closeSuggestions: (init: ApiRequestOptions = {}) =>
     request<CloseSuggestions>('/me/close-family/suggestions', init),

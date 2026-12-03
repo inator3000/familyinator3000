@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = ">=3.14"
 
 [options]
@@ -338,7 +338,7 @@ dependencies = [
     { name = "asyncpg" },
     { name = "fastapi" },
     { name = "httptools" },
-    { name = "inator-backend-kit", extra = ["oidc", "photos"] },
+    { name = "inator-backend-kit", extra = ["oidc", "photos", "push"] },
     { name = "pillow" },
     { name = "psycopg2-binary" },
     { name = "python-dotenv" },
@@ -353,7 +353,7 @@ dependencies = [
 [package.optional-dependencies]
 dev = [
     { name = "aiosqlite" },
-    { name = "inator-backend-kit", extra = ["oidc", "photos", "testing"] },
+    { name = "inator-backend-kit", extra = ["oidc", "photos", "push", "testing"] },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-xdist" },
@@ -367,8 +367,8 @@ requires-dist = [
     { name = "asyncpg", specifier = "==0.32.0" },
     { name = "fastapi", specifier = "==0.162.2" },
     { name = "httptools", specifier = "==0.9.0" },
-    { name = "inator-backend-kit", extras = ["oidc", "photos"], specifier = "==2.26.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
-    { name = "inator-backend-kit", extras = ["oidc", "photos", "testing"], marker = "extra == 'dev'", specifier = "==2.26.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
+    { name = "inator-backend-kit", extras = ["oidc", "photos", "push"], specifier = "==2.27.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
+    { name = "inator-backend-kit", extras = ["oidc", "photos", "push", "testing"], marker = "extra == 'dev'", specifier = "==2.27.0", index = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" },
     { name = "pillow", specifier = "==13.0.0" },
     { name = "psycopg2-binary", specifier = "==2.9.13" },
     { name = "pytest", marker = "extra == 'dev'", specifier = "==9.2.0" },
@@ -457,6 +457,15 @@ sdist = { url = "https://files.pythonhosted.org/packages/01/ee/02a2c011bdab74c6f
 wheels = [
     { url = "https://files.pythonhosted.org/packages/04/4b/29cac41a4d98d144bf5f6d33995617b185d14b22401f75ca86f384e87ff1/h11-0.16.0-py3-none-any.whl", hash = "sha256:63cf8bbe7522de3bf65932fda1d9c2772064ffb3dae62d55932da54b31cb6c86", size = 37515, upload-time = "2025-04-24T03:35:24.344Z" },
 ]
+
+[[package]]
+name = "http-ece"
+version = "1.2.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "cryptography" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7c/af/249d1576653b69c20b9ac30e284b63bd94af6a175d72d87813235caf2482/http_ece-1.2.1.tar.gz", hash = "sha256:8c6ab23116bbf6affda894acfd5f2ca0fb8facbcbb72121c11c75c33e7ce8cff", size = 8830, upload-time = "2024-08-08T00:10:47.301Z" }
 
 [[package]]
 name = "httpcore"
@@ -557,7 +566,7 @@ wheels = [
 
 [[package]]
 name = "inator-backend-kit"
-version = "2.26.0"
+version = "2.27.0"
 source = { registry = "https://gitea.misaka.ai/api/packages/inator3000/pypi/simple/" }
 dependencies = [
     { name = "alembic" },
@@ -568,9 +577,9 @@ dependencies = [
     { name = "sqlalchemy", extra = ["asyncio"] },
     { name = "tzdata" },
 ]
-sdist = { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.26.0/inator_backend_kit-2.26.0.tar.gz", hash = "sha256:2d2e7600e8ef514deaac99f49420dc58ec9596a19a87c08bdc480866dfa3bd84" }
+sdist = { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.27.0/inator_backend_kit-2.27.0.tar.gz", hash = "sha256:3a3a7e5271d392533c7af3cc265f870b6f3691a5c1641c27a060410e2065b150" }
 wheels = [
-    { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.26.0/inator_backend_kit-2.26.0-py3-none-any.whl", hash = "sha256:f05831af64d640ec1ed1bbe9087b14cfbe731c222111dea1082c925cfccdd32f" },
+    { url = "https://gitea.misaka.ai/api/packages/inator3000/pypi/files/inator-backend-kit/2.27.0/inator_backend_kit-2.27.0-py3-none-any.whl", hash = "sha256:7ea499211620eecf699ea03eb8a7ccc11462ac120375b60b8f3c32249c290fdf" },
 ]
 
 [package.optional-dependencies]
@@ -582,6 +591,11 @@ oidc = [
 photos = [
     { name = "pillow" },
     { name = "python-multipart" },
+]
+push = [
+    { name = "cryptography" },
+    { name = "http-ece" },
+    { name = "httpx" },
 ]
 testing = [
     { name = "aiosqlite" },

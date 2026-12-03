@@ -38,6 +38,10 @@ services:
     # the database. FAMILY_FILES_HOST_DIR moves it.
     volumes:
       - ${FAMILY_FILES_HOST_DIR:-./family-files}:/app/family-files
+      # The installation's Web Push key (web-push-vapid.key), made by the first
+      # start and kept for good: a new one makes every device subscribe again.
+      # Back it up with the database.
+      - data-secrets:/app/data-secrets
     environment:
       FAMILY_FILES_DIR: /app/family-files
       # Existing self-hosted installs keep one-command pull/up upgrades. The
@@ -90,3 +94,6 @@ services:
       - scripts.entrypoint
       - --migrate-only
     restart: "no"
+
+volumes:
+  data-secrets:

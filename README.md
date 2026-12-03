@@ -297,6 +297,11 @@ archive is two things, and they are one recovery unit:
   to the compose file; the original photos and scans, their WebP copies and the
   portraits). It is the only copy of the originals.
 
+The Web Push key (`web-push-vapid.key`, on the `data-secrets` Docker volume the
+compose file mounts at `/app/data-secrets`) is made by the first start and kept
+for good. Back it up too: without it the app starts with a new key, and every
+device that had notifications on asks for them again on its next visit.
+
 Back both up in the same quiet window (stop the app, or at least make sure no
 upload or import runs), and keep the two copies as one named pair. Restore only
 a matching pair, with the app stopped: a database newer than its files points at
@@ -320,6 +325,26 @@ One app process serves a database (the compose file runs one): People and the
 Dashboard keep the whole archive's summaries in that process and know from its
 own commits when the archive changed. A change made in the database by hand, or
 a restore, needs an app restart to show there.
+
+## Notifications
+
+The bell and Settings → Notifications are backend-kit's notifications and the
+UI kit's pages: an in-app list, and Web Push to each device a member turns it on
+for (the browser asks first; on an iPhone or iPad only once the app is added to
+the Home Screen). Familyinator sends no ntfy.
+
+What it tells is each member's Close family dates, per archive: birthdays,
+wedding and death anniversaries on their day (in the app), and one daily digest
+per archive (pushed), at the time the member picks ("Time of the day's notices",
+09:00 until then) on their Preferences zone. "Remind ahead" (Off, 1, 3 or 7 days)
+tells each date that many days before too. A member whose Close family is empty
+is told nothing. A day the app was down past its time is not caught up the next
+day.
+
+The server needs nothing set: the first start makes the Web Push key in
+`WEB_PUSH_VAPID_KEY_FILE` (the image sets `/app/data-secrets/web-push-vapid.key`;
+see "Backup and restore"). `WEB_PUSH_VAPID_PRIVATE_KEY` and
+`WEB_PUSH_VAPID_SUBJECT` override it (`.env.example`).
 
 ## Managed releases
 

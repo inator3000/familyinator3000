@@ -146,6 +146,7 @@ describe('Settings', () => {
     expect(sectionLinks()).toEqual([
       ['Account', '/settings/account'],
       ['Preferences', '/settings/preferences'],
+      ['Notifications', '/settings/notifications'],
       ['API tokens', '/settings/tokens'],
       ['Invites', '/settings/invites'],
       ['Sessions', '/settings/sessions'],

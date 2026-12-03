@@ -24,6 +24,7 @@ from inator_backend_kit.preferences import preferences_me_extra
 from app import config
 from app.application.imports import runner as import_runner
 from app.application.media import gps as media_gps
+from app.infrastructure import notifications
 from app.infrastructure.file_store import get_file_store
 from app.infrastructure.import_archives import get_import_archives
 from app.transport.dependencies import (
@@ -44,6 +45,7 @@ from db.models import (
     InviteCode,
     KitSetting,
     OidcIdentity,
+    PushSubscription,
     User,
     UserAvatar,
     UserPreferences,
@@ -95,11 +97,22 @@ async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
         get_file_store().ensure_root()
     except OSError:
         pass
-    await workers.start({"imports": import_worker, "photo-locations": photo_location_worker})
+    wired = notifications.installation()
+    # The kit's notification-delivery (every 10 s), notification-prune (daily)
+    # and daily-notices (every 5 min: the Close family dates of the day).
+    await workers.start(
+        {
+            "imports": import_worker,
+            "photo-locations": photo_location_worker,
+            **wired.periodic_jobs(),
+        }
+    )
     try:
         yield
     finally:
         await workers.stop()
+        # Closes the push sender's client.
+        await wired.aclose()
         await dispose_database()
 
 
@@ -157,6 +170,9 @@ auth = create_auth_bundle(
         session_model=BrowserSession,
     ),
     oidc=sso,
+    # Disabling an account, "sign out everywhere" and a password reset forget
+    # its devices' Web Push subscriptions.
+    push_subscription_model=PushSubscription,
 )
 setup_inator_app(
     app,

@@ -30,6 +30,7 @@ import { searchSources } from './lib/globalSearch'
 import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
+import AppBell from './components/AppBell.vue'
 import AppSettings from './views/settings/AppSettings.vue'
 
 const route = useRoute()
@@ -155,6 +156,7 @@ const themeOverrides = createInatorTheme(brandColors)
       :brand-colors="brandColors"
     >
       <template #public><router-view /></template>
+      <template #actions><AppBell /></template>
       <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
         {{ auth.sessionError }}
       </InlineNotice>

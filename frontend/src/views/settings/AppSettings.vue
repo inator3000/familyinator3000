@@ -28,18 +28,21 @@ import { kit, sso, transport } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'
 import { ROLE_HINTS } from '../../lib/workspaces'
 import ArchiveSettings from './ArchiveSettings.vue'
+import NotificationSettings from './NotificationSettings.vue'
 import WorkspaceGeneral from './WorkspaceGeneral.vue'
 import WorkspaceMembers from './WorkspaceMembers.vue'
 
 // Settings as the kit's dialog over the page, each page one flat URL
 // (/settings/<key>) in the kit's groups: Account (Account, Preferences: how
-// dates and times are written, kept on the account; API tokens, Invites),
+// dates and times are written, kept on the account; Notifications: devices,
+// the open archive's Close family and Remind ahead, each event's channels,
+// the time of the day's notices and quiet hours; API tokens, Invites),
 // Security (Sessions: where the account is signed in) and Workspace (General:
 // the archive's picture, name, contents, leaving and deleting it; Members and,
 // for its owners, Member invites: backend-kit's workspace management; Archive:
 // name forms, research suggestions, upcoming dates and the GEDCOM export, the
 // archive's own settings). The Workspace heading switches archives and makes a
-// new one. Family has no instance admin and no notifications.
+// new one.
 const auth = useAuthStore()
 const router = useRouter()
 const toast = useToast()
@@ -64,6 +67,19 @@ const owner = computed(() => active.value?.role === 'owner')
 const sections = computed<SettingsDialogSection[]>(() => [
   settingsSections.account,
   settingsSections.preferences,
+  {
+    ...settingsSections.notifications,
+    keywords: [
+      ...(settingsSections.notifications.keywords ?? []),
+      'close family',
+      'birthdays',
+      'anniversaries',
+      'digest',
+      'remind ahead',
+      // Its line names the notices' zone and links to Preferences, where it changes.
+      'time zone',
+    ],
+  },
   settingsSections.tokens,
   settingsSections.invites,
   settingsSections.sessions,
@@ -201,6 +217,11 @@ const invites = useInviteManager({
         @avatar-changed="avatarChanged"
       />
       <SettingsPreferencesPage v-else-if="section === 'preferences'" />
+      <NotificationSettings
+        v-else-if="section === 'notifications'"
+        :key="activeId"
+        :archive="active?.name ?? ''"
+      />
       <SettingsTokensPage v-else-if="section === 'tokens'" :manager="tokens" :base-url="origin" />
       <SettingsInvitesPage
         v-else-if="section === 'invites'"

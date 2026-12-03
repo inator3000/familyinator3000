@@ -120,6 +120,7 @@ export type TreePathQuery = Query<'/api/tree/path'>
 export type HomePerson = SuccessJson<'/api/me/home-person', 'get'>
 export type CloseFamily = SuccessJson<'/api/me/close-family', 'get'>
 export type CloseSuggestions = SuccessJson<'/api/me/close-family/suggestions', 'get'>
+export type CloseFamilyNotices = SuccessJson<'/api/me/close-family/notices', 'get'>
 export type CloseSuggestion = Component<'CloseSuggestionOut'>
 export type TreeMode = Component<'TreeMode'>
 export type TreeSettings = SuccessJson<'/api/me/tree-settings', 'get'>

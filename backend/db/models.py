@@ -21,8 +21,17 @@ from inator_backend_kit import (
     WorkspaceOwnedMixin,
 )
 from inator_backend_kit.avatar_models import UUIDv7UserAvatarMixin
+from inator_backend_kit.notifications import (
+    DailyNoticeSettingsMixin,
+    DailyNoticeStateMixin,
+    NotificationDeliveryMixin,
+    NotificationMixin,
+    NotificationPreferenceMixin,
+    NotificationSettingsMixin,
+)
 from inator_backend_kit.oidc_models import UUIDv7OidcIdentityMixin
 from inator_backend_kit.preferences import UUIDv7UserPreferencesMixin
+from inator_backend_kit.push import UUIDv7PushSubscriptionMixin
 from inator_backend_kit.workspace_avatars import WorkspaceAvatarMixin
 from inator_backend_kit.workspace_management import UUIDv7UserWorkspaceInviteMixin
 from sqlalchemy import (
@@ -766,6 +775,35 @@ class ClosePerson(Base):
     person_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
 
 
+# What a member hears about their Close family's dates (app/application/notices): "Remind
+# ahead" is off (0) or that many days before.
+REMIND_AHEAD_DAYS = (0, 1, 3, 7)
+
+
+class CloseFamilySettings(Base):
+    """A member's Close family notices in one archive: how many days ahead a date is told
+    besides its own day. No row is Off; goes with the membership."""
+
+    __tablename__ = "close_family_settings"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["workspace_id", "user_id"],
+            ["workspace_memberships.workspace_id", "workspace_memberships.user_id"],
+            name="fk_close_family_settings_workspace_membership",
+            ondelete="CASCADE",
+        ),
+        CheckConstraint(
+            "remind_ahead IN (0, 1, 3, 7)", name="ck_close_family_settings_remind_ahead"
+        ),
+    )
+
+    workspace_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
+    remind_ahead: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
 def json_type():
     return JSON().with_variant(JSONB(), "postgresql")
 
@@ -1330,3 +1368,54 @@ class MissingMedia(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     links: Mapped[list] = mapped_column(json_type(), default=list)
     data: Mapped[dict | None] = mapped_column(json_type(), nullable=True)
     created_at: Mapped[datetime] = _created_at()
+
+
+class Notification(NotificationMixin, Base):
+    """A notification in an account's inbox behind the bell (backend-kit's
+    notifications): unique per account by its dedupe key, gone with the
+    account or its archive."""
+
+    __tablename__ = "notifications"
+
+
+class NotificationDelivery(NotificationDeliveryMixin, Base):
+    """A notification on its way to a device (Web Push), retried by the
+    delivery worker under a lease."""
+
+    __tablename__ = "notification_deliveries"
+
+
+class NotificationPreference(NotificationPreferenceMixin, Base):
+    """An account's choice of one event on one channel; no row is the
+    event's default (app/application/notices/events.py)."""
+
+    __tablename__ = "notification_preferences"
+
+
+class NotificationSettings(NotificationSettingsMixin, Base):
+    """An account's quiet hours, on its Preferences zone's clock. Familyinator
+    sends no ntfy, so its topic columns stay empty."""
+
+    __tablename__ = "notification_settings"
+
+
+class PushSubscription(UUIDv7PushSubscriptionMixin, Base):
+    """A browser's Web Push subscription (the kit's store and routes)."""
+
+    __tablename__ = "push_subscriptions"
+
+
+class DailyNoticeSettings(DailyNoticeSettingsMixin, Base):
+    """The time of an account's daily notices (backend-kit's daily notices:
+    09:00 until it picks one), on its Preferences zone's clock. One per
+    account, for every archive it is a member of."""
+
+    __tablename__ = "daily_notice_settings"
+
+
+class DailyNoticeState(DailyNoticeStateMixin, Base):
+    """The day an account last got an archive's daily notices (backend-kit's
+    claim): taken in the transaction that stores them, so a restart or a
+    second replica never tells a day twice."""
+
+    __tablename__ = "daily_notice_state"

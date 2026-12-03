@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
 import { fileURLToPath, URL } from 'node:url'
-import { inatorBundleBudget } from '@inator/ui-kit/vite'
+import { inatorBundleBudget, inatorPushServiceWorker } from '@inator/ui-kit/vite'
 import tooling from '../.ci/frontend-tooling.json'
 
 // The shared ui-kit is intentionally one cached application-shell chunk; the
@@ -20,7 +20,13 @@ function initialGroup(name: string, test: RegExp, priority: number) {
 }
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), inatorBundleBudget(tooling)],
+  plugins: [
+    vue(),
+    tailwindcss(),
+    inatorBundleBudget(tooling),
+    // /sw.js: shows the Close family digest and dates pushed to this device.
+    inatorPushServiceWorker({ icon: '/icon-192.png', defaultUrl: '/' }),
+  ],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

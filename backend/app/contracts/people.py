@@ -784,6 +784,21 @@ class CloseFamilyOut(StrictResponseModel):
     total: int
 
 
+RemindAhead = Literal[0, 1, 3, 7]
+
+
+class CloseFamilyNoticesOut(StrictResponseModel):
+    """The caller's own Close family notices in this archive (Settings → Notifications)."""
+
+    remind_ahead: RemindAhead = Field(
+        description="Days before a date it is told again besides its day; 0 is Off (the default)"
+    )
+
+
+class CloseFamilyNoticesIn(StrictRequestModel):
+    remind_ahead: RemindAhead = Field(description="0 (Off), 1, 3 or 7 days")
+
+
 class CloseSuggestionOut(StrictResponseModel):
     person: PersonSummaryOut
     relation: str = Field(description="Who they are to the Home person: mother, brother, grandson")

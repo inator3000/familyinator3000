@@ -17,6 +17,7 @@ from inator_backend_kit import (
     app_starter,
     run_migration_entrypoint,
 )
+from inator_backend_kit.push import ensure_vapid_key_file
 
 from app.config import DATABASE_URL
 
@@ -71,7 +72,14 @@ def create_migration_runtime(
 
 # The kit's uvicorn wrapper bounds the graceful shutdown, so a stop always
 # reaches the lifespan's pool disposal inside Docker's stop timeout.
-start_application = app_starter("app.main:app")
+_serve_api = app_starter("app.main:app")
+
+
+def start_application(host: str, port: int) -> None:
+    # The Web Push key (WEB_PUSH_VAPID_KEY_FILE, on the data-secrets volume):
+    # made once, kept for good; a path it cannot write stops the start.
+    ensure_vapid_key_file()
+    _serve_api(host, port)
 
 
 def main(
