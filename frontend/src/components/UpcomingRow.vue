@@ -7,13 +7,12 @@ let heldRow: symbol | null = null
 </script>
 
 <script setup lang="ts">
-import { Row, ToneChip, useMediaQuery, Icon } from '@inator/ui-kit/v2'
+import { Row, ToneChip, useAnchoredPopover, useMediaQuery, Icon } from '@inator/ui-kit/v2'
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
 // pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
-// keyboard focus. It is teleported, not nested in the row's link, so Tab is walked by hand:
+// keyboard focus. It is a popover on the top layer, not nested in the row's link, so Tab is walked by hand:
 // row → the profile's names → the next row.
 import { RouterLink } from 'vue-router'
-import { NPopover } from 'naive-ui'
 import { CalendarOutline, FlowerOutline, GiftOutline, HeartOutline } from '@vicons/ionicons5'
 import type { Upcoming } from '../api/contracts'
 import { placeSettlement } from '../lib/places'
@@ -42,6 +41,19 @@ const hasProfile = computed(() => props.item.kind === 'anniversary' && canHover.
 const row = Symbol('upcoming row')
 const open = computed(() => shownRow.value === row)
 const profile = ref<HTMLElement | null>(null)
+const rowComponent = ref<{ $el: HTMLElement } | null>(null)
+// Under the row's start, as naive's bottom-start was; a press outside the row and the profile closes it.
+const anchored = useAnchoredPopover({
+  anchor: () => rowComponent.value?.$el,
+  popover: profile,
+  align: 'start',
+  gap: 4,
+  inside: () => [rowComponent.value?.$el],
+  onDismiss: () => {
+    release()
+    settle(false, 0)
+  },
+})
 let rowLink: HTMLElement | null = null
 let timer: ReturnType<typeof setTimeout> | undefined
 
@@ -119,6 +131,14 @@ function escape(event: KeyboardEvent) {
   release()
   settle(false, 0)
 }
+watch(
+  open,
+  (now) => {
+    if (now) anchored.show()
+    else anchored.hide()
+  },
+  { flush: 'post' },
+)
 watch(open, (now) => {
   if (now) {
     document.addEventListener('keydown', escape)
@@ -142,60 +162,50 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <n-popover
-    :show="open"
-    trigger="manual"
-    placement="bottom-start"
-    raw
-    :show-arrow="false"
-    :disabled="!hasProfile"
+  <Row
+    ref="rowComponent"
+    :to="`/people/${item.people[0]!.id}`"
+    @mouseenter="pointerEnters"
+    @mouseleave="pointerLeaves"
+    @focusin="focusEntersRow"
+    @focusout="focusLeaves"
+    @keydown.tab="tabFromRow"
   >
-    <template #trigger>
-      <Row
-        :to="`/people/${item.people[0]!.id}`"
-        @mouseenter="pointerEnters"
-        @mouseleave="pointerLeaves"
-        @focusin="focusEntersRow"
-        @focusout="focusLeaves"
-        @keydown.tab="tabFromRow"
-      >
-        <template #leading>
-          <span class="upcoming-icon" :class="`is-${item.kind}`">
-            <Icon aria-hidden="true" :size="16"><component :is="ICONS[item.kind]" /></Icon>
-          </span>
-        </template>
-        <span class="fam-row-title">{{ upcomingText(item) }}</span>
-        <span class="fam-row-sub fam-ellipsis">{{ sub }}</span>
-        <template v-if="when" #trailing>
-          <ToneChip v-if="item.in_days === 0 && !item.month_only" tone="brand" compact
-            >Today</ToneChip
-          >
-          <span v-else class="upcoming-when">{{ whenText(item) }}</span>
-        </template>
-      </Row>
+    <template #leading>
+      <span class="upcoming-icon" :class="`is-${item.kind}`">
+        <Icon aria-hidden="true" :size="16"><component :is="ICONS[item.kind]" /></Icon>
+      </span>
     </template>
-    <div
-      ref="profile"
-      class="upcoming-profile"
-      role="region"
-      :aria-label="upcomingText(item)"
-      @mouseenter="stay"
-      @mouseleave="pointerLeaves"
-      @focusin="focusEntersProfile"
-      @focusout="focusLeaves"
-      @keydown.tab="tabInProfile"
-    >
-      <div v-for="person in item.people" :key="person.id" class="upcoming-profile__person">
-        <Portrait :id="person.id" :url="person.portrait_url" :size="44" />
-        <div class="upcoming-profile__who">
-          <RouterLink class="upcoming-profile__name" :to="`/people/${person.id}`">{{
-            person.display_name
-          }}</RouterLink>
-          <span v-if="person.lifespan" class="fam-row-sub">{{ person.lifespan }}</span>
-        </div>
+    <span class="fam-row-title">{{ upcomingText(item) }}</span>
+    <span class="fam-row-sub fam-ellipsis">{{ sub }}</span>
+    <template v-if="when" #trailing>
+      <ToneChip v-if="item.in_days === 0 && !item.month_only" tone="brand" compact>Today</ToneChip>
+      <span v-else class="upcoming-when">{{ whenText(item) }}</span>
+    </template>
+  </Row>
+  <div
+    v-if="open"
+    ref="profile"
+    popover="manual"
+    class="upcoming-profile"
+    role="region"
+    :aria-label="upcomingText(item)"
+    @mouseenter="stay"
+    @mouseleave="pointerLeaves"
+    @focusin="focusEntersProfile"
+    @focusout="focusLeaves"
+    @keydown.tab="tabInProfile"
+  >
+    <div v-for="person in item.people" :key="person.id" class="upcoming-profile__person">
+      <Portrait :id="person.id" :url="person.portrait_url" :size="44" />
+      <div class="upcoming-profile__who">
+        <RouterLink class="upcoming-profile__name" :to="`/people/${person.id}`">{{
+          person.display_name
+        }}</RouterLink>
+        <span v-if="person.lifespan" class="fam-row-sub">{{ person.lifespan }}</span>
       </div>
     </div>
-  </n-popover>
+  </div>
 </template>
 
 <style scoped>
@@ -222,6 +232,10 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 .upcoming-profile {
+  /* The popover's own box: no UA inset or margin, placed by useAnchoredPopover. */
+  margin: 0;
+  inset: auto;
+  color: inherit;
   display: grid;
   gap: 12px;
   width: 300px;

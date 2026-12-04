@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue'
-import { NPopover } from 'naive-ui'
+import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { ChevronDownOutline } from '@vicons/ionicons5'
-import { Icon, Row, SearchInput, Eyebrow } from '@inator/ui-kit/v2'
+import { Icon, Row, SearchInput, Eyebrow, useAnchoredPopover } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
@@ -55,6 +54,35 @@ watch(query, () => {
   clearTimeout(timer)
   timer = setTimeout(load, 200)
 })
+const root = useTemplateRef<HTMLElement>('root')
+const trigger = useTemplateRef<HTMLButtonElement>('trigger')
+const panel = useTemplateRef<HTMLElement>('panel')
+// The kit's anchored popover on the top layer, under the button's start; a press outside closes it.
+const anchored = useAnchoredPopover({
+  anchor: () => trigger.value,
+  popover: panel,
+  align: 'start',
+  gap: 6,
+  inside: () => [root.value],
+  onDismiss: () => (open.value = false),
+})
+// Escape closes it with the focus back on the button, as every popover of the kit.
+function onEscape(event: KeyboardEvent) {
+  if (event.key !== 'Escape' || !open.value) return
+  event.stopPropagation()
+  open.value = false
+  trigger.value?.focus()
+}
+watch(
+  open,
+  (value) => {
+    if (value) anchored.show()
+    else anchored.hide()
+  },
+  { flush: 'post' },
+)
+onBeforeUnmount(() => anchored.hide())
+
 watch(open, async (value) => {
   if (!value) return
   query.value = ''
@@ -71,23 +99,25 @@ function pick(id: string) {
 </script>
 
 <template>
-  <n-popover v-model:show="open" trigger="click" placement="bottom-start" :show-arrow="false" raw>
-    <template #trigger>
-      <button
-        type="button"
-        class="fam-picker inator-glass"
-        :aria-label="focus ? `Focus: ${focus.name}. Find on tree` : 'Find on tree'"
+  <span ref="root" class="fam-picker-root">
+    <button
+      ref="trigger"
+      type="button"
+      class="fam-picker inator-glass"
+      aria-haspopup="dialog"
+      :aria-expanded="open"
+      @click="open = !open"
+      :aria-label="focus ? `Focus: ${focus.name}. Find on tree` : 'Find on tree'"
+    >
+      <Portrait v-if="focus" :id="focus.id" :url="focus.portrait_url" :size="20" />
+      <span class="fam-picker__name">{{
+        focus ? (compact ? focus.short : focus.name) : 'Choose'
+      }}</span>
+      <Icon aria-hidden="true" v-if="!compact" :size="14"
+        ><component :is="ChevronDownOutline" /></Icon
       >
-        <Portrait v-if="focus" :id="focus.id" :url="focus.portrait_url" :size="20" />
-        <span class="fam-picker__name">{{
-          focus ? (compact ? focus.short : focus.name) : 'Choose'
-        }}</span>
-        <Icon aria-hidden="true" v-if="!compact" :size="14"
-          ><component :is="ChevronDownOutline" /></Icon
-        >
-      </button>
-    </template>
-    <div class="fam-picker__panel">
+    </button>
+    <div v-if="open" ref="panel" class="fam-picker__panel" popover="manual" @keydown="onEscape">
       <SearchInput
         v-model="query"
         class="fam-picker__search"
@@ -105,7 +135,7 @@ function pick(id: string) {
         </Row>
       </div>
     </div>
-  </n-popover>
+  </span>
 </template>
 
 <style scoped>
@@ -130,7 +160,14 @@ function pick(id: string) {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.fam-picker-root {
+  display: inline-flex;
+  min-width: 0;
+}
 .fam-picker__panel {
+  margin: 0;
+  inset: auto;
+  color: inherit;
   width: min(340px, calc(100vw - 24px));
   padding: 10px;
   background: var(--color-surface-1);

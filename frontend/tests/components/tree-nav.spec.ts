@@ -333,6 +333,22 @@ describe('the tree page’s search, camera and new tabs', () => {
       expect(inFreeArea(ANDRII)).toBe(true)
     })
 
+    it('closes on Esc from its list, the focus back on its button and the selection kept', async () => {
+      await open()
+      await click(cardOf(PETRO)!)
+      const rows = await search([OLHA, IRYNA])
+      const trigger = document.body.querySelector<HTMLElement>('button.fam-picker')!
+      expect(trigger.getAttribute('aria-expanded')).toBe('true')
+      const row = rowOf(rows, OLHA).querySelector<HTMLElement>('button')!
+      row.focus()
+      row.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      await flushPromises()
+      expect(trigger.getAttribute('aria-expanded')).toBe('false')
+      expect(document.body.querySelector('.fam-picker__panel')).toBeNull()
+      expect(document.activeElement).toBe(trigger)
+      expect(panelFor()).toBe(`Selected: ${record(PETRO).display_name}`)
+    })
+
     it('refocuses on someone the window does not draw', async () => {
       await open()
       await pick(await search([IRYNA]), IRYNA)

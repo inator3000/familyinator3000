@@ -650,8 +650,7 @@ function onKeydown(event: KeyboardEvent) {
   )
     return
   // Not from a field or a popover (the focus picker's search): Esc there is theirs.
-  if (target?.closest('input, textarea, select, [contenteditable], .v-binder-follower-content'))
-    return
+  if (target?.closest('input, textarea, select, [contenteditable], .fam-picker__panel')) return
   if (path.value) return clearPath()
   if (!isMobile.value && selectedPerson.value) closePanel()
 }
@@ -1389,7 +1388,7 @@ const focusLabel = computed(() =>
   pointer-events: auto;
 }
 /* The picker gives up its width first, so the corner buttons stay whole. */
-.tree-page--mobile .tree-toolbar :deep(.fam-picker) {
+.tree-page--mobile .tree-toolbar :deep(.fam-picker-root) {
   flex: 0 1 auto;
 }
 .tree-tool--corner {

@@ -10,7 +10,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { NPopover } from 'naive-ui'
 import type { Upcoming } from '../../src/api/contracts'
 import UpcomingRows from '../../src/components/UpcomingRows.vue'
 import { upcomingText } from '../../src/lib/upcoming'
@@ -138,8 +137,9 @@ describe('the couple’s mini profile', () => {
   const rowEl = (index = 0) => document.body.querySelectorAll<HTMLElement>('.ik-row')[index]!
   const rowLink = (index = 0) => rowEl(index).querySelector<HTMLAnchorElement>('a')!
   const profile = () => document.body.querySelector<HTMLElement>('.upcoming-profile')
-  // A closing popover stays in the DOM for its leave transition, which happy-dom never ends.
-  const popoverShown = (index = 0) => wrapper!.findAllComponents(NPopover)[index]!.props('show')
+  // The profile is drawn only while it is shown.
+  const popoverShown = (index = 0) =>
+    rowEl(index).nextElementSibling?.classList.contains('upcoming-profile') ?? false
   const names = () => [...(profile()?.querySelectorAll<HTMLAnchorElement>('a') ?? [])]
   async function wait(ms: number) {
     await vi.advanceTimersByTimeAsync(ms)

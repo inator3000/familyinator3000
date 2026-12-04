@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ui-kit v2, step 3: the Tree's focus picker and a wedding anniversary's couple profile (Dashboard and Timeline, Upcoming) open as the kit's anchored popovers on the top layer instead of naive's. The picker closes on Esc with the focus back on its button (before, Esc did nothing there) and on a press outside, as before; the couple profile also closes on a press outside or once its row scrolls away. Same content, same look. No naive popover is left in the app.
+
 - ui-kit v2, step 2: the Tree's tool buttons (Export image, Fit the whole tree, Centre on the focus, Research & edit, the legend) and the person panel's × name themselves with the browser's own tooltip (`title`) instead of naive's; the panel's "Edit family…" is the v2 `ActionMenu` (a ⋮ before the words, the v2 menu and phone sheet). Esc on the tree page still closes that menu before it clears a path or closes the panel. No naive tooltip is left in the app.
 
 - ui-kit v2, step 1: @inator/ui-kit 2.59.0 (from 2.52.0). `useAsyncAction`, `LoadFailure`, `Eyebrow` and `TimeAgo` come from `@inator/ui-kit/v2`, `formatCount` from `/runtime`, `EntityId` from `/api`; the citation's quality keeps the root's value type locally. A page that could not load says so in the v2 error notice with a v2 "Try again" button; an import's "3h ago" shows its full date and time as the browser's own tooltip. Kit 2.56.1: a phone tab's label keeps clear of its pill. Still on the root kit: `FloatingPanel` (Map, Tree), `ActionMenu` with its own trigger (person panel) and `createInatorTheme` (App).
