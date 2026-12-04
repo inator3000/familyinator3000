@@ -47,7 +47,7 @@ const anchored = useAnchoredPopover({
   anchor: () => rowComponent.value?.$el,
   popover: profile,
   align: 'start',
-  gap: 4,
+  gap: 6,
   inside: () => [rowComponent.value?.$el],
   onDismiss: () => {
     release()
