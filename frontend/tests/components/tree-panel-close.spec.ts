@@ -247,7 +247,7 @@ describe('the desktop person panel’s ×', () => {
     )!
     trigger.click()
     await flushPromises()
-    expect(document.body.querySelector('.n-dropdown-menu')).toBeTruthy()
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     // The menu takes the first press: the path and the panel stay.
     escape(trigger)
     await flushPromises()

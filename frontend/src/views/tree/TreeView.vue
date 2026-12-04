@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { NTooltip } from 'naive-ui'
 import {
   AddOutline,
   CloseOutline,
@@ -27,7 +26,6 @@ import {
   Loading,
   ModalFooter,
   Card,
-  useMediaQuery,
   useStoredChoice,
   LoadFailure,
 } from '@inator/ui-kit/v2'
@@ -77,7 +75,6 @@ const isMobile = useIsMobile()
 const narrowPhone = useNarrowPhone()
 // As the kit's CardAction: a tap on a touch screen, whatever its width, would leave the
 // tooltip standing over the canvas.
-const canHover = useMediaQuery('(hover: hover)')
 const auth = useAuthStore()
 const settings = useTreeSettingsStore()
 const message = useToast()
@@ -638,16 +635,16 @@ function closePanel() {
   if (id) void nextTick(() => canvas.value?.focusCard(id))
 }
 
-/** The panel's "Edit family…" menu. */
-const panelMenuOpen = ref(false)
 function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape') return
   // Esc closes an open window, sheet or menu first: this listener runs before theirs, so it goes
-  // by their open state. Then it clears a drawn path, then it closes the desktop panel.
+  // by their open state (an open menu, the panel's "Edit family…", by where the key was pressed).
+  // Then it clears a drawn path, then it closes the desktop panel.
+  const target = event.target instanceof Element ? event.target : null
   if (
     viewOpen.value ||
     exporting.value ||
-    panelMenuOpen.value ||
+    target?.closest('.ik-action-menu--open') ||
     adding.value ||
     editing.value ||
     editingFamily.value ||
@@ -655,7 +652,6 @@ function onKeydown(event: KeyboardEvent) {
   )
     return
   // Not from a field or a popover (the focus picker's search): Esc there is theirs.
-  const target = event.target instanceof Element ? event.target : null
   if (target?.closest('input, textarea, select, [contenteditable], .v-binder-follower-content'))
     return
   if (path.value) return clearPath()
@@ -890,19 +886,16 @@ const focusLabel = computed(() =>
         >
           <Icon aria-hidden="true" :size="16"><component :is="OptionsOutline" /></Icon>View
         </button>
-        <n-tooltip v-if="!isMobile" :disabled="!canHover">
-          <template #trigger>
-            <button
-              type="button"
-              class="tree-tool tree-tool--icon inator-glass"
-              aria-label="Export image"
-              @click="openExport"
-            >
-              <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
-            </button>
-          </template>
-          Export image
-        </n-tooltip>
+        <button
+          v-if="!isMobile"
+          title="Export image"
+          type="button"
+          class="tree-tool tree-tool--icon inator-glass"
+          aria-label="Export image"
+          @click="openExport"
+        >
+          <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
+        </button>
         <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
           <button
             type="button"
@@ -917,32 +910,24 @@ const focusLabel = computed(() =>
             <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>
           </button>
         </div>
-        <n-tooltip :disabled="!canHover">
-          <template #trigger>
-            <button
-              type="button"
-              class="tree-tool tree-tool--icon inator-glass"
-              aria-label="Fit the whole tree"
-              @click="canvas?.fit()"
-            >
-              <Icon aria-hidden="true" :size="16"><component :is="ExpandOutline" /></Icon>
-            </button>
-          </template>
-          Fit the whole tree
-        </n-tooltip>
-        <n-tooltip :disabled="!canHover">
-          <template #trigger>
-            <button
-              type="button"
-              class="tree-tool tree-tool--icon inator-glass"
-              aria-label="Centre on the focus"
-              @click="canvas?.centreOn(tree?.focus_id)"
-            >
-              <Icon aria-hidden="true" :size="16"><component :is="LocateOutline" /></Icon>
-            </button>
-          </template>
-          Centre on the focus
-        </n-tooltip>
+        <button
+          title="Fit the whole tree"
+          type="button"
+          class="tree-tool tree-tool--icon inator-glass"
+          aria-label="Fit the whole tree"
+          @click="canvas?.fit()"
+        >
+          <Icon aria-hidden="true" :size="16"><component :is="ExpandOutline" /></Icon>
+        </button>
+        <button
+          title="Centre on the focus"
+          type="button"
+          class="tree-tool tree-tool--icon inator-glass"
+          aria-label="Centre on the focus"
+          @click="canvas?.centreOn(tree?.focus_id)"
+        >
+          <Icon aria-hidden="true" :size="16"><component :is="LocateOutline" /></Icon>
+        </button>
         <!-- Phones: View, Export and Research & edit in the top-right corner (Misaka 19138, 20820);
          under 375 px Export moves into the View sheet. -->
         <template v-if="isMobile">
@@ -966,20 +951,16 @@ const focusLabel = computed(() =>
             <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
           </button>
         </template>
-        <n-tooltip :disabled="!canHover">
-          <template #trigger>
-            <button
-              type="button"
-              class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
-              aria-label="Research & edit"
-              :aria-pressed="research"
-              @click="toggleResearch"
-            >
-              <Icon aria-hidden="true" :size="16"><component :is="TelescopeOutline" /></Icon>
-            </button>
-          </template>
-          {{ research ? 'Leave research & edit' : 'Research & edit' }}
-        </n-tooltip>
+        <button
+          :title="research ? 'Leave research & edit' : 'Research & edit'"
+          type="button"
+          class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
+          aria-label="Research & edit"
+          :aria-pressed="research"
+          @click="toggleResearch"
+        >
+          <Icon aria-hidden="true" :size="16"><component :is="TelescopeOutline" /></Icon>
+        </button>
       </div>
       <InlineNotice
         v-if="capped"
@@ -1013,7 +994,6 @@ const focusLabel = computed(() =>
         v-if="selectedPerson"
         ref="panel"
         v-model:expanded="expanded"
-        v-model:menu-open="panelMenuOpen"
         :person="selectedPerson"
         :detail="detail"
         :mobile="isMobile"
@@ -1067,23 +1047,20 @@ const focusLabel = computed(() =>
         </template>
       </PersonPanel>
       <!-- The bottom-left corner holds the legend, or the button that opens it (Misaka 20820). -->
-      <n-tooltip v-if="legendButtonShown" :disabled="!canHover">
-        <template #trigger>
-          <button
-            ref="legend"
-            type="button"
-            class="tree-tool tree-tool--icon tree-legend-open inator-glass"
-            :style="isMobile ? { bottom: `${cornerBottom}px` } : undefined"
-            aria-label="Legend"
-            aria-expanded="false"
-            aria-controls="tree-legend"
-            @click="setLegend(true)"
-          >
-            <Icon aria-hidden="true" :size="16"><component :is="InformationCircleOutline" /></Icon>
-          </button>
-        </template>
-        Show the legend
-      </n-tooltip>
+      <button
+        v-if="legendButtonShown"
+        title="Show the legend"
+        ref="legend"
+        type="button"
+        class="tree-tool tree-tool--icon tree-legend-open inator-glass"
+        :style="isMobile ? { bottom: `${cornerBottom}px` } : undefined"
+        aria-label="Legend"
+        aria-expanded="false"
+        aria-controls="tree-legend"
+        @click="setLegend(true)"
+      >
+        <Icon aria-hidden="true" :size="16"><component :is="InformationCircleOutline" /></Icon>
+      </button>
       <div
         v-else-if="!isMobile && desktopLegendShown"
         id="tree-legend"

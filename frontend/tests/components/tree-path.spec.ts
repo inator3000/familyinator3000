@@ -462,7 +462,7 @@ describe('the path on the tree page', () => {
     const trigger = button('Edit family…')!
     trigger.click()
     await flushPromises()
-    expect(document.body.querySelector('.n-dropdown-menu')).toBeTruthy()
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
     trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()
     expect(banner()).toBeTruthy()
@@ -481,7 +481,7 @@ describe('the path on the tree page', () => {
     await flushPromises()
     button('Edit family…')!.click()
     await flushPromises()
-    expect(document.body.querySelector('.n-dropdown-menu')).toBeTruthy()
+    expect(button('Edit family…')!.getAttribute('aria-expanded')).toBe('true')
     // A keyboard activation in the chain: a click without a mousedown, so the menu stays open
     // until the panel switches to Mykola, who has no family menu.
     ;[...document.body.querySelectorAll<HTMLElement>('.fam-path__name')]

@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { type Component, computed, onBeforeUnmount, watch } from 'vue'
-import { NTooltip } from 'naive-ui'
+import { type Component, computed } from 'vue'
 import {
   AlertCircle,
   ArrowDownOutline,
@@ -15,9 +14,8 @@ import {
   OpenOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
-import { Button, Icon, Row, SectionHeader, ToneChip, useMediaQuery } from '@inator/ui-kit/v2'
+import { ActionMenu, Button, Icon, Row, SectionHeader, ToneChip } from '@inator/ui-kit/v2'
 // Controlled show state keeps the tree sheet open while this menu is in use; v2 has no show model.
-import { ActionMenu } from '@inator/ui-kit'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import type { RelationLanguage } from '../lib/treePath'
 import {
@@ -57,15 +55,6 @@ const props = defineProps<{
   relationLanguage?: RelationLanguage
 }>()
 const expanded = defineModel<boolean>('expanded', { default: false })
-/** The "Edit family…" menu is open (the tree page lets Esc close it before the path). */
-const menuOpen = defineModel<boolean>('menuOpen', { default: false })
-// The menu goes with its person (another one may have a single family, or none), with research
-// mode and with the panel, however it was left: it never stays marked open behind them.
-watch(
-  () => [props.person.id, props.editable],
-  () => (menuOpen.value = false),
-)
-onBeforeUnmount(() => (menuOpen.value = false))
 const emit = defineEmits<{
   centre: []
   edit: []
@@ -80,7 +69,6 @@ const emit = defineEmits<{
 
 // As the kit's CardAction: a tap on a touch screen, whatever its width, would leave the
 // tooltip standing over the panel.
-const canHover = useMediaQuery('(hover: hover)')
 
 // "Spouse", not "Partner": next to "Parent" the two read alike at a glance (the record and the
 // API keep `partner`). Each has its own icon: up, a heart, down, side by side. Parent and Child
@@ -158,22 +146,19 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       </div>
       <!-- The desktop's × over the pencil, so the name keeps its width; a phone's pair in a row. -->
       <div class="fam-panel__actions">
-        <n-tooltip v-if="!mobile" :disabled="!canHover">
-          <template #trigger>
-            <Button
-              size="small"
-              variant="quiet"
-              icon-only
-              aria-label="Close"
-              @click="emit('close')"
-            >
-              <template #icon
-                ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
-              >
-            </Button>
-          </template>
-          Close
-        </n-tooltip>
+        <Button
+          v-if="!mobile"
+          title="Close"
+          size="small"
+          variant="quiet"
+          icon-only
+          aria-label="Close"
+          @click="emit('close')"
+        >
+          <template #icon
+            ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+          >
+        </Button>
         <Button
           v-if="editable"
           size="small"
@@ -254,16 +239,13 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           >
           <ActionMenu
             v-else
-            v-model:show="menuOpen"
             :options="familyMenu"
-            aria-label="Edit which family"
+            label="Edit family…"
+            size="small"
+            variant="quiet"
             :disabled="locked"
             @select="(key) => emit('editFamily', String(key))"
-          >
-            <template #trigger>
-              <Button size="small" variant="quiet" aria-haspopup="menu"> Edit family… </Button>
-            </template>
-          </ActionMenu>
+          />
         </template>
       </SectionHeader>
       <div class="fam-panel__rows">

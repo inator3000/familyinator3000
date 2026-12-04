@@ -18,10 +18,13 @@ function pointAt(element: Element) {
   element.dispatchEvent(new MouseEvent('mouseenter'))
 }
 
+/** A tooltip drawn in the page (the browser's own `title` is not one: no touch screen shows it). */
 const shownTooltips = () =>
-  [...document.body.querySelectorAll('.n-tooltip')].map((tip) => tip.textContent?.trim())
+  [...document.body.querySelectorAll('[role="tooltip"], .n-tooltip')].map((tip) =>
+    tip.textContent?.trim(),
+  )
 
-/** Naive UI opens a tooltip after its delay, 350 ms at the longest here. */
+/** After a tap nothing stands over the page: a delayed tooltip would have opened by 450 ms. */
 export async function expectNoTooltip(element: Element) {
   pointAt(element)
   await new Promise((resolve) => setTimeout(resolve, 450))
@@ -29,7 +32,8 @@ export async function expectNoTooltip(element: Element) {
   expect(shownTooltips()).toEqual([])
 }
 
+/** A mouse is told the button's name: the browser's tooltip, its `title`. */
 export async function expectTooltip(element: Element, label: string) {
-  pointAt(element)
-  await vi.waitFor(() => expect(shownTooltips()).toContain(label), { timeout: 3000 })
+  await flushPromises()
+  expect(element.getAttribute('title')).toBe(label)
 }
