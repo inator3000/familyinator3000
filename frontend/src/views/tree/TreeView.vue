@@ -73,8 +73,6 @@ const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
 const narrowPhone = useNarrowPhone()
-// As the kit's CardAction: a tap on a touch screen, whatever its width, would leave the
-// tooltip standing over the canvas.
 const auth = useAuthStore()
 const settings = useTreeSettingsStore()
 const message = useToast()

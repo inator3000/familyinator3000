@@ -15,7 +15,6 @@ import {
   PeopleOutline,
 } from '@vicons/ionicons5'
 import { ActionMenu, Button, Icon, Row, SectionHeader, ToneChip } from '@inator/ui-kit/v2'
-// Controlled show state keeps the tree sheet open while this menu is in use; v2 has no show model.
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import type { RelationLanguage } from '../lib/treePath'
 import {
@@ -66,9 +65,6 @@ const emit = defineEmits<{
   /** The desktop panel's ×: hide the panel and clear the selection. */
   close: []
 }>()
-
-// As the kit's CardAction: a tap on a touch screen, whatever its width, would leave the
-// tooltip standing over the panel.
 
 // "Spouse", not "Partner": next to "Parent" the two read alike at a glance (the record and the
 // API keep `partner`). Each has its own icon: up, a heart, down, side by side. Parent and Child
@@ -241,6 +237,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
             v-else
             :options="familyMenu"
             label="Edit family…"
+            aria-label="Edit which family"
             size="small"
             variant="quiet"
             :disabled="locked"
