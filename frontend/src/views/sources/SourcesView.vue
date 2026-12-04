@@ -23,8 +23,8 @@ import {
   PageAction,
   SelectChip,
   useCursorPager,
+  LoadFailure,
 } from '@inator/ui-kit/v2'
-import { LoadFailure } from '@inator/ui-kit'
 import { api } from '../../api/client'
 import type { SourceRecord, SourceSort, SourceSummary } from '../../api/contracts'
 import SourceDrawer from '../../components/SourceDrawer.vue'

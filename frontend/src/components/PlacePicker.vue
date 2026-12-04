@@ -9,10 +9,10 @@ import {
   Button,
   useRequestGate,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { AddOutline } from '@vicons/ionicons5'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { PlaceAt, PlaceRef, PlaceSummary, PlaceType } from '../api/contracts'
 import { errorAt } from '../lib/errors'

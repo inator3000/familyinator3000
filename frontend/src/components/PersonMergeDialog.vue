@@ -13,8 +13,9 @@ import {
   ToneChip,
   useRequestGate,
   requestFailureMessage,
+  Eyebrow,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
-import { Eyebrow, useAsyncAction } from '@inator/ui-kit'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { AlertCircle, GitMergeOutline, SwapHorizontalOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'

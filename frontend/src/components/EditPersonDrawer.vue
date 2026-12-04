@@ -13,6 +13,7 @@ import {
   SectionHeader,
   SegmentedPicker,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, nextTick, ref, watch } from 'vue'
 import {
@@ -23,7 +24,6 @@ import {
   ChevronForwardOutline,
   TrashOutline,
 } from '@vicons/ionicons5'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { Name, NameType, Person, PersonPatch, Sex } from '../api/contracts'
 import {

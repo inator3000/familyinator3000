@@ -6,9 +6,9 @@ import {
   Modal,
   ModalFooter,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { SourceRecord } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'

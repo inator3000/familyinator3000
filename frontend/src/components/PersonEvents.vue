@@ -11,8 +11,8 @@ import {
   Button,
   ToneChip,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
 import { competingClaims, eventPath } from '../lib/events'

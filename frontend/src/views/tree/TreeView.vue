@@ -29,8 +29,10 @@ import {
   Card,
   useMediaQuery,
   useStoredChoice,
+  LoadFailure,
 } from '@inator/ui-kit/v2'
-import { FloatingPanel, LoadFailure, formatCount } from '@inator/ui-kit'
+import { FloatingPanel } from '@inator/ui-kit'
+import { formatCount } from '@inator/ui-kit/runtime'
 import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'

@@ -17,10 +17,10 @@ import {
   CardHeader,
   usePolling,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../../api/client'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import {

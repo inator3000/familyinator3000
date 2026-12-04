@@ -12,7 +12,6 @@ import {
   HelpOutline,
   PeopleOutline,
 } from '@vicons/ionicons5'
-import { Eyebrow, LoadFailure, TimeAgo } from '@inator/ui-kit'
 import {
   Button,
   Icon,
@@ -33,6 +32,9 @@ import {
   useRequestGate,
   useStoredChoice,
   requestFailureMessage,
+  Eyebrow,
+  LoadFailure,
+  TimeAgo,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, UpcomingPage } from '../../api/contracts'

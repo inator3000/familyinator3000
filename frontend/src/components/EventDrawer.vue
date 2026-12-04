@@ -17,10 +17,10 @@ import {
   SegmentedPicker,
   useRequestGate,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
 import { AddOutline, CloseOutline, TrashOutline } from '@vicons/ionicons5'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   DateRead,

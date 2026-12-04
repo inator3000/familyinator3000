@@ -19,8 +19,8 @@ import {
   CardHeader,
   CardContent,
   TextInput,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
-import { useAsyncAction } from '@inator/ui-kit'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { NameForms, NameTry, PatronymicRule, SurnameRule } from '../api/contracts'

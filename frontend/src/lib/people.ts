@@ -1,4 +1,4 @@
-import { formatCount } from '@inator/ui-kit'
+import { formatCount } from '@inator/ui-kit/runtime'
 import type {
   ChildRelation,
   OtherName,

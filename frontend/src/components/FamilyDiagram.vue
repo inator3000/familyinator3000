@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import { CardAction, Icon } from '@inator/ui-kit/v2'
+import { CardAction, Icon, LoadFailure } from '@inator/ui-kit/v2'
 import { useRouter } from 'vue-router'
 import { GitNetworkOutline } from '@vicons/ionicons5'
-import { LoadFailure } from '@inator/ui-kit'
 import type { Tree } from '../api/contracts'
 import { useIsMobile } from '../lib/viewport'
 import { useTreeSettingsStore } from '../stores/treeSettings'

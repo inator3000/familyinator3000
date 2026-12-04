@@ -12,10 +12,10 @@ import {
   Modal,
   SectionHeader,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, nextTick, ref, watch } from 'vue'
 import { AddOutline, ArrowDownOutline, ArrowUpOutline, TrashOutline } from '@vicons/ionicons5'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   DateRead,

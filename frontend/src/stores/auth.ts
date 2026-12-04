@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed } from 'vue'
-import type { EntityId } from '@inator/ui-kit'
+import type { EntityId } from '@inator/ui-kit/api'
 import { createAuthStoreController } from '@inator/ui-kit/api'
 import {
   api,

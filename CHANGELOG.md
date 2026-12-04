@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ui-kit v2, step 1: @inator/ui-kit 2.59.0 (from 2.52.0). `useAsyncAction`, `LoadFailure`, `Eyebrow` and `TimeAgo` come from `@inator/ui-kit/v2`, `formatCount` from `/runtime`, `EntityId` from `/api`; the citation's quality keeps the root's value type locally. A page that could not load says so in the v2 error notice with a v2 "Try again" button; an import's "3h ago" shows its full date and time as the browser's own tooltip. Kit 2.56.1: a phone tab's label keeps clear of its pill. Still on the root kit: `FloatingPanel` (Map, Tree), `ActionMenu` with its own trigger (person panel) and `createInatorTheme` (App).
+
 - ntfy for notifications: Settings → Notifications has an ntfy column and each account's own topic (URL, optional access token, Send test); the Close family dates and the daily digest reach it once ntfy is ticked for them.
   Server: backend-kit's ntfy sender (public addresses only unless `NTFY_ALLOWED_NETWORKS`); the token is stored encrypted (`familyinator:enc:v1:` envelopes) with a keyring the migration step makes in `DATA_ENCRYPTION_KEYRING_FILE` (`/app/data-secrets/keyring.json`, beside the Web Push key, which stays as it is). Migration `0029_encrypted_ntfy_tokens` changes no column. Back the `data-secrets` volume up apart from the database.
   Kits: inator-backend-kit 2.27.0 with the `ntfy` and `secrets` extras.

@@ -186,7 +186,7 @@ function sections() {
       return {
         element,
         head,
-        title: head.querySelector('.inator-eyebrow')?.textContent?.trim() ?? '',
+        title: head.querySelector('.ik-eyebrow')?.textContent?.trim() ?? '',
         rows: [...element.querySelectorAll<HTMLElement>('.ik-row')],
       }
     },

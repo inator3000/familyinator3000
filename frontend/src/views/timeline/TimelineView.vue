@@ -22,8 +22,9 @@ import {
   useCursorPager,
   useRequestGate,
   useStoredChoice,
+  Eyebrow,
+  LoadFailure,
 } from '@inator/ui-kit/v2'
-import { Eyebrow, LoadFailure } from '@inator/ui-kit'
 import { apiErrorCode, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type {

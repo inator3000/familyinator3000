@@ -3,8 +3,13 @@
 // photos (with the places inside it, as its page counts them). The place and its photos load
 // apart: a failure of the photos leaves the place's facts, and each failure has «Try again».
 import { computed, ref, shallowRef } from 'vue'
-import { Eyebrow, LoadFailure } from '@inator/ui-kit'
-import { Loading, requestFailureMessage, useScopedLoader } from '@inator/ui-kit/v2'
+import {
+  Loading,
+  requestFailureMessage,
+  useScopedLoader,
+  Eyebrow,
+  LoadFailure,
+} from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { MediaSummary, PlaceRecord } from '../api/contracts'
 import { eventPath } from '../lib/events'

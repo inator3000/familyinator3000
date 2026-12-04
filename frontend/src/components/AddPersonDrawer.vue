@@ -14,9 +14,9 @@ import {
   ToggleField,
   useRequestGate,
   requestFailureMessage,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { useAsyncAction } from '@inator/ui-kit'
 import { api } from '../api/client'
 import type {
   ChildRelation,

@@ -19,8 +19,10 @@ import {
   useStoredChoice,
   Icon,
   CardContent,
+  Eyebrow,
+  LoadFailure,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
-import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { PersonSummary, PlaceRecord, PlaceSummary } from '../../api/contracts'

@@ -29,8 +29,10 @@ import {
   ToneChip,
   isNotFoundFailure,
   requestFailureMessage,
+  Eyebrow,
+  LoadFailure,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
-import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import { api } from '../../api/client'
 import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
@@ -1058,7 +1060,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   min-height: var(--person-rel-pencil);
   padding: 0 var(--ik-card-inset);
 }
-.person-rel__head > .inator-eyebrow {
+.person-rel__head > .ik-eyebrow {
   flex: 1 1 auto;
   min-width: 0;
   overflow-wrap: anywhere;

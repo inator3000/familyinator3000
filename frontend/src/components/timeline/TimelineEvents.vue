@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Icon } from '@inator/ui-kit/v2'
+import { Icon, Eyebrow } from '@inator/ui-kit/v2'
 import { LocationOutline } from '@vicons/ionicons5'
-import { Eyebrow } from '@inator/ui-kit'
 import { eventPath, roleLabel } from '../../lib/events'
 import { placeLines, placePath } from '../../lib/places'
 import { citedSources } from '../../lib/proof'

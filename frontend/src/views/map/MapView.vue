@@ -5,7 +5,7 @@
 // coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
 import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
-import { FloatingPanel, LoadFailure } from '@inator/ui-kit'
+import { FloatingPanel } from '@inator/ui-kit'
 import {
   Button,
   Card,
@@ -17,6 +17,7 @@ import {
   Toggle,
   useStoredChoice,
   requestFailureMessage,
+  LoadFailure,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MapData, MapPhoto, MapPlace } from '../../api/contracts'

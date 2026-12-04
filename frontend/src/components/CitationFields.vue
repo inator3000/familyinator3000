@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { TextInput, TextArea, Field, Select } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { type FormSelectValue } from '@inator/ui-kit'
 import type { CitationDraft } from '../lib/citations'
 import { CITATION_QUALITIES, type CitationQuality, problemsUnder } from '../lib/sources'
 import SourceFields from './SourceFields.vue'
@@ -19,6 +18,9 @@ const props = defineProps<{
 const draft = defineModel<CitationDraft>({ required: true })
 
 const NOT_ASSESSED = 'not_assessed'
+// The root FormSelect's value type; the v2 Select emits the same.
+type FormSelectValue = string | number | null
+
 const qualityOptions = [
   ...CITATION_QUALITIES.map((item) => ({ label: item.label, value: item.value })),
   { label: 'Not assessed', value: NOT_ASSESSED },

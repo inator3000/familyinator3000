@@ -4,7 +4,6 @@ import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { CreateOutline, OpenOutline, TrashOutline } from '@vicons/ionicons5'
-import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import {
   Button,
   Card,
@@ -17,6 +16,9 @@ import {
   Modal,
   ModalFooter,
   PageShell,
+  Eyebrow,
+  LoadFailure,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'

@@ -2,7 +2,6 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
-import { Eyebrow, LoadFailure, useAsyncAction } from '@inator/ui-kit'
 import {
   Button,
   CardAction,
@@ -14,6 +13,9 @@ import {
   CardHeader,
   Icon,
   PageShell,
+  Eyebrow,
+  LoadFailure,
+  useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'

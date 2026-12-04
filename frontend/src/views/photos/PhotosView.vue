@@ -21,8 +21,8 @@ import {
   PageAction,
   SelectChip,
   useCursorPager,
+  LoadFailure,
 } from '@inator/ui-kit/v2'
-import { LoadFailure } from '@inator/ui-kit'
 import { api } from '../../api/client'
 import type { MediaKind, MediaRecord, MediaSort, MediaSummary } from '../../api/contracts'
 import MediaTile from '../../components/MediaTile.vue'
