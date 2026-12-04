@@ -81,6 +81,8 @@ watch(
   },
   { flush: 'post' },
 )
+// The list arrives after the panel opens: placed again, so the room it is given fits it.
+watch([items, heading], () => open.value && anchored.place(), { flush: 'post' })
 onBeforeUnmount(() => anchored.hide())
 
 watch(open, async (value) => {
