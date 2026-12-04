@@ -10,7 +10,7 @@ let heldRow: symbol | null = null
 import { Row, ToneChip, useAnchoredPopover, useMediaQuery, Icon } from '@inator/ui-kit/v2'
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
 // pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
-// keyboard focus. It is a popover on the top layer, not nested in the row's link, so Tab is walked by hand:
+// keyboard focus. It is teleported (a popover on the top layer), not nested in the row's link, so Tab is walked by hand:
 // row → the profile's names → the next row.
 import { RouterLink } from 'vue-router'
 import { CalendarOutline, FlowerOutline, GiftOutline, HeartOutline } from '@vicons/ionicons5'
@@ -183,29 +183,33 @@ onBeforeUnmount(() => {
       <span v-else class="upcoming-when">{{ whenText(item) }}</span>
     </template>
   </Row>
-  <div
-    v-if="open"
-    ref="profile"
-    popover="manual"
-    class="upcoming-profile"
-    role="region"
-    :aria-label="upcomingText(item)"
-    @mouseenter="stay"
-    @mouseleave="pointerLeaves"
-    @focusin="focusEntersProfile"
-    @focusout="focusLeaves"
-    @keydown.tab="tabInProfile"
-  >
-    <div v-for="person in item.people" :key="person.id" class="upcoming-profile__person">
-      <Portrait :id="person.id" :url="person.portrait_url" :size="44" />
-      <div class="upcoming-profile__who">
-        <RouterLink class="upcoming-profile__name" :to="`/people/${person.id}`">{{
-          person.display_name
-        }}</RouterLink>
-        <span v-if="person.lifespan" class="fam-row-sub">{{ person.lifespan }}</span>
+  <!-- At the end of the body, out of the rows' Tab order: the browser's Tab from the row goes on to
+       the next row (Rei #275: as a sibling, it went into the names again). -->
+  <Teleport to="body">
+    <div
+      v-if="open"
+      ref="profile"
+      popover="manual"
+      class="upcoming-profile"
+      role="region"
+      :aria-label="upcomingText(item)"
+      @mouseenter="stay"
+      @mouseleave="pointerLeaves"
+      @focusin="focusEntersProfile"
+      @focusout="focusLeaves"
+      @keydown.tab="tabInProfile"
+    >
+      <div v-for="person in item.people" :key="person.id" class="upcoming-profile__person">
+        <Portrait :id="person.id" :url="person.portrait_url" :size="44" />
+        <div class="upcoming-profile__who">
+          <RouterLink class="upcoming-profile__name" :to="`/people/${person.id}`">{{
+            person.display_name
+          }}</RouterLink>
+          <span v-if="person.lifespan" class="fam-row-sub">{{ person.lifespan }}</span>
+        </div>
       </div>
     </div>
-  </div>
+  </Teleport>
 </template>
 
 <style scoped>

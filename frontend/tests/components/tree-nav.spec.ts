@@ -7,7 +7,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher }
+  // How often the app placed a popover again (the focus picker, once its list arrives).
+  return { fetcher, places: 0 }
+})
+vi.mock('@inator/ui-kit/v2', async (original) => {
+  const kit = await original<typeof import('@inator/ui-kit/v2')>()
+  return {
+    ...kit,
+    useAnchoredPopover: (options: Parameters<typeof kit.useAnchoredPopover>[0]) => {
+      const anchored = kit.useAnchoredPopover(options)
+      return {
+        ...anchored,
+        place: () => {
+          mocks.places++
+          anchored.place()
+        },
+      }
+    },
+  }
 })
 
 vi.mock('naive-ui', async (original) => ({
@@ -347,6 +364,15 @@ describe('the tree page’s search, camera and new tabs', () => {
       expect(document.body.querySelector('.fam-picker__panel')).toBeNull()
       expect(document.activeElement).toBe(trigger)
       expect(panelFor()).toBe(`Selected: ${record(PETRO).display_name}`)
+    })
+
+    // Rei #275: placed while the list was still empty, the kit capped the panel at that height.
+    it('places its panel again once the list arrives, so the panel fits it', async () => {
+      await open()
+      mocks.places = 0
+      const rows = await search([OLHA, IRYNA])
+      expect(rows.length).toBe(2)
+      expect(mocks.places).toBeGreaterThan(0)
     })
 
     it('refocuses on someone the window does not draw', async () => {

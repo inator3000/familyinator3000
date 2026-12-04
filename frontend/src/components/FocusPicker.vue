@@ -119,7 +119,15 @@ function pick(id: string) {
         ><component :is="ChevronDownOutline" /></Icon
       >
     </button>
-    <div v-if="open" ref="panel" class="fam-picker__panel" popover="manual" @keydown="onEscape">
+    <div
+      v-if="open"
+      ref="panel"
+      class="fam-picker__panel"
+      role="dialog"
+      aria-label="Find on tree"
+      popover="manual"
+      @keydown="onEscape"
+    >
       <SearchInput
         v-model="query"
         class="fam-picker__search"

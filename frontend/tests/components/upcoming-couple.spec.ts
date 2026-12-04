@@ -138,8 +138,12 @@ describe('the couple’s mini profile', () => {
   const rowLink = (index = 0) => rowEl(index).querySelector<HTMLAnchorElement>('a')!
   const profile = () => document.body.querySelector<HTMLElement>('.upcoming-profile')
   // The profile is drawn only while it is shown.
-  const popoverShown = (index = 0) =>
-    rowEl(index).nextElementSibling?.classList.contains('upcoming-profile') ?? false
+  const popoverShown = (index = 0) => {
+    const title = rowEl(index).querySelector('.fam-row-title')?.textContent?.trim()
+    return [...document.body.querySelectorAll('.upcoming-profile')].some(
+      (shown) => shown.getAttribute('aria-label') === title,
+    )
+  }
   const names = () => [...(profile()?.querySelectorAll<HTMLAnchorElement>('a') ?? [])]
   async function wait(ms: number) {
     await vi.advanceTimersByTimeAsync(ms)
@@ -223,6 +227,14 @@ describe('the couple’s mini profile', () => {
     const past = await press(names()[1]!, 'Tab')
     expect(past.defaultPrevented).toBe(false)
     expect(document.activeElement).toBe(rowLink())
+  })
+
+  // Rei #275: a profile after its row in the DOM put the browser's Tab from the row back into the names.
+  it('stands outside the rows, so the browser’s Tab from a row goes on to the next row', async () => {
+    await show([date('anniversary', [mykola, hanna]), date('anniversary', [mykola, hanna])])
+    await hover(rowEl())
+    expect(profile()!.parentElement).toBe(document.body)
+    expect(rowEl(0).parentElement!.contains(profile())).toBe(false)
   })
 
   it('goes on Escape, wherever the focus is', async () => {
