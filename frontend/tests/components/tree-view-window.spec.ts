@@ -205,6 +205,30 @@ describe('the tree view window', () => {
     expect(document.activeElement).toBe(viewButton())
   })
 
+  // Safari and Firefox on macOS do not focus a clicked button: the window
+  // cannot learn View from the focus, and a press on it counted as a press
+  // outside, closed the window, and the click opened it again at once.
+  it('a click on View that does not focus it opens and closes the window', async () => {
+    await open()
+    control('Close Tree view')!.click()
+    await settle()
+    expect(window_()).toBeUndefined()
+    // From here no click moves the focus to View.
+    async function pressAndClick() {
+      viewButton().dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+      viewButton().dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0 }))
+      viewButton().dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 }))
+      await settle()
+    }
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await pressAndClick()
+    expect(window_()).toBeTruthy()
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    await pressAndClick()
+    expect(window_()).toBeUndefined()
+    expect(viewButton().getAttribute('aria-expanded')).toBe('false')
+  })
+
   it('stays open while a select inside it is used, and saves the choice', async () => {
     await open()
     const select = control('Generations of ancestors') as HTMLSelectElement

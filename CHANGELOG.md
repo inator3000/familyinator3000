@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ui-kit 2.77.0 (from 2.75.0): the Tree's View button closes its open View window in Safari and Firefox on macOS too. There a click does not focus the button, so the window took the press on View for a press outside, closed, and the click opened it again at once. The window now names View as its `trigger`. Nothing changes in Chromium, on a phone (a sheet) or on the Map's place panel (its markers select a place, they do not toggle).
+
 - ui-kit v2: every icon comes from the kit (`icons`, `navIcons`; kit 2.67.0) instead of `@vicons/ionicons5`, which leaves `package.json`. The drawings are the kit's Lucide ones (1.75 stroke) instead of Ionicons: the same meanings in a slightly lighter line; the sidebar's Tree, Timeline, People, Places, Map, Photos and Sources take the kit's menu icons. Two filled Ionicons become outlines (the alert circle, the success tick); the filled heart stays filled (`hearted`). `npm run lint` runs the kit's Biome rule that refuses a direct icon-package import, and `.ci/app.json` sets `node.run_lint`, so CI checks it.
 
 - ui-kit v2: naive-ui is gone. App.vue drops `NConfigProvider`, `darkTheme` and the root kit's `createInatorTheme` (nothing in the app draws a naive component any more); `naive-ui` leaves `package.json` (with date-fns, lodash-es and the rest of its tree) and the build's `naive-ui-shell`, `dates` and `lodash` chunks go: the JS the build writes is ~100 kB smaller (1.63 → 1.53 MB). The specs lose their `useMessage` mocks and naive providers; a dialog's × is checked disabled while an edit saves. Nothing on screen changes.

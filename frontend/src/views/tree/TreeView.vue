@@ -74,6 +74,12 @@ const message = useToast()
 const viewOpen = ref(false)
 /** The window centres on the tree page and stays inside it. */
 const page = ref<HTMLElement | null>(null)
+/**
+ * The desktop View button, named to the window as its trigger: a press on it
+ * is not a press outside also where a click does not focus it (Safari,
+ * Firefox on macOS), so its click closes the open window.
+ */
+const viewButtonEl = ref<HTMLElement | null>(null)
 /** The export dialog, opened from its toolbar button (#44, Misaka 18778). */
 const exporting = ref(false)
 function openExport() {
@@ -869,6 +875,7 @@ const focusLabel = computed(() =>
         />
         <button
           v-if="!isMobile"
+          ref="viewButtonEl"
           type="button"
           class="tree-tool tree-tool--button inator-glass"
           aria-haspopup="dialog"
@@ -1154,6 +1161,7 @@ const focusLabel = computed(() =>
       subtitle="Changes apply at once and stay as your view of this archive."
       :surface="page"
       :width="680"
+      :trigger="viewButtonEl"
       light-dismiss
     >
       <div v-if="isMobile && narrowPhone" class="tree-view-export fam-group-frame">

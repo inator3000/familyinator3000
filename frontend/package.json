@@ -19,7 +19,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@inator/ui-kit": "2.75.0",
+    "@inator/ui-kit": "2.77.0",
     "leaflet": "1.9.4",
     "leaflet.markercluster": "1.5.3",
     "pinia": "^4.1.0",
