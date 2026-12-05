@@ -249,3 +249,20 @@ async def test_patronymics_is_on_by_default_and_only_owners_and_editors_switch_i
     status, _body, _ = await viewer.call("PATCH", SETTINGS, {"patronymics": True})
     assert status == 403
     assert await alice.ok("GET", SETTINGS) == {"patronymics": False}
+
+
+async def test_a_merge_keeps_a_goes_by_of_either_twin_name(api_database):
+    alice = await member(api_database, "alice")
+    # The name that stays has none: the dropped twin's Goes by comes with the merge.
+    stays = await alice.person(name("Thomas Woodrow", "Wilson"))
+    goes = await alice.person(name("Thomas Woodrow", "Wilson", call_name="Woodrow"))
+    await alice.ok("POST", f"/api/people/{goes['id']}/merge", {"into": stays["id"]})
+    kept = await alice.ok("GET", f"/api/people/{stays['id']}")
+    assert [(n["given"], n["call_name"]) for n in kept["names"]] == [("Thomas Woodrow", "Woodrow")]
+
+    # Both have one: the name that stays keeps its own.
+    stays = await alice.person(name("Mary Ann", "Doe", call_name="Mary"))
+    goes = await alice.person(name("Mary Ann", "Doe", call_name="Ann"))
+    await alice.ok("POST", f"/api/people/{goes['id']}/merge", {"into": stays["id"]})
+    kept = await alice.ok("GET", f"/api/people/{stays['id']}")
+    assert [n["call_name"] for n in kept["names"]] == ["Mary"]

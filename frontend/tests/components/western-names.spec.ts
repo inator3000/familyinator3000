@@ -204,6 +204,22 @@ describe('Western names', () => {
     expect(field('e.g. Ivanivna')?.value).toBe('Ivanivna')
   })
 
+  it('with Patronymics off, Edit shows a research suggestion’s patronymic in its field', async () => {
+    patronymics = false
+    wrapper = mount(EditPersonDrawer, {
+      attachTo: document.body,
+      props: {
+        show: false,
+        person: personWith({ given: 'Hanna', surname: 'Kovalenko' }),
+        prefill: { patronymic: 'Тарасівна' },
+      },
+    })
+    await flushPromises()
+    await wrapper.setProps({ show: true })
+    await flushPromises()
+    expect(field('e.g. Ivanivna')?.value).toBe('Тарасівна')
+  })
+
   it('with Patronymics off, Add has no Patronymic and puts Suffix by the birth surname', async () => {
     patronymics = false
     await add()

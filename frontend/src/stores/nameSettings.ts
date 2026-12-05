@@ -1,8 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { api } from '../api/client'
+import { api, workspaceStore } from '../api/client'
 import type { NameSettings } from '../api/contracts'
-import { useAuthStore } from './auth'
 
 /** What an archive nobody set gets (the server's default too). */
 const NAME_SETTINGS_DEFAULT: NameSettings = { patronymics: true }
@@ -10,19 +9,22 @@ const NAME_SETTINGS_DEFAULT: NameSettings = { patronymics: true }
 /**
  * Settings → Names, the same for every member of the archive: «Patronymics» on (the default)
  * puts the Patronymic field in the Add and Edit forms and lets tree cards show it. Read once per
- * archive; Settings writes through here so the forms and the tree follow at once.
+ * archive; Settings writes through here so the forms and the tree follow at once. The archive
+ * comes from the API client's workspace store, read at each call, not from the auth store: the
+ * lazy views import this store, and importing `useAuthStore` here split the auth store out of
+ * the entry into a chunk of its own, one more request at startup (Rei r1 on #276).
  */
 export const useNameSettingsStore = defineStore('nameSettings', () => {
-  const auth = useAuthStore()
   const shown = ref<NameSettings>({ ...NAME_SETTINGS_DEFAULT })
   const loadedFor = ref<string | null>(null)
   let loading: Promise<void> | null = null
   let loadingFor: string | null = null
 
-  const scope = computed(
-    () =>
-      `${auth.user?.id ?? ''}:${auth.activeWorkspaceId ?? auth.user?.default_workspace_id ?? ''}`,
-  )
+  const scope = {
+    get value(): string {
+      return String(workspaceStore.activeWorkspaceId ?? workspaceStore.defaultWorkspaceId ?? '')
+    },
+  }
 
   /** Loads the switches once per member and archive; the defaults stand in on failure. */
   function ensure(): Promise<void> {
