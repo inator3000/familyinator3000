@@ -228,6 +228,12 @@ describe('Place sheet', () => {
     button('Move name 2 up').click()
     await flushPromises()
     expect(input('Name 1').value).toBe('Sorochynci')
+    // And back down past it with ↓.
+    button('Move name 1 down').click()
+    await flushPromises()
+    expect(input('Name 1').value).toBe('Sorochintsy')
+    button('Move name 1 down').click()
+    await flushPromises()
     button('Save place').click()
     await flushPromises()
 
