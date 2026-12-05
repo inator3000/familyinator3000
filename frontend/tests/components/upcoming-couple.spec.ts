@@ -217,7 +217,10 @@ describe('the couple’s mini profile', () => {
     const inert = document.createElement('div')
     inert.inert = true
     inert.innerHTML = '<a href="/inert">inert</a>'
-    rowEl(0).after(hidden, inert)
+    const gone = document.createElement('a')
+    gone.href = '/gone'
+    gone.style.display = 'none'
+    rowEl(0).after(hidden, inert, gone)
     rowLink().focus()
     await wait(0)
     expect(profile()).not.toBeNull()
