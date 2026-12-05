@@ -66,7 +66,7 @@ export default defineConfig({
             },
             // The UI kit stays out of `vendor`: grouped there, every
             // kit component a lazy view imports joined the initial load; the
-            // shell groups above take only what the first page loads statically.
+            // `ui-kit-shell` group above takes only what the first page loads statically.
             {
               name: 'vendor',
               test: /node_modules[\\/](?!@inator[\\/]ui-kit[\\/])/,
