@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, error: vi.fn() }
+  return { fetcher }
 })
 
 import type { Tree, TreePath } from '../../src/api/contracts'
@@ -262,7 +262,6 @@ describe('the path on the tree page', () => {
     stored = { ...SETTINGS }
     scene = { homeId: ANDRII, drawn: () => null }
     mocks.fetcher.mockReset()
-    mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
     signInAs('editor')

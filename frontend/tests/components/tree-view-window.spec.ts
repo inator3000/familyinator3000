@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, error: vi.fn() }
+  return { fetcher }
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
@@ -112,7 +112,6 @@ describe('the tree view window', () => {
     patches.length = 0
     Object.assign(SETTINGS, { ancestors: null })
     mocks.fetcher.mockReset()
-    mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
     setTokensFromResponse({ access_token: 'this-tab-access-token' })

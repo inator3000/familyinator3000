@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, error: vi.fn() }
+  return { fetcher }
 })
 
 // Text widths as the unit spec takes them: every character 0.6 em wide.
@@ -87,7 +87,6 @@ describe('exporting the tree', () => {
     clearToasts()
     toaster = mount(Toaster, { attachTo: document.body })
     mocks.fetcher.mockReset()
-    mocks.error.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
     setTokensFromResponse({ access_token: 'this-tab-access-token' })

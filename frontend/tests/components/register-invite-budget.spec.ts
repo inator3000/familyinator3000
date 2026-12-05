@@ -10,7 +10,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 const mocks = vi.hoisted(() => {
   const fetcher = vi.fn()
   globalThis.fetch = (...args) => fetcher(...args)
-  return { fetcher, success: vi.fn(), error: vi.fn(), warning: vi.fn() }
+  return { fetcher }
 })
 
 import RegisterView from '../../src/views/auth/RegisterView.vue'
