@@ -16,7 +16,7 @@ import {
   requestFailureMessage,
   useAsyncAction,
 } from '@inator/ui-kit/v2'
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, useId, watch } from 'vue'
 import { api } from '../api/client'
 import type {
   ChildRelation,
@@ -80,6 +80,8 @@ const suffix = ref('')
 // Settings → Names: with «Patronymics» off the form asks for no patronymic (no field, no
 // chips, no sex read off one) and has the Suffix by the birth surname instead.
 const nameSettings = useNameSettingsStore()
+/** Ids for the name fields' what-goes-here lines under their inputs. */
+const helpId = useId()
 void nameSettings.ensure()
 const sex = ref<Sex>('unknown')
 /** Sex was read off a picked patronymic chip, which says so: that chip's sex and value. */
@@ -697,10 +699,15 @@ async function submit() {
             <div>
               <Field
                 label="Given names"
-                hint="First and middle"
                 :error="nameError || errorAt(errors, 'given') || errorAt(errors, 'call_name')"
               >
-                <TextInput v-model="given" placeholder="e.g. Mykola" maxlength="120" />
+                <TextInput
+                  v-model="given"
+                  placeholder="e.g. Mykola"
+                  maxlength="120"
+                  :aria-describedby="`${helpId}-given`"
+                />
+                <span :id="`${helpId}-given`" class="fam-add__help">First and middle</span>
               </Field>
               <GoesByChips v-model="callName" :given="given" :disabled="saving" />
               <NameChips
@@ -712,12 +719,16 @@ async function submit() {
               />
             </div>
             <div v-if="nameSettings.patronymics">
-              <Field
-                label="Patronymic"
-                optional
-                hint="From the father’s name; a middle name goes in Given names"
-              >
-                <TextInput v-model="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
+              <Field label="Patronymic" optional>
+                <TextInput
+                  v-model="patronymic"
+                  placeholder="e.g. Petrovych"
+                  maxlength="120"
+                  :aria-describedby="`${helpId}-patronymic`"
+                />
+                <span :id="`${helpId}-patronymic`" class="fam-add__help"
+                  >From the father’s name; a middle name goes in Given names</span
+                >
               </Field>
               <NameChips
                 field="Patronymic"
@@ -730,12 +741,16 @@ async function submit() {
           </div>
           <div :class="{ 'fam-add__grid': !nameSettings.patronymics }">
             <div>
-              <Field
-                label="Birth surname"
-                optional
-                hint="The surname at birth; married names come later"
-              >
-                <TextInput v-model="surname" placeholder="e.g. Kovalenko" maxlength="120" />
+              <Field label="Birth surname" optional>
+                <TextInput
+                  v-model="surname"
+                  placeholder="e.g. Kovalenko"
+                  maxlength="120"
+                  :aria-describedby="`${helpId}-surname`"
+                />
+                <span :id="`${helpId}-surname`" class="fam-add__help"
+                  >The surname at birth; married names come later</span
+                >
               </Field>
               <NameChips
                 field="Birth surname"
@@ -887,10 +902,19 @@ async function submit() {
 </template>
 
 <style scoped>
+/* Paired name fields keep their labels to one line and their what-goes-here under the input,
+   so both inputs start at the same height. */
 .fam-add__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
+}
+.fam-add__help {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 .fam-add__results {
   margin-top: 8px;

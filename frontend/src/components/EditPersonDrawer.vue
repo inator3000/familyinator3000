@@ -414,10 +414,17 @@ async function submit() {
             <div>
               <Field
                 label="Given names"
-                hint="First and middle"
                 :error="fieldError(row, 'given') || fieldError(row, 'call_name')"
               >
-                <TextInput v-model="row.given" placeholder="e.g. Hanna" maxlength="200" />
+                <TextInput
+                  v-model="row.given"
+                  placeholder="e.g. Hanna"
+                  maxlength="200"
+                  :aria-describedby="`fam-edit-given-help-${row.key}`"
+                />
+                <span :id="`fam-edit-given-help-${row.key}`" class="fam-edit__help"
+                  >First and middle</span
+                >
               </Field>
               <GoesByChips v-model="row.call_name" :given="row.given" :disabled="saving" />
             </div>
@@ -425,20 +432,30 @@ async function submit() {
               v-if="showsPatronymic(row)"
               label="Patronymic"
               optional
-              hint="From the father’s name; a middle name goes in Given names"
               :error="fieldError(row, 'patronymic')"
             >
-              <TextInput v-model="row.patronymic" placeholder="e.g. Ivanivna" maxlength="200" />
+              <TextInput
+                v-model="row.patronymic"
+                placeholder="e.g. Ivanivna"
+                maxlength="200"
+                :aria-describedby="`fam-edit-patronymic-help-${row.key}`"
+              />
+              <span :id="`fam-edit-patronymic-help-${row.key}`" class="fam-edit__help"
+                >From the father’s name; a middle name goes in Given names</span
+              >
             </Field>
           </div>
           <div :class="{ 'fam-edit__grid': !nameSettings.patronymics }">
-            <Field
-              label="Surname"
-              optional
-              hint="Leave empty when unknown"
-              :error="fieldError(row, 'surname')"
-            >
-              <TextInput v-model="row.surname" placeholder="e.g. Shevchuk" maxlength="200" />
+            <Field label="Surname" optional :error="fieldError(row, 'surname')">
+              <TextInput
+                v-model="row.surname"
+                placeholder="e.g. Shevchuk"
+                maxlength="200"
+                :aria-describedby="`fam-edit-surname-help-${row.key}`"
+              />
+              <span :id="`fam-edit-surname-help-${row.key}`" class="fam-edit__help"
+                >Leave empty when unknown</span
+              >
             </Field>
             <Field
               v-if="!nameSettings.patronymics"
@@ -595,10 +612,19 @@ async function submit() {
   display: inline-flex;
   gap: 2px;
 }
+/* Paired name fields (Given names | Patronymic, Surname | Suffix) keep their labels to one line
+   and their what-goes-here under the input, so both inputs start at the same height. */
 .fam-edit__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
+}
+.fam-edit__help {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
 }
 .fam-edit__more,
 .fam-edit__add {

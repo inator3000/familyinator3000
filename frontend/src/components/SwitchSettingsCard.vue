@@ -29,7 +29,7 @@ const props = defineProps<{
   intro: string
   /** What the button opens: «Edit <what>», for someone who cannot change them «Show <what>». */
   what: string
-  /** What the count counts: «7 of 9 checks on». */
+  /** What the count counts: «7 of 9 checks on». A card with one switch shows its state instead. */
   unit: string
   /** `needs`: a switch that means nothing while that other one is off, and waits for it. */
   switches: readonly { key: Key; label: string; on: string; off: string; needs?: Key }[]
@@ -112,11 +112,13 @@ function keepConfirmed(event: Event, key: Key) {
   if (input instanceof HTMLInputElement) input.checked = isOn(key)
 }
 
-const summary = computed(() =>
-  state.value
-    ? `${props.switches.filter((item) => isOn(item.key)).length} of ${props.switches.length} ${props.unit} on`
-    : '',
-)
+// One switch says its own state («Patronymics on»); a count only reads well for several.
+const summary = computed(() => {
+  if (!state.value) return ''
+  const [only, ...rest] = props.switches
+  if (only && !rest.length) return `${only.label} ${isOn(only.key) ? 'on' : 'off'}`
+  return `${props.switches.filter((item) => isOn(item.key)).length} of ${props.switches.length} ${props.unit} on`
+})
 </script>
 
 <template>
