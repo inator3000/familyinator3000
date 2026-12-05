@@ -268,6 +268,9 @@ class PersonName(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     position: Mapped[int] = mapped_column(Integer)
     type: Mapped[str] = mapped_column(String(16), default="birth", server_default="birth")
     given: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    # Goes by (Gramps' call name, GEDCOM ``_RUFNAME``): one word or a run of words of
+    # ``given`` that short forms use («Woodrow» of «Thomas Woodrow»); NULL: all of them.
+    call_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     patronymic: Mapped[str | None] = mapped_column(String(200), nullable=True)
     # NULL: unknown.
     surname: Mapped[str | None] = mapped_column(String(200), nullable=True)
@@ -975,13 +978,15 @@ class SuggestionGroupOff(Base):
 
 # Archive-wide switches with their defaults in code (``app.application.tree.upcoming``):
 # Upcoming's «Ages of the dead» (on by default), «Approximate and month-only dates» (off by
-# default), and which dates it counts: birthdays, wedding and death anniversaries (on).
+# default), and which dates it counts: birthdays, wedding and death anniversaries (on);
+# Names' «Patronymics» (on by default: the forms ask for a patronymic, tree cards show it).
 ARCHIVE_SWITCHES = (
     "dead_ages",
     "inexact_dates",
     "birthdays",
     "wedding_anniversaries",
     "death_anniversaries",
+    "patronymics",
 )
 
 

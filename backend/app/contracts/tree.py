@@ -348,8 +348,9 @@ class UpcomingPersonOut(StrictResponseModel):
     """What an upcoming date's row names of a person (a year's list holds thousands)."""
 
     id: UUID
-    display_name: str = Field(description="Primary name: given, patronymic, surname")
+    display_name: str = Field(description="Primary name: given, patronymic, surname, suffix")
     given: str | None
+    call_name: str | None = Field(description="Goes by; short forms use it before given")
     surname: str | None
     birth_surname: str = Field(
         description="Surname of the first birth name in the primary's script; 'unknown' if none"
@@ -412,6 +413,18 @@ class UpcomingSettingsPatch(StrictRequestModel):
     birthdays: bool | None = None
     wedding_anniversaries: bool | None = None
     death_anniversaries: bool | None = None
+
+
+class NameSettingsOut(StrictResponseModel):
+    patronymics: bool = Field(
+        description="The forms ask for a patronymic and tree cards can show it (on by "
+        "default); off, a name with no patronymic gets no Patronymic field and the cards no "
+        "patronymic line. The names and the display name are the same either way"
+    )
+
+
+class NameSettingsPatch(StrictRequestModel):
+    patronymics: bool | None = None
 
 
 class UpcomingPageOut(StrictResponseModel):

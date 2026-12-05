@@ -102,8 +102,10 @@ const sections = computed<SettingsDialogSection[]>(() => [
     group: 'workspace',
     icon: icons.archive,
     keywords: [
+      'names',
       'name forms',
       'patronymic',
+      'suffix',
       'surname',
       'research',
       'suggestions',

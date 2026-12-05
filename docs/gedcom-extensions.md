@@ -43,6 +43,11 @@ structure.
 ## _PRIM
 Under a person's `OBJE` link: `Y` on the photo that is the person's portrait.
 
+## _RUFNAME
+Under `NAME` and `NAME.TRAN`: the name the person goes by ("Woodrow" of
+`GIVN Thomas Woodrow`), one word or a run of words of the given names; Gramps
+and German programs (Rufname) use the same tag.
+
 ## _SEPR
 A family event: the partners separated (date, place like any event).
 

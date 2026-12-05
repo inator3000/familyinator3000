@@ -325,6 +325,8 @@ class Merger:
             self.counts.names_same += 1
             keep, drop = twin, name
             keep.note = _joined_text(keep.note, drop.note)
+            # Same given names: either's Goes by fits the one kept.
+            keep.call_name = keep.call_name or drop.call_name
             await self.db.flush()
             await self.move_citations({"person_name_id": drop.id}, {"person_name_id": keep.id})
             await self.carry_beside("name", drop.id, keep.id)

@@ -10,6 +10,7 @@ from app.domain.gedcom.mapping.records import (
     _PATRONYMIC,
     ALIAS_TAGS,
     BIOGRAPHY,
+    CALL_NAME_TAG,
     MAX_NAMES,
     NAME_AFFIX,
     NAME_PART,
@@ -44,6 +45,9 @@ class PeopleMapper(MapperBase):
         notes: list[Node] = []
         cites: list[Node] = []
         extra_names: list[NameRec] = []
+        call_names: list[Node] = []
+        # Variants' ``_RUFNAME`` lines, read once their given names are final (clamped).
+        pending: list[tuple[NameRec, list[Node], str]] = []
         for child in node.children:
             tag = child.tag
             if tag == "GIVN":
@@ -61,6 +65,8 @@ class PeopleMapper(MapperBase):
             elif tag in PATRONYMIC_TAGS:
                 name.patronymic = child.value
                 name.orig["patr"] = tag
+            elif tag == CALL_NAME_TAG:
+                call_names.append(child)
             elif tag == "TYPE":
                 raw_type = (child.value or "").strip()
                 mapped = NAME_TYPES.get(raw_type.upper())
@@ -93,6 +99,7 @@ class PeopleMapper(MapperBase):
             elif tag in NAME_VARIANT_TAGS and child.value:
                 variant = NameRec(type="other")
                 variant.given, variant.surname, variant.suffix = _split_name(child.value)
+                variant_calls: list[Node] = []
                 for part in child.children:
                     if part.tag == "GIVN":
                         variant.given = part.value
@@ -106,11 +113,14 @@ class PeopleMapper(MapperBase):
                         variant.nickname = part.value
                     elif part.tag in PATRONYMIC_TAGS:
                         variant.patronymic = part.value
+                    elif part.tag == CALL_NAME_TAG:
+                        variant_calls.append(part)
                     elif part.tag in ("TYPE", "LANG"):
                         variant.orig[part.tag.lower()] = part.value
                     else:
                         self.keep(variant, part, f"{where} NAME {tag}")
                 variant.orig["variant"] = tag
+                pending.append((variant, variant_calls, f"{where} NAME {tag}"))
                 variants.append(variant)
             else:
                 self.keep(name, child, f"{where} NAME")
@@ -125,13 +135,32 @@ class PeopleMapper(MapperBase):
         name.note = self.cut(self.notes(notes), NOTE, "name note")
         name.citations = self.citations(cites, f"{where} NAME")
         self._clamp(name)
+        self._call_name(name, call_names, f"{where} NAME")
         for item in [*variants, *extra_names]:
             if item.given is None and item.orig.get("from") == "_MARNM":
                 item.given = name.given
                 item.patronymic = name.patronymic
             self._clamp(item)
+        for variant, found, place in pending:
+            self._call_name(variant, found, place)
         # Variants point back at their name by its index among the person's names.
         return [name, *variants, *extra_names]
+
+    def _call_name(self, name: NameRec, found: list[Node], where: str) -> None:
+        """The first ``_RUFNAME`` that is a word or a run of words of the (final) given
+        names becomes Goes by; any other is kept raw and written back as it came."""
+
+        for node in found:
+            value = node.value
+            if (
+                name.call_name is None
+                and value
+                and not node.children
+                and names.call_name_fits(name.given, value)
+            ):
+                name.call_name = " ".join(value.split())
+            else:
+                self.keep(name, node, where)
 
     def _split_patronymic(self, name: NameRec) -> None:
         if not name.given:
@@ -331,5 +360,5 @@ def display_name(person: PersonRec) -> str:
     if not person.names:
         return person.xref
     name = person.names[0]
-    text = names.full_name(name.given, name.patronymic, name.surname)
+    text = names.full_name(name.given, name.patronymic, name.surname, name.suffix)
     return text or person.xref

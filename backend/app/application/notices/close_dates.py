@@ -36,6 +36,7 @@ from app.application.notices import events
 from app.application.tree.upcoming import upcoming
 from app.contracts.people import CloseFamilyNoticesIn, CloseFamilyNoticesOut
 from app.contracts.tree import UpcomingKind, UpcomingOut, UpcomingPersonOut
+from app.domain import names as name_rules
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import (
     CloseFamilySettings,
@@ -97,8 +98,13 @@ def _surname(person: UpcomingPersonOut) -> str:
     return person.surname or known
 
 
+def _given(person: UpcomingPersonOut) -> str | None:
+    """The given name short forms use: Goes by when set, else every given name."""
+    return name_rules.short_given(person.given, person.call_name)
+
+
 def _short(person: UpcomingPersonOut) -> str:
-    return " ".join(part for part in (person.given, _surname(person)) if part) or (
+    return " ".join(part for part in (_given(person), _surname(person)) if part) or (
         person.display_name
     )
 
@@ -120,8 +126,9 @@ def _couple(names: _Names, first: UpcomingPersonOut, second: UpcomingPersonOut |
     if second is None:
         return names(_short(first))
     surname = _surname(first)
-    if first.given and second.given and surname and surname == _surname(second):
-        return f"{names(first.given)} and {names(second.given)} {names(surname)}"
+    first_given, second_given = _given(first), _given(second)
+    if first_given and second_given and surname and surname == _surname(second):
+        return f"{names(first_given)} and {names(second_given)} {names(surname)}"
     return f"{names(_short(first))} and {names(_short(second))}"
 
 

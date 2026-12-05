@@ -15,7 +15,7 @@ EXTENSION_URI = (
 # The extension tags the 7.0 writer itself uses (``docs/gedcom-extensions.md``).
 EXTENSION_TAGS = (
     "_ABBR", "_DATE", "_FREL", "_KIND", "_LIVING", "_MILT", "_MREL", "_PATR", "_PLAC",
-    "_PRIM", "_SEPR", "_SOUR", "_STAT", "_TYPE", "_URL", "_VALUE",
+    "_PRIM", "_RUFNAME", "_SEPR", "_SOUR", "_STAT", "_TYPE", "_URL", "_VALUE",
 )  # fmt: skip
 
 SEX = {"male": "M", "female": "F", "other": "X", "unknown": "U"}

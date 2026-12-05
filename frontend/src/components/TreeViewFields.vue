@@ -6,6 +6,7 @@ import type { TreeMode, TreeSettings } from '../api/contracts'
 import type { AvatarSize, CardField, CardStyle } from '../lib/treeCards'
 import type { RelationLanguage } from '../lib/treePath'
 import { MAX_GENERATIONS, TREE_MODES, useTreeSettingsStore } from '../stores/treeSettings'
+import { useNameSettingsStore } from '../stores/nameSettings'
 
 /** The tree's view settings: which relatives, how many generations, which way up, the
  * family-side colours, the minimap and the generation labels. A change applies at once and is saved as the member's default in this
@@ -18,6 +19,8 @@ const props = withDefaults(
   { hasHome: true },
 )
 const settings = useTreeSettingsStore()
+const nameSettings = useNameSettingsStore()
+void nameSettings.ensure()
 const message = useToast()
 
 const options = TREE_MODES.map(({ value, label }) => ({ value, label }))
@@ -83,7 +86,14 @@ const cardField = (field: CardField) =>
       void save({ card_fields: on ? [...others, field] : others })
     },
   })
-const cardToggles = CARD_TOGGLES.map((toggle) => ({ ...toggle, model: cardField(toggle.field) }))
+const allCardToggles = CARD_TOGGLES.map((toggle) => ({
+  ...toggle,
+  model: cardField(toggle.field),
+}))
+// Settings → Names' «Patronymics» off: no patronymic line to switch on.
+const cardToggles = computed(() =>
+  allCardToggles.filter((toggle) => toggle.field !== 'patronymic' || nameSettings.patronymics),
+)
 const AVATAR_OPTIONS: { value: AvatarSize; label: string }[] = [
   { value: 'small', label: 'Small' },
   { value: 'medium', label: 'Medium' },

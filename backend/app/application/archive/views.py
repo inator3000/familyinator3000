@@ -557,6 +557,7 @@ def _name_out(view: View, name: PersonName) -> dict:
         "position": name.position,
         "type": name.type,
         "given": name.given,
+        "call_name": name.call_name,
         "patronymic": name.patronymic,
         "surname": name.surname,
         "prefix": name.prefix,

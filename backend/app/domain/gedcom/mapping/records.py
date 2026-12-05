@@ -118,6 +118,8 @@ NAME_TYPES = {
     "RELIGIOUS": "religious",
 }
 PATRONYMIC_TAGS = ("_PATR", "_PATRONYMIC", "_PATRN", "_PATRONYM", "_FATHERNAME")
+# Goes by (Gramps' call name; German programs' Rufname) under NAME and its variants.
+CALL_NAME_TAG = "_RUFNAME"
 ALIAS_TAGS = ("_AKA", "_AKAN")
 NAME_VARIANT_TAGS = ("ROMN", "FONE", "TRAN")
 PEDIGREE = {
@@ -294,6 +296,7 @@ class EventRec(Kept):
 class NameRec(Kept):
     type: str = "birth"
     given: str | None = None
+    call_name: str | None = None
     patronymic: str | None = None
     surname: str | None = None
     prefix: str | None = None

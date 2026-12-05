@@ -84,6 +84,15 @@ export interface CardMetrics {
   besideMarks: CardLine[]
 }
 
+/** The lines a member chose that the archive lets cards show: Settings → Names' «Patronymics»
+ *  off takes the patronymic line away and leaves the choice as it is for when it is back on. */
+export function shownCardFields(
+  fields: readonly CardField[],
+  patronymics: boolean,
+): readonly CardField[] {
+  return patronymics ? fields : fields.filter((field) => field !== 'patronymic')
+}
+
 /** Relation and distance share one line, "great-uncle · 1/8". */
 const showsKin = (look: CardLook) =>
   look.fields.includes('relation') || look.fields.includes('distance')

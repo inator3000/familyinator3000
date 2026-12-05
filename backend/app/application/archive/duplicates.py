@@ -44,15 +44,16 @@ async def possible_duplicates_of(
                 PersonName.given,
                 PersonName.patronymic,
                 PersonName.surname,
+                PersonName.suffix,
             ).where(PersonName.workspace_id == workspace_id)
         )
     ).all()
     keys: dict[UUID, set[tuple[str, str]]] = defaultdict(set)
     primary: dict[UUID, tuple] = {}
-    for pid, position, given, patronymic, surname in rows:
+    for pid, position, given, patronymic, surname, suffix in rows:
         keys[pid] |= duplicates.name_keys([(given, surname)])
         if pid not in primary or position < primary[pid][0]:
-            primary[pid] = (position, given, patronymic, surname)
+            primary[pid] = (position, given, patronymic, surname, suffix)
     focus = set(keys) if person_ids is None else {pid for pid in person_ids if keys.get(pid)}
     mine = {key for pid in focus for key in keys[pid]}
     namesakes = {pid for pid, found in keys.items() if found & mine}

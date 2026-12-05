@@ -15,7 +15,8 @@ value the archive could not read) is written as an extension tag
 no structure for travel as extension tags the import reads back:
 ``_LIVING``, ``_PRIM``, ``_CROP`` and ``_PHRASE`` (5.5.1), ``_STAT``, ``_TYPE`` (source
 kind), ``_ABBR`` (repository short name), ``_KIND`` / ``_DATE`` / ``_PLAC``
-(media), ``_SOUR`` (a citation of a child link in 7.0), ``_MILT``, ``_SEPR``.
+(media), ``_SOUR`` (a citation of a child link in 7.0), ``_MILT``, ``_SEPR``,
+``_RUFNAME`` (a name's Goes by).
 The 7.0 file documents each extension tag it writes itself in ``HEAD.SCHMA``
 (``EXTENSION_TAGS``, described in ``docs/gedcom-extensions.md``); a kept line's
 tag from another program stays undocumented, as it came.

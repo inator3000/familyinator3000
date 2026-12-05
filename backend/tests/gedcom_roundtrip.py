@@ -179,7 +179,7 @@ def canonical(exporter: Exporter) -> dict:
     for person in snap.people:
         names = [
             (n.type, n.given, n.patronymic, n.surname, n.prefix, n.suffix, n.nickname, n.note,
-             tuple(citations(("name", n.id))), _ext(exporter, "name", n.id))
+             tuple(citations(("name", n.id))), _ext(exporter, "name", n.id), n.call_name)
             for n in snap.names.get(person.id, [])
         ]  # fmt: skip
         people[x("person", person.id)] = {

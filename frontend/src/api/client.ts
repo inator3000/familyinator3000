@@ -100,6 +100,8 @@ import type {
   UpcomingQuery,
   UpcomingSettings,
   UpcomingSettingsPatch,
+  NameSettings,
+  NameSettingsPatch,
   User,
 } from './contracts'
 
@@ -291,6 +293,9 @@ export const api = {
     request<UpcomingSettings>('/upcoming-settings', init),
   updateUpcomingSettings: (data: UpcomingSettingsPatch) =>
     request<UpcomingSettings>('/upcoming-settings', { method: 'PATCH', json: data }),
+  nameSettings: (init: ApiRequestOptions = {}) => request<NameSettings>('/name-settings', init),
+  updateNameSettings: (data: NameSettingsPatch) =>
+    request<NameSettings>('/name-settings', { method: 'PATCH', json: data }),
   createPatronymicRule: (data: PatronymicRuleInput) =>
     request<PatronymicRule>('/name-forms/patronymics', { method: 'POST', json: data }),
   updatePatronymicRule: (id: string, data: Partial<PatronymicRuleInput>) =>

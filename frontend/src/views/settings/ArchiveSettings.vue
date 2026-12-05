@@ -4,6 +4,7 @@ import { CloudDownloadOutline } from '@vicons/ionicons5'
 import { Button, Card, CardContent, CardHeader, Icon } from '@inator/ui-kit/v2'
 import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
 import NameFormsCard from '../../components/NameFormsCard.vue'
+import NameSettingsCard from '../../components/NameSettingsCard.vue'
 import ResearchSettingsCard from '../../components/ResearchSettingsCard.vue'
 import UpcomingSettingsCard from '../../components/UpcomingSettingsCard.vue'
 
@@ -15,6 +16,7 @@ const exportOpen = ref(false)
 
 <template>
   <div class="archive-settings">
+    <NameSettingsCard />
     <NameFormsCard />
     <ResearchSettingsCard />
     <UpcomingSettingsCard />

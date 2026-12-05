@@ -228,7 +228,8 @@ async def target_labels(
         found = names.get(person_id, [])
         if not found:
             return "Unknown"
-        return name_rules.full_name(found[0].given, found[0].patronymic, found[0].surname)
+        first = found[0]
+        return name_rules.full_name(first.given, first.patronymic, first.surname, first.suffix)
 
     def family_name(family: Family | None) -> str:
         partners = (

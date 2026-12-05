@@ -139,20 +139,47 @@ def script(parts: Iterable[str | None]) -> Script:
     return max(counts, key=lambda key: counts[key])  # type: ignore[return-value]
 
 
-def full_name(given: str | None, patronymic: str | None, surname: str | None) -> str:
-    """Given name, patronymic and surname; "Unknown" when none is known."""
+def full_name(
+    given: str | None,
+    patronymic: str | None,
+    surname: str | None,
+    suffix: str | None = None,
+) -> str:
+    """Given names, patronymic, surname and suffix («John Fitzgerald Kennedy Jr.»);
+    "Unknown" when none of given, patronymic and surname is known."""
 
     text = " ".join(part for part in (given, patronymic, surname) if part)
-    return text or "Unknown"
+    if not text:
+        return "Unknown"
+    return f"{text} {suffix}" if suffix else text
+
+
+def call_name_fits(given: str | None, call_name: str) -> bool:
+    """Whether ``call_name`` (Goes by) is one word or a contiguous run of words of
+    ``given``, whitespace-normalised and case-sensitive: «Woodrow» of «Thomas Woodrow»."""
+
+    words = call_name.split()
+    pool = (given or "").split()
+    if not words:
+        return False
+    return any(pool[start : start + len(words)] == words for start in range(len(pool)))
+
+
+def short_given(given: str | None, call_name: str | None) -> str | None:
+    """The given name short forms use: the Goes by name when set, else all given names."""
+
+    return call_name or given
 
 
 __all__ = [
     "Script",
+    "call_name_fits",
     "fold",
     "full_name",
     "script",
     "search_forms",
     "search_key",
+    "short_given",
     "sort_key",
     "transliterate",
 ]

@@ -45,9 +45,54 @@ export function patronymicSexText(sex: 'male' | 'female', patronymic: string): s
   return `${sex === 'female' ? 'Female' : 'Male'} · from the patronymic ${patronymic}.`
 }
 
+/** A person's Goes by, where the answer has one (an older answer may not). */
+type GoesBy = { call_name?: string | null }
+
+/** The given name short forms use: the Goes by name when set («Woodrow»), else every given
+ *  name («Thomas Woodrow»); full names keep them all. */
+export function shortGiven(person: Pick<PersonLike, 'given'> & GoesBy): string | null {
+  return person.call_name || person.given
+}
+
 /** The first name a node shows; a person known only by surname shows that. */
-export function givenName(person: Pick<PersonLike, 'given' | 'display_name'>): string {
-  return person.given || person.display_name || 'Unnamed'
+export function givenName(person: Pick<PersonLike, 'given' | 'display_name'> & GoesBy): string {
+  return shortGiven(person) || person.display_name || 'Unnamed'
+}
+
+type NameShown = { given: string | null; patronymic: string | null; surname: string | null }
+type NameWithAffixes = NameShown & { suffix: string | null; nickname: string | null }
+
+/** The person page's heading: the display name with the nickname in quotes after the given
+ *  names, John Fitzgerald “Jack” Kennedy Jr.; without a nickname the display name as it is. */
+export function headingName(name: NameWithAffixes | null, display: string): string {
+  const nickname = name?.nickname?.trim()
+  if (!name || !nickname) return display
+  const parts = [name.given, `“${nickname}”`, name.patronymic, name.surname, name.suffix]
+  return parts.filter(Boolean).join(' ')
+}
+
+function nameWords(text: string): string[] {
+  return text.split(/\s+/).filter(Boolean)
+}
+
+/** Whether a Goes by is one word or a run of consecutive words of the given names, as the
+ *  server holds it: whitespace aside, written exactly as there. */
+export function callNameFits(given: string, callName: string): boolean {
+  const words = nameWords(callName)
+  const pool = nameWords(given)
+  if (!words.length) return false
+  return pool.some((_word, start) => words.every((word, offset) => pool[start + offset] === word))
+}
+
+/** The Goes by chips under Given names: one per word once there are two or more words, and a
+ *  run of words already chosen (an import's «Mary Ann») as its own. */
+export function goesByChoices(given: string, callName: string): string[] {
+  const words = nameWords(given)
+  if (words.length < 2) return []
+  const choices = [...new Set(words)]
+  const chosen = nameWords(callName).join(' ')
+  if (chosen && !choices.includes(chosen) && callNameFits(given, chosen)) choices.push(chosen)
+  return choices
 }
 
 type NameParts = Pick<PersonLike, 'surname' | 'birth_surname'>
@@ -80,11 +125,14 @@ export function bornAs(person: NameParts & Pick<PersonLike, 'sex'>): string {
   return `${person.sex === 'female' ? 'née' : 'born'} ${birth}`
 }
 
-/** Given name with the display name's surname: the short form rows and chips use. */
+/** Given name (the Goes by one when set) with the display name's surname: the short form
+ *  rows and chips use. */
 export function shortName(
-  person: Pick<PersonLike, 'given' | 'surname' | 'birth_surname' | 'display_name'>,
+  person: Pick<PersonLike, 'given' | 'surname' | 'birth_surname' | 'display_name'> & GoesBy,
 ): string {
-  return [person.given, displaySurname(person)].filter(Boolean).join(' ') || person.display_name
+  return (
+    [shortGiven(person), displaySurname(person)].filter(Boolean).join(' ') || person.display_name
+  )
 }
 
 /**

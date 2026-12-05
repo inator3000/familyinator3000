@@ -228,7 +228,17 @@ async def close_person_ids(db: AsyncSession, workspace_id: UUID, user_id: UUID) 
 
 
 def set_name_fields(name: PersonName, fields: dict) -> None:
-    for key in ("type", "given", "patronymic", "surname", "prefix", "suffix", "nickname", "note"):
+    for key in (
+        "type",
+        "given",
+        "call_name",
+        "patronymic",
+        "surname",
+        "prefix",
+        "suffix",
+        "nickname",
+        "note",
+    ):
         if key in fields:
             value = fields[key]
             setattr(name, key, value.value if hasattr(value, "value") else value)

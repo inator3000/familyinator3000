@@ -35,11 +35,13 @@ import { draftSnapshot } from '../lib/draft'
 import { predictLiving } from '../lib/living'
 import { familyDates, givenName, patronymicSexText, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
+import GoesByChips from './GoesByChips.vue'
 import LivingControl from './LivingControl.vue'
 import NameChips from './NameChips.vue'
 import PlacePicker from './PlacePicker.vue'
 import Portrait from './Portrait.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
+import { useNameSettingsStore } from '../stores/nameSettings'
 
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
@@ -70,8 +72,15 @@ const relation = ref<RelativeKind>('child')
 const warned = ref<string[]>([])
 const who = ref<'new' | 'existing'>('new')
 const given = ref('')
+/** Goes by: a word of the given names short forms use («Woodrow»); '' is all of them. */
+const callName = ref('')
 const patronymic = ref('')
 const surname = ref('')
+const suffix = ref('')
+// Settings → Names: with «Patronymics» off the form asks for no patronymic (no field, no
+// chips, no sex read off one) and has the Suffix by the birth surname instead.
+const nameSettings = useNameSettingsStore()
+void nameSettings.ensure()
 const sex = ref<Sex>('unknown')
 /** Sex was read off a picked patronymic chip, which says so: that chip's sex and value. */
 const sexFrom = ref<{ sex: 'male' | 'female'; patronymic: string } | null>(null)
@@ -214,8 +223,10 @@ function reset() {
   relation.value = props.target.relation ?? 'child'
   who.value = 'new'
   given.value = ''
+  callName.value = ''
   patronymic.value = ''
   surname.value = ''
+  suffix.value = ''
   sex.value = props.target.sex ?? 'unknown'
   sexFrom.value = null
   sexChosen.value = false
@@ -258,8 +269,10 @@ function snapshot() {
     relation.value,
     who.value,
     given.value,
+    callName.value,
     patronymic.value,
     surname.value,
+    suffix.value,
     sex.value,
     birthDate.value,
     birthPlace.value?.id ?? null,
@@ -464,7 +477,9 @@ function chooseSex(value: Sex) {
   sexFrom.value = null
 }
 const sexNote = computed(() =>
-  sexFrom.value ? patronymicSexText(sexFrom.value.sex, sexFrom.value.patronymic) : '',
+  sexFrom.value && nameSettings.patronymics
+    ? patronymicSexText(sexFrom.value.sex, sexFrom.value.patronymic)
+    : '',
 )
 
 // What Auto will say: a typed death or birth first, else what the anchor passes on.
@@ -516,8 +531,10 @@ function personInput(): PersonInput {
       {
         type: 'birth',
         given: given.value.trim() || null,
-        patronymic: patronymic.value.trim() || null,
+        call_name: callName.value.trim() || null,
+        patronymic: (nameSettings.patronymics && patronymic.value.trim()) || null,
         surname: surname.value.trim() || null,
+        suffix: (!nameSettings.patronymics && suffix.value.trim()) || null,
       },
     ],
     sex: sex.value,
@@ -676,11 +693,16 @@ async function submit() {
         </Field>
 
         <template v-if="who === 'new'">
-          <div class="fam-add__grid">
+          <div :class="{ 'fam-add__grid': nameSettings.patronymics }">
             <div>
-              <Field label="Given name" :error="nameError || errorAt(errors, 'given')">
+              <Field
+                label="Given names"
+                hint="First and middle"
+                :error="nameError || errorAt(errors, 'given') || errorAt(errors, 'call_name')"
+              >
                 <TextInput v-model="given" placeholder="e.g. Mykola" maxlength="120" />
               </Field>
+              <GoesByChips v-model="callName" :given="given" :disabled="saving" />
               <NameChips
                 field="Given name"
                 :values="givenChips.values"
@@ -689,8 +711,12 @@ async function submit() {
                 @pick="(value) => (given = value)"
               />
             </div>
-            <div>
-              <Field label="Patronymic" optional>
+            <div v-if="nameSettings.patronymics">
+              <Field
+                label="Patronymic"
+                optional
+                hint="From the father’s name; a middle name goes in Given names"
+              >
                 <TextInput v-model="patronymic" placeholder="e.g. Petrovych" maxlength="120" />
               </Field>
               <NameChips
@@ -702,21 +728,31 @@ async function submit() {
               />
             </div>
           </div>
-          <div>
+          <div :class="{ 'fam-add__grid': !nameSettings.patronymics }">
+            <div>
+              <Field
+                label="Birth surname"
+                optional
+                hint="The surname at birth; married names come later"
+              >
+                <TextInput v-model="surname" placeholder="e.g. Kovalenko" maxlength="120" />
+              </Field>
+              <NameChips
+                field="Birth surname"
+                :values="surnameChips.values"
+                :source="surnameChips.source"
+                :current="surname"
+                @pick="(value) => (surname = value)"
+              />
+            </div>
             <Field
-              label="Birth surname"
+              v-if="!nameSettings.patronymics"
+              label="Suffix"
               optional
-              hint="The surname at birth; married names come later"
+              :error="errorAt(errors, 'suffix')"
             >
-              <TextInput v-model="surname" placeholder="e.g. Kovalenko" maxlength="120" />
+              <TextInput v-model="suffix" placeholder="e.g. Jr." maxlength="100" />
             </Field>
-            <NameChips
-              field="Birth surname"
-              :values="surnameChips.values"
-              :source="surnameChips.source"
-              :current="surname"
-              @pick="(value) => (surname = value)"
-            />
           </div>
           <Field group label="Sex">
             <SegmentedPicker

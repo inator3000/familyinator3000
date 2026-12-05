@@ -1,6 +1,6 @@
 // Upcoming dates (Misaka 19771): birthdays, wedding and death anniversaries ahead.
 import type { Upcoming, UpcomingPage } from '../api/contracts'
-import { displaySurname, shortName } from './people'
+import { displaySurname, shortGiven, shortName } from './people'
 
 /** The Dashboard card's ranges; the choice is kept on this device. */
 export const CARD_RANGES = [
@@ -35,8 +35,10 @@ function years(item: Upcoming): string {
 function couple(first: UpcomingPerson, second: UpcomingPerson | undefined): string {
   if (!second) return shortName(first)
   const surname = displaySurname(first)
-  return first.given && second.given && surname && surname === displaySurname(second)
-    ? `${first.given} and ${second.given} ${surname}`
+  const firstGiven = shortGiven(first)
+  const secondGiven = shortGiven(second)
+  return firstGiven && secondGiven && surname && surname === displaySurname(second)
+    ? `${firstGiven} and ${secondGiven} ${surname}`
     : `${shortName(first)} and ${shortName(second)}`
 }
 

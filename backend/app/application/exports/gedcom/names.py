@@ -56,6 +56,7 @@ class NameWriter(ExporterBase):
             given = f"{given} {name.patronymic}" if given else name.patronymic
         line.put("NPFX", name.prefix)
         line.put("GIVN", given)
+        line.put("_RUFNAME", name.call_name)
         line.put("NICK", name.nickname)
         line.put("SPFX", orig.get("spfx"))
         line.put("SURN", name.surname)
@@ -134,6 +135,7 @@ class NameWriter(ExporterBase):
             tran.put("TYPE", orig.get("type"))
         tran.put("NPFX", name.prefix)
         tran.put("GIVN", name.given)
+        tran.put("_RUFNAME", name.call_name)
         tran.put("NICK", name.nickname)
         tran.put("SURN", name.surname)
         tran.put("NSFX", name.suffix)

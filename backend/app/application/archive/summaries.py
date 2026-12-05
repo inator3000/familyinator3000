@@ -208,7 +208,7 @@ class Snapshot:
         if not names:
             return "Unknown"
         primary = names[0]
-        return name_rules.full_name(primary.given, primary.patronymic, primary.surname)
+        return name_display(primary)
 
     def portrait(self, person_id: UUID) -> str | None:
         """The person's portrait url; None: the placeholder."""
@@ -255,6 +255,7 @@ class Snapshot:
             "id": person.id,
             "display_name": self.display_name(person_id),
             "given": primary.given if primary else None,
+            "call_name": primary.call_name if primary else None,
             "patronymic": primary.patronymic if primary else None,
             "surname": primary.surname if primary else None,
             "birth_surname": birth_surname(names),
@@ -300,7 +301,7 @@ def name_script(name: PersonName) -> str:
 
 
 def name_display(name: PersonName) -> str:
-    return name_rules.full_name(name.given, name.patronymic, name.surname)
+    return name_rules.full_name(name.given, name.patronymic, name.surname, name.suffix)
 
 
 def birth_surname(names: list[PersonName]) -> str:

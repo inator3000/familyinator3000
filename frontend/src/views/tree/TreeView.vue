@@ -64,6 +64,8 @@ import { FAMILY_SIDES, type FamilySide, familySides } from '../../lib/treeSides'
 import { useIsMobile, useNarrowPhone } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 import { MAX_GENERATIONS, useTreeSettingsStore } from '../../stores/treeSettings'
+import { useNameSettingsStore } from '../../stores/nameSettings'
+import { shownCardFields } from '../../lib/treeCards'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs (Misaka 20484).
@@ -75,6 +77,8 @@ const isMobile = useIsMobile()
 const narrowPhone = useNarrowPhone()
 const auth = useAuthStore()
 const settings = useTreeSettingsStore()
+const nameSettings = useNameSettingsStore()
+void nameSettings.ensure()
 const message = useToast()
 /** The View window over the tree (desktop) or its sheet (phone). */
 const viewOpen = ref(false)
@@ -811,7 +815,7 @@ const sideEntries = computed(() => {
   }))
 })
 const cards = computed(() => ({
-  fields: settings.cardFields,
+  fields: shownCardFields(settings.cardFields, nameSettings.patronymics),
   avatar: settings.avatarSize,
   style: settings.cardStyle,
 }))

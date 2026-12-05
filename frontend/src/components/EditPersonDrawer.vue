@@ -42,11 +42,17 @@ import { fieldErrors } from '../lib/errors'
 import { livingText } from '../lib/living'
 import { SEX_OPTIONS } from '../lib/people'
 import CitationsEditor from './CitationsEditor.vue'
+import GoesByChips from './GoesByChips.vue'
 import LivingControl from './LivingControl.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
+import { useNameSettingsStore } from '../stores/nameSettings'
 
 // Read-only while an import or undo runs (Misaka 20484).
 const archive = useArchiveImportStore()
+// Settings → Names: with «Patronymics» off a name asks for no patronymic, and its Suffix sits
+// by the surname instead of under More.
+const nameSettings = useNameSettingsStore()
+void nameSettings.ensure()
 
 const props = defineProps<{
   person: Person | null
@@ -59,6 +65,7 @@ const emit = defineEmits<{ saved: [person: Person] }>()
 type NameItem = NonNullable<PersonPatch['names']>[number]
 const TEXT_FIELDS = [
   'given',
+  'call_name',
   'patronymic',
   'surname',
   'prefix',
@@ -67,13 +74,20 @@ const TEXT_FIELDS = [
   'note',
 ] as const
 type TextField = (typeof TEXT_FIELDS)[number]
-const MORE_FIELDS: readonly TextField[] = ['prefix', 'suffix', 'nickname', 'note']
+/** The parts under a row's More: the Suffix only while patronymics are on. */
+function moreFields(): readonly TextField[] {
+  return nameSettings.patronymics
+    ? ['prefix', 'suffix', 'nickname', 'note']
+    : ['prefix', 'nickname', 'note']
+}
 
 interface Row extends Record<TextField, string> {
   key: number
   id: string | null
   type: NameType
   more: boolean
+  /** The name had a patronymic when the form opened: its field stays with «Patronymics» off. */
+  hadPatronymic: boolean
   /** The name's citations as recorded (none for a new row) and as edited. */
   recorded: Name['citations']
   citations: CitationDraft[]
@@ -108,6 +122,7 @@ function rowOf(name: Name | null): Row {
     id: name?.id ?? null,
     type: name?.type ?? 'birth',
     given: text(name?.given),
+    call_name: text(name?.call_name),
     patronymic: text(name?.patronymic),
     surname: text(name?.surname),
     prefix: text(name?.prefix),
@@ -115,12 +130,13 @@ function rowOf(name: Name | null): Row {
     nickname: text(name?.nickname),
     note: text(name?.note),
     more: false,
+    hadPatronymic: Boolean(name?.patronymic?.trim()),
     recorded: name?.citations ?? [],
     citations: citationDrafts(name?.citations),
     sources: false,
   }
   // A row with any of the extra parts shows them: nothing recorded stays out of sight.
-  row.more = MORE_FIELDS.some((field) => row[field].trim())
+  row.more = moreFields().some((field) => row[field].trim())
   return row
 }
 
@@ -130,7 +146,10 @@ function reset() {
   const first = rows.value[0]!
   for (const field of ['patronymic', 'surname'] as const) {
     const value = props.prefill?.[field]
-    if (value && !first[field].trim()) first[field] = value
+    if (value && !first[field].trim()) {
+      first[field] = value
+      if (field === 'patronymic') first.hadPatronymic = true
+    }
   }
   sex.value = person?.sex ?? 'unknown'
   override.value = person?.living_override ?? null
@@ -207,6 +226,11 @@ function missingName(row: Row): string {
   return touched.value && !row.given.trim() && !row.surname.trim()
     ? 'A given name or a surname'
     : ''
+}
+
+/** The Patronymic field: always with «Patronymics» on, else only on a name that had one. */
+function showsPatronymic(row: Row): boolean {
+  return nameSettings.patronymics || row.hadPatronymic
 }
 
 function fieldError(row: Row, field: string): string {
@@ -305,7 +329,7 @@ async function submit() {
       const field = match![2] && !['id', 'citations'].includes(match![2]) ? match![2] : ''
       placed[key] = { ...placed[key], [field]: message }
       const row = rows.value.find((item) => item.key === key)
-      if (row && MORE_FIELDS.includes(field as TextField)) row.more = true
+      if (row && moreFields().includes(field as TextField)) row.more = true
     }
     rowErrors.value = placed
     errors.value = rest
@@ -386,22 +410,45 @@ async function submit() {
           <Field label="Type" :error="fieldError(row, 'type')">
             <Select v-model="row.type" :options="TYPE_OPTIONS" aria-label="Name type" />
           </Field>
-          <div class="fam-edit__grid">
-            <Field label="Given name" :error="fieldError(row, 'given')">
-              <TextInput v-model="row.given" placeholder="e.g. Hanna" maxlength="200" />
-            </Field>
-            <Field label="Patronymic" optional :error="fieldError(row, 'patronymic')">
+          <div :class="{ 'fam-edit__grid': showsPatronymic(row) }">
+            <div>
+              <Field
+                label="Given names"
+                hint="First and middle"
+                :error="fieldError(row, 'given') || fieldError(row, 'call_name')"
+              >
+                <TextInput v-model="row.given" placeholder="e.g. Hanna" maxlength="200" />
+              </Field>
+              <GoesByChips v-model="row.call_name" :given="row.given" :disabled="saving" />
+            </div>
+            <Field
+              v-if="showsPatronymic(row)"
+              label="Patronymic"
+              optional
+              hint="From the father’s name; a middle name goes in Given names"
+              :error="fieldError(row, 'patronymic')"
+            >
               <TextInput v-model="row.patronymic" placeholder="e.g. Ivanivna" maxlength="200" />
             </Field>
           </div>
-          <Field
-            label="Surname"
-            optional
-            hint="Leave empty when unknown"
-            :error="fieldError(row, 'surname')"
-          >
-            <TextInput v-model="row.surname" placeholder="e.g. Shevchuk" maxlength="200" />
-          </Field>
+          <div :class="{ 'fam-edit__grid': !nameSettings.patronymics }">
+            <Field
+              label="Surname"
+              optional
+              hint="Leave empty when unknown"
+              :error="fieldError(row, 'surname')"
+            >
+              <TextInput v-model="row.surname" placeholder="e.g. Shevchuk" maxlength="200" />
+            </Field>
+            <Field
+              v-if="!nameSettings.patronymics"
+              label="Suffix"
+              optional
+              :error="fieldError(row, 'suffix')"
+            >
+              <TextInput v-model="row.suffix" placeholder="e.g. Jr." maxlength="100" />
+            </Field>
+          </div>
           <Button
             size="small"
             variant="quiet"
@@ -415,14 +462,22 @@ async function submit() {
                 ><component :is="row.more ? ChevronDownOutline : ChevronForwardOutline" /></Icon
               ></template
             >
-            {{ row.more ? 'Less' : 'More' }}: prefix, suffix, nickname, note
+            {{ row.more ? 'Less' : 'More' }}:
+            {{
+              nameSettings.patronymics ? 'prefix, suffix, nickname, note' : 'prefix, nickname, note'
+            }}
           </Button>
           <div v-if="row.more" :id="`fam-edit-more-${row.key}`" class="fam-edit__extra">
-            <div class="fam-edit__grid">
+            <div :class="{ 'fam-edit__grid': nameSettings.patronymics }">
               <Field label="Prefix" optional :error="fieldError(row, 'prefix')">
                 <TextInput v-model="row.prefix" placeholder="e.g. Rev." maxlength="100" />
               </Field>
-              <Field label="Suffix" optional :error="fieldError(row, 'suffix')">
+              <Field
+                v-if="nameSettings.patronymics"
+                label="Suffix"
+                optional
+                :error="fieldError(row, 'suffix')"
+              >
                 <TextInput v-model="row.suffix" placeholder="e.g. Jr." maxlength="100" />
               </Field>
             </div>

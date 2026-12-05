@@ -15,7 +15,7 @@ from inator_backend_kit import (
     bounded_string,
     normalize_optional_string,
 )
-from pydantic import BeforeValidator, Field, field_validator
+from pydantic import BeforeValidator, Field, ValidationInfo, field_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import PersonEventOut
@@ -27,6 +27,7 @@ from app.contracts.sources import (
     PersonSourceOut,
     ProofState,
 )
+from app.domain import names as name_rules
 from app.domain.people import PHOTO_RULE
 
 
@@ -148,17 +149,34 @@ PlaceText = Annotated[
 ]
 
 
+CALL_NAME_RULE = (
+    "Goes by: one word or a run of consecutive words of given, as written there "
+    "(«Woodrow» of «Thomas Woodrow»); short forms use it instead of every given name. "
+    "Null: they use all of given"
+)
+
+
 class NameIn(StrictRequestModel):
     """One name. A null ``surname`` is unknown (Paraskeviia); any script."""
 
     type: NameType = NameType.BIRTH
-    given: NamePart = None
+    given: NamePart = Field(default=None, description="Given names: first and middle")
+    call_name: NamePart = Field(default=None, description=CALL_NAME_RULE)
     patronymic: NamePart = None
     surname: NamePart = None
     prefix: ShortPart = None
     suffix: ShortPart = None
     nickname: NamePart = None
     note: OptionalNote = None
+
+    @field_validator("call_name")
+    @classmethod
+    def _call_name_is_a_given_name(cls, value: str | None, info: ValidationInfo) -> str | None:
+        if value is None:
+            return None
+        if not name_rules.call_name_fits(info.data.get("given"), value):
+            raise ValueError("must be one or more consecutive words of the given names")
+        return " ".join(value.split())
 
 
 class NameItemIn(NameIn):
@@ -229,6 +247,7 @@ class NameOut(StrictResponseModel):
     position: int
     type: NameType
     given: str | None
+    call_name: str | None = Field(description=CALL_NAME_RULE)
     patronymic: str | None
     surname: str | None
     prefix: str | None
@@ -258,8 +277,11 @@ class PersonSummaryOut(StrictResponseModel):
     """What every list, tree node and relative shows of a person."""
 
     id: UUID
-    display_name: str = Field(description="Primary name: given, patronymic, surname")
+    display_name: str = Field(description="Primary name: given, patronymic, surname, suffix")
     given: str | None
+    call_name: str | None = Field(
+        description="The primary name's Goes by; short forms use it before given"
+    )
     patronymic: str | None
     surname: str | None
     birth_surname: str = Field(

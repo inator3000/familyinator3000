@@ -9,12 +9,14 @@ from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.tree import queries, upcoming
+from app.application.tree import name_settings, queries, upcoming
 from app.contracts.tree import (
     TREE_MODE_DESCRIPTION,
     DashboardOut,
     HomePersonIn,
     HomePersonOut,
+    NameSettingsOut,
+    NameSettingsPatch,
     RelationLanguage,
     TreeOut,
     TreePathOut,
@@ -227,5 +229,28 @@ async def update_upcoming_settings(
     """Set the switches the payload names for the whole archive (owners and editors)."""
 
     return await upcoming.set_settings(
+        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+    )
+
+
+@router.get("/name-settings", response_model=NameSettingsOut)
+async def get_name_settings(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """The archive's Names switches; every member reads them."""
+
+    return await name_settings.get_settings(workspace=workspace, db=db)
+
+
+@router.patch("/name-settings", response_model=NameSettingsOut)
+async def update_name_settings(
+    payload: NameSettingsPatch,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Set the switches the payload names for the whole archive (owners and editors)."""
+
+    return await name_settings.set_settings(
         payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
     )

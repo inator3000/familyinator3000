@@ -55,6 +55,7 @@ import {
   claimsOf,
   conflictTexts,
   givenName,
+  headingName,
   otherNameLabel,
   parentLabel,
   parentsHeading,
@@ -187,7 +188,7 @@ const primaryName = computed(() => p.value?.names[0] ?? null)
 const otherNames = computed(() => p.value?.names.slice(1) ?? [])
 // The name's last word and its proof mark wrap together, so the mark never sits alone on a line.
 const titleParts = computed(() => {
-  const name = p.value?.display_name ?? ''
+  const name = headingName(primaryName.value, p.value?.display_name ?? '')
   const cut = p.value?.surname ? name.lastIndexOf(' ') + 1 : name.length
   return { head: name.slice(0, cut), tail: name.slice(cut) }
 })

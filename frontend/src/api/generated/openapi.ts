@@ -1551,6 +1551,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/name-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Name Settings
+         * @description The archive's Names switches; every member reads them.
+         */
+        get: operations["get_name_settings_api_name_settings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update Name Settings
+         * @description Set the switches the payload names for the whole archive (owners and editors).
+         */
+        patch: operations["update_name_settings_api_name_settings_patch"];
+        trace?: never;
+    };
     "/api/notifications": {
         parameters: {
             query?: never;
@@ -4861,7 +4885,15 @@ export interface components {
          * @description One name. A null ``surname`` is unknown (Paraskeviia); any script.
          */
         NameIn: {
-            /** Given */
+            /**
+             * Call Name
+             * @description Goes by: one word or a run of consecutive words of given, as written there («Woodrow» of «Thomas Woodrow»); short forms use it instead of every given name. Null: they use all of given
+             */
+            call_name?: string | null;
+            /**
+             * Given
+             * @description Given names: first and middle
+             */
             given?: string | null;
             /** Nickname */
             nickname?: string | null;
@@ -4885,11 +4917,19 @@ export interface components {
          */
         NameItemIn: {
             /**
+             * Call Name
+             * @description Goes by: one word or a run of consecutive words of given, as written there («Woodrow» of «Thomas Woodrow»); short forms use it instead of every given name. Null: they use all of given
+             */
+            call_name?: string | null;
+            /**
              * Citations
              * @description The name's whole list of citations (as for an event's); left out: unchanged
              */
             citations?: components["schemas"]["CitationItemIn"][] | null;
-            /** Given */
+            /**
+             * Given
+             * @description Given names: first and middle
+             */
             given?: string | null;
             /** Id */
             id?: string | null;
@@ -4910,6 +4950,11 @@ export interface components {
         };
         /** NameOut */
         NameOut: {
+            /**
+             * Call Name
+             * @description Goes by: one word or a run of consecutive words of given, as written there («Woodrow» of «Thomas Woodrow»); short forms use it instead of every given name. Null: they use all of given
+             */
+            call_name: string | null;
             /** Citations */
             citations: components["schemas"]["CitationOut"][];
             /** Display */
@@ -4945,6 +4990,19 @@ export interface components {
          * @enum {string}
          */
         NameScript: "latin" | "cyrillic" | "other";
+        /** NameSettingsOut */
+        NameSettingsOut: {
+            /**
+             * Patronymics
+             * @description The forms ask for a patronymic and tree cards can show it (on by default); off, a name with no patronymic gets no Patronymic field and the cards no patronymic line. The names and the display name are the same either way
+             */
+            patronymics: boolean;
+        };
+        /** NameSettingsPatch */
+        NameSettingsPatch: {
+            /** Patronymics */
+            patronymics?: boolean | null;
+        };
         /**
          * NameSuggestionsOut
          * @description Chips for the add form: nothing is filled in until the member taps one.
@@ -5388,6 +5446,11 @@ export interface components {
              * @description Surname of the first birth name in the primary's script; 'unknown' if none
              */
             birth_surname: string;
+            /**
+             * Call Name
+             * @description The primary name's Goes by; short forms use it before given
+             */
+            call_name: string | null;
             /** @description The tree card's city: Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose stated date ends latest (an open end such as 'from 1990' reaches furthest; 'abt. 1990' ends with 1990), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place */
             city: components["schemas"]["CityOut"] | null;
             /**
@@ -5405,7 +5468,7 @@ export interface components {
             death: components["schemas"]["VitalOut"] | null;
             /**
              * Display Name
-             * @description Primary name: given, patronymic, surname
+             * @description Primary name: given, patronymic, surname, suffix
              */
             display_name: string;
             /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
@@ -5617,6 +5680,11 @@ export interface components {
              */
             birth_surname: string;
             /**
+             * Call Name
+             * @description The primary name's Goes by; short forms use it before given
+             */
+            call_name: string | null;
+            /**
              * Citations
              * @description Cited for the person in general
              */
@@ -5636,7 +5704,7 @@ export interface components {
             death: components["schemas"]["VitalOut"] | null;
             /**
              * Display Name
-             * @description Primary name: given, patronymic, surname
+             * @description Primary name: given, patronymic, surname, suffix
              */
             display_name: string;
             /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
@@ -5819,6 +5887,11 @@ export interface components {
              * @description Surname of the first birth name in the primary's script; 'unknown' if none
              */
             birth_surname: string;
+            /**
+             * Call Name
+             * @description The primary name's Goes by; short forms use it before given
+             */
+            call_name: string | null;
             /** Conflict */
             conflict: boolean;
             /**
@@ -5829,7 +5902,7 @@ export interface components {
             death: components["schemas"]["VitalOut"] | null;
             /**
              * Display Name
-             * @description Primary name: given, patronymic, surname
+             * @description Primary name: given, patronymic, surname, suffix
              */
             display_name: string;
             /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
@@ -7820,6 +7893,11 @@ export interface components {
              * @description Surname of the first birth name in the primary's script; 'unknown' if none
              */
             birth_surname: string;
+            /**
+             * Call Name
+             * @description The primary name's Goes by; short forms use it before given
+             */
+            call_name: string | null;
             /** @description Where the person lived, else where they were born: of their residence events (their own and their families') a dated one beats an undated one, of dated ones the one whose stated date ends latest (an open end such as 'from 1990' reaches furthest; 'abt. 1990' ends with 1990), of undated ones the last in the person's event order; without a residence with a place, the preferred birth's place. The settlement is the nearest one up the place's jurisdiction chain on the event's date (a house or a parish gives its village), the place itself when the chain holds none; null when neither has a place */
             city: components["schemas"]["CityOut"] | null;
             /** Conflict */
@@ -7832,7 +7910,7 @@ export interface components {
             death: components["schemas"]["VitalOut"] | null;
             /**
              * Display Name
-             * @description Primary name: given, patronymic, surname
+             * @description Primary name: given, patronymic, surname, suffix
              */
             display_name: string;
             /** @description Script of the primary name; another name in a different script is the same name written otherwise. Null without a name */
@@ -8127,8 +8205,13 @@ export interface components {
              */
             birth_surname: string;
             /**
+             * Call Name
+             * @description Goes by; short forms use it before given
+             */
+            call_name: string | null;
+            /**
              * Display Name
-             * @description Primary name: given, patronymic, surname
+             * @description Primary name: given, patronymic, surname, suffix
              */
             display_name: string;
             /** Given */
@@ -22268,6 +22351,310 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    get_name_settings_api_name_settings_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    update_name_settings_api_name_settings_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameSettingsPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NameSettingsOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
