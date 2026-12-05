@@ -425,6 +425,7 @@ TODAYS_COLUMNS = (
     ("users", "password_reset_hash", "VARCHAR(64)"),
     ("users", "password_reset_expires_at", "TIMESTAMP WITH TIME ZONE"),
     ("invite_codes", "code_hint", "VARCHAR(8)"),
+    ("person_names", "call_name", "VARCHAR(200)"),
 )
 TODAYS_TABLES = ("user_preferences", "kit_settings", "user_avatars", "oidc_identities")
 

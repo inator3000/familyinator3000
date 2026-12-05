@@ -32,6 +32,19 @@ from tests.test_name_forms_migration import _alembic
 
 BEFORE = "0019_media_location"
 AFTER = "0020_single_line_values"
+TODAYS_NAME = "call_name VARCHAR(200)"
+
+
+def _upgrade(engine) -> None:
+    """Upgrade to AFTER on the schema it knew; today's models read the result after it."""
+
+    with engine.begin() as connection:
+        postgresql = connection.dialect.name == "postgresql"
+        if postgresql:
+            connection.exec_driver_sql("ALTER TABLE person_names DROP COLUMN call_name")
+        _alembic(connection, command.upgrade, AFTER)
+        if postgresql:
+            connection.exec_driver_sql(f"ALTER TABLE person_names ADD COLUMN {TODAYS_NAME}")
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -51,6 +64,8 @@ def engine(request, tmp_path):
         engine = sa.create_engine(url.set(drivername="postgresql+psycopg2"))
         with engine.begin() as connection:
             _alembic(connection, command.upgrade, BEFORE)
+            # Today's models write and read the archive: they map `call_name` (0030).
+            connection.exec_driver_sql(f"ALTER TABLE person_names ADD COLUMN {TODAYS_NAME}")
     try:
         yield engine
     finally:
@@ -154,8 +169,7 @@ def test_old_values_become_one_line_and_nothing_else_changes(engine, caplog, mon
     # alembic.ini's logging would replace the handler that catches the log here.
     monkeypatch.setattr("logging.config.fileConfig", lambda *_args, **_kwargs: None)
     caplog.set_level(logging.INFO, logger="alembic.runtime.migration")
-    with engine.begin() as connection:
-        _alembic(connection, command.upgrade, AFTER)
+    _upgrade(engine)
     after = _state(engine, ids)
 
     parts = ("Іван Петро", "Степанович", "Коваль")
@@ -187,8 +201,7 @@ def test_old_values_become_one_line_and_nothing_else_changes(engine, caplog, mon
     with engine.begin() as connection:
         _alembic(connection, command.downgrade, BEFORE)
     assert _state(engine, ids) == after
-    with engine.begin() as connection:
-        _alembic(connection, command.upgrade, AFTER)
+    _upgrade(engine)
     assert _state(engine, ids) == after
     assert not [r for r in caplog.records if "made one line" in r.getMessage()]
 
@@ -209,8 +222,7 @@ def test_an_archive_without_old_values_is_left_alone(engine):
         )  # fmt: skip
         session.commit()
         name_id = session.scalars(sa.select(PersonName.id)).one()
-    with engine.begin() as connection:
-        _alembic(connection, command.upgrade, AFTER)
+    _upgrade(engine)
     with Session(engine) as session:
         name = session.get(PersonName, name_id)
         assert (name.given, name.surname, name.search_key) == ("Олена", "Шевчук", "written by hand")

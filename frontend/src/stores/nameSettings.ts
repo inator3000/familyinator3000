@@ -26,7 +26,7 @@ export const useNameSettingsStore = defineStore('nameSettings', () => {
     },
   }
 
-  /** Loads the switches once per member and archive; the defaults stand in on failure. */
+  /** Loads the switches once per archive; the defaults stand in on failure. */
   function ensure(): Promise<void> {
     const key = scope.value
     if (loadedFor.value === key) return Promise.resolve()
