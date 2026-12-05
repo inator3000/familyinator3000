@@ -13,11 +13,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher, success: vi.fn(), error: vi.fn(), warning: vi.fn() }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: mocks.success, error: mocks.error, warning: mocks.warning }),
-}))
-
 import RegisterView from '../../src/views/auth/RegisterView.vue'
 
 const DEAD_INVITE = "That invite code doesn't exist or has been used already."

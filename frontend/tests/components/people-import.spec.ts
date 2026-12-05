@@ -100,7 +100,7 @@ function finishedRun(): ImportRecord {
   } as unknown as ImportRecord
 }
 
-// ModalCard without naive-ui's transition: shown or gone at once.
+// The Modal without its transition: shown or gone at once.
 const InstantModal = {
   props: { show: Boolean, title: { type: String, default: '' } },
   emits: ['update:show'],
@@ -202,7 +202,7 @@ describe('the import on People', () => {
     window.happyDOM?.setViewport({ width: 1024, height: 768 })
   })
 
-  // `instant`: popups open and close without naive-ui's transition, which never
+  // `instant`: popups open and close without the Modal's transition, which never
   // ends under happy-dom, so a closed popup's content really goes.
   async function visit(address = '/people', instant = false) {
     router = createRouter({

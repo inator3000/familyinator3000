@@ -4,11 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 // The family editor inside says what it did in a message (the app's provider).
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
-}))
-
 import type { Person, TreePerson } from '../../src/api/contracts'
 import PersonPanel from '../../src/components/PersonPanel.vue'
 import tree from '../fixtures/kovalenko-mykola-3-2.json'

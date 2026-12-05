@@ -10,11 +10,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
-}))
-
 import { setTokensFromResponse } from '../../src/api/client'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'

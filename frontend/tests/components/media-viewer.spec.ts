@@ -270,7 +270,7 @@ describe('the photo viewer', () => {
     expect(dialog().textContent).toContain('Harvest at Hlyboke, 1952')
     expect(dialog().textContent).toContain('About Harvest at Hlyboke, 1952.')
     expect(dialog().textContent).toContain('Oksana Hrytsenko')
-    expect(dialog().querySelector('.n-spin, [aria-busy="true"]')).toBeNull()
+    expect(dialog().querySelector('[aria-busy="true"]')).toBeNull()
 
     release()
     await flushPromises()

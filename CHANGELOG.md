@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ui-kit v2: naive-ui is gone. App.vue drops `NConfigProvider`, `darkTheme` and the root kit's `createInatorTheme` (nothing in the app draws a naive component any more); `naive-ui` leaves `package.json` (with date-fns, lodash-es and the rest of its tree) and the build's `naive-ui-shell`, `dates` and `lodash` chunks go: the JS the build writes is ~100 kB smaller (1.63 → 1.53 MB). The specs lose their `useMessage` mocks and naive providers; a dialog's × is checked disabled while an edit saves. Nothing on screen changes.
+
 - ui-kit v2: @inator/ui-kit 2.75.0 (from 2.59.0). The Map's place panel and the Tree's View window are the kit's v2 `FloatingPanel` instead of the root one: still a window over a live map or tree that closes on a press outside it, on its × or on Esc; it still drags by its header or moves with the arrow keys on its title, and opens centred as before. On a phone both are the v2 sheet instead of naive's drawer. Esc closes it while the focus is in it (it takes the focus on open). The root `FloatingPanel` is no longer used.
 
 - Runtime train r14 and ci-kit 1.3.0 (`f5ffd12a`, from `ffe9df90`): python-builder `3.15.2-uv0.13.7-r14` and python-runtime `3.15.2-r14` carry Debian OpenSSL 3.5.10-1~deb13u1, fixing CVE-2026-107493 and the other OpenSSL findings of 2026-12-05 that made the image gate reject every r13 image (deploy run 16183). No other change.

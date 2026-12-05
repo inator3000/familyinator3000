@@ -42,7 +42,7 @@ const row = Symbol('upcoming row')
 const open = computed(() => shownRow.value === row)
 const profile = ref<HTMLElement | null>(null)
 const rowComponent = ref<{ $el: HTMLElement } | null>(null)
-// Under the row's start, as naive's bottom-start was; a press outside the row and the profile closes it.
+// Under the row's start; a press outside the row and the profile closes it.
 const anchored = useAnchoredPopover({
   anchor: () => rowComponent.value?.$el,
   popover: profile,

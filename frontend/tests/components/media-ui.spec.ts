@@ -614,7 +614,9 @@ describe('the edit and link popups', () => {
     buttons('Save')[0]!.click()
     await flushPromises()
 
-    expect(document.body.querySelector('.n-base-close')).toBeNull()
+    // The dialog's × is out of reach while it saves.
+    const close = document.body.querySelector<HTMLButtonElement>('dialog[open] .ik-modal__close')
+    expect(close?.disabled).toBe(true)
     tryToDismiss()
     await flushPromises()
     expect(wrapper.emitted('update:show')).toBeUndefined()

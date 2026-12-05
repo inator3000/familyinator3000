@@ -10,11 +10,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher, error: vi.fn() }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
-}))
-
 import { Select, Toaster } from '@inator/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'

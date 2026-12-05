@@ -10,11 +10,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher, success: vi.fn(), error: vi.fn(), warning: vi.fn() }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: mocks.success, error: mocks.error, warning: mocks.warning }),
-}))
-
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import { openSettings, overSettings } from './settingsDialog'

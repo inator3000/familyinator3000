@@ -10,10 +10,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher, error: vi.fn() }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: mocks.error, warning: vi.fn() }),
-}))
 // Text widths as the unit spec takes them: every character 0.6 em wide.
 vi.mock('../../src/lib/treeExportFiles', async (original) => ({
   ...(await original<typeof import('../../src/lib/treeExportFiles')>()),

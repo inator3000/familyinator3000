@@ -2,7 +2,6 @@
 // the dim area and Cancel ask "Discard changes?" once something was changed, and
 // close at once when nothing was, when it was changed back, or after a save.
 import { flushPromises, mount } from '@vue/test-utils'
-import { NDialogProvider, NMessageProvider } from 'naive-ui'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { type Component, defineComponent, h, nextTick, ref } from 'vue'
@@ -144,20 +143,16 @@ afterEach(() => {
   vi.clearAllMocks()
 })
 
-/** The form as the app has it: inside the providers, with its own `show`. */
+/** The form as the app has it, with its own `show`. */
 async function mountForm(form: Component, props: Record<string, unknown> = {}) {
   const Host = defineComponent({
     setup: () => () =>
-      h(NDialogProvider, null, () =>
-        h(NMessageProvider, null, () =>
-          h(form as never, {
-            ...props,
-            ref: (instance: unknown) => (exposed = instance as typeof exposed),
-            show: show.value,
-            'onUpdate:show': (value: boolean) => (show.value = value),
-          }),
-        ),
-      ),
+      h(form as never, {
+        ...props,
+        ref: (instance: unknown) => (exposed = instance as typeof exposed),
+        show: show.value,
+        'onUpdate:show': (value: boolean) => (show.value = value),
+      }),
   })
   wrapper = mount(Host, { attachTo: document.body })
   show.value = true

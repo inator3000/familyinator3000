@@ -20,9 +20,7 @@ function pointAt(element: Element) {
 
 /** A tooltip drawn in the page (the browser's own `title` is not one: no touch screen shows it). */
 const shownTooltips = () =>
-  [...document.body.querySelectorAll('[role="tooltip"], .n-tooltip')].map((tip) =>
-    tip.textContent?.trim(),
-  )
+  [...document.body.querySelectorAll('[role="tooltip"]')].map((tip) => tip.textContent?.trim())
 
 /** After a tap nothing stands over the page: a delayed tooltip would have opened by 450 ms. */
 export async function expectNoTooltip(element: Element) {

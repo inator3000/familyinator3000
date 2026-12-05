@@ -1,6 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { NMessageProvider } from 'naive-ui'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
@@ -33,7 +32,7 @@ async function open(path: string): Promise<void> {
   })
   await router.push(path)
   wrapper = mount(
-    { render: () => h(NMessageProvider, null, () => h(RouterView)) },
+    { render: () => h(RouterView) },
     { attachTo: document.body, global: { plugins: [router] } },
   )
   await flushPromises()

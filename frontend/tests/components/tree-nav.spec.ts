@@ -27,11 +27,6 @@ vi.mock('@inator/ui-kit/v2', async (original) => {
   }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
-}))
-
 import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'

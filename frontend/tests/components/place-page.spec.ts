@@ -71,7 +71,7 @@ function buttons(label: string): HTMLButtonElement[] {
 }
 
 const modalText = () =>
-  [...document.body.querySelectorAll('dialog[open], .n-modal-container, .n-modal')]
+  [...document.body.querySelectorAll('dialog[open]')]
     .map((modal) => modal.textContent ?? '')
     .join(' ')
 

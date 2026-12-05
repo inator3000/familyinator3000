@@ -22,8 +22,6 @@ import {
   switchWorkspace,
   useModalRoute,
 } from '@inator/ui-kit/v2'
-import { createInatorTheme } from '@inator/ui-kit'
-import { NConfigProvider, darkTheme } from 'naive-ui'
 import '@inator/ui-kit/style/core.css'
 import { kit } from './api/client'
 import { searchSources } from './lib/globalSearch'
@@ -127,66 +125,62 @@ const brandColors = {
   primaryHover: '#a5b4fa',
   primaryPressed: '#6f82e6',
 }
-// FloatingPanel still uses naive components.
-const themeOverrides = createInatorTheme(brandColors)
 </script>
 
 <template>
-  <NConfigProvider :theme="darkTheme" :theme-overrides="themeOverrides">
-    <AppScaffold
-      :authenticated="auth.isAuthenticated"
-      :public-page="isPublic"
-      :nav="menuOptions"
-      :current="menuValue"
-      :content-mode="contentMode"
-      :bottom-nav="bottomMenuOptions"
-      :search="search"
-      search-namespace="familyinator"
-      search-placeholder="Search people, places, sources…"
-      :sign-out="auth.logout"
-      :account="account"
-      :workspaces="workspaces"
-      :active-workspace="auth.activeWorkspaceId ?? undefined"
-      :workspace-nav="workspaceNav"
-      @select-workspace="selectWorkspace"
-      phone-tabs
-      phone-tabs-more="always"
-      phone-tabs-style="floating"
-      brand-name="Family"
-      :brand-colors="brandColors"
-    >
-      <template #public><router-view /></template>
-      <template #actions><AppBell /></template>
-      <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
-        {{ auth.sessionError }}
+  <AppScaffold
+    :authenticated="auth.isAuthenticated"
+    :public-page="isPublic"
+    :nav="menuOptions"
+    :current="menuValue"
+    :content-mode="contentMode"
+    :bottom-nav="bottomMenuOptions"
+    :search="search"
+    search-namespace="familyinator"
+    search-placeholder="Search people, places, sources…"
+    :sign-out="auth.logout"
+    :account="account"
+    :workspaces="workspaces"
+    :active-workspace="auth.activeWorkspaceId ?? undefined"
+    :workspace-nav="workspaceNav"
+    @select-workspace="selectWorkspace"
+    phone-tabs
+    phone-tabs-more="always"
+    phone-tabs-style="floating"
+    brand-name="Family"
+    :brand-colors="brandColors"
+  >
+    <template #public><router-view /></template>
+    <template #actions><AppBell /></template>
+    <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
+      {{ auth.sessionError }}
+    </InlineNotice>
+    <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
+       it in a column there. -->
+    <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
+      <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
+        {{ archiveReadOnlyText(archive.job) }}
+        <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
       </InlineNotice>
-      <!-- On the tree and the map the frame is a row that the page fills: the notice goes above
-         it in a column there. -->
-      <div class="app-content" :class="{ 'app-content--surface': contentMode === 'surface' }">
-        <InlineNotice v-if="signedIn && archive.active" class="app-import-notice" tone="info">
-          {{ archiveReadOnlyText(archive.job) }}
-          <template v-if="archive.progressText"> · {{ archive.progressText }}</template>
-        </InlineNotice>
-        <PageRouterView />
-      </div>
-      <AppSettings />
-      <!-- Settings → Workspace's switcher opens it over the dialog. -->
-      <NewWorkspaceDialog
-        v-model:show="newWorkspaceDialogOpen"
-        :create="kit.workspaces.create"
-        :open="openWorkspace"
-        hint="You can rename it later. People, places and sources start empty."
-      />
-      <JoinWorkspaceRoute
-        :code="joinCode"
-        :routes="kit.workspaces"
-        :workspaces="workspaces"
-        :refresh="auth.refreshMe"
-        :switch-to="(id) => switchWorkspace(router, auth.setActiveWorkspace, id)"
-        @close="joinModal.close()"
-      />
-    </AppScaffold>
-  </NConfigProvider>
+      <PageRouterView />
+    </div>
+    <AppSettings />
+    <!-- Settings → Workspace's switcher opens it over the dialog. -->
+    <NewWorkspaceDialog
+      v-model:show="newWorkspaceDialogOpen"
+      :create="kit.workspaces.create"
+      :open="openWorkspace"
+      hint="You can rename it later. People, places and sources start empty."
+    />
+    <JoinWorkspaceRoute
+      :code="joinCode"
+      :routes="kit.workspaces"
+      :workspaces="workspaces"
+      :refresh="auth.refreshMe"
+      :switch-to="(id) => switchWorkspace(router, auth.setActiveWorkspace, id)"
+      @close="joinModal.close()"
+    />
+  </AppScaffold>
 </template>
 
 <style scoped>

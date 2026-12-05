@@ -11,11 +11,6 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-vi.mock('naive-ui', async (original) => ({
-  ...(await original<typeof import('naive-ui')>()),
-  useMessage: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
-}))
-
 import type { ResearchItem, SuggestionKind, Tree, TreePerson } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'

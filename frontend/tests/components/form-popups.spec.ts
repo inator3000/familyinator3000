@@ -154,7 +154,7 @@ describe('a long form on a phone', () => {
       const dialog = save.closest<HTMLElement>('dialog[open], [role="dialog"]')
       expect(dialog).not.toBeNull()
       // The form's body scrolls; Save sits in the popup's footer, outside it.
-      const body = dialog!.querySelector<HTMLElement>('.ik-modal__body, .n-card-content')
+      const body = dialog!.querySelector<HTMLElement>('.ik-modal__body')
       expect(body?.textContent).toContain('Name 6')
       expect(body!.contains(save)).toBe(false)
     } finally {
