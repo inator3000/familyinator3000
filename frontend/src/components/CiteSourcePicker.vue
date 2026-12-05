@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Icon, Field, Row, SearchInput, Button, useRequestGate } from '@inator/ui-kit/v2'
+import { Icon, Field, Row, SearchInput, Button, useRequestGate, icons } from '@inator/ui-kit/v2'
 import { onMounted, ref, watch } from 'vue'
-import { AddOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type { SourceSummary } from '../api/contracts'
 import { type CitedSource, sourceWhere } from '../lib/citations'
@@ -75,7 +74,7 @@ function create() {
     <div class="fam-cite-pick__actions">
       <Button variant="soft" size="small" :disabled="disabled" @click="create">
         <template #icon
-          ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+          ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
         >New source
       </Button>
       <Button size="small" variant="quiet" :disabled="disabled" @click="emit('cancel')"

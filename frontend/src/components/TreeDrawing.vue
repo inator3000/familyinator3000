@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Icon } from '@inator/ui-kit/v2'
+import { Icon, icons } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { AddOutline, AlertCircle, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import type { SuggestionKind, Tree, TreePerson } from '../api/contracts'
 import { localDay } from '../lib/dates'
 import { count, givenName, nodeSurname, nodeYears, surnameUnknown } from '../lib/people'
@@ -503,7 +502,7 @@ function expandUp(node: PlacedNode) {
             aria-hidden="true"
             v-if="person(node.personId)?.conflict"
             class="fam-glyph--conflict"
-            ><component :is="AlertCircle" /></Icon
+            ><component :is="icons.alert" /></Icon
           >
           <span v-if="person(node.personId)?.living" class="fam-living-dot fam-glyph--living" />
         </span>
@@ -539,7 +538,7 @@ function expandUp(node: PlacedNode) {
           :aria-label="`${line.label === 'Parents' ? 'Add parents' : line.label} of ${person(node.personId)?.display_name}`"
           @click="emit('addParents', { childId: node.personId!, sex: line.sex })"
         >
-          <Icon aria-hidden="true"><component :is="AddOutline" /></Icon>{{ line.label }}
+          <Icon aria-hidden="true"><component :is="icons.add" /></Icon>{{ line.label }}
         </button>
       </div>
 
@@ -565,9 +564,7 @@ function expandUp(node: PlacedNode) {
       :aria-label="`Show ${badge.hidden} more ancestors of ${person(badge.node.personId)?.display_name}`"
       @click="expandUp(badge.node)"
     >
-      <Icon aria-hidden="true"
-        ><component :is="layout.newerOnTop ? ArrowDownOutline : ArrowUpOutline" /></Icon
-      >
+      <Icon aria-hidden="true"><component :is="layout.newerOnTop ? icons.down : icons.up" /></Icon>
       {{ badge.hidden }}
     </button>
     <button
@@ -579,9 +576,7 @@ function expandUp(node: PlacedNode) {
       :aria-label="`Show ${badge.hidden} more descendants of ${person(badge.node.personId)?.display_name}`"
       @click="expandDown(badge.node)"
     >
-      <Icon aria-hidden="true"
-        ><component :is="layout.newerOnTop ? ArrowUpOutline : ArrowDownOutline" /></Icon
-      >
+      <Icon aria-hidden="true"><component :is="layout.newerOnTop ? icons.up : icons.down" /></Icon>
       {{ badge.hidden }}
     </button>
     <button
@@ -594,7 +589,7 @@ function expandUp(node: PlacedNode) {
       :aria-label="`${pill.label === 'Parents' ? 'Add parents' : pill.label} of ${person(pill.node.personId)?.display_name}`"
       @click="emit('addParents', { childId: pill.node.personId!, sex: pill.sex })"
     >
-      <Icon aria-hidden="true"><component :is="AddOutline" /></Icon>{{ pill.label }}
+      <Icon aria-hidden="true"><component :is="icons.add" /></Icon>{{ pill.label }}
     </button>
   </div>
 </template>

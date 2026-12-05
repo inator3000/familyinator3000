@@ -7,13 +7,12 @@ let heldRow: symbol | null = null
 </script>
 
 <script setup lang="ts">
-import { Row, ToneChip, useAnchoredPopover, useMediaQuery, Icon } from '@inator/ui-kit/v2'
+import { Row, ToneChip, useAnchoredPopover, useMediaQuery, Icon, icons } from '@inator/ui-kit/v2'
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
 // pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
 // keyboard focus. It is teleported (a popover on the top layer), not nested in the row's link, so Tab is walked by hand:
 // row → the profile's names → the next row.
 import { RouterLink } from 'vue-router'
-import { CalendarOutline, FlowerOutline, GiftOutline, HeartOutline } from '@vicons/ionicons5'
 import type { Upcoming } from '../api/contracts'
 import { placeSettlement } from '../lib/places'
 import { upcomingText, whenText } from '../lib/upcoming'
@@ -23,10 +22,10 @@ import Portrait from './Portrait.vue'
 const props = defineProps<{ item: Upcoming; when?: boolean }>()
 
 const ICONS = {
-  birthday: GiftOutline,
-  birth: CalendarOutline,
-  anniversary: HeartOutline,
-  death: FlowerOutline,
+  birthday: icons.gift,
+  birth: icons.date,
+  anniversary: icons.heart,
+  death: icons.farm,
 }
 const sub = computed(() =>
   [props.item.date, placeSettlement(props.item.place, props.item.place_text)]

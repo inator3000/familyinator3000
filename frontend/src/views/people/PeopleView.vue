@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AddOutline, CloudUploadOutline, Heart, HeartOutline } from '@vicons/ionicons5'
 import {
   Button,
   Icon,
@@ -23,6 +22,7 @@ import {
   SelectChip,
   useCursorPager,
   LoadFailure,
+  icons,
 } from '@inator/ui-kit/v2'
 import { useIsMobile } from '../../lib/viewport'
 import { api } from '../../api/client'
@@ -247,14 +247,14 @@ const headerMenu = computed(() => [
           label: 'Suggest from Home person',
           disabled: !hasHome.value,
           reason: hasHome.value ? undefined : SUGGEST_HINT,
-          icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(Heart)),
+          icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(icons.hearted)),
         },
       ]
     : []),
   {
     key: 'import',
     label: 'Import GEDCOM',
-    icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(CloudUploadOutline)),
+    icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(icons.upload)),
   },
 ])
 function onHeaderMenu(key: string | number) {
@@ -290,7 +290,7 @@ watch(
           :title="hasHome ? undefined : SUGGEST_HINT"
           @click="suggesting = true"
           ><template #icon
-            ><Icon><Heart /></Icon></template
+            ><Icon><icons.hearted /></Icon></template
           >Suggest from Home person</Button
         >
         <Button
@@ -301,7 +301,7 @@ watch(
           title="Import GEDCOM"
           @click="importing = true"
           ><template #icon
-            ><Icon><CloudUploadOutline /></Icon></template
+            ><Icon><icons.upload /></Icon></template
           ></Button
         >
         <PageAction
@@ -311,7 +311,7 @@ watch(
           @click="adding = true"
         >
           <template #icon
-            ><Icon><AddOutline /></Icon></template
+            ><Icon><icons.add /></Icon></template
           >
         </PageAction>
       </template>
@@ -355,7 +355,7 @@ watch(
                 :aria-pressed="close ? 'true' : 'false'"
                 @click="close = !close"
                 ><template #icon
-                  ><Icon><component :is="close ? Heart : HeartOutline" /></Icon></template
+                  ><Icon><component :is="close ? icons.hearted : icons.heart" /></Icon></template
                 ><template v-if="!isPhone">Close family</template></Button
               >
               <SelectChip v-model="sort" :options="sortOptions" aria-label="Sort people" />
@@ -380,7 +380,7 @@ watch(
           <template #actions
             ><Button variant="primary" :disabled="!hasHome" @click="suggesting = true"
               ><template #icon
-                ><Icon><Heart /></Icon></template
+                ><Icon><icons.hearted /></Icon></template
               >Suggest from Home person</Button
             ></template
           >

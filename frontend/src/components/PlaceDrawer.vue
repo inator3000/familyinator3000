@@ -15,9 +15,9 @@ import {
   SectionHeader,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, nextTick, ref, watch } from 'vue'
-import { AddOutline, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -399,7 +399,7 @@ async function submit() {
               :disabled="namePlace(row) === 1 || saving"
               @click="move(row, -1)"
             >
-              <Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon>
+              <Icon aria-hidden="true"><component :is="icons.up" /></Icon>
             </CardAction>
             <CardAction
               :label="`Move name ${namePlace(row)} down`"
@@ -407,7 +407,7 @@ async function submit() {
               :disabled="namePlace(row) === keptNames.length || saving"
               @click="move(row, 1)"
             >
-              <Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon>
+              <Icon aria-hidden="true"><component :is="icons.down" /></Icon>
             </CardAction>
           </template>
           <div class="fam-place-edit__row">
@@ -464,7 +464,7 @@ async function submit() {
           @click="addName"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
           >Add name
         </Button>
 
@@ -544,7 +544,7 @@ async function submit() {
           @click="addParent"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
           >Add jurisdiction
         </Button>
 

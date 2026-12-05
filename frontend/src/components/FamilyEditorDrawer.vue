@@ -17,18 +17,9 @@ import {
   isNotFoundFailure,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
-import {
-  AddOutline,
-  ArrowDownOutline,
-  ArrowUpOutline,
-  ChevronDownOutline,
-  ChevronForwardOutline,
-  CloseOutline,
-  PersonAddOutline,
-  TrashOutline,
-} from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type {
   ChildRelation,
@@ -565,7 +556,7 @@ const deleteText = computed(() => {
               @click="removePartner(entry.slot)"
             >
               <template #icon
-                ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+                ><Icon aria-hidden="true"><component :is="icons.close" /></Icon></template
               >
             </Button>
           </div>
@@ -577,7 +568,7 @@ const deleteText = computed(() => {
             @click="openLink(entry.slot)"
           >
             <template #icon
-              ><Icon aria-hidden="true"><component :is="PersonAddOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.addPerson" /></Icon></template
             >Link a partner
           </Button>
           <p v-if="problemAt(entry.slot)" class="fam-family__error" role="alert">
@@ -678,7 +669,7 @@ const deleteText = computed(() => {
                   @click="move(child, index, -1)"
                 >
                   <template #icon
-                    ><Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.up" /></Icon></template
                   >
                 </Button>
                 <Button
@@ -690,7 +681,7 @@ const deleteText = computed(() => {
                   @click="move(child, index, 1)"
                 >
                   <template #icon
-                    ><Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.down" /></Icon></template
                   >
                 </Button>
                 <Button
@@ -704,7 +695,7 @@ const deleteText = computed(() => {
                   @click="removeChild(child)"
                 >
                   <template #icon
-                    ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.close" /></Icon></template
                   >
                 </Button>
               </div>
@@ -736,7 +727,7 @@ const deleteText = computed(() => {
                   ><Icon aria-hidden="true"
                     ><component
                       :is="
-                      evidenceOpen.has(child.person.id) ? ChevronDownOutline : ChevronForwardOutline
+                      evidenceOpen.has(child.person.id) ? icons.expand : icons.forward
                     "
                     /></Icon
                   ></template
@@ -807,7 +798,7 @@ const deleteText = computed(() => {
                     @click="startEvidence(child.person.id)"
                   >
                     <template #icon
-                      ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+                      ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
                     >Add evidence
                   </Button>
                 </div>
@@ -826,7 +817,7 @@ const deleteText = computed(() => {
             @click="openLink('child')"
           >
             <template #icon
-              ><Icon aria-hidden="true"><component :is="PersonAddOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.addPerson" /></Icon></template
             >Link a child
           </Button>
           <Button
@@ -837,7 +828,7 @@ const deleteText = computed(() => {
             @click="addingChild = true"
           >
             <template #icon
-              ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
             >Add a new child
           </Button>
         </div>
@@ -853,7 +844,7 @@ const deleteText = computed(() => {
           @click="confirming = true"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
           >Delete family
         </Button>
         <Button variant="primary" :disabled="pending" @click="requestClose">Done</Button>
@@ -885,7 +876,7 @@ const deleteText = computed(() => {
         <Button variant="soft" :disabled="uncitingBusy" @click="unciting = null">Cancel</Button>
         <Button variant="soft" tone="danger" :loading="uncitingBusy" @click="removeEvidence">
           <template #icon
-            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
           >Remove
         </Button>
       </ModalFooter>
@@ -910,7 +901,7 @@ const deleteText = computed(() => {
         <Button variant="soft" :disabled="deleting" @click="confirming = false">Cancel</Button>
         <Button variant="soft" tone="danger" :loading="deleting" @click="deleteFamily">
           <template #icon
-            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
           >Delete
         </Button>
       </ModalFooter>

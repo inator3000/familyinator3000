@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
-import { AddOutline, CalendarOutline, CreateOutline, ImagesOutline } from '@vicons/ionicons5'
 import {
   Button,
   CardAction,
@@ -16,6 +15,7 @@ import {
   Eyebrow,
   LoadFailure,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -215,7 +215,7 @@ function deleted() {
         ><CardContent padding="even">
           <div class="event-head">
             <span class="event-head__icon" aria-hidden="true">
-              <Icon :size="22"><component :is="CalendarOutline" /></Icon>
+              <Icon :size="22"><component :is="icons.date" /></Icon>
             </span>
             <div class="event-head__copy">
               <Eyebrow>Event</Eyebrow>
@@ -247,7 +247,7 @@ function deleted() {
                 @click="edit"
               >
                 <template #icon
-                  ><Icon><component :is="CreateOutline" /></Icon></template
+                  ><Icon><component :is="icons.edit" /></Icon></template
                 >
               </Button>
             </div>
@@ -273,7 +273,7 @@ function deleted() {
           <template v-if="auth.canWrite" #actions>
             <CardAction
               label="Add photos"
-              :icon="AddOutline"
+              :icon="icons.add"
               :disabled="archive.active"
               @click="uploading = true"
             />
@@ -288,7 +288,7 @@ function deleted() {
             :disabled="archive.active"
             @click="uploading = true"
           >
-            <Icon :size="18"><ImagesOutline /></Icon>
+            <Icon :size="18"><icons.photos /></Icon>
             <span>No photos yet · <span class="event-none__add">Add</span></span>
           </button>
         </CardContent></Card

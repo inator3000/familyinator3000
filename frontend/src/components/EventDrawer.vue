@@ -18,9 +18,9 @@ import {
   useRequestGate,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
-import { AddOutline, CloseOutline, TrashOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -579,7 +579,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
                 :aria-label="`Remove ${someone.name}`"
                 @click="dropPrincipal(someone.id)"
               >
-                <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
+                <Icon aria-hidden="true" :size="14"><component :is="icons.close" /></Icon>
               </button>
             </span>
             <button
@@ -588,7 +588,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               class="fam-event__add"
               @click="startPicking('principal')"
             >
-              <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add principal
+              <Icon aria-hidden="true" :size="14"><component :is="icons.add" /></Icon>Add principal
             </button>
           </div>
         </Field>
@@ -606,7 +606,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
                 :aria-label="`Remove ${other.name}`"
                 @click="dropOther(other.id)"
               >
-                <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
+                <Icon aria-hidden="true" :size="14"><component :is="icons.close" /></Icon>
               </button>
             </span>
             <button
@@ -615,7 +615,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
               class="fam-event__add"
               @click="startPicking('other')"
             >
-              <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add person
+              <Icon aria-hidden="true" :size="14"><component :is="icons.add" /></Icon>Add person
             </button>
           </div>
         </Field>
@@ -701,7 +701,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
             @click="confirming = true"
           >
             <template #icon
-              ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
             >Delete
           </Button>
         </template>
@@ -736,7 +736,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
           @click="remove"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
           >Delete
         </Button>
       </ModalFooter>

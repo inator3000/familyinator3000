@@ -4,7 +4,6 @@
 // the photos layer is off until switched on (kept on the device), except in an archive whose only
 // coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
-import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
 import {
   Button,
   Card,
@@ -18,6 +17,7 @@ import {
   useStoredChoice,
   requestFailureMessage,
   LoadFailure,
+  icons,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MapData, MapPhoto, MapPlace } from '../../api/contracts'
@@ -129,12 +129,12 @@ function openPhoto(photo: MapPhoto) {
         <div class="map-page__bar inator-glass">
           <span class="map-page__count">{{ summary }}</span>
           <label class="map-page__switch">
-            <Icon :size="16"><ImagesOutline /></Icon>
+            <Icon :size="16"><icons.photos /></Icon>
             <span>Photos</span>
             <Toggle v-model="showPhotos" aria-label="Show photos on the map" />
           </label>
           <Button icon-only :aria-label="fitLabel" @click="map?.fit()"
-            ><template #icon><ExpandOutline /></template></Button
+            ><template #icon><icons.maximize /></template></Button
           >
         </div>
         <router-link

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { AddOutline, OptionsOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   Button,
   Field,
@@ -20,6 +19,7 @@ import {
   CardContent,
   TextInput,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
@@ -327,7 +327,7 @@ const busy = computed(() => saving.value || deleting.value)
       <div class="fam-names__open">
         <Button :disabled="archive.active" @click="openEditor">
           <template #icon
-            ><Icon><component :is="OptionsOutline" /></Icon></template
+            ><Icon><component :is="icons.options" /></Icon></template
           >
           {{ auth.canWrite ? 'Edit name forms' : 'Show name forms' }}
         </Button>
@@ -382,7 +382,7 @@ const busy = computed(() => saving.value || deleting.value)
           <template v-if="auth.canWrite" #actions>
             <Button size="small" :disabled="archive.active" @click="openPatronymic()">
               <template #icon
-                ><Icon><component :is="AddOutline" /></Icon></template
+                ><Icon><component :is="icons.add" /></Icon></template
               >Add
             </Button>
           </template>
@@ -406,7 +406,7 @@ const busy = computed(() => saving.value || deleting.value)
           <template v-if="auth.canWrite" #actions>
             <Button size="small" :disabled="archive.active" @click="openSurname()">
               <template #icon
-                ><Icon><component :is="AddOutline" /></Icon></template
+                ><Icon><component :is="icons.add" /></Icon></template
               >Add
             </Button>
           </template>
@@ -523,7 +523,7 @@ const busy = computed(() => saving.value || deleting.value)
           @click="remove"
         >
           <template #icon
-            ><Icon><component :is="TrashOutline" /></Icon></template
+            ><Icon><component :is="icons.delete" /></Icon></template
           >Delete
         </Button>
         <Button :disabled="busy" @click="requestClose">Cancel</Button>

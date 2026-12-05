@@ -1,17 +1,5 @@
+import { icons } from '@inator/ui-kit/v2'
 import type { Component } from 'vue'
-import {
-  BookOutline,
-  DocumentOutline,
-  DocumentTextOutline,
-  GlobeOutline,
-  ImageOutline,
-  LibraryOutline,
-  MailOutline,
-  MicOutline,
-  NewspaperOutline,
-  PeopleOutline,
-  ShieldOutline,
-} from '@vicons/ionicons5'
 import type { PlaceRef } from '../api/contracts'
 import type { components } from '../api/generated/openapi'
 import { placeRefOf } from './places'
@@ -22,17 +10,17 @@ export type ProofState = components['schemas']['ProofState']
 
 /** Every kind in the order the pickers offer them. */
 export const SOURCE_KINDS: { value: SourceKind; label: string; icon: Component }[] = [
-  { value: 'church_record', label: 'Church record', icon: LibraryOutline },
-  { value: 'civil_record', label: 'Civil record', icon: DocumentTextOutline },
-  { value: 'census', label: 'Census', icon: PeopleOutline },
-  { value: 'military_record', label: 'Military record', icon: ShieldOutline },
-  { value: 'letter', label: 'Letter', icon: MailOutline },
-  { value: 'interview', label: 'Interview', icon: MicOutline },
-  { value: 'photo', label: 'Photo', icon: ImageOutline },
-  { value: 'newspaper', label: 'Newspaper', icon: NewspaperOutline },
-  { value: 'book', label: 'Book', icon: BookOutline },
-  { value: 'website', label: 'Website', icon: GlobeOutline },
-  { value: 'other', label: 'Other', icon: DocumentOutline },
+  { value: 'church_record', label: 'Church record', icon: icons.records },
+  { value: 'civil_record', label: 'Civil record', icon: icons.document },
+  { value: 'census', label: 'Census', icon: icons.people },
+  { value: 'military_record', label: 'Military record', icon: icons.shield },
+  { value: 'letter', label: 'Letter', icon: icons.mail },
+  { value: 'interview', label: 'Interview', icon: icons.mic },
+  { value: 'photo', label: 'Photo', icon: icons.photo },
+  { value: 'newspaper', label: 'Newspaper', icon: icons.newspaper },
+  { value: 'book', label: 'Book', icon: icons.book },
+  { value: 'website', label: 'Website', icon: icons.domains },
+  { value: 'other', label: 'Other', icon: icons.document },
 ]
 
 const KIND_BY_VALUE = new Map(SOURCE_KINDS.map((kind) => [kind.value, kind]))
@@ -42,7 +30,7 @@ export function sourceKindLabel(kind: SourceKind): string {
 }
 
 export function sourceKindIcon(kind: SourceKind): Component {
-  return KIND_BY_VALUE.get(kind)?.icon ?? DocumentOutline
+  return KIND_BY_VALUE.get(kind)?.icon ?? icons.document
 }
 
 /** GEDCOM QUAY 3, 2, 1, 0. */

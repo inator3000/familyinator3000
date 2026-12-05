@@ -1,6 +1,5 @@
 <script setup lang="ts" generic="Key extends string">
 import { computed, onMounted, ref } from 'vue'
-import { OptionsOutline } from '@vicons/ionicons5'
 import {
   ToggleField,
   FormStack,
@@ -14,6 +13,7 @@ import {
   Icon,
   CardHeader,
   CardContent,
+  icons,
 } from '@inator/ui-kit/v2'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { useAuthStore } from '../stores/auth'
@@ -139,7 +139,7 @@ const summary = computed(() => {
       <div class="fam-switches__open">
         <Button @click="openPopup">
           <template #icon
-            ><Icon><component :is="OptionsOutline" /></Icon></template
+            ><Icon><component :is="icons.options" /></Icon></template
           >
           {{ canChange ? 'Edit' : 'Show' }} {{ what }}
         </Button>

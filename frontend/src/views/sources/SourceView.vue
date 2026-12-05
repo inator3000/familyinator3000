@@ -3,7 +3,6 @@ import MediaStrip from '../../components/MediaStrip.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CreateOutline, OpenOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   Button,
   Card,
@@ -19,6 +18,7 @@ import {
   Eyebrow,
   LoadFailure,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -192,7 +192,7 @@ function saved(record: SourceRecord) {
                   :href="s.url"
                   target="_blank"
                   rel="noopener noreferrer"
-                  >{{ s.url }}<Icon :size="13"><component :is="OpenOutline" /></Icon></a
+                  >{{ s.url }}<Icon :size="13"><component :is="icons.external" /></Icon></a
                 >
                 <template v-else>{{ s.url }}</template>
               </dd>
@@ -201,12 +201,12 @@ function saved(record: SourceRecord) {
           <div class="fam-chip-row source-head__actions">
             <Button :disabled="archive.active" @click="editing = true">
               <template #icon
-                ><Icon><component :is="CreateOutline" /></Icon></template
+                ><Icon><component :is="icons.edit" /></Icon></template
               >Edit
             </Button>
             <Button tone="danger" :disabled="archive.active" @click="confirming = true">
               <template #icon
-                ><Icon><component :is="TrashOutline" /></Icon></template
+                ><Icon><component :is="icons.delete" /></Icon></template
               >Delete
             </Button>
           </div>
@@ -294,7 +294,7 @@ function saved(record: SourceRecord) {
           <Button :disabled="deleting" @click="confirming = false">Cancel</Button>
           <Button tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
             <template #icon
-              ><Icon><component :is="TrashOutline" /></Icon></template
+              ><Icon><component :is="icons.delete" /></Icon></template
             >Delete
           </Button>
         </ModalFooter>

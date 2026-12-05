@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Icon, Button } from '@inator/ui-kit/v2'
+import { Icon, Button, icons } from '@inator/ui-kit/v2'
 import { ref, watch } from 'vue'
-import { AddOutline } from '@vicons/ionicons5'
 import {
   type CitationDraft,
   type CitationProblems,
@@ -92,7 +91,7 @@ const rowError = (key: number) => props.problems?.[key]?.[''] ?? ''
     <div v-else>
       <Button variant="soft" size="small" :disabled="disabled" @click="picking = true">
         <template #icon
-          ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+          ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
         >
         {{ addLabel ?? 'Cite a source' }}
       </Button>

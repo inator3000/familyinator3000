@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Icon, Button } from '@inator/ui-kit/v2'
+import { Icon, Button, icons } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { ChevronDownOutline, ChevronForwardOutline, CloseOutline } from '@vicons/ionicons5'
 import SourceBadge from './SourceBadge.vue'
 
 /**
@@ -41,7 +40,7 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
           <span v-if="meta" class="fam-row-sub fam-ellipsis">{{ meta }}</span>
         </span>
         <Icon aria-hidden="true" v-if="expandable" class="fam-cite__chevron" :size="14"
-          ><component :is="expanded ? ChevronDownOutline : ChevronForwardOutline" /></Icon
+          ><component :is="expanded ? icons.expand : icons.forward" /></Icon
         >
       </component>
       <Button
@@ -54,7 +53,7 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
         @click="emit('remove')"
       >
         <template #icon
-          ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+          ><Icon aria-hidden="true"><component :is="icons.close" /></Icon></template
         >
       </Button>
     </div>

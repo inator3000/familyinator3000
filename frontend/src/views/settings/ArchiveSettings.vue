@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { CloudDownloadOutline } from '@vicons/ionicons5'
-import { Button, Card, CardContent, CardHeader, Icon } from '@inator/ui-kit/v2'
+import { Button, Card, CardContent, CardHeader, Icon, icons } from '@inator/ui-kit/v2'
 import ExportGedcomDialog from '../../components/imports/ExportGedcomDialog.vue'
 import NameFormsCard from '../../components/NameFormsCard.vue'
 import NameSettingsCard from '../../components/NameSettingsCard.vue'
@@ -29,7 +28,7 @@ const exportOpen = ref(false)
         <div class="archive-settings__actions">
           <Button @click="exportOpen = true">
             <template #icon
-              ><Icon><component :is="CloudDownloadOutline" /></Icon></template
+              ><Icon><component :is="icons.download" /></Icon></template
             >Export GEDCOM
           </Button>
         </div>

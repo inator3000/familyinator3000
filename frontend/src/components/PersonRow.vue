@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Row, ToneChip, Icon } from '@inator/ui-kit/v2'
+import { Row, ToneChip, Icon, icons } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import { AlertCircle, ChevronForwardOutline, Heart } from '@vicons/ionicons5'
 import type { PersonListItem } from '../api/contracts'
 import { bornAs, otherScriptNames } from '../lib/people'
 import { PROOF_LABELS } from '../lib/sources'
@@ -48,7 +47,7 @@ const label = computed(() =>
       <span class="fam-person-row__display">{{ person.display_name }}</span>
       <!-- In the member's own Close family. -->
       <Icon v-if="person.close" class="fam-person-row__close" :size="12" label="In close family"
-        ><component :is="Heart" /></Icon
+        ><component :is="icons.hearted" /></Icon
       >
       <span v-if="otherScript" class="fam-person-row__other fam-person-row__script">{{
         otherScript
@@ -66,7 +65,7 @@ const label = computed(() =>
           color="var(--fam-conflict)"
         >
           <template #leading
-            ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
           >conflict
         </ToneChip>
         <ToneChip
@@ -81,7 +80,7 @@ const label = computed(() =>
           v-if="person.conflict"
           class="fam-person-row__glyph fam-person-row__glyph--conflict"
           label="Conflicting records"
-          ><component :is="AlertCircle" /></Icon
+          ><component :is="icons.alert" /></Icon
         >
         <span
           v-if="person.living"
@@ -96,7 +95,7 @@ const label = computed(() =>
           :label="PROOF_LABELS.unconfirmed"
         />
         <Icon aria-hidden="true" :size="16" class="fam-person-row__chevron"
-          ><component :is="ChevronForwardOutline" /></Icon
+          ><component :is="icons.forward" /></Icon
         >
       </span>
     </template>

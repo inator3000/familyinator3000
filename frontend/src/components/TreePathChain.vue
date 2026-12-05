@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Button, Icon } from '@inator/ui-kit/v2'
-import { GitNetworkOutline, OpenOutline } from '@vicons/ionicons5'
+import { Button, Icon, icons } from '@inator/ui-kit/v2'
 import { RouterLink } from 'vue-router'
 import type { PathStep } from '../lib/treePath'
 
@@ -58,7 +57,9 @@ const emit = defineEmits<{
             :to="`/people/${who.id}`"
             :title="`${who.full}: not on this tree view; opens their page`"
             >{{ who.name
-            }}<Icon aria-hidden="true" :size="11"><component :is="OpenOutline" /></Icon></RouterLink
+            }}<Icon aria-hidden="true" :size="11"
+              ><component :is="icons.external" /></Icon
+            ></RouterLink
           >
         </template>
         <span v-if="step.role" class="fam-path__role"> ({{ step.role }})</span>
@@ -72,7 +73,7 @@ const emit = defineEmits<{
       }}</span>
       <Button variant="soft" v-if="canRefocus" size="small" @click="emit('showOnTree')">
         <template #icon
-          ><Icon aria-hidden="true"><component :is="GitNetworkOutline" /></Icon></template
+          ><Icon aria-hidden="true"><component :is="icons.tree" /></Icon></template
         >Show on tree
       </Button>
     </div>

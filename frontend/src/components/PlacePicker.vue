@@ -10,9 +10,9 @@ import {
   useRequestGate,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { AddOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type { PlaceAt, PlaceRef, PlaceSummary, PlaceType } from '../api/contracts'
 import { errorAt } from '../lib/errors'
@@ -251,7 +251,7 @@ const busy = computed(() => props.disabled || creating.value)
           @click="startCreate"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
           >New place
         </Button>
         <Button v-if="modelValue" size="small" variant="quiet" :disabled="busy" @click="mode = null"

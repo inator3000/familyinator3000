@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
-import { DownloadOutline } from '@vicons/ionicons5'
 import {
   Button,
   Field,
@@ -13,6 +12,7 @@ import {
   requestFailureMessage,
   Icon,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api, type GedcomVersion } from '../../api/client'
@@ -151,7 +151,7 @@ const { pending: downloading, run: download } = useAsyncAction(async () => {
         </Button>
         <Button variant="primary" :loading="downloading" @click="download">
           <template #icon
-            ><Icon><component :is="DownloadOutline" /></Icon></template
+            ><Icon><component :is="icons.download" /></Icon></template
           >Download
         </Button>
       </ModalFooter>

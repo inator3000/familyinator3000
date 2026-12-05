@@ -2,8 +2,7 @@
 // The heart on a person's page: in the member's own Close family or not. Never a bare
 // "Close", which on a button reads as "close this".
 import { computed, ref } from 'vue'
-import { Button, Icon, requestFailureMessage, useToast } from '@inator/ui-kit/v2'
-import { Heart, HeartOutline } from '@vicons/ionicons5'
+import { Button, Icon, requestFailureMessage, useToast, icons } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 
 const props = defineProps<{ personId: string }>()
@@ -44,7 +43,7 @@ async function toggle() {
     :loading="busy"
     @click="toggle"
     ><template #icon
-      ><Icon><component :is="close ? Heart : HeartOutline" /></Icon></template
+      ><Icon><component :is="close ? icons.hearted : icons.heart" /></Icon></template
     ></Button
   >
 </template>

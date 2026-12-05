@@ -10,7 +10,8 @@
   "node": {
     "version": "26.13.1",
     "run_frontend_tooling": true,
-    "run_knip": true
+    "run_knip": true,
+    "run_lint": true
   },
   "compose": {
     "deploy_dir": "/root/familyinator3000",

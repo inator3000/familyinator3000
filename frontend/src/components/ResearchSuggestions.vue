@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { Row, CardHeader, CardRows, SectionHeader, Button, Icon } from '@inator/ui-kit/v2'
-import { SearchOutline } from '@vicons/ionicons5'
+import { Row, CardHeader, CardRows, SectionHeader, Button, Icon, icons } from '@inator/ui-kit/v2'
 import type { Suggestion } from '../lib/suggestions'
 
 /** A person's Research suggestions, each with its action button: the person page's card and
@@ -40,7 +39,7 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
       <Row v-for="item in suggestions" :key="item.key" :interactive="false">
         <template v-if="!compact" #leading
           ><Icon aria-hidden="true" :size="18" class="fam-suggest__icon"
-            ><component :is="SearchOutline" /></Icon
+            ><component :is="icons.search" /></Icon
           ></template
         >
         <div class="fam-row-title">{{ item.title }}</div>

@@ -12,9 +12,9 @@ import {
   requestFailureMessage,
   TimeAgo,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, ref } from 'vue'
-import { ArrowUndoOutline } from '@vicons/ionicons5'
 import { isApiError } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord, UndoCounts } from '../../api/contracts'
@@ -181,7 +181,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
               @click="ask(job)"
             >
               <template #icon
-                ><Icon aria-hidden="true"><component :is="ArrowUndoOutline" /></Icon></template
+                ><Icon aria-hidden="true"><component :is="icons.undo" /></Icon></template
               >Undo this import
             </Button>
           </div>
@@ -213,7 +213,7 @@ const { pending: undoing, run: undo } = useAsyncAction(async () => {
           @click="undo"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="ArrowUndoOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.undo" /></Icon></template
           >Undo import
         </Button>
       </ModalFooter>

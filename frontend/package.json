@@ -8,6 +8,7 @@
     "api:check": "python3 ${CI_KIT_ROOT:-../../ci-kit}/scripts/frontend_tooling.py api-contracts check --root .. --project-name familyinator3000",
     "dev": "vite",
     "format": "biome format --write .",
+    "lint": "biome lint --config-path=node_modules/@inator/ui-kit/lint src tests",
     "test": "npm run test:node && npm run test:components",
     "test:node": "node --test tests/*.test.mjs",
     "test:components": "vitest run",
@@ -19,7 +20,6 @@
   },
   "dependencies": {
     "@inator/ui-kit": "2.75.0",
-    "@vicons/ionicons5": "^0.13.0",
     "leaflet": "1.9.4",
     "leaflet.markercluster": "1.5.3",
     "pinia": "^4.1.0",

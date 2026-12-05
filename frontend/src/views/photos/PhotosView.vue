@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CloudUploadOutline } from '@vicons/ionicons5'
 import {
   Button,
   Icon,
@@ -22,6 +21,7 @@ import {
   SelectChip,
   useCursorPager,
   LoadFailure,
+  icons,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MediaKind, MediaRecord, MediaSort, MediaSummary } from '../../api/contracts'
@@ -314,7 +314,7 @@ onMounted(() => {
           @click="uploading = true"
         >
           <template #icon
-            ><Icon aria-hidden="true"><CloudUploadOutline /></Icon></template
+            ><Icon aria-hidden="true"><icons.upload /></Icon></template
           >
         </PageAction>
       </template>

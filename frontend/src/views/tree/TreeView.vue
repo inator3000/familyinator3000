@@ -2,17 +2,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  AddOutline,
-  CloseOutline,
-  DownloadOutline,
-  ExpandOutline,
-  InformationCircleOutline,
-  LocateOutline,
-  OptionsOutline,
-  RemoveOutline,
-  TelescopeOutline,
-} from '@vicons/ionicons5'
-import {
   isNotFoundFailure,
   requestFailureMessage,
   Button,
@@ -29,6 +18,7 @@ import {
   Card,
   useStoredChoice,
   LoadFailure,
+  icons,
 } from '@inator/ui-kit/v2'
 import { formatCount } from '@inator/ui-kit/runtime'
 import { api } from '../../api/client'
@@ -885,7 +875,7 @@ const focusLabel = computed(() =>
           :aria-expanded="viewOpen"
           @click="viewOpen = !viewOpen"
         >
-          <Icon aria-hidden="true" :size="16"><component :is="OptionsOutline" /></Icon>View
+          <Icon aria-hidden="true" :size="16"><component :is="icons.options" /></Icon>View
         </button>
         <button
           v-if="!isMobile"
@@ -895,7 +885,7 @@ const focusLabel = computed(() =>
           aria-label="Export image"
           @click="openExport"
         >
-          <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
+          <Icon aria-hidden="true" :size="16"><component :is="icons.download" /></Icon>
         </button>
         <div v-if="!isMobile" class="tree-tool tree-tool--group inator-glass">
           <button
@@ -904,11 +894,11 @@ const focusLabel = computed(() =>
             aria-label="Zoom out"
             @click="canvas?.zoomBy(1 / 1.2)"
           >
-            <Icon aria-hidden="true" :size="14"><component :is="RemoveOutline" /></Icon>
+            <Icon aria-hidden="true" :size="14"><component :is="icons.minus" /></Icon>
           </button>
           <span class="tree-step__value tree-step__value--wide">{{ zoom }}%</span>
           <button type="button" class="tree-step" aria-label="Zoom in" @click="canvas?.zoomBy(1.2)">
-            <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>
+            <Icon aria-hidden="true" :size="14"><component :is="icons.add" /></Icon>
           </button>
         </div>
         <button
@@ -918,7 +908,7 @@ const focusLabel = computed(() =>
           aria-label="Fit the whole tree"
           @click="canvas?.fit()"
         >
-          <Icon aria-hidden="true" :size="16"><component :is="ExpandOutline" /></Icon>
+          <Icon aria-hidden="true" :size="16"><component :is="icons.maximize" /></Icon>
         </button>
         <button
           title="Centre on the focus"
@@ -927,7 +917,7 @@ const focusLabel = computed(() =>
           aria-label="Centre on the focus"
           @click="canvas?.centreOn(tree?.focus_id)"
         >
-          <Icon aria-hidden="true" :size="16"><component :is="LocateOutline" /></Icon>
+          <Icon aria-hidden="true" :size="16"><component :is="icons.locate" /></Icon>
         </button>
         <!-- Phones: View, Export and Research & edit in the top-right corner (Misaka 19138, 20820);
          under 375 px Export moves into the View sheet. -->
@@ -940,7 +930,7 @@ const focusLabel = computed(() =>
             :aria-expanded="viewOpen"
             @click="viewOpen = true"
           >
-            <Icon aria-hidden="true" :size="16"><component :is="OptionsOutline" /></Icon>
+            <Icon aria-hidden="true" :size="16"><component :is="icons.options" /></Icon>
           </button>
           <button
             v-if="!narrowPhone"
@@ -949,7 +939,7 @@ const focusLabel = computed(() =>
             aria-label="Export image"
             @click="openExport"
           >
-            <Icon aria-hidden="true" :size="16"><component :is="DownloadOutline" /></Icon>
+            <Icon aria-hidden="true" :size="16"><component :is="icons.download" /></Icon>
           </button>
         </template>
         <button
@@ -960,7 +950,7 @@ const focusLabel = computed(() =>
           :aria-pressed="research"
           @click="toggleResearch"
         >
-          <Icon aria-hidden="true" :size="16"><component :is="TelescopeOutline" /></Icon>
+          <Icon aria-hidden="true" :size="16"><component :is="icons.telescope" /></Icon>
         </button>
       </div>
       <InlineNotice
@@ -987,7 +977,7 @@ const focusLabel = computed(() =>
           aria-label="Clear the path"
           @click="clearPath"
         >
-          <Icon aria-hidden="true" :size="16"><component :is="CloseOutline" /></Icon>
+          <Icon aria-hidden="true" :size="16"><component :is="icons.close" /></Icon>
         </button>
       </div>
 
@@ -1060,7 +1050,7 @@ const focusLabel = computed(() =>
         aria-controls="tree-legend"
         @click="setLegend(true)"
       >
-        <Icon aria-hidden="true" :size="16"><component :is="InformationCircleOutline" /></Icon>
+        <Icon aria-hidden="true" :size="16"><component :is="icons.info" /></Icon>
       </button>
       <div
         v-else-if="!isMobile && desktopLegendShown"
@@ -1082,7 +1072,7 @@ const focusLabel = computed(() =>
           aria-label="Close the legend"
           @click="setLegend(false)"
         >
-          <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
+          <Icon aria-hidden="true" :size="14"><component :is="icons.close" /></Icon>
         </button>
       </div>
       <!-- Above the person card; a tall one scrolls rather than run under the toolbar, the capped
@@ -1109,7 +1099,7 @@ const focusLabel = computed(() =>
             aria-label="Close the legend"
             @click="setLegend(false)"
           >
-            <Icon aria-hidden="true" :size="14"><component :is="CloseOutline" /></Icon>
+            <Icon aria-hidden="true" :size="14"><component :is="icons.close" /></Icon>
           </button>
         </div>
       </div>
@@ -1169,9 +1159,7 @@ const focusLabel = computed(() =>
       <div v-if="isMobile && narrowPhone" class="tree-view-export fam-group-frame">
         <Row @activate="openExport">
           <template #leading
-            ><Icon aria-hidden="true" :size="18"
-              ><component :is="DownloadOutline" /></Icon
-            ></template
+            ><Icon aria-hidden="true" :size="18"><component :is="icons.download" /></Icon></template
           >
           <span class="tree-view-export__text">
             <span class="fam-row-title">Export image</span>

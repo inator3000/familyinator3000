@@ -6,18 +6,10 @@ import {
   type PhotoViewerAction,
   type PhotoViewerItem,
   requestFailureMessage,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import {
-  CloseOutline,
-  CreateOutline,
-  DownloadOutline,
-  LinkOutline,
-  PersonCircleOutline,
-  PersonRemoveOutline,
-  TrashOutline,
-} from '@vicons/ionicons5'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import { api } from '../api/client'
 import type { MediaLink, MediaRecord } from '../api/contracts'
@@ -201,33 +193,33 @@ const actions = computed<PhotoViewerAction[]>(() => {
   const write = auth.canWrite
   const locked = archive.active
   return [
-    { key: 'edit', label: 'Edit', icon: CreateOutline, hidden: !write, disabled: !media || locked },
+    { key: 'edit', label: 'Edit', icon: icons.edit, hidden: !write, disabled: !media || locked },
     {
       key: 'link',
       label: 'Link to…',
-      icon: LinkOutline,
+      icon: icons.link,
       hidden: !write,
       disabled: !media || locked,
     },
     {
       key: 'portrait',
       label: isPortrait.value ? 'Change portrait' : 'Set as portrait',
-      icon: PersonCircleOutline,
+      icon: icons.accounts,
       hidden: !write || !canPortrait.value,
       disabled: locked,
     },
     {
       key: 'remove-portrait',
       label: 'Remove portrait',
-      icon: PersonRemoveOutline,
+      icon: icons.removePerson,
       hidden: !write || !isPortrait.value,
       disabled: locked,
     },
-    { key: 'download', label: 'Download', icon: DownloadOutline, disabled: !media },
+    { key: 'download', label: 'Download', icon: icons.download, disabled: !media },
     {
       key: 'delete',
       label: 'Delete',
-      icon: TrashOutline,
+      icon: icons.delete,
       tone: 'danger',
       hidden: !write,
       disabled: !media || locked,
@@ -359,7 +351,7 @@ async function removePortrait(media: MediaRecord) {
             :disabled="archive.active || busy"
             @click="unlink(recordOf(item)!, link)"
           >
-            <Icon aria-hidden="true" :size="12"><CloseOutline /></Icon>
+            <Icon aria-hidden="true" :size="12"><icons.close /></Icon>
           </button>
         </span>
       </div>

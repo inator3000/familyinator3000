@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Icon } from '@inator/ui-kit/v2'
+import { Icon, icons } from '@inator/ui-kit/v2'
 import { computed, ref } from 'vue'
-import { AddOutline } from '@vicons/ionicons5'
 import type { MediaKind } from '../api/contracts'
 import type { MediaTileItem, UploadTarget } from '../lib/media'
 import { useAuthStore } from '../stores/auth'
@@ -64,7 +63,7 @@ function closed(value: boolean) {
       :disabled="archive.active"
       @click="uploading = true"
     >
-      <Icon aria-hidden="true" :size="18"><AddOutline /></Icon>
+      <Icon aria-hidden="true" :size="18"><icons.add /></Icon>
       <span>{{ addLabel }}</span>
     </button>
     <MediaViewer

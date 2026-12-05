@@ -18,9 +18,9 @@ import {
   usePolling,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { CloudUploadOutline, GitNetworkOutline } from '@vicons/ionicons5'
 import { api } from '../../api/client'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import {
@@ -334,7 +334,7 @@ watch(
               :to="{ path: '/tree', query: { focus: firstPerson } }"
             >
               <template #icon
-                ><Icon aria-hidden="true"><component :is="GitNetworkOutline" /></Icon></template
+                ><Icon aria-hidden="true"><component :is="icons.tree" /></Icon></template
               >
               Open the tree
             </Button>
@@ -396,7 +396,7 @@ watch(
 
       <ImportHistory :items="jobs" :can-write="auth.canWrite" @changed="adopt" />
       <p v-if="!auth.canWrite" class="fam-row-sub">
-        <Icon aria-hidden="true"><component :is="CloudUploadOutline" /></Icon>
+        <Icon aria-hidden="true"><component :is="icons.upload" /></Icon>
         Only owners and editors import.
       </p>
     </template>

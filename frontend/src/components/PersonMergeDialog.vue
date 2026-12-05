@@ -15,9 +15,9 @@ import {
   requestFailureMessage,
   Eyebrow,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { AlertCircle, GitMergeOutline, SwapHorizontalOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type {
   ChildRelation,
@@ -361,7 +361,7 @@ const title = computed(() =>
         <div class="person-merge__swap">
           <Button variant="soft" size="small" :disabled="pending" @click="swap">
             <template #icon
-              ><Icon aria-hidden="true"><component :is="SwapHorizontalOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.transactions" /></Icon></template
             >Keep
             {{ shortName(source!) }}
             instead
@@ -384,7 +384,7 @@ const title = computed(() =>
               <span class="fam-chip-row">
                 <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
                   <template #leading
-                    ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
                   >{{ text }}
                 </ToneChip>
               </span>
@@ -447,7 +447,7 @@ const title = computed(() =>
           @click="merge"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="GitMergeOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.merge" /></Icon></template
           >Merge
         </Button>
       </ModalFooter>

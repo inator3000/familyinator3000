@@ -15,9 +15,9 @@ import {
   Button,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, onMounted, ref, watch } from 'vue'
-import { ImagesOutline, TrashOutline } from '@vicons/ionicons5'
 import { api } from '../../api/client'
 import type { MissingMediaItem, MissingMediaList } from '../../api/contracts'
 import { attachMissing, importFailureMessage } from '../../lib/imports'
@@ -186,7 +186,7 @@ watch(attaching, (value) => emit('attaching', value))
           @click="ask(null)"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
           >Delete all
         </Button>
       </template>
@@ -229,7 +229,7 @@ watch(attaching, (value) => emit('attaching', value))
             @click="ask(item)"
           >
             <template #icon
-              ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
             >
           </Button>
         </li>
@@ -260,7 +260,7 @@ watch(attaching, (value) => emit('attaching', value))
       </div>
       <InlineNotice v-if="note" tone="info">
         <template #icon
-          ><Icon aria-hidden="true"><component :is="ImagesOutline" /></Icon></template
+          ><Icon aria-hidden="true"><component :is="icons.photos" /></Icon></template
         >{{ note }}
       </InlineNotice>
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
@@ -287,7 +287,7 @@ watch(attaching, (value) => emit('attaching', value))
           @click="remove"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
           >
           {{ asked?.item ? 'Delete file' : 'Delete all' }}
         </Button>

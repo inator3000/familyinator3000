@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { AddOutline, AlertCircle, CreateOutline, LocationOutline } from '@vicons/ionicons5'
 import {
   Icon,
   CardContent,
@@ -12,6 +11,7 @@ import {
   ToneChip,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { Person, PersonEvent } from '../api/contracts'
@@ -148,7 +148,7 @@ function thumbLabel(event: PersonEvent): string {
     <CardHeader title="Events" :hint="hint">
       <template #actions>
         <CardAction label="Add event" :disabled="archive.active" @click="openEvent()"
-          ><Icon><component :is="AddOutline" /></Icon></CardAction
+          ><Icon><component :is="icons.add" /></Icon></CardAction
         >
       </template>
     </CardHeader><CardContent>
@@ -201,7 +201,7 @@ function thumbLabel(event: PersonEvent): string {
                   class="timeline__edit"
                   :disabled="archive.active"
                   @click="openEvent({ eventId: item.event.id })"
-                  ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                  ><Icon><component :is="icons.edit" /></Icon></CardAction
                 >
               </span>
             </div>
@@ -217,7 +217,7 @@ function thumbLabel(event: PersonEvent): string {
             </div>
             <div v-if="item.event.place || item.event.place_text" class="timeline__place">
               <Icon aria-hidden="true" class="timeline__pin" :size="12"
-                ><component :is="LocationOutline" /></Icon
+                ><component :is="icons.places" /></Icon
               >
               <PlaceLines :place="item.event.place" :text="item.event.place_text" />
             </div>
@@ -231,7 +231,7 @@ function thumbLabel(event: PersonEvent): string {
               <div class="timeline__compare">
                 <ToneChip compact color="var(--fam-conflict)">
                   <template #leading
-                    ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
                   >
                   Preferred of {{ item.claims.length + 1 }} records
                 </ToneChip>
@@ -266,7 +266,7 @@ function thumbLabel(event: PersonEvent): string {
                     :label="`Edit the ${claim.date?.display ?? 'undated'} record`"
                     :disabled="archive.active || switching"
                     @click="openEvent({ eventId: claim.id })"
-                    ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                    ><Icon><component :is="icons.edit" /></Icon></CardAction
                   >
                 </span>
               </div>

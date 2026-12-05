@@ -16,15 +16,9 @@ import {
   SegmentedPicker,
   requestFailureMessage,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, nextTick, ref, watch } from 'vue'
-import {
-  AddOutline,
-  ArrowDownOutline,
-  ArrowUpOutline,
-  ChevronDownOutline,
-  ChevronForwardOutline,
-} from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type { Name, NameType, Person, PersonPatch, Sex } from '../api/contracts'
 import {
@@ -404,7 +398,7 @@ async function submit() {
               :disabled="place(row) === 1 || saving"
               @click="move(row, -1)"
             >
-              <Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon>
+              <Icon aria-hidden="true"><component :is="icons.up" /></Icon>
             </CardAction>
             <CardAction
               :label="`Move name ${place(row)} down`"
@@ -412,7 +406,7 @@ async function submit() {
               :disabled="place(row) === kept.length || saving"
               @click="move(row, 1)"
             >
-              <Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon>
+              <Icon aria-hidden="true"><component :is="icons.down" /></Icon>
             </CardAction>
           </template>
           <div class="fam-edit__name">
@@ -485,7 +479,7 @@ async function submit() {
             >
               <template #icon
                 ><Icon aria-hidden="true"
-                  ><component :is="row.more ? ChevronDownOutline : ChevronForwardOutline" /></Icon
+                  ><component :is="row.more ? icons.expand : icons.forward" /></Icon
                 ></template
               >
               {{ row.more ? 'Less' : 'More' }}:
@@ -529,9 +523,7 @@ async function submit() {
             >
               <template #icon
                 ><Icon aria-hidden="true"
-                  ><component
-                    :is="row.sources ? ChevronDownOutline : ChevronForwardOutline"
-                  /></Icon
+                  ><component :is="row.sources ? icons.expand : icons.forward" /></Icon
                 ></template
               >
               Sources for this name{{ row.citations.length ? ` · ${row.citations.length}` : '' }}
@@ -558,7 +550,7 @@ async function submit() {
           @click="addName"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="AddOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.add" /></Icon></template
           >Add name
         </Button>
 

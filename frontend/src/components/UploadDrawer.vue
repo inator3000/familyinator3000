@@ -8,9 +8,9 @@ import {
   Modal,
   SegmentedPicker,
   Button,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
-import { AlertCircle, CheckmarkCircle } from '@vicons/ionicons5'
 import type { MediaKind, MediaRecord } from '../api/contracts'
 import {
   ACCEPT,
@@ -185,14 +185,14 @@ function percent(row: Row) {
             <span class="fam-upload__name fam-ellipsis">{{ row.file.name }}</span>
             <span class="fam-upload__size">{{ formatBytes(row.file.size) }}</span>
             <Icon v-if="row.state === 'done'" :size="16" class="fam-upload__ok" label="Stored"
-              ><CheckmarkCircle /></Icon
+              ><icons.success /></Icon
             >
             <Icon
               v-else-if="row.state === 'failed'"
               :size="16"
               class="fam-upload__bad"
               label="Refused"
-              ><AlertCircle /></Icon
+              ><icons.alert /></Icon
             >
             <span v-else class="fam-upload__percent">{{
               row.state === 'waiting' ? 'waiting' : percent(row)

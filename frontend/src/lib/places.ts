@@ -1,28 +1,19 @@
+import { icons } from '@inator/ui-kit/v2'
 import type { Component } from 'vue'
-import {
-  BusinessOutline,
-  EarthOutline,
-  GridOutline,
-  HomeOutline,
-  LeafOutline,
-  LocationOutline,
-  MapOutline,
-  PeopleCircleOutline,
-} from '@vicons/ionicons5'
 import { isApiError } from '@inator/ui-kit/api'
 import type { DateRead, DateValue, PlaceAt, PlaceRef, PlaceType } from '../api/contracts'
 import { partText } from './dates'
 import { fieldErrors } from './errors'
 
 export const PLACE_TYPES: { value: PlaceType; label: string; icon: Component }[] = [
-  { value: 'settlement', label: 'Settlement', icon: HomeOutline },
-  { value: 'district', label: 'District', icon: GridOutline },
-  { value: 'region', label: 'Region', icon: MapOutline },
-  { value: 'country', label: 'Country', icon: EarthOutline },
-  { value: 'parish', label: 'Parish', icon: PeopleCircleOutline },
-  { value: 'building', label: 'Building', icon: BusinessOutline },
-  { value: 'cemetery', label: 'Cemetery', icon: LeafOutline },
-  { value: 'other', label: 'Other', icon: LocationOutline },
+  { value: 'settlement', label: 'Settlement', icon: icons.home },
+  { value: 'district', label: 'District', icon: icons.grid },
+  { value: 'region', label: 'Region', icon: icons.map },
+  { value: 'country', label: 'Country', icon: icons.earth },
+  { value: 'parish', label: 'Parish', icon: icons.church },
+  { value: 'building', label: 'Building', icon: icons.building },
+  { value: 'cemetery', label: 'Cemetery', icon: icons.farm },
+  { value: 'other', label: 'Other', icon: icons.places },
 ]
 
 export function placeTypeLabel(type: PlaceType): string {
@@ -30,7 +21,7 @@ export function placeTypeLabel(type: PlaceType): string {
 }
 
 export function placeTypeIcon(type: PlaceType): Component {
-  return PLACE_TYPES.find((item) => item.value === type)?.icon ?? LocationOutline
+  return PLACE_TYPES.find((item) => item.value === type)?.icon ?? icons.places
 }
 
 /** How a record shows its place: the full name as of the record's date, and

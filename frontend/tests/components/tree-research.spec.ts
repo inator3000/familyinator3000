@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
+import { icons } from '@inator/ui-kit/v2'
 
 // The real API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {
@@ -785,12 +785,12 @@ describe('research mode on the tree page', () => {
 
   it('points the Parent and Child quick-adds where the tree draws them', async () => {
     // Misaka 19073: with "Children above, ancestors below" a parent is added below the card.
-    const drawn = (icon: typeof ArrowUpOutline) => mount(icon).element.innerHTML
+    const drawn = (icon: typeof icons.up) => mount(icon).element.innerHTML
     const arrow = (label: string) => {
       const svg = [...document.body.querySelectorAll('.fam-panel__add')]
         .find((b) => b.textContent?.trim() === label)!
         .querySelector('svg')!.innerHTML
-      return svg === drawn(ArrowUpOutline) ? 'up' : svg === drawn(ArrowDownOutline) ? 'down' : svg
+      return svg === drawn(icons.up) ? 'up' : svg === drawn(icons.down) ? 'down' : svg
     }
     const before = SETTINGS.newer_on_top
     try {

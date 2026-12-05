@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Icon, Eyebrow } from '@inator/ui-kit/v2'
-import { LocationOutline } from '@vicons/ionicons5'
+import { Icon, Eyebrow, icons } from '@inator/ui-kit/v2'
 import { eventPath, roleLabel } from '../../lib/events'
 import { placeLines, placePath } from '../../lib/places'
 import { citedSources } from '../../lib/proof'
@@ -80,7 +79,7 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
               </span>
             </div>
             <div v-if="place" class="tl-event__place">
-              <Icon :size="13" class="tl-event__pin"><LocationOutline /></Icon>
+              <Icon :size="13" class="tl-event__pin"><icons.places /></Icon>
               <span class="tl-event__place-lines">
                 <RouterLink
                   v-if="event.place"

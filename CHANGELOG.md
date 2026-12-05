@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- ui-kit v2: every icon comes from the kit (`icons`, `navIcons`; kit 2.67.0) instead of `@vicons/ionicons5`, which leaves `package.json`. The drawings are the kit's Lucide ones (1.75 stroke) instead of Ionicons: the same meanings in a slightly lighter line; the sidebar's Tree, Timeline, People, Places, Map, Photos and Sources take the kit's menu icons. Three filled Ionicons become outlines (the alert circle, the success tick); the filled heart stays filled (`hearted`). `npm run lint` runs the kit's Biome rule that refuses a direct icon-package import, and `.ci/app.json` sets `node.run_lint`, so CI checks it.
+
 - ui-kit v2: naive-ui is gone. App.vue drops `NConfigProvider`, `darkTheme` and the root kit's `createInatorTheme` (nothing in the app draws a naive component any more); `naive-ui` leaves `package.json` (with date-fns, lodash-es and the rest of its tree) and the build's `naive-ui-shell`, `dates` and `lodash` chunks go: the JS the build writes is ~100 kB smaller (1.63 → 1.53 MB). The specs lose their `useMessage` mocks and naive providers; a dialog's × is checked disabled while an edit saves. Nothing on screen changes.
 
 - ui-kit v2: @inator/ui-kit 2.75.0 (from 2.59.0). The Map's place panel and the Tree's View window are the kit's v2 `FloatingPanel` instead of the root one: still a window over a live map or tree that closes on a press outside it, on its × or on Esc; it still drags by its header or moves with the arrow keys on its title, and opens centred as before. On a phone both are the v2 sheet instead of naive's drawer. Esc closes it while the focus is in it (it takes the focus on open). The root `FloatingPanel` is no longer used.

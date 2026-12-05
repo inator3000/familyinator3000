@@ -2,14 +2,6 @@
 import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import {
-  AddOutline,
-  AlertCircle,
-  CreateOutline,
-  GitNetworkOutline,
-  HomeOutline,
-  TrashOutline,
-} from '@vicons/ionicons5'
-import {
   Button,
   ActionMenu,
   CardAction,
@@ -32,6 +24,7 @@ import {
   Eyebrow,
   LoadFailure,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
@@ -487,13 +480,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
               <div class="fam-chip-row person-head__chips">
                 <ToneChip v-if="homeId === p.id" compact tone="brand">
                   <template #leading
-                    ><Icon aria-hidden="true"><component :is="HomeOutline" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.home" /></Icon></template
                   >Home person
                 </ToneChip>
                 <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
                 <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
                   <template #leading
-                    ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+                    ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
                   >
                   {{ text }}
                 </ToneChip>
@@ -532,7 +525,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 title="Open in tree"
                 :to="{ path: '/tree', query: { focus: p.id } }"
                 ><template #icon
-                  ><Icon><component :is="GitNetworkOutline" /></Icon></template
+                  ><Icon><component :is="icons.tree" /></Icon></template
                 ></Button
               >
               <Button
@@ -544,7 +537,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 :disabled="archive.active"
                 @click="editing = true"
                 ><template #icon
-                  ><Icon><component :is="CreateOutline" /></Icon></template
+                  ><Icon><component :is="icons.edit" /></Icon></template
                 ></Button
               >
               <ActionMenu
@@ -602,7 +595,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             ><CardHeader title="Relatives">
               <template v-if="auth.canWrite" #actions>
                 <CardAction label="Add relative" :disabled="archive.active" @click="addRelative"
-                  ><Icon><component :is="AddOutline" /></Icon></CardAction
+                  ><Icon><component :is="icons.add" /></Icon></CardAction
                 >
               </template>
             </CardHeader>
@@ -630,7 +623,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       label="Edit parents' family"
                       :disabled="archive.active"
                       @click="editFamily(family.family_id)"
-                      ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                      ><Icon><component :is="icons.edit" /></Icon></CardAction
                     >
                   </div>
                   <Row
@@ -669,7 +662,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     :disabled="archive.active"
                     @click="openAdd('parent', 'male')"
                   >
-                    <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add
+                    <Icon aria-hidden="true" :size="14"><component :is="icons.add" /></Icon>Add
                     father
                   </button>
                   <button
@@ -679,7 +672,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     :disabled="archive.active"
                     @click="openAdd('parent', 'female')"
                   >
-                    <Icon aria-hidden="true" :size="14"><component :is="AddOutline" /></Icon>Add
+                    <Icon aria-hidden="true" :size="14"><component :is="icons.add" /></Icon>Add
                     mother
                   </button>
                 </div>
@@ -722,7 +715,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     "
                     :disabled="archive.active"
                     @click="editFamily(family.family_id)"
-                    ><Icon><component :is="CreateOutline" /></Icon></CardAction
+                    ><Icon><component :is="icons.edit" /></Icon></CardAction
                   >
                 </div>
                 <template v-if="family.partner">
@@ -917,7 +910,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <Button :disabled="deleting" @click="confirming = false">Cancel</Button>
           <Button tone="danger" :loading="deleting" :disabled="archive.active" @click="remove">
             <template #icon
-              ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.delete" /></Icon></template
             >Delete
           </Button>
         </ModalFooter>

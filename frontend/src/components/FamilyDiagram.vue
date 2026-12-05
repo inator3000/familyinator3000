@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { CardAction, Icon, LoadFailure } from '@inator/ui-kit/v2'
+import { CardAction, Icon, LoadFailure, icons } from '@inator/ui-kit/v2'
 import { useRouter } from 'vue-router'
-import { GitNetworkOutline } from '@vicons/ionicons5'
 import type { Tree } from '../api/contracts'
 import { useIsMobile } from '../lib/viewport'
 import { useTreeSettingsStore } from '../stores/treeSettings'
@@ -68,7 +67,7 @@ function openTree(request: { personId: string }) {
         v-if="isMobile"
         label="Open in tree"
         :to="{ path: '/tree', query: { focus: personId } }"
-        ><Icon><GitNetworkOutline /></Icon></CardAction
+        ><Icon><icons.tree /></Icon></CardAction
       >
     </div>
   </div>

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { ChevronDownOutline } from '@vicons/ionicons5'
-import { Icon, Row, SearchInput, Eyebrow, useAnchoredPopover } from '@inator/ui-kit/v2'
+import { Icon, Row, SearchInput, Eyebrow, useAnchoredPopover, icons } from '@inator/ui-kit/v2'
 import { api } from '../api/client'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
@@ -115,9 +114,7 @@ function pick(id: string) {
       <span class="fam-picker__name">{{
         focus ? (compact ? focus.short : focus.name) : 'Choose'
       }}</span>
-      <Icon aria-hidden="true" v-if="!compact" :size="14"
-        ><component :is="ChevronDownOutline" /></Icon
-      >
+      <Icon aria-hidden="true" v-if="!compact" :size="14"><component :is="icons.expand" /></Icon>
     </button>
     <div
       v-if="open"

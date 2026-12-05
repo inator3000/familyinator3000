@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { CreateOutline, GitMergeOutline, TrashOutline } from '@vicons/ionicons5'
 import {
   Button,
   ActionMenu,
@@ -22,6 +21,7 @@ import {
   Eyebrow,
   LoadFailure,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -368,7 +368,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   :disabled="archive.active"
                   @click="editing = true"
                   ><template #icon
-                    ><Icon><CreateOutline /></Icon></template
+                    ><Icon><icons.edit /></Icon></template
                   ></Button
                 >
                 <Button
@@ -379,7 +379,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   :disabled="archive.active"
                   @click="askMerge"
                   ><template #icon
-                    ><Icon><GitMergeOutline /></Icon></template
+                    ><Icon><icons.merge /></Icon></template
                   ></Button
                 >
 
@@ -393,7 +393,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   @click="askDelete"
                 >
                   <template #icon
-                    ><Icon><component :is="TrashOutline" /></Icon></template
+                    ><Icon><component :is="icons.delete" /></Icon></template
                   >
                 </Button>
               </template>
@@ -666,7 +666,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
           <Button :disabled="deleting" @click="confirming = false">Cancel</Button>
           <Button v-if="inUse" @click="mergeInstead">
             <template #icon
-              ><Icon><component :is="GitMergeOutline" /></Icon></template
+              ><Icon><component :is="icons.merge" /></Icon></template
             >Merge into another place
           </Button>
           <Button
@@ -677,7 +677,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             @click="remove"
           >
             <template #icon
-              ><Icon><component :is="TrashOutline" /></Icon></template
+              ><Icon><component :is="icons.delete" /></Icon></template
             >Delete
           </Button>
         </ModalFooter>

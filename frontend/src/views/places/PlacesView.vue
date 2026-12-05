@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AddOutline } from '@vicons/ionicons5'
 import {
   Button,
   AutoLoadMore,
@@ -22,6 +21,7 @@ import {
   CardContent,
   CardRows,
   LoadFailure,
+  icons,
 } from '@inator/ui-kit/v2'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../../api/client'
@@ -193,7 +193,7 @@ onMounted(() => void pager.reset())
           @click="adding = true"
         >
           <template #icon
-            ><Icon><AddOutline /></Icon></template
+            ><Icon><icons.add /></Icon></template
           >
         </PageAction>
       </template>

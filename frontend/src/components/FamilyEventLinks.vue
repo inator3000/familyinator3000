@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { AddOutline, HeartDislikeOutline, HeartOutline } from '@vicons/ionicons5'
-import { Icon, CardAction } from '@inator/ui-kit/v2'
+import { Icon, CardAction, icons } from '@inator/ui-kit/v2'
 import type { PartnerFamily } from '../api/contracts'
 import { eventPath } from '../lib/events'
 import { placeFull } from '../lib/places'
@@ -26,8 +25,8 @@ const auth = useAuthStore()
 const lines = computed(() =>
   (
     [
-      ['marriage', 'Married', HeartOutline, props.family.marriage],
-      ['divorce', 'Divorced', HeartDislikeOutline, props.family.divorce],
+      ['marriage', 'Married', icons.heart, props.family.marriage],
+      ['divorce', 'Divorced', icons.heartOff, props.family.divorce],
     ] as const
   ).flatMap(([type, verb, icon, record]) => {
     if (!record) return []
@@ -56,7 +55,7 @@ const lines = computed(() =>
     </div>
     <div v-if="!family.marriage" class="fam-family-events__line">
       <Icon aria-hidden="true" class="fam-family-events__icon" :size="13"
-        ><component :is="HeartOutline" /></Icon
+        ><component :is="icons.heart" /></Icon
       >
       <span class="fam-family-events__text fam-family-events__text--none"
         >No marriage recorded</span
@@ -66,7 +65,7 @@ const lines = computed(() =>
         label="Add marriage"
         :disabled="archive.active"
         @click="emit('open', { familyId: family.family_id, type: 'marriage' })"
-        ><Icon><component :is="AddOutline" /></Icon></CardAction
+        ><Icon><component :is="icons.add" /></Icon></CardAction
       >
     </div>
   </div>

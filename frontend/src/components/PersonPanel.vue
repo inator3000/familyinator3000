@@ -1,20 +1,6 @@
 <script setup lang="ts">
 import { type Component, computed } from 'vue'
-import {
-  AlertCircle,
-  ArrowDownOutline,
-  ArrowUpOutline,
-  ChevronDownOutline,
-  ChevronUpOutline,
-  CloseOutline,
-  CreateOutline,
-  GitNetworkOutline,
-  HeartOutline,
-  LocateOutline,
-  OpenOutline,
-  PeopleOutline,
-} from '@vicons/ionicons5'
-import { ActionMenu, Button, Icon, Row, SectionHeader, ToneChip } from '@inator/ui-kit/v2'
+import { ActionMenu, Button, Icon, Row, SectionHeader, ToneChip, icons } from '@inator/ui-kit/v2'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import type { RelationLanguage } from '../lib/treePath'
 import {
@@ -70,13 +56,13 @@ const emit = defineEmits<{
 // API keep `partner`). Each has its own icon: up, a heart, down, side by side. Parent and Child
 // point where the tree draws them, so they swap with "Children above, ancestors below".
 const quickAdd = computed<{ relation: RelativeKind; label: string; icon: Component }[]>(() => {
-  const up = props.newerOnTop ? ArrowDownOutline : ArrowUpOutline
-  const down = props.newerOnTop ? ArrowUpOutline : ArrowDownOutline
+  const up = props.newerOnTop ? icons.down : icons.up
+  const down = props.newerOnTop ? icons.up : icons.down
   return [
     { relation: 'parent', label: 'Parent', icon: up },
-    { relation: 'partner', label: 'Spouse', icon: HeartOutline },
+    { relation: 'partner', label: 'Spouse', icon: icons.heart },
     { relation: 'child', label: 'Child', icon: down },
-    { relation: 'sibling', label: 'Sibling', icon: PeopleOutline },
+    { relation: 'sibling', label: 'Sibling', icon: icons.people },
   ]
 })
 const conflicts = computed(() =>
@@ -125,7 +111,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           <span>{{ kinship }}</span>
           <Button size="small" @click="emit('path')">
             <template #icon
-              ><Icon aria-hidden="true"><component :is="GitNetworkOutline" /></Icon></template
+              ><Icon aria-hidden="true"><component :is="icons.tree" /></Icon></template
             >
             {{ pathShown ? 'Hide path' : 'Show path' }}
           </Button>
@@ -152,7 +138,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           @click="emit('close')"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="CloseOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.close" /></Icon></template
           >
         </Button>
         <Button
@@ -165,7 +151,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           @click="emit('edit')"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="CreateOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.edit" /></Icon></template
           >
         </Button>
         <Button
@@ -177,7 +163,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
           :to="`/people/${person.id}`"
         >
           <template #icon
-            ><Icon aria-hidden="true"><component :is="OpenOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.external" /></Icon></template
           >
         </Button>
       </div>
@@ -189,7 +175,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
     >
       <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
         <template #leading
-          ><Icon aria-hidden="true"><component :is="AlertCircle" /></Icon></template
+          ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
         >
         {{ text }}
       </ToneChip>
@@ -276,7 +262,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
         <Button variant="primary" size="small" :to="`/people/${person.id}`">Open profile</Button>
         <Button size="small" @click="emit('centre')">
           <template #icon
-            ><Icon aria-hidden="true"><component :is="LocateOutline" /></Icon></template
+            ><Icon aria-hidden="true"><component :is="icons.locate" /></Icon></template
           >
           {{ isFocus ? 'Centre' : 'Centre here' }}
         </Button>
@@ -290,9 +276,7 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       :aria-expanded="expanded"
       @click="expanded = !expanded"
     >
-      <Icon aria-hidden="true"
-        ><component :is="expanded ? ChevronDownOutline : ChevronUpOutline" /></Icon
-      >
+      <Icon aria-hidden="true"><component :is="expanded ? icons.expand : icons.collapse" /></Icon>
       {{ expanded ? 'Less' : 'Relatives and more' }}
     </button>
   </aside>

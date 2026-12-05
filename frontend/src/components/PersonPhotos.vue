@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
-import { Icon, CardContent, CardAction, Card, CardHeader } from '@inator/ui-kit/v2'
+import { Icon, CardContent, CardAction, Card, CardHeader, icons } from '@inator/ui-kit/v2'
 import type { Box, MediaRecord, MediaRef, PortraitRecord } from '../api/contracts'
 import { useAuthStore } from '../stores/auth'
 import CropEditor from './CropEditor.vue'
@@ -71,7 +70,7 @@ function uploadClosed(value: boolean) {
     <CardHeader title="Photos & scans" :hint="media.length ? String(media.length) : ''">
       <template v-if="auth.canWrite" #actions>
         <CardAction label="Add photos" :disabled="archive.active" @click="uploading = true"
-          ><Icon><component :is="AddOutline" /></Icon></CardAction
+          ><Icon><component :is="icons.add" /></Icon></CardAction
         >
       </template>
     </CardHeader><CardContent>
@@ -89,7 +88,7 @@ function uploadClosed(value: boolean) {
         :disabled="archive.active"
         @click="uploading = true"
       >
-        <Icon aria-hidden="true" :size="18"><ImagesOutline /></Icon>
+        <Icon aria-hidden="true" :size="18"><icons.photos /></Icon>
         <span>No photos yet · <span class="fam-photos__add">Add</span></span>
       </button>
     </CardContent><MediaViewer

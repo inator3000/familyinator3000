@@ -2,15 +2,6 @@
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
-  ArchiveOutline,
-  GitNetworkOutline,
-  ImagesOutline,
-  LocationOutline,
-  MapOutline,
-  PeopleOutline,
-  TimeOutline,
-} from '@vicons/ionicons5'
-import {
   AppScaffold,
   InlineNotice,
   JoinWorkspaceRoute,
@@ -53,13 +44,13 @@ watch(
 const tab = { phoneTab: true }
 const menuOptions = [
   menuItem('Dashboard', '/', navIcons.dashboard, tab),
-  menuItem('Tree', '/tree', GitNetworkOutline, tab),
-  menuItem('Timeline', '/timeline', TimeOutline),
-  menuItem('People', '/people', PeopleOutline, tab),
-  menuItem('Places', '/places', LocationOutline),
-  menuItem('Map', '/map', MapOutline),
-  menuItem('Photos', '/photos', ImagesOutline, tab),
-  menuItem('Sources', '/sources', ArchiveOutline),
+  menuItem('Tree', '/tree', navIcons.tree, tab),
+  menuItem('Timeline', '/timeline', navIcons.timeline),
+  menuItem('People', '/people', navIcons.people, tab),
+  menuItem('Places', '/places', navIcons.places),
+  menuItem('Map', '/map', navIcons.map),
+  menuItem('Photos', '/photos', navIcons.photos, tab),
+  menuItem('Sources', '/sources', navIcons.sources),
 ]
 // A person's page belongs to People; the tree and the map own the whole canvas.
 const menuValue = computed(() => {

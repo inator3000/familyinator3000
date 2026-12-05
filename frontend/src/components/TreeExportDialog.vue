@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { DownloadOutline } from '@vicons/ionicons5'
 import {
   Button,
   Field,
@@ -12,6 +11,7 @@ import {
   Icon,
   useToast,
   useAsyncAction,
+  icons,
 } from '@inator/ui-kit/v2'
 import { downloadBlob } from '@inator/ui-kit/runtime'
 import type { Tree } from '../api/contracts'
@@ -149,7 +149,7 @@ const { pending, run: exportImage } = useAsyncAction(async () => {
         <Button :disabled="pending" @click="show = false">Cancel</Button>
         <Button variant="primary" :loading="pending" @click="exportImage">
           <template #icon
-            ><Icon><component :is="DownloadOutline" /></Icon></template
+            ><Icon><component :is="icons.download" /></Icon></template
           >
           Export
         </Button>

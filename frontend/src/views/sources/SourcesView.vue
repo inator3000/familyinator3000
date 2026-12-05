@@ -2,7 +2,6 @@
 import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AddOutline } from '@vicons/ionicons5'
 import {
   Button,
   Icon,
@@ -24,6 +23,7 @@ import {
   SelectChip,
   useCursorPager,
   LoadFailure,
+  icons,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { SourceRecord, SourceSort, SourceSummary } from '../../api/contracts'
@@ -160,7 +160,7 @@ onMounted(() => void pager.reset())
           @click="adding = true"
         >
           <template #icon
-            ><Icon aria-hidden="true"><AddOutline /></Icon></template
+            ><Icon aria-hidden="true"><icons.add /></Icon></template
           >
         </PageAction>
       </template>

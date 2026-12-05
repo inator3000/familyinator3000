@@ -2,17 +2,6 @@
 import { type Component, computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  AddOutline,
-  AlertCircleOutline,
-  CalendarOutline,
-  ImageOutline,
-  ChevronForwardOutline,
-  CopyOutline,
-  CreateOutline,
-  HelpOutline,
-  PeopleOutline,
-} from '@vicons/ionicons5'
-import {
   Button,
   Icon,
   DashboardHeader,
@@ -35,6 +24,7 @@ import {
   Eyebrow,
   LoadFailure,
   TimeAgo,
+  icons,
 } from '@inator/ui-kit/v2'
 import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, UpcomingPage } from '../../api/contracts'
@@ -206,13 +196,13 @@ interface ResearchItem {
 }
 /** The rows without a list to open, by what they count. */
 const ICONS: Partial<Record<ResearchItem['key'], Component>> = {
-  conflicts: AlertCircleOutline,
-  duplicates: CopyOutline,
-  birth: CalendarOutline,
-  death: CalendarOutline,
-  photo: ImageOutline,
-  names: CreateOutline,
-  sex: HelpOutline,
+  conflicts: icons.alert,
+  duplicates: icons.copy,
+  birth: icons.date,
+  death: icons.date,
+  photo: icons.photo,
+  names: icons.edit,
+  sex: icons.help,
 }
 const research = computed(() => {
   const r = board.value?.research
@@ -316,7 +306,7 @@ function saved(person: PersonSummary) {
           @click="adding = true"
         >
           <template #icon
-            ><Icon aria-hidden="true"><AddOutline /></Icon></template
+            ><Icon aria-hidden="true"><icons.add /></Icon></template
           >
         </PageAction>
       </template>
@@ -517,14 +507,14 @@ function saved(person: PersonSummary) {
                       :size="18"
                       :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
                       ><component
-                        :is="item.key === 'conflicts' ? AlertCircleOutline : PeopleOutline"
+                        :is="item.key === 'conflicts' ? icons.alert : icons.people"
                       /></Icon
                     >
                   </template>
                   <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
                   <template #trailing
                     ><Icon aria-hidden="true" class="home-dim" :size="16"
-                      ><component :is="ChevronForwardOutline" /></Icon
+                      ><component :is="icons.forward" /></Icon
                     ></template
                   >
                 </Row>
@@ -534,7 +524,7 @@ function saved(person: PersonSummary) {
                       ><ProofMark state="unconfirmed" :size="16" /></span
                     >
                     <Icon aria-hidden="true" v-else :size="18" class="home-dim"
-                      ><component :is="ICONS[item.key] ?? PeopleOutline" /></Icon
+                      ><component :is="ICONS[item.key] ?? icons.people" /></Icon
                     >
                   </template>
                   <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>

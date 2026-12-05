@@ -11,20 +11,9 @@ import {
   CardHeader,
   Button,
   ToneChip,
+  icons,
 } from '@inator/ui-kit/v2'
 import { computed } from 'vue'
-import {
-  AlertCircleOutline,
-  CopyOutline,
-  DocumentTextOutline,
-  ImagesOutline,
-  LinkOutline,
-  LocationOutline,
-  PeopleOutline,
-  PricetagOutline,
-  TimeOutline,
-  WarningOutline,
-} from '@vicons/ionicons5'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import RelationChoice from '../RelationChoice.vue'
 import {
@@ -75,7 +64,7 @@ const encodingNote = computed(() => {
 
 interface ReviewItem {
   key: string
-  icon: typeof ImagesOutline
+  icon: typeof icons.photos
   tone: 'warning' | 'danger' | 'info' | 'neutral'
   title: string
   text: string
@@ -88,7 +77,7 @@ const items = computed<ReviewItem[]>(() => {
   if (p.media.missing) {
     found.push({
       key: 'media',
-      icon: ImagesOutline,
+      icon: icons.photos,
       tone: 'warning',
       title: `${p.media.missing} of ${p.counts.media_files} media files are missing`,
       text:
@@ -102,7 +91,7 @@ const items = computed<ReviewItem[]>(() => {
   if (p.duplicates.count) {
     found.push({
       key: 'duplicates',
-      icon: CopyOutline,
+      icon: icons.copy,
       tone: 'warning',
       title: n(p.duplicates.count, 'possible duplicate'),
       text: 'The same name in any script and a birth within two years of someone already in the archive (or in the file twice: such a birth, or the same parents), as Research suggests duplicates. They import as separate people; merge them later.',
@@ -112,7 +101,7 @@ const items = computed<ReviewItem[]>(() => {
   if (p.conflicts.count) {
     found.push({
       key: 'conflicts',
-      icon: AlertCircleOutline,
+      icon: icons.alert,
       tone: 'danger',
       title: n(p.conflicts.count, 'date conflict'),
       text: 'Two records disagree, e.g. a birth in 1921 and in 1923. Both claims are kept; the first one is preferred and the fact is marked as conflicting.',
@@ -122,7 +111,7 @@ const items = computed<ReviewItem[]>(() => {
   if (p.places.distinct) {
     found.push({
       key: 'places',
-      icon: LocationOutline,
+      icon: icons.places,
       tone: 'info',
       title: `${n(p.places.distinct, 'place name')}: ${p.places.matched} matched, ${p.places.new} new`,
       text: `${n(p.places.places_to_create, 'place')} will be created as a chain (village → district → region). The wording of each record is kept on its event.`,
@@ -135,7 +124,7 @@ const items = computed<ReviewItem[]>(() => {
   if (p.living.count) {
     found.push({
       key: 'living',
-      icon: PeopleOutline,
+      icon: icons.people,
       tone: 'neutral',
       title: n(p.living.count, 'person possibly living', 'people possibly living'),
       text: 'Counted from their own dates only: no death on record and no birth over 110 years ago. Once imported, the archive decides "living" from the whole family, as for everyone else.',
@@ -146,7 +135,7 @@ const items = computed<ReviewItem[]>(() => {
   if (phrases) {
     found.push({
       key: 'phrases',
-      icon: TimeOutline,
+      icon: icons.time,
       tone: 'neutral',
       title: n(phrases, 'date kept as written', 'dates kept as written'),
       text: 'Not a GEDCOM date (a dual year, another calendar, free text). Each is kept word for word as the date’s phrase.',
@@ -157,7 +146,7 @@ const items = computed<ReviewItem[]>(() => {
   if (local) {
     found.push({
       key: 'local-dates',
-      icon: TimeOutline,
+      icon: icons.time,
       tone: 'neutral',
       title: n(local, 'date in a local form', 'dates in a local form'),
       text: 'Written as people write them (07.07.2012, 7 липня 2012 р.), not as GEDCOM dates. Each is read as that date and keeps the original text as its phrase: check the examples.',
@@ -168,7 +157,7 @@ const items = computed<ReviewItem[]>(() => {
   if (broken) {
     found.push({
       key: 'broken',
-      icon: LinkOutline,
+      icon: icons.link,
       tone: 'warning',
       title: n(broken, 'broken link'),
       text: 'Pointers to records that are not in the file. They are left out.',
@@ -178,7 +167,7 @@ const items = computed<ReviewItem[]>(() => {
   if (p.custom_tag_total) {
     found.push({
       key: 'tags',
-      icon: PricetagOutline,
+      icon: icons.tag,
       tone: 'neutral',
       title: `${n(p.custom_tags.length, 'custom tag')} kept (${p.custom_tag_total} lines)`,
       text: 'Lines the archive has no field for are kept with their record, exactly as written, and the export writes them back.',
@@ -188,7 +177,7 @@ const items = computed<ReviewItem[]>(() => {
   for (const warning of otherWarnings(p)) {
     found.push({
       key: warning.code,
-      icon: WarningOutline,
+      icon: icons.warning,
       tone: 'neutral',
       title: `${warning.count} ${warningLabel(warning.code)}`,
       text: '',
@@ -222,7 +211,7 @@ const after = computed(() => {
         ><CardContent padding="even">
           <div class="import-file">
             <span class="import-file__icon" aria-hidden="true">
-              <Icon aria-hidden="true" :size="22"><component :is="DocumentTextOutline" /></Icon>
+              <Icon aria-hidden="true" :size="22"><component :is="icons.document" /></Icon>
             </span>
             <div class="import-file__copy">
               <div class="import-file__name fam-ellipsis">{{ job.file_name }}</div>

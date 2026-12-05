@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
-import { AddOutline, ImagesOutline } from '@vicons/ionicons5'
-import { CardAction, InlineNotice, Card, CardContent, CardHeader, Icon } from '@inator/ui-kit/v2'
+import {
+  CardAction,
+  InlineNotice,
+  Card,
+  CardContent,
+  CardHeader,
+  Icon,
+  icons,
+} from '@inator/ui-kit/v2'
 import { requestFailureMessage } from '@inator/ui-kit/api'
 import { api } from '../api/client'
 import type { MediaSummary } from '../api/contracts'
@@ -82,7 +89,7 @@ function uploadClosed(value: boolean) {
       <template v-if="auth.canWrite" #actions>
         <CardAction
           label="Add photos"
-          :icon="AddOutline"
+          :icon="icons.add"
           :disabled="archive.active"
           @click="uploading = true"
         />
@@ -100,7 +107,7 @@ function uploadClosed(value: boolean) {
         :disabled="archive.active"
         @click="uploading = true"
       >
-        <Icon :size="18"><ImagesOutline /></Icon>
+        <Icon :size="18"><icons.photos /></Icon>
         <span>No photos yet · <span class="place-photos__add">Add</span></span>
       </button>
     </CardContent><MediaViewer
