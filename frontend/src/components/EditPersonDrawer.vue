@@ -4,7 +4,9 @@ import {
   TextArea,
   Icon,
   Button,
+  CardAction,
   Field,
+  FormSection,
   Select,
   FormStack,
   InlineNotice,
@@ -22,7 +24,6 @@ import {
   ArrowUpOutline,
   ChevronDownOutline,
   ChevronForwardOutline,
-  TrashOutline,
 } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type { Name, NameType, Person, PersonPatch, Sex } from '../api/contracts'
@@ -92,6 +93,8 @@ interface Row extends Record<TextField, string> {
   recorded: Name['citations']
   citations: CitationDraft[]
   sources: boolean
+  /** Taken off with its ×: folded with an Undo, and Save leaves it out. */
+  removed: boolean
 }
 
 const TYPE_OPTIONS: { label: string; value: NameType }[] = [
@@ -134,6 +137,7 @@ function rowOf(name: Name | null): Row {
     recorded: name?.citations ?? [],
     citations: citationDrafts(name?.citations),
     sources: false,
+    removed: false,
   }
   // A row with any of the extra parts shows them: nothing recorded stays out of sight.
   row.more = moreFields().some((field) => row[field].trim())
@@ -162,11 +166,14 @@ function reset() {
   opened.value = snapshot()
 }
 
+/** The names Save sends: every row but the ones taken off. */
+const kept = computed(() => rows.value.filter((row) => !row.removed))
+
 // What the user can change, as the form opened (a research suggestion included):
 // closing asks before throwing a change away (the kit's Modal `dirty`).
 function snapshot() {
   return draftSnapshot([
-    rows.value.map((row) => [nameIn(row), row.citations]),
+    kept.value.map((row) => [nameIn(row), row.citations]),
     sex.value,
     override.value,
     biography.value,
@@ -202,7 +209,7 @@ function sourcesChanged(row: Row): boolean {
 }
 
 function namesItems(): NameItem[] {
-  return rows.value.map((row) => {
+  return kept.value.map((row) => {
     const item = nameIn(row)
     if (sourcesChanged(row)) item.citations = citationItems(row.citations)
     return item
@@ -212,8 +219,8 @@ function namesItems(): NameItem[] {
 function sameNames(): boolean {
   const before = (props.person?.names ?? []).map((name) => nameIn(rowOf(name)))
   return (
-    JSON.stringify(before) === JSON.stringify(rows.value.map(nameIn)) &&
-    !rows.value.some(sourcesChanged)
+    JSON.stringify(before) === JSON.stringify(kept.value.map(nameIn)) &&
+    !kept.value.some(sourcesChanged)
   )
 }
 
@@ -261,8 +268,20 @@ async function move(index: number, by: -1 | 1) {
   document.querySelector<HTMLElement>(`[data-move="${row.key}-${direction}"]`)?.focus()
 }
 
-function remove(index: number) {
-  if (rows.value.length > 1) rows.value.splice(index, 1)
+/** Folds a name (its section says Save removes it); the last name left stays. */
+function remove(row: Row) {
+  if (saving.value || row.removed || kept.value.length < 2) return
+  row.removed = true
+}
+function undo(row: Row) {
+  if (!saving.value) row.removed = false
+}
+/** What a folded name was, after «will be removed». */
+function removedName(row: Row): string {
+  return [row.given, row.patronymic, row.surname]
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .join(' ')
 }
 
 function rowLabel(index: number): string {
@@ -282,14 +301,14 @@ async function submit() {
   errors.value = {}
   rowErrors.value = {}
   citeErrors.value = {}
-  const unready = rows.value.filter((row) => Object.keys(draftProblems(row.citations)).length)
+  const unready = kept.value.filter((row) => Object.keys(draftProblems(row.citations)).length)
   for (const row of unready) row.sources = true
-  if (rows.value.some((row) => missingName(row)) || unready.length) return
+  if (kept.value.some((row) => missingName(row)) || unready.length) return
 
   const patch: PersonPatch = {}
-  const sent = rows.value.map((row) => row.key)
+  const sent = kept.value.map((row) => row.key)
   const sentCitations = new Map(
-    rows.value.map((row) => [row.key, row.citations.map((draft) => draft.key)]),
+    kept.value.map((row) => [row.key, row.citations.map((draft) => draft.key)]),
   )
   if (!sameNames()) patch.names = namesItems()
   if (sex.value !== person.sex) patch.sex = sex.value
@@ -358,139 +377,89 @@ async function submit() {
           size="sm"
           class="fam-edit__section"
         />
-        <section
+        <FormSection
           v-for="(row, index) in rows"
           :key="row.key"
-          class="fam-edit__name"
+          :title="rowLabel(index)"
           :aria-label="rowLabel(index)"
+          :removed="row.removed"
+          :cleared="removedName(row)"
+          :fixed="!row.removed && kept.length === 1"
+          :remove-label="`Remove name ${index + 1}`"
+          @remove="remove(row)"
+          @undo="undo(row)"
         >
-          <div class="fam-edit__name-head">
-            <span class="fam-edit__name-title">{{ rowLabel(index) }}</span>
-            <span class="fam-edit__tools">
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Move name ${index + 1} up`"
-                :data-move="`${row.key}-up`"
-                :disabled="index === 0 || saving"
-                @click="move(index, -1)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon></template
+          <template #actions>
+            <CardAction
+              :label="`Move name ${index + 1} up`"
+              :data-move="`${row.key}-up`"
+              :disabled="index === 0 || saving"
+              @click="move(index, -1)"
+            >
+              <Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon>
+            </CardAction>
+            <CardAction
+              :label="`Move name ${index + 1} down`"
+              :data-move="`${row.key}-down`"
+              :disabled="index === rows.length - 1 || saving"
+              @click="move(index, 1)"
+            >
+              <Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon>
+            </CardAction>
+          </template>
+          <div class="fam-edit__name">
+            <Field label="Type" :error="fieldError(row, 'type')">
+              <Select v-model="row.type" :options="TYPE_OPTIONS" aria-label="Name type" />
+            </Field>
+            <div :class="{ 'fam-edit__grid': showsPatronymic(row) }">
+              <div>
+                <Field
+                  label="Given names"
+                  :error="fieldError(row, 'given') || fieldError(row, 'call_name')"
                 >
-              </Button>
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Move name ${index + 1} down`"
-                :data-move="`${row.key}-down`"
-                :disabled="index === rows.length - 1 || saving"
-                @click="move(index, 1)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon></template
-                >
-              </Button>
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Remove name ${index + 1}`"
-                :disabled="rows.length === 1 || saving"
-                @click="remove(index)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
-                >
-              </Button>
-            </span>
-          </div>
-          <Field label="Type" :error="fieldError(row, 'type')">
-            <Select v-model="row.type" :options="TYPE_OPTIONS" aria-label="Name type" />
-          </Field>
-          <div :class="{ 'fam-edit__grid': showsPatronymic(row) }">
-            <div>
+                  <TextInput
+                    v-model="row.given"
+                    placeholder="e.g. Hanna"
+                    maxlength="200"
+                    :aria-describedby="`fam-edit-given-help-${row.key}`"
+                  />
+                  <span :id="`fam-edit-given-help-${row.key}`" class="fam-edit__help"
+                    >First and middle</span
+                  >
+                </Field>
+                <GoesByChips v-model="row.call_name" :given="row.given" :disabled="saving" />
+              </div>
               <Field
-                label="Given names"
-                :error="fieldError(row, 'given') || fieldError(row, 'call_name')"
+                v-if="showsPatronymic(row)"
+                label="Patronymic"
+                optional
+                :error="fieldError(row, 'patronymic')"
               >
                 <TextInput
-                  v-model="row.given"
-                  placeholder="e.g. Hanna"
+                  v-model="row.patronymic"
+                  placeholder="e.g. Ivanivna"
                   maxlength="200"
-                  :aria-describedby="`fam-edit-given-help-${row.key}`"
+                  :aria-describedby="`fam-edit-patronymic-help-${row.key}`"
                 />
-                <span :id="`fam-edit-given-help-${row.key}`" class="fam-edit__help"
-                  >First and middle</span
+                <span :id="`fam-edit-patronymic-help-${row.key}`" class="fam-edit__help"
+                  >From the father’s name; a middle name goes in Given names</span
                 >
               </Field>
-              <GoesByChips v-model="row.call_name" :given="row.given" :disabled="saving" />
             </div>
-            <Field
-              v-if="showsPatronymic(row)"
-              label="Patronymic"
-              optional
-              :error="fieldError(row, 'patronymic')"
-            >
-              <TextInput
-                v-model="row.patronymic"
-                placeholder="e.g. Ivanivna"
-                maxlength="200"
-                :aria-describedby="`fam-edit-patronymic-help-${row.key}`"
-              />
-              <span :id="`fam-edit-patronymic-help-${row.key}`" class="fam-edit__help"
-                >From the father’s name; a middle name goes in Given names</span
-              >
-            </Field>
-          </div>
-          <div :class="{ 'fam-edit__grid': !nameSettings.patronymics }">
-            <Field label="Surname" optional :error="fieldError(row, 'surname')">
-              <TextInput
-                v-model="row.surname"
-                placeholder="e.g. Shevchuk"
-                maxlength="200"
-                :aria-describedby="`fam-edit-surname-help-${row.key}`"
-              />
-              <span :id="`fam-edit-surname-help-${row.key}`" class="fam-edit__help"
-                >Leave empty when unknown</span
-              >
-            </Field>
-            <Field
-              v-if="!nameSettings.patronymics"
-              label="Suffix"
-              optional
-              :error="fieldError(row, 'suffix')"
-            >
-              <TextInput v-model="row.suffix" placeholder="e.g. Jr." maxlength="100" />
-            </Field>
-          </div>
-          <Button
-            size="small"
-            variant="quiet"
-            class="fam-edit__more"
-            :aria-expanded="row.more"
-            :aria-controls="`fam-edit-more-${row.key}`"
-            @click="row.more = !row.more"
-          >
-            <template #icon
-              ><Icon aria-hidden="true"
-                ><component :is="row.more ? ChevronDownOutline : ChevronForwardOutline" /></Icon
-              ></template
-            >
-            {{ row.more ? 'Less' : 'More' }}:
-            {{
-              nameSettings.patronymics ? 'prefix, suffix, nickname, note' : 'prefix, nickname, note'
-            }}
-          </Button>
-          <div v-if="row.more" :id="`fam-edit-more-${row.key}`" class="fam-edit__extra">
-            <div :class="{ 'fam-edit__grid': nameSettings.patronymics }">
-              <Field label="Prefix" optional :error="fieldError(row, 'prefix')">
-                <TextInput v-model="row.prefix" placeholder="e.g. Rev." maxlength="100" />
+            <div :class="{ 'fam-edit__grid': !nameSettings.patronymics }">
+              <Field label="Surname" optional :error="fieldError(row, 'surname')">
+                <TextInput
+                  v-model="row.surname"
+                  placeholder="e.g. Shevchuk"
+                  maxlength="200"
+                  :aria-describedby="`fam-edit-surname-help-${row.key}`"
+                />
+                <span :id="`fam-edit-surname-help-${row.key}`" class="fam-edit__help"
+                  >Leave empty when unknown</span
+                >
               </Field>
               <Field
-                v-if="nameSettings.patronymics"
+                v-if="!nameSettings.patronymics"
                 label="Suffix"
                 optional
                 :error="fieldError(row, 'suffix')"
@@ -498,45 +467,80 @@ async function submit() {
                 <TextInput v-model="row.suffix" placeholder="e.g. Jr." maxlength="100" />
               </Field>
             </div>
-            <Field label="Nickname" optional :error="fieldError(row, 'nickname')">
-              <TextInput v-model="row.nickname" placeholder="e.g. Hanusia" maxlength="200" />
-            </Field>
-            <Field label="Note" optional :error="fieldError(row, 'note')">
-              <TextArea
-                v-model="row.note"
-                :min-rows="2"
-                :max-rows="6"
-                placeholder="Where this name comes from"
-              />
-            </Field>
-          </div>
-          <Button
-            size="small"
-            variant="quiet"
-            class="fam-edit__more"
-            :aria-expanded="row.sources"
-            :aria-controls="`fam-edit-sources-${row.key}`"
-            @click="row.sources = !row.sources"
-          >
-            <template #icon
-              ><Icon aria-hidden="true"
-                ><component :is="row.sources ? ChevronDownOutline : ChevronForwardOutline" /></Icon
-              ></template
+            <Button
+              size="small"
+              variant="quiet"
+              class="fam-edit__more"
+              :aria-expanded="row.more"
+              :aria-controls="`fam-edit-more-${row.key}`"
+              @click="row.more = !row.more"
             >
-            Sources for this name{{ row.citations.length ? ` · ${row.citations.length}` : '' }}
-          </Button>
-          <div v-if="row.sources" :id="`fam-edit-sources-${row.key}`">
-            <CitationsEditor
-              v-model="row.citations"
-              :problems="rowCiteProblems(row)"
-              :disabled="saving"
-              add-label="Cite a source for this name"
-            />
+              <template #icon
+                ><Icon aria-hidden="true"
+                  ><component :is="row.more ? ChevronDownOutline : ChevronForwardOutline" /></Icon
+                ></template
+              >
+              {{ row.more ? 'Less' : 'More' }}:
+              {{
+                nameSettings.patronymics ? 'prefix, suffix, nickname, note' : 'prefix, nickname, note'
+              }}
+            </Button>
+            <div v-if="row.more" :id="`fam-edit-more-${row.key}`" class="fam-edit__extra">
+              <div :class="{ 'fam-edit__grid': nameSettings.patronymics }">
+                <Field label="Prefix" optional :error="fieldError(row, 'prefix')">
+                  <TextInput v-model="row.prefix" placeholder="e.g. Rev." maxlength="100" />
+                </Field>
+                <Field
+                  v-if="nameSettings.patronymics"
+                  label="Suffix"
+                  optional
+                  :error="fieldError(row, 'suffix')"
+                >
+                  <TextInput v-model="row.suffix" placeholder="e.g. Jr." maxlength="100" />
+                </Field>
+              </div>
+              <Field label="Nickname" optional :error="fieldError(row, 'nickname')">
+                <TextInput v-model="row.nickname" placeholder="e.g. Hanusia" maxlength="200" />
+              </Field>
+              <Field label="Note" optional :error="fieldError(row, 'note')">
+                <TextArea
+                  v-model="row.note"
+                  :min-rows="2"
+                  :max-rows="6"
+                  placeholder="Where this name comes from"
+                />
+              </Field>
+            </div>
+            <Button
+              size="small"
+              variant="quiet"
+              class="fam-edit__more"
+              :aria-expanded="row.sources"
+              :aria-controls="`fam-edit-sources-${row.key}`"
+              @click="row.sources = !row.sources"
+            >
+              <template #icon
+                ><Icon aria-hidden="true"
+                  ><component
+                    :is="row.sources ? ChevronDownOutline : ChevronForwardOutline"
+                  /></Icon
+                ></template
+              >
+              Sources for this name{{ row.citations.length ? ` · ${row.citations.length}` : '' }}
+            </Button>
+            <div v-if="row.sources" :id="`fam-edit-sources-${row.key}`">
+              <CitationsEditor
+                v-model="row.citations"
+                :problems="rowCiteProblems(row)"
+                :disabled="saving"
+                add-label="Cite a source for this name"
+              />
+            </div>
+            <InlineNotice v-if="rowErrors[row.key]?.['']" tone="error">{{
+              rowErrors[row.key]?.['']
+            }}</InlineNotice>
           </div>
-          <InlineNotice v-if="rowErrors[row.key]?.['']" tone="error">{{
-            rowErrors[row.key]?.['']
-          }}</InlineNotice>
-        </section>
+        </FormSection>
         <InlineNotice v-if="errors.names" tone="error">{{ errors.names }}</InlineNotice>
         <Button
           variant="soft"
@@ -591,26 +595,6 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px;
-  background: var(--color-surface-inset);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-}
-.fam-edit__name-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: -4px -6px -4px 0;
-}
-.fam-edit__name-title {
-  font-size: var(--inator-font-caption);
-  font-weight: 650;
-  color: var(--color-text-strong);
-}
-.fam-edit__tools {
-  display: inline-flex;
-  gap: 2px;
 }
 /* Paired name fields (Given names | Patronymic, Surname | Suffix) keep their labels to one line
    and their what-goes-here under the input, so both inputs start at the same height. */

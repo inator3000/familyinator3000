@@ -182,6 +182,34 @@ describe('Place sheet', () => {
     ])
   })
 
+  it('folds a removed name and jurisdiction with Undo, and Save leaves them out', async () => {
+    writeReply = () => Response.json(sorochyntsi())
+    await open(sorochyntsi())
+    button('Remove name 1').click()
+    button('Remove jurisdiction 2').click()
+    await flushPromises()
+    expect(row('Name 1')!.textContent).toContain('will be removed')
+    expect(row('Jurisdiction 2')!.textContent).toContain('will be removed')
+    // The only name left keeps its place: no × on it.
+    expect(
+      [...document.body.querySelectorAll('button')].some(
+        (b) => b.getAttribute('aria-label') === 'Remove name 2',
+      ),
+    ).toBe(false)
+    const undo = [...row('Jurisdiction 2')!.querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === 'Undo',
+    )!
+    undo.click()
+    await flushPromises()
+    expect(input('Jurisdiction 2 from').value).toBe('1923')
+    button('Save place').click()
+    await flushPromises()
+
+    const patch = await sent('PATCH', `/places/${SOROCHYNTSI}`)[0]!.json()
+    expect(Object.keys(patch)).toEqual(['names'])
+    expect(patch.names.map((item: { name: string }) => item.name)).toEqual(['Velyki Sorochyntsi'])
+  })
+
   it('closes without a request when nothing changed', async () => {
     await open(sorochyntsi())
     button('Save place').click()

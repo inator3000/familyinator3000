@@ -64,10 +64,11 @@ const name = computed(() => (isNew.value ? props.title : `${props.label} ${props
 </template>
 
 <style scoped>
+/* Inside an edit form, like the kit's FormSection: an outline on the modal, no slab of its own. */
 .fam-cite {
   border: 1px solid var(--color-border);
   border-radius: 10px;
-  background: var(--color-surface-inset);
+  background: transparent;
 }
 .fam-cite__head {
   display: flex;

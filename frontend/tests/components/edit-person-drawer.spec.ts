@@ -226,13 +226,91 @@ describe('Edit a person', () => {
     })
   })
 
-  it('keeps at least one name: the last one cannot be removed', async () => {
+  const removeButton = (label: string) =>
+    [...document.body.querySelectorAll('button')].find(
+      (b) => b.getAttribute('aria-label') === label,
+    ) ?? null
+
+  it('folds a removed name to one line with Undo, and Undo brings it back as it was', async () => {
     await open()
-    expect(button('Remove name 1').disabled).toBe(false)
     button('Remove name 2').click()
     await flushPromises()
-    expect(document.body.querySelector('section[aria-label="Name 2"]')).toBeNull()
-    expect(button('Remove name 1').disabled).toBe(true)
+    const folded = row('Name 2')
+    expect(folded.textContent).toContain('will be removed')
+    expect(folded.textContent).toContain('Hanna Shevchuk')
+    expect(folded.querySelector('input')).toBeNull()
+
+    button('Undo', folded).click()
+    await flushPromises()
+    expect(row('Name 2').textContent).not.toContain('will be removed')
+    expect(
+      row('Name 2').querySelector<HTMLInputElement>('input[placeholder="e.g. Shevchuk"]')!.value,
+    ).toBe('Shevchuk')
+    // Back as it was: nothing to save.
+    button('Save').click()
+    await flushPromises()
+    expect(patches()).toEqual([])
+  })
+
+  it('saves without a folded name, even one with an unfinished field', async () => {
+    await open()
+    button('Add name').click()
+    await flushPromises()
+    // Left empty, the new name would stop Save with «A given name or a surname».
+    button('Remove name 3').click()
+    button('Remove name 1').click()
+    await flushPromises()
+    button('Save').click()
+    await flushPromises()
+
+    const [request, ...more] = patches()
+    expect(more).toEqual([])
+    const body = await request!.json()
+    expect(body.names).toEqual([expect.objectContaining({ id: BIRTH, surname: 'Shevchuk' })])
+  })
+
+  it('counts a removed name as a change: closing asks, and Save sends the rest', async () => {
+    await open()
+    button('Remove name 1').click()
+    await flushPromises()
+    pressOutside()
+    await flushPromises()
+    expect(wrapper!.emitted('update:show')).toBeUndefined()
+    expect(
+      document.querySelector('dialog.ik-confirm[open] .ik-confirm__title')?.textContent?.trim(),
+    ).toBe('Discard changes?')
+    button('Keep editing').click()
+    await flushPromises()
+    button('Save').click()
+    await flushPromises()
+
+    const body = await patches()[0]!.json()
+    expect(Object.keys(body)).toEqual(['names'])
+    expect(body.names).toEqual([expect.objectContaining({ id: BIRTH, surname: 'Shevchuk' })])
+  })
+
+  it('keeps at least one name: the only one left has no ×', async () => {
+    await open()
+    expect(removeButton('Remove name 1')).not.toBeNull()
+    button('Remove name 2').click()
+    await flushPromises()
+    expect(row('Name 2').textContent).toContain('will be removed')
+    expect(removeButton('Remove name 1')).toBeNull()
+    expect(row('Display name').textContent).not.toContain('will be removed')
+  })
+
+  it('moves a name down with its ↓ and up with its ↑', async () => {
+    await open()
+    const surnames = () =>
+      [
+        ...document.body.querySelectorAll<HTMLInputElement>('input[placeholder="e.g. Shevchuk"]'),
+      ].map((input) => input.value)
+    button('Move name 1 down').click()
+    await flushPromises()
+    expect(surnames()).toEqual(['Shevchuk', 'Kovalenko'])
+    button('Move name 2 up').click()
+    await flushPromises()
+    expect(surnames()).toEqual(['Kovalenko', 'Shevchuk'])
   })
 
   it('sends null for Auto and says what the records say', async () => {

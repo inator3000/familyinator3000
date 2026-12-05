@@ -4,7 +4,9 @@ import {
   TextArea,
   Icon,
   Button,
+  CardAction,
   Field,
+  FormSection,
   Select,
   FormStack,
   InlineNotice,
@@ -15,7 +17,7 @@ import {
   useAsyncAction,
 } from '@inator/ui-kit/v2'
 import { computed, nextTick, ref, watch } from 'vue'
-import { AddOutline, ArrowDownOutline, ArrowUpOutline, TrashOutline } from '@vicons/ionicons5'
+import { AddOutline, ArrowDownOutline, ArrowUpOutline } from '@vicons/ionicons5'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -53,6 +55,8 @@ interface Ranged {
   /** The inputs as loaded and the range as recorded: untouched, it is sent as it was. */
   loaded: ValidDraft
   recorded: DateRead | null
+  /** Taken off with its ×: folded with an Undo, and Save leaves it out. */
+  removed: boolean
 }
 interface NameRow extends Ranged {
   name: string
@@ -81,7 +85,7 @@ let nextKey = 0
 
 function ranged(recorded: DateRead | null): Ranged {
   const loaded = validDraft(recorded)
-  return { key: nextKey++, valid: { ...loaded }, loaded, recorded }
+  return { key: nextKey++, valid: { ...loaded }, loaded, recorded, removed: false }
 }
 function nameRow(name?: PlaceRecord['names'][number]): NameRow {
   return { ...ranged(name?.valid ?? null), name: name?.name ?? '', lang: name?.lang ?? '' }
@@ -114,13 +118,17 @@ watch(show, (open) => {
   opened.value = snapshot()
 })
 
+/** The rows Save sends: every one but those taken off. */
+const keptNames = computed(() => names.value.filter((row) => !row.removed))
+const keptParents = computed(() => parents.value.filter((row) => !row.removed))
+
 // What the user can change, as the form opened: closing asks before throwing a change
 // away (the kit's Modal `dirty`).
 function snapshot() {
   return draftSnapshot([
     type.value,
-    names.value.map((row) => [row.name, row.lang, row.valid]),
-    parents.value.map((row) => [row.parent?.id ?? null, row.valid]),
+    keptNames.value.map((row) => [row.name, row.lang, row.valid]),
+    keptParents.value.map((row) => [row.parent?.id ?? null, row.valid]),
     latitude.value,
     longitude.value,
     note.value,
@@ -160,9 +168,9 @@ function number(text: string): number | null {
 const local = computed(() => {
   const found: Record<string, string> = {}
   if (!touched.value) return found
-  for (const row of names.value)
+  for (const row of keptNames.value)
     if (!row.name.trim()) found[`names.k${row.key}.name`] = 'Give the name'
-  for (const row of parents.value)
+  for (const row of keptParents.value)
     if (!row.parent) found[`parents.k${row.key}.parent_id`] = 'Choose the place it lay in'
   const lat = number(latitude.value)
   const lon = number(longitude.value)
@@ -231,8 +239,15 @@ async function move(index: number, by: -1 | 1) {
   const direction = atEnd ? (by < 0 ? 'down' : 'up') : by < 0 ? 'up' : 'down'
   document.querySelector<HTMLElement>(`[data-place-move="${row.key}-${direction}"]`)?.focus()
 }
-function removeName(index: number) {
-  if (names.value.length > 1) names.value.splice(index, 1)
+/** Folds a row (its section says Save removes it); the last name left stays. */
+function removeName(row: NameRow) {
+  if (!saving.value && keptNames.value.length > 1) row.removed = true
+}
+function removeParent(row: ParentRow) {
+  if (!saving.value) row.removed = true
+}
+function undo(row: Ranged) {
+  if (!saving.value) row.removed = false
 }
 function addName() {
   names.value.push(nameRow())
@@ -263,9 +278,9 @@ function changes(place: PlaceRecord): PlaceChanges {
   }
   const patch: PlaceChanges = {}
   if (type.value !== before.type) patch.type = type.value
-  const nowNames = names.value.map(nameItem)
+  const nowNames = keptNames.value.map(nameItem)
   if (JSON.stringify(nowNames) !== JSON.stringify(before.names)) patch.names = nowNames
-  const nowParents = parents.value.map(parentItem)
+  const nowParents = keptParents.value.map(parentItem)
   if (JSON.stringify(nowParents) !== JSON.stringify(before.parents)) patch.parents = nowParents
   const lat = number(latitude.value)
   const lon = number(longitude.value)
@@ -285,8 +300,8 @@ async function submit() {
   server.value = {}
   if (Object.keys(local.value).length) return
   const place = editing.value
-  const sentNames = names.value.map((row) => row.key)
-  const sentParents = parents.value.map((row) => row.key)
+  const sentNames = keptNames.value.map((row) => row.key)
+  const sentParents = keptParents.value.map((row) => row.key)
   try {
     let saved: PlaceRecord
     if (place) {
@@ -299,8 +314,8 @@ async function submit() {
     } else {
       saved = await api.createPlace({
         type: type.value,
-        names: names.value.map(nameItem),
-        parents: parents.value.map(parentItem),
+        names: keptNames.value.map(nameItem),
+        parents: keptParents.value.map(parentItem),
         latitude: number(latitude.value),
         longitude: number(longitude.value),
         note: clean(note.value),
@@ -354,98 +369,81 @@ async function submit() {
           size="sm"
           class="fam-place-edit__section"
         />
-        <section
+        <FormSection
           v-for="(row, index) in names"
           :key="row.key"
-          class="fam-place-edit__row"
+          :title="`Name ${index + 1}`"
           :aria-label="`Name ${index + 1}`"
+          :removed="row.removed"
+          :cleared="row.name.trim()"
+          :fixed="!row.removed && keptNames.length === 1"
+          :remove-label="`Remove name ${index + 1}`"
+          @remove="removeName(row)"
+          @undo="undo(row)"
         >
-          <div class="fam-place-edit__head">
-            <span class="fam-place-edit__title">Name {{ index + 1 }}</span>
-            <span class="fam-place-edit__tools">
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Move name ${index + 1} up`"
-                :data-place-move="`${row.key}-up`"
-                :disabled="index === 0 || saving"
-                @click="move(index, -1)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon></template
-                >
-              </Button>
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Move name ${index + 1} down`"
-                :data-place-move="`${row.key}-down`"
-                :disabled="index === names.length - 1 || saving"
-                @click="move(index, 1)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon></template
-                >
-              </Button>
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Remove name ${index + 1}`"
-                :disabled="names.length === 1 || saving"
-                @click="removeName(index)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
-                >
-              </Button>
-            </span>
-          </div>
-          <div class="fam-place-edit__name">
-            <Field label="Name" :error="nameAt(row, 'name')">
-              <TextInput
-                v-model="row.name"
-                placeholder="Velyki Sorochyntsi"
-                maxlength="500"
-                :aria-label="`Name ${index + 1}`"
-              />
-            </Field>
-            <Field label="Language" optional :error="nameAt(row, 'lang')">
-              <TextInput
-                v-model="row.lang"
-                placeholder="uk"
-                maxlength="16"
-                :aria-label="`Name ${index + 1} language`"
-              />
-            </Field>
-          </div>
-          <Field
-            group
-            label="In use"
-            :hint="recordedAs(row) || 'A year or a date; both empty: always'"
-            :error="nameAt(row, 'valid')"
-          >
-            <div class="fam-place-edit__range">
-              <TextInput
-                v-model="row.valid.from"
-                placeholder="from, e.g. 1919"
-                maxlength="90"
-                :aria-label="`Name ${index + 1} in use from`"
-              />
-              <TextInput
-                v-model="row.valid.to"
-                placeholder="until, e.g. 1925"
-                maxlength="90"
-                :aria-label="`Name ${index + 1} in use until`"
-              />
+          <template #actions>
+            <CardAction
+              :label="`Move name ${index + 1} up`"
+              :data-place-move="`${row.key}-up`"
+              :disabled="index === 0 || saving"
+              @click="move(index, -1)"
+            >
+              <Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon>
+            </CardAction>
+            <CardAction
+              :label="`Move name ${index + 1} down`"
+              :data-place-move="`${row.key}-down`"
+              :disabled="index === names.length - 1 || saving"
+              @click="move(index, 1)"
+            >
+              <Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon>
+            </CardAction>
+          </template>
+          <div class="fam-place-edit__row">
+            <div class="fam-place-edit__name">
+              <Field label="Name" :error="nameAt(row, 'name')">
+                <TextInput
+                  v-model="row.name"
+                  placeholder="Velyki Sorochyntsi"
+                  maxlength="500"
+                  :aria-label="`Name ${index + 1}`"
+                />
+              </Field>
+              <Field label="Language" optional :error="nameAt(row, 'lang')">
+                <TextInput
+                  v-model="row.lang"
+                  placeholder="uk"
+                  maxlength="16"
+                  :aria-label="`Name ${index + 1} language`"
+                />
+              </Field>
             </div>
-          </Field>
-          <InlineNotice v-if="rowAt('names', row)" tone="error">{{
-            rowAt('names', row)
-          }}</InlineNotice>
-        </section>
+            <Field
+              group
+              label="In use"
+              :hint="recordedAs(row) || 'A year or a date; both empty: always'"
+              :error="nameAt(row, 'valid')"
+            >
+              <div class="fam-place-edit__range">
+                <TextInput
+                  v-model="row.valid.from"
+                  placeholder="from, e.g. 1919"
+                  maxlength="90"
+                  :aria-label="`Name ${index + 1} in use from`"
+                />
+                <TextInput
+                  v-model="row.valid.to"
+                  placeholder="until, e.g. 1925"
+                  maxlength="90"
+                  :aria-label="`Name ${index + 1} in use until`"
+                />
+              </div>
+            </Field>
+            <InlineNotice v-if="rowAt('names', row)" tone="error">{{
+              rowAt('names', row)
+            }}</InlineNotice>
+          </div>
+        </FormSection>
         <InlineNotice v-if="listAt('names')" tone="error">{{ listAt('names') }}</InlineNotice>
         <Button
           variant="soft"
@@ -465,77 +463,67 @@ async function submit() {
           size="sm"
           class="fam-place-edit__section"
         />
-        <section
+        <FormSection
           v-for="(row, index) in parents"
           :key="row.key"
-          class="fam-place-edit__row"
+          :title="`Jurisdiction ${index + 1}`"
           :aria-label="`Jurisdiction ${index + 1}`"
+          :removed="row.removed"
+          :cleared="row.parent?.name ?? ''"
+          :remove-label="`Remove jurisdiction ${index + 1}`"
+          @remove="removeParent(row)"
+          @undo="undo(row)"
         >
-          <div class="fam-place-edit__head">
-            <span class="fam-place-edit__title">Jurisdiction {{ index + 1 }}</span>
-            <span class="fam-place-edit__tools">
-              <Button
-                size="small"
-                variant="quiet"
-                icon-only
-                :aria-label="`Remove jurisdiction ${index + 1}`"
-                :disabled="saving"
-                @click="parents.splice(index, 1)"
-              >
-                <template #icon
-                  ><Icon aria-hidden="true"><component :is="TrashOutline" /></Icon></template
+          <div class="fam-place-edit__row">
+            <PlaceSearchPick
+              v-if="row.picking || !row.parent"
+              :key="`${formKey}-${row.key}`"
+              label="Lay in"
+              :search-label="`Jurisdiction ${index + 1}: search places`"
+              :exclude="editing ? [editing.id] : []"
+              :disabled="saving"
+              :error="parentAt(row, 'parent_id')"
+              @pick="(place) => pickParent(row, place)"
+            />
+            <Field v-else group label="Lay in" :error="parentAt(row, 'parent_id')">
+              <div class="fam-place-edit__picked">
+                <span class="fam-place-edit__picked-name">
+                  <span class="fam-row-title">{{ row.parent.name }}</span>
+                  <span v-if="placeWithin(row.parent)" class="fam-row-sub fam-ellipsis">{{
+                    placeWithin(row.parent)
+                  }}</span>
+                </span>
+                <Button variant="soft" size="small" :disabled="saving" @click="row.picking = true"
+                  >Change<span class="sr-only"> jurisdiction {{ index + 1 }}</span></Button
                 >
-              </Button>
-            </span>
+              </div>
+            </Field>
+            <Field
+              group
+              label="When"
+              :hint="recordedAs(row) || 'A year or a date; both empty: always'"
+              :error="parentAt(row, 'valid')"
+            >
+              <div class="fam-place-edit__range">
+                <TextInput
+                  v-model="row.valid.from"
+                  placeholder="from, e.g. 1923"
+                  maxlength="90"
+                  :aria-label="`Jurisdiction ${index + 1} from`"
+                />
+                <TextInput
+                  v-model="row.valid.to"
+                  placeholder="until, e.g. 1937"
+                  maxlength="90"
+                  :aria-label="`Jurisdiction ${index + 1} until`"
+                />
+              </div>
+            </Field>
+            <InlineNotice v-if="rowAt('parents', row)" tone="error">{{
+              rowAt('parents', row)
+            }}</InlineNotice>
           </div>
-          <PlaceSearchPick
-            v-if="row.picking || !row.parent"
-            :key="`${formKey}-${row.key}`"
-            label="Lay in"
-            :search-label="`Jurisdiction ${index + 1}: search places`"
-            :exclude="editing ? [editing.id] : []"
-            :disabled="saving"
-            :error="parentAt(row, 'parent_id')"
-            @pick="(place) => pickParent(row, place)"
-          />
-          <Field v-else group label="Lay in" :error="parentAt(row, 'parent_id')">
-            <div class="fam-place-edit__picked">
-              <span class="fam-place-edit__picked-name">
-                <span class="fam-row-title">{{ row.parent.name }}</span>
-                <span v-if="placeWithin(row.parent)" class="fam-row-sub fam-ellipsis">{{
-                  placeWithin(row.parent)
-                }}</span>
-              </span>
-              <Button variant="soft" size="small" :disabled="saving" @click="row.picking = true"
-                >Change<span class="sr-only"> jurisdiction {{ index + 1 }}</span></Button
-              >
-            </div>
-          </Field>
-          <Field
-            group
-            label="When"
-            :hint="recordedAs(row) || 'A year or a date; both empty: always'"
-            :error="parentAt(row, 'valid')"
-          >
-            <div class="fam-place-edit__range">
-              <TextInput
-                v-model="row.valid.from"
-                placeholder="from, e.g. 1923"
-                maxlength="90"
-                :aria-label="`Jurisdiction ${index + 1} from`"
-              />
-              <TextInput
-                v-model="row.valid.to"
-                placeholder="until, e.g. 1937"
-                maxlength="90"
-                :aria-label="`Jurisdiction ${index + 1} until`"
-              />
-            </div>
-          </Field>
-          <InlineNotice v-if="rowAt('parents', row)" tone="error">{{
-            rowAt('parents', row)
-          }}</InlineNotice>
-        </section>
+        </FormSection>
         <InlineNotice v-if="listAt('parents')" tone="error">{{ listAt('parents') }}</InlineNotice>
         <Button
           variant="soft"
@@ -602,26 +590,6 @@ async function submit() {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px;
-  background: var(--color-surface-inset);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-}
-.fam-place-edit__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin: -4px -6px -4px 0;
-}
-.fam-place-edit__title {
-  font-size: var(--inator-font-caption);
-  font-weight: 650;
-  color: var(--color-text-strong);
-}
-.fam-place-edit__tools {
-  display: inline-flex;
-  gap: 2px;
 }
 .fam-place-edit__name {
   display: grid;
