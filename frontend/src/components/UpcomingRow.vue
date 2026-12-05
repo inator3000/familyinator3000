@@ -131,13 +131,11 @@ function tabInProfile(event: KeyboardEvent) {
   // nothing after the row, the profile closes and the browser's Tab leaves the page.
   const next = rowLink ? focusableAfter(rowLink) : null
   // Taken only once the focus is really there: a selector cannot know every way to be unreachable.
+  // Closed at once either way: left standing, it would take the next Tab back into its names.
   next?.focus()
-  if (next && document.activeElement === next) {
-    event.preventDefault()
-  } else {
-    release()
-    settle(false, 0)
-  }
+  if (next && document.activeElement === next) event.preventDefault()
+  release()
+  settle(false, 0)
 }
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'

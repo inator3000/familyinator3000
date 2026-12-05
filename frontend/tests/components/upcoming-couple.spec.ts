@@ -214,7 +214,10 @@ describe('the couple’s mini profile', () => {
     const hidden = document.createElement('a')
     hidden.href = '/hidden'
     hidden.hidden = true
-    rowEl(0).after(hidden)
+    const inert = document.createElement('div')
+    inert.inert = true
+    inert.innerHTML = '<a href="/inert">inert</a>'
+    rowEl(0).after(hidden, inert)
     rowLink().focus()
     await wait(0)
     expect(profile()).not.toBeNull()
@@ -235,6 +238,7 @@ describe('the couple’s mini profile', () => {
     const past = await press(names()[1]!, 'Tab')
     expect(past.defaultPrevented).toBe(true)
     expect(document.activeElement).toBe(rowLink(1))
+    expect(popoverShown(0)).toBe(false)
   })
 
   // Rei #275: a profile after its row in the DOM put the browser's Tab from the row back into the names.
@@ -247,8 +251,30 @@ describe('the couple’s mini profile', () => {
 
   // Rei #275 r3: the last row with nothing after it, and the profile last in the body: Tab
   // must not go round its names for ever.
+  // Rei #275 r5: left standing for its close delay, the profile took a quick second Tab back in.
+  it('closes at once when Tab goes from the last name to what follows the row', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    const after = document.createElement('a')
+    after.href = '/after'
+    rowEl(0).after(after)
+    rowLink().focus()
+    await wait(0)
+    await press(rowLink(), 'Tab')
+    names()[1]!.focus()
+    await wait(0)
+    const past = await press(names()[1]!, 'Tab')
+    expect(past.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(after)
+    expect(popoverShown()).toBe(false)
+  })
+
   it('lets Tab leave the page from the last name when nothing follows the row', async () => {
     await show([date('anniversary', [mykola, hanna])])
+    // A link after the row that cannot take the focus counts as nothing.
+    const dead = document.createElement('a')
+    dead.href = '/dead'
+    dead.focus = () => {}
+    document.body.append(dead)
     rowLink().focus()
     await wait(0)
     await press(rowLink(), 'Tab')
