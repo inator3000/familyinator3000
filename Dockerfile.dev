@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
 
-FROM gitea.misaka.ai/inator3000/python-builder:3.15.2-uv0.13.7-r13@sha256:5ea2f30cbec79be577f8be79f02f23bbd85920aa4ebc3e6dde875abb7811fa3d AS backend-base
+FROM gitea.misaka.ai/inator3000/python-builder:3.15.2-uv0.13.7-r14@sha256:69898e96dfb95a2076ef9cd9e008721076e759ee3fedab8ea4341efa6044df18 AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN --mount=type=secret,id=registry_user,required=true \
@@ -72,7 +72,7 @@ RUN uv run ruff check app db scripts tests \
  && uv run python -m compileall -q app db scripts tests \
  && touch /tmp/backend-checks-passed
 
-FROM gitea.misaka.ai/inator3000/python-runtime:3.15.2-r13@sha256:7313df256ce98fc5544b7f8278486a58b7d94327fd3a8d08d911a423c04a4aa3 AS runtime
+FROM gitea.misaka.ai/inator3000/python-runtime:3.15.2-r14@sha256:5ca713d1613ae4853dd6ddf29b7e4c2b5715067c085f669f83d726daee8d246e AS runtime
 ARG APP_NAME=familyinator3000
 ARG APP_VERSION=0.0.0+local
 ARG APP_REVISION=unknown
@@ -81,8 +81,8 @@ LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_REVISION}" \
       org.opencontainers.image.ref.name="${APP_REF_NAME}" \
       ai.misaka.inator.app="${APP_NAME}" \
-      ai.misaka.inator.python.runtime.digest="sha256:7313df256ce98fc5544b7f8278486a58b7d94327fd3a8d08d911a423c04a4aa3" \
-      ai.misaka.inator.python.runtime.revision="df4ab5ae55b4647b435f675f8d3ad9ca610ad765"
+      ai.misaka.inator.python.runtime.digest="sha256:5ca713d1613ae4853dd6ddf29b7e4c2b5715067c085f669f83d726daee8d246e" \
+      ai.misaka.inator.python.runtime.revision="1e3602e8a5f41ef917443a5af2b789e550d16d62"
 USER root
 WORKDIR /app/backend
 # An empty file store owned by 10001:10001. The managed and self-hosted
