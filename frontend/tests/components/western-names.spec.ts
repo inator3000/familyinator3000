@@ -100,6 +100,15 @@ function field(placeholder: string): HTMLInputElement | null {
   return document.body.querySelector<HTMLInputElement>(`input[placeholder="${placeholder}"]`)
 }
 
+/** What assistive tech reads as the input's description: the text its aria-describedby points at. */
+function description(placeholder: string): string {
+  const ids = field(placeholder)?.getAttribute('aria-describedby')?.split(/\s+/) ?? []
+  return ids
+    .map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+    .filter(Boolean)
+    .join(' ')
+}
+
 describe('Western names', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
@@ -240,6 +249,37 @@ describe('Western names', () => {
     await add()
     expect(field('e.g. Petrovych')).not.toBeNull()
     expect(field('e.g. Jr.')).toBeNull()
+  })
+
+  // The hints moved from the labels to under the inputs (so paired fields line up): each still
+  // describes its input to a screen reader, in both forms and both switch states.
+  it('describes the name inputs by the hints under them', async () => {
+    await edit(personWith({ given: 'Hanna', surname: 'Kovalenko' }))
+    expect(description('e.g. Hanna')).toBe('First and middle')
+    expect(description('e.g. Ivanivna')).toBe(
+      'From the father’s name; a middle name goes in Given names',
+    )
+    expect(description('e.g. Shevchuk')).toBe('Leave empty when unknown')
+    wrapper!.unmount()
+    wrapper = null
+
+    await add()
+    expect(description('e.g. Mykola')).toBe('First and middle')
+    expect(description('e.g. Petrovych')).toBe(
+      'From the father’s name; a middle name goes in Given names',
+    )
+    expect(description('e.g. Kovalenko')).toBe('The surname at birth; married names come later')
+    wrapper!.unmount()
+    wrapper = null
+
+    patronymics = false
+    setActivePinia(createPinia())
+    await edit(personWith({ given: 'John Fitzgerald', surname: 'Kennedy' }))
+    expect(description('e.g. Shevchuk')).toBe('Leave empty when unknown')
+    wrapper!.unmount()
+    wrapper = null
+    await add()
+    expect(description('e.g. Kovalenko')).toBe('The surname at birth; married names come later')
   })
 
   it('takes the Patronymic card line off the tree settings while Patronymics is off', async () => {
