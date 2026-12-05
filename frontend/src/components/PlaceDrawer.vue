@@ -226,19 +226,31 @@ function recordedAs(row: Ranged): string {
 
 // -- the lists --------------------------------------------------------------------
 
-async function move(index: number, by: -1 | 1) {
+/** Moves a name past the next kept one: a folded name is no stop on the way. */
+async function move(row: NameRow, by: -1 | 1) {
+  const order = keptNames.value
+  const at = order.indexOf(row)
+  const other = order[at + by]
+  if (at < 0 || !other) return
   const list = names.value
-  const row = list[index]
-  const target = index + by
-  if (!row || target < 0 || target >= list.length) return
-  list.splice(index, 1)
-  list.splice(target, 0, row)
+  list.splice(list.indexOf(row), 1)
+  list.splice(list.indexOf(other) + (by > 0 ? 1 : 0), 0, row)
   await nextTick()
   // Focus stays with the moved name; at an end the other arrow takes it.
-  const atEnd = target === 0 || target === list.length - 1
+  const target = at + by
+  const atEnd = target === 0 || target === order.length - 1
   const direction = atEnd ? (by < 0 ? 'down' : 'up') : by < 0 ? 'up' : 'down'
   document.querySelector<HTMLElement>(`[data-place-move="${row.key}-${direction}"]`)?.focus()
 }
+/** A kept name's place among the names Save sends, from 1: the first wins. */
+function namePlace(row: NameRow): number {
+  return keptNames.value.indexOf(row) + 1
+}
+/** A kept name goes by its place; a folded one by what it says. */
+function nameLabel(row: NameRow): string {
+  return row.removed ? row.name.trim() || 'An empty name' : `Name ${namePlace(row)}`
+}
+
 /** Folds a row (its section says Save removes it); the last name left stays. */
 function removeName(row: NameRow) {
   if (!saving.value && keptNames.value.length > 1) row.removed = true
@@ -370,31 +382,30 @@ async function submit() {
           class="fam-place-edit__section"
         />
         <FormSection
-          v-for="(row, index) in names"
+          v-for="row in names"
           :key="row.key"
-          :title="`Name ${index + 1}`"
-          :aria-label="`Name ${index + 1}`"
+          :title="nameLabel(row)"
+          :aria-label="nameLabel(row)"
           :removed="row.removed"
-          :cleared="row.name.trim()"
           :fixed="!row.removed && keptNames.length === 1"
-          :remove-label="`Remove name ${index + 1}`"
+          :remove-label="`Remove name ${namePlace(row)}`"
           @remove="removeName(row)"
           @undo="undo(row)"
         >
           <template #actions>
             <CardAction
-              :label="`Move name ${index + 1} up`"
+              :label="`Move name ${namePlace(row)} up`"
               :data-place-move="`${row.key}-up`"
-              :disabled="index === 0 || saving"
-              @click="move(index, -1)"
+              :disabled="namePlace(row) === 1 || saving"
+              @click="move(row, -1)"
             >
               <Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon>
             </CardAction>
             <CardAction
-              :label="`Move name ${index + 1} down`"
+              :label="`Move name ${namePlace(row)} down`"
               :data-place-move="`${row.key}-down`"
-              :disabled="index === names.length - 1 || saving"
-              @click="move(index, 1)"
+              :disabled="namePlace(row) === keptNames.length || saving"
+              @click="move(row, 1)"
             >
               <Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon>
             </CardAction>
@@ -406,7 +417,7 @@ async function submit() {
                   v-model="row.name"
                   placeholder="Velyki Sorochyntsi"
                   maxlength="500"
-                  :aria-label="`Name ${index + 1}`"
+                  :aria-label="`Name ${namePlace(row)}`"
                 />
               </Field>
               <Field label="Language" optional :error="nameAt(row, 'lang')">
@@ -414,7 +425,7 @@ async function submit() {
                   v-model="row.lang"
                   placeholder="uk"
                   maxlength="16"
-                  :aria-label="`Name ${index + 1} language`"
+                  :aria-label="`Name ${namePlace(row)} language`"
                 />
               </Field>
             </div>
@@ -429,13 +440,13 @@ async function submit() {
                   v-model="row.valid.from"
                   placeholder="from, e.g. 1919"
                   maxlength="90"
-                  :aria-label="`Name ${index + 1} in use from`"
+                  :aria-label="`Name ${namePlace(row)} in use from`"
                 />
                 <TextInput
                   v-model="row.valid.to"
                   placeholder="until, e.g. 1925"
                   maxlength="90"
-                  :aria-label="`Name ${index + 1} in use until`"
+                  :aria-label="`Name ${namePlace(row)} in use until`"
                 />
               </div>
             </Field>

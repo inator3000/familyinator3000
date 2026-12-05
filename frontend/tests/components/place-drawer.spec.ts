@@ -189,12 +189,15 @@ describe('Place sheet', () => {
     button('Remove jurisdiction 1').click()
     button('Remove jurisdiction 2').click()
     await flushPromises()
-    expect(row('Name 1')!.textContent).toContain('will be removed')
+    expect(row('Sorochintsy')!.textContent).toContain('will be removed')
     expect(row('Jurisdiction 1')!.textContent).toContain('will be removed')
-    // The only name left keeps its place: no × on it.
+    // The name left wins now: it is Name 1, nothing goes above it, and it has no ×.
+    expect(input('Name 1').value).toBe('Velyki Sorochyntsi')
+    expect(button('Move name 1 up').disabled).toBe(true)
+    expect(button('Move name 1 down').disabled).toBe(true)
     expect(
-      [...document.body.querySelectorAll('button')].some(
-        (b) => b.getAttribute('aria-label') === 'Remove name 2',
+      [...document.body.querySelectorAll('button')].some((b) =>
+        b.getAttribute('aria-label')?.startsWith('Remove name'),
       ),
     ).toBe(false)
     const undo = [...row('Jurisdiction 2')!.querySelectorAll('button')].find(
@@ -211,6 +214,27 @@ describe('Place sheet', () => {
     expect(patch.names.map((item: { name: string }) => item.name)).toEqual(['Velyki Sorochyntsi'])
     expect(patch.parents.map((item: { parent_id: string }) => item.parent_id)).toEqual([
       MYRHOROD_RAION,
+    ])
+  })
+
+  it('moves a place name past a folded one', async () => {
+    writeReply = () => Response.json(sorochyntsi())
+    await open(sorochyntsi())
+    button('Add name').click()
+    await flushPromises()
+    await type('Name 3', 'Sorochynci')
+    button('Remove name 2').click()
+    await flushPromises()
+    button('Move name 2 up').click()
+    await flushPromises()
+    expect(input('Name 1').value).toBe('Sorochynci')
+    button('Save place').click()
+    await flushPromises()
+
+    const patch = await sent('PATCH', `/places/${SOROCHYNTSI}`)[0]!.json()
+    expect(patch.names.map((item: { name: string }) => item.name)).toEqual([
+      'Sorochynci',
+      'Sorochintsy',
     ])
   })
 

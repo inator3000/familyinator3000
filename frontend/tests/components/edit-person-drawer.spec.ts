@@ -312,6 +312,8 @@ describe('Edit a person', () => {
     await flushPromises()
     expect(surname('Display name')).toBe('Melnyk')
     expect(surname('Name 2')).toBe('Kovalenko')
+    // The last kept name goes no lower: only a folded one follows it.
+    expect(button('Move name 2 down').disabled).toBe(true)
   })
 
   it('keeps at least one name: the only one left has no ×', async () => {
