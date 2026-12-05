@@ -120,9 +120,36 @@ function tabInProfile(event: KeyboardEvent) {
   const backOut = event.shiftKey && event.target === found[0]
   const forwardOut = !event.shiftKey && event.target === found[found.length - 1]
   if (!backOut && !forwardOut) return
-  // Back: the row itself. Forward: the browser moves on from the row, to what follows it.
-  if (backOut) event.preventDefault()
-  rowLink?.focus()
+  if (backOut) {
+    // Back: the row itself.
+    event.preventDefault()
+    rowLink?.focus()
+    return
+  }
+  // Forward: what follows the row in the page. The profile is at the end of the body, so the
+  // browser's own Tab from here would find nothing but its names again (Rei #275 r3); with
+  // nothing after the row, the profile closes and the browser's Tab leaves the page.
+  const next = rowLink ? focusableAfter(rowLink) : null
+  if (next) {
+    event.preventDefault()
+    next.focus()
+  } else {
+    release()
+    settle(false, 0)
+  }
+}
+const FOCUSABLE =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+/** The first element after `from` in the page a Tab can reach, the profile left out. */
+function focusableAfter(from: HTMLElement): HTMLElement | null {
+  for (const element of document.querySelectorAll<HTMLElement>(FOCUSABLE)) {
+    if (!(from.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) continue
+    if (from.contains(element) || profile.value?.contains(element)) continue
+    if (element.closest('[inert], [hidden]')) continue
+    if (typeof element.checkVisibility === 'function' && !element.checkVisibility()) continue
+    return element
+  }
+  return null
 }
 // Dismissed without moving the pointer or the focus.
 function escape(event: KeyboardEvent) {

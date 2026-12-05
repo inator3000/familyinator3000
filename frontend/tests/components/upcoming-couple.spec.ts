@@ -223,10 +223,10 @@ describe('the couple’s mini profile', () => {
     await press(rowLink(), 'Tab')
     names()[1]!.focus()
     await wait(0)
-    // Past the last name: from the row, where the browser's own Tab goes on to the next row.
+    // Past the last name: on to the next row, past the profile at the end of the body.
     const past = await press(names()[1]!, 'Tab')
-    expect(past.defaultPrevented).toBe(false)
-    expect(document.activeElement).toBe(rowLink())
+    expect(past.defaultPrevented).toBe(true)
+    expect(document.activeElement).toBe(rowLink(1))
   })
 
   // Rei #275: a profile after its row in the DOM put the browser's Tab from the row back into the names.
@@ -235,6 +235,20 @@ describe('the couple’s mini profile', () => {
     await hover(rowEl())
     expect(profile()!.parentElement).toBe(document.body)
     expect(rowEl(0).parentElement!.contains(profile())).toBe(false)
+  })
+
+  // Rei #275 r3: the last row with nothing after it, and the profile last in the body: Tab
+  // must not go round its names for ever.
+  it('lets Tab leave the page from the last name when nothing follows the row', async () => {
+    await show([date('anniversary', [mykola, hanna])])
+    rowLink().focus()
+    await wait(0)
+    await press(rowLink(), 'Tab')
+    names()[1]!.focus()
+    await wait(0)
+    const past = await press(names()[1]!, 'Tab')
+    expect(past.defaultPrevented).toBe(false)
+    expect(popoverShown()).toBe(false)
   })
 
   it('goes on Escape, wherever the focus is', async () => {

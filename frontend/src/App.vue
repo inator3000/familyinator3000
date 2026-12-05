@@ -127,7 +127,7 @@ const brandColors = {
   primaryHover: '#a5b4fa',
   primaryPressed: '#6f82e6',
 }
-// FloatingPanel and the custom couple profile still use naive components.
+// FloatingPanel still uses naive components.
 const themeOverrides = createInatorTheme(brandColors)
 </script>
 
