@@ -203,6 +203,25 @@ describe('the Map page', () => {
     expect(open?.getAttribute('href')).toBe(`/places/${SOROCHYNTSI}`)
   })
 
+  it('keeps the map live behind the place’s panel and closes the panel on a press on the map', async () => {
+    await visit()
+    const pin = [...document.body.querySelectorAll('.fam-map-pin')].find((el) =>
+      el.textContent?.includes('Velyki Sorochyntsi'),
+    )!
+    pin.closest('.leaflet-marker-icon')!.dispatchEvent(new MouseEvent('click', { bubbles: true }))
+    await flushPromises()
+    const panel = document.body.querySelector('[role="dialog"]')!
+    expect(panel.textContent).toContain('Velyki Sorochyntsi')
+    expect(panel.getAttribute('aria-modal')).not.toBe('true')
+    document.body
+      .querySelector('.leaflet-container')!
+      .dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }))
+    await flushPromises()
+    await new Promise((done) => setTimeout(done, 20))
+    await flushPromises()
+    expect(document.body.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   it('keeps the photos layer off until it is switched on, and remembers it on the device', async () => {
     await visit()
     expect(photos()).toHaveLength(0)

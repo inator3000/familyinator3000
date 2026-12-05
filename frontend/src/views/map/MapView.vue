@@ -5,12 +5,12 @@
 // coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
 import { ExpandOutline, ImagesOutline } from '@vicons/ionicons5'
-import { FloatingPanel } from '@inator/ui-kit'
 import {
   Button,
   Card,
   CardContent,
   EmptyState,
+  FloatingPanel,
   Icon,
   InlineNotice,
   Loading,
@@ -154,6 +154,7 @@ function openPhoto(photo: MapPhoto) {
         :surface="page"
         :width="380"
         phone="sheet"
+        light-dismiss
         close-label="Close the place"
       >
         <MapPlaceSheet v-if="selected" :place-id="selected.id" />

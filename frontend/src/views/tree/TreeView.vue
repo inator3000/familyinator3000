@@ -21,6 +21,7 @@ import {
   useToast,
   EmptyState,
   firstQueryValue,
+  FloatingPanel,
   InlineNotice,
   Row,
   Loading,
@@ -29,7 +30,6 @@ import {
   useStoredChoice,
   LoadFailure,
 } from '@inator/ui-kit/v2'
-import { FloatingPanel } from '@inator/ui-kit'
 import { formatCount } from '@inator/ui-kit/runtime'
 import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
@@ -1164,6 +1164,7 @@ const focusLabel = computed(() =>
       subtitle="Changes apply at once and stay as your view of this archive."
       :surface="page"
       :width="680"
+      light-dismiss
     >
       <div v-if="isMobile && narrowPhone" class="tree-view-export fam-group-frame">
         <Row @activate="openExport">

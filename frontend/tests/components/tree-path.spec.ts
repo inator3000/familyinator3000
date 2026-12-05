@@ -439,12 +439,19 @@ describe('the path on the tree page', () => {
     await select(HRYHORII)
     await showPath()
     const view = button('View')!
+    // A click focuses the button in a browser; happy-dom's does not.
+    view.focus()
     view.click()
     await flushPromises()
     expect(view.getAttribute('aria-expanded')).toBe('true')
-    view.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    // The open window has the focus (its ×): Esc is pressed there.
+    expect(document.activeElement?.closest('[role="dialog"]')).toBeTruthy()
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    )
     await flushPromises()
     expect(view.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(view)
     expect(banner()).toBeTruthy()
     view.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
     await flushPromises()

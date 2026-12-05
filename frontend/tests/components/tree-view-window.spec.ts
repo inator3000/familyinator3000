@@ -76,7 +76,7 @@ const nameOf = (item: Element) => {
   return item.textContent?.trim() ?? ''
 }
 const window_ = () =>
-  [...document.body.querySelectorAll<HTMLElement>('[role="dialog"]')].find(
+  [...document.body.querySelectorAll<HTMLElement>('[role="dialog"], dialog[open]')].find(
     (item) => nameOf(item) === 'Tree view',
   )
 const control = (name: string) =>
@@ -157,7 +157,8 @@ describe('the tree view window', () => {
     await open()
     const panel = window_()
     expect(panel, 'a dialog named "Tree view"').toBeTruthy()
-    expect(panel!.getAttribute('aria-modal')).toBeNull()
+    // Not modal: the tree behind it stays live.
+    expect(panel!.getAttribute('aria-modal')).not.toBe('true')
     expect(viewButton().getAttribute('aria-expanded')).toBe('true')
     expect(panel!.textContent).toContain(
       'Changes apply at once and stay as your view of this archive.',
