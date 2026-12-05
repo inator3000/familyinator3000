@@ -203,10 +203,18 @@ describe('the couple’s mini profile', () => {
   })
 
   it('walks the keyboard from the row through the names to what follows', async () => {
+    // A link before the rows, and an unreachable one right after the first row's: neither is next.
+    const before = document.createElement('a')
+    before.href = '/before'
+    document.body.prepend(before)
     await show([
       date('anniversary', [mykola, hanna]),
       date('anniversary', [mykola, liudmyla], false, 'e2'),
     ])
+    const hidden = document.createElement('a')
+    hidden.href = '/hidden'
+    hidden.hidden = true
+    rowEl(0).after(hidden)
     rowLink().focus()
     await wait(0)
     expect(profile()).not.toBeNull()

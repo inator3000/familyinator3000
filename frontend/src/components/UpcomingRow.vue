@@ -130,9 +130,10 @@ function tabInProfile(event: KeyboardEvent) {
   // browser's own Tab from here would find nothing but its names again (Rei #275 r3); with
   // nothing after the row, the profile closes and the browser's Tab leaves the page.
   const next = rowLink ? focusableAfter(rowLink) : null
-  if (next) {
+  // Taken only once the focus is really there: a selector cannot know every way to be unreachable.
+  next?.focus()
+  if (next && document.activeElement === next) {
     event.preventDefault()
-    next.focus()
   } else {
     release()
     settle(false, 0)
