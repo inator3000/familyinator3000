@@ -235,9 +235,8 @@ describe('Edit a person', () => {
     await open()
     button('Remove name 2').click()
     await flushPromises()
-    const folded = row('Name 2')
+    const folded = row('Hanna Shevchuk')
     expect(folded.textContent).toContain('will be removed')
-    expect(folded.textContent).toContain('Hanna Shevchuk')
     expect(folded.querySelector('input')).toBeNull()
 
     button('Undo', folded).click()
@@ -289,12 +288,38 @@ describe('Edit a person', () => {
     expect(body.names).toEqual([expect.objectContaining({ id: BIRTH, surname: 'Shevchuk' })])
   })
 
+  it('makes the next name the display name when the first is folded, and moves past folded ones', async () => {
+    const surname = (label: string) =>
+      row(label).querySelector<HTMLInputElement>('input[placeholder="e.g. Shevchuk"]')!.value
+    await open()
+    button('Add name').click()
+    await flushPromises()
+    await type(row('Name 3'), 'e.g. Shevchuk', 'Melnyk')
+    button('Remove name 1').click()
+    await flushPromises()
+    // Save sends Shevchuk first: it is the display name now, and nothing goes above it.
+    expect(surname('Display name')).toBe('Shevchuk')
+    expect(surname('Name 2')).toBe('Melnyk')
+    expect(button('Move name 1 up').disabled).toBe(true)
+    expect(row('Hanna Kovalenko').textContent).toContain('will be removed')
+
+    // A folded name between two kept ones is no stop for ↑.
+    button('Undo', row('Hanna Kovalenko')).click()
+    await flushPromises()
+    button('Remove name 2').click()
+    await flushPromises()
+    button('Move name 2 up').click()
+    await flushPromises()
+    expect(surname('Display name')).toBe('Melnyk')
+    expect(surname('Name 2')).toBe('Kovalenko')
+  })
+
   it('keeps at least one name: the only one left has no ×', async () => {
     await open()
     expect(removeButton('Remove name 1')).not.toBeNull()
     button('Remove name 2').click()
     await flushPromises()
-    expect(row('Name 2').textContent).toContain('will be removed')
+    expect(row('Hanna Shevchuk').textContent).toContain('will be removed')
     expect(removeButton('Remove name 1')).toBeNull()
     expect(row('Display name').textContent).not.toContain('will be removed')
   })

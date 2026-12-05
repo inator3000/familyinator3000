@@ -186,10 +186,11 @@ describe('Place sheet', () => {
     writeReply = () => Response.json(sorochyntsi())
     await open(sorochyntsi())
     button('Remove name 1').click()
+    button('Remove jurisdiction 1').click()
     button('Remove jurisdiction 2').click()
     await flushPromises()
     expect(row('Name 1')!.textContent).toContain('will be removed')
-    expect(row('Jurisdiction 2')!.textContent).toContain('will be removed')
+    expect(row('Jurisdiction 1')!.textContent).toContain('will be removed')
     // The only name left keeps its place: no × on it.
     expect(
       [...document.body.querySelectorAll('button')].some(
@@ -206,8 +207,27 @@ describe('Place sheet', () => {
     await flushPromises()
 
     const patch = await sent('PATCH', `/places/${SOROCHYNTSI}`)[0]!.json()
-    expect(Object.keys(patch)).toEqual(['names'])
+    expect(Object.keys(patch).sort()).toEqual(['names', 'parents'])
     expect(patch.names.map((item: { name: string }) => item.name)).toEqual(['Velyki Sorochyntsi'])
+    expect(patch.parents.map((item: { parent_id: string }) => item.parent_id)).toEqual([
+      MYRHOROD_RAION,
+    ])
+  })
+
+  it('adds a place without a folded name, even an empty one', async () => {
+    writeReply = () => Response.json(sorochyntsi(), { status: 201 })
+    await open()
+    await type('Name 1', 'Sorochintsy')
+    button('Add name').click()
+    await flushPromises()
+    // Left empty, the new name would stop Save with «Give the name».
+    button('Remove name 2').click()
+    await flushPromises()
+    button('Add place').click()
+    await flushPromises()
+
+    const body = await sent('POST', '/places')[0]!.json()
+    expect(body.names).toEqual([{ name: 'Sorochintsy', lang: null }])
   })
 
   it('closes without a request when nothing changed', async () => {

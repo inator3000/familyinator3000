@@ -254,16 +254,19 @@ function addName() {
   rows.value.push(row)
 }
 
-async function move(index: number, by: -1 | 1) {
+/** Moves a name past the next kept one: a folded name is no stop on the way. */
+async function move(row: Row, by: -1 | 1) {
+  const order = kept.value
+  const at = order.indexOf(row)
+  const other = order[at + by]
+  if (at < 0 || !other) return
   const list = rows.value
-  const row = list[index]
-  const target = index + by
-  if (!row || target < 0 || target >= list.length) return
-  list.splice(index, 1)
-  list.splice(target, 0, row)
+  list.splice(list.indexOf(row), 1)
+  list.splice(list.indexOf(other) + (by > 0 ? 1 : 0), 0, row)
   await nextTick()
   // Focus stays with the moved name; at an end the other arrow takes it.
-  const atEnd = target === 0 || target === list.length - 1
+  const target = at + by
+  const atEnd = target === 0 || target === order.length - 1
   const direction = atEnd ? (by < 0 ? 'down' : 'up') : by < 0 ? 'up' : 'down'
   document.querySelector<HTMLElement>(`[data-move="${row.key}-${direction}"]`)?.focus()
 }
@@ -276,7 +279,7 @@ function remove(row: Row) {
 function undo(row: Row) {
   if (!saving.value) row.removed = false
 }
-/** What a folded name was, after «will be removed». */
+/** What a folded name says: its given names, patronymic and surname. */
 function removedName(row: Row): string {
   return [row.given, row.patronymic, row.surname]
     .map((part) => part.trim())
@@ -284,8 +287,14 @@ function removedName(row: Row): string {
     .join(' ')
 }
 
-function rowLabel(index: number): string {
-  return index === 0 ? 'Display name' : `Name ${index + 1}`
+/** A kept name's place among the names Save sends, from 1. */
+function place(row: Row): number {
+  return kept.value.indexOf(row) + 1
+}
+/** The first kept name is the display name; a folded one goes by what it says. */
+function rowLabel(row: Row): string {
+  if (row.removed) return removedName(row) || 'An empty name'
+  return place(row) === 1 ? 'Display name' : `Name ${place(row)}`
 }
 
 // -- save -----------------------------------------------------------------------
@@ -378,31 +387,30 @@ async function submit() {
           class="fam-edit__section"
         />
         <FormSection
-          v-for="(row, index) in rows"
+          v-for="row in rows"
           :key="row.key"
-          :title="rowLabel(index)"
-          :aria-label="rowLabel(index)"
+          :title="rowLabel(row)"
+          :aria-label="rowLabel(row)"
           :removed="row.removed"
-          :cleared="removedName(row)"
           :fixed="!row.removed && kept.length === 1"
-          :remove-label="`Remove name ${index + 1}`"
+          :remove-label="`Remove name ${place(row)}`"
           @remove="remove(row)"
           @undo="undo(row)"
         >
           <template #actions>
             <CardAction
-              :label="`Move name ${index + 1} up`"
+              :label="`Move name ${place(row)} up`"
               :data-move="`${row.key}-up`"
-              :disabled="index === 0 || saving"
-              @click="move(index, -1)"
+              :disabled="place(row) === 1 || saving"
+              @click="move(row, -1)"
             >
               <Icon aria-hidden="true"><component :is="ArrowUpOutline" /></Icon>
             </CardAction>
             <CardAction
-              :label="`Move name ${index + 1} down`"
+              :label="`Move name ${place(row)} down`"
               :data-move="`${row.key}-down`"
-              :disabled="index === rows.length - 1 || saving"
-              @click="move(index, 1)"
+              :disabled="place(row) === kept.length || saving"
+              @click="move(row, 1)"
             >
               <Icon aria-hidden="true"><component :is="ArrowDownOutline" /></Icon>
             </CardAction>
