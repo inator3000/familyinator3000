@@ -57,8 +57,6 @@ export default defineConfig({
               /node_modules[\\/]@inator[\\/]ui-kit[\\/](?!.*\.css$)/,
               60,
             ),
-            // Only the icons the first page draws; a lazy view's icons go with that view.
-            initialGroup('icons', /node_modules[\\/]@vicons[\\/]/, 40),
             // Leaflet and its clustering load only with the Map page: without this group
             // the catch-all `vendor` below pulled them into the initial load.
             {
@@ -66,12 +64,12 @@ export default defineConfig({
               test: /node_modules[\\/]leaflet(\.markercluster)?[\\/]/,
               priority: 45,
             },
-            // The UI kit and the icons stay out of `vendor`: grouped there, every
+            // The UI kit stays out of `vendor`: grouped there, every
             // kit component a lazy view imports joined the initial load; the
             // shell groups above take only what the first page loads statically.
             {
               name: 'vendor',
-              test: /node_modules[\\/](?!@inator[\\/]ui-kit[\\/]|@vicons[\\/])/,
+              test: /node_modules[\\/](?!@inator[\\/]ui-kit[\\/])/,
               priority: 10,
             },
           ],
