@@ -439,7 +439,7 @@ describe('the path on the tree page', () => {
     expect(pathToggle()).toBeUndefined()
   })
 
-  it('counts cards, the panel line and Show path from the person in the centre', async () => {
+  it('counts cards, the panel line and its path from the person in the centre', async () => {
     stored = { ...stored, card_fields: ['relation', 'distance'] }
     await open(OKSANA)
     expect(kinLine(ANDRII)).toBe('brother · 1/2')
@@ -461,9 +461,9 @@ describe('the path on the tree page', () => {
     expect(chain()).toMatch(/^Oksana → /)
     expect(chain()).not.toContain('You')
     expect(lit()).toEqual(names(OKSANA, PETRO, MYKOLA, HANNA, OLHA))
-    // Pressing it again hides the path drawn from the centre.
-    button('Hide path')!.click()
-    await flushPromises()
+    // Pressing the line again hides the path drawn from the centre.
+    expect(pathToggle()!.getAttribute('aria-pressed')).toBe('true')
+    await showPath()
     expect(banner()).toBeNull()
   })
 
