@@ -37,10 +37,12 @@ from app.ports.files import FileStore
 from app.transport.dependencies import (
     get_db,
     get_family_context,
+    get_jwt_user,
     get_member_context,
     mutation_uow_factory,
 )
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
+from db.models import User
 
 router = APIRouter(tags=["people"])
 
@@ -399,25 +401,27 @@ async def remove_close_family(
 
 @router.get("/me/close-family/notices", response_model=CloseFamilyNoticesOut)
 async def get_close_family_notices(
-    workspace: OperationContext = Depends(get_member_context),
+    user: User = Depends(get_jwt_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Your own Close family notices in this archive: Remind ahead (Settings → Notifications)."""
+    """Your Close family notices, for the whole account (Settings → Notifications): Remind
+    ahead, and every archive you are in with how many people are in your own Close family
+    there. Nobody else's list is counted."""
 
-    return await close_dates.get_notices(workspace=workspace, db=db)
+    return await close_dates.get_notices(user_id=user.id, db=db)
 
 
 @router.put("/me/close-family/notices", response_model=CloseFamilyNoticesOut)
 async def set_close_family_notices(
     payload: CloseFamilyNoticesIn,
-    workspace: OperationContext = Depends(get_member_context),
+    user: User = Depends(get_jwt_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Set how many days ahead your Close family's dates are told too (0 is Off); viewers
-    keep their own too."""
+    """Set how many days ahead your Close family's dates are told too (0 is Off), in every
+    archive you are in."""
 
     return await close_dates.set_notices(
-        payload=payload, workspace=workspace, db=db, uow_factory=mutation_uow_factory(db)
+        payload=payload, user_id=user.id, db=db, uow_factory=mutation_uow_factory(db)
     )
 
 

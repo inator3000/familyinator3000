@@ -16,6 +16,9 @@ Close family, under the archive's Upcoming switches (kinds, approximate and mont
 - one digest per (member, archive, day), "Today: … · In 3 days: …", whose tag replaces the
   day before's on the devices.
 
+Remind ahead is the account's, the same in every archive (``close_family_preferences``); the
+Close family it tells about is the member's own in each archive.
+
 Each date is told once on its day and once ahead (``dedupe_key``): a rerun stores nothing new.
 An empty Close family tells nothing; an archive where no member keeps one is not even claimed
 (``has_close_family``).
@@ -29,17 +32,21 @@ from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.notifications import DailyNotices, Notifier
-from sqlalchemy import exists, select
+from sqlalchemy import exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.notices import events
 from app.application.tree.upcoming import upcoming
-from app.contracts.people import CloseFamilyNoticesIn, CloseFamilyNoticesOut
+from app.contracts.people import (
+    CloseFamilyArchiveOut,
+    CloseFamilyNoticesIn,
+    CloseFamilyNoticesOut,
+)
 from app.contracts.tree import UpcomingKind, UpcomingOut, UpcomingPersonOut
 from app.domain import names as name_rules
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import (
-    CloseFamilySettings,
+    CloseFamilyPreferences,
     ClosePerson,
     DailyNoticeSettings,
     DailyNoticeState,
@@ -59,33 +66,55 @@ EVENT_OF_KIND = {
 }
 
 
-async def remind_ahead(db: AsyncSession, workspace_id: UUID, user_id: UUID) -> int:
-    """The member's Remind ahead in the archive: 0 (Off, no row) or 1, 3 or 7 days."""
+async def remind_ahead(db: AsyncSession, user_id: UUID) -> int:
+    """The account's Remind ahead, for every archive: 0 (Off, no row) or 1, 3 or 7 days."""
 
-    row = await db.get(CloseFamilySettings, (workspace_id, user_id))
+    row = await db.get(CloseFamilyPreferences, user_id)
     return row.remind_ahead if row is not None else 0
 
 
-async def get_notices(workspace: OperationContext, db: AsyncSession) -> CloseFamilyNoticesOut:
-    ahead = await remind_ahead(db, workspace.workspace_id, workspace.actor_id)
-    return CloseFamilyNoticesOut(remind_ahead=ahead)
+async def get_notices(user_id: UUID, db: AsyncSession) -> CloseFamilyNoticesOut:
+    """Remind ahead and every archive the account is in, each with the size of its own
+    Close family there (nobody else's list is counted)."""
+
+    counts = (
+        select(func.count())
+        .where(
+            ClosePerson.workspace_id == WorkspaceMembership.workspace_id,
+            ClosePerson.user_id == user_id,
+        )
+        .correlate(WorkspaceMembership)
+        .scalar_subquery()
+    )
+    rows = await db.execute(
+        select(Workspace.id, Workspace.name, counts)
+        .join(WorkspaceMembership, WorkspaceMembership.workspace_id == Workspace.id)
+        .where(WorkspaceMembership.user_id == user_id)
+        .order_by(func.lower(Workspace.name), Workspace.id)
+    )
+    return CloseFamilyNoticesOut(
+        remind_ahead=await remind_ahead(db, user_id),
+        archives=[
+            CloseFamilyArchiveOut(workspace_id=id_, name=name, total=total)
+            for id_, name, total in rows
+        ],
+    )
 
 
 async def set_notices(
     payload: CloseFamilyNoticesIn,
-    workspace: OperationContext,
+    user_id: UUID,
     db: AsyncSession,
     uow_factory: UnitOfWorkFactory,
 ) -> CloseFamilyNoticesOut:
     async with uow_factory() as uow:
-        key = (workspace.workspace_id, workspace.actor_id)
-        row = await db.get(CloseFamilySettings, key)
+        row = await db.get(CloseFamilyPreferences, user_id)
         if row is None:
-            row = CloseFamilySettings(workspace_id=key[0], user_id=key[1])
+            row = CloseFamilyPreferences(user_id=user_id)
             db.add(row)
         row.remind_ahead = payload.remind_ahead
         await db.flush()
-        result = CloseFamilyNoticesOut(remind_ahead=row.remind_ahead)
+        result = await get_notices(user_id, db)
         await uow.commit()
         return result
 
@@ -208,7 +237,7 @@ async def tell(
     """Stores the member's Close family dates of ``today`` (and Remind ahead's) in one
     archive; whether a digest was among them."""
 
-    ahead = await remind_ahead(db, workspace_id, user_id)
+    ahead = await remind_ahead(db, user_id)
     page = await upcoming(
         days=ahead + 1,
         close=True,

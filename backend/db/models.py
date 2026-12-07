@@ -784,27 +784,21 @@ class ClosePerson(Base):
 REMIND_AHEAD_DAYS = (0, 1, 3, 7)
 
 
-class CloseFamilySettings(Base):
-    """A member's Close family notices in one archive: how many days ahead a date is told
-    besides its own day. No row is Off; goes with the membership."""
+class CloseFamilyPreferences(Base):
+    """An account's Close family notices, for every archive it is in (like the time of its
+    daily notices): how many days ahead a date is told besides its own day. No row is Off;
+    goes with the account. Each archive's Close family itself stays the member's own there."""
 
-    __tablename__ = "close_family_settings"
+    __tablename__ = "close_family_preferences"
     __table_args__ = (
-        ForeignKeyConstraint(
-            ["workspace_id", "user_id"],
-            ["workspace_memberships.workspace_id", "workspace_memberships.user_id"],
-            name="fk_close_family_settings_workspace_membership",
-            ondelete="CASCADE",
-        ),
         CheckConstraint(
-            "remind_ahead IN (0, 1, 3, 7)", name="ck_close_family_settings_remind_ahead"
+            "remind_ahead IN (0, 1, 3, 7)", name="ck_close_family_preferences_remind_ahead"
         ),
     )
 
-    workspace_id: Mapped[UUID] = mapped_column(
-        Uuid(as_uuid=True), ForeignKey("workspaces.id", ondelete="CASCADE"), primary_key=True
+    user_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
-    user_id: Mapped[UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True)
     remind_ahead: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 

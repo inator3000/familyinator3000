@@ -219,11 +219,7 @@ const invites = useInviteManager({
         @avatar-changed="avatarChanged"
       />
       <SettingsPreferencesPage v-else-if="section === 'preferences'" />
-      <NotificationSettings
-        v-else-if="section === 'notifications'"
-        :key="activeId"
-        :archive="active?.name ?? ''"
-      />
+      <NotificationSettings v-else-if="section === 'notifications'" />
       <SettingsTokensPage v-else-if="section === 'tokens'" :manager="tokens" :base-url="origin" />
       <SettingsInvitesPage
         v-else-if="section === 'invites'"

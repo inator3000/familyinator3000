@@ -349,8 +349,11 @@ What it tells is each member's Close family dates, per archive: birthdays,
 wedding and death anniversaries on their day (in the app), and one daily digest
 per archive (pushed), at the time the member picks ("Time of the day's notices",
 09:00 until then) on their Preferences zone. "Remind ahead" (Off, 1, 3 or 7 days)
-tells each date that many days before too. A member whose Close family is empty
-is told nothing. A day the app was down past its time is not caught up the next
+tells each date that many days before too; like the time, it is the account's,
+the same in every archive. Settings → Notifications lists every archive the
+member is in with the size of their own Close family there and a link to it on
+People. A member whose Close family is empty in an archive is told nothing from
+it. A day the app was down past its time is not caught up the next
 day.
 
 The server needs nothing set: the first start makes the Web Push key in

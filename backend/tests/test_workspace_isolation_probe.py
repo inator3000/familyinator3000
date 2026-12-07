@@ -714,7 +714,6 @@ NOT_OWNED_MODELS = {
     "home_people": "a member's own Home person, keyed by (workspace, user)",
     "close_people": "a member's own Close family, keyed by (workspace, user, person)",
     "tree_settings": "a member's own tree view settings, keyed by (workspace, user)",
-    "close_family_settings": "a member's own Remind ahead, keyed by (workspace, user)",
     "notifications": (
         "backend-kit notifications: an account's own inbox, read by user_id only; leaving "
         "an archive forgets its rows"

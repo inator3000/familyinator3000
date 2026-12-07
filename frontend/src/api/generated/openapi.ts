@@ -1096,13 +1096,15 @@ export interface paths {
         };
         /**
          * Get Close Family Notices
-         * @description Your own Close family notices in this archive: Remind ahead (Settings → Notifications).
+         * @description Your Close family notices, for the whole account (Settings → Notifications): Remind
+         *     ahead, and every archive you are in with how many people are in your own Close family
+         *     there. Nobody else's list is counted.
          */
         get: operations["get_close_family_notices_api_me_close_family_notices_get"];
         /**
          * Set Close Family Notices
-         * @description Set how many days ahead your Close family's dates are told too (0 is Off); viewers
-         *     keep their own too.
+         * @description Set how many days ahead your Close family's dates are told too (0 is Off), in every
+         *     archive you are in.
          */
         put: operations["set_close_family_notices_api_me_close_family_notices_put"];
         post?: never;
@@ -3103,6 +3105,24 @@ export interface components {
              */
             source: "residence" | "birth";
         };
+        /**
+         * CloseFamilyArchiveOut
+         * @description One archive the caller is in, with how many people are in their own Close family there.
+         */
+        CloseFamilyArchiveOut: {
+            /** Name */
+            name: string;
+            /**
+             * Total
+             * @description People in the caller's own Close family in this archive
+             */
+            total: number;
+            /**
+             * Workspace Id
+             * Format: uuid
+             */
+            workspace_id: string;
+        };
         /** CloseFamilyIn */
         CloseFamilyIn: {
             /**
@@ -3122,9 +3142,15 @@ export interface components {
         };
         /**
          * CloseFamilyNoticesOut
-         * @description The caller's own Close family notices in this archive (Settings → Notifications).
+         * @description The caller's Close family notices (Settings → Notifications): Remind ahead is the
+         *     account's, for every archive; each archive's Close family is the caller's own there.
          */
         CloseFamilyNoticesOut: {
+            /**
+             * Archives
+             * @description Every archive the caller is in, by name, with their own Close family's size
+             */
+            archives: components["schemas"]["CloseFamilyArchiveOut"][];
             /**
              * Remind Ahead
              * @description Days before a date it is told again besides its day; 0 is Off (the default)
@@ -17316,9 +17342,7 @@ export interface operations {
     get_close_family_notices_api_me_close_family_notices_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Workspace-ID"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -17333,85 +17357,15 @@ export interface operations {
                     "application/json": components["schemas"]["CloseFamilyNoticesOut"];
                 };
             };
-            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        detail: {
-                            /** @enum {string} */
-                            code: "workspace_id_invalid" | "workspace_required";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            /** @description The access token is missing, invalid or expired, or its session has ended */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        detail: string | {
-                            /** @enum {string} */
-                            code: "api_token_workspace_missing";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
+                        detail: string;
                     };
-                };
-            };
-            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        detail: {
-                            /** @enum {string} */
-                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description The workspace does not exist or the user is not a member of it */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        detail: {
-                            /** @enum {string} */
-                            code: "workspace_not_found";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description The database is busy; retry after the Retry-After delay */
@@ -17439,9 +17393,7 @@ export interface operations {
     set_close_family_notices_api_me_close_family_notices_put: {
         parameters: {
             query?: never;
-            header?: {
-                "X-Workspace-ID"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -17460,75 +17412,14 @@ export interface operations {
                     "application/json": components["schemas"]["CloseFamilyNoticesOut"];
                 };
             };
-            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        detail: {
-                            /** @enum {string} */
-                            code: "workspace_id_invalid" | "workspace_required";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            /** @description The access token is missing, invalid or expired, or its session has ended */
             401: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        detail: string | {
-                            /** @enum {string} */
-                            code: "api_token_workspace_missing";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        detail: {
-                            /** @enum {string} */
-                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
-                    };
-                };
-            };
-            /** @description The workspace does not exist or the user is not a member of it */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        detail: {
-                            /** @enum {string} */
-                            code: "workspace_not_found";
-                            message: string;
-                            params?: {
-                                [key: string]: string | number | boolean | null;
-                            };
-                        };
+                        detail: string;
                     };
                 };
             };

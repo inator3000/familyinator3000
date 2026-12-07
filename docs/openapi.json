@@ -1472,6 +1472,33 @@
         "title": "CityOut",
         "type": "object"
       },
+      "CloseFamilyArchiveOut": {
+        "additionalProperties": false,
+        "description": "One archive the caller is in, with how many people are in their own Close family there.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total": {
+            "description": "People in the caller's own Close family in this archive",
+            "title": "Total",
+            "type": "integer"
+          },
+          "workspace_id": {
+            "format": "uuid",
+            "title": "Workspace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "name",
+          "total"
+        ],
+        "title": "CloseFamilyArchiveOut",
+        "type": "object"
+      },
       "CloseFamilyIn": {
         "additionalProperties": false,
         "properties": {
@@ -1516,8 +1543,16 @@
       },
       "CloseFamilyNoticesOut": {
         "additionalProperties": false,
-        "description": "The caller's own Close family notices in this archive (Settings → Notifications).",
+        "description": "The caller's Close family notices (Settings → Notifications): Remind ahead is the\naccount's, for every archive; each archive's Close family is the caller's own there.",
         "properties": {
+          "archives": {
+            "description": "Every archive the caller is in, by name, with their own Close family's size",
+            "items": {
+              "$ref": "#/components/schemas/CloseFamilyArchiveOut"
+            },
+            "title": "Archives",
+            "type": "array"
+          },
           "remind_ahead": {
             "description": "Days before a date it is told again besides its day; 0 is Off (the default)",
             "enum": [
@@ -1531,7 +1566,8 @@
           }
         },
         "required": [
-          "remind_ahead"
+          "remind_ahead",
+          "archives"
         ],
         "title": "CloseFamilyNoticesOut",
         "type": "object"
@@ -39503,26 +39539,8 @@
     },
     "/api/me/close-family/notices": {
       "get": {
-        "description": "Your own Close family notices in this archive: Remind ahead (Settings → Notifications).",
+        "description": "Your Close family notices, for the whole account (Settings → Notifications): Remind\nahead, and every archive you are in with how many people are in your own Close family\nthere. Nobody else's list is counted.",
         "operationId": "get_close_family_notices_api_me_close_family_notices_get",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-Workspace-ID",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Workspace-Id"
-            }
-          }
-        ],
         "responses": {
           "200": {
             "content": {
@@ -39534,115 +39552,13 @@
             },
             "description": "Successful Response"
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "workspace_id_invalid",
-                            "workspace_required"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
-          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "detail": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "api_token_workspace_missing"
-                              ],
-                              "type": "string"
-                            },
-                            "message": {
-                              "type": "string"
-                            },
-                            "params": {
-                              "additionalProperties": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "integer"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "message"
-                          ],
-                          "type": "object"
-                        }
-                      ]
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -39652,131 +39568,7 @@
                 }
               }
             },
-            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "workspace_mismatch",
-                            "workspace_role_invalid",
-                            "workspace_unavailable"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "workspace_not_found"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The workspace does not exist or the user is not a member of it"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
+            "description": "The access token is missing, invalid or expired, or its session has ended"
           },
           "503": {
             "content": {
@@ -39854,26 +39646,8 @@
         ]
       },
       "put": {
-        "description": "Set how many days ahead your Close family's dates are told too (0 is Off); viewers\nkeep their own too.",
+        "description": "Set how many days ahead your Close family's dates are told too (0 is Off), in every\narchive you are in.",
         "operationId": "set_close_family_notices_api_me_close_family_notices_put",
-        "parameters": [
-          {
-            "in": "header",
-            "name": "X-Workspace-ID",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Workspace-Id"
-            }
-          }
-        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -39895,115 +39669,13 @@
             },
             "description": "Successful Response"
           },
-          "400": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "workspace_id_invalid",
-                            "workspace_required"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
-          },
           "401": {
             "content": {
               "application/json": {
                 "schema": {
                   "properties": {
                     "detail": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "additionalProperties": false,
-                          "properties": {
-                            "code": {
-                              "enum": [
-                                "api_token_workspace_missing"
-                              ],
-                              "type": "string"
-                            },
-                            "message": {
-                              "type": "string"
-                            },
-                            "params": {
-                              "additionalProperties": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "integer"
-                                  },
-                                  {
-                                    "type": "number"
-                                  },
-                                  {
-                                    "type": "boolean"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "type": "object"
-                            }
-                          },
-                          "required": [
-                            "code",
-                            "message"
-                          ],
-                          "type": "object"
-                        }
-                      ]
+                      "type": "string"
                     }
                   },
                   "required": [
@@ -40013,122 +39685,7 @@
                 }
               }
             },
-            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
-          },
-          "403": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "workspace_mismatch",
-                            "workspace_read_only",
-                            "workspace_role_invalid",
-                            "workspace_unavailable"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "properties": {
-                    "detail": {
-                      "additionalProperties": false,
-                      "properties": {
-                        "code": {
-                          "enum": [
-                            "workspace_not_found"
-                          ],
-                          "type": "string"
-                        },
-                        "message": {
-                          "type": "string"
-                        },
-                        "params": {
-                          "additionalProperties": {
-                            "anyOf": [
-                              {
-                                "type": "string"
-                              },
-                              {
-                                "type": "integer"
-                              },
-                              {
-                                "type": "number"
-                              },
-                              {
-                                "type": "boolean"
-                              },
-                              {
-                                "type": "null"
-                              }
-                            ]
-                          },
-                          "type": "object"
-                        }
-                      },
-                      "required": [
-                        "code",
-                        "message"
-                      ],
-                      "type": "object"
-                    }
-                  },
-                  "required": [
-                    "detail"
-                  ],
-                  "type": "object"
-                }
-              }
-            },
-            "description": "The workspace does not exist or the user is not a member of it"
+            "description": "The access token is missing, invalid or expired, or its session has ended"
           },
           "408": {
             "content": {

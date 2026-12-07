@@ -176,10 +176,9 @@ async def test_remind_ahead_tells_a_date_ahead_and_again_on_its_day(api_database
     olena = await alice.person(name("Olena", "Kovalenko"), birth=vital("8 DEC 1988"))
     petro = await alice.person(name("Petro", "Kovalenko"), birth=vital("5 DEC 1960"))
     await close(alice, olena, petro)
-    assert await alice.ok("GET", "/api/me/close-family/notices") == {"remind_ahead": 0}
-    assert await alice.ok("PUT", "/api/me/close-family/notices", {"remind_ahead": 3}) == {
-        "remind_ahead": 3
-    }
+    assert (await alice.ok("GET", "/api/me/close-family/notices"))["remind_ahead"] == 0
+    saved = await alice.ok("PUT", "/api/me/close-family/notices", {"remind_ahead": 3})
+    assert saved["remind_ahead"] == 3
     assert (await alice.refused("PUT", "/api/me/close-family/notices", {"remind_ahead": 2}))[
         0
     ] == 422
@@ -235,6 +234,61 @@ async def test_a_member_of_two_archives_gets_a_digest_per_archive(api_database):
             ),
         ]
     )
+
+
+async def test_remind_ahead_is_set_once_for_every_archive(api_database):
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    olena = await alice.person(name("Olena", "Kovalenko"), birth=vital("8 DEC 1988"))
+    await close(alice, olena)
+    alice_in_bobs = await join(api_database, bob, alice)
+    stepan = await bob.person(name("Stepan", "Hrytsenko"), birth=vital("8 DEC 1950"))
+    await close(alice_in_bobs, stepan)
+
+    # Set once, from her own archive; Bob's archive reads the same value.
+    await alice.ok("PUT", "/api/me/close-family/notices", {"remind_ahead": 3})
+    assert (await alice_in_bobs.ok("GET", "/api/me/close-family/notices"))["remind_ahead"] == 3
+
+    await look(api_database, SAT_5_DEC)
+
+    digests = sorted(
+        body
+        for event, _title, body, _url in await told(api_database, alice)
+        if event == "dates.digest"
+    )
+    assert digests == [
+        "In 3 days: Olena Kovalenko turns 38",
+        "In 3 days: Stepan Hrytsenko turns 76",
+    ]
+
+
+async def test_the_summary_lists_every_archive_with_only_the_callers_own_close_family(
+    api_database,
+):
+    alice = await member(api_database, "alice")
+    bob = await member(api_database, "bob")
+    olena = await alice.person(name("Olena", "Kovalenko"), birth=vital("8 DEC 1988"))
+    await close(alice, olena)
+    alice_in_bobs = await join(api_database, bob, alice)
+    stepan = await bob.person(name("Stepan", "Hrytsenko"), birth=vital("8 DEC 1950"))
+    hanna = await bob.person(name("Hanna", "Hrytsenko"), birth=vital("8 DEC 1952"))
+    # Bob's own list in his archive, where Alice keeps nobody.
+    await close(bob, stepan, hanna)
+
+    names = {one["id"]: one["name"] for one in (await me(alice))["workspaces"]}
+    alices = await me(alice)
+    summary = await alice_in_bobs.ok("GET", "/api/me/close-family/notices")
+    assert sorted(
+        (a["workspace_id"], a["name"], a["total"]) for a in summary["archives"]
+    ) == sorted(
+        [
+            (alices["default_workspace_id"], names[alices["default_workspace_id"]], 1),
+            (alice_in_bobs.workspace, names[alice_in_bobs.workspace], 0),
+        ]
+    )
+    # Bob sees his own archive and list only; Alice's archive is none of his.
+    bobs = (await bob.ok("GET", "/api/me/close-family/notices"))["archives"]
+    assert [(a["workspace_id"], a["total"]) for a in bobs] == [(alice_in_bobs.workspace, 2)]
 
 
 async def test_a_rerun_tells_nothing_twice(api_database):

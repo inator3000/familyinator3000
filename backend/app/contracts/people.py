@@ -809,11 +809,23 @@ class CloseFamilyOut(StrictResponseModel):
 RemindAhead = Literal[0, 1, 3, 7]
 
 
+class CloseFamilyArchiveOut(StrictResponseModel):
+    """One archive the caller is in, with how many people are in their own Close family there."""
+
+    workspace_id: UUID
+    name: str
+    total: int = Field(description="People in the caller's own Close family in this archive")
+
+
 class CloseFamilyNoticesOut(StrictResponseModel):
-    """The caller's own Close family notices in this archive (Settings → Notifications)."""
+    """The caller's Close family notices (Settings → Notifications): Remind ahead is the
+    account's, for every archive; each archive's Close family is the caller's own there."""
 
     remind_ahead: RemindAhead = Field(
         description="Days before a date it is told again besides its day; 0 is Off (the default)"
+    )
+    archives: list[CloseFamilyArchiveOut] = Field(
+        description="Every archive the caller is in, by name, with their own Close family's size"
     )
 
 

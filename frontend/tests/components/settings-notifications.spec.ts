@@ -1,14 +1,15 @@
-// Settings → Notifications: the open archive's Close family (how many, a link
-// to People filtered by it, and Remind ahead, which saves at once), a hint and
-// the same link when the list is empty, then the kit's events table and the
-// time of the day's notices with Familyinator's words.
+// Settings → Notifications: the Close family of every archive the account is
+// in: one Remind ahead for all of them (saves at once), then each archive with
+// how many are in your own Close family there and a link that opens People in
+// that archive filtered by it (an empty one says nothing is sent from it);
+// then the kit's events table and the time of the day's notices with
+// Familyinator's words.
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 const mocks = vi.hoisted(() => ({
   transport: { get: vi.fn(), post: vi.fn(), put: vi.fn() },
-  closeFamily: vi.fn(),
   closeFamilyNotices: vi.fn(),
   setCloseFamilyNotices: vi.fn(),
 }))
@@ -19,17 +20,24 @@ vi.mock('../../src/api/client', async (original) => {
     transport: mocks.transport,
     api: {
       ...real.api,
-      closeFamily: mocks.closeFamily,
       closeFamilyNotices: mocks.closeFamilyNotices,
       setCloseFamilyNotices: mocks.setCloseFamilyNotices,
     },
   }
 })
 
+import { installWorkspaceLinks } from '../../src/lib/workspaceLinks'
 import NotificationSettings from '../../src/views/settings/NotificationSettings.vue'
 
 let wrapper: VueWrapper | null = null
 let saved = 0
+const KOVALENKO = '0193a5d2-0000-7000-8000-00000000000a'
+const HRYTSENKO = '0193a5d2-0000-7000-8000-00000000000b'
+const archives = [
+  { workspace_id: KOVALENKO, name: 'Kovalenko family', total: 2 },
+  { workspace_id: HRYTSENKO, name: 'Hrytsenko archive', total: 0 },
+]
+const switchedTo: string[] = []
 
 function prefs() {
   return {
@@ -58,15 +66,15 @@ function prefs() {
 
 beforeEach(() => {
   saved = 0
+  switchedTo.length = 0
   mocks.transport.get.mockImplementation(async (path: string) =>
     path === '/push/devices' ? [] : prefs(),
   )
   mocks.transport.put.mockImplementation(async () => prefs())
-  mocks.closeFamily.mockResolvedValue({ items: [], total: 2 })
-  mocks.closeFamilyNotices.mockImplementation(async () => ({ remind_ahead: saved }))
+  mocks.closeFamilyNotices.mockImplementation(async () => ({ remind_ahead: saved, archives }))
   mocks.setCloseFamilyNotices.mockImplementation(async (days: number) => {
     saved = days
-    return { remind_ahead: days }
+    return { remind_ahead: days, archives }
   })
 })
 
@@ -76,17 +84,23 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+let router: ReturnType<typeof createRouter>
+
 async function open() {
-  const router = createRouter({
+  router = createRouter({
     history: createMemoryHistory(),
     routes: ['/', '/people', '/settings/preferences'].map((path) => ({
       path,
       component: { template: '<p />' },
     })),
   })
+  // The app's ?workspace= links (router.ts), with an account in both archives.
+  installWorkspaceLinks(router, () => ({
+    user: { workspaces: archives.map((one) => ({ id: one.workspace_id })) },
+    setActiveWorkspace: (id) => switchedTo.push(id),
+  }))
   await router.push('/')
   wrapper = mount(NotificationSettings, {
-    props: { archive: 'Kovalenko family' },
     attachTo: document.body,
     global: { plugins: [router] },
   })
@@ -96,19 +110,26 @@ async function open() {
 
 const text = () => document.body.textContent ?? ''
 const ahead = () => document.body.querySelector<HTMLSelectElement>('#close-family-remind-ahead')
-const peopleLink = () =>
-  [...document.body.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
+const peopleLinks = () =>
+  [...document.body.querySelectorAll<HTMLAnchorElement>('a[href]')].filter(
     (link) => link.textContent?.trim() === 'Open on People',
   )
+// The archive's row: the settings row holding its name.
+const row = (name: string) =>
+  [...document.body.querySelectorAll<HTMLElement>('*')]
+    .filter((el) => el.textContent?.includes(name) && el.querySelector('a[href]'))
+    .at(-1)
 
-it('shows the Close family with its count, a link to it on People and Remind ahead', async () => {
+it('shows one Remind ahead and every archive with its own Close family count', async () => {
   await open()
 
-  expect(text()).toContain('Close family')
-  expect(text()).toContain('Their birthdays and anniversaries in Kovalenko family')
-  expect(peopleLink()?.getAttribute('href')).toBe('/people?close=true')
+  expect(text()).toContain('in every archive you are in')
+  expect(document.body.querySelectorAll('#close-family-remind-ahead')).toHaveLength(1)
   const select = ahead()
   expect(select?.options[select.selectedIndex]?.textContent?.trim()).toBe('Off')
+  expect(row('Kovalenko family')?.textContent).toContain('2 people in your close family.')
+  expect(row('Hrytsenko archive')?.textContent).toContain('Nobody yet — nothing is sent from it.')
+  expect(peopleLinks()).toHaveLength(2)
 })
 
 it('saves Remind ahead as soon as it is picked', async () => {
@@ -122,20 +143,22 @@ it('saves Remind ahead as soon as it is picked', async () => {
   select.dispatchEvent(new Event('change', { bubbles: true }))
   await flushPromises()
 
+  expect(mocks.setCloseFamilyNotices).toHaveBeenCalledTimes(1)
   expect(mocks.setCloseFamilyNotices).toHaveBeenCalledWith(3)
   wrapper?.unmount()
   await open()
   expect(ahead()?.options[ahead()!.selectedIndex]?.textContent?.trim()).toBe('3 days before')
 })
 
-it('says nothing is sent while the Close family is empty, and links to People', async () => {
-  mocks.closeFamily.mockResolvedValue({ items: [], total: 0 })
+it('opens People filtered by the Close family in the archive of the row', async () => {
   await open()
+  const link = row('Hrytsenko archive')?.querySelector<HTMLAnchorElement>('a[href]')
+  if (!link) throw new Error('no Open on People for Hrytsenko archive')
+  link.click()
+  await flushPromises()
 
-  expect(text()).toContain(
-    'Nobody is in your close family in Kovalenko family yet, so nothing is sent from it.',
-  )
-  expect(peopleLink()?.getAttribute('href')).toBe('/people?close=true')
+  expect(switchedTo).toEqual([HRYTSENKO])
+  expect(router.currentRoute.value.fullPath).toBe('/people?close=true')
 })
 
 it('lists the date events and the time of the day’s notices with Family’s words', async () => {
