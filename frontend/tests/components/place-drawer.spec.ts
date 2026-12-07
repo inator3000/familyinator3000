@@ -320,6 +320,15 @@ describe('Place sheet', () => {
     expect(fieldText(input('Longitude'))).toContain('Give both latitude and longitude, or neither')
   })
 
+  it('describes both coordinate inputs by the rule under the pair', async () => {
+    await open()
+    for (const label of ['Latitude', 'Longitude']) {
+      const ids = input(label).getAttribute('aria-describedby')?.split(/\s+/) ?? []
+      const said = ids.map((id) => document.getElementById(id)?.textContent?.trim() ?? '')
+      expect(said, label).toContain('Both or neither')
+    }
+  })
+
   it('never offers the place itself as its own jurisdiction', async () => {
     await open(sorochyntsi())
     button('Add jurisdiction').click()

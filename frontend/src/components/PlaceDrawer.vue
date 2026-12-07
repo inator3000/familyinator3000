@@ -17,7 +17,7 @@ import {
   useAsyncAction,
   icons,
 } from '@inator/ui-kit/v2'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -76,6 +76,8 @@ const names = ref<NameRow[]>([])
 const parents = ref<ParentRow[]>([])
 const latitude = ref('')
 const longitude = ref('')
+/** «Both or neither» under the coordinate pair, describing both inputs. */
+const coordsHelpId = useId()
 const note = ref('')
 const touched = ref(false)
 const failure = ref('')
@@ -549,12 +551,13 @@ async function submit() {
         </Button>
 
         <div class="fam-place-edit__coords">
-          <Field label="Latitude" optional hint="Both or neither" :error="at('latitude')">
+          <Field label="Latitude" optional :error="at('latitude')">
             <TextInput
               v-model="latitude"
               placeholder="49.98"
               maxlength="20"
               :aria-label="'Latitude'"
+              :aria-describedby="coordsHelpId"
               inputmode="decimal"
             />
           </Field>
@@ -564,9 +567,11 @@ async function submit() {
               placeholder="33.62"
               maxlength="20"
               :aria-label="'Longitude'"
+              :aria-describedby="coordsHelpId"
               inputmode="decimal"
             />
           </Field>
+          <span :id="coordsHelpId" class="fam-place-edit__help">Both or neither</span>
         </div>
         <Field label="Note" optional :error="at('note')">
           <TextArea
@@ -602,16 +607,33 @@ async function submit() {
   flex-direction: column;
   gap: 12px;
 }
+/* Wide enough for «Language optional» and the kit's «16 / 16» counter on one caption line,
+   so both inputs share a top; a phone stacks the pair and keeps Name full width. */
 .fam-place-edit__name {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 96px;
+  grid-template-columns: minmax(0, 1fr) 11.5rem;
+  align-items: start;
   gap: 12px;
+}
+@media (max-width: 480px) {
+  .fam-place-edit__name {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .fam-place-edit__range,
 .fam-place-edit__coords {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
   gap: 12px;
+}
+/* What goes in the pair, under both inputs rather than in one label. */
+.fam-place-edit__help {
+  grid-column: 1 / -1;
+  margin-top: -6px;
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.4;
 }
 .fam-place-edit__picked {
   display: flex;

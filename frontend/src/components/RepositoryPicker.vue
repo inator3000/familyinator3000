@@ -148,9 +148,12 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
 </template>
 
 <style scoped>
+/* Short name's column fits «Short name optional» and the kit's «50 / 50» counter on one
+   caption line, so Name and Short name share a top. */
 .fam-repo__new {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(12.5rem, 1fr);
+  align-items: start;
   gap: 12px;
 }
 @media (max-width: 480px) {
