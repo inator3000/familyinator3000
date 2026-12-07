@@ -232,6 +232,11 @@ const button = (text: string) =>
   [...document.body.querySelectorAll<HTMLElement>('button')].find(
     (b) => b.textContent?.trim() === text,
   )
+/** The panel's relation line, which shows the path. */
+const showPath = () =>
+  [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')].find((b) =>
+    b.getAttribute('aria-label')?.endsWith(', show path'),
+  )
 const suggestionTitles = () =>
   [...document.body.querySelectorAll('.fam-panel .fam-suggest .fam-row-title')].map((row) =>
     row.textContent?.trim(),
@@ -699,7 +704,7 @@ describe('research mode on the tree page', () => {
     const khrystyna = idOf('Khrystyna')
     await open()
     await select(khrystyna)
-    await click(button('Show path')!)
+    await click(showPath()!)
     expect(document.body.querySelector('.tree-path-banner')).not.toBeNull()
     await click(toggle())
     await click(button('Add birth')!)
@@ -754,7 +759,7 @@ describe('research mode on the tree page', () => {
       ),
     ).toBe(true)
     expect(button('Centre here')).toBeDefined()
-    expect(button('Show path')).toBeDefined()
+    expect(showPath()).toBeDefined()
 
     await click(toggle())
     expect(editActions()).toEqual([

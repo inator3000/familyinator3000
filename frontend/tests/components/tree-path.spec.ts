@@ -18,7 +18,8 @@ import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import { signInAs } from '../support/signIn'
 
-// Relation and distance on the tree page's cards, the person panel's line with "Show path",
+// Relation and distance on the tree page's cards, the person panel's relation line (it shows
+// and hides the path),
 // and the path between two people drawn on the tree (#39, #40).
 
 const id = (given: string, generation: number) =>
@@ -251,7 +252,12 @@ const button = (text: string) =>
     (b) => b.textContent?.trim() === text,
   )
 const panelLine = () =>
-  document.body.querySelector('.fam-panel__kin span')?.textContent?.trim() ?? null
+  document.body.querySelector('.fam-panel__kin')?.textContent?.trim() ?? null
+/** The panel's control that shows or hides the path, by what its name says it does. */
+const pathToggle = (action: 'show' | 'hide') =>
+  [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')].find((b) =>
+    b.getAttribute('aria-label')?.endsWith(`, ${action} path`),
+  )
 
 describe('the path on the tree page', () => {
   let wrapper: ReturnType<typeof mount> | null = null
@@ -294,7 +300,7 @@ describe('the path on the tree page', () => {
     await flushPromises()
   }
   async function showPath() {
-    button('Show path')!.click()
+    pathToggle('show')!.click()
     await flushPromises()
   }
 
@@ -363,20 +369,37 @@ describe('the path on the tree page', () => {
     expect(link.getAttribute('href')).toBe('/')
   })
 
-  it('gives the panel the relation to you and “Show path”, only for a relative', async () => {
+  it('makes the relation line the path’s toggle, only for a relative', async () => {
     await open()
     await select(HRYHORII)
     expect(panelLine()).toBe('Your great-great-grandfather · 1/16')
-    expect(button('Show path')).toBeTruthy()
+    // The line itself is the one control: no separate "Show path" button.
+    const line = pathToggle('show')!
+    expect(line.textContent?.trim()).toBe('Your great-great-grandfather · 1/16')
+    expect(line.getAttribute('aria-label')).toBe('Your great-great-grandfather · 1/16, show path')
+    expect(line.getAttribute('aria-pressed')).toBe('false')
+    expect(button('Show path')).toBeUndefined()
+    line.click()
+    await flushPromises()
+    expect(banner()).toBeTruthy()
+    const pressed = pathToggle('hide')!
+    expect(pressed.getAttribute('aria-label')).toBe('Your great-great-grandfather · 1/16, hide path')
+    expect(pressed.getAttribute('aria-pressed')).toBe('true')
+    // Pressing it again takes the path away.
+    pressed.click()
+    await flushPromises()
+    expect(banner()).toBeNull()
+    expect(pathToggle('show')!.getAttribute('aria-pressed')).toBe('false')
     await select(LIUDMYLA)
     expect(panelLine()).toBe('Your relative by marriage')
+    expect(pathToggle('show')).toBeTruthy()
     // Not connected, and your own panel: neither the line nor the action.
     await select(STEPAN)
     expect(panelLine()).toBeNull()
-    expect(button('Show path')).toBeUndefined()
+    expect(pathToggle('show')).toBeUndefined()
     await select(ANDRII)
     expect(panelLine()).toBeNull()
-    expect(button('Show path')).toBeUndefined()
+    expect(pathToggle('show')).toBeUndefined()
   })
 
   it('draws the path from you: the lit cards are the chain, the rest dim', async () => {
@@ -407,14 +430,14 @@ describe('the path on the tree page', () => {
     expect(cardOf(MYKOLA).getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('clears the path with Esc, the close button, a click on the empty canvas or Hide path', async () => {
+  it('clears the path with Esc, the close button, a click on the empty canvas or the pressed line', async () => {
     await open()
     await select(HRYHORII)
     const clears: (() => void)[] = [
       () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
       () => document.body.querySelector<HTMLElement>('[aria-label="Clear the path"]')!.click(),
       () => document.body.querySelector<HTMLElement>('.fam-tree')!.click(),
-      () => button('Hide path')!.click(),
+      () => pathToggle('hide')!.click(),
     ]
     for (const clear of clears) {
       await showPath()

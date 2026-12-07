@@ -186,7 +186,12 @@ const cardOf = (personId: string) => {
 const kinLine = (personId: string) =>
   cardOf(personId).querySelector('.fam-node__kin')?.textContent?.trim() ?? null
 const panelLine = () =>
-  document.body.querySelector('.fam-panel__kin span')?.textContent?.trim() ?? null
+  document.body.querySelector('.fam-panel__kin')?.textContent?.trim() ?? null
+/** The panel's relation line, which shows the path: found by what its name says it does. */
+const showPath = () =>
+  [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')].find((b) =>
+    b.getAttribute('aria-label')?.endsWith(', show path'),
+  )
 const banner = () =>
   document.body.querySelector('[role="status"].tree-path-banner')?.textContent?.trim()
 const chain = () =>
@@ -247,7 +252,7 @@ describe('the relation names switch', () => {
   async function showHryhoriisPath() {
     cardOf(HRYHORII).dispatchEvent(new MouseEvent('click', { bubbles: true }))
     await flushPromises()
-    button('Show path')!.click()
+    showPath()!.click()
     await flushPromises()
   }
   async function exported(): Promise<string> {
@@ -275,6 +280,10 @@ describe('the relation names switch', () => {
     expect(kinLine(HRYHORII)).toBe('прапрадід · 1/16')
     expect(kinLine(MYKOLA)).toBe('дід · 1/4')
     expect(panelLine()).toBe('Прапрадід · 1/16')
+    // The line stays the path's toggle in the other language, pressed while the path is drawn.
+    const line = document.body.querySelector('.fam-panel__kin')!
+    expect(line.getAttribute('aria-label')).toBe('Прапрадід · 1/16, hide path')
+    expect(line.getAttribute('aria-pressed')).toBe('true')
     // A label starts with a capital in either language; the cards' lines and the chain's
     // words in brackets stay lower case, as in English.
     expect(banner()).toBe('Hryhorii: Прапрадід · 1/16')
@@ -348,7 +357,7 @@ describe('the relation names switch', () => {
     await flushPromises()
     // The save has not landed when the path is asked for.
     expect(stored.relation_language).toBe('en')
-    button('Show path')!.click()
+    showPath()!.click()
     await flushPromises()
     release()
     await flushPromises()

@@ -27,7 +27,7 @@ const props = defineProps<{
   isFocus: boolean
   /** How the person is related to the member's Home person: "Your great-uncle · 1/8". */
   kinship?: string
-  /** The path from the Home person to this person is drawn ("Show path" reads "Hide path"). */
+  /** The path from the Home person to this person is drawn: the kinship line is pressed. */
   pathShown?: boolean
   /** The tree is in research mode and the member may write: edit, "Edit family" and the
    * quick-add show. Otherwise the panel is for looking. */
@@ -90,6 +90,8 @@ const familyMenu = computed(() =>
 )
 // The same name in another script (Микола Петрович Коваленко); the person page lists the rest.
 const otherScript = computed(() => otherScriptNames(props.person).slice(0, props.mobile ? 1 : 2))
+// The line's name keeps the relation and says what pressing it does.
+const kinLabel = computed(() => `${props.kinship}, ${props.pathShown ? 'hide' : 'show'} path`)
 </script>
 
 <template>
@@ -107,15 +109,24 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
       />
       <div class="fam-panel__title">
         <h2 class="fam-panel__name">{{ person.display_name }}</h2>
-        <div v-if="kinship" class="fam-panel__kin">
-          <span>{{ kinship }}</span>
-          <Button size="small" @click="emit('path')">
-            <template #icon
-              ><Icon aria-hidden="true"><component :is="icons.tree" /></Icon></template
-            >
-            {{ pathShown ? 'Hide path' : 'Show path' }}
-          </Button>
-        </div>
+        <!-- The relation line is the path's toggle (Misaka, topic 2080: a separate "Show path"
+             button wrapped to its own line and split the column). -->
+        <button
+          v-if="kinship"
+          type="button"
+          class="fam-panel__kin"
+          :aria-pressed="pathShown ? 'true' : 'false'"
+          :aria-label="kinLabel"
+          :title="kinLabel"
+          @click="emit('path')"
+        >
+          <!-- A no-break space keeps the icon with the last word when a long relation wraps. -->
+          <span class="fam-panel__kin-text">{{ kinship }}</span>&nbsp;<Icon
+            class="fam-panel__kin-icon"
+            aria-hidden="true"
+            ><component :is="icons.tree"
+          /></Icon>
+        </button>
         <div v-if="bornAs(person)" class="fam-panel__other">{{ bornAs(person) }}</div>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
           name.display
@@ -336,15 +347,48 @@ const otherScript = computed(() => otherScriptNames(props.person).slice(0, props
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
 }
+/* Quiet at rest: the line as text, its 4px of padding taken back by the margin so it stays
+ * aligned under the name. The kit's quiet fill under the pointer and its ring for the
+ * keyboard; while the path is drawn, the path's colour. */
 .fam-panel__kin {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 8px;
-  margin-top: 3px;
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: calc(100% + 8px);
+  margin: 1px -4px -2px;
+  padding: 2px 4px;
+  font: inherit;
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.25;
+  text-align: start;
+  overflow-wrap: anywhere;
   color: var(--color-text-strong);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+/* A finger's target reaches past the line without growing it. */
+.fam-panel__kin::after {
+  content: '';
+  position: absolute;
+  inset: -6px -2px;
+}
+.fam-panel__kin-icon {
+  color: var(--color-text-muted);
+}
+.fam-panel__kin:hover {
+  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+}
+.fam-panel__kin:focus-visible {
+  outline: 2px solid var(--color-brand, var(--color-text-muted));
+  outline-offset: 0;
+}
+.fam-panel__kin[aria-pressed='true'],
+.fam-panel__kin[aria-pressed='true'] .fam-panel__kin-icon {
+  color: var(--color-brand);
 }
 .fam-panel__other {
   margin-top: 2px;
