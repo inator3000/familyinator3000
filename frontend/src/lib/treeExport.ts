@@ -487,7 +487,7 @@ export function buildTreeSvg(input: TreeExportInput): TreeExport {
     if (shows('patronymic') && person.given && person.patronymic)
       out.push(['patronymic', person.patronymic])
     out.push(['surname', nodeSurname(person), surnameUnknown(person) ? PLACEHOLDER : undefined])
-    // The relation line keeps its row when it is empty (the Home person, no connection).
+    // The relation line keeps its row when it is empty (the anchor, no connection).
     if (shows('relation') || shows('distance')) out.push(['kin', cardKin(person, look.fields)])
     out.push(['years', cardYears(person, look, today)])
     const city = shows('city') ? (person.city?.name ?? '') : ''

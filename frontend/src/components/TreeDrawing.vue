@@ -462,7 +462,7 @@ function expandUp(node: PlacedNode) {
               nodeSurname(person(node.personId)!)
             }}</span
           >
-          <!-- Kept empty for the Home person and anyone unrelated: the years stay in place. -->
+          <!-- Kept empty for the anchor (the person in the centre) and anyone unrelated: the years stay in place. -->
           <span
             v-if="showsKin"
             class="fam-node__kin"

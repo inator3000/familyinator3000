@@ -8032,7 +8032,7 @@ export interface components {
             avatar_size: components["schemas"]["AvatarSize"];
             /**
              * Card Fields
-             * @description The extra lines tree cards show: patronymic, age, city, relation (to your Home person), distance (the coefficient of relationship); each at most once, in any order (cards draw them in a fixed one); empty for none. The default is the patronymic
+             * @description The extra lines tree cards show: patronymic, age, city, relation (to the person in the centre, `anchor_id` of `GET /api/tree`), distance (the coefficient of relationship); each at most once, in any order (cards draw them in a fixed one); empty for none. The default is the patronymic
              */
             card_fields: components["schemas"]["CardField"][];
             /** @description side: the portrait left of the name (the default); top: above it */
@@ -8064,7 +8064,7 @@ export interface components {
              * @description Draw descendants above and ancestors below (the default); false: ancestors on top
              */
             newer_on_top: boolean;
-            /** @description The language of the relation names from the Home person and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language. A request's own `relation_language` wins */
+            /** @description The language of the relation names from the person in the centre (`anchor_id`) and on the path (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or uk. Nothing else changes language. A request's own `relation_language` wins */
             relation_language: components["schemas"]["RelationLanguage"];
         };
         /**

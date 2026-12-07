@@ -195,9 +195,10 @@ class RelationLanguage(StrEnum):
 
 DEFAULT_CARD_FIELDS = (CardField.PATRONYMIC,)
 CARD_FIELDS_DESCRIPTION = (
-    "The extra lines tree cards show: patronymic, age, city, relation (to your Home person),"
-    " distance (the coefficient of relationship); each at most once, in any order (cards draw"
-    " them in a fixed one); empty for none. The default is the patronymic"
+    "The extra lines tree cards show: patronymic, age, city, relation (to the person in the"
+    " centre, `anchor_id` of `GET /api/tree`), distance (the coefficient of relationship);"
+    " each at most once, in any order (cards draw them in a fixed one); empty for none. The"
+    " default is the patronymic"
 )
 
 
@@ -279,9 +280,9 @@ class TreeSettingsOut(StrictResponseModel):
         " side; on by default"
     )
     relation_language: RelationLanguage = Field(
-        description="The language of the relation names from the Home person and on the path"
-        " (`kinship.name` of `GET /api/tree` and `GET /api/tree/path`): en (the default) or"
-        " uk. Nothing else changes language. A request's own `relation_language` wins"
+        description="The language of the relation names from the person in the centre"
+        " (`anchor_id`) and on the path (`kinship.name` of `GET /api/tree` and `GET"
+        " /api/tree/path`): en (the default) or uk. Nothing else changes language. A request's own `relation_language` wins"
     )
 
 
