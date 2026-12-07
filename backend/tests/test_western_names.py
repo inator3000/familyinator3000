@@ -11,6 +11,7 @@ from uuid import UUID
 import pytest
 from sqlalchemy import select
 
+from app.application import clock
 from app.application.notices.close_dates import DAILY
 from app.application.notices.events import EVENTS
 from app.infrastructure.notifications import TABLES
@@ -108,7 +109,10 @@ async def told(api_database, who: Member) -> list[str]:
         return [row[0] for row in rows]
 
 
-async def test_short_forms_use_the_goes_by_name(api_database):
+async def test_short_forms_use_the_goes_by_name(api_database, monkeypatch):
+    # The upcoming list counts from the clock's today, so the birthday and the wedding
+    # are due on the day the digest runs, not on whatever day the suite runs.
+    monkeypatch.setattr(clock, "now", lambda: SAT_5_DEC)
     alice = await member(api_database, "alice")
     woodrow = await alice.person(
         name("Thomas Woodrow", "Wilson", call_name="Woodrow"), birth=vital("5 DEC 1956")
