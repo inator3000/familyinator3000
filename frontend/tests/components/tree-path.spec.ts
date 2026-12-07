@@ -41,7 +41,8 @@ const OKSANA = id('Oksana', 2)
 const familyOf = (child: string) =>
   mykola.families.find((f) => f.children.some((c) => c.person_id === child))!.id
 
-/** How each person is related to the Home person Andrii (the rest: not connected). */
+/** How each person is related to Andrii, the Home person, whom the tree opens on (the rest:
+ * not connected). */
 const KINSHIP: Record<string, { name: string; coefficient: string | null; blood: boolean }> = {
   [PETRO]: { name: 'father', coefficient: '1/2', blood: true },
   [MYKOLA]: { name: 'grandfather', coefficient: '1/4', blood: true },
@@ -52,6 +53,16 @@ const KINSHIP: Record<string, { name: string; coefficient: string | null; blood:
   [OKSANA]: { name: 'sister', coefficient: '1/2', blood: true },
   [IRYNA]: { name: 'half-sister', coefficient: '1/4', blood: true },
 }
+
+/** How each person is related to Oksana, Andrii's sister, when the tree is centred on her. */
+const FROM_OKSANA: typeof KINSHIP = {
+  [ANDRII]: { name: 'brother', coefficient: '1/2', blood: true },
+  [PETRO]: { name: 'father', coefficient: '1/2', blood: true },
+  [MYKOLA]: { name: 'grandfather', coefficient: '1/4', blood: true },
+  [OLHA]: { name: 'aunt', coefficient: '1/4', blood: true },
+  [IRYNA]: { name: 'half-sister', coefficient: '1/4', blood: true },
+}
+const FROM: Record<string, typeof KINSHIP> = { [ANDRII]: KINSHIP, [OKSANA]: FROM_OKSANA }
 
 interface Scene {
   homeId: string | null
@@ -72,6 +83,8 @@ function tree(focus: string | null): Tree {
     down: null,
     total: mykola.people.length,
     home_id: scene.homeId,
+    // Relations are counted from the person in the centre.
+    anchor_id: focusId,
     families: mykola.families.map((family) => ({
       ...family,
       children: family.children.filter((child) => !only || only.includes(child.person_id)),
@@ -81,7 +94,7 @@ function tree(focus: string | null): Tree {
       .map((person) => ({
         ...person,
         city: null,
-        kinship: scene.homeId === ANDRII ? (KINSHIP[person.id] ?? null) : null,
+        kinship: FROM[focusId]?.[person.id] ?? null,
       })),
   } as unknown as Tree
 }
@@ -119,6 +132,15 @@ const PATHS: Record<string, TreePath> = {
       { from_id: MYKOLA, to_id: OLHA, kind: 'child', family_id: familyOf(OLHA) },
     ],
     // Petro and Olha are Mykola and Hanna's children.
+    turn_partners: [HANNA],
+  },
+  [`${OKSANA}>${OLHA}`]: {
+    kinship: FROM_OKSANA[OLHA]!,
+    people: [OKSANA, PETRO, MYKOLA, OLHA],
+    links: [
+      ...parentLinks([OKSANA, PETRO, MYKOLA]),
+      { from_id: MYKOLA, to_id: OLHA, kind: 'child', family_id: familyOf(OLHA) },
+    ],
     turn_partners: [HANNA],
   },
   [`${IRYNA}>${STEPAN}`]: { kinship: null, people: [], links: [], turn_partners: [] },
@@ -239,6 +261,13 @@ const wireReaches = (personId: string) => {
   )
 }
 const banner = () => document.body.querySelector('[role="status"].tree-path-banner')
+const anchorBanner = () => document.body.querySelector('.tree-anchor-banner')
+/** The banner as it reads (its parts are spaced by the layout, not by the text). */
+const anchorText = () =>
+  anchorBanner()
+    ?.textContent?.replace(/\s*·\s*/g, ' · ')
+    .replace(/\s+/g, ' ')
+    .trim() ?? null
 /** The chain as it reads: "You → Petro (father) → …". */
 const chain = () => {
   const list = document.body.querySelector('.fam-path__chain')
@@ -278,7 +307,7 @@ describe('the path on the tree page', () => {
     wrapper = null
   })
 
-  async function open(focus = mykola.focus_id) {
+  async function open(focus = ANDRII) {
     router = createRouter({
       history: createMemoryHistory(),
       routes: [
@@ -348,19 +377,23 @@ describe('the path on the tree page', () => {
     expect(stored.card_fields).toEqual(['patronymic', 'relation', 'distance'])
     expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
     // With a Home person there is no hint to choose one.
-    expect(document.body.textContent).not.toContain('counted from your home person')
+    expect(document.body.textContent).not.toContain('Choose your home person')
   })
 
-  it('says relations are counted from the home person when there is none, with a link', async () => {
+  it('counts relations from the centre when there is no home person, and offers to choose one', async () => {
     scene.homeId = null
     stored = { ...stored, card_fields: ['relation', 'distance'] }
     await open()
-    expect(kinLine(HRYHORII)).toBe('')
-    expect(panelLine()).toBeNull()
+    expect(kinLine(HRYHORII)).toBe('great-great-grandfather · 1/16')
+    await select(HRYHORII)
+    expect(panelLine()).toBe('Andrii’s great-great-grandfather · 1/16')
+    // The banner names the centre; there is nobody to go back to.
+    expect(anchorText()).toBe('Relations from Andrii')
+    expect(button('Back to you')).toBeUndefined()
     button('View')!.click()
     await flushPromises()
     expect(document.body.textContent).toContain(
-      'Relation and distance are counted from your home person.',
+      'Relation and distance are counted from the person in the centre.',
     )
     const link = [...document.body.querySelectorAll('a')].find(
       (a) => a.textContent?.trim() === 'Choose your home person',
@@ -404,6 +437,60 @@ describe('the path on the tree page', () => {
     await select(ANDRII)
     expect(panelLine()).toBeNull()
     expect(pathToggle()).toBeUndefined()
+  })
+
+  it('counts cards, the panel line and Show path from the person in the centre', async () => {
+    stored = { ...stored, card_fields: ['relation', 'distance'] }
+    await open(OKSANA)
+    expect(kinLine(ANDRII)).toBe('brother · 1/2')
+    expect(kinLine(OLHA)).toBe('aunt · 1/4')
+    // The centre's own card and panel have no relation line.
+    expect(kinLine(OKSANA)).toBe('')
+    expect(panelLine()).toBeNull()
+    // The "You" chip stays on the Home person.
+    expect(cardOf(ANDRII).querySelector('.fam-node__you')?.textContent).toBe('You')
+    expect(cardOf(OKSANA).querySelector('.fam-node__you')).toBeNull()
+
+    await select(OLHA)
+    expect(panelLine()).toBe('Oksana’s aunt · 1/4')
+    await showPath()
+    expect(calls('/api/tree/path').map((url) => url.search)).toEqual([
+      `?from=${OKSANA}&to=${OLHA}&relation_language=en`,
+    ])
+    expect(banner()?.textContent?.trim()).toBe('Olha is Oksana’s aunt · 1/4')
+    expect(chain()).toMatch(/^Oksana → /)
+    expect(chain()).not.toContain('You')
+    expect(lit()).toEqual(names(OKSANA, PETRO, MYKOLA, HANNA, OLHA))
+    // Pressing it again hides the path drawn from the centre.
+    button('Hide path')!.click()
+    await flushPromises()
+    expect(banner()).toBeNull()
+  })
+
+  it('names the centre in a banner while it is not you, and goes back to you from it', async () => {
+    await open()
+    expect(anchorBanner()).toBeNull()
+    wrapper!.unmount()
+    setActivePinia(createPinia())
+    await open(OKSANA)
+    expect(anchorText()).toBe('Relations from Oksana · Back to you')
+    expect(anchorBanner()?.querySelector('[title]')?.getAttribute('title')).toBe(
+      'Relations from Oksana Kovalenko',
+    )
+    button('Back to you')!.click()
+    await flushPromises()
+    expect(router.currentRoute.value.query.focus).toBe(ANDRII)
+    expect(anchorBanner()).toBeNull()
+    await select(OLHA)
+    expect(panelLine()).toBe('Your aunt · 1/4')
+  })
+
+  it('reads a Ukrainian relation alone, without the centre’s name', async () => {
+    // This scene's server names relations in English whatever the language asked for.
+    stored = { ...stored, relation_language: 'uk' }
+    await open(OKSANA)
+    await select(OLHA)
+    expect(panelLine()).toBe('Aunt · 1/4')
   })
 
   it('draws the path from you: the lit cards are the chain, the rest dim', async () => {
@@ -580,7 +667,7 @@ describe('the path on the tree page', () => {
 
   it('links a turn partner the tree does not draw to their page', async () => {
     scene.drawn = () => mykola.people.map((p) => p.id).filter((x) => x !== HANNA)
-    await open()
+    await open(MYKOLA)
     await select(IRYNA)
     await select(OLHA, { shiftKey: true })
     expect(chain()).toBe(
@@ -609,10 +696,14 @@ describe('the path on the tree page', () => {
     .filter((x) => x !== ANDRII && x !== id('Oksana', 2))
 
   it('lists people off the tree with links to their pages, and “Show on tree” draws the path', async () => {
-    scene.drawn = (focus) => (focus === mykola.focus_id ? withoutYou : null)
+    scene.drawn = (focus) => (focus === MYKOLA ? withoutYou : null)
     await open()
     await select(HRYHORII)
     await showPath()
+    // The path stays through a refocus on someone whose window leaves you out.
+    await select(MYKOLA)
+    button('Centre here')!.click()
+    await flushPromises()
     expect(chain()).toBe(
       'You → Petro (father) → Mykola (grandfather) → Petro (great-grandfather) → ' +
         'Hryhorii (great-great-grandfather)',
@@ -635,10 +726,13 @@ describe('the path on the tree page', () => {
   })
 
   it('says part of the path is outside the view when the top person’s window lacks it', async () => {
-    scene.drawn = () => withoutYou
+    scene.drawn = (focus) => (focus === ANDRII ? null : withoutYou)
     await open()
     await select(HRYHORII)
     await showPath()
+    await select(MYKOLA)
+    button('Centre here')!.click()
+    await flushPromises()
     button('Show on tree')!.click()
     await flushPromises()
     expect(router.currentRoute.value.query.focus).toBe(HRYHORII)

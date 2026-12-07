@@ -140,6 +140,11 @@ const focusPerson = computed(() =>
 const selectedPerson = computed(() =>
   selected.value ? people.value.get(selected.value) : undefined,
 )
+/** Whom the tree counts relations from: the person in the centre, as the server says. */
+const anchorId = computed(() => tree.value?.anchor_id ?? null)
+const anchorPerson = computed(() => (anchorId.value ? people.value.get(anchorId.value) : undefined))
+/** The centre is someone other than the Home person (or there is none): relations are theirs. */
+const awayFromHome = computed(() => !!anchorId.value && anchorId.value !== tree.value?.home_id)
 const empty = computed(() => !!tree.value && !tree.value.focus_id)
 
 async function load() {
@@ -328,8 +333,9 @@ function selectRelative(id: string) {
 
 // -- the path between two people ------------------------------------------------
 
-/** The path drawn on the tree: from the Home person (the panel's relation line) or between two cards
- * (shift+click on the desktop). It stays through refocuses until it is cleared. */
+/** The path drawn on the tree: from the person in the centre (the panel's relation line) or
+ * between two cards (shift+click on the desktop). It stays through refocuses until it is
+ * cleared. */
 const path = shallowRef<{
   from: string
   to: string
@@ -453,25 +459,42 @@ const pathEmphasis = computed<TreeEmphasis | null>(() => {
  * of the time. */
 const emphasis = computed<TreeEmphasis | null>(() => pathEmphasis.value ?? researchEmphasis.value)
 
-/** The panel's line: "Your great-uncle · 1/8", from the tree data; a Ukrainian name stands
- * alone, "Двоюрідний дід · 1/8" (an English "Your" before it would read half in each). */
+/** The panel's line, from the tree data, counted from the person in the centre: "Your
+ * great-uncle · 1/8" while that is the Home person, "Tetiana’s brother · 1/2" otherwise. A
+ * Ukrainian name stands alone, "Двоюрідний дід · 1/8" (an English "Your" or a name before it
+ * would read half in each, and names are not declined). */
 const kinshipLine = computed(() => {
   const kinship = selectedPerson.value?.kinship
   if (!kinship) return ''
-  return treeLanguage.value === 'uk' ? labelCase(kinText(kinship)) : `Your ${kinText(kinship)}`
+  if (treeLanguage.value === 'uk') return labelCase(kinText(kinship))
+  const anchor = anchorPerson.value
+  return awayFromHome.value && anchor
+    ? `${givenName(anchor)}’s ${kinText(kinship)}`
+    : `Your ${kinText(kinship)}`
 })
-const homePathShown = computed(
+const anchorPathShown = computed(
   () =>
     !!path.value &&
-    path.value.from === tree.value?.home_id &&
+    path.value.from === anchorId.value &&
     path.value.to === selectedPerson.value?.id,
 )
-function toggleHomePath() {
-  const home = tree.value?.home_id
+/** "Show path": from the person the panel's line counts from to the selected one. */
+function toggleAnchorPath() {
+  const anchor = anchorId.value
   const person = selectedPerson.value
-  if (!home || !person) return
-  if (homePathShown.value) clearPath()
-  else void showPath(home, person.id)
+  if (!anchor || !person) return
+  if (anchorPathShown.value) clearPath()
+  else void showPath(anchor, person.id)
+}
+/** "Relations from Tetiana": the banner over the tree while the centre is not the Home person. */
+const anchorBanner = computed(() => {
+  const anchor = anchorPerson.value
+  if (!awayFromHome.value || !anchor) return null
+  return { name: givenName(anchor), full: shortName(anchor) }
+})
+function backToYou() {
+  const home = tree.value?.home_id
+  if (home) refocus(home)
 }
 /** Shift+click: the path from the selected card to this one, which becomes the selection. With
  * the panel closed nothing is selected: the path is from the Home person (else the focus). */
@@ -767,19 +790,24 @@ function useBoxHeight(source: () => HTMLElement | null | undefined) {
   onBeforeUnmount(() => observer?.disconnect())
   return height
 }
-// The cap notice and the path's banner sit under the toolbar, one under the other, each
-// measured (the notice wraps to two lines on a phone).
+// The cap notice, the "Relations from" banner and the path's banner sit under the toolbar,
+// one under the other, each measured (the notice wraps to two lines on a phone).
 const cappedNotice = ref<{ $el: HTMLElement } | null>(null)
 const cappedHeight = useBoxHeight(() => cappedNotice.value?.$el)
+const anchorBannerEl = ref<HTMLElement | null>(null)
+const anchorBannerHeight = useBoxHeight(() => anchorBannerEl.value)
 const banner = ref<HTMLElement | null>(null)
 const bannerHeight = useBoxHeight(() => banner.value)
 const cappedRoom = computed(() => (capped.value ? cappedHeight.value + 8 : 0))
-const bannerTop = computed(() => toolbarBottom.value + 8 + cappedRoom.value)
+const anchorBannerTop = computed(() => toolbarBottom.value + 8 + cappedRoom.value)
+const anchorRoom = computed(() => (anchorBanner.value ? anchorBannerHeight.value + 8 : 0))
+const bannerTop = computed(() => anchorBannerTop.value + anchorRoom.value)
 const coverTop = computed(
   () =>
     toolbarBottom.value +
     (isMobile.value ? 10 : 12) +
     cappedRoom.value +
+    anchorRoom.value +
     (path.value ? bannerHeight.value + 8 : 0),
 )
 
@@ -971,6 +999,22 @@ const focusLabel = computed(() =>
         }}</InlineNotice
       >
       <div
+        v-if="anchorBanner"
+        ref="anchorBannerEl"
+        class="tree-path-banner tree-anchor-banner inator-glass"
+        :style="{ top: `${anchorBannerTop}px` }"
+      >
+        <span class="tree-path-banner__text" :title="`Relations from ${anchorBanner.full}`"
+          >Relations from {{ anchorBanner.name }}</span
+        >
+        <template v-if="tree.home_id">
+          <span class="tree-anchor-banner__dot" aria-hidden="true">·</span>
+          <button type="button" class="tree-anchor-banner__back" @click="backToYou">
+            Back to you
+          </button>
+        </template>
+      </div>
+      <div
         v-if="path"
         ref="banner"
         class="tree-path-banner inator-glass"
@@ -997,12 +1041,12 @@ const focusLabel = computed(() =>
         :mobile="isMobile"
         :is-focus="selectedPerson.id === tree.focus_id"
         :kinship="kinshipLine"
-        :path-shown="homePathShown"
+        :path-shown="anchorPathShown"
         :editable="editable"
         :locked="archive.active"
         :newer-on-top="settings.newerOnTop"
         :relation-language="treeLanguage ?? settings.relationLanguage"
-        @path="toggleHomePath"
+        @path="toggleAnchorPath"
         @centre="refocus(selectedPerson.id)"
         @add="addRelative"
         @edit="editing = true"
@@ -1339,6 +1383,36 @@ const focusLabel = computed(() =>
 .tree-path-banner__text {
   flex: 1 1 auto;
   min-width: 0;
+}
+.tree-anchor-banner {
+  gap: 6px;
+  padding-right: 8px;
+  font-weight: 500;
+  border-color: var(--color-border);
+}
+.tree-anchor-banner__dot {
+  flex: 0 0 auto;
+  color: var(--color-text-muted);
+}
+.tree-anchor-banner__back {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 0 6px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--color-brand);
+  white-space: nowrap;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+}
+.tree-anchor-banner__back:hover {
+  text-decoration: underline;
+}
+.tree-anchor-banner__back:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 1px;
 }
 .tree-path-banner__close {
   flex: 0 0 auto;

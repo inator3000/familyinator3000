@@ -64,10 +64,10 @@ async def test_the_tree_names_relatives_in_the_members_language(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko_with_stranger(alice)
     await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
-    english = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
+    english = await alice.ok("GET", "/api/tree", focus=family["andrii"], mode="all")
 
     await alice.ok("PATCH", "/api/me/tree-settings", {"relation_language": "uk"})
-    ukrainian = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
+    ukrainian = await alice.ok("GET", "/api/tree", focus=family["andrii"], mode="all")
     found = kinship_by_person(ukrainian)
     for key, (_english, coefficient) in FROM_ANDRII.items():
         assert found[family[key]] == {
@@ -84,7 +84,7 @@ async def test_the_tree_names_relatives_in_the_members_language(api_database):
 
     await alice.ok("PATCH", "/api/me/tree-settings", {"relation_language": "en"})
     again = kinship_by_person(
-        await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
+        await alice.ok("GET", "/api/tree", focus=family["andrii"], mode="all")
     )
     for key, (name, _coefficient) in FROM_ANDRII.items():
         assert again[family[key]]["name"] == name, key
@@ -111,7 +111,7 @@ async def test_a_request_can_name_its_language_over_the_setting(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko_with_stranger(alice)
     await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
-    query = {"focus": family["mykola"], "mode": "all"}
+    query = {"focus": family["andrii"], "mode": "all"}
 
     found = kinship_by_person(await alice.ok("GET", "/api/tree", **query, relation_language="uk"))
     assert found[family["pavlo"]]["name"] == "двоюрідний дід"

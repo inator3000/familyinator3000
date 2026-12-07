@@ -105,7 +105,7 @@ function city(p: TreePerson): string {
   return shows('city') ? (p.city?.name ?? '') : ''
 }
 const showsKin = computed(() => shows('relation') || shows('distance'))
-/** "great-uncle · 1/8": the relation to the Home person and the distance, as switched on. */
+/** "great-uncle · 1/8": the relation to the person in the centre and the distance, as switched on. */
 function kin(p: TreePerson): string {
   return props.look ? cardKin(p, props.look.fields) : ''
 }

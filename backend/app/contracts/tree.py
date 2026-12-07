@@ -84,8 +84,8 @@ class TreePersonOut(PersonSummaryOut):
     city: CityOut | None = Field(description=CITY_RULE + "; null when neither has a place")
 
     kinship: KinshipOut | None = Field(
-        description="How this person is related to `home_id`, the member's Home person (never"
-        " to the focus); null for the Home person themself, without a Home person, and when the"
+        description="How this person is related to `anchor_id`, the person in the centre (the"
+        " Home person only while they are the focus); null for the anchor themself and when the"
         " two are not connected"
     )
     photo: PhotoGap | None = Field(description=PHOTO_RULE)
@@ -134,6 +134,11 @@ class TreeOut(StrictResponseModel):
     home_id: UUID | None = Field(
         description="Your Home person in this archive, whether the window holds them or not;"
         " null when you have none"
+    )
+    anchor_id: UUID | None = Field(
+        description="Whom every `kinship` in `people` is counted from: the person in the centre"
+        " (`focus_id`), whether or not they are your Home person; null when the archive has"
+        " nobody yet"
     )
     up: int | None = Field(
         description="Generations of ancestors the window reaches; nearer than asked when the"

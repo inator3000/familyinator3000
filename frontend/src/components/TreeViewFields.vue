@@ -13,7 +13,7 @@ import { useNameSettingsStore } from '../stores/nameSettings'
  * archive. */
 const props = withDefaults(
   defineProps<{
-    /** Whether the member has a Home person in this archive: relations are counted from them. */
+    /** Whether the member has a Home person in this archive; without one the hint offers to choose. */
     hasHome?: boolean
   }>(),
   { hasHome: true },
@@ -183,7 +183,7 @@ const limits = computed(() => {
                 />
               </div>
               <p v-if="!props.hasHome" class="fam-tree-view__why">
-                Relation and distance are counted from your home person.
+                Relation and distance are counted from the person in the centre.
                 <RouterLink class="fam-tree-view__link" to="/">Choose your home person</RouterLink>
               </p>
             </Field>

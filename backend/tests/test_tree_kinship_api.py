@@ -1,5 +1,5 @@
-"""Kinship over HTTP: ``kinship`` on every tree person, relative to the member's
-Home person, and ``GET /api/tree/path``."""
+"""Kinship over HTTP: ``kinship`` on every tree person, relative to the person in the
+centre (``anchor_id``), and ``GET /api/tree/path``."""
 
 from __future__ import annotations
 
@@ -49,30 +49,73 @@ def kinship_by_person(tree: dict) -> dict[str, dict | None]:
     return {person["id"]: person["kinship"] for person in tree["people"]}
 
 
-async def test_tree_names_everyone_from_the_home_person_whatever_the_focus(api_database):
+async def test_tree_centred_on_the_home_person_names_everyone_from_them(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
+
+    for focus in ({"focus": family["andrii"]}, {}):
+        tree = await alice.ok("GET", "/api/tree", mode="all", **focus)
+        assert (tree["focus_id"], tree["home_id"], tree["anchor_id"]) == (family["andrii"],) * 3
+        found = kinship_by_person(tree)
+        assert found[family["andrii"]] is None
+        for key, (expected_name, coefficient) in FROM_ANDRII.items():
+            assert found[family[key]] == {
+                "name": expected_name,
+                "coefficient": coefficient,
+                "blood": coefficient is not None,
+            }, key
+
+
+async def test_tree_centred_on_someone_else_names_everyone_from_them(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko_with_stranger(alice)
+    await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
+
+    tree = await alice.ok("GET", "/api/tree", focus=family["oksana"], mode="all")
+    assert (tree["focus_id"], tree["anchor_id"]) == (family["oksana"], family["oksana"])
+    # The Home person stays the member's own, whoever is in the centre.
+    assert tree["home_id"] == family["andrii"]
+    found = kinship_by_person(tree)
+    assert found[family["oksana"]] is None
+    assert found[family["andrii"]] == {"name": "brother", "coefficient": "1/2", "blood": True}
+    assert found[family["mykola"]]["name"] == "grandfather"
+    # Every relation reads as the path from the centre names it.
+    for person_id, kinship in found.items():
+        if person_id == family["oksana"]:
+            continue
+        path = await alice.ok(
+            "GET", "/api/tree/path", **{"from": family["oksana"], "to": person_id}
+        )
+        assert kinship == path["kinship"], person_id
+
+    # Someone with no connection to the centre has none, the Home person included.
+    alone = await alice.ok("GET", "/api/tree", focus=family["zinaida"])
+    assert alone["anchor_id"] == family["zinaida"]
+    assert kinship_by_person(alone) == {family["zinaida"]: None}
+
+
+async def test_tree_without_a_home_person_names_everyone_from_the_centre(api_database):
     alice = await member(api_database, "alice")
     family = await kovalenko_with_stranger(alice)
 
-    # Without a Home person nobody is named.
     tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
-    assert tree["people"]
-    assert set(kinship_by_person(tree).values()) == {None}
-
-    await alice.ok("PUT", "/api/me/home-person", {"person_id": family["andrii"]})
-    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], mode="all")
-    assert tree["focus_id"] == family["mykola"]
+    assert (tree["home_id"], tree["anchor_id"]) == (None, family["mykola"])
     found = kinship_by_person(tree)
-    assert found[family["andrii"]] is None
-    for key, (expected_name, coefficient) in FROM_ANDRII.items():
-        assert found[family[key]] == {
-            "name": expected_name,
-            "coefficient": coefficient,
-            "blood": coefficient is not None,
-        }, key
+    assert found[family["mykola"]] is None
+    assert found[family["andrii"]] == {"name": "grandson", "coefficient": "1/4", "blood": True}
+    assert found[family["petro_m"]]["name"] == "son"
 
-    # Someone with no connection to the Home person has none.
-    alone = await alice.ok("GET", "/api/tree", focus=family["zinaida"])
-    assert kinship_by_person(alone) == {family["zinaida"]: None}
+    # With no focus asked the tree centres on someone, and counts from them.
+    default = await alice.ok("GET", "/api/tree")
+    assert default["anchor_id"] == default["focus_id"] is not None
+    assert kinship_by_person(default)[default["focus_id"]] is None
+
+
+async def test_an_empty_archive_has_no_anchor(api_database):
+    alice = await member(api_database, "alice")
+    tree = await alice.ok("GET", "/api/tree")
+    assert (tree["focus_id"], tree["anchor_id"], tree["people"]) == (None, None, [])
 
 
 async def test_each_member_is_named_from_their_own_home_person(api_database):
@@ -105,10 +148,13 @@ async def test_each_member_is_named_from_their_own_home_person(api_database):
     )
     assert status == 200, body
 
-    tree = await bob_get(f"/api/tree?focus={family['andrii']}&mode=direct")
-    found = kinship_by_person(tree)
-    assert found[family["mykola"]] is None
-    assert found[family["andrii"]]["name"] == "grandson"
+    # Each member's tree opens on their own Home person and counts from them.
+    tree = await bob_get("/api/tree?mode=all")
+    assert (tree["home_id"], tree["anchor_id"]) == (family["mykola"], family["mykola"])
+    assert kinship_by_person(tree)[family["andrii"]]["name"] == "grandson"
+    tree = await alice.ok("GET", "/api/tree", mode="all")
+    assert (tree["home_id"], tree["anchor_id"]) == (family["andrii"], family["andrii"])
+    assert kinship_by_person(tree)[family["mykola"]]["name"] == "grandfather"
     path = await bob_get(f"/api/tree/path?from={family['mykola']}&to={family['petro_m']}")
     assert path["kinship"]["name"] == "son"
 

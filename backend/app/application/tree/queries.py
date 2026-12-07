@@ -106,6 +106,7 @@ async def tree(
     empty = {
         "focus_id": focus,
         "home_id": home,
+        "anchor_id": focus,
         "up": window_up,
         "down": window_down,
         "mode": mode,
@@ -127,11 +128,11 @@ async def tree(
     rows = kept.rows if kept is not None else await store.load_graph(db, workspace_id)
     graph = rows.graph
     window = graph.window(focus, window_up, window_down, mode.value, cap=WINDOW_CAP)
-    kinship: dict[UUID, Kinship | None] = {}
-    if home is not None:
-        engine = await kinship_engine(db, workspace_id, rows)
-        language = relation_language or settings.relation_language
-        kinship = engine.relations(home, window.generation, NAMERS[language])
+    # The tree counts relations from the person in its centre: the Home person while they are
+    # the focus, else whoever the member centred on. The answer names that person (`anchor_id`).
+    engine = await kinship_engine(db, workspace_id, rows)
+    language = relation_language or settings.relation_language
+    kinship = engine.relations(focus, window.generation, NAMERS[language])
     if kept is not None:
         snap = kept
         research = await research_data(db, snap)

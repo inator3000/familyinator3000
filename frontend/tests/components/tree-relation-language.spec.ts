@@ -46,7 +46,10 @@ function tree(language: string): Tree {
     up: null,
     down: null,
     total: mykola.people.length,
+    // The tree is centred on the Home person, whom every relation is counted from.
+    focus_id: ANDRII,
     home_id: ANDRII,
+    anchor_id: ANDRII,
     people: mykola.people.map((person) => ({
       ...person,
       city: null,
@@ -241,7 +244,7 @@ describe('the relation names switch', () => {
         { path: '/', component: { template: '<p>dashboard</p>' } },
       ],
     })
-    await router.push(`/tree?focus=${mykola.focus_id}`)
+    await router.push(`/tree?focus=${ANDRII}`)
     wrapper = mount(
       { template: '<router-view />' },
       { global: { plugins: [router], stubs: { transition: false } }, attachTo: document.body },

@@ -114,10 +114,10 @@ interface Related {
   kinship: { name: string; coefficient: string | null } | null
 }
 
-/** The relation line of a card: the relation to the member's Home person and the coefficient
- * of relationship, each when its field is on: "great-uncle · 1/8", "great-uncle", "1/8".
- * Empty for the Home person, without one and for someone not connected to them; an in-law's
- * distance is 0 and shows no number. */
+/** The relation line of a card: the relation to the person the tree counts from (its centre)
+ * and the coefficient of relationship, each when its field is on: "great-uncle · 1/8",
+ * "great-uncle", "1/8". Empty for that person and for someone not connected to them; an
+ * in-law's distance is 0 and shows no number. */
 export function cardKin(person: Related, fields: readonly CardField[]): string {
   const kin = person.kinship
   if (!kin) return ''

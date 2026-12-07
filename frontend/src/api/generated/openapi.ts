@@ -7807,6 +7807,11 @@ export interface components {
          */
         TreeOut: {
             /**
+             * Anchor Id
+             * @description Whom every `kinship` in `people` is counted from: the person in the centre (`focus_id`), whether or not they are your Home person; null when the archive has nobody yet
+             */
+            anchor_id: string | null;
+            /**
              * Down
              * @description Generations of descendants the window reaches; nearer than asked when the cap dropped outer generations, null for all of them
              */
@@ -7953,7 +7958,7 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /** @description How this person is related to `home_id`, the member's Home person (never to the focus); null for the Home person themself, without a Home person, and when the two are not connected */
+            /** @description How this person is related to `anchor_id`, the person in the centre (the Home person only while they are the focus); null for the anchor themself and when the two are not connected */
             kinship: components["schemas"]["KinshipOut"] | null;
             /**
              * Lifespan

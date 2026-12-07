@@ -13545,6 +13545,19 @@
         "additionalProperties": false,
         "description": "A bounded subgraph around the focus; laying it out is the client's job.",
         "properties": {
+          "anchor_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Whom every `kinship` in `people` is counted from: the person in the centre (`focus_id`), whether or not they are your Home person; null when the archive has nobody yet",
+            "title": "Anchor Id"
+          },
           "down": {
             "anyOf": [
               {
@@ -13652,6 +13665,7 @@
         "required": [
           "focus_id",
           "home_id",
+          "anchor_id",
           "up",
           "down",
           "mode",
@@ -13895,7 +13909,7 @@
                 "type": "null"
               }
             ],
-            "description": "How this person is related to `home_id`, the member's Home person (never to the focus); null for the Home person themself, without a Home person, and when the two are not connected"
+            "description": "How this person is related to `anchor_id`, the person in the centre (the Home person only while they are the focus); null for the anchor themself and when the two are not connected"
           },
           "lifespan": {
             "description": "1921–1998, abt. 1890–1933, b. 1952, abt. 1865–?, no dates",
