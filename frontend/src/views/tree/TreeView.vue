@@ -328,7 +328,7 @@ function selectRelative(id: string) {
 
 // -- the path between two people ------------------------------------------------
 
-/** The path drawn on the tree: from the Home person ("Show path") or between two cards
+/** The path drawn on the tree: from the Home person (the panel's relation line) or between two cards
  * (shift+click on the desktop). It stays through refocuses until it is cleared. */
 const path = shallowRef<{
   from: string

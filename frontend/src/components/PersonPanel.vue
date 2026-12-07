@@ -90,8 +90,10 @@ const familyMenu = computed(() =>
 )
 // The same name in another script (Микола Петрович Коваленко); the person page lists the rest.
 const otherScript = computed(() => otherScriptNames(props.person).slice(0, props.mobile ? 1 : 2))
-// The line's name keeps the relation and says what pressing it does.
-const kinLabel = computed(() => `${props.kinship}, ${props.pathShown ? 'hide' : 'show'} path`)
+// One name for the toggle, the relation and what it does; aria-pressed says whether the path is
+// drawn (a pressed toggle keeps its name). The tooltip, for the mouse, says what a press does now.
+const kinLabel = computed(() => `${props.kinship}, show path`)
+const kinTitle = computed(() => `${props.kinship}, ${props.pathShown ? 'hide' : 'show'} path`)
 </script>
 
 <template>
@@ -117,15 +119,15 @@ const kinLabel = computed(() => `${props.kinship}, ${props.pathShown ? 'hide' : 
           class="fam-panel__kin"
           :aria-pressed="pathShown ? 'true' : 'false'"
           :aria-label="kinLabel"
-          :title="kinLabel"
+          :title="kinTitle"
           @click="emit('path')"
         >
           <!-- A no-break space keeps the icon with the last word when a long relation wraps. -->
           <span class="fam-panel__kin-text">{{ kinship }}</span>&nbsp;<Icon
             class="fam-panel__kin-icon"
             aria-hidden="true"
-            ><component :is="icons.tree"
-          /></Icon>
+            ><component :is="icons.tree" /></Icon
+          >
         </button>
         <div v-if="bornAs(person)" class="fam-panel__other">{{ bornAs(person) }}</div>
         <div v-for="name in otherScript" :key="name.display" class="fam-panel__other">{{
@@ -379,8 +381,11 @@ const kinLabel = computed(() => `${props.kinship}, ${props.pathShown ? 'hide' : 
 .fam-panel__kin-icon {
   color: var(--color-text-muted);
 }
-.fam-panel__kin:hover {
-  background: color-mix(in srgb, var(--color-text) 8%, transparent);
+/* Under a mouse only: a touch screen keeps :hover on the line a finger last pressed. */
+@media (hover: hover) and (pointer: fine) {
+  .fam-panel__kin:hover {
+    background: color-mix(in srgb, var(--color-text) 8%, transparent);
+  }
 }
 .fam-panel__kin:focus-visible {
   outline: 2px solid var(--color-brand, var(--color-text-muted));

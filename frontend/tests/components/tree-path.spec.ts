@@ -251,12 +251,11 @@ const button = (text: string) =>
   [...document.body.querySelectorAll<HTMLElement>('button')].find(
     (b) => b.textContent?.trim() === text,
   )
-const panelLine = () =>
-  document.body.querySelector('.fam-panel__kin')?.textContent?.trim() ?? null
-/** The panel's control that shows or hides the path, by what its name says it does. */
-const pathToggle = (action: 'show' | 'hide') =>
+const panelLine = () => document.body.querySelector('.fam-panel__kin')?.textContent?.trim() ?? null
+/** The panel's toggle that shows and hides the path, by what its name says it does. */
+const pathToggle = () =>
   [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')].find((b) =>
-    b.getAttribute('aria-label')?.endsWith(`, ${action} path`),
+    b.getAttribute('aria-label')?.endsWith(', show path'),
   )
 
 describe('the path on the tree page', () => {
@@ -300,7 +299,7 @@ describe('the path on the tree page', () => {
     await flushPromises()
   }
   async function showPath() {
-    pathToggle('show')!.click()
+    pathToggle()!.click()
     await flushPromises()
   }
 
@@ -373,33 +372,38 @@ describe('the path on the tree page', () => {
     await open()
     await select(HRYHORII)
     expect(panelLine()).toBe('Your great-great-grandfather · 1/16')
-    // The line itself is the one control: no separate "Show path" button.
-    const line = pathToggle('show')!
+    // The line itself is the one control: no separate "Show path" button. A pressed toggle keeps
+    // its name; aria-pressed says whether the path is drawn, the tooltip what a press does now.
+    const line = pathToggle()!
     expect(line.textContent?.trim()).toBe('Your great-great-grandfather · 1/16')
     expect(line.getAttribute('aria-label')).toBe('Your great-great-grandfather · 1/16, show path')
     expect(line.getAttribute('aria-pressed')).toBe('false')
+    expect(line.getAttribute('title')).toBe('Your great-great-grandfather · 1/16, show path')
     expect(button('Show path')).toBeUndefined()
     line.click()
     await flushPromises()
     expect(banner()).toBeTruthy()
-    const pressed = pathToggle('hide')!
-    expect(pressed.getAttribute('aria-label')).toBe('Your great-great-grandfather · 1/16, hide path')
+    const pressed = pathToggle()!
+    expect(pressed.getAttribute('aria-label')).toBe(
+      'Your great-great-grandfather · 1/16, show path',
+    )
     expect(pressed.getAttribute('aria-pressed')).toBe('true')
+    expect(pressed.getAttribute('title')).toBe('Your great-great-grandfather · 1/16, hide path')
     // Pressing it again takes the path away.
     pressed.click()
     await flushPromises()
     expect(banner()).toBeNull()
-    expect(pathToggle('show')!.getAttribute('aria-pressed')).toBe('false')
+    expect(pathToggle()!.getAttribute('aria-pressed')).toBe('false')
     await select(LIUDMYLA)
     expect(panelLine()).toBe('Your relative by marriage')
-    expect(pathToggle('show')).toBeTruthy()
+    expect(pathToggle()).toBeTruthy()
     // Not connected, and your own panel: neither the line nor the action.
     await select(STEPAN)
     expect(panelLine()).toBeNull()
-    expect(pathToggle('show')).toBeUndefined()
+    expect(pathToggle()).toBeUndefined()
     await select(ANDRII)
     expect(panelLine()).toBeNull()
-    expect(pathToggle('show')).toBeUndefined()
+    expect(pathToggle()).toBeUndefined()
   })
 
   it('draws the path from you: the lit cards are the chain, the rest dim', async () => {
@@ -437,7 +441,7 @@ describe('the path on the tree page', () => {
       () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })),
       () => document.body.querySelector<HTMLElement>('[aria-label="Clear the path"]')!.click(),
       () => document.body.querySelector<HTMLElement>('.fam-tree')!.click(),
-      () => pathToggle('hide')!.click(),
+      () => pathToggle()!.click(),
     ]
     for (const clear of clears) {
       await showPath()

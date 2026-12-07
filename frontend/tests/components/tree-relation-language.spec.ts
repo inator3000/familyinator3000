@@ -185,8 +185,7 @@ const cardOf = (personId: string) => {
 }
 const kinLine = (personId: string) =>
   cardOf(personId).querySelector('.fam-node__kin')?.textContent?.trim() ?? null
-const panelLine = () =>
-  document.body.querySelector('.fam-panel__kin')?.textContent?.trim() ?? null
+const panelLine = () => document.body.querySelector('.fam-panel__kin')?.textContent?.trim() ?? null
 /** The panel's relation line, which shows the path: found by what its name says it does. */
 const showPath = () =>
   [...document.body.querySelectorAll<HTMLElement>('.fam-panel button')].find((b) =>
@@ -282,8 +281,9 @@ describe('the relation names switch', () => {
     expect(panelLine()).toBe('Прапрадід · 1/16')
     // The line stays the path's toggle in the other language, pressed while the path is drawn.
     const line = document.body.querySelector('.fam-panel__kin')!
-    expect(line.getAttribute('aria-label')).toBe('Прапрадід · 1/16, hide path')
+    expect(line.getAttribute('aria-label')).toBe('Прапрадід · 1/16, show path')
     expect(line.getAttribute('aria-pressed')).toBe('true')
+    expect(line.getAttribute('title')).toBe('Прапрадід · 1/16, hide path')
     // A label starts with a capital in either language; the cards' lines and the chain's
     // words in brackets stay lower case, as in English.
     expect(banner()).toBe('Hryhorii: Прапрадід · 1/16')
