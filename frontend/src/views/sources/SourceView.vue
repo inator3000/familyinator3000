@@ -4,6 +4,7 @@ import SourceBadge from '../../components/SourceBadge.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
+  ActionMenu,
   Button,
   Card,
   CardContent,
@@ -28,6 +29,7 @@ import SourceDrawer from '../../components/SourceDrawer.vue'
 import { eventPath } from '../../lib/events'
 import { count } from '../../lib/people'
 import { isWebLink, qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
+import { useIsMobile } from '../../lib/viewport'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs.
@@ -35,6 +37,7 @@ const archive = useArchiveImportStore()
 
 const route = useRoute()
 const router = useRouter()
+const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const source = shallowRef<SourceRecord | null>(null)
@@ -140,6 +143,16 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
   }
 })
 
+/** The header's actions, as on a place's page; on a phone they sit in "...". */
+const menu = [
+  { label: 'Edit', key: 'edit' },
+  { label: 'Delete', key: 'delete' },
+]
+function onMenu(key: string | number) {
+  if (key === 'edit') editing.value = true
+  else if (key === 'delete') confirming.value = true
+}
+
 function saved(record: SourceRecord) {
   source.value = record
 }
@@ -170,6 +183,43 @@ function saved(record: SourceRecord) {
               </h1>
               <div class="source-head__summary">{{ summary }}</div>
             </div>
+            <div class="source-head__actions">
+              <ActionMenu
+                v-if="isMobile"
+                variant="quiet"
+                :options="menu"
+                aria-label="Source actions"
+                :disabled="archive.active"
+                @select="onMenu"
+              />
+              <template v-else>
+                <Button
+                  variant="quiet"
+                  icon-only
+                  size="medium"
+                  aria-label="Edit"
+                  title="Edit"
+                  :disabled="archive.active"
+                  @click="editing = true"
+                  ><template #icon
+                    ><Icon><component :is="icons.edit" /></Icon></template
+                  ></Button
+                >
+                <Button
+                  variant="quiet"
+                  icon-only
+                  size="medium"
+                  tone="danger"
+                  aria-label="Delete"
+                  title="Delete"
+                  :disabled="archive.active"
+                  @click="confirming = true"
+                  ><template #icon
+                    ><Icon><component :is="icons.delete" /></Icon></template
+                  ></Button
+                >
+              </template>
+            </div>
           </div>
           <dl
             v-if="details.length || s.place || s.place_text || s.url"
@@ -198,18 +248,6 @@ function saved(record: SourceRecord) {
               </dd>
             </template>
           </dl>
-          <div class="fam-chip-row source-head__actions">
-            <Button :disabled="archive.active" @click="editing = true">
-              <template #icon
-                ><Icon><component :is="icons.edit" /></Icon></template
-              >Edit
-            </Button>
-            <Button tone="danger" :disabled="archive.active" @click="confirming = true">
-              <template #icon
-                ><Icon><component :is="icons.delete" /></Icon></template
-              >Delete
-            </Button>
-          </div>
         </CardContent></Card
       >
 
@@ -325,6 +363,7 @@ function saved(record: SourceRecord) {
   border-radius: 12px;
 }
 .source-head__copy {
+  flex: 1 1 auto;
   min-width: 0;
 }
 .source-head__title {
@@ -372,7 +411,10 @@ function saved(record: SourceRecord) {
   text-decoration: underline;
 }
 .source-head__actions {
-  margin-top: 16px;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  align-items: center;
 }
 .source-muted {
   margin: 8px 0 0;

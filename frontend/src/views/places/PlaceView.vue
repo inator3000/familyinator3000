@@ -354,6 +354,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             <div class="place-head__actions">
               <ActionMenu
                 v-if="isMobile"
+                variant="quiet"
                 :options="menu"
                 aria-label="Place actions"
                 :disabled="archive.active"
@@ -361,6 +362,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               />
               <template v-else>
                 <Button
+                  variant="quiet"
                   icon-only
                   size="medium"
                   aria-label="Edit"
@@ -372,6 +374,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   ></Button
                 >
                 <Button
+                  variant="quiet"
                   icon-only
                   size="medium"
                   aria-label="Merge into another place"
@@ -385,6 +388,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 
                 <Button
                   v-if="unused"
+                  variant="quiet"
                   title="Delete"
                   icon-only
                   tone="danger"

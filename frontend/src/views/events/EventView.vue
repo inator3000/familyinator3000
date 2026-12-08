@@ -238,6 +238,7 @@ function deleted() {
             </div>
             <div v-if="auth.canWrite && anchorId" class="event-head__actions">
               <Button
+                variant="quiet"
                 title="Edit"
                 size="medium"
                 icon-only

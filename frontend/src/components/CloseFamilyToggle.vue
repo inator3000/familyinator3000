@@ -32,7 +32,7 @@ async function toggle() {
 
 <template>
   <Button
-    variant="soft"
+    variant="quiet"
     icon-only
     class="fam-close-toggle"
     :class="{ 'fam-close-toggle--on': close }"

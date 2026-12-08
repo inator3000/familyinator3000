@@ -510,6 +510,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             <div v-if="isMobile" class="person-head__corner">
               <CloseFamilyToggle v-model="inClose" :person-id="p.id" />
               <ActionMenu
+                variant="quiet"
                 :options="menu"
                 aria-label="More actions"
                 :disabled="homeBusy"
@@ -519,7 +520,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             <div v-else class="person-head__actions">
               <CloseFamilyToggle v-model="inClose" :person-id="p.id" />
               <Button
-                variant="soft"
+                variant="quiet"
                 icon-only
                 aria-label="Open in tree"
                 title="Open in tree"
@@ -529,7 +530,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 ></Button
               >
               <Button
-                variant="soft"
+                variant="quiet"
                 icon-only
                 v-if="auth.canWrite"
                 aria-label="Edit"
@@ -541,6 +542,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 ></Button
               >
               <ActionMenu
+                variant="quiet"
                 v-if="menu.length"
                 :options="menu"
                 aria-label="More actions"
