@@ -255,6 +255,13 @@ def _stub(directory: Path, name: str, output: str | None) -> None:
         # A server on a public address, with Docker's bridges beside it: the
         # app refuses a public plain-HTTP origin, so there is no default.
         ("1.1.1.1 via 203.0.113.1 dev eth0 src 203.0.113.5", "203.0.113.5 172.17.0.1", None),
+        # A VPS with a provider network beside its public address: the route
+        # out is public, so still no default.
+        (
+            "1.1.1.1 via 203.0.113.1 dev eth0 src 203.0.113.5",
+            "203.0.113.5 10.0.0.7 172.17.0.1",
+            None,
+        ),
         (
             "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.1.20",
             "192.168.1.20 172.17.0.1",
