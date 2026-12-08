@@ -282,13 +282,20 @@ async def test_a_reset_gives_a_person_the_portrait_chosen_in_the_seed_not_their_
 
 
 def test_each_portrait_chosen_in_the_seed_is_for_one_of_its_people_and_credited_in_notice():
+    from scripts.demo import build_seed
+
     seed = json.loads(demo_photos.SEED_PATH.read_text(encoding="utf-8"))
-    notice = " ".join((demo_photos.SEED_PATH.parent / "NOTICE").read_text().split())
     people = {p["key"] for archive in seed["archives"] for p in archive["people"]}
     chosen = seed["portrait_overrides"]
     assert chosen and set(chosen) <= people
-    for q, name in chosen.items():
-        assert f"{q} " in notice and f"{name} (" in notice, name
+    # Each file goes to the person it was reviewed for...
+    assert chosen == {q: one.file for q, one in build_seed.PORTRAITS.items()}
+    # ...and NOTICE credits it to that person, with its licence.
+    notice = " ".join(build_seed.NOTICE_PATH.read_text(encoding="utf-8").split())
+    names = {p["key"]: p["source"]["title"] for a in seed["archives"] for p in a["people"]}
+    for q, one in build_seed.PORTRAITS.items():
+        name = names[q].removeprefix("Wikidata: ").rsplit(" (", 1)[0]
+        assert f"{q} {name}: {one.file} ({one.licence}): " in notice, q
 
 
 def test_the_seed_names_commons_files_only_by_name():

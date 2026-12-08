@@ -22,14 +22,15 @@ facts cite their item at the revision the seed was built from.
 
 Each person whose portrait ``scripts.demo_photos`` cached once
 (``FAMILY_DEMO_PHOTOS_DIR``: public-domain and CC0 files from Wikimedia
-Commons only; the seed's ``portrait_overrides`` before an item's ``P18``) gets it as a photo linked to them, added on the server's side
-through the app's own upload command (decoded, thumbnailed and recorded as an
-upload's is; uploads themselves stay off in a demo), with its credit (author,
+Commons only; the seed's ``portrait_overrides`` before an item's ``P18``)
+gets it as a photo linked to them, added on the server's side through the
+app's own upload command (decoded, thumbnailed and recorded as an upload's
+is; uploads themselves stay off in a demo), with its credit (author,
 licence, source page) as the photo's description and a square from its top
 as the person's portrait. The reset itself never fetches: a person whose
-portrait is not cached has none, a cached file the decoder refuses is skipped
-with a line on stderr, and with the file store below its disk reserve the
-seed loads without portraits.
+portrait is not cached has none, a cached file the decoder refuses is
+skipped with a line on stderr, and with the file store below its disk
+reserve the seed loads without portraits.
 """
 
 from __future__ import annotations
