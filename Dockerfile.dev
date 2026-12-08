@@ -63,6 +63,8 @@ COPY backend/tests/ tests/
 COPY backend/alembic.ini ./
 COPY backend/.python-version ./.python-version
 COPY docs/openapi.json /app/docs/openapi.json
+# The GEDCOM reference page: the export test checks every HEAD.SCHMA link opens a section of it.
+COPY docs/reference/gedcom-extensions.md /app/docs/reference/gedcom-extensions.md
 # The backend suite runs in the kit's backend check on every PR and in the
 # tagged release; this stage only proves the copied tree lints, collects and
 # compiles. The release gate runs the suite's PostgreSQL leg from this image.
