@@ -21,6 +21,41 @@ jobs:
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
       REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
 
+  docs:
+    name: docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: docs
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ gitea.event.pull_request.head.sha || gitea.sha }}
+
+      - name: Restore Node
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: /opt/hostedtoolcache/node
+          key: kit-node-${{ runner.os }}-26.13.1
+
+      - name: Set up Node
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 26.13.1
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Build the docs site
+        run: npm run docs:build
+
+      - name: Check links between pages and their anchors
+        run: npm run docs:check-links
+
   # Kept so the required status context stays `checks / release-ready
   # (pull_request)`. The entry point has its own aggregate job, but that job
   # lives inside ci-kit and would reach branch protection under a different
@@ -29,12 +64,14 @@ jobs:
   release-ready:
     name: release-ready
     if: ${{ always() }}
-    needs: checks
+    needs: [checks, docs]
     runs-on: ubuntu-latest
     steps:
       - name: Require successful release gates
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
+          DOCS_RESULT: ${{ needs.docs.result }}
         run: |
           set -euo pipefail
           test "${CHECKS_RESULT}" = success
+          test "${DOCS_RESULT}" = success
