@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Misaka 19511: «у нас вкладка називається people, а в рядку person мб якось однаково назвати?»
+// The tab is called People, so the person page's address says people too.
 // The person page lives at /people/<id>, as the places, sources and events do under their
 // list's name; the first address, /person/<id>, keeps leading there.
 

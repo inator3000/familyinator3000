@@ -118,7 +118,7 @@ const upcomingCard = () =>
   )!.parentElement!
 
 describe('the floating Add person button', () => {
-  // Scrolled on a phone it shrinks to its icon alone; without one it was an empty square (Misaka 18591).
+  // Scrolled on a phone it shrinks to its icon alone; without one it was an empty square.
   it('carries the same "+" icon as People, Places and Photos', async () => {
     const media = window.matchMedia('(max-width: 767px)')
     vi.spyOn(window, 'matchMedia').mockReturnValue({
@@ -221,7 +221,7 @@ describe('today on the dashboard', () => {
     }
   })
 
-  it('names the settlement of a birth in a street, not the street (Misaka 19138)', async () => {
+  it('names the settlement of a birth in a street, not the street', async () => {
     const [day] = upcoming.items
     day!.place = {
       id: 'pl-street',

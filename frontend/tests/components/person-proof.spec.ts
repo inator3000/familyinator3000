@@ -242,7 +242,7 @@ describe('proof on the person page', () => {
 
 describe('other names on the person page', () => {
   // A Cyrillic married name over a Cyrillic birth name: the birth name is labelled as such,
-  // "other script" is only for a birth name in another script than the display name (18618).
+  // "other script" is only for a birth name in another script than the display name.
   it('labels a birth name in the display name’s script "birth name"', async () => {
     const names = [
       personName({ type: 'married', script: 'cyrillic', display: 'Ніна Степанівна Гаврилюк' }),

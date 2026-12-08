@@ -50,7 +50,7 @@ describe('non-blood lines', () => {
         .find(`[aria-label="${label}"]`)
         .findAll('li')
         .map((li) => li.text())
-    // Misaka 19348: a marriage's own label sample before the divorced one, and the lines to
+    // A marriage's own label sample before the divorced one, and the lines to
     // children on a row of their own, after the couple's.
     expect(items('Couple lines')).toEqual([
       'Marriage',

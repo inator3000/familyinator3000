@@ -9,7 +9,7 @@ let heldRow: symbol | null = null
 <script setup lang="ts">
 import { Row, ToneChip, useAnchoredPopover, useMediaQuery, Icon, icons } from '@inator/ui-kit/v2'
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
-// pointer can hover (Misaka 20820: «бо по імені важко зрозуміти»): on hovering the row, and on
+// pointer can hover (the given names alone hardly tell who): on hovering the row, and on
 // keyboard focus. It is teleported (a popover on the top layer), not nested in the row's link, so Tab is walked by hand:
 // row → the profile's names → the next row.
 import { RouterLink } from 'vue-router'
@@ -126,7 +126,7 @@ function tabInProfile(event: KeyboardEvent) {
     return
   }
   // Forward: what follows the row in the page. The profile is at the end of the body, so the
-  // browser's own Tab from here would find nothing but its names again (Rei #275 r3); with
+  // browser's own Tab from here would find nothing but its names again; with
   // nothing after the row, the profile closes and the browser's Tab leaves the page.
   const next = rowLink ? focusableAfter(rowLink) : null
   // Taken only once the focus is really there: a selector cannot know every way to be unreachable.
@@ -209,7 +209,7 @@ onBeforeUnmount(() => {
     </template>
   </Row>
   <!-- At the end of the body, out of the rows' Tab order: the browser's Tab from the row goes on to
-       the next row (Rei #275: as a sibling, it went into the names again). -->
+       the next row (as a sibling, it went into the names again). -->
   <Teleport to="body">
     <div
       v-if="open"

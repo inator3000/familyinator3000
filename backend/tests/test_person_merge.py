@@ -1,4 +1,4 @@
-"""Merging a duplicate person into another (Misaka 19138 item 6): every fact of the
+"""Merging a duplicate person into another: every fact of the
 merged person ends up on the one that stays, families of one couple become one, the
 graph rules refuse a merge they cannot take, an old link opens the survivor, and the
 preview shows exactly what the merge then does. SQLite and PostgreSQL."""
@@ -347,7 +347,7 @@ async def test_another_archives_people_cannot_be_merged(api_database, file_store
 async def test_a_joined_family_keeps_the_earliest_marriage_as_preferred(
     api_database, file_store
 ) -> None:
-    # Lists show «5 Mar 1990» above «abt. 1990» (19263), but the preferred claim of a
+    # Lists show «5 Mar 1990» above «abt. 1990», but the preferred claim of a
     # joined family is still the earliest by day: «abt. 1990» starts on 1 Jan 1990.
     alice = await member(api_database, "alice")
     petro = await alice.person(name("Петро", "Мельник"), sex="male")
@@ -738,7 +738,7 @@ async def test_a_duplicate_child_s_pick_reads_each_parent_with_the_twin_listed_f
 async def test_a_duplicate_child_in_two_families_of_one_parent_is_asked_once_per_family(
     api_database, file_store
 ) -> None:
-    # Rei r1 on #219: keyed by child and parent alone, the last row's answer won in both
+    # Keyed by child and parent alone, the last row's answer won in both
     # families, and the preview had shown something else.
     alice = await member(api_database, "alice")
     petro = await alice.person(name("Петро", "Мельник"), sex="male")

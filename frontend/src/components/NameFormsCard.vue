@@ -29,7 +29,7 @@ import { errorAt, errorCode, fieldErrors } from '../lib/errors'
 import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 /** Settings → Name forms: the rules the add form and the research list suggest patronymics

@@ -89,7 +89,7 @@ describe('line jumps', () => {
     expect(COMPACT_LAYOUT.jump).toBe(4)
   })
 
-  // Misaka 19348: the bridge hugged the line it jumps, so the two read as one. Stroke widths
+  // The bridge hugged the line it jumps, so the two read as one. Stroke widths
   // as drawn: 1.5 px on the canvas (TreeDrawing `.fam-tree__wires`) and in the export.
   const AIR = [
     [DESKTOP_LAYOUT, 6],
@@ -115,7 +115,7 @@ describe('line jumps', () => {
       // Clear air between each foot's stroke and the stem's.
       expect(120 - 0.75 - (foot + 0.75)).toBeGreaterThanOrEqual(air)
       expect(end - 0.75 - (120 + 0.75)).toBeGreaterThanOrEqual(air)
-      // Misaka 19474: the top keeps the bridge air under the line above, even its 2 px dots.
+      // The top keeps the bridge air under the line above, even its 2 px dots.
       expect(hop[0]!.y - 1 - (92.5 + 1)).toBeGreaterThanOrEqual(bridgeAir(options) - 1e-5)
       expect(hop[0]!.ry).toBeLessThanOrEqual(options.jump)
       expect(hop[0]!.ry).toBeGreaterThan(0)

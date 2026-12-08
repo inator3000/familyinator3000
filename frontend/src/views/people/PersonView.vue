@@ -74,7 +74,7 @@ import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useIsMobile } from '../../lib/viewport'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 const route = useRoute()
@@ -312,7 +312,7 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
   }
 })
 /** The header's «…»: on a desktop the rare actions, on a phone every action (the header has
- * no buttons there, Misaka 19511). A viewer gets what a viewer may do: open the tree and set
+ * no buttons there). A viewer gets what a viewer may do: open the tree and set
  * their own home person. */
 const menu = computed(() => {
   const items: { label: string; key: string; disabled?: boolean }[] = []

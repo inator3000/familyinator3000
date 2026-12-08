@@ -83,7 +83,7 @@ function job(fields: Partial<ImportRecord> = {}): ImportRecord {
     cancel_requested: false,
     error: null,
     created_at: '2026-10-20T02:00:00Z',
-    created_by: 'misaka',
+    created_by: 'jordan',
     finished_at: null,
     undone_at: null,
     undone_by: null,
@@ -133,7 +133,7 @@ function buttons(label: RegExp): HTMLButtonElement[] {
 function signInAs(role: 'owner' | 'editor' | 'viewer') {
   useAuthStore().applyUser({
     id: '019f0000-0000-7000-8000-00000000000a',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',
@@ -251,7 +251,7 @@ describe('the import popup', () => {
   })
 
   it('asks which claim to keep where two families of a couple disagree, and starts with it', async () => {
-    // Audit 2 B-P2-3 / Misaka 20484: the review asks, the import keeps the answer.
+    // Audit 2 B-P2-3: the review asks, the import keeps the answer.
     const disagreement = {
       child: '@I3@',
       child_name: 'Іван Гуменюк',

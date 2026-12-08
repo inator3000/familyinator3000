@@ -150,7 +150,7 @@ describe('the event list', () => {
     ])
   })
 
-  // Rei r1 (#96): «bef. 1960» falls in 1959 on the server; newest first it comes after the
+  // «bef. 1960» falls in 1959 on the server; newest first it comes after the
   // 1959 events, and its decade must not pull it back above them.
   it("files an event under the decade of the server's year, newest first too", () => {
     const march = timelineEvent(1960)

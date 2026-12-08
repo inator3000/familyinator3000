@@ -135,7 +135,7 @@ const role = (value: TimelineEvent['participants'][number]['role']) =>
   bottom: -2px;
   width: 2px;
   /* The kit's line that still shows on the card it sits on: --color-divider is about
-     1.02:1 on the card and cannot be seen; this is about 1.66:1 (Misaka 19088). */
+     1.02:1 on the card and cannot be seen; this is about 1.66:1. */
   background: var(--color-border-strong);
 }
 .tl-event:last-child::before {

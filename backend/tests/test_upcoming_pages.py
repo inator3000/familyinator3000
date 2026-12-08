@@ -85,7 +85,7 @@ async def test_a_date_names_its_people_without_their_whole_page(api_database) ->
 
 
 async def test_a_page_after_midnight_is_refused_not_skipped(api_database, instant) -> None:
-    # Rei r1 on #180: the order counts days from today; past midnight every date is a day
+    # The order counts days from today; past midnight every date is a day
     # closer, so yesterday's cursor would skip some. It is refused; the list starts again.
     alice = await member(api_database, "alice")
     await twelve_birthdays(alice)

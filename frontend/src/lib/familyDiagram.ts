@@ -15,8 +15,8 @@ const FAILURE = 'The family diagram could not be loaded'
 
 /**
  * The family diagram's people for one person (the person page, the Dashboard): the family
- * card's window, the same on every width (the mini tree scrolls sideways where it is wide,
- * Misaka 19673). The page asks with `fetch` alongside its own data and shows the answer with
+ * card's window, the same on every width (the mini tree scrolls sideways where it is
+ * wide). The page asks with `fetch` alongside its own data and shows the answer with
  * `use`, under its own guard, so the diagram never belongs to another person than the page. A
  * failed ask leaves the page standing: the family card says so, and `retry` asks again.
  */

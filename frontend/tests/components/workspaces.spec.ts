@@ -39,7 +39,7 @@ const MADE = '019f0000-0000-7000-8000-0000000000a3'
 function account(workspaces: { id: string; name: string; role: string; kind: string }[]) {
   return {
     id: '019f0000-0000-7000-8000-00000000000a',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',
@@ -81,7 +81,7 @@ const EMPTY_BOARD = {
 
 const member = (role: string, you = false) => ({
   user_id: you ? '019f0000-0000-7000-8000-00000000000a' : '019f0000-0000-7000-8000-00000000000b',
-  username: you ? 'misaka' : 'rei',
+  username: you ? 'jordan' : 'sam',
   role,
   joined_at: '2026-11-01T00:00:00Z',
   last_seen: null,

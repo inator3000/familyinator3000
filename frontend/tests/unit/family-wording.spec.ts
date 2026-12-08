@@ -78,7 +78,7 @@ describe('family wording', () => {
     expect(siblingLabel(half)).toBe('Half-sister · via Kateryna')
   })
 
-  // The person page's Relatives card heads each parents' family (Misaka 19357).
+  // The person page's Relatives card heads each parents' family.
   it('heads a parents’ family «Adoptive parents» only when every parent in it is adoptive', () => {
     expect(parentsHeading([{ relation: 'adopted' }, { relation: 'adopted' }])).toBe(
       'Adoptive parents',

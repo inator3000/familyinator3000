@@ -111,7 +111,7 @@ async def get_family_context(
     db: AsyncSession = Depends(get_db),
 ) -> OperationContext:
     """Every archive route: while an import or undo of the archive is active the
-    archive is read-only (Misaka 20484, audit B-P1-2), so a write answers 409
+    archive is read-only (audit B-P1-2), so a write answers 409
     ``import.in_progress`` and a Cancel never meets manual work. Reads stay open;
     the import's run writes through its own sessions, not through a request."""
 

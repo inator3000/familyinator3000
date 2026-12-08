@@ -4,8 +4,8 @@ import type { UpcomingSettings } from '../api/contracts'
 import SwitchSettingsCard from './SwitchSettingsCard.vue'
 
 /** Settings → Upcoming dates: what the Dashboard's Upcoming card and the Timeline's Upcoming
- * order count, the same for every member (Misaka 19816: «would be N» at any age «+ мб
- * налаштування»; month-only and approximate dates «через налаштування»). */
+ * order count, the same for every member («would be N» at any age, as a setting; month-only
+ * and approximate dates by a setting too). */
 
 const SWITCHES: {
   key: keyof UpcomingSettings
@@ -14,7 +14,7 @@ const SWITCHES: {
   off: string
   needs?: keyof UpcomingSettings
 }[] = [
-  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  // Birthdays, wedding anniversaries and deaths can each be switched off.
   {
     key: 'birthdays',
     label: 'Birthdays',

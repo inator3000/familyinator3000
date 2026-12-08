@@ -43,7 +43,7 @@ import Portrait from './Portrait.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 import { useNameSettingsStore } from '../stores/nameSettings'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 export interface AddTarget {

@@ -11,7 +11,7 @@ withDefaults(
     compact?: boolean
     /** A native card owns the insets; tree panels use standalone rows. */
     card?: boolean
-    /** Read-only while an import or undo runs (Misaka 20484): its answers are off. */
+    /** Read-only while an import or undo runs: its answers are off. */
     locked?: boolean
   }>(),
   { compact: false, card: false, locked: false },

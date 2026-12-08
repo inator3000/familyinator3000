@@ -6,7 +6,7 @@ import { dayTitle } from '../../src/lib/upcoming'
 describe('dayTitle', () => {
   const day = (on: string, in_days: number, month_only = false) => ({ on, in_days, month_only })
 
-  it('says Tomorrow without a year on 31 December (Rei r1 on #134)', () => {
+  it('says Tomorrow without a year on 31 December', () => {
     expect(dayTitle(day('2027-01-01', 1), '2026-12-31')).toBe('Tomorrow')
   })
 

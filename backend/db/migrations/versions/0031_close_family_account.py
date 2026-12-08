@@ -4,7 +4,7 @@ Revision ID: 0031_close_family_account
 Revises: 0030_western_names
 Create Date: 2026-12-07 23:50:00.000000
 
-Remind ahead for the whole account (Misaka 12-07, topic 2080). Until now a member chose it in
+Remind ahead for the whole account. Until now a member chose it in
 each archive (``close_family_settings``, no row = Off), while everything else in Settings →
 Notifications is the account's. ``close_family_preferences`` keeps one value per account, for
 every archive it is in. Each account takes the largest Remind ahead it chose in any archive,

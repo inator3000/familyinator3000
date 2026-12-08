@@ -195,7 +195,7 @@ describe('generation labels', () => {
     await nextTick()
     expect(labels()).toEqual([])
   })
-  // Misaka 18740: after a manual zoom the row's leftmost card slid under its label.
+  // After a manual zoom the row's leftmost card slid under its label.
   for (const compact of [false, true]) {
     it(`yields every label that lies over a card, at any zoom and pan (${compact ? 'phone' : 'desktop'})`, async () => {
       if (compact) [width, height] = [390, 700]

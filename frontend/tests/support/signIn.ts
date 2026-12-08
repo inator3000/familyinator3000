@@ -7,7 +7,7 @@ const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
 export function signInAs(role: 'owner' | 'editor' | 'viewer') {
   useAuthStore().applyUser({
     id: '019f0000-0000-7000-8000-00000000000a',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',

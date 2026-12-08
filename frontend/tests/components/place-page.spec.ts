@@ -312,7 +312,7 @@ describe('Place page', () => {
       'Open The church square, 1910, 1 of 2',
       'Open Kovalenko house, front, 2 of 2',
     ])
-    // The cover's title stays in the viewer, not under the picture (Misaka 18634).
+    // The cover's title stays in the viewer, not under the picture.
     expect(gallery.textContent).not.toContain('The church square, 1910')
   })
 
@@ -401,7 +401,7 @@ describe('Place page', () => {
       row.textContent!.replace(/\s+/g, ' ').trim(),
     )
 
-  // Misaka 19138 «places Events here не сортуються?»: one list by date, like a village chronicle.
+  // Events here were not sorted: one list by date, like a village chronicle.
   it('lists the events here once each by date, a marriage with both partners', async () => {
     const [group] = record.people_here
     const birth = group!.events[0]!
@@ -498,7 +498,7 @@ describe('Place page', () => {
     expect(modal('Merge').props('show')).toBe(true)
   })
 
-  // Misaka 20859: a tap on a phone left the tooltip standing over the page.
+  // A tap on a phone left the tooltip standing over the page.
   describe('Delete in the header', () => {
     afterEach(() => vi.unstubAllGlobals())
 
@@ -678,7 +678,7 @@ describe('Place page', () => {
     expect(router.currentRoute.value.path).toBe(`/places/${SOROCHYNTSI}`)
   })
 
-  describe('its layout (Misaka 18634)', () => {
+  describe('its layout', () => {
     afterEach(() => {
       vi.unstubAllGlobals()
     })

@@ -123,7 +123,7 @@ describe('a married woman whose married name is listed first', () => {
 
 // Nina (fictional) is written in Cyrillic throughout: her married name first, her birth
 // name second. The birth name is in the same script, so it is her birth name, not "the same
-// name in another script" (Misaka 18618); Mykola's Cyrillic birth name under a Latin display
+// name in another script"; Mykola's Cyrillic birth name under a Latin display
 // name still is.
 describe('another script is another script than the display name’s', () => {
   const nina = {

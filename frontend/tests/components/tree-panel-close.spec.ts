@@ -18,7 +18,7 @@ import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import { signInAs } from '../support/signIn'
 import { device, expectNoTooltip, expectTooltip } from '../support/tooltips'
 
-// The desktop person panel closes with its × (Misaka 18969, item 3): the panel and the
+// The desktop person panel closes with its ×: the panel and the
 // selection ring go, the tree takes the freed width, a card click opens it again, Esc closes it
 // after a menu and a path, and a reload of the same tree keeps it closed.
 
@@ -165,7 +165,7 @@ async function click(element: HTMLElement, init: MouseEventInit = {}) {
   await flushPromises()
 }
 
-// Misaka 20859: the width said nothing about touch, so a wide touch tablet kept the tooltip
+// The width said nothing about touch, so a wide touch tablet kept the tooltip
 // standing over the canvas after a tap.
 describe('the tree’s tooltips', () => {
   // The legend starts open on a wide screen; closed, its button stands in the corner.
@@ -330,7 +330,7 @@ describe('the desktop person panel’s ×', () => {
 })
 
 describe("a phone's legend", () => {
-  // Rei #74 r1, Misaka 20820: from its bottom corner the legend stays below the path's banner.
+  // From its bottom corner the legend stays below the path's banner.
   it("stops below the path's banner, however tall it gets", async () => {
     const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } })
       .happyDOM

@@ -181,7 +181,7 @@ async def test_kin_follows_each_members_own_home_person(api_database):
     assert await ids(alice, sort="kin") == alice_kin
 
 
-# Misaka 19515: the family of a sister's husband sat among the blood relatives. Taras
+# The family of a sister's husband sat among the blood relatives. Taras
 # (Home) with his wife, his parents, a sister whose husband brings his own parents and
 # brother, a half-brother by his father's second wife, that wife's son by her first
 # husband, a fourth cousin through his father's line, the cousin's sister who married the

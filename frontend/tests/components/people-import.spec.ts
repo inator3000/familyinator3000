@@ -39,7 +39,7 @@ function running(): ImportRecord {
     cancel_requested: false,
     error: null,
     created_at: '2026-10-20T02:00:00Z',
-    created_by: 'misaka',
+    created_by: 'jordan',
     finished_at: null,
     undone_at: null,
     undone_by: null,
@@ -142,7 +142,7 @@ function importDialog(): HTMLElement | null {
 function signInAs(role: 'owner' | 'editor' | 'viewer') {
   useAuthStore().applyUser({
     id: '019f0000-0000-7000-8000-00000000000a',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',
@@ -385,7 +385,7 @@ describe('the missing media files', () => {
     ])
   })
 
-  // Misaka 20859: a tap on a phone left the tooltip standing over the list.
+  // A tap on a phone left the tooltip standing over the list.
   describe('a file’s Delete', () => {
     afterEach(() => vi.unstubAllGlobals())
     const remove = () => buttons(/^Delete parish-page\.jpg$/)[0]!

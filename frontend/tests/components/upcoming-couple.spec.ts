@@ -15,8 +15,8 @@ import UpcomingRows from '../../src/components/UpcomingRows.vue'
 import { upcomingText } from '../../src/lib/upcoming'
 import { summary } from '../support/proofFixtures'
 
-// Misaka 20820: «married - maybe show full name/mini profile on hover, бо по імені важко
-// зрозуміти».
+// A wedding anniversary shows the couple's full names and mini profile on hover: by the
+// given names alone it is hard to tell who.
 const person = (
   id: string,
   given: string,
@@ -244,7 +244,7 @@ describe('the couple’s mini profile', () => {
     expect(popoverShown(0)).toBe(false)
   })
 
-  // Rei #275: a profile after its row in the DOM put the browser's Tab from the row back into the names.
+  // A profile after its row in the DOM put the browser's Tab from the row back into the names.
   it('stands outside the rows, so the browser’s Tab from a row goes on to the next row', async () => {
     await show([date('anniversary', [mykola, hanna]), date('anniversary', [mykola, hanna])])
     await hover(rowEl())
@@ -252,9 +252,9 @@ describe('the couple’s mini profile', () => {
     expect(rowEl(0).parentElement!.contains(profile())).toBe(false)
   })
 
-  // Rei #275 r3: the last row with nothing after it, and the profile last in the body: Tab
+  // The last row with nothing after it, and the profile last in the body: Tab
   // must not go round its names for ever.
-  // Rei #275 r5: left standing for its close delay, the profile took a quick second Tab back in.
+  // Left standing for its close delay, the profile took a quick second Tab back in.
   it('closes at once when Tab goes from the last name to what follows the row', async () => {
     await show([date('anniversary', [mykola, hanna])])
     const after = document.createElement('a')

@@ -821,7 +821,7 @@ async def test_a_portrait_is_a_square_of_a_linked_photo(api_database, file_store
 
 
 async def test_event_participants_carry_their_portraits(api_database, file_store) -> None:
-    """The event form shows each participant's portrait, not the placeholder (Misaka 18634)."""
+    """The event form shows each participant's portrait, not the placeholder."""
     alice = await member(api_database, "alice")
     people = await _family(alice)
     mykola, hanna = people["mykola"]["id"], people["hanna"]["id"]

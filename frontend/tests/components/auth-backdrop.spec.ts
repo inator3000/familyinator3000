@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { h } from 'vue'
 import { createMemoryHistory, createRouter, RouterView } from 'vue-router'
 
-// Misaka 2026-10-25 (19711 «login backgroud», 19720 «Давай C»): the sign-in
+// The sign-in
 // and create-account pages draw a faint family archive behind the card:
 // framed portraits, oval cameos, letters and wedding rings. It is decoration,
 // so assistive tech skips it.

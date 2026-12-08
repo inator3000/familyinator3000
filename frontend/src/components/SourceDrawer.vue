@@ -24,7 +24,7 @@ import {
 import SourceFields from './SourceFields.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 /** Adds a source, or edits ``source`` when one is given. */

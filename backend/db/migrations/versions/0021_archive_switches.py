@@ -4,7 +4,7 @@ Revision ID: 0021_archive_switches
 Revises: 0020_single_line_values
 Create Date: 2026-10-25 15:40:00.000000
 
-Settings → Upcoming dates (Misaka 10-22, 19816): two switches an owner or editor sets for
+Settings → Upcoming dates: two switches an owner or editor sets for
 the whole archive, «Ages of the dead» (on by default) and «Approximate and month-only
 dates» (off by default). A row in ``archive_switches`` is a switch set by hand; a switch
 without one is at its default, kept in code, so every archive starts as before. A new

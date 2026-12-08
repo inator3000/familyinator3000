@@ -68,7 +68,7 @@ async def test_an_extension_pointer_on_a_place_names_its_record(
 
 async def test_a_shared_note_under_a_place_is_kept_once_and_cut(owner, stores) -> None:
     """As a shared note copied onto a record: one copy however often the place points to
-    it, cut to the note limit, so what is kept stays as small as the file (Rei r1 on #179)."""
+    it, cut to the note limit, so what is kept stays as small as the file."""
 
     note = "x" * 1_000_000
     text = lines(

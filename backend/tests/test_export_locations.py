@@ -231,7 +231,7 @@ def unreadable_location() -> bytes:
 
 
 def test_hostile_xmp_is_refused_at_once_not_after_minutes():
-    """Rei r1 on #83: a location tag that never ends, or long runs of name
+    """A location tag that never ends, or long runs of name
     characters, must not make the scan quadratic (it holds the GIL)."""
 
     import time
@@ -261,7 +261,7 @@ def test_bytes_after_a_picture_stay_unless_they_may_hide_a_location():
     assert locations.strip(data, "image/png") == data
 
     # A second PNG with an eXIf GPS block (raw TIFF, no "Exif" name) after the first
-    # picture: Rei r2 on #83. Left as it is and named, never packed as "removed".
+    # picture. Left as it is and named, never packed as "removed".
     second = io.BytesIO()
     Image.new("RGB", (8, 8), "teal").save(second, "PNG", exif=_exif())
     assert b"eXIf" in second.getvalue()
@@ -270,7 +270,7 @@ def test_bytes_after_a_picture_stay_unless_they_may_hide_a_location():
 
 
 def test_a_camera_mpo_or_hdr_jpeg_is_stripped_through_its_mp_index():
-    """Rei r3 on #83: the MPF index (APP2) is a TIFF structure of offsets, not hidden
+    """The MPF index (APP2) is a TIFF structure of offsets, not hidden
     metadata; cameras (preview frame) and phones (HDR gain map) write it."""
 
     out = io.BytesIO()
@@ -291,7 +291,7 @@ def test_a_camera_mpo_or_hdr_jpeg_is_stripped_through_its_mp_index():
 
 @pytest.mark.parametrize("fmt", ["JPEG", "WEBP", "AVIF"])
 def test_a_second_located_file_after_the_picture_is_never_reported_removed(fmt):
-    """Rei r3 on #83: whatever follows the picture is kept as it is, so a second file
+    """Whatever follows the picture is kept as it is, so a second file
     with its own GPS (or a bare TIFF) there makes the file Unsafe."""
 
     # (A JPEG after a JPEG is a second picture and is stripped: see above.)
@@ -316,7 +316,7 @@ RESOURCES = b"8BIM\x04\x04\x00\x00" + struct.pack(">I", len(IIM)) + IIM
 
 
 def test_the_legacy_iptc_city_goes_too():
-    """Rei r5 on #83: Lightroom and Photoshop write the IPTC place twice, in XMP and
+    """Lightroom and Photoshop write the IPTC place twice, in XMP and
     in IPTC-IIM (JPEG APP13, ImageMagick's PNG raw profile)."""
 
     plain = io.BytesIO()
@@ -342,7 +342,7 @@ def test_the_legacy_iptc_city_goes_too():
 
 
 def test_a_motion_photo_keeps_its_video_without_a_place():
-    """Rei r5 on #83: a phone's motion photo is a JPEG with an MP4 after it; the
+    """A phone's motion photo is a JPEG with an MP4 after it; the
     MP4's place (©xyz) goes, the video stays."""
 
     xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
@@ -406,7 +406,7 @@ XYZ = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
 
 
 def test_a_samsung_motion_photo_keeps_its_video_without_a_place():
-    """#83 ⚑1 (Misaka 19771): a Samsung motion photo keeps its MP4 in a SEF trailer.
+    """#83 ⚑1: a Samsung motion photo keeps its MP4 in a SEF trailer.
     The EXIF GPS and the MP4's place go like Google's; the video stays where every
     SEF offset still finds it; a block that may name a place (MCC_Data: the network's
     country) goes with its entry, never the place."""
@@ -443,7 +443,7 @@ def test_a_samsung_motion_photo_keeps_its_video_without_a_place():
 def test_a_samsung_block_that_may_name_a_place_goes_never_the_place():
     """Whatever cannot be read as free of a place goes: an unknown block, an MP4 whose
     place is where it is not known, a time that is not a number, a known name on
-    another block's type (Rei r1: a reader goes by the type), bytes no block holds.
+    another block's type (a reader goes by the type), bytes no block holds.
     The photo is still packed without its location; nothing is named."""
 
     in_ilst = _box(b"meta", b"\x00" * 4 + _box(b"hdlr", b"\x00" * 24) + _box(b"ilst", XYZ))
@@ -492,7 +492,7 @@ def test_a_samsung_mpv2_block_points_at_its_video():
     assert read_sef(out) == [(b"MotionPhoto_Data", _pointer(len(jpeg), len(mp4)))]
     assert out[len(jpeg) + 4 : len(jpeg) + 8] == b"ftyp" and b"+50.45" not in out
 
-    # Rei r1 nit: an MP4 before the trailer (in a JPEG segment) is not the trailer's.
+    # An MP4 before the trailer (in a JPEG segment) is not the trailer's.
     plain = io.BytesIO()
     Image.new("RGB", (32, 24), "teal").save(plain, "JPEG")
     inner = plain.getvalue()[:2] + _segment(0xE9, _mp4()) + plain.getvalue()[2:]
@@ -517,7 +517,7 @@ def test_a_samsung_mpv2_block_points_at_its_video():
 
 
 def test_a_samsung_trailer_after_a_png_loses_what_may_name_a_place():
-    """Rei r2: ExifTool reads the same trailer after a PNG's IEND. Its blocks go by the
+    """ExifTool reads the same trailer after a PNG's IEND. Its blocks go by the
     same rule; a pointer (``mpv2``) is not followed there, as a rewritten chunk may move
     what it points at; a trailer that does not read is named."""
 
@@ -536,7 +536,7 @@ def test_a_samsung_trailer_after_a_png_loses_what_may_name_a_place():
         trailer = _sef((b"MotionPhoto_Data", pointer), before=_mp4())
         stripped = locations.strip(png + trailer, "image/png")
         assert stripped is not None and read_sef(stripped) == [] and b"ftyp" not in stripped
-    # Rei r3: a clean MP4 in a block stays; a directory that does not add up is named.
+    # A clean MP4 in a block stays; a directory that does not add up is named.
     stripped = locations.strip(png + _sef((b"MotionPhoto_Data", _mp4())), "image/png")
     assert stripped is not None and read_sef(stripped) == [(b"MotionPhoto_Data", _mp4())]
     broken = bytearray(_sef((b"Image_UTC_Data", b"17"), (b"MCC_Data", b"255")))
@@ -547,7 +547,7 @@ def test_a_samsung_trailer_after_a_png_loses_what_may_name_a_place():
 
 
 def test_a_samsung_trailer_that_does_not_read_is_named():
-    """Rei r1: a trailer that holds a SEF directory but does not read the way ExifTool
+    """A trailer that holds a SEF directory but does not read the way ExifTool
     reads it (offsets outside it, blocks on top of each other, heads that differ, more
     after ``SEFT`` such as Sound & Shot's QDIO block) stays out and is named, like every
     photo that cannot be changed safely."""
@@ -557,7 +557,7 @@ def test_a_samsung_trailer_that_does_not_read_is_named():
     directory = good.rfind(b"SEFH")
     too_far = bytearray(good)
     struct.pack_into("<I", too_far, directory + 16, len(jpeg) + directory + 1)
-    # Two entries of one type on one block: only the overlap check refuses it (Rei r3).
+    # Two entries of one type on one block: only the overlap check refuses it.
     overlapping = bytearray(_sef((b"Image_UTC_Data", b"17"), (b"Image_UTC_Data", b"18")))
     at = overlapping.rfind(b"SEFH")
     struct.pack_into("<I", overlapping, at + 28, struct.unpack_from("<I", overlapping, at + 16)[0])
@@ -581,7 +581,7 @@ def test_a_samsung_trailer_that_does_not_read_is_named():
 
 
 def test_an_avif_xmp_box_loses_its_place():
-    """Rei r5 on #83: XMP may sit in a top-level ``uuid`` box; any other unknown
+    """XMP may sit in a top-level ``uuid`` box; any other unknown
     top-level box makes the file Unsafe."""
 
     xmp_uuid = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
@@ -602,7 +602,7 @@ def _mp4(*udta: bytes, after: bytes = b"") -> bytes:
 
 
 def test_every_iso_place_goes_or_the_file_is_named():
-    """Rei r6 on #83: one rule for an AVIF's and a motion photo's top-level boxes."""
+    """One rule for an AVIF's and a motion photo's top-level boxes."""
 
     xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
     loci = _box(b"loci", b"\x00" * 6 + b"Poltava\x00" + b"\x00" * 12)
@@ -610,8 +610,8 @@ def test_every_iso_place_goes_or_the_file_is_named():
     exif_in_free = _box(b"free", _exif().tobytes())
     jpeg = located("JPEG", xmp=False)
     bare_tiff = _exif().tobytes()[6:]
-    padded_tiff = bare_tiff + b"\x00" * (-len(bare_tiff) % 4)  # Rei r10: brands by length
-    # Rei r9: an ASCII packet passes as brands.
+    padded_tiff = bare_tiff + b"\x00" * (-len(bare_tiff) % 4)  # Brands by length
+    # An ASCII packet passes as brands.
     printable_xmp = b'<x:xmpmeta><rdf:Description exif:GPSLatitude="50,27.0N"/></x:xmpmeta>'
     printable_xmp = printable_xmp.ljust(len(printable_xmp) + (-len(printable_xmp)) % 4, b" ")
     # Taken out where it is known; left where it is not, and then the file is named.
@@ -650,7 +650,7 @@ def test_every_iso_place_goes_or_the_file_is_named():
 
 
 def test_a_large_iim_block_is_read_once():
-    """Rei r7 on #83: the padding check must not copy the rest of the block per
+    """The padding check must not copy the rest of the block per
     record (quadratic); a PNG iptc profile has no 64 KiB segment bound."""
 
     import time
@@ -666,7 +666,7 @@ def test_a_large_iim_block_is_read_once():
 
 
 def test_iim_padding_and_a_bare_png_iim_profile():
-    """Rei r6 on #83: NULs after the last IIM record are padding (ExifTool and
+    """NULs after the last IIM record are padding (ExifTool and
     Pillow read past them); an ImageMagick iptc profile may be bare IIM."""
 
     plain = io.BytesIO()
@@ -690,7 +690,7 @@ def test_iim_padding_and_a_bare_png_iim_profile():
 
 
 def test_metadata_hidden_where_no_reader_looks_is_never_reported_removed():
-    """Rei r5 nit on #83: a bare TIFF after the picture, and an EXIF segment nested
+    """A bare TIFF after the picture, and an EXIF segment nested
     inside another segment, make the file Unsafe."""
 
     exif = _exif().tobytes()

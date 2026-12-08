@@ -25,7 +25,7 @@ import type { UploadFailure } from '../../lib/media'
 import { count } from '../../lib/people'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // Native button titles do not leave a floating tooltip over a touch target.

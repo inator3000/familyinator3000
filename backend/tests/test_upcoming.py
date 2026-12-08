@@ -1,4 +1,4 @@
-"""Upcoming dates (Misaka 19771): birthdays, wedding and death anniversaries in the
+"""Upcoming dates: birthdays, wedding and death anniversaries in the
 next N days, today included, counted from the viewer's day."""
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ async def test_the_range_runs_over_new_year(api_database, instant):
 
 
 async def test_an_ended_marriage_says_so(api_database, instant):
-    """Rei r1 on #128: both partners living is not «N years married» after a divorce."""
+    """Both partners living is not «N years married» after a divorce."""
 
     alice = await member(api_database, "alice")
     mykola = await alice.person(name("Микола", "Гриценко"), sex="male", birth=vital("1950"))
@@ -122,7 +122,7 @@ async def test_29_february_falls_on_28_february_in_a_common_year(api_database, i
 async def test_a_year_of_366_days_reaches_the_day_before_today_across_a_29_february(
     api_database, instant
 ):
-    """Rei r1 on #131: the Timeline's «Next year» asks for 366 days; with a 29 February in
+    """The Timeline's «Next year» asks for 366 days; with a 29 February in
     the window, 365 would stop a day short of yesterday's date next year."""
 
     alice = await member(api_database, "alice")
@@ -154,7 +154,7 @@ async def test_the_range_is_one_day_to_a_year(api_database, instant):
 
 
 async def test_a_row_can_show_who_the_people_are(api_database, instant):
-    """Misaka 20820: the mini profile of a couple needs each one's years and portrait."""
+    """The mini profile of a couple needs each one's years and portrait."""
 
     alice = await member(api_database, "alice")
     mykola = await alice.person(name("Микола", "Гриценко"), sex="male", birth=vital("4 MAR 1952"))

@@ -1,4 +1,4 @@
-"""Import follow-ups (Misaka 19210): the preview's «already in the archive» and «twice in
+"""Import follow-ups: the preview's «already in the archive» and «twice in
 the file» use Research's «Possible duplicates» rule (a name the same in any script and a
 birth within two years, or the same parents), a merge carries the merged person's kept
 GEDCOM lines to the survivor so the export still writes them, and two families of one
@@ -198,7 +198,7 @@ async def test_a_merge_waits_while_the_import_runs(
 ) -> None:
     """A running import may still be cancelled, and the cancel removes what it wrote: a
     merge with one of its people then would take the member's person or what was merged
-    into it along. So a merge waits, as attaching missing files does (Rei r1, r2 on #93)."""
+    into it along. So a merge waits, as attaching missing files does."""
 
     mine = await owner.person(name("Тарас", "Дорошенко"), sex="male", birth=vital("1891"))
     status, job = await upload(owner, _couple("AAA111", "one"))

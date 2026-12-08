@@ -245,7 +245,7 @@ describe('tree export: the SVG', () => {
   })
 
   it('draws the surname as heavy as the patronymic and the "unknown" placeholder lighter, as the page does', () => {
-    // Misaka's «C» (19067): the surname like the patronymic; the placeholder stays as it was.
+    // The surname like the patronymic; the placeholder stays as it was.
     const kovalenko = structuredClone(mykola) as unknown as Tree
     const focus = kovalenko.people.find((person) => person.id === kovalenko.focus_id)!
     const nameless = structuredClone(kovalenko)

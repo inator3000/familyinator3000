@@ -1,4 +1,4 @@
-// Misaka 20820: an edit form asks before it throws typed changes away. Escape,
+// An edit form asks before it throws typed changes away. Escape,
 // the dim area and Cancel ask "Discard changes?" once something was changed, and
 // close at once when nothing was, when it was changed back, or after a save.
 import { flushPromises, mount } from '@vue/test-utils'

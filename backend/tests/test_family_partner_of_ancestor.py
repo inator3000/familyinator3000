@@ -1,4 +1,4 @@
-"""A partner who is the other partner's own ancestor (Misaka 19173, B-P3-2): the
+"""A partner who is the other partner's own ancestor (B-P3-2): the
 family is saved, and every answer that shows it carries a warning that says what
 the two are to each other, in the member's relation language. Fictional people.
 """
@@ -63,7 +63,7 @@ async def test_the_quick_add_and_a_linked_partner_warn_too(api_database):
 
 
 async def test_a_slip_made_through_a_parent_link_is_told_by_that_link(api_database):
-    """Rei r1 on #87: G and B are partners; G becomes M's parent, then M becomes B's
+    """G and B are partners; G becomes M's parent, then M becomes B's
     parent. The second link makes G B's grandfather, so its answer says so."""
 
     alice = await member(api_database, "alice")
@@ -100,7 +100,7 @@ async def test_a_slip_made_through_a_parent_link_is_told_by_that_link(api_databa
 
 
 async def test_a_merge_that_makes_the_slip_says_so_before_and_after(api_database):
-    """Rei r2 on #87: G and B are partners, G is M's parent, and B2 (a second Оксана
+    """G and B are partners, G is M's parent, and B2 (a second Оксана
     Ткач) is M's child. Merging B2 into B makes G B's grandfather: the preview, where
     the member decides, and the merge's answer say so."""
 
@@ -134,7 +134,7 @@ async def test_a_merge_that_makes_the_slip_says_so_before_and_after(api_database
     assert preview["warnings"] == expected
     merged = await alice.ok("POST", f"/api/people/{b2}/merge", {"into": b})
     assert merged["warnings"] == expected
-    # A slip already on the merged person is not one the merge made (Rei r3 on #87):
+    # A slip already on the merged person is not one the merge made:
     # X is B3's grandfather and already her partner; B3 merged into an unrelated B4.
     x, mid, b3, b4 = (
         await person("Ярема", "male"),

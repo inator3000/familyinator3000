@@ -87,7 +87,7 @@ describe('the GEDCOM export dialog', () => {
     expect(wrapper!.emitted('update:show')).toEqual([[false]])
   })
 
-  // Misaka 19338: «давай в перемикачах, якщо міняється надпис, завжди додавати приписку on/off».
+  // A switch whose note changes with it always says which state the note describes.
   it('starts each switch note with «On:» or «Off:», as the switch stands', async () => {
     await open()
     const note = (label: string) =>

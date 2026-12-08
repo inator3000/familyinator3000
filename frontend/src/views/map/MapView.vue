@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// The Map page (Misaka 19816 «Давай окрему сторінку зробимо»): the places with coordinates on
+// The Map page: the places with coordinates on
 // map tiles, the whole surface like the tree with kit glass chrome. A pin opens the place's sheet;
 // the photos layer is off until switched on (kept on the device), except in an archive whose only
-// coordinates are its photos' (Misaka 20484): there it starts on, unless the user turned it off.
+// coordinates are its photos': there it starts on, unless the user turned it off.
 import { computed, ref, shallowRef } from 'vue'
 import {
   Button,

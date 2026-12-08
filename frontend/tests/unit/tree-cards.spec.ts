@@ -116,7 +116,7 @@ describe('card sizes', () => {
   })
 
   it('sets the name apart from the facts under it: every card grows by the gap', () => {
-    // The cards with the relation line before the gap (Misaka 18847: the surname and the
+    // The cards with the relation line before the gap (the surname and the
     // relation under it read as one block), photo left and on top, small and large photos.
     const before = {
       desktop: { side: 73, top: 106, sideAll: 100, topAll: 161 },

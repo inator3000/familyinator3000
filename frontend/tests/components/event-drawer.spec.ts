@@ -259,7 +259,7 @@ describe('Event sheet', () => {
     expect(wrapper!.emitted('saved')).toHaveLength(1)
   })
 
-  it("shows each person's portrait in Edit birth, the silhouette without one (Misaka 18634)", async () => {
+  it("shows each person's portrait in Edit birth, the silhouette without one", async () => {
     const birth = {
       ...residence,
       id: '01a1556d-0000-7000-8000-0000000000e2',

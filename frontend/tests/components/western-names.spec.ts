@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Western names (Misaka 12-05, topic 2080): Goes by chips under Given names, and Settings →
+// Western names: Goes by chips under Given names, and Settings →
 // Names' «Patronymics» switch in the Add and Edit forms and the tree's card fields. The real
 // API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {

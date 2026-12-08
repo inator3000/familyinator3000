@@ -316,7 +316,7 @@ describe('name suggestions from the father', () => {
   })
 })
 
-// Misaka 19468: a suggestion that can be true and still not apply has a second answer that
+// A suggestion that can be true and still not apply has a second answer that
 // hides it; a gap has none.
 describe('answers that hide a suggestion', () => {
   it('says Keep unknown for the sex, Not needed for the names, Not a duplicate for a twin', () => {

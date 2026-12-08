@@ -1,4 +1,4 @@
-// Upcoming dates (Misaka 19771): birthdays, wedding and death anniversaries ahead.
+// Upcoming dates: birthdays, wedding and death anniversaries ahead.
 import type { Upcoming, UpcomingPage } from '../api/contracts'
 import { displaySurname, shortGiven, shortName } from './people'
 
@@ -31,7 +31,7 @@ function years(item: Upcoming): string {
 }
 
 /** «Mykola and Liudmyla Hrytsenko» with one surname, «Mykola Hrytsenko and Liudmyla Koval»
- *  with two (Misaka 20820: by the given names alone it is hard to tell who). */
+ *  with two (by the given names alone it is hard to tell who). */
 function couple(first: UpcomingPerson, second: UpcomingPerson | undefined): string {
   if (!second) return shortName(first)
   const surname = displaySurname(first)

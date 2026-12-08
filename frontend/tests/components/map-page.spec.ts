@@ -152,7 +152,7 @@ describe('the Map page', () => {
       ]),
     )
     expect(text()).toContain('3 places')
-    // «Тільки нотатка і фільтр»: the note opens Places filtered to them.
+    // Only a note and a filter: the note opens Places filtered to them.
     const note = [...document.body.querySelectorAll('a')].find((link) =>
       link.textContent?.includes('4 places have no coordinates'),
     )
@@ -293,7 +293,7 @@ describe('the Map page', () => {
       .querySelector('[aria-label="Show photos on the map"]')
       ?.getAttribute('aria-checked') === 'true'
 
-  it('opens on the photos, their layer on, when only photos have coordinates (Misaka 20484)', async () => {
+  it('opens on the photos, their layer on, when only photos have coordinates', async () => {
     data = mapData({ places: [], photos: [winnipeg], without_coordinates: 3 })
     await visit()
     expect(switchOn()).toBe(true)
@@ -309,7 +309,7 @@ describe('the Map page', () => {
     expect(photos()).toHaveLength(0)
   })
 
-  // Misaka 20820: an icon, so square, as every icon button is.
+  // An icon, so square, as every icon button is.
   it('draws Fit as a square icon button', async () => {
     await visit()
     const fit = document.body.querySelector<HTMLButtonElement>('[aria-label^="Fit all"]')!

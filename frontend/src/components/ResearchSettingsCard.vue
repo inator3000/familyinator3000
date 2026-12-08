@@ -5,7 +5,7 @@ import { SUGGESTION_SWITCHES } from '../lib/research'
 import SwitchSettingsCard from './SwitchSettingsCard.vue'
 
 /** Settings → Research suggestions: which research checks the archive makes, the same for
- * every member (Misaka 19471). An off group leaves the person pages, the tree's research mode
+ * every member. An off group leaves the person pages, the tree's research mode
  * and the Dashboard's to-do at once. */
 
 const switches = SUGGESTION_SWITCHES.map(({ group, ...item }) => ({ key: group, ...item }))

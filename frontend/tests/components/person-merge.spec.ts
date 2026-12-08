@@ -20,7 +20,7 @@ import mykolaTree from '../fixtures/kovalenko-mykola-3-2.json'
 import { dateOf, personEvent, personName, personRecord, summary } from '../support/proofFixtures'
 import { path, requests } from '../support/sources'
 
-// Mykola entered twice (Misaka 19138 item 6): the page's record, born 1921, and a Latin
+// Mykola entered twice: the page's record, born 1921, and a Latin
 // duplicate born 1922 that the person search finds.
 const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
 const TWIN = '01a1556d-2276-7528-824d-ed9b3df1de99'
@@ -387,7 +387,7 @@ describe('merging a duplicate person', () => {
   })
 
   it('asks which claim to keep where the joined families disagree on a child, and sends it', async () => {
-    // Audit 2 B-P2-3 / Misaka 20484: no stored conflict, the member picks at the merge.
+    // Audit 2 B-P2-3: no stored conflict, the member picks at the merge.
     const conflict = {
       family_id: 'fam',
       child_id: 'ivan',

@@ -1,4 +1,4 @@
-"""``0020_single_line_values`` on SQLite and PostgreSQL (#90, Misaka 19771 «90 - окей»): a
+"""``0020_single_line_values`` on SQLite and PostgreSQL (#90): a
 one-line value saved before backend-kit 1.1.0 that still holds Enter, Tab or a control
 character is made one line the way the GEDCOM import does it, so saving its form no longer
 answers 422; clean values and multi-line fields stay as they were, a second run changes
@@ -120,7 +120,7 @@ def _archive(engine) -> dict[str, object]:
             workspace_id=ws, kind="photo", title="\x07", file_name="a.jpg",
             content_type="image/jpeg", size_bytes=1, sha256="0" * 64,
         )  # fmt: skip
-        # Rei r1 (must): a custom event's type is required by a CHECK; blank stays "".
+        # A custom event's type is required by a CHECK; blank stays "".
         blank_type = Event(workspace_id=ws, type="custom", custom_type="\x01\r\n")
         session.add_all([source, event_row, blank_type, media])
         session.flush()

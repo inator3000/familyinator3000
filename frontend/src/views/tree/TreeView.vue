@@ -58,7 +58,7 @@ import { useNameSettingsStore } from '../../stores/nameSettings'
 import { shownCardFields } from '../../lib/treeCards'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 const route = useRoute()
@@ -80,7 +80,7 @@ const page = ref<HTMLElement | null>(null)
  * Firefox on macOS), so its click closes the open window.
  */
 const viewButtonEl = ref<HTMLElement | null>(null)
-/** The export dialog, opened from its toolbar button (#44, Misaka 18778). */
+/** The export dialog, opened from its toolbar button (#44). */
 const exporting = ref(false)
 function openExport() {
   viewOpen.value = false
@@ -106,7 +106,7 @@ const expanded = ref(false)
 /** Phones keep the legend closed until its corner button opens it. */
 const legendOpen = ref(false)
 /** The corner legend from the tablet up: its × closes it, the corner's Legend button brings it
- * back, and this device remembers which (Misaka 19294). */
+ * back, and this device remembers which. */
 const desktopLegend = useStoredChoice('familyinator.tree.legend', ['open', 'closed'], 'open')
 /** Research & edit shows a closed desktop legend for its counts until the mode ends, without
  * changing the stored choice; × and the Legend button end it too. */
@@ -954,7 +954,7 @@ const focusLabel = computed(() =>
         >
           <Icon aria-hidden="true" :size="16"><component :is="icons.locate" /></Icon>
         </button>
-        <!-- Phones: View, Export and Research & edit in the top-right corner (Misaka 19138, 20820);
+        <!-- Phones: View, Export and Research & edit in the top-right corner;
          under 375 px Export moves into the View sheet. -->
         <template v-if="isMobile">
           <button
@@ -1088,7 +1088,7 @@ const focusLabel = computed(() =>
           <p v-else class="tree-research-note">Loading suggestions…</p>
         </template>
       </PersonPanel>
-      <!-- The bottom-left corner holds the legend, or the button that opens it (Misaka 20820). -->
+      <!-- The bottom-left corner holds the legend, or the button that opens it. -->
       <button
         v-if="legendButtonShown"
         title="Show the legend"
@@ -1258,7 +1258,7 @@ const focusLabel = computed(() =>
 
 <style scoped>
 .tree-page {
-  /* The floating chrome is kit glass, see-through at 55 % over the tree (Misaka 18680). */
+  /* The floating chrome is kit glass, see-through at 55 % over the tree. */
   --inator-glass-mix: 55%;
   --inator-glass-filter: blur(20px) saturate(160%);
   /* How far the phone's floating tab bar reaches up from the canvas's foot (the kit's

@@ -10,13 +10,13 @@ import DateText from './DateText.vue'
 import type { EventRequest } from './EventDrawer.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 /**
  * A partner row's marriage and divorce as quiet lines, the way the Events card writes a record
  * (an icon, the date, the place). "Married 1947" is a link to the event's page, where it is
- * edited; a "+" adds the marriage when none is recorded (Misaka 19357).
+ * edited; a "+" adds the marriage when none is recorded.
  */
 const props = defineProps<{ family: PartnerFamily }>()
 const emit = defineEmits<{ open: [request: EventRequest] }>()

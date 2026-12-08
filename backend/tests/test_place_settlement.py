@@ -125,7 +125,7 @@ async def test_same_name_settlements_get_the_place_above_that_tells_them_apart(a
     assert rows[in_k]["birth"]["place"]["settlement"] == "Олександрівка, Кіровоградська обл."
 
     # A fourth in another raion of Kirovohrad oblast: the raion parts it from that one, the
-    # oblast from Donetsk's, so the Kirovohrad one needs both (Rei r1 on #76).
+    # oblast from Donetsk's, so the Kirovohrad one needs both.
     kirovohrad = places["kirovohrad"]
     znamianka = await place(
         alice, "Знам'янський р-н", type="district", parents=[inside(kirovohrad)]
@@ -143,7 +143,7 @@ async def test_same_name_settlements_get_the_place_above_that_tells_them_apart(a
 
 async def test_a_namesake_in_the_same_places_is_left_out(api_database):
     # Two Ivanivkas of one raion cannot be told apart; the raion still parts both from the
-    # third elsewhere, and the oblast is not needed for it (Rei r3 nit on #76).
+    # third elsewhere, and the oblast is not needed for it.
     alice = await member(api_database, "alice")
     kherson = await place(alice, "Херсонська обл.", type="region")
     beryslav = await place(alice, "Бериславський р-н", type="district", parents=[inside(kherson)])

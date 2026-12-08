@@ -26,7 +26,7 @@ import {
 } from '../lib/places'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 /**

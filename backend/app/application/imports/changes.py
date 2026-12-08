@@ -1,4 +1,4 @@
-"""Whether an import is still untouched, and so can be undone (Misaka 19173/19175).
+"""Whether an import is still untouched, and so can be undone.
 
 Undo is for the moment right after an import, when the file turns out to be the wrong
 one. It stays only while nobody has touched what the import made:

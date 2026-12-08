@@ -283,7 +283,7 @@ describe('Person timeline', () => {
 })
 
 describe('Person timeline order', () => {
-  // Misaka 19263: «abt. 1997 · Baptism» stood above «12 Dec 1997 · Birth». The server
+  // «abt. 1997 · Baptism» stood above «12 Dec 1997 · Birth». The server
   // orders a person's events in a life's frame; the page keeps that order.
   it("keeps the server's order instead of re-sorting by day", () => {
     const dated = (id: string, type: string, label: string, sortKey: number, display: string) => ({

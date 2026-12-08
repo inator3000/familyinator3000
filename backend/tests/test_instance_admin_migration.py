@@ -126,7 +126,7 @@ def test_an_install_without_an_admin_gets_its_oldest_account_as_admin_and_keeps_
     start = datetime(2025, 1, 1, tzinfo=UTC)
     with engine.begin() as connection:
         _account(connection, engine, "newer", start + timedelta(days=30))
-        _account(connection, engine, "misaka", start)
+        _account(connection, engine, "jordan", start)
         _account(connection, engine, "newest", start + timedelta(days=60))
         connection.execute(
             sa.text("INSERT INTO invite_codes (id, code) VALUES (:id, :code)"),
@@ -137,7 +137,7 @@ def test_an_install_without_an_admin_gets_its_oldest_account_as_admin_and_keeps_
         _alembic(connection, command.upgrade, AFTER)
 
     with engine.connect() as connection:
-        assert _admins(connection) == ["misaka"]
+        assert _admins(connection) == ["jordan"]
         # JSON "all": SQLite answers the stored text, PostgreSQL the value.
         assert _creators(connection) in (
             [("invites.creators", "all")],
@@ -184,7 +184,7 @@ def test_an_empty_install_keeps_the_kits_defaults(engine):
 
 def test_the_downgrade_keeps_the_accounts_and_an_upgrade_again_keeps_the_hashes(engine):
     with engine.begin() as connection:
-        _account(connection, engine, "misaka", datetime(2025, 1, 1, tzinfo=UTC))
+        _account(connection, engine, "jordan", datetime(2025, 1, 1, tzinfo=UTC))
         connection.execute(
             sa.text("INSERT INTO invite_codes (id, code) VALUES (:id, :code)"),
             {"id": _id(engine), "code": OLD_CODE},
@@ -198,8 +198,8 @@ def test_the_downgrade_keeps_the_accounts_and_an_upgrade_again_keeps_the_hashes(
         columns = {c["name"] for c in sa.inspect(connection).get_columns("users")}
         assert not set(NEW_COLUMNS["users"]) & columns
         assert _rows(connection, "SELECT username, is_admin FROM users") in (
-            [("misaka", True)],
-            [("misaka", 1)],
+            [("jordan", True)],
+            [("jordan", 1)],
         )
         assert _rows(connection, "SELECT count(*) FROM workspace_memberships") == [(1,)]
 

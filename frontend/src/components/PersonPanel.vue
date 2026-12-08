@@ -34,7 +34,7 @@ const props = defineProps<{
   /** The tree is in research mode and the member may write: edit, "Edit family" and the
    * quick-add show. Otherwise the panel is for looking. */
   editable?: boolean
-  /** Read-only while an import or undo runs (Misaka 20484): its edit actions are off. */
+  /** Read-only while an import or undo runs: its edit actions are off. */
   locked?: boolean
   /** The tree draws children above and ancestors below: Parent points down, Child up. */
   newerOnTop?: boolean
@@ -113,7 +113,7 @@ const kinTitle = computed(() => `${props.kinship}, ${props.pathShown ? 'hide' : 
       />
       <div class="fam-panel__title">
         <h2 class="fam-panel__name">{{ person.display_name }}</h2>
-        <!-- The relation line is the path's toggle (Misaka, topic 2080: a separate "Show path"
+        <!-- The relation line is the path's toggle (a separate "Show path"
              button wrapped to its own line and split the column). -->
         <button
           v-if="kinship"

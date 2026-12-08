@@ -140,7 +140,7 @@ def test_open_bounds_beyond_the_first_or_last_day_are_refused(source):
     assert parse("BEF 2").latest == date(1, 12, 31)
 
 
-# -- typed input (Misaka 19138 item 3) ----------------------------------------
+# -- typed input --------------------------------------------------------------
 
 # (typed, display): every form reads as the date the display names.
 TYPED = [
@@ -333,7 +333,7 @@ def test_gedcom_files_keep_to_the_gedcom_grammar(typed):
     ],
 )
 def test_bounded_and_ranged_dates_fall_in_a_year_for_lists(text, year):
-    # Lists of events go by the year a date falls in (19263).
+    # Lists of events go by the year a date falls in.
     place = dates.chronology(dates.parse(text))
     assert place is not None and place[0] == year
     if dates.parse(text).qualifier != "exact":

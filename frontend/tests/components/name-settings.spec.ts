@@ -18,7 +18,7 @@ import { useAuthStore } from '../../src/stores/auth'
 const WORKSPACE = '019f71aa-0000-7000-8000-0000000000w1'
 const owner = {
   id: '019f71aa-0000-7000-8000-000000000001',
-  username: 'misaka',
+  username: 'jordan',
   email: null,
   avatar_url: null,
   locale: 'en',

@@ -15,7 +15,7 @@ import Portrait from './Portrait.vue'
 import SourceBadge from './SourceBadge.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // "Link to…": show a media item with a person or a source. Events link from

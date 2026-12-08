@@ -32,7 +32,7 @@ import { qualityLabel } from '../../lib/sources'
 import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // One event to read: its date and place, who took part, what it says, the sources that show

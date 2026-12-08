@@ -5,7 +5,7 @@ import MiniDiagram from '../../src/components/MiniDiagram.vue'
 import wide from '../fixtures/lysenko-taras-all-3-2.json'
 import small from '../fixtures/stress-single-parent.json'
 
-// Misaka 19673: «мб просто зробити зону зі скролом для mini tree (без полосок, як у /tree)».
+// The mini tree scrolls in an area of its own, with no scrollbars, as /tree does.
 // happy-dom has no layout: the card is CARD px wide, and a name is drawn in NAME px (the phone's
 // mini cards; the computer's are 12.5 px). The page measures both; here they are given.
 let CARD = 300

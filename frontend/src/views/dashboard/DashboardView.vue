@@ -50,7 +50,7 @@ import { useTreeSettingsStore } from '../../stores/treeSettings'
 import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 const router = useRouter()
@@ -93,7 +93,7 @@ async function load() {
 }
 onMounted(load)
 
-// Upcoming dates in the range kept on this device (Misaka 19771: it replaces On this day).
+// Upcoming dates in the range kept on this device (it replaces On this day).
 const upcomingDays = useStoredChoice(
   CARD_RANGE_KEY,
   CARD_RANGES.map((range) => range.value),
@@ -130,7 +130,7 @@ async function loadUpcoming() {
   }
 }
 watch([upcomingDays, upcomingWho], () => void loadUpcoming())
-// «See all» opens the Timeline's Upcoming order on the same range (Misaka 19816: «T»).
+// «See all» opens the Timeline's Upcoming order on the same range.
 const seeAllUpcoming = computed(() => ({
   path: '/timeline',
   query: {
@@ -437,7 +437,7 @@ function saved(person: PersonSummary) {
                 <MetricCard label="Events" :value="totals.events" />
                 <MetricCard label="Living" :value="totals.living" />
                 <MetricCard label="Sources" :value="totals.sources" />
-                <!-- The span itself is the header's hint (Misaka 19138). -->
+                <!-- The span itself is the header's hint. -->
                 <MetricCard label="Years" :value="years" />
               </MetricGrid>
             </CardContent></Card

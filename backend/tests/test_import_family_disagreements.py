@@ -1,4 +1,4 @@
-"""Two FAM records of one couple import as one family (audit 2 B-P2-3, Misaka 20484):
+"""Two FAM records of one couple import as one family (audit 2 B-P2-3):
 a child link reads by partner, not by slot; the second record's evidence for a child
 the first already has is kept; and where the two disagree on how a child belongs to a
 parent, the review screen asks and the import keeps the answer. SQLite and, with
@@ -139,7 +139,7 @@ async def test_a_choice_that_is_not_one_of_the_claims_is_refused(owner, api_data
 async def test_a_link_only_the_second_record_makes_is_imported_as_it_says_without_asking(
     owner, api_database, stores
 ):
-    # Rei r1 (#186): the first record names Little with no FAMC of his own: it claims
+    # The first record names Little with no FAMC of his own: it claims
     # nothing, so the second's «adopted» is no disagreement.
     data = lines(
         *PEOPLE, "1 FAMC @F2@", "2 _FREL adopted",
@@ -165,7 +165,7 @@ def _three_records() -> bytes:
 async def test_three_records_that_disagree_ask_once_with_every_claim(
     owner, api_database, stores, pick
 ):
-    # Rei r1 (#186): one question per child and parent, whatever the number of records.
+    # One question per child and parent, whatever the number of records.
     choice = {"child": "@I3@", "parent": "@I2@", "relation": pick}
     answered = await _start(owner, api_database, stores, _three_records(), {"relations": [choice]})
     (row,) = answered["conflicts"]

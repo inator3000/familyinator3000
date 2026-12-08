@@ -1,4 +1,4 @@
-"""A place page's Events here by date (Misaka 19138 «places Events here не сортуються?»):
+"""A place page's Events here by date (they were not sorted):
 every event here once, in date order with the undated ones last, a marriage once with both
 partners; the by-person grouping stays as it was."""
 
@@ -63,7 +63,7 @@ async def test_events_here_by_date_list_a_marriage_once_with_both_partners(api_d
 
     # Events with two principals of their own (shared residences), not a family's: one
     # recorded Hanna first, one Mykola first, so no row order the database picks can pass
-    # for the recorded one (Rei r2, r3 on #79).
+    # for the recorded one.
     async def shared(date, first, second):
         return (
             await alice.ok(

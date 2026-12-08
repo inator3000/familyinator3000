@@ -145,8 +145,8 @@ export interface Box {
 
 /**
  * Whether a generation label (its box on screen) lies over any card drawn at `view`. Such a
- * label yields: it fades and takes no click, so the card's name under it reads (Misaka 18740:
- * after a manual zoom the row's leftmost card slid under its label). The label goes into
+ * label yields: it fades and takes no click, so the card's name under it reads
+ * (after a manual zoom the row's leftmost card slid under its label). The label goes into
  * layout units once, so a frame costs one comparison per card.
  */
 export function labelOverCard(label: Rect, cards: readonly Box[], view: View): boolean {

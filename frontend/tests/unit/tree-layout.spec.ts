@@ -932,7 +932,7 @@ describe('tree layout', () => {
   })
 })
 
-describe('parallel lanes between generations (Misaka 19474: a bridge nearly touched the lane above)', () => {
+describe('parallel lanes between generations (a bridge nearly touched the lane above)', () => {
   const LAYOUTS = [
     ['desktop', DESKTOP_LAYOUT],
     ['phone', COMPACT_LAYOUT],

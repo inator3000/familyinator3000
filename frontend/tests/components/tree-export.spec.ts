@@ -74,7 +74,7 @@ const dialog = () =>
   [...document.body.querySelectorAll('dialog[open]')].find((item) =>
     item.textContent?.includes('Export image'),
   )
-/** The toolbar's icon button (Misaka 18778): right after View on both widths. */
+/** The toolbar's icon button: right after View on both widths. */
 const exportButton = () =>
   document.body.querySelector<HTMLButtonElement>('button[aria-label="Export image"]')
 const happy = (window as unknown as { happyDOM: { setViewport: (size: object) => void } }).happyDOM
@@ -158,7 +158,7 @@ describe('exporting the tree', () => {
     })
   }
 
-  // Misaka 19338: the «Photos» note says which state it describes (main showed the Off note
+  // The «Photos» note says which state it describes (main showed the Off note
   // while the switch was on).
   it('starts the Photos note with «On:» or «Off:», as the switch stands', async () => {
     await openExport()

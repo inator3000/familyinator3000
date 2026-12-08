@@ -177,7 +177,7 @@ describe('the tree preview on a phone (390 px)', () => {
       .map(([input]) => new URL(String(input instanceof Request ? input.url : input), 'https://x'))
       .filter((url) => url.pathname === '/api/tree')
 
-  // Misaka 19673: «мб просто зробити зону зі скролом для mini tree … Тоді не треба цей костиль з family».
+  // A scrolling area for the mini tree, so it needs no Family / Tree switch.
   it('draws the family’s mini tree from the one window a computer asks for, with no Family / Tree switch', async () => {
     await openHome()
     expect(treeRequests().map((url) => Object.fromEntries(url.searchParams))).toEqual([

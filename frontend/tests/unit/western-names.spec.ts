@@ -12,7 +12,7 @@ import {
 import { shownCardFields } from '../../src/lib/treeCards'
 import { upcomingText } from '../../src/lib/upcoming'
 
-// Western names (Misaka 12-05, topic 2080): short forms use the Goes by name; the full name
+// Western names: short forms use the Goes by name; the full name
 // keeps every given name.
 const person = (given: string, surname: string, call_name: string | null = null, sex = 'male') =>
   ({

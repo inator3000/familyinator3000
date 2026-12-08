@@ -1,5 +1,5 @@
-"""While an import or undo of the archive runs, the archive is read-only (Misaka 20484,
-audit B-P1-2): every archive write answers 409 ``import.in_progress``, reads stay open, the
+"""While an import or undo of the archive runs, the archive is read-only (audit
+B-P1-2): every archive write answers 409 ``import.in_progress``, reads stay open, the
 import's own controls and a member's own settings too. So a Cancel never meets manual work;
 should a write slip in all the same, the Cancel keeps what the import wrote rather than
 delete a touched record."""
@@ -160,7 +160,7 @@ async def test_a_home_person_set_during_the_import_does_not_keep_it_on_cancel(
 ) -> None:
     """A member's Home person is their own setting, open while the import runs: making an
     imported person Home is no work on the archive, so the Cancel still removes the import
-    whole, and the Home person goes with it (Rei r1 on #174)."""
+    whole, and the Home person goes with it."""
 
     async def home_then_cancel(import_id, seen) -> None:
         person = (await owner.ok("GET", "/api/people"))["items"][0]

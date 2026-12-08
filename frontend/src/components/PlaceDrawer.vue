@@ -40,7 +40,7 @@ import {
 import PlaceSearchPick from './PlaceSearchPick.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 /** Adds a place, or edits ``place`` when one is given: type, names over time, the places

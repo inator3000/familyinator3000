@@ -21,7 +21,7 @@ import { placeRefOf } from '../lib/places'
 import PlacePicker from './PlacePicker.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // Title, kind, date ("Wedding, 1947"; "abt. 1953"), place and description of

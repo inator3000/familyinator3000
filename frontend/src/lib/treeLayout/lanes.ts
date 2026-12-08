@@ -7,7 +7,7 @@ import { type FamilyConnector, type MarriageLabel, type PlacedNode } from './typ
 /** The widest wire: the quiet lines' dots are 2 px (the others 1.5). */
 export const WIRE_WIDTH = 2
 
-/** Clear air between a bridge's top and the line above it (Misaka 19474): 4 px on the desktop
+/** Clear air between a bridge's top and the line above it: 4 px on the desktop
  * tree at zoom 1, proportionally less on a phone and in the family card. */
 export const bridgeAir = (o: TreeLayoutOptions) => o.gapY / 14
 
@@ -117,7 +117,7 @@ function stackLanes(shapes: LaneShape[]): number[] {
 /** Lanes per gap: a family's bar and its dashed links share one lane; families whose lines
  * overlap get different lanes, stacked in the order that crosses fewest lines (a family
  * whose stem stands under another's bar goes above it, a family whose children sit under
- * another's bar goes below it). Lanes keep `laneStep` apart (Misaka 19474: a bridge nearly
+ * another's bar goes below it). Lanes keep `laneStep` apart (a bridge nearly
  * touched the lane above), from the middle of the gap down; more lanes spread between the
  * marriage labels and the children's row, and where even that is too tight the gap grows:
  * the rows beyond it move away from the focus row, so a bar never leaves its gap. */

@@ -37,7 +37,7 @@ import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import { failOnce, tryAgain } from '../support/loadRetry'
 
-// Misaka 18973 → 18982, on the tree page:
+// On the tree page:
 // - the search (top left) finds a drawn person where they are: selected, the card pulses, a pan
 //   only when it is off-screen; the focus and the address stay. Someone the window does not draw
 //   says "not on this view", and picking them refocuses, as before;
@@ -361,7 +361,7 @@ describe('the tree page’s search, camera and new tabs', () => {
       expect(panelFor()).toBe(`Selected: ${record(PETRO).display_name}`)
     })
 
-    // Rei #275: placed while the list was still empty, the kit capped the panel at that height.
+    // Placed while the list was still empty, the kit capped the panel at that height.
     it('places its panel again once the list arrives, so the panel fits it', async () => {
       await open()
       mocks.places = 0

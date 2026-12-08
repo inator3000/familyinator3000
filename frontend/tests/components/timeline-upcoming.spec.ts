@@ -23,7 +23,7 @@ import { lifespan, lifespanPage, timelineEvent } from '../support/timelineFixtur
 import type { UpcomingPage } from '../../src/api/contracts'
 import { upcomingPage } from '../support/upcomingFixtures'
 
-// Misaka 19816: Dashboard «See all» → «T давай»: the Timeline's third order, Upcoming.
+// Dashboard «See all» opens the Timeline's third order, Upcoming.
 const mykola = lifespan('Mykola', 0, { year: 1921 }, { year: 1998 })
 const everyone = lifespanPage(mykola.person, [mykola])
 const page = (items: unknown[] = []) => ({
@@ -340,7 +340,7 @@ describe('the Timeline’s Upcoming order', () => {
     }
   })
 
-  // Misaka 20820: «Timeline - Upcoming - range picker - move to right side».
+  // The Upcoming range picker sits on the right.
   const rangeButton = () =>
     [...document.body.querySelectorAll<HTMLElement>('.ik-select-chip')].find((chip) =>
       chip.textContent?.includes('Next 14 days'),
@@ -397,7 +397,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(row.querySelector('.fam-row-title')).toBeNull()
   })
 
-  // Misaka 21022 on #221's board: «тут чомусь полоска не до кінця розсунута». The page has
+  // On #221's board the switch's bar fell short of the row's end. The page has
   // no layout here, so the view's own styles and the kit's are put in and read the way a
   // browser lays out the switch's row: in a flex row it reaches the row's end only by growing
   // into the room left (nothing beside it growing too), in block flow only at full width.
@@ -464,7 +464,7 @@ describe('the Timeline’s Upcoming order', () => {
         .map((o: { label: string }) => o.label),
     ).toEqual(['Next 7 days', 'Next 14 days', 'Next 30 days', 'Next 3 months', 'Next year'])
     // «Next year» is 366 days: with a 29 February inside, 365 would end a day short and
-    // drop the day before today (Rei r1 on #131).
+    // drop the day before today.
     const year = rangeChip()
       .props('options')
       .find((o: { label: string }) => o.label === 'Next year') as { value: string }
@@ -493,7 +493,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(document.body.textContent).toContain('2 dates')
   })
 
-  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  // Birthdays, wedding anniversaries and deaths can each be switched off.
   it('does not offer a kind that is off in Settings', async () => {
     dates = DATES.filter((item) => item.kind !== 'anniversary')
     offTypes = ['marriage']

@@ -19,10 +19,10 @@ import { requestFailureMessage } from '@inator/ui-kit/api'
 import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-/** A Settings card over a popup of the archive's switches (Misaka 20820): the card has the
+/** A Settings card over a popup of the archive's switches: the card has the
  * title, the intro, one button and how many are on; the switches save at once in the popup.
  * Owners and editors switch them, viewers read them, and everyone reads them while an import
- * or undo runs (Misaka 20484). */
+ * or undo runs. */
 
 const props = defineProps<{
   title: string

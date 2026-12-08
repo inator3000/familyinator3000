@@ -198,7 +198,7 @@ async def test_filters_sorts_and_pages(api_database):
 
 async def test_summary_names_the_script_of_the_primary_name(api_database):
     # The client tells "the same name in another script" from a birth name by this, so a
-    # Cyrillic married name over a Cyrillic birth name is not "another script" (Misaka 18618).
+    # Cyrillic married name over a Cyrillic birth name is not "another script".
     alice = await member(api_database, "alice")
     nina = await alice.person(
         name("Ніна", "Гаврилюк", "Степанівна", type="married"),

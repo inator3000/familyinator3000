@@ -315,7 +315,7 @@ describe('the tree view settings', () => {
     await openView()
     const toggle = switchOf('Newer generations on top')
     expect(toggle.getAttribute('aria-checked')).toBe('true')
-    // Misaka 19338: a note that changes with the switch says which state it describes.
+    // A note that changes with the switch says which state it describes.
     const note = () =>
       toggle
         .closest('.ik-toggle-field')!
@@ -454,7 +454,7 @@ describe('the tree view settings', () => {
     }
   })
 
-  // Misaka 19348: the legend's year samples at the size of the tree's own labels (9.5 px on the
+  // The legend's year samples at the size of the tree's own labels (9.5 px on the
   // phone, where the desktop's 10.5 px read too big).
   it("draws the legend's year samples like the tree's labels: the phone's size on a phone", async () => {
     const small = (selector: string) =>
@@ -483,7 +483,7 @@ describe('the tree view settings', () => {
     }
   })
 
-  // Misaka 19294: «Allow legend closing on desktop (with state save?)».
+  // The desktop legend can be closed, and stays closed.
   describe('the desktop legend', () => {
     const legendCard = () => document.body.querySelector('.tree-legend')
     const reload = async () => {
@@ -566,7 +566,7 @@ describe('the tree view settings', () => {
     })
   })
 
-  describe("a phone's toolbar (Misaka 19138)", () => {
+  describe("a phone's toolbar", () => {
     const happy = () =>
       (window as unknown as { happyDOM: { setViewport: (size: object) => void } }).happyDOM
     afterEach(() => happy().setViewport({ width: 1024, height: 768 }))

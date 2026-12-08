@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Two claims on how a child belongs to a parent, from two families of one couple joined
 // into one or from a duplicate child's two links in one family: the member picks the one
-// to keep (Misaka 20484, 20820). The import's review screen and the merge preview both ask
+// to keep. The import's review screen and the merge preview both ask
 // with this.
 import { computed } from 'vue'
 import { Field, SegmentedPicker } from '@inator/ui-kit/v2'

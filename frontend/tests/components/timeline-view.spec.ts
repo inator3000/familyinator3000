@@ -123,8 +123,8 @@ describe('Timeline', () => {
     })
   }
 
-  // Misaka 19294: «timeline - Events - ось тут мб по зворотньому порядку (чи з кнопкою щоб
-  // можна було переключити?)» → newest first by default, with a remembered switch.
+  // The Timeline's Events read better newest first: so by default, with a remembered
+  // switch.
   describe('Events order', () => {
     const decades = () =>
       [...document.body.querySelectorAll<HTMLElement>('.tl-decade')].map(

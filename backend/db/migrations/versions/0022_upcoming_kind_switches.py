@@ -4,7 +4,7 @@ Revision ID: 0022_upcoming_kind_switches
 Revises: 0021_archive_switches
 Create Date: 2026-11-01 22:30:00.000000
 
-Settings → Upcoming dates (Misaka 11-01, 20820): three more switches, «Birthdays», «Wedding
+Settings → Upcoming dates: three more switches, «Birthdays», «Wedding
 anniversaries» and «Death anniversaries», on by default. A switch without a row is at its
 default, so no row is added and every archive counts what it did; only the CHECK on the
 switch's name widens. SQLite cannot alter a CHECK: the table is rebuilt, which is safe here

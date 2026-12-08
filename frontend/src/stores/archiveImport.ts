@@ -9,7 +9,7 @@ const ACTIVE_POLL_MS = 2_000
 const IDLE_CHECK_MS = 15_000
 
 /**
- * Whether an import or undo of the archive runs now (Misaka 20484): meanwhile the archive is
+ * Whether an import or undo of the archive runs now: meanwhile the archive is
  * read-only, so every page says so and its edit actions are off. It is read when the app
  * opens and on a page change (at most every `IDLE_CHECK_MS`), polled while a job runs, and
  * read at once when a write answers 409 `import.in_progress` or the import flow starts one.

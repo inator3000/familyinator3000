@@ -15,7 +15,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import TreeView from '../../src/views/tree/TreeView.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
-// The View's "Relation names" switch (Misaka 18969 item 6): the server names relatives in the
+// The View's "Relation names" switch: the server names relatives in the
 // saved language, and the cards, the panel, the path and the export show its words.
 
 const id = (given: string, generation: number) =>
@@ -305,7 +305,7 @@ describe('the relation names switch', () => {
   })
 
   it('names the panel’s Relatives in the chosen language, the rest of the panel in English', async () => {
-    // Misaka 19073: "Relation names в Relatives (person card on tree) залишились на англійській".
+    // The Relatives on the tree's person card once stayed in English whatever the switch said.
     const rows = () =>
       [...document.body.querySelectorAll('.fam-panel__rows .fam-row-sub')].map((row) =>
         row

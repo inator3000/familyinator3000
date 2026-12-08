@@ -1,4 +1,4 @@
-"""Settings → Research suggestions (Misaka 19471): a group turned off leaves every list of
+"""Settings → Research suggestions: a group turned off leaves every list of
 research suggestions at once (the person page, the tree's cards, slots and legend, the
 Dashboard's counters) for every member of the archive; turned back on, everything is as it
 was. Viewers read the switches; owners and editors change them; other archives never see

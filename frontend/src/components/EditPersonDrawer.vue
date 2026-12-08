@@ -42,7 +42,7 @@ import LivingControl from './LivingControl.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 import { useNameSettingsStore } from '../stores/nameSettings'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 // Settings → Names: with «Patronymics» off a name asks for no patronymic, and its Suffix sits
 // by the surname instead of under More.

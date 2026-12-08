@@ -12,7 +12,7 @@ const NAME_SETTINGS_DEFAULT: NameSettings = { patronymics: true }
  * archive; Settings writes through here so the forms and the tree follow at once. The archive
  * comes from the API client's workspace store, read at each call, not from the auth store: the
  * lazy views import this store, and importing `useAuthStore` here split the auth store out of
- * the entry into a chunk of its own, one more request at startup (Rei r1 on #276).
+ * the entry into a chunk of its own, one more request at startup.
  */
 export const useNameSettingsStore = defineStore('nameSettings', () => {
   const shown = ref<NameSettings>({ ...NAME_SETTINGS_DEFAULT })

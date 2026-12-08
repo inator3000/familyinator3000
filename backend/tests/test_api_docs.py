@@ -110,7 +110,7 @@ def test_api_docs_pages_are_not_served_when_turned_off(tmp_path, docs_setting) -
 
 @pytest.mark.parametrize("docs_setting", [None, "1"])
 def test_api_docs_pages_are_served_by_default(tmp_path, docs_setting) -> None:
-    # The fleet's documented default (Misaka, 2026-10-12): every app serves
+    # The fleet's documented default: every app serves
     # its API docs unless the operator says otherwise.
     pages = _pages(tmp_path, docs_setting)
 

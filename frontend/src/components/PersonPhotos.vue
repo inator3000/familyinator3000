@@ -9,7 +9,7 @@ import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // A person's photos and scans (mockup A's tiles): the first, whole, over a

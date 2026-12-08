@@ -149,7 +149,7 @@ describe('Places and the address', () => {
     expect(listRequests().at(-1)!.searchParams.get('q')).toBe('Сорочинці')
   })
 
-  // Misaka 19816 «Тільки нотатка і фільтр»: the Map's «N places have no coordinates» opens this.
+  // Only a note and a filter: the Map's «N places have no coordinates» opens this.
   it('lists the places without coordinates the Map links to, and clears it with the other filters', async () => {
     await visit('/places?coordinates=without')
     expect(listRequests().at(-1)!.searchParams.get('coordinates')).toBe('without')

@@ -784,7 +784,7 @@ export function layoutViolations(
     }
   }
 
-  // A gap is no taller than its drawn lanes need (Misaka 19474): the highest lane under the
+  // A gap is no taller than its drawn lanes need: the highest lane under the
   // marriage labels (0.36 of the gap), lanes a bridge, 2 px of strokes and the air apart, and
   // the lowest one a bridge and the air above the next row.
   const air = o.gapY / 14

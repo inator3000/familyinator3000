@@ -48,7 +48,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => observer?.disconnect())
 
-/** A card's name is never smaller than this on screen (Misaka 19673). */
+/** A card's name is never smaller than this on screen. */
 const MINI_NAME_PX = 11
 /** The fade at an edge with more of the diagram behind it, and the room a focused card keeps. */
 const MINI_FADE = 24

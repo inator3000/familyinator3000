@@ -32,11 +32,11 @@ import Portrait from './Portrait.vue'
 import RelationChoice from './RelationChoice.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 /**
- * Merge one person into another (Misaka 19138 item 6): pick the other person, compare the
+ * Merge one person into another: pick the other person, compare the
  * two side by side, read the full preview (what moves, every conflict it creates), confirm.
  * The person page's own person goes into the picked one unless "Keep … instead" swaps them.
  * `into` opens the comparison with that person straight away (a duplicate suggestion).

@@ -3,7 +3,7 @@ import type { NameSettings } from '../api/contracts'
 import { useNameSettingsStore } from '../stores/nameSettings'
 import SwitchSettingsCard from './SwitchSettingsCard.vue'
 
-/** Settings → Names (Misaka 12-05, topic 2080): «Patronymics», for the whole archive. Off suits
+/** Settings → Names: «Patronymics», for the whole archive. Off suits
  * an archive of Western names: the forms stop asking for a patronymic and tree cards drop its
  * line; the names themselves and the display name stay as they are. */
 const names = useNameSettingsStore()

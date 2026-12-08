@@ -5,7 +5,7 @@ import type { PersonSummary } from '../../src/api/contracts'
 import PersonRow from '../../src/components/PersonRow.vue'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
-// Misaka 18973: a profile opens in a new tab. The People list's rows are links: a click opens the
+// A profile opens in a new tab. The People list's rows are links: a click opens the
 // profile in the app, Cmd/Ctrl+click and a middle click are the browser's (a new tab).
 
 const person = { ...mykola.people[0], portrait_url: null } as unknown as PersonSummary

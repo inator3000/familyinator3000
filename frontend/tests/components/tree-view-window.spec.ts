@@ -3,7 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The tree's View settings in a window over the tree (Misaka 18748): on a desktop the
+// The tree's View settings in a window over the tree: on a desktop the
 // kit's FloatingPanel, centred on the tree page and never taller than it; on a phone the
 // kit's bottom sheet with Done. The real API client runs; only the network is replaced.
 const mocks = vi.hoisted(() => {
@@ -86,7 +86,7 @@ const settle = async () => {
   await flushPromises()
 }
 
-/** Every control of the View, as Misaka knows them. */
+/** Every control of the View, as a user knows them. */
 const CONTROLS = [
   'Which relatives',
   'Generations of ancestors',

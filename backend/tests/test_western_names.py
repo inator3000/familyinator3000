@@ -1,4 +1,4 @@
-"""Western names (Misaka 12-05, topic 2080): a name's Goes by (``call_name``) that short forms
+"""Western names: a name's Goes by (``call_name``) that short forms
 use, the suffix in the display name, ``_RUFNAME`` through GEDCOM, and the archive's
 «Patronymics» switch (Settings → Names)."""
 

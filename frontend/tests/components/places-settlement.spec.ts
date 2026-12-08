@@ -7,8 +7,8 @@ import { claimComparison } from '../../src/lib/proof'
 import { suggestionsFor } from '../../src/lib/suggestions'
 import { dateOf, personEvent, personRecord, summary } from '../support/proofFixtures'
 
-// Misaka 19138: one-line lists show the settlement, not the street («вулиця тільки шум»);
-// People shows the tree card's city (19155: «одне місце скрізь краще»).
+// One-line lists show the settlement, not the street (there it is only noise);
+// People shows the tree card's city (one place everywhere reads better).
 
 /** A place as the server names it on a record's date: in full, and by its settlement. */
 const at = (id: string, full: string, settlement: string): PlaceAt => ({

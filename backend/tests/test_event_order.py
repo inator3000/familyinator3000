@@ -1,4 +1,4 @@
-"""The order events are listed in (Misaka 19263: «abt. 1997 · Baptism» stood above
+"""The order events are listed in («abt. 1997 · Baptism» stood above
 «12 Dec 1997 · Birth»).
 
 Every list goes by year; within a year exact days come before a month alone, a year

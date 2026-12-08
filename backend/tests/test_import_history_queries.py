@@ -74,8 +74,7 @@ async def test_a_record_tied_to_another_listed_import_counts_for_each_as_alone(
     owner, api_database, stores, target
 ) -> None:
     """One listed import's photo linked by hand to another listed import's person or event:
-    each import's own records are its own, not those of every import in the list (Rei r1 on
-    #182)."""
+    each import's own records are its own, not those of every import in the list."""
 
     first = await imported(owner, api_database, stores, _file(1))
     ged = lines("0 @I1@ INDI", "1 NAME Марко /Остапчук/", "1 OBJE", "2 FILE photos/marko.jpg")

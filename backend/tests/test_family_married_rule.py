@@ -1,5 +1,5 @@
 """A family of unknown kind with a Marriage event counts as married wherever it is shown
-(Misaka 19088: an undated marriage drew a single line): the tree's family ``kind`` (the
+(an undated marriage drew a single line): the tree's family ``kind`` (the
 double line), the relation names (wife, not partner) and the person page's relatives.
 An explicit ``partners`` stays partners, and the stored kind never changes."""
 

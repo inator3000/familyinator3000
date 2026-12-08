@@ -343,7 +343,7 @@ describe('the person page’s actions', () => {
     expect(links.map((link) => link.getAttribute('href'))).toEqual([`/sources/${book.id}`])
   })
 
-  // Misaka 18973: a profile opens in a new tab. Each relative's row is a real link, so
+  // A profile opens in a new tab. Each relative's row is a real link, so
   // Cmd/Ctrl+click, a middle click and a long press work as on any link.
   it('makes every relative’s row a link to their profile, its pencil outside it', async () => {
     await open()
@@ -367,7 +367,7 @@ describe('the person page’s actions', () => {
     })
   })
 
-  // Misaka 20859: a tap on a phone left the tooltip standing over the page.
+  // A tap on a phone left the tooltip standing over the page.
   it('leaves no tooltip standing after a tap on Open in tree or Edit', async () => {
     device({ hover: false })
     await open()
@@ -392,8 +392,8 @@ describe('the person page’s actions', () => {
     expect(menuLabels()).toContain('Delete person')
   })
 
-  // Misaka 19511: «add relative в профілі в топі прибери, open in tree і edit зроби просто
-  // іконками»; «на мобільному ці кнопки сховай в ... і ... перенеси в кут карточки».
+  // The page's head has no Add relative, and Open in tree and Edit are icons; on a phone
+  // they hide in a … menu in the card's corner.
   it('heads a desktop page with the close family heart, Open in tree and Edit, and no Add relative', async () => {
     await open()
     const icons = [...head().querySelectorAll<HTMLElement>('a, button')]
@@ -518,7 +518,7 @@ describe('the person page’s actions', () => {
     expect(eventSheet()).toBe('Edit birth')
   })
 
-  // Misaka 19357: «edit parent family і edit family, якось в одному місці». Each family's pencil
+  // The parents' family and one's own are edited the same way. Each family's pencil
   // ends its section's header, never a person's row, and opens that family, not the partner.
   it('edits each family from the pencil on its section’s header, which opens that family', async () => {
     await open('', (person) => {
@@ -584,7 +584,7 @@ describe('the person page’s actions', () => {
     expect(headings).toEqual(['Parents', 'Wife', 'Wife', 'Family'])
   })
 
-  // Misaka 19771 on #99 («тут можеш зробити як думаєш буде краще»): a family's section is
+  // #99: a family's section is
   // headed by the partner's role, as the parents' is («Parents»); the partner's row names them.
   it('heads each family with the partner’s role, and the partner’s row with the name', async () => {
     await open('', (person) => {
@@ -629,7 +629,7 @@ describe('the person page’s actions', () => {
     expect(relativesCard().textContent).not.toContain('Family with')
   })
 
-  // Misaka 19771 on #99: on a phone nothing hovers, so a quiet link (the marriage line, an
+  // On a phone nothing hovers, so a quiet link (the marriage line, an
   // event's place) shows a faint dotted underline; where a pointer hovers, none until hovered.
   it('dots the quiet links’ underline where nothing hovers, and only there', async () => {
     await open()
@@ -658,7 +658,7 @@ describe('the person page’s actions', () => {
     }
   })
 
-  // Misaka 19357: «розділити Children і brothers/sisters».
+  // Children and brothers/sisters are separate sections.
   it('lists brothers and sisters in their own last section, never under a family', async () => {
     const sibling = (id: string, given: string, kind: string, sex = 'male') => ({
       person: summary({ id, display_name: `${given} Kovalenko`, given, sex: sex as never }),
@@ -784,7 +784,7 @@ describe('the person page’s actions', () => {
     expect(editor.props('familyId')).toBe('single')
   })
 
-  // Misaka 19357: «Edit marriage - давай кнопку приберем, а Married зробимо посиланням».
+  // No Edit marriage button: the Married line itself is the link.
   it('writes a family’s marriage as a line with its place, its words a link to the event', async () => {
     await open()
     const lines = [...document.body.querySelectorAll('.fam-family-events__line')].map((line) =>
@@ -918,7 +918,7 @@ describe('the person page’s actions', () => {
     expect(body.family_id ?? null).toBeNull()
   })
 
-  // Misaka 19294: «Research suggestions - set sex if missing».
+  // Research suggestions can set a missing sex.
   it('sets an unknown sex in one tap from the suggestions, never by itself', async () => {
     const patches: unknown[] = []
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
@@ -989,7 +989,7 @@ describe('the person page’s actions', () => {
     expect(document.body.textContent).toContain('Set sex')
   })
 
-  // Misaka 19468: a suggestion that is true and still does not apply goes for good.
+  // A suggestion that is true and still does not apply goes for good.
   it('hides «Set sex» for good with Keep unknown, and never sets the sex', async () => {
     const answers: unknown[] = []
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {

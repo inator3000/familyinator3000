@@ -3,7 +3,7 @@ import { QuickChips } from '@inator/ui-kit/v2'
 import { computed, watch } from 'vue'
 import { callNameFits, goesByChoices } from '../lib/people'
 
-/** Goes by, under Given names (Misaka 12-05, topic 2080): the word of the given names the
+/** Goes by, under Given names: the word of the given names the
  * person is called by («Woodrow» of «Thomas Woodrow»), which short forms then use. One chip per
  * word once there are two or more; a tap sets it, a second tap clears it, and the given names
  * edited so it is gone clear it too. */

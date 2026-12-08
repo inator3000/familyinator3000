@@ -45,7 +45,7 @@ beforeEach(() => {
   setTokensFromResponse({ access_token: 'this-tab-access-token' })
   useAuthStore().applyUser({
     id: '019f0000-0000-7000-8000-00000000000a',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',

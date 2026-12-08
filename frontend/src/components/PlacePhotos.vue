@@ -18,7 +18,7 @@ import MediaViewer from './MediaViewer.vue'
 import UploadDrawer from './UploadDrawer.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // A place's Photos & scans: the media taken or made there or at a place inside

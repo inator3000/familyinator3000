@@ -34,7 +34,7 @@ import PersonRow from '../../components/PersonRow.vue'
 import { count } from '../../lib/people'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const isPhone = useIsMobile()
 const archive = useArchiveImportStore()
 

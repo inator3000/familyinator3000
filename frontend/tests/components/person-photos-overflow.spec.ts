@@ -111,7 +111,7 @@ describe('the person’s Photos & scans card', () => {
 
 describe('the cover photo', () => {
   // Titles are mostly a file name or a word ("wedding") and say little on the card;
-  // the viewer keeps them (Misaka 18634).
+  // the viewer keeps them.
   it('shows no title under it, only its date; the viewer still shows the title', async () => {
     const cover = { ...photo(1), title: 'wedding_scan_0042', date: { display: '1947' } }
     mocks.fetcher.mockImplementation(async (input: unknown) => {

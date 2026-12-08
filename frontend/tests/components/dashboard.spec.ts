@@ -1,5 +1,5 @@
 // The first page is the Dashboard, as in the other inator apps, and it keeps to the archive's
-// overview: importing and searching live on People (Misaka 18634).
+// overview: importing and searching live on People.
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
@@ -156,7 +156,7 @@ describe('the Dashboard', () => {
     ).toEqual([])
   })
 
-  // Misaka 18973: a profile opens in a new tab from any list (Cmd/Ctrl+click, a middle click).
+  // A profile opens in a new tab from any list (Cmd/Ctrl+click, a middle click).
   it('makes a recently edited person a link to their profile', async () => {
     const router = await mountDashboard()
     const links = [...document.body.querySelectorAll<HTMLAnchorElement>('a.ik-row__main')].filter(
@@ -196,7 +196,7 @@ describe('the Dashboard', () => {
     expect(text()).toContain('2 people without a photo or a recent one')
   })
 
-  // Misaka 19294: «мб ховати пусті (0) запити і коли взагалі пусто ховати сам блок?»
+  // Checks with nothing to do (0) are hidden, and the whole block when none has anything.
   it('lists only the research checks with something to do', async () => {
     checks = { missing_parents: 2, unsourced_facts: 3, unsourced_people: 1 }
     await mountDashboard()
@@ -214,7 +214,7 @@ describe('the Dashboard', () => {
     expect(text()).not.toContain('Research to-do')
   })
 
-  // Misaka 19138: the span is the Archive header's; the Years card no longer repeats it.
+  // The span is the Archive header's; the Years card no longer repeats it.
   it("names the archive's birth span once, in the Archive header", async () => {
     firstBirth = 1908
     await mountDashboard()

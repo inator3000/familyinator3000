@@ -1,4 +1,4 @@
-"""``0016_name_form_fomych`` on SQLite and PostgreSQL (Misaka 19176, B-P3-3): an archive
+"""``0016_name_form_fomych`` on SQLite and PostgreSQL (B-P3-3): an archive
 whose rules still give the seeded Фомович gets Фома → Фомич / Фомівна; one with its own
 Фома rule or its own ``а`` ending keeps what it chose; the downgrade takes back only what
 the migration wrote. A new archive gets the rule from the defaults."""
@@ -77,7 +77,7 @@ def test_the_seeded_archives_get_fomych_and_the_rest_keep_their_choice(engine):
         _rule(connection, sqlite, made[1], "ending", "а", "ович", "івна")
         _rule(connection, sqlite, made[1], "exact", "Фома", "Фомович", "Фомівна")
         _rule(connection, sqlite, made[2], "ending", "а", "ович", "овна")
-        # A member who made the very rule before 0016 (Rei r1 on #87): theirs to keep.
+        # A member who made the very rule before 0016: theirs to keep.
         _rule(connection, sqlite, made[3], "ending", "а", "ович", "івна")
         _rule(connection, sqlite, made[3], "exact", "Фома", "Фомич", "Фомівна")
         _rule(connection, sqlite, made[4], "ending", "а", "ович", "івна")
@@ -95,7 +95,7 @@ def test_the_seeded_archives_get_fomych_and_the_rest_keep_their_choice(engine):
     assert after[own_fomych] == before[own_fomych]
     assert after[untouched][0] == before[untouched][0] | {FOMYCH}
 
-    # A member then changes the written rule back (Rei r2 on #87): theirs to keep.
+    # A member then changes the written rule back: theirs to keep.
     edited = made[0].hex if sqlite else made[0]
     with engine.begin() as connection:
         connection.execute(

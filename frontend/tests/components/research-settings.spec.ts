@@ -19,7 +19,7 @@ const WORKSPACE = '019f71aa-0000-7000-8000-0000000000w1'
 const user = (role: string) =>
   ({
     id: '019f71aa-0000-7000-8000-000000000001',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',
@@ -127,7 +127,7 @@ describe('Settings → Research suggestions', () => {
     await flushPromises()
   }
 
-  // Misaka 20820: «Research suggestions settings - move to попап».
+  // Research suggestion settings live in a popup.
   it('keeps the switches in a popup: the card has the button and how many are on', async () => {
     off = ['photo', 'names']
     await mountCard()
@@ -202,7 +202,7 @@ describe('Settings → Research suggestions', () => {
     expect(switches()).toHaveLength(9)
   })
 
-  // Rei r1 on #210: the popup can close while a save is on its way.
+  // The popup can close while a save is on its way.
   function holdSaves() {
     let answer!: (value: Response) => void
     const held = new Promise<Response>((resolve) => (answer = resolve))
@@ -336,7 +336,7 @@ describe('Settings → Research suggestions', () => {
     expect(document.body.textContent).not.toContain('Only owners and editors')
   })
 
-  // Misaka 20484: the archive is read-only while an import or undo runs; the popup still reads.
+  // The archive is read-only while an import or undo runs; the popup still reads.
   it('says «Show» and changes nothing while an import runs', async () => {
     importing = true
     useAuthStore().applyUser(user('owner'))
@@ -389,7 +389,7 @@ describe('Settings → Research suggestions', () => {
     expect(photo().text).toContain('On: ')
   })
 
-  // Misaka 19853: «Death — Off: no one is asked for a death.» read as if the people in the tree
+  // «Death — Off: no one is asked for a death.» read as if the people in the tree
   // were asked to die; the notes say what the app suggests to the user.
   it('says what the app suggests, in both states, never that people are asked', async () => {
     await openPopup()

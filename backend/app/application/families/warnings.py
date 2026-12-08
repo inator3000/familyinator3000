@@ -1,4 +1,4 @@
-"""What is odd about a family but saved all the same (Misaka 19173, B-P3-2).
+"""What is odd about a family but saved all the same (B-P3-2).
 
 A person may be made the partner of their own ancestor (old records and imports
 hold such things): the family is kept, and the answers say what the two are to

@@ -349,7 +349,7 @@ async def test_a_merge_keeps_the_gedcom_lines_of_what_it_joins(
 
 
 async def test_an_export_after_the_survivor_is_deleted_still_works(owner, api_database, stores):
-    # Rei r1 (#185): the merged lines stay behind a deleted survivor; the export of the
+    # The merged lines stay behind a deleted survivor; the export of the
     # rest of the archive is not stopped by them.
     done = await imported(owner, api_database, stores, _twins_with_extensions("7.0"))
     assert done["status"] == "done", done

@@ -181,7 +181,7 @@ const card = () =>
 const rowTexts = () =>
   [...card().querySelectorAll('.fam-row-title')].map((title) => title.textContent!.trim())
 
-describe('the Upcoming card (Misaka 19771)', () => {
+describe('the Upcoming card', () => {
   it('asks for the next 14 days unless this device chose another range', async () => {
     await mountHome()
     expect(askedDays()).toEqual(['14'])
@@ -255,7 +255,7 @@ describe('the Upcoming card (Misaka 19771)', () => {
     expect(text).toContain('Wed 28 Oct')
   })
 
-  it('shows six rows, then See all N opens the Timeline on the same range (Misaka 19816)', async () => {
+  it('shows six rows, then See all N opens the Timeline on the same range', async () => {
     localStorage.setItem('familyinator.upcoming.days', '30')
     await mountHome()
     expect(rowTexts()).toHaveLength(6)
@@ -274,14 +274,14 @@ describe('the Upcoming card (Misaka 19771)', () => {
   })
 
   it('words an ended marriage as one in the past, though both partners live', async () => {
-    // Rei r1 on #128: divorced since, so not «12 years married».
+    // Divorced since, so not «12 years married».
     items = [item('anniversary', [sofiia, mykola], 12, 7, '2026-11-01', true)]
     await mountHome()
     expect(rowTexts()).toEqual(['Sofiia and Mykola Hrytsenko married 12 years ago'])
   })
 
   it('offers «Try again» when the dates could not be loaded, and loads them again', async () => {
-    // Rei r1 nit on #128: the card loads on its own, so it fails on its own.
+    // The card loads on its own, so it fails on its own.
     failOnce(mocks.fetcher, '/upcoming')
     await mountHome()
     expect(rowTexts()).toEqual([])
@@ -321,7 +321,7 @@ describe('the Upcoming card (Misaka 19771)', () => {
     ])
   })
 
-  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  // Birthdays, wedding anniversaries and deaths can each be switched off.
   it('has no card with every kind off', async () => {
     items = []
     offTypes = ['birth', 'marriage', 'death']

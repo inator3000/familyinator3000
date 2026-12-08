@@ -1,4 +1,4 @@
-"""Research's "Possible duplicate" (Misaka 19138 item 6, the plan in 19143): the same given
+"""Research's "Possible duplicate": the same given
 name and surname in any script, and a birth at most two years apart or the same parents;
 "Not a duplicate" hides the pair for good. SQLite and PostgreSQL."""
 

@@ -41,7 +41,7 @@ import ImportReview from './ImportReview.vue'
 import MissingMedia from './MissingMedia.vue'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 const POLL_MS = 1000

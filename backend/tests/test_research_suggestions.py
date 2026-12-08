@@ -1,4 +1,4 @@
-"""Research suggestions on the server (Misaka 19468: the tree card counts all of them):
+"""Research suggestions on the server (the tree card counts all of them):
 one rule (``SUGGESTION_RULE``) for the person page, the tree's panel and badge, the
 legend's chips and the Dashboard's to-do. The person page listed these in the browser
 before; the cases below are the browser's, now asked of the API."""

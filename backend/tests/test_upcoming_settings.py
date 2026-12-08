@@ -1,4 +1,4 @@
-"""Settings → Upcoming dates (Misaka 19816): «Ages of the dead» and «Approximate and
+"""Settings → Upcoming dates: «Ages of the dead» and «Approximate and
 month-only dates», set for the whole archive by its owners and editors."""
 
 from __future__ import annotations
@@ -131,7 +131,7 @@ async def test_viewers_read_the_switches_and_cannot_change_them(api_database):
 
 
 async def test_a_dead_birthday_keeps_its_place_without_its_age(api_database):
-    """Rei r1 on #134: switching the age off must not reorder the day."""
+    """Switching the age off must not reorder the day."""
 
     alice = await member(api_database, "alice")
     await alice.person(
@@ -148,7 +148,7 @@ async def test_a_dead_birthday_keeps_its_place_without_its_age(api_database):
 
 
 async def test_the_archive_s_other_switches_do_not_reach_upcoming(api_database):
-    """Rei r1 on #134: ``archive_switches`` holds every archive switch; a later one (here
+    """``archive_switches`` holds every archive switch; a later one (here
     written past the CHECK, which knows only today's two) must not break Upcoming."""
 
     alice = await member(api_database, "alice")
@@ -194,7 +194,7 @@ def kinds(page: dict) -> list[str]:
     return [item["kind"] for item in page["items"]]
 
 
-# Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+# Birthdays, wedding anniversaries and deaths can each be switched off.
 async def test_an_off_kind_leaves_the_list_and_says_so(api_database):
     alice = await member(api_database, "alice")
     await _archive(alice)

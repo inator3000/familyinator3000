@@ -27,10 +27,10 @@ const AUTO = {
   detected_locale: 'en-US',
 }
 
-const misaka = {
+const jordan = {
   id: '019f71aa-0000-7000-8000-000000000001',
-  username: 'misaka',
-  email: 'misaka@example.test',
+  username: 'jordan',
+  email: 'jordan@example.test',
   avatar_url: null,
   locale: 'en',
   is_admin: false,
@@ -101,7 +101,7 @@ async function signIn() {
   mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
     const path = endpoint(input)
     const method = (init?.method ?? 'GET').toUpperCase()
-    if (path === '/auth/me') return Response.json(misaka)
+    if (path === '/auth/me') return Response.json(jordan)
     if (path === '/auth/preferences' && method === 'PATCH') {
       return Response.json({ ...AUTO, ...JSON.parse(String(init?.body ?? '{}')) })
     }
@@ -160,15 +160,15 @@ describe('Settings', () => {
   })
 
   it('shows the account’s picture on Account', async () => {
-    misaka.avatar_url = 'https://family.example.test/misaka.png'
+    jordan.avatar_url = 'https://family.example.test/jordan.png'
     try {
       await signIn()
       ;({ wrapper } = await openSettings('account'))
 
       const pictures = [...document.body.querySelectorAll<HTMLImageElement>('dialog[open] img')]
-      expect(pictures.map((one) => one.getAttribute('src'))).toContain(misaka.avatar_url)
+      expect(pictures.map((one) => one.getAttribute('src'))).toContain(jordan.avatar_url)
     } finally {
-      misaka.avatar_url = null
+      jordan.avatar_url = null
     }
   })
 

@@ -30,7 +30,7 @@ import { count } from '../../lib/people'
 import { isWebLink, qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 const route = useRoute()

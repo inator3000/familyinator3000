@@ -19,10 +19,10 @@ import { openSettings, overSettings } from './settingsDialog'
 import { Toaster, clearToasts } from '@inator/ui-kit/v2'
 let toaster: ReturnType<typeof mount> | null = null
 
-const misaka: User = {
+const jordan: User = {
   id: '019f71aa-0000-7000-8000-000000000001',
-  username: 'misaka',
-  email: 'misaka@example.test',
+  username: 'jordan',
+  email: 'jordan@example.test',
   avatar_url: null,
   locale: 'en',
   is_admin: false,
@@ -99,7 +99,7 @@ describe('Settings password change ending API tokens', () => {
         : Response.json([]),
     )
     setActivePinia(createPinia())
-    useAuthStore().applyUser(misaka)
+    useAuthStore().applyUser(jordan)
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
   })
 

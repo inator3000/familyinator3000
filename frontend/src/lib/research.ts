@@ -35,9 +35,9 @@ export const GAP_KINDS: readonly { kind: GapKind; label: string; of: readonly Su
   ]
 
 /** Settings' switches, one per group of the legend's chips (the parents' two chips are one
- * switch), in the legend's order; a note per state, which ToggleField starts with «On:» / «Off:»
- * (Misaka 19338). The notes say what the app suggests to the user, never that the people in the
- * tree are «asked» for something (19853). */
+ * switch), in the legend's order; a note per state, which ToggleField starts with «On:» / «Off:».
+ * The notes say what the app suggests to the user, never that the people in the
+ * tree are «asked» for something. */
 export const SUGGESTION_SWITCHES: readonly {
   group: SuggestionGroup
   label: string

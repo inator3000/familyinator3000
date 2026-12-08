@@ -81,7 +81,7 @@ describe('The tree panel opens the family editor', () => {
     expect(wrapper!.emitted('editFamily')).toEqual([['hanna']])
   })
 
-  // Rei #274 r1: the phone's action sheet and a screen reader name the choice, not "Actions".
+  // The phone's action sheet and a screen reader name the choice, not "Actions".
   it('names its menu by the choice it offers', async () => {
     mountPanel(detail([{ family_id: 'hanna', partner: relative('Hanna') }]))
     const trigger = wrapper!.findAll('button').find((b) => b.text().includes('Edit family…'))!

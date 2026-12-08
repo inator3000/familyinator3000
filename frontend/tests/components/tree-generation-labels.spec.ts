@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import TreeGenerationLabels from '../../src/components/TreeGenerationLabels.vue'
 
 // A phone's vertical generation labels: a label too long for its row takes a second line after
-// a hyphen only when the rest fits on it, so no part of it is ever cut off unmarked (Rei r1
-// on #54). happy-dom measures no text: every character is given 5 px.
+// a hyphen only when the rest fits on it, so no part of it is ever cut off unmarked
+// (#54). happy-dom measures no text: every character is given 5 px.
 beforeEach(() => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     () =>

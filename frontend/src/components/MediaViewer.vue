@@ -20,7 +20,7 @@ import MediaEditDrawer from './MediaEditDrawer.vue'
 import MediaLinkDrawer from './MediaLinkDrawer.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
-// Read-only while an import or undo runs (Misaka 20484).
+// Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
 
 // One media item at a time out of ``ids`` (the gallery's or a card's order),

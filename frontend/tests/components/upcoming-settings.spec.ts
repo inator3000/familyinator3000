@@ -17,7 +17,7 @@ const WORKSPACE = '019f71aa-0000-7000-8000-0000000000w1'
 const user = (role: string) =>
   ({
     id: '019f71aa-0000-7000-8000-000000000001',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',
@@ -81,8 +81,7 @@ const switchOf = (label: string) => {
   }
 }
 
-// Misaka 19816: «would be N» for all «(+ мб налаштування)»; approximate and month-only
-// dates «через налаштування».
+// «would be N» for all, as a setting; approximate and month-only dates by a setting too.
 describe('Settings → Upcoming dates', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 
@@ -114,7 +113,7 @@ describe('Settings → Upcoming dates', () => {
     await flushPromises()
   }
 
-  // Misaka 20820: «Upcoming dates settings - move to попап».
+  // Upcoming dates settings live in a popup.
   it('keeps the switches in a popup: the card has the button and how many are on', async () => {
     await mountCard()
     expect(document.body.querySelectorAll('dialog[open] [role="switch"]')).toHaveLength(0)
@@ -153,7 +152,7 @@ describe('Settings → Upcoming dates', () => {
     expect(switchOf('Ages of the dead').text).toContain('Off: a dead person’s birthday shows')
   })
 
-  // Misaka 20820: «можливість вимкнути народження/весілля/смерті».
+  // Birthdays, wedding anniversaries and deaths can each be switched off.
   it('has a switch for each kind of date, all on, each note by its state', async () => {
     await openPopup()
     for (const label of ['Birthdays', 'Wedding anniversaries', 'Death anniversaries']) {

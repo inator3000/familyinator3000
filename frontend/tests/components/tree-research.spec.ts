@@ -20,7 +20,7 @@ import { personEvent, personName, personRecord } from '../support/proofFixtures'
 import { signInAs } from '../support/signIn'
 
 // Research mode on the tree page (#43): complete cards dim, the others count their research
-// suggestions (Misaka 19468: every suggestion, not only the gaps), the legend counts groups of
+// suggestions (every suggestion, not only the gaps), the legend counts groups of
 // them and filters by each, everyone drawn with a parent missing gets an "add parents" ghost,
 // and the panel lists the person page's suggestions with their actions. The fixture is a
 // scratch archive's whole tree; each person's `suggestions` is what the server lists for them
@@ -367,7 +367,7 @@ describe('research mode on the tree page', () => {
     expect(dimmed()).toEqual(COMPLETE)
   })
 
-  // Misaka 19471: Settings turned groups off for the archive; the server leaves their
+  // Settings turned groups off for the archive; the server leaves their
   // suggestions and the parents' slots out, and the legend says which are off.
   it('leaves out the groups Settings turned off and names them under the chips', async () => {
     const gone: SuggestionKind[] = ['source', 'events_source', 'names_source', 'parents', 'death']
@@ -488,7 +488,7 @@ describe('research mode on the tree page', () => {
     answers = []
   })
 
-  // Misaka 19294: «Research suggestions - set sex if missing».
+  // Research suggestions can set a missing sex.
   it('sets an unknown sex in one tap, what the patronymic tells first, and reloads the tree', async () => {
     let sex = 'unknown'
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
@@ -562,7 +562,7 @@ describe('research mode on the tree page', () => {
     expect(toggle().getAttribute('aria-pressed')).toBe('true')
   })
 
-  // Misaka 19294: the desktop legend closes and stays closed; the mode still needs its counts.
+  // The desktop legend closes and stays closed; the mode still needs its counts.
   it('shows a closed desktop legend for the mode and closes it again after, unsaved', async () => {
     const legendButton = () =>
       document.body.querySelector<HTMLElement>('button[aria-label="Legend"]')
@@ -789,7 +789,7 @@ describe('research mode on the tree page', () => {
   })
 
   it('points the Parent and Child quick-adds where the tree draws them', async () => {
-    // Misaka 19073: with "Children above, ancestors below" a parent is added below the card.
+    // With "Children above, ancestors below" a parent is added below the card.
     const drawn = (icon: typeof icons.up) => mount(icon).element.innerHTML
     const arrow = (label: string) => {
       const svg = [...document.body.querySelectorAll('.fam-panel__add')]
@@ -865,7 +865,7 @@ describe('research mode on the tree page', () => {
     expect(router.currentRoute.value.query).toEqual({ suggest: 'photo' })
   })
 
-  // Misaka 19468: the badge counts every suggestion, so «Not needed» must take one off it.
+  // The badge counts every suggestion, so «Not needed» must take one off it.
   it('takes a suggestion answered Not needed off the panel, the card and the chips', async () => {
     let answered = false
     const olena = ARCHIVE.people.find((p) => p.id === OLENA)!

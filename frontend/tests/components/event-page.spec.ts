@@ -141,7 +141,7 @@ const WORKSPACE = '019f0000-0000-7000-8000-0000000000w1'
 function signIn() {
   useAuthStore().applyUser({
     id: '019f0000-0000-7000-8000-00000000000a',
-    username: 'misaka',
+    username: 'jordan',
     email: null,
     avatar_url: null,
     locale: 'en',
@@ -342,7 +342,7 @@ describe('Event page', () => {
     expect(pencil.getAttribute('aria-busy')).toBeNull()
   })
 
-  // Misaka 20859: a tap on a phone left the tooltip standing over the page.
+  // A tap on a phone left the tooltip standing over the page.
   describe('the pencil’s tooltip', () => {
     afterEach(() => vi.unstubAllGlobals())
     const pencil = () => document.body.querySelector('button[aria-label="Edit"]')!

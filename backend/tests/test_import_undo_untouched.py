@@ -1,4 +1,4 @@
-"""«Undo this import» only while nothing the import made was touched (Misaka 19173/19175):
+"""«Undo this import» only while nothing the import made was touched:
 an untouched import undoes whole; a change to its people, families, events or places, an
 addition on them by hand, a merge with one of its people, a later import using its place or
 its person made Home turns undo off with the reason, and the request then answers 409. A
@@ -353,7 +353,7 @@ async def test_what_someone_does_while_the_import_runs_is_never_undone(
 ) -> None:
     """The run writes in chunks, and people are live from the first one: an event added
     and a person edited between two chunks (slipping past the read-only check) belong to
-    whoever did it (Rei r1 on #86)."""
+    whoever did it."""
 
     original = Writer._families
     done: dict = {}
@@ -417,7 +417,7 @@ async def test_attaching_its_missing_photos_as_a_zip_records_each_new_place_once
     owner, api_database, stores
 ) -> None:
     """Two files of one ZIP, each with a new place of its own: both places are the
-    import's, each recorded once, and both go with the undo (Rei r4 nit on #86)."""
+    import's, each recorded once, and both go with the undo."""
 
     data = lines(
         "0 @I1@ INDI",
