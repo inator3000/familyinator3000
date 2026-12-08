@@ -1,0 +1,280 @@
+The public demo's seed (seed.json)
+==================================
+
+Source: Wikidata, https://www.wikidata.org/ - its structured data is
+available under the Creative Commons CC0 1.0 Universal Public Domain
+Dedication (https://creativecommons.org/publicdomain/zero/1.0/). No credit is
+required; the demo gives it anyway (GET /api/demo `credits`).
+
+What is taken: names (labels, aliases, birth, married and pen names), sex,
+dates and places of birth, death and burial, parents, spouses and the years
+of marriages, the short description, the portrait's Commons file name; and of
+each place its names over time, the jurisdictions it lay in, its coordinates
+and its class. Nothing is taken from Wikipedia. scripts/demo/build_seed.py
+says how each part of a name was checked against the item.
+
+The portraits are not in this repository: scripts.demo_photos fetches them
+from Wikimedia Commons on the demo's host, public-domain and CC0 files only,
+each credited with its author, source page and licence.
+
+Every Wikidata item read, at the revision the seed was built from
+(https://www.wikidata.org/w/index.php?oldid=<revision>):
+
+Q22          2576811856  Scotland
+Q30          2578624478  the United States of America
+Q36          2578624629  Республіка Польща
+Q60          2576861204  New York
+Q61          2576786783  Washington, District of Columbia
+Q65          2576786457  Лос-Анджелес
+Q71          2577834843  Женева
+Q100         2578746535  Boston
+Q472         2576107797  Софія
+Q585         2574033538  Осло
+Q649         2575199787  Москва
+Q656         2575795359  Санкт-Петербург
+Q724         2578747034  State of Maine
+Q887         2575425763  Екатеринбург
+Q1085        2577487478  Прага
+Q1384        2578814857  State of New York
+Q1697        2570384739  Московська область
+Q1875        2575933123  Архангельська область
+Q1899        2577487295  Київ
+Q1914        2575933812  Карелія
+Q1965        2576863757  New Brunswick
+Q2184        2576108036  РРФСР
+Q2749        2577492899  Аугсбург
+Q3093        2574335018  Aisne
+Q3249        2564679410  Calvados
+Q5462        2575279942  Свердловська область
+Q5925        2577425705  Orange County
+Q8007        2577045049  Franklin Delano Roosevelt
+Q10557       2565563651  Округ Швабія
+Q11299       2562620300  Manhattan
+Q11917       2576980087  кантон Женева
+Q12543       2571990302  Hauts-de-Seine
+Q12589       2578146890  Manche
+Q13972       2577460188  Тарту
+Q16954       2568819383  Lower Normandy
+Q18419       2578709765  Brooklyn
+Q18426       2577262119  The Bronx
+Q23436       2572940126  Edinburgh
+Q33486       2578738781  Hartford
+Q33866       2579096229  Theodore Roosevelt
+Q33946       2576615146  Чехословаччина
+Q34266       2576107644  Російська імперія
+Q36036       2575852563  Львів
+Q39450       2578735115  Municipality of Anchorage
+Q40637       2564284516  Житомирська область
+Q42308       2576864906  Харків
+Q42585       2575587841  Богемське королівство
+Q43196       2576107732  Cincinnati
+Q48958       2573608551  Neuilly-sur-Seine
+Q49142       2575409690  Brookline
+Q49196       2575410165  Newton
+Q49218       2573271180  Рочестер
+Q49221       2568656511  Scottsdale
+Q54064       2573688444  Nassau County
+Q54236       2540104067  Hartford County
+Q54240       2540118906  New London County
+Q58691       2565533974  Maricopa County
+Q83396       2577697690  Eleanor Roosevelt
+Q104994      2573866314  Лос-Анджелес
+Q108618      2573750341  Orange County
+Q115104      2573685566  Монро
+Q115148      2573656651  Dutchess County
+Q129361      2575296575  Oyster Bay
+Q130280      2576104864  Естонська Радянська Соціалістична Республіка
+Q133356      2576107202  Українська Радянська Соціалістична Республіка
+Q137919      2575305212  Abingdon
+Q139319      2568057086  Російська республіка
+Q149024      2578762847  Звягель
+Q152750      2517431268  Протекторат Богемії і Моравії
+Q152891      2540103178  Hamilton County
+Q157936      2578788941  Макар'єв
+Q158393      2534966699  Мглин
+Q169501      2564284495  Полтавська область
+Q170433      2575325589  Пассейк
+Q170666      2562990448  Харківська область
+Q178093      2575329918  City of Poughkeepsie
+Q193082      2577467436  Свіштов
+Q237590      2576975674  Edith Roosevelt
+Q239043      2528567719  Green-Wood Cemetery
+Q243610      2561031157  Українська Народна Республіка
+Q268638      2579181646  Гадяч
+Q268873      2575369390  Newport Beach
+Q270047      2563151220  Colleville-sur-Mer
+Q275876      2572152579  Franklin Delano Roosevelt Jr.
+Q281859      2578670742  Ваганьковське кладовище
+Q298033      2576184176  Леся Українка
+Q330431      2575985189  Kermit Roosevelt
+Q359797      2572152583  James Roosevelt
+Q378527      2540117780  Montgomery County
+Q385728      2576270010  arrondissement of Nanterre
+Q404887      2575399048  Aiken
+Q404898      2540078556  Aiken County
+Q449894      2553929972  Theodore Roosevelt Jr.
+Q455587      2540985355  Upper East Side
+Q465104      2577472256  Броди
+Q465874      2577945344  Nicholas Longworth
+Q478456      2568711053  City of Amsterdam
+Q487572      2573686976  Montgomery County
+Q495974      2540121126  Пассаїк
+Q496862      2566078896  Міддлсекс
+Q501151      2540116482  Meriwether County
+Q510915      2540143904  Washington County
+Q546270      2551255203  Ізяславський район
+Q579402      2578358446  Méautis
+Q600639      2549157686  Громада Свіштов
+Q631402      2565542653  Norwich
+Q634648      2493400801  Юріївський повіт
+Q648752      2565546631  Martin County
+Q700965      2564848424  arrondissement of Château-Thierry
+Q702381      2564849272  arrondissement of Saint-Lô
+Q743287      2530501973  Farmington
+Q760200      2442323388  Верхнедунайский округ
+Q867013      2502300189  Ковельський повіт
+Q954276      2555331972  Home of Franklin D. Roosevelt National Historic Site
+Q988554      2575523333  Hyde Park
+Q988744      2565593943  Stuart
+Q990957      2542031502  Chestnut Hill
+Q995267      2575454051  Bryn Mawr
+Q995678      2575454135  Warm Springs
+Q1031502     2575182507  Campobello Island
+Q1069990     2535641789  Унецький район
+Q1074446     2563050210  Coulonges-Cohan
+Q1083965     2550085137  Саут-Баунд-Брук
+Q1137842     2576106265  Московська губернія
+Q1142326     2568359566  Seine
+Q1271216     2576106299  Полтавська губернія
+Q1316721     2483212015  Личаківський цвинтар
+Q1359722     2560190146  Драгоманов Михайло Петрович
+Q1364775     2560178975  Труш Іван Іванович
+Q1428659     2575308270  Піскатавей
+Q1437277     2576104051  Київська губернія
+Q1508143     2564979971  Українська Держава
+Q1669636     2442323605  Лехский округ
+Q1790675     2538703702  Хашурський муніципалітет
+Q1991965     2485286151  Чеська Соціалістична Республіка
+Q2090694     2575048455  Іван Шишманов
+Q2134416     2575603298  Normandy American Cemetery
+Q2305208     2578768016  Російська Соціалістична Федеративна Радянська Республіка
+Q2313810     2494565852  Spring Grove Cemetery
+Q2320761     2578490911  Пресненський
+Q2379199     2579153581  City of Edinburgh
+Q2447379     2567154474  Олена Пчілка
+Q2469551     2567970563  Ковельський район
+Q2474275     2569702830  Сурамі
+Q2599799     2551254760  Бродівський район
+Q2616627     2509007356  James Roosevelt
+Q2620718     2551254821  Новоград-Волинський район
+Q2630252     2564498417  Байкове кладовище
+Q2634127     2561117947  Роменський район
+Q2639273     2551254919  Гадяцький район
+Q2708381     2535646251  Мглинський район
+Q2714456     2513543028  Little White House
+Q2836599     2573366008  Alice Hathaway Lee Roosevelt
+Q2836665     2567377216  Alice Lee Roosevelt
+Q2996962     2423419137  Уральська область
+Q3400970     2482887412  Центральний цвинтар Софії
+Q3448984     2575390043  Village of Cove Neck
+Q3477026     2484776390  Oyster Bay
+Q3551781     2575332117  District of Columbia
+Q3564517     2554171295  Theodore Roosevelt Sr.
+Q3658236     2567405836  Дмитро Шишманов
+Q3843630     2573607402  Макар'євський район
+Q3889699     2554877374  Elliott Roosevelt
+Q3918002     2522213269  Климент Квітка
+Q4109051     2561695194  Верхівка
+Q4144158     2469326315  Горійський повіт
+Q4174325     2516243699  Єкатеринбурзький повіт
+Q4223947     2282599974  Клинцівський повіт
+Q4228124     2563374905  Колодяжне
+Q4275550     2326849366  Макар'євський повіт
+Q4278563     2530582213  Малі Будища
+Q4286524     2560095913  Мглинський повіт
+Q4295557     2509565053  Миргородський повіт
+Q4369786     2512964633  Поліське
+Q4397568     2525917467  Роменський повіт
+Q4410158     1728855242  Свердловский округ
+Q4442915     2578260062  Столична громада
+Q4496339     2522024229  Харківська округа
+Q4498346     2557627129  Хмелів
+Q4767063     2577742013  Anna Hall Roosevelt
+Q4767446     2566888834  Anna Roosevelt Halsted
+Q4786498     2519516505  Archibald Roosevelt
+Q4853497     2519347118  Bamie Roosevelt
+Q4889668     2571232548  Quentin Roosevelt
+Q4994309     2573861759  Sara Delano Roosevelt
+Q5170600     2561119466  Corinne Roosevelt Robinson
+Q5245991     2578907586  Осло
+Q5354235     2575973704  Eleanor Butler Roosevelt
+Q5365719     2579315233  Elliott Bulloch Roosevelt
+Q5403210     2519347068  Ethel Roosevelt Derby
+Q5471914     2530375704  Fort Richardson
+Q5471918     2577158754  Fort Richardson National Cemetery
+Q5642630     2484673800  Hall Roosevelt
+Q6142411     2572244568  James Roosevelt Roosevelt
+Q6219636     2519348591  John Aspinwall Roosevelt
+Q6774355     2519347114  Martha Bulloch Roosevelt
+Q7017154     2483909508  Town of Newburgh
+Q7354368     2451293457  Rock Creek Cemetery
+Q7398976     2550116270  Sagamore Hill
+Q7781999     2563485306  Theodore Roosevelt III
+Q8017920     2545521507  William S. Cowles
+Q11729548    2569741423  Косач Юрій Миколайович
+Q11825553    2531758095  Округ Броди
+Q11825554    2488323210  Бродський повіт
+Q11825813    2571275616  Новоград-Волинський повіт
+Q12093800    2571366193  Гадяцький повіт
+Q12097835    2569320478  Грицько Григоренко
+Q12102278    2550699357  Драгоманов Яків Акимович
+Q12102280    1428595602  Драгоманова Оксана Олександрівна
+Q12107006    2427529036  Золочівський округ
+Q12113380    2554024744  Ізидора Косач-Борисова
+Q12113381    2565700966  Ольга Косач-Кривинюк
+Q12113382    2129593387  Косач Григорій Антонович
+Q12113384    2554615080  Косач Олена Антонівна
+Q12113385    2572117916  Михайло Косач
+Q12113386    2554552150  Косач Петро Антонович
+Q12114664    2522961811  Кривинюк Михайло Васильович
+Q12166983    2341862633  Харківський повіт
+Q14707829    2392053305  Youngs Memorial Cemetery
+Q15162831    2454955974  Campobello Island
+Q16665915    2577855957  Grand Paris
+Q16681323    2423132135  Новоград-Волинський округ
+Q16698286    2573530306  Драгоманов Світозар Михайлович
+Q16702830    2524881175  Микола Косач
+Q17330495    2551388400  Оксана Косач-Шимановська
+Q20070165    1621851709  Судовщиков Євген Васильович
+Q20070352    2516933935  Труш Мирон Іванович
+Q20070353    2519521353  Труш Роман Іванович
+Q20081736    2349591187  Любитівська волость
+Q20729010    2516875623  Драгоманова Людмила Михайлівна
+Q20729087    2550913290  Драгоманов Петро Акимович
+Q22666170    2528546082  Лідія Шишманова
+Q25443281    2408384321  цвинтар святого Андрія (Саут-Баунд-Брук)
+Q27927426    2520934553  Douglas Robinson
+Q48742581    2578352898  Columbia Center
+Q62479800    2516874666  Єлизавета Драгоманова
+Q62480177    1694193541  Драгоманов Олександр Петрович
+Q63064737    2516877064  Труш Аріадна Михайлівна
+Q65202409    1428964813  Кривинюк Михайло Михайлович
+Q65202543    2481524329  Борисов Юрій Григорович
+Q65202652    2321133075  Косач Антон Григорович
+Q65202685    2470276475  Мільська Євгенія Михайлівна
+Q65202752    2516879482  Слоневська Аріадна Іванівна
+Q65204627    2388975475  Тесленко-Приходько Петро Васильович
+Q65204629    2320952971  Тесленко-Приходько Юрій Петрович
+Q65204705    2151803339  Шимановський Антон Борисович
+Q68826067    2475833348  Edinburgh
+Q75766447    2519348581  Franklin Delano Roosevelt
+Q75766481    2524515695  Rebecca Howland Roosevelt
+Q78976032    2546158819  Pacific View Memorial Park
+Q89060309    2510708218  Franklin Delano and Anna Eleanor Roosevelt tomb
+Q98926144    1287244937  Robinson Cemetery
+Q103795031   2578758611  Гайсинський район
+Q105633652   2092613385  Riverside Cemetery
+Q106703795   2547786492  Saint James Episcopal Churchyard
+Q116439512   2432669186  Elliott Roosevelt Jr.
+Q117286854   2530448351  Capitol Planning Region
+Q117524381   1872417264  Saint Paul's Episcopal Church Cemetery

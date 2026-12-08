@@ -396,6 +396,32 @@ else; nothing below applies then.
 - `GET /api/demo` (public) answers `enabled`, and on a demo `reset_minutes`,
   `next_reset_at`, the shared account and the `credits` for the demo's data.
 
+The data is two families of people who died long ago, from Wikidata (CC0;
+`backend/scripts/demo/NOTICE`): Lesia Ukrainka's, the Kosaches and the
+Drahomanovs (Ukrainian names, patronymics on, Home person Lesia Ukrainka), and
+the Roosevelts (English names, patronymics off, Home person Eleanor), each
+fact citing the person's Wikidata item. To load it, and again on every
+reset:
+
+```bash
+docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_reset
+```
+
+It refuses unless `FAMILY_DEMO=1` and refuses a database with any account but
+`demo`, so it never wipes a real archive. It deletes everything, makes the
+`demo` account (no instance admin) with a password nobody knows, loads the
+seed through the app's own API and only then sets the public password: while
+it runs (about half a minute) the demo takes no sign-in. Schedule it at the
+times the app announces, every `FAMILY_DEMO_RESET_MINUTES` from midnight UTC,
+e.g. hourly with cron:
+
+```cron
+0 * * * * cd /srv/family-demo && docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_reset
+```
+
+`python -m scripts.demo.build_seed` rebuilds the seed from the Wikidata
+revisions it pins (`--refresh` reads the latest ones); see its docstring.
+
 ## Managed releases
 
 The pinned `ci-kit` workflow builds and tests the exact commit against a

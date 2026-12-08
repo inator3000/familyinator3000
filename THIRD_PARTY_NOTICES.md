@@ -19,7 +19,19 @@ in its container image, that comes from elsewhere and keeps its own license.
 
 ## The demo's data
 
-<!-- The demo mode adds its seed and pictures here (source, license, credit). -->
+### The demo seed (Wikidata)
+
+- Files: `backend/scripts/demo/seed.json`, built by
+  `backend/scripts/demo/build_seed.py`; `backend/scripts/demo/NOTICE` lists
+  every Wikidata item read with the revision it was read at.
+- Content: two families of people who died long ago (none born after 1920):
+  Lesia Ukrainka's (the Kosaches and the Drahomanovs) and the Roosevelts.
+  Names, dates and places of birth, death and burial, parents, spouses,
+  short descriptions, and the places' names and jurisdictions over time and
+  coordinates, all from Wikidata.
+- License: Wikidata's structured data is under CC0 1.0 Universal
+  (<https://creativecommons.org/publicdomain/zero/1.0/>). No Wikipedia text is
+  used. The demo credits Wikidata on its sign-in page and above the account.
 
 ## Shipped in the built frontend
 

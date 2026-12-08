@@ -99,10 +99,17 @@ def next_reset_at(now: datetime, minutes: int) -> datetime:
     return midnight + elapsed * timedelta(minutes=minutes)
 
 
-def demo_credits() -> list[DemoCreditOut]:
-    """Where the demo's data comes from (none until a seed names it)."""
+# Where the seed (scripts/demo/seed.json) comes from: Wikidata, CC0 1.0
+# (scripts/demo/NOTICE). Not owed under CC0, given anyway.
+DATA_CREDIT = DemoCreditOut(
+    what="Family data", label="Wikidata (CC0)", url="https://www.wikidata.org/"
+)
 
-    return []
+
+def demo_credits() -> list[DemoCreditOut]:
+    """Where the demo's data comes from."""
+
+    return [DATA_CREDIT]
 
 
 class DemoGuard:

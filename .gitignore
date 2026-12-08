@@ -28,3 +28,6 @@ node_modules/
 
 # Frontend build artifacts
 frontend/dist/
+
+# The demo seed builder's Wikidata cache (scripts/demo/build_seed.py)
+backend/scripts/demo/.cache/
