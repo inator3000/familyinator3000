@@ -25,9 +25,11 @@ const props = defineProps<{
   failed?: boolean
   mobile: boolean
   isFocus: boolean
-  /** How the person is related to the member's Home person: "Your great-uncle · 1/8". */
+  /** How the person is related to the person in the centre (the tree's anchor): "Your
+   * great-uncle · 1/8" while that is the Home person, "Tetiana’s brother · 1/2" otherwise. */
   kinship?: string
-  /** The path from the Home person to this person is drawn: the kinship line is pressed. */
+  /** The path from the person in the centre (the tree's anchor) to this person is drawn: the
+   * kinship line is pressed. */
   pathShown?: boolean
   /** The tree is in research mode and the member may write: edit, "Edit family" and the
    * quick-add show. Otherwise the panel is for looking. */
@@ -46,7 +48,7 @@ const emit = defineEmits<{
   add: [relation: RelativeKind]
   select: [personId: string]
   editFamily: [familyId: string]
-  /** Draw (or clear) the path from the Home person. */
+  /** Draw (or clear) the path from the person in the centre (the tree's anchor). */
   path: []
   /** The desktop panel's ×: hide the panel and clear the selection. */
   close: []
