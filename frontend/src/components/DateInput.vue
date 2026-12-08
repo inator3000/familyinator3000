@@ -103,12 +103,13 @@ function setQualifier(next: DateQualifier) {
 <template>
   <div class="fam-date">
     <Field group :label="label ?? 'Date'" hint="year, month or full date" :error="shownError">
+      <!-- Six qualifiers do not fit a phone's row: two rows of three there (the kit's phoneColumns). -->
       <SegmentedPicker
-        class="fam-date__qualifier"
         :model-value="draft.qualifier"
         :options="qualifierOptions"
         aria-label="Date qualifier"
         size="small"
+        :phone-columns="3"
         @update:model-value="setQualifier"
       />
       <div class="fam-date__parts" :class="{ 'fam-date__parts--ranged': ranged }">
@@ -174,11 +175,5 @@ function setQualifier(next: DateQualifier) {
 .fam-date__preview strong {
   font-weight: 600;
   color: var(--color-text-strong);
-}
-/* Six qualifiers do not fit one row on a phone: two rows of three. */
-@media (max-width: 520px) {
-  .fam-date__qualifier {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 </style>
