@@ -5,7 +5,7 @@ Revises: 0015_duplicate_dismissals
 Create Date: 2026-10-23 16:00:00.000000
 
 The seed gave Хома → Хомич but left Фома (the same name) to the ``а`` ending rule,
-Фомович (only Фома's Фомович becomes Фомич; audit B-P3-3). Every archive whose
+Фомович (Misaka 19176: «лише Фома→Фомович → Фомич»; audit B-P3-3). Every archive whose
 rules still give the seeded answer, with no rule of its own for Фома and the ``а`` ending
 rule as seeded, gets the exact rule Фома → Фомич / Фомівна; the daughter's form is the
 one it had, like Хомівна. An archive that changed either keeps what it chose. A new

@@ -5,7 +5,7 @@ Revises: 0017_suggestion_dismissals
 Create Date: 2026-10-25 14:30:00.000000
 
 Settings → Research suggestions: an owner or editor turns a group of research suggestions
-off for the whole archive, one switch per group of the tree legend's chips.
+off for the whole archive (Misaka 19471), one switch per group of the tree legend's chips.
 A row in ``suggestion_groups_off`` is a group turned off; a group without one is on, so
 every archive starts with all of them on. A new table; nothing existing changes.
 """

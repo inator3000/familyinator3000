@@ -4,7 +4,7 @@ Revision ID: 0030_western_names
 Revises: 0029_encrypted_ntfy_tokens
 Create Date: 2026-12-05 02:40:00.000000
 
-Western names. A name's «Goes by» (Gramps' call name, GEDCOM
+Western names (Misaka 12-05, topic 2080). A name's «Goes by» (Gramps' call name, GEDCOM
 ``_RUFNAME``) is one word or a run of words of its given names that short forms use: a new
 nullable ``person_names.call_name``, NULL for every name there is, so nothing reads
 differently. Settings → Names gets the archive switch «Patronymics», on by default: a switch
