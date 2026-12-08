@@ -411,7 +411,7 @@ describe('the Timeline’s Upcoming order', () => {
         compileStyle({ source: style.content, filename, id: scope, scoped: style.scoped }).code,
     )
     const kit = readFileSync(
-      resolve(import.meta.dirname, '../../node_modules/@inator/ui-kit/dist/index.css'),
+      resolve(import.meta.dirname, '../../node_modules/@inator/ui-kit/dist/core.css'),
       'utf8',
     )
     const sheet = document.createElement('style')
