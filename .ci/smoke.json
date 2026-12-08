@@ -11,6 +11,7 @@
       "GET /api/auth/oidc/{slug}/start",
       "GET /api/auth/registration",
       "GET /api/auth/sign-in-options",
+      "GET /api/demo",
       "GET /api/health",
       "GET /api/version",
       "POST /api/auth/login",
