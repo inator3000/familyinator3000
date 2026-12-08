@@ -227,3 +227,26 @@ def test_a_place_keeps_its_names_and_jurisdictions_over_time() -> None:
     assert places["Q10"]["parents"] == [{"parent": "Q11", "valid": "TO 1923"}]
     assert places["Q11"]["type"] == "district"
     assert (places["Q10"]["latitude"], places["Q10"]["longitude"]) == (50.58333, 27.63333)
+
+
+def test_a_portrait_chosen_by_hand_is_written_only_for_someone_in_the_cast(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    items = {
+        "Q1": _person(
+            "Q1", "Sara Roosevelt", "1854-09-21", "1941-09-07", P18=[_claim("Sara 1932.jpg")]
+        )
+    }
+    monkeypatch.setattr(
+        build_seed, "ARCHIVES", (_archive(Q1=(N(given="Sara", surname="Roosevelt"),)),)
+    )
+    chosen = build_seed.Portrait("Sara 1937.jpg", "Cc-zero", "a test")
+    monkeypatch.setattr(build_seed, "PORTRAITS", {"Q1": chosen})
+    seed = build_seed.build(_Wikidata(items))
+    assert seed["portrait_overrides"] == {"Q1": "Sara 1937.jpg"}
+    assert seed["archives"][0]["people"][0]["image"] == "Sara 1932.jpg", "P18 is kept as it is"
+    assert "Q1 Sara Roosevelt: Sara 1937.jpg (Cc-zero): a test." in build_seed.notice(seed)
+
+    monkeypatch.setattr(build_seed, "PORTRAITS", {"Q2": chosen})
+    with pytest.raises(SeedError, match="Q2 has a portrait chosen but is not in the cast"):
+        build_seed.build(_Wikidata(items))

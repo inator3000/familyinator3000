@@ -13,7 +13,10 @@ spouses and the years of each marriage, the place items' names over time
 (``P131``), coordinates, the portrait's Commons file (``P18``), and the short
 description. Every part of every name must appear in a name the item (or
 its father's or a spouse's item) gives, so a name cannot drift from its
-source. Wikidata's data is CC0; no Wikipedia text is used.
+source. Wikidata's data is CC0; no Wikipedia text is used. Where P18 is not
+a file the demo may show, ``PORTRAITS`` names a public-domain or CC0 Commons
+file, chosen by hand, that ``scripts.demo_photos`` takes instead (the seed's
+``portrait_overrides``).
 
 Each item is read at a pinned revision: the ``wikidata`` map of the seed
 already written (item → revision id), so a rebuild gives the same bytes.
@@ -32,6 +35,7 @@ import argparse
 import json
 import re
 import sys
+import textwrap
 import time
 import urllib.request
 from dataclasses import dataclass, field
@@ -308,6 +312,50 @@ ROOSEVELT = Archive(
 )
 
 ARCHIVES = (KOSACH, ROOSEVELT)
+
+
+@dataclass(frozen=True)
+class Portrait:
+    """A Commons file chosen by hand as a person's portrait instead of their
+    item's ``P18``."""
+
+    file: str
+    # The licence template on the file's Commons page when it was chosen.
+    licence: str
+    why: str
+
+
+# Reviewed by hand on 2026-12-08. These people's P18 files are CC BY 2.0,
+# which scripts.demo_photos refuses, so they had no portrait. Each file is a
+# portrait of the person alone, public domain or CC0 on its Commons page.
+# The seed lists them as ``portrait_overrides``. scripts.demo_photos takes
+# them before P18 and still checks each file's licence with Commons, like any
+# other file.
+PORTRAITS = {
+    "Q8007": Portrait(
+        "Franklin D. Roosevelt - NARA - 535943.jpg",
+        "PD-USGov-Treasury",
+        "his portrait as president (1942-1945), a US federal work: the Office of War "
+        "Information's Photographs of Notable Personalities, National Archives 535943 "
+        "(208-PU-171G(1A)); P18 is the CC BY 2.0 FDR 1944 Color Portrait",
+    ),
+    "Q83396": Portrait(
+        "Eleanor Roosevelt portrait 1933.jpg",
+        "PD-US-not renewed",
+        "head-and-shoulders portrait, 20 July 1933, Library of Congress cph.3c08091, "
+        "copyright not renewed; P18 is the CC BY 2.0 photograph at the United Nations",
+    ),
+    "Q4994309": Portrait(
+        "Portrait photograph of Mrs. James Roosevelt.jpg",
+        "Cc-zero",
+        "Arnold Genthe's portrait, 12 February 1937, Library of Congress agc.7a10269, "
+        "cropped to the picture (the same photograph as PD-US-no notice: "
+        "Portrait photograph of Mrs. James Roosevelt LOC agc.7a10269.jpg, "
+        "which keeps the slide's black frame); "
+        "Sara Delano (1854-1941) portrait.jpg was passed over because it has been "
+        "through an AI upscaler; P18 is the CC BY 2.0 photograph of July 1932",
+    ),
+}
 
 # Properties a citation names (the page of the item it cites).
 PROPERTY = {
@@ -780,12 +828,17 @@ def _sort_birth(item: dict) -> str:
 
 def build(wd: Wikidata) -> dict:
     archives = [build_archive(wd, archive) for archive in ARCHIVES]
+    cast = {q for archive in ARCHIVES for q in archive.cast}
+    for q in PORTRAITS:
+        if q not in cast:
+            raise SeedError(f"{q} has a portrait chosen but is not in the cast")
     return {
         "about": (
             "The public demo's seed, built by scripts/demo/build_seed.py from Wikidata "
             "(CC0 1.0); see scripts/demo/NOTICE."
         ),
         "archives": archives,
+        "portrait_overrides": {q: one.file for q, one in sorted(PORTRAITS.items())},
         "wikidata": dict(sorted(wd.read.items(), key=lambda pair: int(pair[0][1:]))),
     }
 
@@ -810,6 +863,14 @@ The portraits are not in this repository: scripts.demo_photos fetches them
 from Wikimedia Commons on the demo's host, public-domain and CC0 files only,
 each credited with its author, source page and licence.
 
+Portraits chosen by hand (seed.json `portrait_overrides`, build_seed.py
+`PORTRAITS`): for these people scripts.demo_photos takes the Commons file
+below instead of their item's P18 (which is CC BY 2.0), and checks its
+licence with Commons like any other file. Licence template as on the file's
+page when it was chosen:
+
+{portraits}
+
 Every Wikidata item read, at the revision the seed was built from
 (https://www.wikidata.org/w/index.php?oldid=<revision>):
 
@@ -829,7 +890,17 @@ def notice(seed: dict) -> str:
         f"{q:<11} {revision:>11}  {names.get(q, '')}".rstrip()
         for q, revision in seed["wikidata"].items()
     ]
-    return NOTICE_HEAD + "\n".join(lines) + "\n"
+    portraits = "\n\n".join(
+        textwrap.fill(
+            f"{q} {names.get(q, '')}: {one.file} ({one.licence}): {one.why}.",
+            width=78,
+            subsequent_indent="  ",
+            break_long_words=False,
+            break_on_hyphens=False,
+        )
+        for q, one in sorted(PORTRAITS.items())
+    )
+    return NOTICE_HEAD.format(portraits=portraits) + "\n".join(lines) + "\n"
 
 
 def dumps(seed: dict) -> str:

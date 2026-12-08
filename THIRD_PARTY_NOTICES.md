@@ -37,7 +37,10 @@ in its container image, that comes from elsewhere and keeps its own license.
 
 - Not in this repository or its image: `scripts.demo_photos` fetches them on
   the demo's host from Wikimedia Commons (<https://commons.wikimedia.org/>),
-  each the file the person's Wikidata item names as its image.
+  each the file the person's Wikidata item names as its image, or for three
+  people (Franklin, Eleanor and Sara Delano Roosevelt, whose Wikidata images
+  are CC BY 2.0) a public-domain or CC0 file chosen by hand
+  (`backend/scripts/demo/NOTICE` lists each with its licence).
 - License: only files Commons marks as public domain or CC0 are kept; any
   other licence is skipped. Each kept photo carries its credit (author,
   licence, Commons file page) as its description, and the demo credits

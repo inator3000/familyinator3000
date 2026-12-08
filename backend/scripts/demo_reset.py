@@ -22,7 +22,7 @@ facts cite their item at the revision the seed was built from.
 
 Each person whose portrait ``scripts.demo_photos`` cached once
 (``FAMILY_DEMO_PHOTOS_DIR``: public-domain and CC0 files from Wikimedia
-Commons only) gets it as a photo linked to them, added on the server's side
+Commons only; the seed's ``portrait_overrides`` before an item's ``P18``) gets it as a photo linked to them, added on the server's side
 through the app's own upload command (decoded, thumbnailed and recorded as an
 upload's is; uploads themselves stay off in a demo), with its credit (author,
 licence, source page) as the photo's description and a square from its top
@@ -146,6 +146,8 @@ class _Portraits:
     store: Any
     cache: Path
     actor: UUID
+    # The seed's portraits chosen by hand, taken before an item's P18.
+    overrides: dict[str, str] = field(default_factory=dict)
     count: int = 0
 
     async def __call__(self, loader: _Loader, seed: dict, person: dict) -> None:
@@ -155,9 +157,10 @@ class _Portraits:
         from app.application.media import commands
         from app.contracts.media import MediaKind, MediaLinkIn
         from app.transport.dependencies import get_file_limits, mutation_uow_factory
-        from scripts.demo_photos import cached
+        from scripts.demo_photos import cached, portrait
 
-        found = cached(self.cache, seed["image"]) if seed.get("image") else None
+        name = portrait(seed, self.overrides)
+        found = cached(self.cache, name) if name else None
         if found is None:
             return
         data, credit = found
@@ -440,7 +443,11 @@ async def reset(
         )
         signed_in.raise_for_status()
         client.headers["authorization"] = f"Bearer {signed_in.json()['access_token']}"
-        portraits = _Portraits(sessions, store, photos, user) if _room_for(photos, store) else None
+        portraits = (
+            _Portraits(sessions, store, photos, user, seed.get("portrait_overrides", {}))
+            if _room_for(photos, store)
+            else None
+        )
         loader = _Loader(
             client,
             revisions={q: int(r) for q, r in seed["wikidata"].items()},

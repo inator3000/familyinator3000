@@ -7474,6 +7474,11 @@
    ]
   }
  ],
+ "portrait_overrides": {
+  "Q4994309": "Portrait photograph of Mrs. James Roosevelt.jpg",
+  "Q8007": "Franklin D. Roosevelt - NARA - 535943.jpg",
+  "Q83396": "Eleanor Roosevelt portrait 1933.jpg"
+ },
  "wikidata": {
   "Q100": 2578746535,
   "Q1031502": 2575182507,

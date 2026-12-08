@@ -4,7 +4,8 @@ the demo's host, then read from there by every reset (README "Demo instance").
     python -m scripts.demo_photos
 
 For each Commons file the seed (``scripts/demo/seed.json``) names as a
-person's portrait (their Wikidata item's ``P18``), asks Commons for the file's
+person's portrait (the file chosen by hand in its ``portrait_overrides``, by
+Wikidata item, or else the item's ``P18``), asks Commons for the file's
 licence and author, and keeps only public-domain and CC0 files: anything
 else is remembered with the reason (``<key>.refused``) and never asked for
 again, as is a file Commons no longer has (``<key>.missing``). A kept file is
@@ -80,15 +81,24 @@ def file_key(file_name: str) -> str:
     return hashlib.sha256(title.encode("utf-8")).hexdigest()[:24]
 
 
-def files(seed: dict) -> list[str]:
-    """Each Commons file the seed names, once, in order."""
+def portrait(person: dict, overrides: dict[str, str]) -> str | None:
+    """The Commons file that is a seed person's portrait: the one chosen by
+    hand for their item (the seed's ``portrait_overrides``), else their
+    item's ``P18``. Either one is kept only if its licence passes."""
 
+    return overrides.get(person["key"]) or person.get("image")
+
+
+def files(seed: dict) -> list[str]:
+    """Each Commons file the seed names as a portrait, once, in order."""
+
+    overrides = seed.get("portrait_overrides", {})
     return sorted(
         {
-            person["image"]
+            name
             for archive in seed["archives"]
             for person in archive["people"]
-            if person.get("image")
+            if (name := portrait(person, overrides))
         }
     )
 

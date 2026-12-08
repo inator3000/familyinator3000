@@ -419,8 +419,11 @@ e.g. hourly with cron:
 0 * * * * cd /srv/family-demo && docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_reset
 ```
 
-Portraits: for each person whose Wikidata item names one, Wikimedia Commons'
-800-pixel rendering, public-domain and CC0 files only, fetched once on the
+Portraits: for each person whose Wikidata item names one (or who has one
+chosen by hand in the seed's `portrait_overrides`, which wins over the item's;
+the choices and their licences are listed in `backend/scripts/demo/NOTICE`),
+Wikimedia Commons' 800-pixel rendering, public-domain and CC0 files only,
+fetched once on the
 demo's host into `FAMILY_DEMO_PHOTOS_DIR` (a persistent directory; mount it
 into the container, e.g. `./demo-photos:/app/demo-photos`, owned by
 10001:10001):

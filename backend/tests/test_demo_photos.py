@@ -185,6 +185,112 @@ async def test_a_reset_gives_each_cached_person_their_portrait_with_its_credit(
     ]
 
 
+def _titles_asked(commons: _Commons) -> set[str]:
+    return {
+        title
+        for url in commons.asked
+        if urlsplit(url).hostname == "commons.wikimedia.org"
+        for title in parse_qs(urlsplit(url).query)["titles"][0].split("|")
+    }
+
+
+def test_a_portrait_chosen_in_the_seed_wins_over_p18_and_its_licence_is_still_checked(
+    tmp_path,
+):
+    seed = {
+        "archives": [
+            {
+                "people": [
+                    {"key": "Q1", "image": "P18 one.jpg"},
+                    {"key": "Q2", "image": "P18 two.jpg"},
+                    {"key": "Q3", "image": "P18 three.jpg"},
+                    {"key": "Q4"},
+                ]
+            }
+        ],
+        "portrait_overrides": {"Q1": "Chosen one.jpg", "Q2": "Chosen two.jpg"},
+    }
+    commons = _Commons(
+        [
+            _page("Chosen one.jpg", "pd", "Public domain"),
+            _page("Chosen two.jpg", "cc-by-sa-4.0", "CC BY-SA 4.0"),
+            *(_page(f"P18 {n}.jpg", "pd", "Public domain") for n in ("one", "two", "three")),
+        ]
+    )
+    counts = _fetch(tmp_path, commons, demo_photos.files(seed))
+    assert counts == {"fetched": 2, "missing": 0, "refused": 1, "cached": 0}
+    assert cached(tmp_path, "Chosen one.jpg")[1]["file"] == "Chosen one.jpg"
+    assert cached(tmp_path, "P18 three.jpg") is not None, "no override: P18 as before"
+    # A chosen file under another licence is refused like any other file...
+    assert cached(tmp_path, "Chosen two.jpg") is None
+    refused = json.loads((tmp_path / f"{file_key('Chosen two.jpg')}.refused").read_text())
+    assert "CC BY-SA 4.0" in refused["reason"]
+    # ...and the P18 it replaces is never asked for, whether the choice was kept or not.
+    assert _titles_asked(commons) == {
+        "File:Chosen one.jpg",
+        "File:Chosen two.jpg",
+        "File:P18 three.jpg",
+    }
+
+
+@pytest.mark.asyncio
+async def test_a_reset_gives_a_person_the_portrait_chosen_in_the_seed_not_their_p18(
+    api_database, stores, tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    from tests.family_support import Member
+    from tests.test_demo_reset import SEED, _visitor
+
+    store, _archives = stores
+    monkeypatch.setattr(config, "FAMILY_DEMO", True)
+    roosevelt = next(one for one in SEED["archives"] if one["name"] == "Roosevelt family")
+    home = next(p for p in roosevelt["people"] if p["key"] == roosevelt["home"])
+    seed_path = tmp_path / "seed.json"
+    seed_path.write_text(
+        json.dumps(
+            {
+                **SEED,
+                "archives": [roosevelt],
+                "portrait_overrides": {home["key"]: "Chosen portrait.jpg"},
+            }
+        ),
+        encoding="utf-8",
+    )
+    photos = tmp_path / "photos"
+    # Both are in the cache as free files: only the choice is shown.
+    pages = [
+        _page(home["image"], "pd", "Public domain", "From P18"),
+        _page("Chosen portrait.jpg", "pd", "Public domain", "Chosen by hand"),
+    ]
+    _fetch(photos, _Commons(pages), [home["image"], "Chosen portrait.jpg"])
+
+    counts = await reset(
+        seed_path, store=store, sessions=api_database.session_factory, photos=photos
+    )
+    assert counts["portraits"] == 1
+
+    visitor = await _visitor()
+    me = await visitor.ok("GET", "/api/auth/me")
+    [workspace] = [one["id"] for one in me["workspaces"] if one["name"] == roosevelt["name"]]
+    visitor = Member(token=visitor.token, host=visitor.host, workspace=workspace)
+    found = await visitor.ok("GET", "/api/me/home-person")
+    person = await visitor.ok("GET", f"/api/people/{found['person']['id']}")
+    assert person["portrait_url"]
+    [photo] = person["media"]
+    media = await visitor.ok("GET", f"/api/media/{photo['id']}")
+    assert media["description"] == credit_text(cached(photos, "Chosen portrait.jpg")[1])
+    assert "Chosen by hand" in media["description"]
+
+
+def test_each_portrait_chosen_in_the_seed_is_for_one_of_its_people_and_credited_in_notice():
+    seed = json.loads(demo_photos.SEED_PATH.read_text(encoding="utf-8"))
+    notice = " ".join((demo_photos.SEED_PATH.parent / "NOTICE").read_text().split())
+    people = {p["key"] for archive in seed["archives"] for p in archive["people"]}
+    chosen = seed["portrait_overrides"]
+    assert chosen and set(chosen) <= people
+    for q, name in chosen.items():
+        assert f"{q} " in notice and f"{name} (" in notice, name
+
+
 def test_the_seed_names_commons_files_only_by_name():
     seed = json.loads(demo_photos.SEED_PATH.read_text(encoding="utf-8"))
     names = demo_photos.files(seed)

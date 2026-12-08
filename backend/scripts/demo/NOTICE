@@ -17,6 +17,31 @@ The portraits are not in this repository: scripts.demo_photos fetches them
 from Wikimedia Commons on the demo's host, public-domain and CC0 files only,
 each credited with its author, source page and licence.
 
+Portraits chosen by hand (seed.json `portrait_overrides`, build_seed.py
+`PORTRAITS`): for these people scripts.demo_photos takes the Commons file
+below instead of their item's P18 (which is CC BY 2.0), and checks its
+licence with Commons like any other file. Licence template as on the file's
+page when it was chosen:
+
+Q4994309 Sara Delano Roosevelt: Portrait photograph of Mrs. James
+  Roosevelt.jpg (Cc-zero): Arnold Genthe's portrait, 12 February 1937, Library
+  of Congress agc.7a10269, cropped to the picture (the same photograph as
+  PD-US-no notice: Portrait photograph of Mrs. James Roosevelt LOC
+  agc.7a10269.jpg, which keeps the slide's black frame); Sara Delano
+  (1854-1941) portrait.jpg was passed over because it has been through an AI
+  upscaler; P18 is the CC BY 2.0 photograph of July 1932.
+
+Q8007 Franklin Delano Roosevelt: Franklin D. Roosevelt - NARA - 535943.jpg
+  (PD-USGov-Treasury): his portrait as president (1942-1945), a US federal
+  work: the Office of War Information's Photographs of Notable Personalities,
+  National Archives 535943 (208-PU-171G(1A)); P18 is the CC BY 2.0 FDR 1944
+  Color Portrait.
+
+Q83396 Eleanor Roosevelt: Eleanor Roosevelt portrait 1933.jpg (PD-US-not
+  renewed): head-and-shoulders portrait, 20 July 1933, Library of Congress
+  cph.3c08091, copyright not renewed; P18 is the CC BY 2.0 photograph at the
+  United Nations.
+
 Every Wikidata item read, at the revision the seed was built from
 (https://www.wikidata.org/w/index.php?oldid=<revision>):
 
