@@ -401,108 +401,119 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
           <div class="person-head__row">
             <Portrait :id="p.id" :url="p.portrait_url" :size="isMobile ? 72 : 96" shape="rounded" />
             <div class="person-head__copy">
-              <Eyebrow>
-                Person<template v-if="p.birth_surname !== 'unknown'">
-                  · {{ p.birth_surname }} family</template
-                >
-              </Eyebrow>
-              <h1 class="person-head__name">
-                {{ titleParts.head
-                }}<span class="person-head__glue"
-                  >{{ titleParts.tail
-                  }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span
-                  ><span
-                    v-if="
+              <div class="person-head__lead">
+                <Eyebrow>
+                  Person<template v-if="p.birth_surname !== 'unknown'">
+                    · {{ p.birth_surname }} family</template
+                  >
+                </Eyebrow>
+                <h1 class="person-head__name">
+                  {{ titleParts.head
+                  }}<span class="person-head__glue"
+                    >{{ titleParts.tail
+                    }}<span v-if="!p.surname" class="person-head__unknown"> · surname unknown</span
+                    ><span
+                      v-if="
                     primaryName &&
                     (primaryName.proof === 'unconfirmed' || primaryName.citations.length)
                   "
-                    class="person-head__proof"
+                      class="person-head__proof"
+                    >
+                      <ProofMark
+                        v-if="primaryName.proof === 'unconfirmed'"
+                        state="unconfirmed"
+                        :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                      />
+                      <SourceBadge
+                        v-for="source in citedSources(primaryName.citations)"
+                        :key="source.id"
+                        :source="source"
+                      />
+                    </span></span
                   >
-                    <ProofMark
-                      v-if="primaryName.proof === 'unconfirmed'"
-                      state="unconfirmed"
-                      :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
-                    />
-                    <SourceBadge
-                      v-for="source in citedSources(primaryName.citations)"
-                      :key="source.id"
-                      :source="source"
-                    />
-                  </span></span
-                >
-              </h1>
-              <div v-for="name in otherNames" :key="name.id" class="person-head__other">
-                {{ name.display }}
-                <span class="person-head__glue"
-                  ><span class="person-head__type"
-                    >· {{ otherNameLabel(name, p.display_script) }}</span
-                  ><span
-                    v-if="name.proof === 'unconfirmed' || name.citations.length"
-                    class="person-head__proof"
-                  >
-                    <ProofMark
-                      v-if="name.proof === 'unconfirmed'"
-                      state="unconfirmed"
-                      :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
-                    />
-                    <SourceBadge
-                      v-for="source in citedSources(name.citations)"
-                      :key="source.id"
-                      :source="source"
-                    />
-                  </span></span
-                >
+                </h1>
               </div>
-              <div class="person-head__life">
-                <div v-if="p.birth">
-                  b. {{ vitalText(p.birth) }}
-                  <ToneChip
-                    v-for="year in birthAlso"
-                    :key="String(year)"
-                    class="person-head__or"
-                    compact
-                    color="var(--fam-conflict)"
-                    >or {{ year }}</ToneChip
+              <!-- A phone: only the eyebrow and the name beside the portrait; this runs the card's
+                 full width under them. -->
+              <div class="person-head__more">
+                <div v-for="name in otherNames" :key="name.id" class="person-head__other">
+                  {{ name.display }}
+                  <span class="person-head__glue"
+                    ><span class="person-head__type"
+                      >· {{ otherNameLabel(name, p.display_script) }}</span
+                    ><span
+                      v-if="name.proof === 'unconfirmed' || name.citations.length"
+                      class="person-head__proof"
+                    >
+                      <ProofMark
+                        v-if="name.proof === 'unconfirmed'"
+                        state="unconfirmed"
+                        :label="`Name: ${PROOF_LABELS.unconfirmed.toLowerCase()}`"
+                      />
+                      <SourceBadge
+                        v-for="source in citedSources(name.citations)"
+                        :key="source.id"
+                        :source="source"
+                      />
+                    </span></span
                   >
                 </div>
-                <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
-                <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
-              </div>
-              <p v-if="p.places.length" class="person-head__places">
-                <span class="person-head__places-label">Places</span>
-                <template v-for="(place, index) in p.places" :key="place.id">
-                  <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
-                  <RouterLink class="fam-quiet-link" :to="placePath(place.id)">{{
-                    place.full_name
-                  }}</RouterLink>
-                </template>
-              </p>
-              <div class="fam-chip-row person-head__chips">
-                <ToneChip v-if="homeId === p.id" compact tone="brand">
-                  <template #leading
-                    ><Icon aria-hidden="true"><component :is="icons.home" /></Icon></template
-                  >Home person
-                </ToneChip>
-                <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
-                <ToneChip v-for="text in conflicts" :key="text" compact color="var(--fam-conflict)">
-                  <template #leading
-                    ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
+                <div class="person-head__life">
+                  <div v-if="p.birth">
+                    b. {{ vitalText(p.birth) }}
+                    <ToneChip
+                      v-for="year in birthAlso"
+                      :key="String(year)"
+                      class="person-head__or"
+                      compact
+                      color="var(--fam-conflict)"
+                      >or {{ year }}</ToneChip
+                    >
+                  </div>
+                  <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
+                  <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
+                </div>
+                <p v-if="p.places.length" class="person-head__places">
+                  <span class="person-head__places-label">Places</span>
+                  <template v-for="(place, index) in p.places" :key="place.id">
+                    <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
+                    <RouterLink class="fam-quiet-link" :to="placePath(place.id)">{{
+                      place.full_name
+                    }}</RouterLink>
+                  </template>
+                </p>
+                <div class="fam-chip-row person-head__chips">
+                  <ToneChip v-if="homeId === p.id" compact tone="brand">
+                    <template #leading
+                      ><Icon aria-hidden="true"><component :is="icons.home" /></Icon></template
+                    >Home person
+                  </ToneChip>
+                  <ToneChip v-if="p.living" compact dot color="var(--fam-living)">Living</ToneChip>
+                  <ToneChip
+                    v-for="text in conflicts"
+                    :key="text"
+                    compact
+                    color="var(--fam-conflict)"
                   >
-                  {{ text }}
-                </ToneChip>
-                <ProofChip
-                  v-if="proof.confirmed"
-                  state="confirmed"
-                  :label="count(proof.confirmed, 'fact confirmed', 'facts confirmed')"
-                />
-                <ProofChip
-                  v-if="proof.unconfirmed"
-                  state="unconfirmed"
-                  :label="count(proof.unconfirmed, 'without a source', 'without a source')"
-                />
-                <ToneChip v-if="p.approx" compact>Dates approximate</ToneChip>
-                <ToneChip v-if="ageChip" compact>{{ ageChip }}</ToneChip>
-                <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
+                    <template #leading
+                      ><Icon aria-hidden="true"><component :is="icons.alert" /></Icon></template
+                    >
+                    {{ text }}
+                  </ToneChip>
+                  <ProofChip
+                    v-if="proof.confirmed"
+                    state="confirmed"
+                    :label="count(proof.confirmed, 'fact confirmed', 'facts confirmed')"
+                  />
+                  <ProofChip
+                    v-if="proof.unconfirmed"
+                    state="unconfirmed"
+                    :label="count(proof.unconfirmed, 'without a source', 'without a source')"
+                  />
+                  <ToneChip v-if="p.approx" compact>Dates approximate</ToneChip>
+                  <ToneChip v-if="ageChip" compact>{{ ageChip }}</ToneChip>
+                  <ToneChip v-if="p.occupation" compact>{{ p.occupation }}</ToneChip>
+                </div>
               </div>
             </div>
             <!-- A desktop: the two everyday actions as icons, the rest in «…». A phone: only «…»,
@@ -1014,9 +1025,33 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   display: flex;
   gap: 4px;
 }
-/* Room for the heart and «…». */
+/* A phone: the portrait, the eyebrow and the name in a row, clear of the heart and «…»;
+   the rest of the header under them at the card's full width. */
+.person-head--corner .person-head__row {
+  display: grid;
+  grid-template-areas:
+    'media lead'
+    'more more';
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 14px;
+  align-items: center;
+}
+.person-head--corner .person-head__row > :first-child {
+  grid-area: media;
+}
 .person-head--corner .person-head__copy {
+  display: contents;
+}
+.person-head--corner .person-head__lead {
+  grid-area: lead;
   padding-right: 76px;
+}
+.person-head--corner .person-head__more {
+  grid-area: more;
+  margin-top: 12px;
+}
+.person-head--corner .person-head__more > :first-child {
+  margin-top: 0;
 }
 .person-mini {
   margin-top: 16px;

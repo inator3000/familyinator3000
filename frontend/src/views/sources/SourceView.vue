@@ -171,17 +171,23 @@ function saved(record: SourceRecord) {
     <div v-else-if="s" class="fam-stack">
       <Card
         ><CardContent padding="even">
-          <div class="source-head">
+          <div class="source-head" :class="{ 'source-head--phone': isMobile }">
             <span class="source-head__icon" aria-hidden="true">
               <Icon :size="22"><component :is="sourceKindIcon(s.kind)" /></Icon>
             </span>
             <div class="source-head__copy">
-              <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
-              <h1 class="source-head__title">
-                <SourceBadge class="source-head__label" :source="s" :link="false" />
-                {{ s.title }}
-              </h1>
-              <div class="source-head__summary">{{ summary }}</div>
+              <div class="source-head__lead">
+                <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
+                <h1 class="source-head__title">
+                  <SourceBadge class="source-head__label" :source="s" :link="false" />
+                  {{ s.title }}
+                </h1>
+              </div>
+              <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
+                 full width under them. -->
+              <div class="source-head__more">
+                <div class="source-head__summary">{{ summary }}</div>
+              </div>
             </div>
             <div class="source-head__actions">
               <ActionMenu
@@ -409,6 +415,35 @@ function saved(record: SourceRecord) {
 .source-head__link:hover,
 .source-head__link:focus-visible {
   text-decoration: underline;
+}
+/* A phone: the icon, the eyebrow and the title in a row beside the actions; the rest of the
+   header under them at the card's full width. */
+.source-head--phone {
+  display: grid;
+  grid-template-areas:
+    'media lead actions'
+    'more more more';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 14px;
+}
+.source-head--phone .source-head__icon {
+  grid-area: media;
+}
+.source-head--phone .source-head__copy {
+  display: contents;
+}
+.source-head--phone .source-head__lead {
+  grid-area: lead;
+}
+.source-head--phone .source-head__more {
+  grid-area: more;
+  margin-top: 10px;
+}
+.source-head--phone .source-head__more > :first-child {
+  margin-top: 0;
+}
+.source-head--phone .source-head__actions {
+  grid-area: actions;
 }
 .source-head__actions {
   display: flex;

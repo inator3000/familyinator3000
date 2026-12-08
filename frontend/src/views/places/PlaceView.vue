@@ -336,20 +336,26 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
     <div v-else-if="p" class="fam-stack">
       <Card
         ><CardContent padding="even">
-          <div class="place-head">
+          <div class="place-head" :class="{ 'place-head--phone': isMobile }">
             <span class="place-head__icon" aria-hidden="true">
               <Icon :size="22"><component :is="placeTypeIcon(p.type)" /></Icon>
             </span>
             <div class="place-head__copy">
-              <Eyebrow>Place · {{ placeTypeLabel(p.type) }}</Eyebrow>
-              <h1 class="place-head__title">{{ p.name }}</h1>
-              <div v-if="placeWithin(p)" class="place-head__where">
-                {{ placeWithin(p) }}
+              <div class="place-head__lead">
+                <Eyebrow>Place · {{ placeTypeLabel(p.type) }}</Eyebrow>
+                <h1 class="place-head__title">{{ p.name }}</h1>
               </div>
-              <div v-if="coordinatesText(p.latitude, p.longitude)" class="place-head__summary">
-                {{ coordinatesText(p.latitude, p.longitude) }}
+              <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
+                 full width under them. -->
+              <div class="place-head__more">
+                <div v-if="placeWithin(p)" class="place-head__where">
+                  {{ placeWithin(p) }}
+                </div>
+                <div v-if="coordinatesText(p.latitude, p.longitude)" class="place-head__summary">
+                  {{ coordinatesText(p.latitude, p.longitude) }}
+                </div>
+                <div class="place-head__summary">{{ summary }}</div>
               </div>
-              <div class="place-head__summary">{{ summary }}</div>
             </div>
             <div class="place-head__actions">
               <ActionMenu
@@ -780,6 +786,35 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   font-size: 12.5px;
   color: var(--color-text-muted);
   font-variant-numeric: tabular-nums;
+}
+/* A phone: the icon, the eyebrow and the title in a row beside the actions; the rest of the
+   header under them at the card's full width. */
+.place-head--phone {
+  display: grid;
+  grid-template-areas:
+    'media lead actions'
+    'more more more';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 14px;
+}
+.place-head--phone .place-head__icon {
+  grid-area: media;
+}
+.place-head--phone .place-head__copy {
+  display: contents;
+}
+.place-head--phone .place-head__lead {
+  grid-area: lead;
+}
+.place-head--phone .place-head__more {
+  grid-area: more;
+  margin-top: 10px;
+}
+.place-head--phone .place-head__more > :first-child {
+  margin-top: 0;
+}
+.place-head--phone .place-head__actions {
+  grid-area: actions;
 }
 .place-head__actions {
   display: flex;

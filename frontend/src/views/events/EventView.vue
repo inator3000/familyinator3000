@@ -29,6 +29,7 @@ import SourceBadge from '../../components/SourceBadge.vue'
 import UploadDrawer from '../../components/UploadDrawer.vue'
 import { roleLabel } from '../../lib/events'
 import { qualityLabel } from '../../lib/sources'
+import { useIsMobile } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
@@ -41,6 +42,7 @@ const archive = useArchiveImportStore()
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+const isMobile = useIsMobile()
 
 const id = computed(() => String(route.params.id ?? ''))
 const event = shallowRef<EventPage | null>(null)
@@ -213,28 +215,34 @@ function deleted() {
     <div v-else-if="e" class="fam-stack">
       <Card
         ><CardContent padding="even">
-          <div class="event-head">
+          <div class="event-head" :class="{ 'event-head--phone': isMobile }">
             <span class="event-head__icon" aria-hidden="true">
               <Icon :size="22"><component :is="icons.date" /></Icon>
             </span>
             <div class="event-head__copy">
-              <Eyebrow>Event</Eyebrow>
-              <h1 class="event-head__title">{{ e.label }}</h1>
-              <div v-if="about.length" class="event-head__about">
-                <template v-for="(someone, index) in about" :key="someone.key">
-                  <span v-if="index" aria-hidden="true"> & </span>
-                  <router-link
-                    v-if="someone.id"
-                    class="fam-quiet-link"
-                    :to="`/people/${someone.id}`"
-                    >{{
-                      someone.name
-                    }}</router-link
-                  >
-                  <span v-else>{{ someone.name }}</span>
-                </template>
+              <div class="event-head__lead">
+                <Eyebrow>Event</Eyebrow>
+                <h1 class="event-head__title">{{ e.label }}</h1>
               </div>
-              <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
+              <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
+                 full width under them. -->
+              <div v-if="about.length || e.description" class="event-head__more">
+                <div v-if="about.length" class="event-head__about">
+                  <template v-for="(someone, index) in about" :key="someone.key">
+                    <span v-if="index" aria-hidden="true"> & </span>
+                    <router-link
+                      v-if="someone.id"
+                      class="fam-quiet-link"
+                      :to="`/people/${someone.id}`"
+                      >{{
+                        someone.name
+                      }}</router-link
+                    >
+                    <span v-else>{{ someone.name }}</span>
+                  </template>
+                </div>
+                <div v-if="e.description" class="event-head__summary">{{ e.description }}</div>
+              </div>
             </div>
             <div v-if="auth.canWrite && anchorId" class="event-head__actions">
               <Button
@@ -403,6 +411,35 @@ function deleted() {
   font-size: 12.5px;
   color: var(--color-text-muted);
   overflow-wrap: anywhere;
+}
+/* A phone: the icon, the eyebrow and the title in a row beside the actions; the rest of the
+   header under them at the card's full width. */
+.event-head--phone {
+  display: grid;
+  grid-template-areas:
+    'media lead actions'
+    'more more more';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: 14px;
+}
+.event-head--phone .event-head__icon {
+  grid-area: media;
+}
+.event-head--phone .event-head__copy {
+  display: contents;
+}
+.event-head--phone .event-head__lead {
+  grid-area: lead;
+}
+.event-head--phone .event-head__more {
+  grid-area: more;
+  margin-top: 10px;
+}
+.event-head--phone .event-head__more > :first-child {
+  margin-top: 0;
+}
+.event-head--phone .event-head__actions {
+  grid-area: actions;
 }
 .event-head__actions {
   display: flex;
