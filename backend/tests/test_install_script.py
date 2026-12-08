@@ -321,6 +321,9 @@ case "$*" in
 "compose version" | info | "compose config --quiet" | "compose up -d") ;;
 "compose ps -q app") echo f00d ;;
 inspect*) echo healthy ;;
+"compose exec"*" list")
+	[ -z "$ACCOUNTS" ] || printf '%s\n' "$ACCOUNTS"
+	;;
 "compose exec"*)
 	cat > "$ACCOUNT_STDIN"
 	status=${ACCOUNT_REPLY%%:*}
@@ -334,7 +337,7 @@ ADMIN_PASSWORD = "unicorn tram 1999"
 
 
 def _start_with_fake_docker(
-    tmp_path: Path, reply: str
+    tmp_path: Path, reply: str, accounts: str = ""
 ) -> tuple[subprocess.CompletedProcess[str], Path, str]:
     stubs = tmp_path / "bin"
     stubs.mkdir()
@@ -346,6 +349,7 @@ def _start_with_fake_docker(
         DOCKER_LOG=str(log),
         ACCOUNT_STDIN=str(stdin),
         ACCOUNT_REPLY=reply,
+        ACCOUNTS=accounts,
         FAMILY_ADMIN_PASSWORD=ADMIN_PASSWORD,
     )
     target = tmp_path / "family"
@@ -397,3 +401,20 @@ def test_a_refused_first_account_stops_and_keeps_the_setup_code(tmp_path: Path) 
     assert result.returncode != 0
     assert "The password must be at least 6 characters" in result.stderr
     assert _env(target)["BOOTSTRAP_CODE"]
+
+
+def test_an_install_with_accounts_gets_no_new_admin_and_loses_the_setup_code(
+    tmp_path: Path,
+) -> None:
+    # The code is still in .env, but someone registered on the web page.
+    result, target, command_lines = _start_with_fake_docker(
+        tmp_path,
+        "0:Created the account 'anna', an admin.",
+        accounts="misaka\tadmin\t2026-12-08 22:00",
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert " create " not in command_lines
+    assert not (tmp_path / "account.stdin").exists()
+    assert "already has accounts" in result.stdout
+    assert "BOOTSTRAP_CODE" not in _env(target)

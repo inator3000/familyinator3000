@@ -678,9 +678,25 @@ create_admin() {
 		"$APP_PYTHON" -m inator_backend_kit.accounts "$APP_AUTH_BUNDLE" \
 		create --username "$1" --admin --password-stdin 2>&1
 }
+# The accounts the install has, one per line; nothing on an empty install.
+list_accounts() {
+	docker compose exec -T -u 10001:10001 app \
+		"$APP_PYTHON" -m inator_backend_kit.accounts "$APP_AUTH_BUNDLE" list </dev/null
+}
 
 account=0
+# The setup code left in .env does not mean the install is empty: someone may
+# have registered on the web page, or this directory points at a database
+# that has accounts. Then no account is made here, and the code goes.
+existing=0
 if [ "$started" = 1 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
+	accounts=$(list_accounts) || die "could not ask the app for its accounts (see above)"
+	if [ -n "$accounts" ]; then
+		existing=1
+		say "This install already has accounts; the setup code opens nothing any more."
+	fi
+fi
+if [ "$existing" = 0 ] && [ "$started" = 1 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
 	if [ "$interactive" = 1 ]; then
 		if confirm "Create the first account (the admin) now?" y; then
 			attempts=0
@@ -716,8 +732,8 @@ if [ "$started" = 1 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
 		account=1
 	fi
 fi
-if [ "$account" = 1 ]; then
-	say "$message"
+if [ "$account" = 1 ] || [ "$existing" = 1 ]; then
+	[ "$account" = 0 ] || say "$message"
 	# Once an account exists the code opens nothing, and the app warns while
 	# it is set: restart without it.
 	env_unset BOOTSTRAP_CODE
