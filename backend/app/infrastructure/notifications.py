@@ -2,7 +2,7 @@
 (``app.application.notices.events``) on its tables, the inbox always, Web
 Push always, and ntfy always, to each account's own topic once it sets one
 (Settings → Notifications); a public demo (``FAMILY_DEMO=1``) has the inbox
-only, without the daily Close family digest. The installation's VAPID key is
+only (the daily digest, push only, goes nowhere there). The installation's VAPID key is
 ``WEB_PUSH_VAPID_KEY_FILE`` (``/app/data-secrets/web-push-vapid.key`` in
 Compose), made once by the entrypoint; ``WEB_PUSH_VAPID_PRIVATE_KEY`` wins
 when set. An account's ntfy access token is stored encrypted with the
@@ -70,22 +70,28 @@ def push() -> InstallationPush:
     return push_for_installation(_session, PushSubscription)
 
 
-@lru_cache
-def installation() -> InstallationNotifications:
+def build(*, demo: bool) -> InstallationNotifications:
+    """The installation's notifications; ``demo`` (a public demo,
+    ``FAMILY_DEMO=1``) keeps them in the inbox: no Web Push, no ntfy, so the
+    daily digest (push only) goes nowhere while each date still reaches the bell."""
+
     return notifications_for_installation(
         EVENTS,
         TABLES,
         _session,
-        # A public demo (FAMILY_DEMO=1) delivers to the inbox only: nothing
-        # leaves the server, and no daily digest is put together either.
-        push=None if config.FAMILY_DEMO else push(),
+        push=None if demo else push(),
         # A bad NTFY_* entry stops the start, naming the variable.
-        ntfy=False if config.FAMILY_DEMO else ntfy_sender_from_env(),
+        ntfy=False if demo else ntfy_sender_from_env(),
         # Quiet hours and the dates a notice names on each account's Preferences.
         preferences_model=UserPreferences,
         # The day's Close family dates (the kit's daily-notices job).
-        daily=None if config.FAMILY_DEMO else DAILY,
+        daily=DAILY,
     )
+
+
+@lru_cache
+def installation() -> InstallationNotifications:
+    return build(demo=config.FAMILY_DEMO)
 
 
 def notifier() -> Notifier:

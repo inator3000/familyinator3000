@@ -7,7 +7,7 @@ shared account open to anyone must not do: uploads (photos and scans, files
 for missing media, GEDCOM imports, pictures), changes to the account itself
 and its sign-ins, invites and members, API tokens, deleting a workspace, the
 instance's administration and every notice that would leave the server (Web
-Push, ntfy, the daily Close family digest). Everything else works as it does
+Push, ntfy; the daily digest is pushed, so it goes nowhere). Everything else works as it does
 anywhere: a visitor may add, edit and delete people, families, events,
 places and sources; the next reset puts the seed back. The server is the
 guard; the app's controls only say so in advance.

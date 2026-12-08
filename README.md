@@ -384,8 +384,9 @@ else; nothing below applies then.
   account and workspace pictures); changes to the account (password, email,
   sign-in settings; its sign-ins are not listed, since every visitor shares
   them); new accounts, invites and members; API tokens; deleting a workspace;
-  Settings → Instance. Nothing leaves the server: no Web Push, no ntfy, no
-  daily Close family digest, and their settings are off. The app's controls
+  Settings → Instance. Nothing leaves the server: no Web Push, no ntfy (so no
+  daily digest, which is pushed), and their settings are off; the Close family
+  dates still reach the bell. The app's controls
   say so before anyone tries. Everything else works: people, families,
   events, places, sources, the tree, the map, the GEDCOM export.
 - `FAMILY_DEMO_RESET_MINUTES` (60) is how often the operator resets the data,

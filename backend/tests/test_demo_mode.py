@@ -16,7 +16,7 @@ import pytest_asyncio
 from app import config
 from app.transport.http.demo import next_reset_at
 from tests.app_http import app_request, app_request_raw
-from tests.family_support import Member, member, name
+from tests.family_support import Member, member, name, vital
 from tests.media_support import image_bytes, multipart, upload
 
 BACKEND = Path(__file__).resolve().parents[1]
@@ -209,10 +209,10 @@ print(wired.push is None, wired.ntfy is None, DAILY_JOB in wired.periodic_jobs()
 """
 
 
-@pytest.mark.parametrize(("demo", "printed"), [("1", "True True False"), ("0", "False False True")])
+@pytest.mark.parametrize(("demo", "printed"), [("1", "True True True"), ("0", "False False True")])
 def test_nothing_leaves_a_demo_server(demo: str, printed: str) -> None:
-    """Web Push, ntfy and the daily Close family digest are not wired in a
-    demo (its inbox still is); an ordinary instance has all three."""
+    """A demo wires neither Web Push nor ntfy, as its process starts; the
+    daily look still runs (the bell's dates). An ordinary instance has all."""
 
     result = subprocess.run(
         [sys.executable, "-c", _CHANNELS],
@@ -225,6 +225,40 @@ def test_nothing_leaves_a_demo_server(demo: str, printed: str) -> None:
     )
     assert result.returncode == 0, result.stderr[-2000:]
     assert result.stdout.strip().splitlines()[-1] == printed
+
+
+@pytest.mark.asyncio
+async def test_a_demo_tells_close_family_dates_in_the_bell(visitor: Member) -> None:
+    """The day's look in a demo's wiring: the date reaches the bell, and
+    nothing is queued for a channel that would leave the server."""
+
+    from inator_backend_kit.notifications import DAILY_JOB
+    from sqlalchemy import select
+
+    from app.application.notices.close_dates import DAILY
+    from app.infrastructure import notifications
+    from db.models import NotificationDelivery
+
+    ivan = await visitor.person(
+        name("Ivan", "Kovalenko"), birth=vital("5 DEC 1920"), death=vital("5 DEC 1990")
+    )
+    await visitor.ok("POST", "/api/me/close-family", {"person_ids": [ivan["id"]]})
+    wired = notifications.build(demo=True)
+    assert (wired.push, wired.ntfy) == (None, None)
+    assert DAILY_JOB in wired.periodic_jobs()
+
+    # 09:05 in Kyiv, past the default time of the day's notices.
+    await DAILY.run(
+        wired.notifier, notifications.sessions(), now=datetime(2026, 12, 5, 7, 5, tzinfo=UTC)
+    )
+    bell = await visitor.ok("GET", "/api/notifications")
+    assert sorted(one["title"] for one in bell["items"]) == [
+        "Ivan Kovalenko died 36 years ago",
+        "Ivan Kovalenko would be 106",
+    ]
+    async with notifications.sessions()() as db:
+        channels = (await db.scalars(select(NotificationDelivery.channel))).all()
+    assert set(channels) <= {"inbox"}, channels
 
 
 @pytest.mark.parametrize(

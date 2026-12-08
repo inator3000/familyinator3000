@@ -240,11 +240,11 @@ describe('demo notice in the frame', () => {
   })
 })
 
-async function openSettingsPage(section: string, info: Record<string, unknown>) {
+async function openSettingsPage(section: string, info: Record<string, unknown>, me: object = ME) {
   const { demo } = await import('../../src/lib/demo')
   demo.value = info as never
   const { useAuthStore } = await import('../../src/stores/auth')
-  useAuthStore().applyUser(ME as never)
+  useAuthStore().applyUser(me as never)
   const { openSettings } = await import('./settingsDialog')
   wrapper = (await openSettings(section)).wrapper
 }
@@ -260,6 +260,16 @@ describe('demo settings', () => {
     await openSettingsPage(section, ON)
     expect(document.body.querySelector('[data-testid="demo-off"]')?.textContent).toContain(words)
   })
+
+  it.each(['users', 'registration'])(
+    'Instance → %s says it is off in the demo, should the shared account be an admin',
+    async (section) => {
+      await openSettingsPage(section, ON, { ...ME, is_admin: true })
+      expect(document.body.querySelector('[data-testid="demo-off"]')?.textContent).toContain(
+        "The instance's administration is off in the demo.",
+      )
+    },
+  )
 
   it('offers no password change or picture on the shared account', async () => {
     await openSettingsPage('account', ON)

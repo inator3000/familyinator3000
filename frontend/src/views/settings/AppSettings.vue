@@ -155,6 +155,8 @@ const DEMO_OFF: Record<string, string> = {
   sessions: 'The demo account is shared, so its sign-ins are not listed here.',
   members: 'Members are off in the demo: it has one shared account.',
   'member-invites': 'Invites are off in the demo: it has one shared account.',
+  users: "The instance's administration is off in the demo.",
+  registration: "The instance's administration is off in the demo.",
 }
 
 // ── Account ────────────────────────────────────────────────────────────

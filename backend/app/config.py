@@ -105,7 +105,7 @@ DB_ENGINE_DEFAULTS = {
 # the server refuses uploads (photos, scans, GEDCOM files, pictures), the shared
 # account's own settings (password, email, sign-ins), invites and members, API
 # tokens, deleting a workspace and the instance's administration; nothing
-# leaves the server (no Web Push, no ntfy, no daily Close family notices).
+# leaves the server (no Web Push, no ntfy: the bell only).
 # Every page says the data is reset every FAMILY_DEMO_RESET_MINUTES (60),
 # counted from midnight UTC, which is when the operator's scheduler runs
 # ``scripts.demo_reset``.
