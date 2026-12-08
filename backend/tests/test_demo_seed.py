@@ -89,8 +89,8 @@ def test_a_day_in_both_calendars_is_written_as_the_julian_one() -> None:
         "Q1",
         "Larysa Kosach",
         P569=[
-            _claim(_time("1871-02-13", calendar=JULIAN)),
             _claim(_time("1871-02-25")),
+            _claim(_time("1871-02-13", calendar=JULIAN)),
         ],
     )
     assert build_seed.best_date(item, "P569") == "@#DJULIAN@ 13 FEB 1871"
