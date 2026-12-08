@@ -1,4 +1,4 @@
-"""A public demo (``FAMILY_DEMO=1``, README "Demo instance").
+"""A public demo (``FAMILY_DEMO=1``, docs/administration/public-demo.md).
 
 ``GET /api/demo`` says whether this instance is one, and then when its data
 is next reset, the shared account the sign-in page offers and where the

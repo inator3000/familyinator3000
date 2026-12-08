@@ -51,9 +51,9 @@ services:
       - data-secrets:/app/data-secrets
     environment:
       FAMILY_FILES_DIR: /app/family-files
-      # The installation's Web Push key, made by the first start (README "Notifications").
+      # The installation's Web Push key, made by the first start (docs/install/backup-and-restore.md).
       WEB_PUSH_VAPID_KEY_FILE: /app/data-secrets/web-push-vapid.key
-      # The keyring of the ntfy tokens, made by the migration step (README "Notifications").
+      # The keyring of the ntfy tokens, made by the migration step (docs/install/backup-and-restore.md).
       DATA_ENCRYPTION_KEYRING_FILE: /app/data-secrets/keyring.json
       # Existing self-hosted installs keep one-command pull/up upgrades. The
       # managed ci-kit deployment explicitly exports AUTO_MIGRATE=0.

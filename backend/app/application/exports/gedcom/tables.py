@@ -12,7 +12,7 @@ PRODUCT_VERSION = "0.1.0"
 EXTENSION_URI = (
     "https://gitea.misaka.ai/inator3000/familyinator3000/src/branch/main/docs/gedcom-extensions.md#"
 )
-# The extension tags the 7.0 writer itself uses (``docs/gedcom-extensions.md``).
+# The extension tags the 7.0 writer itself uses (``docs/reference/gedcom-extensions.md``).
 EXTENSION_TAGS = (
     "_ABBR", "_DATE", "_FREL", "_KIND", "_LIVING", "_MILT", "_MREL", "_PATR", "_PLAC",
     "_PRIM", "_RUFNAME", "_SEPR", "_SOUR", "_STAT", "_TYPE", "_URL", "_VALUE",

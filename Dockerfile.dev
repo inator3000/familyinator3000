@@ -110,7 +110,7 @@ COPY --link=true \
     backend/scripts/demo_reset.py \
     backend/scripts/demo_photos.py \
     scripts/
-# A public demo's seed (FAMILY_DEMO=1, README "Demo instance"); its builder
+# A public demo's seed (FAMILY_DEMO=1, docs/administration/public-demo.md); its builder
 # and the builder's cache stay out of the image.
 COPY --link=true backend/scripts/demo/seed.json scripts/demo/
 COPY --link=true backend/alembic.ini ./

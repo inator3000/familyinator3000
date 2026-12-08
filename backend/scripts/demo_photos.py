@@ -1,5 +1,5 @@
 """The demo's portraits: fetched once from Wikimedia Commons into a cache on
-the demo's host, then read from there by every reset (README "Demo instance").
+the demo's host, then read from there by every reset (docs/administration/public-demo.md).
 
     python -m scripts.demo_photos
 

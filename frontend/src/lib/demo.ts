@@ -2,7 +2,7 @@ import { computed, ref } from 'vue'
 import { api } from '../api/client'
 import type { DemoInfo } from '../api/contracts'
 
-// A public demo (FAMILY_DEMO=1 on the server, README "Demo instance"). The
+// A public demo (FAMILY_DEMO=1 on the server, docs/administration/public-demo.md). The
 // server refuses uploads, the shared account's own settings and every
 // notice that would leave it; the app only says so before anyone tries.
 // Off (and nothing shown) until GET /demo says on.

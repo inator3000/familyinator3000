@@ -31,3 +31,7 @@ frontend/dist/
 
 # The demo seed builder's Wikidata cache (scripts/demo/build_seed.py)
 backend/scripts/demo/.cache/
+
+# Docs site build (npm run docs:build in docs/)
+docs/.vitepress/cache/
+docs/.vitepress/dist/

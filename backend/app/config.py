@@ -101,7 +101,7 @@ DB_ENGINE_DEFAULTS = {
     "idle_in_transaction_session_timeout_seconds": 60,
 }
 
-# A public demo (docs: README "Demo instance"): off unless FAMILY_DEMO=1. On,
+# A public demo (docs/administration/public-demo.md): off unless FAMILY_DEMO=1. On,
 # the server refuses uploads (photos, scans, GEDCOM files, pictures), the shared
 # account's own settings (password, email, sign-ins), invites and members, API
 # tokens, deleting a workspace and the instance's administration; nothing

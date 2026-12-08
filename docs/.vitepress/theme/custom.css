@@ -1,0 +1,152 @@
+/* The app's colours: a periwinkle brand on a near-black background, gold as the accent. */
+:root {
+  --vp-c-brand-1: #5a6fd8;
+  --vp-c-brand-2: #6f82e6;
+  --vp-c-brand-3: #8b9ef7;
+  --vp-c-brand-soft: rgba(139, 158, 247, 0.16);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #8b9ef7 30%, #f2c97d);
+  --vp-button-brand-text: #0b0d1c;
+  --vp-button-brand-hover-text: #0b0d1c;
+  --vp-button-brand-active-text: #0b0d1c;
+}
+
+.dark {
+  --vp-c-bg: #161719;
+  --vp-c-bg-alt: #1c1d20;
+  --vp-c-bg-elv: #222327;
+  --vp-c-bg-soft: #222327;
+  --vp-c-brand-1: #a5b4fa;
+  --vp-c-brand-2: #8b9ef7;
+  --vp-c-brand-3: #8b9ef7;
+}
+
+/* Screenshots: a thin frame so dark shots stand off a dark page. */
+.vp-doc img.shot {
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+
+.vp-doc .phone-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.vp-doc .phone-shots img {
+  width: 240px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+}
+
+/* The landing page under the features: a desktop shot, three phone shots, a closing line. */
+.home-shots,
+.home-phones,
+.home-more {
+  max-width: 1152px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.home-shots {
+  margin-top: 48px;
+}
+
+.home-shots img {
+  width: 100%;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 12px;
+}
+
+.home-phones p {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 24px;
+  margin: 32px 0;
+}
+
+.home-phones img {
+  width: 220px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 16px;
+}
+
+.home-more {
+  margin-bottom: 64px;
+  text-align: center;
+}
+
+.home-more h2 {
+  margin: 24px 0 12px;
+  font-size: 24px;
+  font-weight: 600;
+}
+
+.home-more p {
+  max-width: 720px;
+  margin: 0 auto 12px;
+  color: var(--vp-c-text-2);
+  line-height: 1.7;
+}
+
+.home-more a {
+  color: var(--vp-c-brand-1);
+  font-weight: 500;
+}
+
+/* The hero's logo: the app icon, drawn large. */
+.VPHero .image-src {
+  max-width: 220px;
+  max-height: 220px;
+  border-radius: 48px;
+}
+
+/* The landing page's features: the icon and the title on one row, the title
+   centred beside the icon (wrapping there when long), the details below across
+   the card. The selectors outweigh VPFeature's scoped .box/.icon rules. */
+.VPFeatures .VPFeature .box:has(> .icon) {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  column-gap: 14px;
+  align-items: center;
+}
+
+.VPFeatures .VPFeature .box > .icon {
+  margin-bottom: 0;
+}
+
+.VPFeatures .VPFeature .box:has(> .icon) > .title {
+  text-wrap: balance;
+}
+
+.VPFeatures .VPFeature .box:has(> .icon) > .details,
+.VPFeatures .VPFeature .box:has(> .icon) > .link-text {
+  grid-column: 1 / -1;
+  align-self: start;
+}
+
+.VPFeatures .VPFeature .box:has(> .icon) > .details {
+  padding-top: 16px;
+}
+
+/* Tablet widths (768-959px): the nav bar's five links and the full search box
+   do not fit and the page scrolled sideways. The search box is icon-only
+   there, as it is on phones; its shortcut still opens it. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNavBarSearch .DocSearch-Button {
+    width: auto;
+    padding: 0 10px;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Search-Icon {
+    top: 0;
+    margin-right: 0;
+  }
+
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder,
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Keys {
+    display: none;
+  }
+}

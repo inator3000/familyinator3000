@@ -1,4 +1,4 @@
-"""Reset a public demo to its seed (README "Demo instance").
+"""Reset a public demo to its seed (docs/administration/public-demo.md).
 
     python -m scripts.demo_reset
 
