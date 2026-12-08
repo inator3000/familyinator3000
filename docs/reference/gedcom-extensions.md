@@ -8,6 +8,7 @@ here, and the import reads them back.
 | --- | --- |
 | **GEDCOM 7.0** | `HEAD.SCHMA` declares every extension tag the export writes itself, each with the address of its section below, such as `…/reference/gedcom-extensions#_stat` |
 | **GEDCOM 5.5.1** | The same tags, without a schema |
+| **Files exported before** | Named the same sections at the project's former address. Familyinator imports them exactly as before |
 | **Lines kept from an import** | A line another program wrote, which Familyinator has no field for, is written back with its own tag where it came from, and is not declared here |
 
 See [Export](../guides/export) and [Import a GEDCOM file](../guides/import-gedcom).

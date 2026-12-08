@@ -9,9 +9,10 @@ VERSIONS = ("7.0", "5.5.1")
 PRODUCT = "FAMILYINATOR3000"
 PRODUCT_NAME = "Familyinator3000"
 PRODUCT_VERSION = "0.1.0"
-EXTENSION_URI = (
-    "https://gitea.misaka.ai/inator3000/familyinator3000/src/branch/main/docs/gedcom-extensions.md#"
-)
+# Where HEAD.SCHMA says each of the tags below is described: the public reference page, one
+# section per tag (#_stat, ...). Files exported before named the same sections on the
+# project's Gitea; the import reads a tag's lines whatever address its schema gives.
+EXTENSION_URI = "https://family.inator3000.app/reference/gedcom-extensions#"
 # The extension tags the 7.0 writer itself uses (``docs/reference/gedcom-extensions.md``).
 EXTENSION_TAGS = (
     "_ABBR", "_DATE", "_FREL", "_KIND", "_LIVING", "_MILT", "_MREL", "_PATR", "_PLAC",
