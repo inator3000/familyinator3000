@@ -327,20 +327,21 @@ fetch() {
 first_install=1
 [ -f .env ] && first_install=0
 
-# This machine's address on a private network, if it has one. The app
-# refuses a plain-HTTP origin on a public address, so a server with only a
-# public one gets no http:// default.
+# This machine's address on a private network, if it reaches the world
+# through one. The app refuses a plain-HTTP origin on a public address, so a
+# server on a public one gets no http:// default. The default route's source
+# address decides: hostname -I also lists Docker's own bridges (172.17.0.1...),
+# which every host running this has. Without ip: the first 10.x or 192.168.x
+# address hostname -I lists (Docker's 172.16.0.0/12 pools left out).
 lan_address() {
-	addrs=$(hostname -I 2>/dev/null) || addrs=
-	[ -n "$addrs" ] || addrs=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }') || addrs=
-	for addr in $addrs; do
+	addr=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }') || addr=
+	if [ -n "$addr" ]; then
 		case $addr in
-		10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*)
-			printf '%s' "$addr"
-			return 0
-			;;
+		10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*) printf '%s' "$addr" ;;
 		esac
-	done
+		return 0
+	fi
+	hostname -I 2>/dev/null | tr ' ' '\n' | grep -E '^(10|192\.168)\.' | head -n 1 | tr -d '\n' || true
 }
 
 # check_url URL: an origin (scheme, host, port), with no path.
@@ -681,8 +682,10 @@ request = urllib.request.Request(
     sys.argv[1] + "/auth/register", data=body, method="POST",
     headers={"Content-Type": "application/json",
              "Origin": os.environ["BROWSER_SESSION_PUBLIC_ORIGIN"]})
+# The app is on the loopback of this container: no proxy from the environment.
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 try:
-    urllib.request.urlopen(request, timeout=60).read()
+    opener.open(request, timeout=60).read()
 except urllib.error.HTTPError as error:
     try:
         detail = json.load(error).get("detail")
@@ -694,6 +697,9 @@ except urllib.error.HTTPError as error:
         detail = "; ".join(str(item.get("msg", item)) for item in detail)
     print(detail or "HTTP %d" % error.code)
     sys.exit(2 if error.code < 500 else 1)
+except OSError as error:
+    print("the app did not answer: %s" % (getattr(error, "reason", None) or error))
+    sys.exit(1)
 '
 
 register() {

@@ -243,6 +243,50 @@ def test_a_lan_address_without_https(tmp_path: Path) -> None:
     assert env["APP_PORT"] == "9400"
 
 
+def _stub(directory: Path, name: str, output: str | None) -> None:
+    script = directory / name
+    script.write_text("#!/bin/sh\n" + (f"printf '%s\\n' '{output}'\n" if output else "exit 1\n"))
+    script.chmod(0o755)
+
+
+@pytest.mark.parametrize(
+    ("route", "addresses", "default"),
+    [
+        # A server on a public address, with Docker's bridges beside it: the
+        # app refuses a public plain-HTTP origin, so there is no default.
+        ("1.1.1.1 via 203.0.113.1 dev eth0 src 203.0.113.5", "203.0.113.5 172.17.0.1", None),
+        (
+            "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.1.20",
+            "192.168.1.20 172.17.0.1",
+            "192.168.1.20",
+        ),
+        # Without ip: hostname -I, Docker's 172.16.0.0/12 pools left out.
+        (None, "172.17.0.1 10.0.0.7", "10.0.0.7"),
+    ],
+)
+def test_the_default_address_is_a_private_one(
+    tmp_path: Path, route: str | None, addresses: str, default: str | None
+) -> None:
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    _stub(stubs, "ip", route)
+    _stub(stubs, "hostname", addresses)
+    env = _clean_env(PATH=f"{stubs}{os.pathsep}{os.environ['PATH']}")
+    target = tmp_path / "family"
+
+    result = _run(target, env=env, check=False)
+
+    if default is None:
+        assert result.returncode != 0
+        assert "--url" in result.stderr
+        assert not (target / ".env").exists()
+    else:
+        assert result.returncode == 0, result.stderr
+        written = _env(target)
+        assert written["BROWSER_SESSION_PUBLIC_ORIGIN"] == f"http://{default}:9100"
+        assert written["APP_BIND_ADDRESS"] == "0.0.0.0"
+
+
 def test_without_a_terminal_it_asks_nothing_and_stops(tmp_path: Path) -> None:
     result = subprocess.run(
         ["sh", str(SCRIPT), "--no-start", "--dir", str(tmp_path / "family")],
