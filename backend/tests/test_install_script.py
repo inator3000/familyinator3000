@@ -98,6 +98,11 @@ def _compose_config(target: Path) -> dict | None:
     return json.loads(result.stdout)
 
 
+def _value(config_value: str) -> str:
+    """A value as the container gets it: `compose config` prints each $ as $$."""
+    return config_value.replace("$$", "$")
+
+
 def test_bundled_database_install(tmp_path: Path) -> None:
     target = tmp_path / "family"
     result = _run(target, "--url", "https://family.example.com/")
@@ -142,10 +147,9 @@ def test_bundled_database_install(tmp_path: Path) -> None:
         assert "db" in config["services"]
         app = config["services"]["app"]
         assert "db" in app["depends_on"]
-        assert app["environment"]["DATABASE_URL"] == env["DATABASE_URL"]
-        assert (
-            config["services"]["db"]["environment"]["POSTGRES_PASSWORD"] == env["POSTGRES_PASSWORD"]
-        )
+        assert _value(app["environment"]["DATABASE_URL"]) == env["DATABASE_URL"]
+        db_environment = config["services"]["db"]["environment"]
+        assert _value(db_environment["POSTGRES_PASSWORD"]) == env["POSTGRES_PASSWORD"]
         assert app["ports"][0]["host_ip"] == "127.0.0.1"
         assert app["ports"][0]["published"] == "9100"
 
@@ -170,7 +174,8 @@ def test_external_database_install(tmp_path: Path) -> None:
     config = _compose_config(target)
     if config is not None:
         assert set(config["services"]) == {"app"}
-        assert config["services"]["app"]["environment"]["DATABASE_URL"] == env["DATABASE_URL"]
+        app_environment = config["services"]["app"]["environment"]
+        assert _value(app_environment["DATABASE_URL"]) == env["DATABASE_URL"]
 
 
 def test_every_install_has_its_own_secrets(tmp_path: Path) -> None:
