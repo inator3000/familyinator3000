@@ -865,7 +865,7 @@ describe('the person page’s actions', () => {
     expect(scrolled).toEqual(['person-photos'])
   })
 
-  // PR #55 r3: a birth father unlinked from a family that keeps an adoptive mother leaves the
+  // PR #55: a birth father unlinked from a family that keeps an adoptive mother leaves the
   // family's birth slot empty. The server counts one parent missing there; so does the page.
   it('offers only the parent the server counts missing, and adds them as a birth parent', async () => {
     await open('', (person) => {

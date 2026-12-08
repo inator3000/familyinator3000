@@ -240,7 +240,7 @@ def test_hostile_xmp_is_refused_at_once_not_after_minutes():
         b"<x:xmpmeta>" + b"<a:GPS>" * 60_000,
         b'<rdf:Description a:GPS="' * 20_000,
         b"<x:xmpmeta " + b"a" * 400_000 + b":GPSLatitude='1'/>",
-        b"<x:xmpmeta " + b"a" * 400_000 + b"/>",  # a run naming nothing (r2)
+        b"<x:xmpmeta " + b"a" * 400_000 + b"/>",  # a run naming nothing
     ):
         out = io.BytesIO()
         Image.new("RGB", (16, 16), "teal").save(out, "WEBP", xmp=xmp)
