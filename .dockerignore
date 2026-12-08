@@ -10,3 +10,4 @@ frontend/dist
 __pycache__
 *.pyc
 family-files
+backend/scripts/demo/.cache
