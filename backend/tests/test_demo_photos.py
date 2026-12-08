@@ -208,6 +208,8 @@ async def test_below_the_disk_reserve_the_seed_loads_without_portraits(
         raise InsufficientStorageError("storage.insufficient", "below the reserve")
 
     monkeypatch.setattr(store, "check_free_space", full)
+    # An earlier reset added portraits; this one adds none and says so.
+    (tmp_path / demo_photos.ADDED_MARK).write_text("1\n")
     counts = await reset(store=store, sessions=api_database.session_factory, photos=tmp_path)
     assert counts["portraits"] == 0 and counts["people"] > 0
     visitor = await _visitor()
