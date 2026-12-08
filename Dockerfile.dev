@@ -107,13 +107,17 @@ COPY --link=true \
     backend/scripts/entrypoint.py \
     backend/scripts/runtime_launcher.py \
     backend/scripts/secret_storage.py \
+    backend/scripts/demo_reset.py \
     scripts/
+# A public demo's seed (FAMILY_DEMO=1, README "Demo instance"); its builder
+# and the builder's cache stay out of the image.
+COPY --link=true backend/scripts/demo/seed.json scripts/demo/
 COPY --link=true backend/alembic.ini ./
 # scripts/ is copied file by file: the entrypoint must import from what is
 # here, so a module it needs and the list misses fails this build, not every
 # command of the image. Nothing connects; -B writes no bytecode.
 RUN DATABASE_URL=postgresql+asyncpg://image-check@127.0.0.1:1/none \
-    /app/backend/.venv/bin/python -B -c "import scripts.entrypoint, scripts.secret_storage"
+    /app/backend/.venv/bin/python -B -c "import scripts.entrypoint, scripts.secret_storage, scripts.demo_reset"
 COPY --link=true --from=backend-test /tmp/backend-checks-passed /tmp/backend-checks-passed
 COPY --link=true --from=frontend /app/frontend/dist /app/static
 EXPOSE 8000
