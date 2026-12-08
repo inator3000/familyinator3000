@@ -1,6 +1,7 @@
 [project]
 name = "familyinator3000"
 version = "0.1.0"
+license = "AGPL-3.0-only"
 description = "Self-hosted family history: people, relationships, events, places, sources and photos"
 requires-python = ">=3.14"
 dependencies = [
