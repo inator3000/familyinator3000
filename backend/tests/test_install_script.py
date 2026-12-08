@@ -309,3 +309,82 @@ def test_without_a_terminal_it_asks_nothing_and_stops(tmp_path: Path) -> None:
     assert result.returncode != 0
     assert "--yes" in result.stderr
     assert not (tmp_path / "family" / ".env").exists()
+
+
+# A docker that answers what install.sh asks while it starts the app. It
+# records every command line; the account command's stdin goes to a file, and
+# its answer (exit status, then the line it prints) comes from ACCOUNT_REPLY.
+FAKE_DOCKER = r"""#!/bin/sh
+printf '%s\n' "$*" >> "$DOCKER_LOG"
+case "$*" in
+"compose version --short") echo 2.40.3 ;;
+"compose version" | info | "compose config --quiet" | "compose up -d") ;;
+"compose ps -q app") echo f00d ;;
+inspect*) echo healthy ;;
+"compose exec"*)
+	cat > "$ACCOUNT_STDIN"
+	status=${ACCOUNT_REPLY%%:*}
+	echo "${ACCOUNT_REPLY#*:}"
+	exit "$status"
+	;;
+*) ;;
+esac
+"""
+ADMIN_PASSWORD = "unicorn tram 1999"
+
+
+def _start_with_fake_docker(
+    tmp_path: Path, reply: str
+) -> tuple[subprocess.CompletedProcess[str], Path, str]:
+    stubs = tmp_path / "bin"
+    stubs.mkdir()
+    (stubs / "docker").write_text(FAKE_DOCKER)
+    (stubs / "docker").chmod(0o755)
+    log, stdin = tmp_path / "docker.log", tmp_path / "account.stdin"
+    env = _clean_env(
+        PATH=f"{stubs}{os.pathsep}{os.environ['PATH']}",
+        DOCKER_LOG=str(log),
+        ACCOUNT_STDIN=str(stdin),
+        ACCOUNT_REPLY=reply,
+        FAMILY_ADMIN_PASSWORD=ADMIN_PASSWORD,
+    )
+    target = tmp_path / "family"
+    result = subprocess.run(
+        ["sh", str(SCRIPT), "--yes", "--dir", str(target), "--admin", "anna",
+         "--url", "https://family.example.org"],
+        env=env,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        start_new_session=True,
+        check=False,
+    )
+    return result, target, log.read_text()
+
+
+def test_the_first_account_s_password_goes_to_the_container_on_stdin_only(
+    tmp_path: Path,
+) -> None:
+    result, target, command_lines = _start_with_fake_docker(
+        tmp_path, "0:Created the account 'anna', an admin."
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert ADMIN_PASSWORD not in command_lines
+    assert (tmp_path / "account.stdin").read_text() == f"{ADMIN_PASSWORD}\n"
+    assert "Created the account 'anna', an admin." in result.stdout
+    assert ADMIN_PASSWORD not in result.stdout + result.stderr
+    # Once the account exists the setup code opens nothing: it leaves .env.
+    assert "BOOTSTRAP_CODE" not in _env(target)
+
+
+def test_a_refused_first_account_stops_and_keeps_the_setup_code(tmp_path: Path) -> None:
+    result, target, _command_lines = _start_with_fake_docker(
+        tmp_path,
+        "5:accounts: The password must be at least 6 characters and at most 72 UTF-8 bytes",
+    )
+
+    assert result.returncode != 0
+    assert "The password must be at least 6 characters" in result.stderr
+    assert _env(target)["BOOTSTRAP_CODE"]

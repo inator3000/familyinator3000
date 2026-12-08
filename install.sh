@@ -39,10 +39,10 @@ APP_FILES_WHAT="photos and scans"
 # Settings this script takes from the environment start with this prefix:
 # FAMILY_URL, FAMILY_IMAGE, FAMILY_ADMIN_PASSWORD... (see --help).
 OPT_PREFIX=FAMILY
-# Inside the app container: an interpreter (for the first account's request)
-# and the API's own address.
-APP_PYTHON=/usr/local/bin/python
-APP_INTERNAL_API=http://127.0.0.1:8000/api
+# Inside the app container: the interpreter that runs the app, and its auth
+# bundle, which backend-kit's account command makes the first account with.
+APP_PYTHON=/app/backend/.venv/bin/python
+APP_AUTH_BUNDLE=app.main:auth
 # --- end of the app block ---------------------------------------------------
 
 set -eu
@@ -668,43 +668,15 @@ if [ "$opt_start" = 1 ] && confirm "$start_question" y; then
 fi
 
 # --- The first account ------------------------------------------------------
-# The app's own first-account path: POST /auth/register with BOOTSTRAP_CODE,
-# sent from inside the app container (the host needs no HTTP client). The
-# code and the origin come from the container's environment; the username
-# and password from stdin, so neither shows in a process list.
-REGISTER_PY='
-import json, os, sys, urllib.error, urllib.request
-username = sys.stdin.readline().rstrip("\n")
-password = sys.stdin.readline().rstrip("\n")
-body = json.dumps({"username": username, "password": password,
-                   "invite_code": os.environ.get("BOOTSTRAP_CODE", "")}).encode()
-request = urllib.request.Request(
-    sys.argv[1] + "/auth/register", data=body, method="POST",
-    headers={"Content-Type": "application/json",
-             "Origin": os.environ["BROWSER_SESSION_PUBLIC_ORIGIN"]})
-# The app is on the loopback of this container: no proxy from the environment.
-opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-try:
-    opener.open(request, timeout=60).read()
-except urllib.error.HTTPError as error:
-    try:
-        detail = json.load(error).get("detail")
-    except Exception:
-        detail = None
-    if isinstance(detail, dict):
-        detail = detail.get("message") or detail.get("code")
-    elif isinstance(detail, list):
-        detail = "; ".join(str(item.get("msg", item)) for item in detail)
-    print(detail or "HTTP %d" % error.code)
-    sys.exit(2 if error.code < 500 else 1)
-except OSError as error:
-    print("the app did not answer: %s" % (getattr(error, "reason", None) or error))
-    sys.exit(1)
-'
-
-register() {
-	printf '%s\n%s\n' "$1" "$2" | docker compose exec -T -u 10001:10001 app \
-		"$APP_PYTHON" -I -S -c "$REGISTER_PY" "$APP_INTERNAL_API"
+# backend-kit's account command in the app container: the sign-up page's own
+# rules and code. The first account of an empty install is its admin, and once
+# it exists BOOTSTRAP_CODE opens nothing. The password goes over stdin, so it
+# shows in no process list. It prints one line: what it did, or why it refused
+# (exit 3: the username is taken, 5: against the rules; others: not the input).
+create_admin() {
+	printf '%s\n' "$2" | docker compose exec -T -u 10001:10001 app \
+		"$APP_PYTHON" -m inator_backend_kit.accounts "$APP_AUTH_BUNDLE" \
+		create --username "$1" --admin --password-stdin 2>&1
 }
 
 account=0
@@ -724,24 +696,28 @@ if [ "$started" = 1 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
 					say "  The two passwords differ."
 					continue
 				fi
-				if message=$(register "$admin" "$password"); then
+				message=$(create_admin "$admin" "$password") && status=0 || status=$?
+				if [ "$status" = 0 ]; then
 					account=1
 					break
 				fi
-				say "  Refused: $message"
+				say "  Refused: ${message#accounts: }"
+				# Another name or password cannot help with anything else.
+				case $status in 3 | 5) ;; *) break ;; esac
 			done
 			password=
 			secret=
-			[ "$account" = 1 ] || warn "no account was created; register on the web page with the setup code (below)"
+			[ "$account" = 1 ] || warn "no account was created; register on the web page with the setup code, or from the command line (below)"
 		fi
 	elif [ -n "$opt_admin" ] && [ -n "$opt_admin_password" ]; then
 		admin=$opt_admin
-		message=$(register "$admin" "$opt_admin_password") || die "the first account was refused: $message"
+		message=$(create_admin "$admin" "$opt_admin_password") ||
+			die "the first account was refused: ${message#accounts: }"
 		account=1
 	fi
 fi
 if [ "$account" = 1 ]; then
-	say "Created the account '$admin', the instance's admin."
+	say "$message"
 	# Once an account exists the code opens nothing, and the app warns while
 	# it is set: restart without it.
 	env_unset BOOTSTRAP_CODE
@@ -761,6 +737,7 @@ if [ "$account" = 0 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
 	say "The first account: open $url/register and enter the setup code that"
 	say "  grep ^BOOTSTRAP_CODE= $install_dir/.env"
 	say "shows. Then remove that line from .env ($APP_DOCS/install/docker-compose)."
+	say "Or from the command line: $APP_DOCS/administration/accounts#from-the-command-line"
 fi
 case $url in
 https://*) say "Point your reverse proxy at $bind:$port: $APP_DOCS/install/reverse-proxy" ;;

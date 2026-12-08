@@ -121,6 +121,14 @@ COPY --link=true backend/alembic.ini ./
 # command of the image. Nothing connects; -B writes no bytecode.
 RUN DATABASE_URL=postgresql+asyncpg://image-check@127.0.0.1:1/none \
     /app/backend/.venv/bin/python -B -c "import scripts.entrypoint, scripts.secret_storage, scripts.demo_photos, scripts.demo_reset as d; assert d.SEED_PATH.is_file()"
+# The operator's account command (docs/administration/accounts.md) runs
+# `python -m inator_backend_kit.accounts app.main:auth ...` in this image, and
+# install.sh makes the first account with it: the app's bundle must load here
+# and carry the command's operator. Placeholders only; nothing connects.
+RUN DATABASE_URL=postgresql+asyncpg://image-check@127.0.0.1:1/none \
+    JWT_SECRET=image-check-placeholder-not-for-runtime-use \
+    BROWSER_SESSION_PUBLIC_ORIGIN=https://image-check.invalid \
+    /app/backend/.venv/bin/python -B -c "import inator_backend_kit.accounts, app.main as m; assert m.auth.accounts is not None"
 COPY --link=true --from=backend-test /tmp/backend-checks-passed /tmp/backend-checks-passed
 COPY --link=true --from=frontend /app/frontend/dist /app/static
 EXPOSE 8000

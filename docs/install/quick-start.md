@@ -33,8 +33,11 @@ Every question shows a default; Enter keeps it.
 Then it offers to start the app (`docker compose up -d`), waits until
 `/api/ready` answers, and asks for the first account's username and
 password (twice, not shown). That account is the instance admin. The script
-registers it with the setup code, the same way the **Register** page does,
-then takes `BOOTSTRAP_CODE` out of `.env` and restarts the app.
+creates it with the app's
+[account command](../administration/accounts#from-the-command-line), which
+follows the **Register** page's rules. The password goes to the command on
+stdin and never appears in a process list. The script then takes
+`BOOTSTRAP_CODE` out of `.env` and restarts the app.
 
 Optional features are not asked: single sign-on ([Sign-in](./sign-in)),
 ntfy, the map tiles and the rest go into `.env` later, see
@@ -95,5 +98,6 @@ FAMILY_ADMIN_PASSWORD='a long password' \
 
 The database URL and the password are read from the environment only: as
 options they would show in the process list. Without both `--admin` and
-`FAMILY_ADMIN_PASSWORD`, `--yes` creates no account, and the script says how
-to register on the web page with the setup code.
+`FAMILY_ADMIN_PASSWORD`, `--yes` creates no account. The script then says how
+to register on the web page with the setup code, or you can create the account
+later [from the command line](../administration/accounts#from-the-command-line).

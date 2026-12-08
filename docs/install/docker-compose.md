@@ -91,6 +91,16 @@ set.
 3. Remove `BOOTSTRAP_CODE` from `.env`. Once an account exists it is ignored,
    and the app logs one warning while it is still set.
 
+Or create it from the command line instead of steps 1–2. That account is
+the admin too, and the setup code opens nothing afterwards:
+
+```sh
+docker compose exec app /app/backend/.venv/bin/python -m inator_backend_kit.accounts \
+  app.main:auth create --username anna
+```
+
+It asks for the password twice ([Accounts from the command line](../administration/accounts#from-the-command-line)).
+
 Every new account starts with an empty archive of its own. Add yourself as
 the first person and choose **This is me**, so the app knows whose family it
 is, or [import a GEDCOM file](../guides/import-gedcom). Next, invite the people you share with:

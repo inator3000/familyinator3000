@@ -43,7 +43,9 @@ sh install.sh
 
 It asks for the address, the port, the photo directory and the database (a
 PostgreSQL next to the app, or your own), writes `.env` and
-`docker-compose.yml`, starts the app and creates the first account. See
+`docker-compose.yml`, starts the app and creates the first account (with the
+app's [account command](https://family.inator3000.app/administration/accounts#from-the-command-line),
+which also sets a forgotten password). See
 [Quick start](https://family.inator3000.app/install/quick-start). To set up by
 hand instead, follow
 [Install with Docker Compose](https://family.inator3000.app/install/docker-compose).
