@@ -3,13 +3,42 @@
 Each group reads the workspace's own list query, so it finds what the list
 finds (any script) and nothing of another workspace; the closest titles come
 first, at most ``limit`` per group, with the list's total and a link to it.
+
+The search has a time budget: once it is spent, the groups not asked yet
+answer ``timeout`` with no hits. Here that clock is the test's own and stands
+still unless a test moves it, so a slow CI runner cannot turn a group into an
+empty ``timeout`` (the release gate's flaky ``places[postgresql]``, #297).
 """
 
 from __future__ import annotations
 
+import inator_backend_kit.search as kit_search
 import pytest
 
+from app.application import search as providers
 from tests.family_support import Member, member, name
+
+
+class _Clock:
+    """The search budget's clock: still until a test moves it."""
+
+    def __init__(self) -> None:
+        self.now = 0.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+@pytest.fixture(autouse=True)
+def budget_clock(monkeypatch) -> _Clock:
+    clock = _Clock()
+    real = kit_search.run_search
+
+    async def run_search(*args, **kwargs):
+        return await real(*args, **{**kwargs, "clock": clock})
+
+    monkeypatch.setattr(kit_search, "run_search", run_search)
+    return clock
 
 
 async def _search(m: Member, q: str, **query) -> dict:
@@ -48,6 +77,7 @@ async def test_each_group_finds_its_own_workspace_rows_only(api_database) -> Non
     assert [group["key"] for group in answer["groups"]] == ["people", "places", "sources"]
     for key, own_id in mine.items():
         group = _group(answer, key)
+        assert group["error"] is None, key
         assert [hit["id"] for hit in group["hits"]] == [own_id], key
         assert group["total"] == 1, key
         assert group["hits"][0]["url"] == f"/{key}/{own_id}"
@@ -84,6 +114,42 @@ async def test_a_name_in_another_script_is_found_after_title_matches(api_databas
 
     assert [hit["id"] for hit in people["hits"]] == [latin, cyrillic]
     assert people["hits"][1]["score"] < people["hits"][0]["score"]
+
+
+@pytest.mark.asyncio
+async def test_groups_past_a_spent_budget_answer_timeout_not_an_empty_list(
+    api_database, budget_clock, monkeypatch
+) -> None:
+    """People run past the budget: they still answer, the places and sources
+    after them say ``timeout`` (not "nothing found"), and they answer again
+    on the next search."""
+
+    alice = await member(api_database, "alice")
+    person = (await alice.person(name("Ostap", "Kovalenko")))["id"]
+    await _place(alice, "Kovalenkivka")
+    await _source(alice, "Kovalenko letters")
+    people_search = providers.PeopleProvider.search
+
+    async def slow_people(self, *args, **kwargs):
+        result = await people_search(self, *args, **kwargs)
+        budget_clock.now += 2.5
+        return result
+
+    monkeypatch.setattr(providers.PeopleProvider, "search", slow_people)
+
+    answer = await _search(alice, "Kovalenk")
+
+    people = _group(answer, "people")
+    assert people["error"] is None
+    assert [hit["id"] for hit in people["hits"]] == [person]
+    for key in ("places", "sources"):
+        group = _group(answer, key)
+        assert (group["error"], group["hits"], group["total"]) == ("timeout", [], None), key
+
+    monkeypatch.setattr(providers.PeopleProvider, "search", people_search)
+    again = await _search(alice, "Kovalenk")
+
+    assert [_group(again, key)["total"] for key in ("people", "places", "sources")] == [1, 1, 1]
 
 
 @pytest.mark.asyncio
