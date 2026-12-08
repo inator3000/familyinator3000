@@ -438,6 +438,9 @@ describe('the Timeline’s Upcoming order', () => {
       await visit(address)
       const sheet = withTheStyles()
       try {
+        // The kit's sheet is in force (it lays the switch's segments out as a grid), so a kit
+        // rule that stopped the switch growing would fail the next line, not pass unseen.
+        expect(getComputedStyle(orderControl()).display, address).toBe('grid')
         expect(reachesItsRowsEnd(orderControl()), address).toBe(true)
         if (address.includes('upcoming')) {
           expect(orderControl().parentElement!.contains(rangeButton())).toBe(true)
