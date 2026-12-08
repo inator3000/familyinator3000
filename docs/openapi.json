@@ -10960,6 +10960,19 @@
             ],
             "title": "Invite Code"
           },
+          "locale": {
+            "anyOf": [
+              {
+                "maxLength": 35,
+                "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locale"
+          },
           "password": {
             "maxLength": 72,
             "minLength": 6,

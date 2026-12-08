@@ -164,6 +164,8 @@ OWN_RULE = {
     # A device's name is one line by backend-kit push's own rule (value_error by name).
     ("POST", "/api/push/subscribe"),
     ("PATCH", "/api/push/devices/device_id"),
+    # The sign-up's locale is a BCP 47 tag too (backend-kit 2.29).
+    ("POST", "/api/auth/register", ("locale",)),
 }
 
 
@@ -200,6 +202,7 @@ async def test_every_text_field_is_one_line_or_named_multi_line(api_database, me
             named != ["text_not_single_line"]
             and not path.startswith("/api/name-forms")
             and (method, path) not in OWN_RULE
+            and (method, path, field) not in OWN_RULE
         ):
             wrong.append((field, "kept", status, str(body)[:160]))
     assert wrong == [], wrong

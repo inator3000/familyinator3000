@@ -350,8 +350,17 @@ def _start_with_fake_docker(
     )
     target = tmp_path / "family"
     result = subprocess.run(
-        ["sh", str(SCRIPT), "--yes", "--dir", str(target), "--admin", "anna",
-         "--url", "https://family.example.org"],
+        [
+            "sh",
+            str(SCRIPT),
+            "--yes",
+            "--dir",
+            str(target),
+            "--admin",
+            "anna",
+            "--url",
+            "https://family.example.org",
+        ],
         env=env,
         stdin=subprocess.DEVNULL,
         capture_output=True,
