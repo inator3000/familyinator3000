@@ -10,7 +10,8 @@ export default defineConfig({
   base: '/',
   appearance: 'dark',
   lastUpdated: false,
-  srcExclude: ['README.md', '**/node_modules/**'],
+  // gedcom-extensions.md: the old address GEDCOM files exported before name; a stub for the repository only.
+  srcExclude: ['README.md', 'gedcom-extensions.md', '**/node_modules/**'],
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }],
     ['meta', { name: 'theme-color', content: '#1c1d20' }],
