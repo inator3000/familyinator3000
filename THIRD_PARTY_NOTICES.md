@@ -33,6 +33,16 @@ in its container image, that comes from elsewhere and keeps its own license.
   (<https://creativecommons.org/publicdomain/zero/1.0/>). No Wikipedia text is
   used. The demo credits Wikidata on its sign-in page and above the account.
 
+### The demo's portraits (Wikimedia Commons)
+
+- Not in this repository or its image: `scripts.demo_photos` fetches them on
+  the demo's host from Wikimedia Commons (<https://commons.wikimedia.org/>),
+  each the file the person's Wikidata item names as its image.
+- License: only files Commons marks as public domain or CC0 are kept; any
+  other licence is skipped. Each kept photo carries its credit (author,
+  licence, Commons file page) as its description, and the demo credits
+  Wikimedia Commons on its sign-in page and above the account.
+
 ## Shipped in the built frontend
 
 The frontend bundle includes these direct dependencies, installed from npm at

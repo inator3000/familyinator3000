@@ -419,6 +419,24 @@ e.g. hourly with cron:
 0 * * * * cd /srv/family-demo && docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_reset
 ```
 
+Portraits: for each person whose Wikidata item names one, Wikimedia Commons'
+800-pixel rendering, public-domain and CC0 files only, fetched once on the
+demo's host into `FAMILY_DEMO_PHOTOS_DIR` (a persistent directory; mount it
+into the container, e.g. `./demo-photos:/app/demo-photos`, owned by
+10001:10001):
+
+```bash
+docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_photos
+```
+
+One request a second under a User-Agent naming this project; a file under
+another licence is skipped with the reason (`<key>.refused`), one Commons no
+longer has is remembered (`<key>.missing`), and an unexpected answer stops the
+run (exit 1) keeping what it has: run it again to resume. Every reset then
+adds each cached portrait to its person, with its author, licence and source
+page as the photo's description; the reset never fetches. Without the
+directory the demo has no portraits. The pictures are never committed.
+
 `python -m scripts.demo.build_seed` rebuilds the seed from the Wikidata
 revisions it pins (`--refresh` reads the latest ones); see its docstring.
 

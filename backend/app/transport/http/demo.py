@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import re
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from fastapi import APIRouter
 from starlette.responses import JSONResponse
@@ -106,10 +107,25 @@ DATA_CREDIT = DemoCreditOut(
 )
 
 
-def demo_credits() -> list[DemoCreditOut]:
-    """Where the demo's data comes from."""
+# The portraits (scripts.demo_photos): public-domain and CC0 files only, each
+# photo's own credit (author, licence, source page) in its description.
+PORTRAITS_CREDIT = DemoCreditOut(
+    what="Portraits",
+    label="Wikimedia Commons (public domain, CC0)",
+    url="https://commons.wikimedia.org/",
+)
 
-    return [DATA_CREDIT]
+
+def demo_credits() -> list[DemoCreditOut]:
+    """Where the demo's data comes from, and its portraits when the host has
+    them (``FAMILY_DEMO_PHOTOS_DIR`` holds any)."""
+
+    photos = config.FAMILY_DEMO_PHOTOS_DIR
+    try:
+        portraits = photos is not None and any(Path(photos).glob("*.json"))
+    except OSError:
+        portraits = False
+    return [DATA_CREDIT, PORTRAITS_CREDIT] if portraits else [DATA_CREDIT]
 
 
 class DemoGuard:

@@ -19,6 +19,17 @@ gives the same data.
 
 The seed is Wikidata's (CC0 1.0; ``scripts/demo/NOTICE``): each person's
 facts cite their item at the revision the seed was built from.
+
+Each person whose portrait ``scripts.demo_photos`` cached once
+(``FAMILY_DEMO_PHOTOS_DIR``: public-domain and CC0 files from Wikimedia
+Commons only) gets it as a photo linked to them, added on the server's side
+through the app's own upload command (decoded, thumbnailed and recorded as an
+upload's is; uploads themselves stay off in a demo), with its credit (author,
+licence, source page) as the photo's description and a square from its top
+as the person's portrait. The reset itself never fetches: a person whose
+portrait is not cached has none, a cached file the decoder refuses is skipped
+with a line on stderr, and with the file store below its disk reserve the
+seed loads without portraits.
 """
 
 from __future__ import annotations
@@ -101,6 +112,86 @@ async def _wipe_and_make_account(sessions, password: str, store) -> tuple[UUID, 
     for archive in archives:
         store.remove_workspace(archive)
     return ids
+
+
+def portrait_crop(width: int, height: int) -> dict:
+    """The largest square of a picture, from its top on a tall one (faces
+    are near the top of a portrait), centred on a wide one; in fractions."""
+
+    side = min(width, height)
+    w, h = side / width, side / height
+    return {"x": (1 - w) / 2, "y": 0.0, "w": w, "h": h}
+
+
+def credit_text(credit: dict) -> str:
+    """«Wikimedia Commons: <file> · <author> · <licence> · <source page>»."""
+
+    return " · ".join(
+        (
+            f"Wikimedia Commons: {credit['file']}",
+            credit["author"],
+            credit["licence"],
+            credit["source"],
+        )
+    )
+
+
+@dataclass
+class _Portraits:
+    """Adds a person's cached portrait as an uploaded photo is added, but on
+    the server's side, and cuts their portrait from it. Never a request to
+    Commons: only the cache is read."""
+
+    sessions: Any
+    store: Any
+    cache: Path
+    actor: UUID
+    count: int = 0
+
+    async def __call__(self, loader: _Loader, seed: dict, person: dict) -> None:
+        from inator_backend_kit.context import OperationContext
+
+        from app.application.errors import InvalidInputError
+        from app.application.media import commands
+        from app.contracts.media import MediaKind, MediaLinkIn
+        from app.transport.dependencies import get_file_limits, mutation_uow_factory
+        from scripts.demo_photos import cached
+
+        found = cached(self.cache, seed["image"]) if seed.get("image") else None
+        if found is None:
+            return
+        data, credit = found
+        meta = commands.UploadMeta(
+            kind=MediaKind.PHOTO,
+            title=person["display_name"],
+            link=MediaLinkIn(person_id=UUID(person["id"])),
+        )
+        async with self.sessions() as db:
+            try:
+                stored = await commands.upload_media(
+                    [commands.Upload(file_name=credit["file"], data=data)],
+                    meta,
+                    OperationContext(actor_id=self.actor, workspace_id=UUID(loader.workspace)),
+                    db,
+                    mutation_uow_factory(db),
+                    self.store,
+                    get_file_limits(),
+                )
+            except InvalidInputError as refused:
+                # One bad file in the cache must not keep the demo closed.
+                print(
+                    f"demo reset: skipped the cached portrait {credit['file']}: {refused}",
+                    file=sys.stderr,
+                )
+                return
+        media = stored.items[0]
+        await loader.send("PATCH", f"/api/media/{media.id}", {"description": credit_text(credit)})
+        await loader.send(
+            "PUT",
+            f"/api/people/{person['id']}/portrait",
+            {"media_id": str(media.id), "crop": portrait_crop(media.width, media.height)},
+        )
+        self.count += 1
 
 
 @dataclass
@@ -198,6 +289,8 @@ class _Loader:
         return made["id"]
 
     revisions: dict[str, int] = field(default_factory=dict)
+    # The person's cached portrait, added to them once they are made.
+    portraits: _Portraits | None = None
 
     def cite(self, citation: dict) -> dict:
         return {"source_id": self.sources[citation["person"]], "page": citation["page"]}
@@ -218,6 +311,8 @@ class _Loader:
         made = await self.send("POST", "/api/people", body)
         self.people[seed["key"]] = made
         self.counts["people"] += 1
+        if self.portraits is not None:
+            await self.portraits(self, seed, made)
         for name in made["names"]:
             await self.send(
                 "POST",
@@ -307,9 +402,13 @@ async def _open_to_visitors(sessions) -> None:
         await db.commit()
 
 
-async def reset(seed_path: Path = SEED_PATH, *, store=None, sessions=None) -> dict[str, int]:
-    """Wipe the demo and load its seed; the counts of what was loaded.
-    ``sessions`` is the app's database (its session factory) unless given."""
+async def reset(
+    seed_path: Path = SEED_PATH, *, store=None, sessions=None, photos: Path | None = None
+) -> dict[str, int]:
+    """Wipe the demo and load its seed, each person with their portrait from
+    the cache ``photos`` (``FAMILY_DEMO_PHOTOS_DIR``) when it is there; the
+    counts of what was loaded. ``sessions`` is the app's database (its session
+    factory) unless given."""
 
     refuse_unless_demo()
     import httpx
@@ -318,6 +417,7 @@ async def reset(seed_path: Path = SEED_PATH, *, store=None, sessions=None) -> di
     from app.infrastructure.file_store import get_file_store
     from app.main import app
     from db.session import get_session
+    from scripts.demo_photos import photos_dir
 
     sessions = sessions if sessions is not None else get_session()
     seed = json.loads(seed_path.read_text(encoding="utf-8"))
@@ -326,7 +426,8 @@ async def reset(seed_path: Path = SEED_PATH, *, store=None, sessions=None) -> di
     # a load that fails leaves it closed until the next reset.
     loading_password = secrets.token_urlsafe(24)
     store = store if store is not None else get_file_store()
-    _user, personal = await _wipe_and_make_account(sessions, loading_password, store)
+    photos = photos if photos is not None else photos_dir()
+    user, personal = await _wipe_and_make_account(sessions, loading_password, store)
 
     origin = config_origin()
     transport = httpx.ASGITransport(app=app)
@@ -339,11 +440,32 @@ async def reset(seed_path: Path = SEED_PATH, *, store=None, sessions=None) -> di
         )
         signed_in.raise_for_status()
         client.headers["authorization"] = f"Bearer {signed_in.json()['access_token']}"
-        loader = _Loader(client, revisions={q: int(r) for q, r in seed["wikidata"].items()})
+        portraits = _Portraits(sessions, store, photos, user) if _room_for(photos, store) else None
+        loader = _Loader(
+            client,
+            revisions={q: int(r) for q, r in seed["wikidata"].items()},
+            portraits=portraits,
+        )
         for index, archive in enumerate(seed["archives"]):
             await loader.archive(archive, index == 0, str(personal))
     await _open_to_visitors(sessions)
-    return loader.counts
+    return {**loader.counts, "portraits": portraits.count if portraits else 0}
+
+
+def _room_for(photos: Path | None, store) -> bool:
+    """Portraits to add and room for them: the store's disk reserve, checked
+    once (an upload checks it before each file); below it, none are added."""
+
+    from inator_backend_kit import InsufficientStorageError
+
+    if not photos:
+        return False
+    try:
+        store.check_free_space()
+    except InsufficientStorageError:
+        print("demo reset: the file store is below its disk reserve; no portraits", file=sys.stderr)
+        return False
+    return True
 
 
 def config_origin() -> str:

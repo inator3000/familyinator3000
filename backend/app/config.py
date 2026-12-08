@@ -122,6 +122,9 @@ if not 0 < FAMILY_DEMO_RESET_MINUTES <= 1440 or 1440 % FAMILY_DEMO_RESET_MINUTES
     raise RuntimeError(
         f"FAMILY_DEMO_RESET_MINUTES must divide a day (60, 30, 120, …): {_RESET_MINUTES} does not"
     )
+# The demo's portraits, fetched once by ``scripts.demo_photos`` (a persistent
+# directory of the host's, a Compose mount); unset, the demo has none.
+FAMILY_DEMO_PHOTOS_DIR = os.getenv("FAMILY_DEMO_PHOTOS_DIR", "").strip() or None
 # The shared account the demo's sign-in page offers. Public on purpose.
 FAMILY_DEMO_USERNAME = "demo"
 FAMILY_DEMO_PASSWORD = "familyinator3000"
