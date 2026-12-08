@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- ui-kit 3.1.0 (from 3.0.0): a date's qualifier goes two rows of three up to 767px (was 520px), and the raised thumb covers only the chosen segment (it covered one on each row on a phone, «Between» chosen).
 - ui-kit 3.0.0 (from 2.77.0): the kit drops its v1 components, `style.css` and the `naive-ui` / `@vicons/ionicons5` peers; every page here already used `@inator/ui-kit/v2`, so nothing changes on screen. The kit's stylesheet (`core.css`) is about 140 KB smaller.
 
 - **Accounts from the command line.** `docker compose exec app /app/backend/.venv/bin/python -m inator_backend_kit.accounts app.main:auth create --username anna [--admin]` creates an account in the app container, `set-password --username anna` gives one a new password, and `list` shows the usernames, admin flags and creation times. The password is asked twice and not shown, or piped in with `--password-stdin`. It is never an option and never printed. `create` follows the Register page's rules and gives the account its own archive. On an empty install the account is the admin, and `BOOTSTRAP_CODE` opens nothing afterwards. `set-password` signs the account out everywhere, as a reset link does. `install.sh` now creates the first account this way instead of registering over HTTP with the setup code; what it asks and prints is the same. The image build checks that the command loads the app's auth. Docs: Administration → Accounts and invites → From the command line. Backend kit 2.30.0 (from 2.27.0).
