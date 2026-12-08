@@ -226,9 +226,16 @@ def test_a_lan_address_without_https(tmp_path: Path) -> None:
     assert env["APP_BIND_ADDRESS"] == "0.0.0.0"
     assert env["APP_PORT"] == "9300"
 
+    # The published port follows the address it served.
+    _run(target, "--url", "http://192.168.1.20:9400")
+
+    assert _env(target)["APP_PORT"] == "9400"
+
     _run(target, "--url", "https://family.example.com")
 
-    assert "BROWSER_SESSION_ALLOW_INSECURE" not in _env(target)
+    env = _env(target)
+    assert "BROWSER_SESSION_ALLOW_INSECURE" not in env
+    assert env["APP_PORT"] == "9400"
 
 
 def test_without_a_terminal_it_asks_nothing_and_stops(tmp_path: Path) -> None:

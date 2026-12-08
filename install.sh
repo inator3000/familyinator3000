@@ -327,10 +327,20 @@ fetch() {
 first_install=1
 [ -f .env ] && first_install=0
 
+# This machine's address on a private network, if it has one. The app
+# refuses a plain-HTTP origin on a public address, so a server with only a
+# public one gets no http:// default.
 lan_address() {
-	addr=$(hostname -I 2>/dev/null | awk '{ print $1 }') || addr=
-	[ -n "$addr" ] || addr=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }') || addr=
-	printf '%s' "${addr:-localhost}"
+	addrs=$(hostname -I 2>/dev/null) || addrs=
+	[ -n "$addrs" ] || addrs=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }') || addrs=
+	for addr in $addrs; do
+		case $addr in
+		10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*)
+			printf '%s' "$addr"
+			return 0
+			;;
+		esac
+	done
 }
 
 # check_url URL: an origin (scheme, host, port), with no path.
@@ -417,12 +427,28 @@ if [ "$first_install" = 0 ]; then
 	fi
 fi
 
+# follow_port NEW_URL: without a proxy the port in an http:// address is the
+# one to publish: a new install's, or a re-run's that published the old
+# address's port. --port wins.
+follow_port() {
+	[ -z "$opt_port" ] || return 0
+	case $1 in http://*) ;; *) return 0 ;; esac
+	[ -n "$(url_port "$1")" ] || return 0
+	if [ "$first_install" = 1 ] || [ "$port" = "$(url_port "$url")" ]; then
+		port=$(url_port "$1")
+	fi
+}
+
 ask_settings() {
 	tell ""
 	tell "The address people will open, with https:// behind a reverse proxy, or"
 	tell "http://<this machine's address>:<port> to try it on your own network."
 	default_url=$url
-	[ -n "$default_url" ] || default_url="http://$(lan_address):$port"
+	if [ -z "$default_url" ]; then
+		lan=$(lan_address)
+		[ -z "$lan" ] || default_url="http://$lan:$port"
+	fi
+	[ -n "$default_url" ] || [ "$interactive" = 1 ] || die "no address to use: pass --url"
 	while :; do
 		ask "Address" "$default_url"
 		candidate=${answer%/}
@@ -430,12 +456,8 @@ ask_settings() {
 		tell "  Give an address like https://family.example.com or http://192.168.1.20:$APP_DEFAULT_PORT (no path)."
 		[ "$interactive" = 1 ] || die "not an address: $answer"
 	done
+	follow_port "$candidate"
 	url=$candidate
-
-	# Without a proxy the port in an http:// address is the one to publish.
-	if [ "$first_install" = 1 ] && [ -z "$opt_port" ]; then
-		case $url in http://*) [ -z "$(url_port "$url")" ] || port=$(url_port "$url") ;; esac
-	fi
 	default_bind=$bind
 	if [ -z "$default_bind" ]; then
 		case $url in
@@ -530,8 +552,10 @@ else
 	elif [ "$interactive" = 0 ]; then
 		# --yes: the options given replace what they name; the rest stays.
 		if [ -n "$opt_url" ]; then
+			check_url "${opt_url%/}" || die "not an address: $opt_url"
+			url=$cur_url
+			follow_port "${opt_url%/}"
 			url=${opt_url%/}
-			check_url "$url" || die "not an address: $opt_url"
 		fi
 		if [ -n "$opt_bind" ]; then check_bind "$bind" || die "not an address: $bind"; fi
 		check_port "$port" || die "not a port: $port"
@@ -625,8 +649,17 @@ wait_ready() {
 }
 
 started=0
-if [ "$opt_start" = 1 ] && confirm "Start $APP_TITLE now (docker compose up -d)?" y; then
-	say "Starting; the first start downloads the image and migrates the database..."
+if [ "$first_install" = 1 ]; then
+	start_question="Start $APP_TITLE now (docker compose up -d)?"
+else
+	start_question="Apply the settings: (re)start $APP_TITLE (docker compose up -d)?"
+fi
+if [ "$opt_start" = 1 ] && confirm "$start_question" y; then
+	if [ "$first_install" = 1 ]; then
+		say "Starting; the first start downloads the image and migrates the database..."
+	else
+		say "Starting..."
+	fi
 	compose up -d || die "docker compose up failed (see above)"
 	wait_ready
 	say "$APP_TITLE is running: /api/ready answers."
