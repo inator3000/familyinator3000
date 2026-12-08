@@ -67,6 +67,11 @@ def photos_dir() -> Path | None:
     return Path(config.FAMILY_DEMO_PHOTOS_DIR) if config.FAMILY_DEMO_PHOTOS_DIR else None
 
 
+# Written by each reset that added portraits, removed by one that added none:
+# GET /api/demo credits Commons only while the demo shows its pictures.
+ADDED_MARK = ".portraits-added"
+
+
 def file_key(file_name: str) -> str:
     """A Commons file's name in the cache: its title (spaces, not
     underscores) hashed, so no name from outside ever becomes a path."""

@@ -449,7 +449,28 @@ async def reset(
         for index, archive in enumerate(seed["archives"]):
             await loader.archive(archive, index == 0, str(personal))
     await _open_to_visitors(sessions)
-    return {**loader.counts, "portraits": portraits.count if portraits else 0}
+    added = portraits.count if portraits else 0
+    _mark_portraits(photos, added)
+    return {**loader.counts, "portraits": added}
+
+
+def _mark_portraits(photos: Path | None, added: int) -> None:
+    """Whether this reset added portraits, for the demo's credits."""
+
+    from scripts.demo_photos import ADDED_MARK
+
+    if photos is None:
+        return
+    mark = photos / ADDED_MARK
+    try:
+        if added:
+            mark.write_text(f"{added}\n", encoding="utf-8")
+        else:
+            mark.unlink(missing_ok=True)
+    except OSError as error:
+        print(
+            f"demo reset: could not record the portraits for the credits: {error}", file=sys.stderr
+        )
 
 
 def _room_for(photos: Path | None, store) -> bool:

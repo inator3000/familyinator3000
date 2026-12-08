@@ -117,14 +117,11 @@ PORTRAITS_CREDIT = DemoCreditOut(
 
 
 def demo_credits() -> list[DemoCreditOut]:
-    """Where the demo's data comes from, and its portraits when the host has
-    them (``FAMILY_DEMO_PHOTOS_DIR`` holds any)."""
+    """Where the demo's data comes from, and its portraits when the last reset
+    added any (it leaves ``.portraits-added`` in ``FAMILY_DEMO_PHOTOS_DIR``)."""
 
     photos = config.FAMILY_DEMO_PHOTOS_DIR
-    try:
-        portraits = photos is not None and any(Path(photos).glob("*.json"))
-    except OSError:
-        portraits = False
+    portraits = photos is not None and (Path(photos) / ".portraits-added").is_file()
     return [DATA_CREDIT, PORTRAITS_CREDIT] if portraits else [DATA_CREDIT]
 
 

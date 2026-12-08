@@ -189,3 +189,50 @@ def test_the_seed_names_commons_files_only_by_name():
     seed = json.loads(demo_photos.SEED_PATH.read_text(encoding="utf-8"))
     names = demo_photos.files(seed)
     assert names and all("/" not in name and not name.startswith("http") for name in names)
+
+
+@pytest.mark.asyncio
+async def test_below_the_disk_reserve_the_seed_loads_without_portraits(
+    api_database, stores, tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    from inator_backend_kit import InsufficientStorageError
+
+    from tests.test_demo_reset import SEED, _visitor
+
+    store, _archives = stores
+    monkeypatch.setattr(config, "FAMILY_DEMO", True)
+    lesia = next(p for p in SEED["archives"][0]["people"] if p["key"] == "Q298033")
+    _fetch(tmp_path, _Commons([_page(lesia["image"], "pd", "Public domain")]), [lesia["image"]])
+
+    def full() -> None:
+        raise InsufficientStorageError("storage.insufficient", "below the reserve")
+
+    monkeypatch.setattr(store, "check_free_space", full)
+    counts = await reset(store=store, sessions=api_database.session_factory, photos=tmp_path)
+    assert counts["portraits"] == 0 and counts["people"] > 0
+    visitor = await _visitor()
+    monkeypatch.setattr(config, "FAMILY_DEMO_PHOTOS_DIR", str(tmp_path))
+    demo = await visitor.ok("GET", "/api/demo")
+    assert [one["label"] for one in demo["credits"]] == ["Wikidata (CC0)"], "no portraits shown"
+
+
+@pytest.mark.asyncio
+async def test_a_cached_file_the_decoder_refuses_is_skipped_and_the_demo_opens(
+    api_database, stores, tmp_path, monkeypatch: pytest.MonkeyPatch
+):
+    from tests.test_demo_reset import SEED, _in_first_archive, _visitor
+
+    store, _archives = stores
+    monkeypatch.setattr(config, "FAMILY_DEMO", True)
+    lesia = next(p for p in SEED["archives"][0]["people"] if p["key"] == "Q298033")
+    _fetch(tmp_path, _Commons([_page(lesia["image"], "pd", "Public domain")]), [lesia["image"]])
+    # The cached file damaged after it was fetched.
+    meta = json.loads((tmp_path / f"{file_key(lesia['image'])}.json").read_text())
+    (tmp_path / meta["picture"]).write_bytes(b"\xff\xd8\xff" + b"\0" * 64)
+
+    counts = await reset(store=store, sessions=api_database.session_factory, photos=tmp_path)
+    assert counts["portraits"] == 0
+    visitor = await _in_first_archive(await _visitor())
+    home = await visitor.ok("GET", "/api/me/home-person")
+    person = await visitor.ok("GET", f"/api/people/{home['person']['id']}")
+    assert person["display_name"].startswith("Лариса") and not person["portrait_url"]
