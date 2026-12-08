@@ -40,6 +40,7 @@ export default defineConfig({
         text: 'Install',
         items: [
           { text: 'Requirements', link: '/install/requirements' },
+          { text: 'Quick start (setup script)', link: '/install/quick-start' },
           { text: 'Docker Compose', link: '/install/docker-compose' },
           { text: 'Reverse proxy', link: '/install/reverse-proxy' },
           { text: 'Sign-in and single sign-on', link: '/install/sign-in' },

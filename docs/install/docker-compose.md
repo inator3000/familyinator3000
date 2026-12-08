@@ -3,6 +3,12 @@
 This page takes you from an empty directory to a running app and its first
 account, in four steps.
 
+::: tip The setup script does all of this
+[Quick start](./quick-start): `install.sh` asks for the address, the port,
+the photo directory and the database, generates the secrets, writes the two
+files, starts the app and creates the first account.
+:::
+
 ::: info Before you start
 Check the [requirements](./requirements): you need Docker with Compose v2 and
 an empty PostgreSQL 16+ database with a UTF-8 locale.
@@ -32,7 +38,7 @@ BROWSER_SESSION_PUBLIC_ORIGIN=https://family.example.com
 | Setting | What to put there |
 | --- | --- |
 | `APP_IMAGE` | The image and its version. Pin a version; see [Upgrading](./upgrading#choosing-an-image) |
-| `DATABASE_URL` | `postgresql+asyncpg://<user>:<password>@<host>:5432/<database>`. With the [Compose override](./requirements#no-postgresql-yet) the host is `db` |
+| `DATABASE_URL` | `postgresql+asyncpg://<user>:<password>@<host>:5432/<database>`. With the [bundled PostgreSQL](./requirements#no-postgresql-yet) the host is `db` |
 | `JWT_SECRET` | At least 32 bytes (`openssl rand -hex 32`), or the app refuses to start |
 | `BOOTSTRAP_CODE` | The setup code the first account registers with (`openssl rand -hex 16`) |
 | `BROWSER_SESSION_PUBLIC_ORIGIN` | The exact origin browsers use, such as `https://family.example.com`. The app refuses to start without it |
@@ -47,8 +53,8 @@ docker compose up -d
 docker compose logs -f app   # migrations run, then "Application startup complete"
 ```
 
-The app is then on **port 9100** of the host, bound to `127.0.0.1`
-(`APP_BIND_ADDRESS`). `/api/ready` answers 200 once it is up. Put a
+The app is then on **port 9100** of the host (`APP_PORT` moves it), bound to
+`127.0.0.1` (`APP_BIND_ADDRESS`). `/api/ready` answers 200 once it is up. Put a
 [reverse proxy](./reverse-proxy) with HTTPS in front of it.
 
 Compose also makes two places your data lives in:

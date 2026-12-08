@@ -1,0 +1,37 @@
+# PostgreSQL next to the app, for an install without a database server of
+# its own (docs/install/requirements.md). Compose reads it together with
+# docker-compose.yml when .env says
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
+# (install.sh writes that). The database is created on the first start with
+# POSTGRES_PASSWORD and lives in the pgdata volume: back it up
+# (docs/install/backup-and-restore.md).
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: familyinator
+      POSTGRES_DB: familyinator
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      # PostgreSQL 18 images keep their data below /var/lib/postgresql
+      # (in a directory per major version): mount that, not …/data.
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U familyinator -d familyinator"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    shm_size: 256m
+    restart: unless-stopped
+  app:
+    depends_on: &db
+      db:
+        condition: service_healthy
+  # The one-off migration steps (AUTO_MIGRATE=0, see docs/install/upgrading.md) need it too.
+  migrate:
+    depends_on: *db
+  migration-preflight:
+    depends_on: *db
+
+volumes:
+  pgdata:

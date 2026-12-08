@@ -56,6 +56,48 @@ jobs:
       - name: Check links between pages and their anchors
         run: npm run docs:check-links
 
+  # install.sh, the self-hoster's setup script: POSIX sh that shellcheck
+  # accepts, and the files it writes are a configuration Compose accepts
+  # (backend/tests/test_install_script.py checks what is in them).
+  install-script:
+    name: install-script
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ gitea.event.pull_request.head.sha || gitea.sha }}
+
+      - name: Set up Python (for shellcheck-py)
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.14"
+
+      - name: Lint install.sh
+        env:
+          CI_SHELLCHECK_VERSION: "0.11.0.1"
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --quiet \
+            "shellcheck-py==${CI_SHELLCHECK_VERSION}"
+          sh -n install.sh
+          shellcheck -s sh -S style install.sh
+
+      - name: Compose accepts what it writes
+        run: |
+          set -euo pipefail
+          if ! docker compose version >/dev/null 2>&1; then
+            echo "::warning::no docker compose on this runner; only the pytest module checks the files"
+            exit 0
+          fi
+          work=$(mktemp -d)
+          sh install.sh --yes --no-start --dir "$work/bundled" --url https://family.example.com
+          (cd "$work/bundled" && docker compose config --quiet && docker compose config --services | grep -qx db)
+          FAMILY_DATABASE_URL=postgresql://fam:secret@pg.example.lan:5432/fam \
+            sh install.sh --yes --no-start --dir "$work/external" --url https://family.example.com --database external
+          (cd "$work/external" && docker compose config --quiet && test "$(docker compose config --services)" = app)
+
   # Kept so the required status context stays `checks / release-ready
   # (pull_request)`. The entry point has its own aggregate job, but that job
   # lives inside ci-kit and would reach branch protection under a different
@@ -64,14 +106,16 @@ jobs:
   release-ready:
     name: release-ready
     if: ${{ always() }}
-    needs: [checks, docs]
+    needs: [checks, docs, install-script]
     runs-on: ubuntu-latest
     steps:
       - name: Require successful release gates
         env:
           CHECKS_RESULT: ${{ needs.checks.result }}
           DOCS_RESULT: ${{ needs.docs.result }}
+          INSTALL_SCRIPT_RESULT: ${{ needs.install-script.result }}
         run: |
           set -euo pipefail
           test "${CHECKS_RESULT}" = success
           test "${DOCS_RESULT}" = success
+          test "${INSTALL_SCRIPT_RESULT}" = success

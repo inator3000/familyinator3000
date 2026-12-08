@@ -76,6 +76,6 @@ One container next to your own PostgreSQL. Archives shared by invite with
 owner, editor and viewer roles, single sign-on with OpenID Connect, an
 installable web app with push notifications, and an HTTP API with tokens.
 
-[Install with Docker Compose →](/install/docker-compose)
+[Install with the setup script →](/install/quick-start)
 
 </div>

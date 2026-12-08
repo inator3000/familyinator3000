@@ -7,6 +7,7 @@ fine here too:
 
 - [Overview](overview.md), [Demo](demo.md)
 - Install: [requirements](install/requirements.md),
+  [quick start with the setup script](install/quick-start.md),
   [Docker Compose](install/docker-compose.md),
   [reverse proxy](install/reverse-proxy.md),
   [sign-in and single sign-on](install/sign-in.md),

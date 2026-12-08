@@ -14,7 +14,7 @@ database. Before you start, check that you have:
 
 The Compose file runs no database. Either create an empty database on your
 own PostgreSQL ([below](#the-database)), or run one next to the app with the
-[Compose override](#no-postgresql-yet).
+[second Compose file](#no-postgresql-yet).
 
 ::: warning Not the C locale
 The app refuses to migrate or start on a database created with the `C` or
@@ -46,48 +46,26 @@ To move a database created with the `C` or `POSIX` locale:
 ### No PostgreSQL yet
 
 Without a PostgreSQL server of your own, Compose can run one beside the app.
-Save this as `docker-compose.override.yml` next to `docker-compose.yml`
-(Compose reads both):
+The [setup script](./quick-start) does this by default. By hand, save
+`docker-compose.postgres.yml` from the release tag next to
+`docker-compose.yml`:
 
-```yaml
-services:
-  db:
-    image: postgres:18
-    environment:
-      POSTGRES_USER: familyinator
-      POSTGRES_DB: familyinator
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-    volumes:
-      # PostgreSQL 18 images keep their data below /var/lib/postgresql
-      # (in a directory per major version): mount that, not …/data.
-      - pgdata:/var/lib/postgresql
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U familyinator -d familyinator"]
-      interval: 5s
-      timeout: 5s
-      retries: 20
-    shm_size: 256m
-    restart: unless-stopped
-  app:
-    depends_on: &db
-      db:
-        condition: service_healthy
-  # The one-off migration steps (AUTO_MIGRATE=0, see Upgrading) need it too.
-  migrate:
-    depends_on: *db
-  migration-preflight:
-    depends_on: *db
-
-volumes:
-  pgdata:
+```bash
+curl -LO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/docker-compose.postgres.yml
 ```
 
-Then set in `.env`:
+<<< @/../docker-compose.postgres.yml
+
+Then set in `.env`, so that Compose reads both files:
 
 ```dotenv
-POSTGRES_PASSWORD=change-me
+COMPOSE_FILE=docker-compose.yml:docker-compose.postgres.yml
+POSTGRES_PASSWORD=change-me   # openssl rand -hex 24
 DATABASE_URL=postgresql+asyncpg://familyinator:change-me@db:5432/familyinator
 ```
+
+The database is created with that password on its first start and keeps it:
+changing `POSTGRES_PASSWORD` later locks the app out.
 
 Back up the `pgdata` volume's database like any other: see
 [Backup and restore](./backup-and-restore).

@@ -1,6 +1,6 @@
 # Reverse proxy
 
-The app speaks plain HTTP on port 9100. Anything beyond a LAN test needs a
+The app speaks plain HTTP on port 9100 (`APP_PORT`). Anything beyond a LAN test needs a
 reverse proxy with HTTPS in front of it: browser sessions use `Secure`
 cookies by default, and Web Push only works over HTTPS.
 

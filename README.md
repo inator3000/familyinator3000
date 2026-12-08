@@ -31,21 +31,24 @@ and the Roosevelts, from Wikidata. Sign in as `demo`, password
 
 ## Quick start
 
-You need Docker with Compose v2 and a PostgreSQL 16+ database with a UTF-8
-locale.
+You need Docker with Compose v2. In an empty directory, download the setup
+script, read it, run it:
 
 ```bash
 mkdir familyinator && cd familyinator
-curl -LO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/docker-compose.yml
-curl -L -o .env https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/.env.example
-# set APP_IMAGE, DATABASE_URL, JWT_SECRET, BOOTSTRAP_CODE and BROWSER_SESSION_PUBLIC_ORIGIN in .env
-docker compose up -d
+curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/install.sh
+less install.sh
+sh install.sh
 ```
 
-Then follow [Install with Docker Compose](https://family.inator3000.app/install/docker-compose)
-for the first account and the reverse proxy. Everything else is in the
-[documentation](https://family.inator3000.app); its source is
-[docs/](docs/README.md).
+It asks for the address, the port, the photo directory and the database (a
+PostgreSQL next to the app, or your own), writes `.env` and
+`docker-compose.yml`, starts the app and creates the first account. See
+[Quick start](https://family.inator3000.app/install/quick-start). To set up by
+hand instead, follow
+[Install with Docker Compose](https://family.inator3000.app/install/docker-compose).
+Everything else is in the [documentation](https://family.inator3000.app); its
+source is [docs/](docs/README.md).
 
 ## License
 

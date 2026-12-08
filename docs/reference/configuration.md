@@ -17,11 +17,21 @@ variable.
 | `BOOTSTRAP_CODE` | Only while the database has no account: the setup code the first account registers with (`openssl rand -hex 16`). Ignored once an account exists |
 | `APP_IMAGE` | The image to run, such as `ghcr.io/inator3000/familyinator3000:1.0.0`. Leave it unset for a source build |
 
+## The bundled database
+
+Only with PostgreSQL next to the app ([Requirements](../install/requirements#no-postgresql-yet)).
+
+| Variable | Meaning |
+| --- | --- |
+| `COMPOSE_FILE` | `docker-compose.yml:docker-compose.postgres.yml`, so Compose reads both files |
+| `POSTGRES_PASSWORD` | The database's password, set before its first start. Changing it later locks the app out |
+
 ## Network and sign-in
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_BIND_ADDRESS` | `127.0.0.1` | The host address the app's port 9100 listens on. `0.0.0.0` only for an intentional LAN exposure |
+| `APP_BIND_ADDRESS` | `127.0.0.1` | The host address the app's port listens on. `0.0.0.0` only for an intentional LAN exposure |
+| `APP_PORT` | `9100` | The host port the app is published on |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1,172.16.0.0/12` | Addresses whose `X-Forwarded-*` headers are trusted. Narrow it to your proxy |
 | `BROWSER_SESSION_ALLOW_INSECURE` | unset | `1` allows a plain-HTTP origin, local and LAN hosts only |
 | `CORS_ORIGINS` | unset | Other origins allowed to call the API, comma-separated. The web app needs none |

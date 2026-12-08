@@ -1,0 +1,730 @@
+#!/bin/sh
+# Familyinator 3000: set up an install with Docker Compose.
+#
+# Read this file before you run it. In an empty directory:
+#
+#   sh install.sh            asks a few questions, then writes .env and
+#                            docker-compose.yml here, starts the app and
+#                            creates the first account
+#   sh install.sh --help     every option, for a run without questions
+#
+# It needs Docker with the Compose plugin and nothing else: no Python, no
+# Node, no jq. Every secret it makes (the database password, JWT_SECRET,
+# BOOTSTRAP_CODE) is generated here and goes into .env (mode 600) only; none
+# is printed. Run it again in the same directory to see or change the
+# settings: it keeps the secrets and never touches the data.
+#
+# Docs: https://family.inator3000.app/install/quick-start
+
+# --- The app ----------------------------------------------------------------
+# Everything that names this app is in this block; the rest of the script is
+# the same for another app with the same Compose layout.
+APP_TITLE="Familyinator 3000"
+# The release this script belongs to: the Compose file and .env.example come
+# from this tag, and the image defaults to it.
+APP_VERSION=1.0.0
+APP_IMAGE_REPO=ghcr.io/inator3000/familyinator3000
+APP_RAW_BASE=https://raw.githubusercontent.com/inator3000/familyinator3000
+APP_DOCS=https://family.inator3000.app
+# docker-compose.yml's host port when APP_PORT is unset.
+APP_DEFAULT_PORT=9100
+# The bundled PostgreSQL's role and database, as docker-compose.postgres.yml
+# names them.
+APP_DB_NAME=familyinator
+# The .env key of the host directory the uploads live in, its default, and
+# what is kept there.
+APP_FILES_KEY=FAMILY_FILES_HOST_DIR
+APP_FILES_DEFAULT=./family-files
+APP_FILES_WHAT="photos and scans"
+# Settings this script takes from the environment start with this prefix:
+# FAMILY_URL, FAMILY_IMAGE, FAMILY_ADMIN_PASSWORD... (see --help).
+OPT_PREFIX=FAMILY
+# Inside the app container: an interpreter (for the first account's request)
+# and the API's own address.
+APP_PYTHON=/usr/local/bin/python
+APP_INTERNAL_API=http://127.0.0.1:8000/api
+# --- end of the app block ---------------------------------------------------
+
+set -eu
+umask 077
+
+COMPOSE_MAIN=docker-compose.yml
+COMPOSE_DB=docker-compose.postgres.yml
+
+say() { printf '%s\n' "$*"; }
+# Explanations around a question: only when there is someone to read them.
+tell() { [ "$interactive" = 0 ] || say "$@"; }
+warn() { printf 'warning: %s\n' "$*" >&2; }
+die() {
+	printf 'error: %s\n' "$*" >&2
+	exit 1
+}
+
+usage() {
+	cat <<EOF
+Set up $APP_TITLE with Docker Compose in a directory of its own.
+
+Usage: sh install.sh [options]
+
+Without --yes it asks for every setting, showing a default; Enter keeps it.
+Each option can also come from the environment (in brackets).
+
+  --dir DIR            where to write .env and $COMPOSE_MAIN
+                       (default: this script's directory)
+  --url URL            the address people open, such as
+                       https://family.example.com   [${OPT_PREFIX}_URL]
+  --bind ADDRESS       the host address the port listens on: 127.0.0.1
+                       behind a reverse proxy, 0.0.0.0 for every
+                       interface   [${OPT_PREFIX}_BIND]
+  --port PORT          the host port (default $APP_DEFAULT_PORT)   [${OPT_PREFIX}_PORT]
+  --files DIR          where $APP_FILES_WHAT are kept
+                       (default $APP_FILES_DEFAULT)   [$APP_FILES_KEY]
+  --database bundled   run PostgreSQL next to the app (the default)
+  --database external  use a PostgreSQL of your own   [${OPT_PREFIX}_DATABASE]
+                       its address only from the environment:
+                       ${OPT_PREFIX}_DATABASE_URL=postgresql://user:password@host:5432/name
+  --image IMAGE        the image (default $APP_IMAGE_REPO:$APP_VERSION)
+                       [${OPT_PREFIX}_IMAGE]
+  --source DIR|URL     where $COMPOSE_MAIN, $COMPOSE_DB and .env.example
+                       come from (default: this script's checkout, else the
+                       $APP_VERSION tag)   [${OPT_PREFIX}_SOURCE]
+  --admin NAME         the first account's username   [${OPT_PREFIX}_ADMIN]
+                       its password only from the environment:
+                       ${OPT_PREFIX}_ADMIN_PASSWORD
+  --yes, -y            ask nothing: take the options, then the current
+                       settings, then the defaults
+  --no-start           write the files only; start nothing
+  --help, -h           this text
+
+Optional features (single sign-on, ntfy, Web Push, the map) are set in .env
+later: $APP_DOCS/reference/configuration
+EOF
+}
+
+# A setting from the environment: env_opt URL reads ${OPT_PREFIX}_URL.
+env_opt() {
+	eval "printf '%s' \"\${${OPT_PREFIX}_$1:-}\""
+}
+
+opt_dir=
+opt_url=$(env_opt URL)
+opt_bind=$(env_opt BIND)
+opt_port=$(env_opt PORT)
+eval "opt_files=\${$APP_FILES_KEY:-}"
+opt_database=$(env_opt DATABASE)
+opt_database_url=$(env_opt DATABASE_URL)
+opt_image=$(env_opt IMAGE)
+opt_source=$(env_opt SOURCE)
+opt_admin=$(env_opt ADMIN)
+opt_admin_password=$(env_opt ADMIN_PASSWORD)
+opt_yes=0
+opt_start=1
+
+need_arg() {
+	[ "$#" -ge 2 ] || die "$1 needs a value (see --help)"
+}
+while [ "$#" -gt 0 ]; do
+	case $1 in
+	--dir) need_arg "$@"; opt_dir=$2; shift ;;
+	--url) need_arg "$@"; opt_url=$2; shift ;;
+	--bind) need_arg "$@"; opt_bind=$2; shift ;;
+	--port) need_arg "$@"; opt_port=$2; shift ;;
+	--files) need_arg "$@"; opt_files=$2; shift ;;
+	--database) need_arg "$@"; opt_database=$2; shift ;;
+	--image) need_arg "$@"; opt_image=$2; shift ;;
+	--source) need_arg "$@"; opt_source=$2; shift ;;
+	--admin) need_arg "$@"; opt_admin=$2; shift ;;
+	--database-url | --admin-password)
+		die "$1 would show the secret in the process list: set ${OPT_PREFIX}_$(printf '%s' "${1#--}" | tr 'a-z-' 'A-Z_') in the environment instead"
+		;;
+	-y | --yes) opt_yes=1 ;;
+	--no-start) opt_start=0 ;;
+	-h | --help) usage; exit 0 ;;
+	*) die "unknown option: $1 (see --help)" ;;
+	esac
+	shift
+done
+case $opt_database in
+'' | bundled | external) ;;
+*) die "--database is bundled or external, not '$opt_database'" ;;
+esac
+
+# --- Questions --------------------------------------------------------------
+# Answers come from the terminal, never from stdin: `curl ... | sh` gives
+# this script as stdin, and a question would read the rest of it.
+interactive=0
+if [ "$opt_yes" = 0 ]; then
+	if (: </dev/tty) 2>/dev/null; then
+		interactive=1
+	else
+		die "no terminal to ask on: pass --yes with the settings as options (see --help)"
+	fi
+fi
+
+restore_tty() { stty echo </dev/tty 2>/dev/null || true; }
+
+# ask "Question" default: sets $answer (the default after Enter or with --yes).
+ask() {
+	answer=$2
+	[ "$interactive" = 1 ] || return 0
+	if [ -n "$2" ]; then
+		printf '%s [%s]: ' "$1" "$2"
+	else
+		printf '%s: ' "$1"
+	fi
+	IFS= read -r answer </dev/tty || answer=
+	[ -n "$answer" ] || answer=$2
+}
+
+# confirm "Question" y|n: true for yes. --yes takes the default.
+confirm() {
+	if [ "$interactive" = 0 ]; then
+		[ "$2" = y ]
+		return
+	fi
+	if [ "$2" = y ]; then hint="Y/n"; else hint="y/N"; fi
+	while :; do
+		printf '%s [%s]: ' "$1" "$hint"
+		IFS= read -r reply </dev/tty || reply=
+		[ -n "$reply" ] || reply=$2
+		case $reply in
+		[Yy] | [Yy][Ee][Ss]) return 0 ;;
+		[Nn] | [Nn][Oo]) return 1 ;;
+		esac
+	done
+}
+
+# ask_secret "Prompt": sets $secret, typed without echo.
+ask_secret() {
+	printf '%s: ' "$1"
+	trap 'restore_tty; printf "\n"; exit 130' INT TERM
+	stty -echo </dev/tty
+	IFS= read -r secret </dev/tty || secret=
+	restore_tty
+	trap - INT TERM
+	printf '\n'
+}
+
+# --- Checks -----------------------------------------------------------------
+script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
+install_dir=${opt_dir:-$script_dir}
+mkdir -p -- "$install_dir"
+install_dir=$(cd -- "$install_dir" && pwd)
+cd -- "$install_dir"
+
+have_docker=0
+docker_problem=
+if ! command -v docker >/dev/null 2>&1; then
+	docker_problem="Docker is not installed. Install Docker Engine with its Compose plugin: https://docs.docker.com/engine/install/"
+elif ! docker compose version >/dev/null 2>&1; then
+	docker_problem="Docker's Compose plugin (docker compose, v2) is missing. The old docker-compose (v1) is not enough. Install the docker-compose-plugin package: https://docs.docker.com/compose/install/linux/"
+elif ! docker info >/dev/null 2>&1; then
+	docker_problem="Docker is installed but this user cannot reach it. Start the Docker service, or add yourself to the docker group (then log in again), or run this script with sudo."
+else
+	compose_version=$(docker compose version --short 2>/dev/null || true)
+	case ${compose_version#v} in
+	1.* | 0.*) docker_problem="docker compose is version $compose_version; version 2 or newer is needed: https://docs.docker.com/compose/install/linux/" ;;
+	*) have_docker=1 ;;
+	esac
+fi
+if [ "$have_docker" = 0 ]; then
+	[ "$opt_start" = 0 ] || die "$docker_problem"
+	warn "$docker_problem (--no-start: writing the files only)"
+fi
+
+# Run docker compose in the install directory. stdin is closed: under
+# `curl ... | sh` it is this script, and `exec -T` would read it.
+compose() { docker compose "$@" </dev/null; }
+
+# --- .env -------------------------------------------------------------------
+# Plain KEY=value lines; the file is read, never sourced.
+
+# env_get KEY: the value of the last active KEY= line, quotes removed.
+env_get() {
+	[ -f .env ] || return 0
+	K=$1 awk 'BEGIN { k = ENVIRON["K"] "=" }
+		index($0, k) == 1 { v = substr($0, length(k) + 1); found = 1 }
+		END {
+			if (!found) exit
+			if (v ~ /^'"'"'.*'"'"'$/ || v ~ /^".*"$/) v = substr(v, 2, length(v) - 2)
+			print v
+		}' .env
+}
+
+# env_set KEY VALUE: replace the active KEY= line, else the commented-out
+# example "# KEY=" from .env.example, else add it at the end.
+env_set() {
+	value=$2
+	case $value in
+	*[\$\"\#\\\`\ ]*) value="'$value'" ;;
+	esac
+	K=$1 V=$value awk 'BEGIN { k = ENVIRON["K"]; v = ENVIRON["V"]; line = k "=" v }
+		{ lines[NR] = $0 }
+		index($0, k "=") == 1 { active = NR }
+		!example && ($0 ~ "^# ?" k "=") { example = NR }
+		END {
+			at = active ? active : example
+			for (i = 1; i <= NR; i++) print (i == at ? line : lines[i])
+			if (!at) print line
+		}' .env >.env.tmp
+	mv .env.tmp .env
+}
+
+# env_unset KEY: comment the active KEY= line out again.
+env_unset() {
+	K=$1 awk 'BEGIN { k = ENVIRON["K"] }
+		index($0, k "=") == 1 { print "# " k "="; next }
+		{ print }' .env >.env.tmp
+	mv .env.tmp .env
+}
+
+# A random hex string of $1 bytes.
+random_hex() {
+	hex=$(od -An -vtx1 -N"$1" /dev/urandom | tr -d ' \n')
+	[ "${#hex}" -eq $(($1 * 2)) ] || die "could not read /dev/urandom"
+	printf '%s' "$hex"
+}
+
+# DATABASE_URL with its password hidden.
+masked_url() {
+	printf '%s' "$1" | sed 's#^\([^:]*://[^:@/]*\):[^@]*@#\1:*****@#'
+}
+
+# --- Where the files come from ----------------------------------------------
+source=$opt_source
+if [ -z "$source" ]; then
+	if [ -f "$script_dir/$COMPOSE_MAIN" ] && [ -f "$script_dir/$COMPOSE_DB" ] && [ -f "$script_dir/.env.example" ]; then
+		source=$script_dir
+	else
+		source=$APP_RAW_BASE/$APP_VERSION
+	fi
+fi
+
+# fetch NAME TARGET: copy NAME from the source into TARGET.
+fetch() {
+	case $source in
+	http://* | https://*)
+		if command -v curl >/dev/null 2>&1; then
+			curl -fsSL -o "$2.tmp" "$source/$1" || die "could not download $source/$1"
+		elif command -v wget >/dev/null 2>&1; then
+			wget -q -O "$2.tmp" "$source/$1" || die "could not download $source/$1"
+		else
+			die "neither curl nor wget is installed to download $source/$1"
+		fi
+		;;
+	*)
+		[ -f "$source/$1" ] || die "$source/$1 does not exist"
+		# Run in the checkout itself: its file is already the one.
+		if [ "$1" = "$2" ] && [ "$(cd -- "$source" && pwd)" = "$install_dir" ]; then return 0; fi
+		cp -- "$source/$1" "$2.tmp"
+		;;
+	esac
+	chmod 644 "$2.tmp"
+	mv -- "$2.tmp" "$2"
+}
+
+# --- Settings ---------------------------------------------------------------
+first_install=1
+[ -f .env ] && first_install=0
+
+lan_address() {
+	addr=$(hostname -I 2>/dev/null | awk '{ print $1 }') || addr=
+	[ -n "$addr" ] || addr=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit } }') || addr=
+	printf '%s' "${addr:-localhost}"
+}
+
+# check_url URL: an origin (scheme, host, port), with no path.
+check_url() {
+	case $1 in
+	http://*/* | https://*/*) return 1 ;;
+	http://?* | https://?*) ;;
+	*) return 1 ;;
+	esac
+	case $1 in *[\ \"\'\#\?\$\\]*) return 1 ;; esac
+}
+url_host() { printf '%s' "$1" | sed 's#^[a-z]*://##; s#:[0-9]*$##'; }
+url_port() { printf '%s' "$1" | sed -n 's#^[a-z]*://[^/]*:\([0-9][0-9]*\)$#\1#p'; }
+is_loopback() {
+	case $(url_host "$1") in localhost | 127.* | '[::1]') return 0 ;; esac
+	return 1
+}
+check_port() {
+	case $1 in '' | *[!0-9]*) return 1 ;; esac
+	[ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+}
+check_bind() {
+	case $1 in '' | *[!0-9a-fA-F.:]*) return 1 ;; esac
+}
+# A bind mount needs a path: "photos" alone would be a named volume.
+normalize_files() {
+	case $1 in
+	/* | ./* | ../* | . | ..) printf '%s' "$1" ;;
+	*) printf './%s' "$1" ;;
+	esac
+}
+check_files() {
+	case $1 in '' | *[:\"\'\$\\\`]*) return 1 ;; esac
+}
+check_database_url() {
+	case $1 in
+	postgresql+asyncpg://?*) ;;
+	*) return 1 ;;
+	esac
+	case $1 in *[\ \']*) return 1 ;; esac
+}
+# postgres:// and postgresql:// URLs get the driver the app uses.
+asyncpg_url() {
+	case $1 in
+	postgres://*) printf 'postgresql+asyncpg://%s' "${1#postgres://}" ;;
+	postgresql://*) printf 'postgresql+asyncpg://%s' "${1#postgresql://}" ;;
+	*) printf '%s' "$1" ;;
+	esac
+}
+
+# Current settings (a re-run), then the options over them.
+cur_url=$(env_get BROWSER_SESSION_PUBLIC_ORIGIN)
+cur_bind=$(env_get APP_BIND_ADDRESS)
+cur_port=$(env_get APP_PORT)
+cur_files=$(env_get "$APP_FILES_KEY")
+cur_image=$(env_get APP_IMAGE)
+cur_database_url=$(env_get DATABASE_URL)
+cur_compose_file=$(env_get COMPOSE_FILE)
+cur_database=
+if [ "$first_install" = 0 ]; then
+	case :$cur_compose_file: in
+	*:"$COMPOSE_DB":*) cur_database=bundled ;;
+	*) cur_database=external ;;
+	esac
+fi
+
+url=${opt_url:-$cur_url}
+bind=${opt_bind:-$cur_bind}
+port=${opt_port:-${cur_port:-$APP_DEFAULT_PORT}}
+files=${opt_files:-${cur_files:-$APP_FILES_DEFAULT}}
+# A re-run keeps an install without APP_IMAGE (a source build) as it is.
+image=${opt_image:-$cur_image}
+[ "$first_install" = 0 ] || image=${image:-$APP_IMAGE_REPO:$APP_VERSION}
+database=${cur_database:-${opt_database:-bundled}}
+database_url=$cur_database_url
+[ -z "$opt_database_url" ] || database_url=$(asyncpg_url "$opt_database_url")
+
+if [ "$first_install" = 0 ]; then
+	if [ -n "$opt_database" ] && [ "$opt_database" != "$cur_database" ]; then
+		die "this install uses the $cur_database database; switching to $opt_database would leave its data behind. Move the data first: $APP_DOCS/install/backup-and-restore"
+	fi
+	if [ "$database" = bundled ] && [ -n "$opt_database_url" ]; then
+		die "the bundled database's address and password stay as they are: a new password would lock the app out of its data"
+	fi
+fi
+
+ask_settings() {
+	tell ""
+	tell "The address people will open, with https:// behind a reverse proxy, or"
+	tell "http://<this machine's address>:<port> to try it on your own network."
+	default_url=$url
+	[ -n "$default_url" ] || default_url="http://$(lan_address):$port"
+	while :; do
+		ask "Address" "$default_url"
+		candidate=${answer%/}
+		check_url "$candidate" && break
+		tell "  Give an address like https://family.example.com or http://192.168.1.20:$APP_DEFAULT_PORT (no path)."
+		[ "$interactive" = 1 ] || die "not an address: $answer"
+	done
+	url=$candidate
+
+	# Without a proxy the port in an http:// address is the one to publish.
+	if [ "$first_install" = 1 ] && [ -z "$opt_port" ]; then
+		case $url in http://*) [ -z "$(url_port "$url")" ] || port=$(url_port "$url") ;; esac
+	fi
+	default_bind=$bind
+	if [ -z "$default_bind" ]; then
+		case $url in
+		https://*) default_bind=127.0.0.1 ;;
+		*) if is_loopback "$url"; then default_bind=127.0.0.1; else default_bind=0.0.0.0; fi ;;
+		esac
+	fi
+	tell ""
+	tell "Where the app listens on this machine: 127.0.0.1 when a reverse proxy here"
+	tell "forwards to it, 0.0.0.0 to answer on every network interface."
+	while :; do
+		ask "Listen address" "$default_bind"
+		check_bind "$answer" && break
+		tell "  An IP address, such as 127.0.0.1 or 0.0.0.0."
+		[ "$interactive" = 1 ] || die "not an address: $answer"
+	done
+	bind=$answer
+	while :; do
+		ask "Port" "$port"
+		check_port "$answer" && break
+		tell "  A port number from 1 to 65535."
+		[ "$interactive" = 1 ] || die "not a port: $answer"
+	done
+	port=$answer
+
+	tell ""
+	tell "Where $APP_FILES_WHAT are kept on this machine (back it up with the database)."
+	while :; do
+		ask "Directory" "$files"
+		check_files "$answer" && break
+		tell "  A path without : quotes or \$."
+		[ "$interactive" = 1 ] || die "not a usable directory: $answer"
+	done
+	new_files=$(normalize_files "$answer")
+	if [ "$first_install" = 0 ] && [ "$new_files" != "$files" ]; then
+		tell "  The files stay where they are: move them from $files to $new_files yourself before the app restarts."
+	fi
+	files=$new_files
+
+	if [ "$first_install" = 1 ] && [ -z "$opt_database" ] && [ "$interactive" = 1 ]; then
+		tell ""
+		tell "The database: a PostgreSQL started next to the app (bundled), or a"
+		tell "PostgreSQL server you already run (external; an empty database with a"
+		tell "UTF-8 locale, see $APP_DOCS/install/requirements)."
+		while :; do
+			ask "Database (bundled/external)" "$database"
+			case $answer in bundled | external) break ;; esac
+		done
+		database=$answer
+	fi
+	if [ "$database" = external ] && { [ "$interactive" = 1 ] || [ -z "$database_url" ]; }; then
+		[ "$interactive" = 1 ] || die "an external database needs ${OPT_PREFIX}_DATABASE_URL in the environment"
+		tell ""
+		tell "The database's address, postgresql://user:password@host:5432/database"
+		if [ -n "$database_url" ]; then
+			tell "(now $(masked_url "$database_url"); Enter keeps it)"
+		fi
+		while :; do
+			ask "Database URL" ""
+			if [ -z "$answer" ] && [ -n "$database_url" ]; then break; fi
+			candidate=$(asyncpg_url "$answer")
+			if check_database_url "$candidate"; then
+				database_url=$candidate
+				break
+			fi
+			tell "  A postgresql:// URL without spaces or quotes."
+		done
+	fi
+}
+
+show_settings() {
+	say "  Address:       $url"
+	say "  Listens on:    $bind:$port"
+	say "  Files:         $files ($APP_FILES_WHAT)"
+	if [ "$database" = bundled ]; then
+		say "  Database:      PostgreSQL next to the app ($COMPOSE_DB)"
+	else
+		say "  Database:      $(masked_url "$database_url")"
+	fi
+	say "  Image:         ${image:-(built from source)}"
+}
+
+if [ "$first_install" = 1 ]; then
+	say "Setting up $APP_TITLE in $install_dir"
+	ask_settings
+else
+	say "$APP_TITLE is already set up in $install_dir:"
+	[ -n "$bind" ] || bind=127.0.0.1
+	show_settings
+	if confirm "Change any of these?" n; then
+		ask_settings
+	elif [ "$interactive" = 0 ]; then
+		# --yes: the options given replace what they name; the rest stays.
+		if [ -n "$opt_url" ]; then
+			url=${opt_url%/}
+			check_url "$url" || die "not an address: $opt_url"
+		fi
+		if [ -n "$opt_bind" ]; then check_bind "$bind" || die "not an address: $bind"; fi
+		check_port "$port" || die "not a port: $port"
+		check_files "$files" || die "not a usable directory: $files"
+		files=$(normalize_files "$files")
+		if [ "$database" = external ]; then
+			check_database_url "$database_url" || die "DATABASE_URL in .env is not a postgresql+asyncpg:// URL"
+		fi
+	fi
+fi
+case $url in
+http://*)
+	if ! is_loopback "$url" && [ "$bind" = 127.0.0.1 ]; then
+		warn "$url is not this machine's loopback address, but the app listens on 127.0.0.1 only"
+	fi
+	;;
+esac
+
+# --- Write the files --------------------------------------------------------
+say ""
+if [ ! -f "$COMPOSE_MAIN" ]; then
+	fetch "$COMPOSE_MAIN" "$COMPOSE_MAIN"
+	say "Wrote $COMPOSE_MAIN (from $source)"
+fi
+if [ "$database" = bundled ] && [ ! -f "$COMPOSE_DB" ]; then
+	fetch "$COMPOSE_DB" "$COMPOSE_DB"
+	say "Wrote $COMPOSE_DB (from $source)"
+fi
+
+if [ "$first_install" = 1 ]; then
+	fetch .env.example .env
+	chmod 600 .env
+	env_set JWT_SECRET "$(random_hex 32)"
+	env_set BOOTSTRAP_CODE "$(random_hex 16)"
+	if [ "$database" = bundled ]; then
+		db_password=$(random_hex 24)
+		env_set COMPOSE_FILE "$COMPOSE_MAIN:$COMPOSE_DB"
+		env_set POSTGRES_PASSWORD "$db_password"
+		database_url="postgresql+asyncpg://$APP_DB_NAME:$db_password@db:5432/$APP_DB_NAME"
+	fi
+fi
+chmod 600 .env
+# A re-run fills in a secret that is missing, and keeps every one there is.
+[ -n "$(env_get JWT_SECRET)" ] || env_set JWT_SECRET "$(random_hex 32)"
+if [ "$database" = bundled ] && [ -z "$(env_get POSTGRES_PASSWORD)" ]; then
+	die "POSTGRES_PASSWORD is missing from .env: set it to the password the bundled database was created with"
+fi
+env_set DATABASE_URL "$database_url"
+env_set BROWSER_SESSION_PUBLIC_ORIGIN "$url"
+case $url in
+http://*) env_set BROWSER_SESSION_ALLOW_INSECURE 1 ;;
+*) [ -z "$(env_get BROWSER_SESSION_ALLOW_INSECURE)" ] || env_unset BROWSER_SESSION_ALLOW_INSECURE ;;
+esac
+env_set APP_BIND_ADDRESS "$bind"
+env_set APP_PORT "$port"
+env_set "$APP_FILES_KEY" "$files"
+[ -z "$image" ] || env_set APP_IMAGE "$image"
+chmod 600 .env
+if [ "$first_install" = 1 ]; then
+	say "Wrote .env (mode 600) with new secrets"
+else
+	say "Updated .env; its secrets are unchanged"
+fi
+
+if [ "$have_docker" = 1 ]; then
+	compose config --quiet || die "docker compose does not accept the configuration (see above)"
+fi
+
+# --- Start ------------------------------------------------------------------
+# Until the app container's health check (/api/ready) passes.
+wait_ready() {
+	app_id=$(compose ps -q app)
+	[ -n "$app_id" ] || die "the app container did not start: docker compose logs app"
+	waited=0
+	while :; do
+		health=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$app_id" 2>/dev/null || echo gone)
+		case $health in
+		healthy) return 0 ;;
+		unhealthy | exited | dead | gone)
+			compose logs --tail 40 app >&2 || true
+			die "the app did not become ready ($health). The log is above; docker compose logs app shows all of it"
+			;;
+		esac
+		if [ "$waited" -ge 300 ]; then
+			compose logs --tail 40 app >&2 || true
+			die "the app was not ready after 5 minutes (see the log above)"
+		fi
+		sleep 5
+		waited=$((waited + 5))
+	done
+}
+
+started=0
+if [ "$opt_start" = 1 ] && confirm "Start $APP_TITLE now (docker compose up -d)?" y; then
+	say "Starting; the first start downloads the image and migrates the database..."
+	compose up -d || die "docker compose up failed (see above)"
+	wait_ready
+	say "$APP_TITLE is running: /api/ready answers."
+	started=1
+fi
+
+# --- The first account ------------------------------------------------------
+# The app's own first-account path: POST /auth/register with BOOTSTRAP_CODE,
+# sent from inside the app container (the host needs no HTTP client). The
+# code and the origin come from the container's environment; the username
+# and password from stdin, so neither shows in a process list.
+REGISTER_PY='
+import json, os, sys, urllib.error, urllib.request
+username = sys.stdin.readline().rstrip("\n")
+password = sys.stdin.readline().rstrip("\n")
+body = json.dumps({"username": username, "password": password,
+                   "invite_code": os.environ.get("BOOTSTRAP_CODE", "")}).encode()
+request = urllib.request.Request(
+    sys.argv[1] + "/auth/register", data=body, method="POST",
+    headers={"Content-Type": "application/json",
+             "Origin": os.environ["BROWSER_SESSION_PUBLIC_ORIGIN"]})
+try:
+    urllib.request.urlopen(request, timeout=60).read()
+except urllib.error.HTTPError as error:
+    try:
+        detail = json.load(error).get("detail")
+    except Exception:
+        detail = None
+    if isinstance(detail, dict):
+        detail = detail.get("message") or detail.get("code")
+    elif isinstance(detail, list):
+        detail = "; ".join(str(item.get("msg", item)) for item in detail)
+    print(detail or "HTTP %d" % error.code)
+    sys.exit(2 if error.code < 500 else 1)
+'
+
+register() {
+	printf '%s\n%s\n' "$1" "$2" | docker compose exec -T -u 10001:10001 app \
+		"$APP_PYTHON" -I -S -c "$REGISTER_PY" "$APP_INTERNAL_API"
+}
+
+account=0
+if [ "$started" = 1 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
+	if [ "$interactive" = 1 ]; then
+		if confirm "Create the first account (the admin) now?" y; then
+			attempts=0
+			while [ "$attempts" -lt 3 ]; do
+				attempts=$((attempts + 1))
+				ask "Username" "$opt_admin"
+				admin=$answer
+				[ -n "$admin" ] || continue
+				ask_secret "Password"
+				password=$secret
+				ask_secret "Password again"
+				if [ "$secret" != "$password" ]; then
+					say "  The two passwords differ."
+					continue
+				fi
+				if message=$(register "$admin" "$password"); then
+					account=1
+					break
+				fi
+				say "  Refused: $message"
+			done
+			password=
+			secret=
+			[ "$account" = 1 ] || warn "no account was created; register on the web page with the setup code (below)"
+		fi
+	elif [ -n "$opt_admin" ] && [ -n "$opt_admin_password" ]; then
+		admin=$opt_admin
+		message=$(register "$admin" "$opt_admin_password") || die "the first account was refused: $message"
+		account=1
+	fi
+fi
+if [ "$account" = 1 ]; then
+	say "Created the account '$admin', the instance's admin."
+	# Once an account exists the code opens nothing, and the app warns while
+	# it is set: restart without it.
+	env_unset BOOTSTRAP_CODE
+	compose up -d || die "could not restart without BOOTSTRAP_CODE: run docker compose up -d"
+	wait_ready
+fi
+
+# --- What next --------------------------------------------------------------
+say ""
+say "Done. Settings: $install_dir/.env"
+if [ "$started" = 1 ]; then
+	say "Open $url"
+else
+	say "Start it with: cd $install_dir && docker compose up -d"
+fi
+if [ "$account" = 0 ] && [ -n "$(env_get BOOTSTRAP_CODE)" ]; then
+	say "The first account: open $url/register and enter the setup code that"
+	say "  grep ^BOOTSTRAP_CODE= $install_dir/.env"
+	say "shows. Then remove that line from .env ($APP_DOCS/install/docker-compose)."
+fi
+case $url in
+https://*) say "Point your reverse proxy at $bind:$port: $APP_DOCS/install/reverse-proxy" ;;
+esac
+say "Back up the database, $files and the data-secrets volume: $APP_DOCS/install/backup-and-restore"
+say "Single sign-on, notifications and the rest: $APP_DOCS/reference/configuration"
