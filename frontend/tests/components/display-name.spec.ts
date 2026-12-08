@@ -148,9 +148,7 @@ describe('another script is another script than the display name’s', () => {
       global: { plugins: [panelRouter()] },
     })
     // Only the quiet "née" line: the birth name itself is not repeated as another script.
-    expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toEqual([
-      'née Левчук',
-    ])
+    expect(wrapper.findAll('.fam-panel__other').map((line) => line.text())).toEqual(['née Левчук'])
   })
 
   it('the panel still shows a birth name written in another script', () => {

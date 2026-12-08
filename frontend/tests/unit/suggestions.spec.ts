@@ -278,7 +278,10 @@ describe('name suggestions from the father', () => {
         title: 'Add patronymic: Олександрович',
         action: { kind: 'edit', prefill: { patronymic: 'Олександрович' } },
       },
-      { title: 'Add surname: Гаврилюк', action: { kind: 'edit', prefill: { surname: 'Гаврилюк' } } },
+      {
+        title: 'Add surname: Гаврилюк',
+        action: { kind: 'edit', prefill: { surname: 'Гаврилюк' } },
+      },
     ])
   })
 
