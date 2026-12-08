@@ -7,6 +7,7 @@ import {
 import { createSsoRoutes } from '@inator/ui-kit/v2'
 import type {
   ApiToken,
+  DemoInfo,
   NameForms,
   NameSuggestions,
   NameSuggestionsQuery,
@@ -198,6 +199,8 @@ export const api = {
       auth: false,
       workspace: false,
     }),
+  // Public, before sign-in: the demo's notice and its filled-in sign-in form.
+  demo: () => request<DemoInfo>('/demo', { auth: false, workspace: false }),
   people: (query: PersonListQuery, init: ApiRequestOptions = {}) =>
     request<PersonPage>('/people', { ...init, query }),
   person: (id: string, init: ApiRequestOptions = {}) => request<Person>(`/people/${id}`, init),

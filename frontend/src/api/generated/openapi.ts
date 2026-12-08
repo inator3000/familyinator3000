@@ -620,6 +620,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Demo
+         * @description Public: the sign-in page reads it before anyone signs in.
+         */
+        get: operations["demo_api_demo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -3349,6 +3369,38 @@ export interface components {
              * @enum {string}
              */
             week_start: "auto" | "mon" | "sun" | "sat";
+        };
+        /**
+         * DemoCreditOut
+         * @description Where a part of the demo's data comes from and under which terms.
+         */
+        DemoCreditOut: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+            /** What */
+            what: string;
+        };
+        /**
+         * DemoOut
+         * @description Whether this instance is a public demo (``FAMILY_DEMO=1``), and then
+         *     when its data is next reset, the shared account to sign in with and
+         *     where its data comes from.
+         */
+        DemoOut: {
+            /** Credits */
+            credits?: components["schemas"]["DemoCreditOut"][];
+            /** Enabled */
+            enabled: boolean;
+            /** Next Reset At */
+            next_reset_at?: string | null;
+            /** Password */
+            password?: string | null;
+            /** Reset Minutes */
+            reset_minutes?: number | null;
+            /** Username */
+            username?: string | null;
         };
         /**
          * DismissableSuggestion
@@ -12901,6 +12953,26 @@ export interface operations {
                             };
                         };
                     };
+                };
+            };
+        };
+    };
+    demo_api_demo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemoOut"];
                 };
             };
         };

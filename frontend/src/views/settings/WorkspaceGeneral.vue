@@ -17,6 +17,7 @@ import {
 } from '@inator/ui-kit/v2'
 import { kit, transport } from '../../api/client'
 import type { WorkspaceDetail } from '../../api/contracts'
+import { DEMO_UPLOADS_OFF, isDemo } from '../../lib/demo'
 import { contentsSummary } from '../../lib/workspaces'
 import { useAuthStore } from '../../stores/auth'
 
@@ -54,9 +55,10 @@ watch(
   { immediate: true },
 )
 
-// Its picture (backend-kit workspace avatars): owners and editors change it.
+// Its picture (backend-kit workspace avatars): owners and editors change it,
+// nobody in a public demo (uploads are off there).
 const canChangePicture = computed(
-  () => detail.value?.role === 'owner' || detail.value?.role === 'editor',
+  () => !isDemo.value && (detail.value?.role === 'owner' || detail.value?.role === 'editor'),
 )
 const pictureUrl = computed(
   () => auth.user?.workspaces?.find((one) => String(one.id) === props.id)?.avatar ?? null,
@@ -76,12 +78,17 @@ async function rename(name: string) {
   await auth.refreshMe()
 }
 
+// A public demo keeps its one shared account in every archive, and every archive.
+const DEMO_KEEPS = "The demo's archives stay; its data is reset on a schedule."
 const leaveReason = computed(() =>
-  detail.value?.leave_blocked === 'personal'
-    ? 'Your personal archive is always yours.'
-    : 'You are the only owner. Make another member an owner first.',
+  isDemo.value
+    ? DEMO_KEEPS
+    : detail.value?.leave_blocked === 'personal'
+      ? 'Your personal archive is always yours.'
+      : 'You are the only owner. Make another member an owner first.',
 )
 const deleteReason = computed(() => {
+  if (isDemo.value) return DEMO_KEEPS
   switch (detail.value?.delete_blocked) {
     case 'personal':
       return 'Your personal archive cannot be deleted.'
@@ -128,11 +135,11 @@ const removeTyped = (typed: string) => kit.workspaces.remove(props.id, typed)
       :rename="rename"
       :leave="leave"
       :can-rename="owner"
-      :can-leave="!detail.leave_blocked"
+      :can-leave="!isDemo && !detail.leave_blocked"
       :reasons="{
         rename: 'The workspace’s owners rename it.',
         leave: leaveReason,
-        avatar: 'The workspace’s owners and editors change it.',
+        avatar: isDemo ? DEMO_UPLOADS_OFF : 'The workspace’s owners and editors change it.',
       }"
       :leave-consequences="leaveConsequences"
       :avatar="picture"
@@ -153,7 +160,7 @@ const removeTyped = (typed: string) => kit.workspaces.remove(props.id, typed)
             size="small"
             variant="quiet"
             tone="danger"
-            :disabled="!!detail.delete_blocked"
+            :disabled="isDemo || !!detail.delete_blocked"
             @click="deleting = true"
           >
             Delete workspace
@@ -162,7 +169,7 @@ const removeTyped = (typed: string) => kit.workspaces.remove(props.id, typed)
       </template>
     </SettingsGeneralPage>
     <DeleteWorkspaceDialog
-      v-if="!detail.delete_blocked"
+      v-if="!isDemo && !detail.delete_blocked"
       v-model:show="deleting"
       :name="detail.name"
       :summary="summary"

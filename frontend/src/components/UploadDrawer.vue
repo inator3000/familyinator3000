@@ -21,6 +21,8 @@ import {
   uploadFailureMessage,
   uploadFile,
 } from '../lib/media'
+import { DEMO_UPLOADS_OFF, isDemo } from '../lib/demo'
+import DemoOff from './demo/DemoOff.vue'
 
 // Upload photos and scans, one request per file so each has its own progress
 // bar and its own answer: a refused file says why and the rest go on.
@@ -153,7 +155,9 @@ function percent(row: Row) {
 <template>
   <Modal v-model:show="show" title="Upload" :subtitle="subtitle" size="compact">
     <div class="fam-upload">
-      <Field v-if="kindOptions.length > 1" group label="These files are">
+      <!-- A public demo takes no files (the server refuses them too). -->
+      <DemoOff v-if="isDemo" :text="DEMO_UPLOADS_OFF" />
+      <Field v-else-if="kindOptions.length > 1" group label="These files are">
         <SegmentedPicker
           v-model="kind"
           :options="kindOptions"
@@ -163,6 +167,7 @@ function percent(row: Row) {
         />
       </Field>
       <FileDropzone
+        v-if="!isDemo"
         v-model="picked"
         :accept="ACCEPT[kind]"
         multiple

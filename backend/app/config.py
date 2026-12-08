@@ -100,3 +100,28 @@ DB_ENGINE_DEFAULTS = {
     "statement_timeout_seconds": 30,
     "idle_in_transaction_session_timeout_seconds": 60,
 }
+
+# A public demo (docs: README "Demo instance"): off unless FAMILY_DEMO=1. On,
+# the server refuses uploads (photos, scans, GEDCOM files, pictures), the shared
+# account's own settings (password, email, sign-ins), invites and members, API
+# tokens, deleting a workspace and the instance's administration; nothing
+# leaves the server (no Web Push, no ntfy, no daily Close family notices).
+# Every page says the data is reset every FAMILY_DEMO_RESET_MINUTES (60),
+# counted from midnight UTC, which is when the operator's scheduler runs
+# ``scripts.demo_reset``.
+_DEMO = os.getenv("FAMILY_DEMO", "")
+if _DEMO not in ("", "0", "1"):
+    raise RuntimeError(f"FAMILY_DEMO must be 1 (a public demo) or 0, not {_DEMO!r}")
+FAMILY_DEMO = _DEMO == "1"
+_RESET_MINUTES = os.getenv("FAMILY_DEMO_RESET_MINUTES", "").strip() or "60"
+try:
+    FAMILY_DEMO_RESET_MINUTES = int(_RESET_MINUTES)
+except ValueError:
+    FAMILY_DEMO_RESET_MINUTES = 0
+if not 0 < FAMILY_DEMO_RESET_MINUTES <= 1440 or 1440 % FAMILY_DEMO_RESET_MINUTES:
+    raise RuntimeError(
+        f"FAMILY_DEMO_RESET_MINUTES must divide a day (60, 30, 120, …): {_RESET_MINUTES} does not"
+    )
+# The shared account the demo's sign-in page offers. Public on purpose.
+FAMILY_DEMO_USERNAME = "demo"
+FAMILY_DEMO_PASSWORD = "familyinator3000"

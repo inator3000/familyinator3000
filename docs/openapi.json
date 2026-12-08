@@ -2121,6 +2121,98 @@
         "title": "DateTimePreferencesOut",
         "type": "object"
       },
+      "DemoCreditOut": {
+        "additionalProperties": false,
+        "description": "Where a part of the demo's data comes from and under which terms.",
+        "properties": {
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "label",
+          "url"
+        ],
+        "title": "DemoCreditOut",
+        "type": "object"
+      },
+      "DemoOut": {
+        "additionalProperties": false,
+        "description": "Whether this instance is a public demo (``FAMILY_DEMO=1``), and then\nwhen its data is next reset, the shared account to sign in with and\nwhere its data comes from.",
+        "properties": {
+          "credits": {
+            "items": {
+              "$ref": "#/components/schemas/DemoCreditOut"
+            },
+            "title": "Credits",
+            "type": "array"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "next_reset_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Reset At"
+          },
+          "password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Password"
+          },
+          "reset_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reset Minutes"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "DemoOut",
+        "type": "object"
+      },
       "DismissableSuggestion": {
         "description": "The suggestions that can be true of a record and still not apply.",
         "enum": [
@@ -26826,6 +26918,25 @@
         "tags": [
           "dates"
         ]
+      }
+    },
+    "/api/demo": {
+      "get": {
+        "description": "Public: the sign-in page reads it before anyone signs in.",
+        "operationId": "demo_api_demo_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DemoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Demo"
       }
     },
     "/api/events": {

@@ -370,6 +370,31 @@ needs `NTFY_ALLOWED_NETWORKS` (CIDRs accepted besides public addresses; plain
 endpoints never). `NTFY_BLOCKED_NETWORKS` refuses networks whatever else says.
 A bad entry stops the start, naming the variable (`.env.example`).
 
+## Demo instance
+
+`FAMILY_DEMO=1` makes an instance a public demo: one shared account anyone may
+sign in with, its data reset on a schedule. Leave it unset (or `0`) everywhere
+else; nothing below applies then.
+
+- The sign-in page comes filled in with the shared account (`demo` /
+  `familyinator3000`, public on purpose) and offers no sign-up. Every page says
+  it is a demo and when the next reset is, in the line above the account.
+- The server refuses (403 `demo.disabled`, `params.feature` naming what is
+  off): uploads (photos and scans, files for missing media, a GEDCOM import,
+  account and workspace pictures); changes to the account (password, email,
+  sign-in settings; its sign-ins are not listed, since every visitor shares
+  them); new accounts, invites and members; API tokens; deleting a workspace;
+  Settings → Instance. Nothing leaves the server: no Web Push, no ntfy, no
+  daily Close family digest, and their settings are off. The app's controls
+  say so before anyone tries. Everything else works: people, families,
+  events, places, sources, the tree, the map, the GEDCOM export.
+- `FAMILY_DEMO_RESET_MINUTES` (60) is how often the operator resets the data,
+  counted from midnight UTC; it must divide a day (30, 60, 120, …), or the
+  app refuses to start. The app only shows the time: the operator's
+  scheduler runs the reset at those times.
+- `GET /api/demo` (public) answers `enabled`, and on a demo `reset_minutes`,
+  `next_reset_at`, the shared account and the `credits` for the demo's data.
+
 ## Managed releases
 
 The pinned `ci-kit` workflow builds and tests the exact commit against a

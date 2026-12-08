@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, watch } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   AppScaffold,
@@ -20,6 +20,8 @@ import { archiveReadOnlyText } from './lib/imports'
 import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
 import AppBell from './components/AppBell.vue'
+import DemoNotice from './components/demo/DemoNotice.vue'
+import { isDemo, loadDemo } from './lib/demo'
 import AppSettings from './views/settings/AppSettings.vue'
 
 const route = useRoute()
@@ -27,6 +29,8 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const isPublic = computed(() => !!route.meta.public)
+// A public demo (FAMILY_DEMO=1) says so above the account; GET /demo tells.
+onMounted(() => void loadDemo())
 
 // While an import or undo runs the archive is read-only: every page says so.
 const archive = useArchiveImportStore()
@@ -143,6 +147,9 @@ const brandColors = {
   >
     <template #public><router-view /></template>
     <template #actions><AppBell /></template>
+    <!-- A public demo's line (FAMILY_DEMO=1) above the account: in the sidebar,
+         on a phone at the top of More; nothing otherwise. -->
+    <template v-if="isDemo" #notice="{ collapsed }"><DemoNotice :collapsed="collapsed" /></template>
     <InlineNotice v-if="auth.sessionError" class="app-session-notice" tone="warning">
       {{ auth.sessionError }}
     </InlineNotice>

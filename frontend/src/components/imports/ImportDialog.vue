@@ -3,8 +3,12 @@
 // while it is open; a job keeps running on the server when it closes.
 import { Modal } from '@inator/ui-kit/v2'
 import { ref, watch } from 'vue'
+import { isDemo } from '../../lib/demo'
+import DemoOff from '../demo/DemoOff.vue'
 import ImportFlow from './ImportFlow.vue'
 
+const DEMO_IMPORT_OFF =
+  'GEDCOM import is off in the demo: it takes a file. Settings → Archive still exports one.'
 const show = defineModel<boolean>('show', { required: true })
 const emit = defineEmits<{ changed: [] }>()
 
@@ -21,7 +25,10 @@ watch(show, (open) => {
 
 <template>
   <Modal v-model:show="show" title="Import GEDCOM" size="wide" :busy="busy">
+    <!-- A public demo takes no files (the server refuses them too); export still works. -->
+    <DemoOff v-if="isDemo" :text="DEMO_IMPORT_OFF" />
     <ImportFlow
+      v-else
       v-model:current="current"
       v-model:running="running"
       @busy="(value: boolean) => (busy = value)"

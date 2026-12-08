@@ -1,7 +1,8 @@
 """This server's notifications, wired by backend-kit: Familyinator's events
 (``app.application.notices.events``) on its tables, the inbox always, Web
 Push always, and ntfy always, to each account's own topic once it sets one
-(Settings → Notifications). The installation's VAPID key is
+(Settings → Notifications); a public demo (``FAMILY_DEMO=1``) has the inbox
+only, without the daily Close family digest. The installation's VAPID key is
 ``WEB_PUSH_VAPID_KEY_FILE`` (``/app/data-secrets/web-push-vapid.key`` in
 Compose), made once by the entrypoint; ``WEB_PUSH_VAPID_PRIVATE_KEY`` wins
 when set. An account's ntfy access token is stored encrypted with the
@@ -37,6 +38,7 @@ from inator_backend_kit.notifications import (
 from inator_backend_kit.push import InstallationPush, push_for_installation
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app import config
 from app.application.notices.close_dates import DAILY
 from app.application.notices.events import EVENTS
 from db.models import (
@@ -74,13 +76,15 @@ def installation() -> InstallationNotifications:
         EVENTS,
         TABLES,
         _session,
-        push=push(),
+        # A public demo (FAMILY_DEMO=1) delivers to the inbox only: nothing
+        # leaves the server, and no daily digest is put together either.
+        push=None if config.FAMILY_DEMO else push(),
         # A bad NTFY_* entry stops the start, naming the variable.
-        ntfy=ntfy_sender_from_env(),
+        ntfy=False if config.FAMILY_DEMO else ntfy_sender_from_env(),
         # Quiet hours and the dates a notice names on each account's Preferences.
         preferences_model=UserPreferences,
         # The day's Close family dates (the kit's daily-notices job).
-        daily=DAILY,
+        daily=None if config.FAMILY_DEMO else DAILY,
     )
 
 

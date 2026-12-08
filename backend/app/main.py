@@ -36,6 +36,7 @@ from app.transport.dependencies import (
     provision_personal_workspace,
     workspace_me_extra,
 )
+from app.transport.http.demo import DemoGuard
 from app.transport.http.router import router as api_router
 from app.transport.http_errors import APPLICATION_ERROR_CATALOG
 from app.transport.timezone import ViewerZoneMiddleware
@@ -174,6 +175,9 @@ auth = create_auth_bundle(
     # its devices' Web Push subscriptions.
     push_subscription_model=PushSubscription,
 )
+# A public demo's refusals (FAMILY_DEMO=1; app/transport/http/demo.py), added
+# before the kit's middleware so its answers carry the kit's headers too.
+app.add_middleware(DemoGuard)
 setup_inator_app(
     app,
     auth=auth,

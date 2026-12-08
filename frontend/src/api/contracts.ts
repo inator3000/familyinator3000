@@ -61,6 +61,9 @@ export const sameInvite: KitInvite = {} as Omit<Component<'HashedInviteOut'>, 'c
 /** `GET /workspaces/{id}`: the kit's detail and what the archive holds (`contents`). */
 export type WorkspaceDetail = DeclaredFields<Component<'FamilyWorkspaceDetailOut'>>
 export type WorkspaceContents = DeclaredFields<Component<'WorkspaceContentsOut'>>
+// GET /demo: whether this is a public demo (FAMILY_DEMO=1), its next reset,
+// the shared account and where the demo's data comes from.
+export type DemoInfo = DeclaredFields<Component<'DemoOut'>>
 /**
  * Holds the kit's copy of the workspace detail (`createKitRoutes().workspaces.detail`) to
  * this backend's contract; it only has to compile.

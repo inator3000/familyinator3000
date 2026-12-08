@@ -3,6 +3,7 @@ from fastapi import APIRouter
 from app.transport.http import (
     avatars,
     dates,
+    demo,
     events,
     exports,
     families,
@@ -50,3 +51,5 @@ router.include_router(push.router, prefix="/api")
 # The account's picture (Settings → Account): PUT/DELETE /api/auth/avatar,
 # GET /api/avatars/{user_id}/{version}.
 router.include_router(avatars.router, prefix="/api")
+# Public: whether this is a public demo (FAMILY_DEMO=1) and its next reset.
+router.include_router(demo.router, prefix="/api")
