@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Runtime train r15 and ci-kit 1.4.0 (`4c81117b`, from `f5ffd12a`): python-builder `3.15.2-uv0.13.7-r15` and python-runtime `3.15.2-r15` carry Debian glibc 2.41-12+deb13u6, fixing CVE-2026-136270 and CVE-2026-84243 in libc6 that made the image gate reject every r14 image. No other change.
+
 - ui-kit 3.1.0 (from 3.0.0): a date's qualifier goes two rows of three up to 767px (was 520px), and the raised thumb covers only the chosen segment (it covered one on each row on a phone, «Between» chosen).
 - ui-kit 3.0.0 (from 2.77.0): the kit drops its v1 components, `style.css` and the `naive-ui` / `@vicons/ionicons5` peers; every page here already used `@inator/ui-kit/v2`, so nothing changes on screen. The kit's stylesheet (`core.css`) is about 140 KB smaller.
 
