@@ -4,7 +4,9 @@ Familyinator 3000 is a self-hosted family history app. You use it to record
 the people in a family and how they are related, together with events,
 places, sources and photos. It runs in the browser on a computer or a phone.
 
-![The Dashboard](/screenshots/desktop-dashboard.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-dashboard" alt="The Dashboard" />
 
 ## What you can record
 

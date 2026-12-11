@@ -4,7 +4,7 @@ Place names and borders change over time. In Familyinator, a place stores
 every name it has had and every region it has belonged to, with dates, so
 each record can show the place as it was at the time.
 
-![Zviahel: names over time](/screenshots/desktop-place.webp){.shot}
+<Shot name="desktop-place" alt="Zviahel: names over time" only="kosach" note="Shown from the Kosach family whichever example family is chosen: Zviahel has had three names." />
 
 ## Place fields
 
@@ -42,7 +42,9 @@ settlement has the same name, the next higher place is added:
   **Coordinates** (with or without).
 - Search finds a place by any of its names, from any period, in any script.
 
-![Places](/screenshots/desktop-places.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-places" alt="Places" />
 
 A place's page shows its names and jurisdictions over time, the places
 within it, its note, sources created there, its photos, and **Events here**
@@ -59,7 +61,7 @@ inside itself is not allowed.
 
 The **Map** page shows every place that has coordinates.
 
-![The map](/screenshots/desktop-map.webp){.shot}
+<Shot name="desktop-map" alt="The map" />
 
 | On the map | Description |
 | --- | --- |

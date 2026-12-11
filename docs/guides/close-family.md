@@ -35,7 +35,9 @@ undoing an import removes the imported people from the list.
 
 **Settings → Notifications**:
 
-![Settings → Notifications](/screenshots/desktop-notifications.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-notifications" alt="Settings → Notifications" />
 
 | Setting | Description |
 | --- | --- |

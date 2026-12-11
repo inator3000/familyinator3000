@@ -48,15 +48,17 @@ features:
 
 <div class="home-shots">
 
-![The tree of Lesia Ukrainka's family](/screenshots/desktop-tree.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-tree" roosevelt="The tree of Eleanor Roosevelt's family" kosach="The tree of Lesia Ukrainka's family" />
 
 </div>
 
 <div class="home-phones">
 
-![The dashboard on a phone](/screenshots/phone-dashboard.webp)
-![A person's page on a phone](/screenshots/phone-person.webp)
-![The tree on a phone](/screenshots/phone-tree.webp)
+<Shot name="phone-dashboard" alt="The dashboard on a phone" />
+<Shot name="phone-person" roosevelt="Eleanor Roosevelt's page on a phone" kosach="Lesia Ukrainka's page on a phone" />
+<Shot name="phone-tree" alt="The tree on a phone" />
 
 </div>
 
@@ -64,8 +66,8 @@ features:
 
 ## Try it first
 
-The [demo](/demo) contains two real families from Wikidata, Lesia Ukrainka's
-and the Roosevelts, with portraits. Sign in as `demo`, password
+The [demo](/demo) contains two real families from Wikidata, the Roosevelts
+and Lesia Ukrainka's, with portraits. Sign in as `demo`, password
 `familyinator3000`; the data is reset every hour.
 
 [Open the demo →](https://demo.family.inator3000.app)

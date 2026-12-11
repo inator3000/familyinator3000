@@ -96,8 +96,12 @@ cites the person's Wikidata item:
 
 | Archive | Home person | Names |
 | --- | --- | --- |
-| Косачі й Драгоманови | Lesia Ukrainka | Ukrainian, patronymics on |
 | Roosevelt family | Eleanor Roosevelt | English, patronymics off |
+| Косачі й Драгоманови | Lesia Ukrainka | Ukrainian, patronymics on |
+
+The first archive in the seed becomes the demo account's own archive, so a
+visitor lands in the Roosevelt family after signing in. Each archive's tree
+names relations in its own language.
 
 The seed is `backend/scripts/demo/seed.json`. `python -m
 scripts.demo.build_seed` rebuilds it byte for byte from the pinned Wikidata

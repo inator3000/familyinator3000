@@ -5,7 +5,9 @@ ZIP file that also contains its photos. Familyinator reads the whole file
 first and shows a summary for review; nothing is saved until you confirm the
 import.
 
-![Import GEDCOM](/screenshots/desktop-import.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-import" alt="Import GEDCOM" />
 
 ## Supported files
 

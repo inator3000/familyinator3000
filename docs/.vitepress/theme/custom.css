@@ -58,12 +58,12 @@
   border-radius: 12px;
 }
 
-.home-phones p {
+.home-phones {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
   gap: 24px;
-  margin: 32px 0;
+  margin: 32px auto;
 }
 
 .home-phones img {
@@ -150,3 +150,77 @@
     display: none;
   }
 }
+
+/* Screenshots in two example families (Shot.vue): the default set shows unless <html> says
+   otherwise, which the inline script in config.mts sets before the first paint. Both images
+   of a shot have the same size, so switching moves nothing. */
+.fam-shot {
+  display: contents;
+}
+
+.fam-shot__img--kosach,
+html[data-examples='kosach'] .fam-shot__img--roosevelt {
+  display: none;
+}
+
+html[data-examples='kosach'] .fam-shot__img--kosach {
+  display: block;
+}
+
+.fam-shot__note {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+
+/* The Examples switch (ExampleSwitch.vue). The pressed look follows <html> as the images do,
+   so it is right from the first paint; aria-pressed follows once the page runs. */
+.fam-examples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+
+.fam-examples__label {
+  color: var(--vp-c-text-2);
+}
+
+.fam-examples__choice {
+  padding: 4px 12px;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 999px;
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg-soft);
+  line-height: 22px;
+}
+
+.fam-examples__choice:hover {
+  border-color: var(--vp-c-brand-2);
+}
+
+.fam-examples__choice:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+
+.fam-examples__language {
+  color: var(--vp-c-text-2);
+}
+
+.fam-examples__choice[data-family='roosevelt'],
+html[data-examples='kosach'] .fam-examples__choice[data-family='kosach'] {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  color: var(--vp-c-brand-1);
+}
+
+html[data-examples='kosach'] .fam-examples__choice[data-family='roosevelt'] {
+  border-color: var(--vp-c-divider);
+  background: var(--vp-c-bg-soft);
+  color: var(--vp-c-text-1);
+}
+

@@ -3,7 +3,9 @@
 Your own scripts can use the same HTTP API as the web app, authenticated
 with an API token. A token acts on behalf of your account in one archive.
 
-![Settings → API tokens](/screenshots/desktop-tokens.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-tokens" alt="Settings → API tokens" />
 
 ## Create a token
 

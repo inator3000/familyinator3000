@@ -3,7 +3,9 @@
 Upload wedding photos, portraits, metric book pages and certificates, and
 link them to the people, events, sources and families they relate to.
 
-![Photos](/screenshots/desktop-photos.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-photos" alt="Photos" />
 
 ## Upload
 
@@ -46,7 +48,7 @@ by date or by most recently added.
 
 ## The viewer
 
-![The photo viewer](/screenshots/desktop-viewer.webp){.shot}
+<Shot name="desktop-viewer" alt="The photo viewer" />
 
 All photos open in the same full-screen viewer. On a computer, it has zoom,
 a side panel with the details and a filmstrip; on a phone, you can pinch,

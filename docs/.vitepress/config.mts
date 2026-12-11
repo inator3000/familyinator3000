@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitepress'
+import { HEAD_SCRIPT } from './theme/examples'
 
 // The docs site: `npm run docs:build` writes static files to .vitepress/dist.
 // It is served from the root of its own host (base "/"), https://family.inator3000.app.
@@ -15,6 +16,8 @@ export default defineConfig({
   head: [
     ['link', { rel: 'icon', type: 'image/svg+xml', href: '/logo.svg' }],
     ['meta', { name: 'theme-color', content: '#1c1d20' }],
+    // The Examples switch's stored family, on <html> before the first paint (theme/examples.ts).
+    ['script', {}, HEAD_SCRIPT],
   ],
   themeConfig: {
     logo: { src: '/logo.svg', alt: '' },

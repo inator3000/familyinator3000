@@ -4,7 +4,9 @@ A source is where you found information: a metric book, a census, a letter,
 a website. A citation links one fact to a source, with the page, what the
 record says and how reliable it is.
 
-![A source's page](/screenshots/desktop-source.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-source" roosevelt="Eleanor Roosevelt's Wikidata item as a source" kosach="Lesia Ukrainka's Wikidata item as a source" />
 
 ## Sources
 
@@ -23,7 +25,7 @@ Each source is given a number (S1, S2, …) that is never reused. The
 sort them by title, most recently cited or most cited. A source's page shows
 all facts that cite it, grouped by person.
 
-![Sources](/screenshots/desktop-sources.webp){.shot}
+<Shot name="desktop-sources" alt="Sources" />
 
 If you delete a source that is cited, the app asks for confirmation first
 and lists the citations.

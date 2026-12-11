@@ -4,7 +4,9 @@ An event records something that happened to one or more people, with a date
 and a place: a birth, a marriage, a move. Dates are entered as they appear
 in the records, including uncertain dates.
 
-![An event's page](/screenshots/desktop-event.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-event" roosevelt="Eleanor Roosevelt's birth" kosach="Lesia Ukrainka's birth" />
 
 ## Event types
 

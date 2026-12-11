@@ -5,7 +5,9 @@ arranges it automatically: ancestors above, descendants below, each family's
 children together in birth order, and the father's relatives on his side and
 the mother's relatives on hers.
 
-![The tree of the Kosaches and the Drahomanovs](/screenshots/desktop-tree.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-tree" roosevelt="The tree of Eleanor Roosevelt's family" kosach="The tree of Lesia Ukrainka's family" />
 
 ## Navigation
 
@@ -41,7 +43,7 @@ that person. A banner above the tree shows "Relations from Tetiana · Back to
 you", and the panel shows "Tetiana's brother · 1/2". **Back to you** returns
 to your home person. The "You" chip always stays on the home person.
 
-![Relations from someone else](/screenshots/desktop-tree-centre.webp){.shot}
+<Shot name="desktop-tree-centre" roosevelt="Relations from Eleanor Roosevelt's mother" kosach="Relations from Lesia Ukrainka's mother" />
 
 ## The path between two people
 
@@ -51,7 +53,7 @@ hide the path. On a computer, **Shift+click** a second card to show the path
 between the selected person and that person; the path can also pass through
 a couple.
 
-![The path to a grandfather](/screenshots/desktop-tree-path.webp){.shot}
+<Shot name="desktop-tree-path" roosevelt="The path from Eleanor Roosevelt to her grandfather" kosach="The path from Lesia Ukrainka to her grandfather" />
 
 ## Tree view
 
@@ -59,7 +61,7 @@ a couple.
 are shown and how. Changes take effect immediately and are saved on the
 server for your account and this archive.
 
-![Tree view](/screenshots/desktop-tree-view.webp){.shot}
+<Shot name="desktop-tree-view" alt="Tree view" />
 
 | Setting | Options |
 | --- | --- |
@@ -98,7 +100,7 @@ drawn once, and a reference card stands in for the second appearance.
 **Research & edit** in the toolbar switches the tree to an editing mode.
 Turning it on does not save or change anything.
 
-![Research & edit](/screenshots/desktop-tree-research.webp){.shot}
+<Shot name="desktop-tree-research" alt="Research & edit" />
 
 - Cards without [research suggestions](./research) are dimmed; the other
   cards show the number of suggestions.
@@ -113,7 +115,7 @@ Turning it on does not save or change anything.
 **Export image** saves the whole tree exactly as it is currently displayed:
 the same people, card fields and photo size.
 
-![Export image](/screenshots/desktop-tree-export.webp){.shot}
+<Shot name="desktop-tree-export" alt="Export image" />
 
 | Option | Choices |
 | --- | --- |
@@ -127,7 +129,7 @@ Cyrillic fonts are embedded, so the file looks the same on any device.
 
 <div class="phone-shots">
 
-![The tree on a phone](/screenshots/phone-tree.webp)
+<Shot name="phone-tree" alt="The tree on a phone" />
 
 </div>
 

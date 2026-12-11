@@ -3,7 +3,9 @@
 A family is a couple and their children. All relationships in the archive,
 from a parent to a fourth cousin's in-law, are calculated from families.
 
-![The Relatives card on a person's page](/screenshots/desktop-person-relatives.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-person-relatives" roosevelt="The Relatives card on Eleanor Roosevelt's page" kosach="The Relatives card on Lesia Ukrainka's page" />
 
 ## Family records
 

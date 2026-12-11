@@ -4,7 +4,9 @@ The **Timeline** page shows lives and events in chronological order. Its
 **Upcoming** sort order lists the next birthdays and anniversaries; the
 Dashboard shows the first few.
 
-![The timeline](/screenshots/desktop-timeline.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-timeline" alt="The timeline" />
 
 ## Lifespans and events
 
@@ -38,7 +40,7 @@ and burial last.
 anniversaries for everyone, grouped by day: Today, Tomorrow, "Sat 2 Jan 2027"
 with "in N days".
 
-![Upcoming](/screenshots/desktop-upcoming.webp){.shot}
+<Shot name="desktop-upcoming" alt="Upcoming" />
 
 | Control | Options |
 | --- | --- |

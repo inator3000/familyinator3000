@@ -1,0 +1,13 @@
+{
+  "name": "familyinator3000-docs-screenshots",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "description": "Re-shoots the docs' screenshots in both example families: ./shoot.sh",
+  "scripts": {
+    "shoot": "./shoot.sh"
+  },
+  "devDependencies": {
+    "playwright": "1.65.0"
+  }
+}

@@ -4,7 +4,9 @@ You can export the whole archive as a GEDCOM file, with or without its
 photos, for use in another family tree program. To save an image of the tree
 instead, see [Export an image](./tree#export-an-image).
 
-![Export GEDCOM](/screenshots/desktop-export.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-export" alt="Export GEDCOM" />
 
 ## Export the archive
 

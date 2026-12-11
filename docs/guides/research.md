@@ -54,4 +54,6 @@ members. When a group is turned off, its suggestions are not shown to
 anyone: not on person pages, on the tree or on the Dashboard. Owners and
 editors can change these settings; viewers can only view them.
 
-![Research suggestions settings](/screenshots/desktop-research-settings.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-research-settings" alt="Research suggestions settings" />

@@ -3,7 +3,9 @@
 Each person has a page with their names, family, events, photos and sources.
 A person can have any number of names, in any script.
 
-![Lesia Ukrainka's page](/screenshots/desktop-person.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-person" roosevelt="Eleanor Roosevelt's page" kosach="Lesia Ukrainka's page" />
 
 ## Add a person
 
@@ -25,7 +27,7 @@ A person can have any number of names. The first name is the display name
 and is used throughout the app; the others are included in search and shown
 on the person's page.
 
-![Edit person: names](/screenshots/desktop-person-edit.webp){.shot}
+<Shot name="desktop-person-edit" roosevelt="Edit person: Eleanor Roosevelt's names" kosach="Edit person: Lesia Ukrainka's names" />
 
 | Name type | Use |
 | --- | --- |
@@ -91,7 +93,7 @@ The suggestions come from the archive's **name forms** in **Settings →
 Archive → Name forms**. Each archive starts with a Ukrainian set of rules,
 which members can edit:
 
-![Name forms](/screenshots/desktop-name-forms.webp){.shot}
+<Shot name="desktop-name-forms" alt="Name forms" only="kosach" note="Shown from the Kosach family whichever example family is chosen: the Roosevelt archive has patronymics turned off." />
 
 | Rule type | Example |
 | --- | --- |
@@ -112,7 +114,7 @@ them. A surname that matches no rule is the same for both sexes.
 Search works across scripts: "Kosach" finds "Косач" using the Ukrainian
 transliteration standard (KMU 2010).
 
-![People](/screenshots/desktop-people.webp){.shot}
+<Shot name="desktop-people" alt="People" />
 
 | People filter | Shows |
 | --- | --- |

@@ -17,7 +17,9 @@ starts empty, with the default name forms.
 
 ## Members and roles
 
-![Settings → Members](/screenshots/desktop-members.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-members" alt="Settings → Members" />
 
 | Role | Permissions |
 | --- | --- |
@@ -50,7 +52,7 @@ or registration must be open.
 | **General** | The archive's picture and name, a summary of its contents ("214 people · 3 families · …"), and options to leave or delete it |
 | **Archive** | [Names](./people-and-names#patronymics), [name forms](./people-and-names#suggestions-from-name-forms), [research suggestions](./research#turn-checks-off), [upcoming dates](./timeline#upcoming-settings), [GEDCOM export](./export) |
 
-![Settings → Archive](/screenshots/desktop-settings-archive.webp){.shot}
+<Shot name="desktop-settings-archive" alt="Settings → Archive" />
 
 Owners can rename the archive; owners and editors can change its picture.
 

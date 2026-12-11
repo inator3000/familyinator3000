@@ -43,5 +43,6 @@ npm run docs:build         # static files in docs/.vitepress/dist
 npm run docs:check-links   # checks all links between pages and their anchors
 ```
 
-Screenshots are stored in `public/screenshots/` (WebP, taken from an
-instance loaded with the demo seed data).
+Screenshots are stored in `public/screenshots/` (WebP), one set per example
+family (`roosevelt/`, the default, and `kosach/`). `screenshots/shoot.sh`
+re-shoots both from the demo seed data; see reference/development.md.

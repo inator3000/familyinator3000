@@ -16,17 +16,17 @@
   <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-![The tree of Lesia Ukrainka's family](docs/public/screenshots/desktop-tree.webp)
+![The tree of Eleanor Roosevelt's family](docs/public/screenshots/roosevelt/desktop-tree.webp)
 
 <p align="center">
-  <img src="docs/public/screenshots/phone-person.webp" width="200" alt="A person's page on a phone">
-  <img src="docs/public/screenshots/phone-dashboard.webp" width="200" alt="The dashboard on a phone">
+  <img src="docs/public/screenshots/roosevelt/phone-person.webp" width="200" alt="Eleanor Roosevelt's page on a phone">
+  <img src="docs/public/screenshots/kosach/phone-person.webp" width="200" alt="Lesia Ukrainka's page on a phone, in Ukrainian">
 </p>
 
 ## Try it
 
-The [demo](https://demo.family.inator3000.app) contains Lesia Ukrainka's
-family and the Roosevelts, with data from Wikidata. Sign in as `demo`,
+The [demo](https://demo.family.inator3000.app) contains the Roosevelts and
+Lesia Ukrainka's family, with data from Wikidata. Sign in as `demo`,
 password `familyinator3000`; the data is reset every hour.
 
 ## Quick start

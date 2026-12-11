@@ -6,7 +6,9 @@ make other accounts admins.
 
 ## Users
 
-![Settings → Instance → Users](/screenshots/desktop-users.webp){.shot}
+<ExampleSwitch />
+
+<Shot name="desktop-users" alt="Settings → Instance → Users" />
 
 | Action | Effect |
 | --- | --- |
@@ -20,7 +22,7 @@ each change. Disable an account instead.
 
 ## Registration
 
-![Settings → Instance → Registration](/screenshots/desktop-registration.webp){.shot}
+<Shot name="desktop-registration" alt="Settings → Instance → Registration" />
 
 | Setting | Choices |
 | --- | --- |

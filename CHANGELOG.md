@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Docs screenshots in two example families.** Every screenshot of https://family.inator3000.app is shot in the Roosevelt family (English, the default) and in the Kosach family (Ukrainian relation names, patronymics); an Examples switch above each page's first screenshot chooses one for the whole site and is remembered in the browser. Shots of a feature only one family has (a place's names over time, name forms) stay on it with a note. All shots are new, from the current app. `docs/screenshots/shoot.sh` re-shoots both sets from the demo seed in a throwaway local instance, and the link check now fails on a missing image.
+
 - **The demo opens on the Roosevelt family.** Its seed now lists the Roosevelts first, so they are the demo account's own archive and the one a visitor lands in after signing in; «Косачі й Драгоманови» is one click away in the workspace switcher. Each archive keeps its relation words: English for the Roosevelts, Ukrainian for the Kosaches (View settings still switches them).
 
 - Documentation site, README and the messages of `install.sh` rewritten in plain, conventional technical English: same pages, screenshots, facts and link anchors; only the wording changes. `install.sh` behaviour is unchanged.

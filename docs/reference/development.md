@@ -91,8 +91,13 @@ npm run docs:dev     # a local preview with live reload
 npm run docs:build   # static files in docs/.vitepress/dist
 ```
 
-Screenshots are stored in `docs/public/screenshots/` (WebP, taken from an
-instance loaded with the [demo data](../administration/public-demo#the-data)).
+Screenshots are stored in `docs/public/screenshots/` (WebP), one set per
+example family: `roosevelt/` (the default) and `kosach/`; the Examples switch
+above a page's first screenshot chooses between them. Pages show them with
+`<Shot name="desktop-tree" />` (`only="kosach"` and a `note` for a feature one
+family lacks). `docs/screenshots/shoot.sh` re-shoots both sets from the
+[demo data](../administration/public-demo#the-data) in a throwaway local
+instance; its header lists what it needs.
 
 ## Releases
 
