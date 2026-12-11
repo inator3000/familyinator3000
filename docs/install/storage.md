@@ -60,8 +60,8 @@ the container's 1 GiB. A portrait is rendered from the original the same way.
 - Every file request requires API credentials and is limited to the
   caller's archive.
 - Files are served with `Cache-Control: private, no-cache` and an `ETag`, so
-  the browser revalidates each time and cannot show a cached photo after
-  signing out.
+  the browser revalidates each time and cannot show a cached photo after the
+  user signs out.
 - Files are served with `X-Content-Type-Options: nosniff` and a sandboxing
   Content Security Policy.
 - A photo's GPS position is read once and saved in the archive for the

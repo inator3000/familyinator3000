@@ -23,7 +23,7 @@ provider's subject identifier, never by email address.
 
 ### Set up the provider
 
-1. Create an OAuth2/OpenID application in the provider.
+1. Create an OAuth2/OpenID application with your provider.
 2. Set its redirect URI to
    `<BROWSER_SESSION_PUBLIC_ORIGIN>/api/auth/oidc/sso/callback`.
    **Settings → Instance → Registration** shows the exact value.

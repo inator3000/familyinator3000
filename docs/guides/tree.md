@@ -91,8 +91,7 @@ style:
 | Dotted | Not related by blood |
 
 If a person would appear twice because of a loop in the family, they are
-shown once, and a reference card is shown in the second
-position.
+drawn once, and a reference card stands in for the second appearance.
 
 ## Research & edit
 

@@ -108,7 +108,7 @@ A release is a `<version>` tag (`X.Y.Z` or `X.Y.Z-rc.N`, optionally with a
    production runs that commit, checks and scans the image, and publishes
    `:<version>` (and `:latest` for a stable version).
 
-A tag on any other commit than the deployed head fails. To fix this, create
+A tag on any commit other than the deployed head fails. To fix this, create
 a new tag on the new head instead of retrying.
 
 ::: details The managed deploy

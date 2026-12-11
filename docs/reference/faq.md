@@ -3,7 +3,10 @@
 ## Is my family's data public?
 
 No. Every page and every file requires an account, and only an archive's
-members can see it. Nothing leaves your server unless you export it.
+members can see it. Your data stays on your server unless you export it, with
+two exceptions: ntfy and Web Push notifications (if you turn them on) contain
+the archive name and people's names, and members' browsers load map tiles
+from the tile server ([Configuration](./configuration#the-map)).
 
 ## Can several people work on one archive?
 

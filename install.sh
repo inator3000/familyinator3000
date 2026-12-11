@@ -425,7 +425,7 @@ if [ "$first_install" = 0 ]; then
 		die "this installation uses the $cur_database database; switching to $opt_database would not move its data. Move the data first: $APP_DOCS/install/backup-and-restore"
 	fi
 	if [ "$database" = bundled ] && [ -n "$opt_database_url" ]; then
-		die "the address and password of the bundled database cannot be changed: with a new password, the app could no longer connect to its data"
+		die "the address and password of the bundled database cannot be changed: with a new password, the app could no longer connect to the database"
 	fi
 fi
 

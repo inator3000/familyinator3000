@@ -1,7 +1,7 @@
 # Backup and restore
 
-Familyinator does not create, schedule, store or restore backups. Back it up
-as part of your host's backups. This page lists what to back up and how to
+Familyinator does not create, schedule, store or restore backups. Include its
+data in your host's backups. This page lists what to back up and how to
 restore it.
 
 ## What to back up
@@ -20,7 +20,7 @@ The `data-secrets` volume contains:
 
 | File | Created by | If it is lost |
 | --- | --- | --- |
-| `keyring.json` | The first migration | The ntfy access tokens in the database cannot be decrypted. The app does not start instead of creating a new keyring; to recover, restore the keyring that encrypted them |
+| `keyring.json` | The first migration | The ntfy access tokens in the database cannot be decrypted. The app refuses to start rather than create a new keyring; to recover, restore the keyring that encrypted them |
 | `web-push-vapid.key` | The first start | The app creates a new key, and each device that had notifications enabled asks for permission again on its next visit |
 
 Back up the volume separately from the database, and again after each key

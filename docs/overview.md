@@ -39,7 +39,7 @@ places, sources and photos. It runs in the browser on a computer or a phone.
 | Term | Meaning |
 | --- | --- |
 | **Archive** | One family history, with its own people, places, sources and members. It is called a workspace in the app's settings. An account can belong to several archives. |
-| **Home person** | The person the archive is centred on, usually yourself. Set it with "This is me" or "Set as home person". |
+| **Home person** | The person the archive is viewed from by default, usually yourself. Set it with "This is me" or "Set as home person". |
 | **Focus** | The person in the centre of the tree. Relationships on the tree are calculated from this person. |
 | **Member** | An account with access to an archive, as its owner, an editor or a viewer. |
 

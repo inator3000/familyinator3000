@@ -22,8 +22,8 @@ valid on the same day, the first one is used.
 
 ## Historical and current names
 
-Every event, source and vital record shows its place **as of its own date**
-and **as it is today**:
+Events, sources, and a person's birth and death details show their place
+**as of their own date** and **as it is today**:
 
 > Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia · now: … Myrhorod raion, Poltava oblast
 
@@ -52,7 +52,7 @@ as a single list, sorted **By date** or **By person**.
 
 To combine two records of the same place, select **⋯ → Merge into another
 place** on a place's page. Names, jurisdictions, places within it, events and
-sources are moved to the place you keep. A merge that would place a place
+sources are moved to the place you keep. A merge that would put a place
 inside itself is not allowed.
 
 ## The map
