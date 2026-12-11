@@ -1,23 +1,24 @@
 # Development
 
-How to build, check and release Familyinator from its source. For running it,
-see [Install](../install/docker-compose).
+This page describes how to build, test and release Familyinator from source.
+To install and run it, see [Install](../install/docker-compose).
 
-## The parts
+## Project structure
 
-| Directory | What | Tools |
+| Directory | Contents | Tools |
 | --- | --- | --- |
 | `backend/` | The API: FastAPI, SQLAlchemy, Alembic migrations | Python 3.15, [uv](https://docs.astral.sh/uv/) |
 | `frontend/` | The web app: Vue 3, Vite | Node 26, npm |
 | `docs/` | This site: VitePress | Node 26, npm |
 
 Two shared packages, `inator-backend-kit` (Python) and `@inator/ui-kit`
-(npm), come from the project's package registry.
+(npm), are installed from the project's package registry.
 
 ## Checks
 
-The checks pull-request CI runs, from the pinned `ci-kit` (`CI_KIT_ROOT` is a
-checkout of `inator3000/ci-kit` at the revision the workflows pin):
+These are the checks that CI runs on pull requests, using the pinned
+`ci-kit` (`CI_KIT_ROOT` is a checkout of `inator3000/ci-kit` at the revision
+pinned in the workflows):
 
 ```bash
 cd backend
@@ -46,37 +47,40 @@ npm run docs:check-links
 CI also checks the frontend bundle budget after the build and audits the
 backend's locked dependencies with `pip-audit`.
 
-::: details The PostgreSQL leg and test speed
-The release gate, on pull requests and deploys, migrates disposable databases
-on the PostgreSQL major production runs: fresh, repeated, in parallel, and
-through a failed migration that must roll back and then succeed. It then runs
-the tests with `postgresql` in their id.
+::: details PostgreSQL tests and test speed
+On pull requests and deploys, the release check runs migrations on
+disposable databases using the PostgreSQL major version that production
+uses: on a new database, repeatedly, in parallel, and through a failed
+migration that must roll back and then succeed. It then runs the tests that
+have `postgresql` in their ID.
 
-Locally that leg runs with
-`INATOR_TEST_POSTGRES_URL=postgresql+asyncpg://user:password@host/postgres`,
-a server the user may create databases on: each test gets its own database,
-dropped afterwards. Without the variable those tests are skipped.
+To run these tests locally, set
+`INATOR_TEST_POSTGRES_URL=postgresql+asyncpg://user:password@host/postgres`
+to a server where the user can create databases. Each test gets its own
+database, which is dropped afterwards. Without this variable, these tests are
+skipped.
 
-Each SQLite test builds its schema in a file under the temporary directory,
-so the suite's speed follows that disk: `TMPDIR=/tmp uv run pytest` on tmpfs
-is several times faster than a copy-on-write file system such as ZFS.
+Each SQLite test creates its schema in a file in the temporary directory, so
+the speed of the test suite depends on that disk: `TMPDIR=/tmp uv run pytest`
+on tmpfs is several times faster than on a copy-on-write file system such as
+ZFS.
 :::
 
-`backend/uv.lock` holds only releases at least 3 days old, transitive ones
-included (`[tool.uv] exclude-newer = "3 days"`, the age Renovate waits for);
-`inator-backend-kit` is exempt.
+`backend/uv.lock` only contains releases that are at least 3 days old,
+including transitive dependencies (`[tool.uv] exclude-newer = "3 days"`,
+the same delay that Renovate uses); `inator-backend-kit` is exempt.
 
 ## Code format
 
-The rules live in `ci-kit`: Ruff for Python and Biome for the frontend.
-Enable the shared pre-commit hook once per clone:
+The formatting rules are defined in `ci-kit`: Ruff for Python and Biome for
+the frontend. Enable the shared pre-commit hook once in each clone:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-It formats staged files, and refuses a commit whose compiled `.vue` render
-code changed.
+It formats staged files and rejects a commit if the compiled render code of
+a `.vue` file has changed.
 
 ## The docs site
 
@@ -87,30 +91,31 @@ npm run docs:dev     # a local preview with live reload
 npm run docs:build   # static files in docs/.vitepress/dist
 ```
 
-Screenshots live in `docs/public/screenshots/` (WebP, from an instance
-loaded with the [demo's data](../administration/public-demo#the-data)).
+Screenshots are stored in `docs/public/screenshots/` (WebP, taken from an
+instance loaded with the [demo data](../administration/public-demo#the-data)).
 
 ## Releases
 
 A release is a `<version>` tag (`X.Y.Z` or `X.Y.Z-rc.N`, optionally with a
-`v`) on the deployed tip of `main`.
+`v` prefix) on the deployed head of `main`.
 
-1. `CHANGELOG.md`'s `## Unreleased` becomes `## <version> — YYYY-MM-DD` in
-   the commit the tag names; without that heading the release is refused.
-2. `deploy.yml` deploys the tag like a push, so `/api/version` reports the
-   exact version.
-3. `build.yml` hands it to ci-kit's `public-release.yml`, which waits until
-   production runs that commit, gates and scans the image, and publishes
+1. In the tagged commit, the `## Unreleased` heading in `CHANGELOG.md` must
+   be renamed to `## <version> — YYYY-MM-DD`; without that heading, the
+   release fails.
+2. `deploy.yml` deploys the tag in the same way as a push, so `/api/version`
+   reports the exact version.
+3. `build.yml` passes it to ci-kit's `public-release.yml`, which waits until
+   production runs that commit, checks and scans the image, and publishes
    `:<version>` (and `:latest` for a stable version).
 
-A tag on anything but the deployed tip fails; the fix is a new tag on the new
-tip, never a retry.
+A tag on any other commit than the deployed head fails. To fix this, create
+a new tag on the new head instead of retrying.
 
 ::: details The managed deploy
 The pinned `ci-kit` workflow builds and tests the exact commit against a
 disposable PostgreSQL database. The deploy then sets `AUTO_MIGRATE=0`, runs
-the read-only `migration-preflight` and one-shot `migrate` services, starts
-the app, and checks `/api/ready` and the smoke contract. It requires an
-established deploy state with `APP_DEPLOY_STATUS=ready`, and refuses a
-changed history in `backend/db/migrations/versions`.
+the read-only `migration-preflight` and one-off `migrate` services, starts
+the app, and checks `/api/ready` and the smoke tests. It requires an
+existing deploy state with `APP_DEPLOY_STATUS=ready`, and fails if the
+history in `backend/db/migrations/versions` has been changed.
 :::

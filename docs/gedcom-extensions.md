@@ -1,11 +1,12 @@
 # GEDCOM 7.0 extension tags
 
-This page moved to the documentation site:
+This page has moved to the documentation site:
 [family.inator3000.app/reference/gedcom-extensions](https://family.inator3000.app/reference/gedcom-extensions)
 (source: [reference/gedcom-extensions.md](reference/gedcom-extensions.md)).
 
-GEDCOM files exported before named this file in `HEAD.SCHMA`, one section per
-tag; each section below links to the same tag on the new page.
+GEDCOM files exported by earlier versions refer to this file in `HEAD.SCHMA`,
+with one section per tag; each section below links to the same tag on the new
+page.
 
 ## _ABBR
 

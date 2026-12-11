@@ -1,25 +1,27 @@
 # Photos and documents
 
-Wedding photos, portraits, metric book pages, certificates: upload them and
-link them to the people, events, sources and families they show.
+Upload wedding photos, portraits, metric book pages and certificates, and
+link them to the people, events, sources and families they relate to.
 
 ![Photos](/screenshots/desktop-photos.webp){.shot}
 
 ## Upload
 
-**Photos → Upload**, or **+** on a person's Photos card. Choose files or drop
-them; each shows its own progress, and the batch goes on while you work.
+Select **Photos → Upload**, or **+** on the Photos card of a person's page.
+Choose files or drag and drop them. Each file shows its own progress, and you
+can keep working while the upload runs.
 
 | Kind | Formats | Size |
 | --- | --- | --- |
 | **Photo** | JPEG, PNG, WebP, AVIF | Up to 25 MB each |
-| **Scan** | Those, or PDF | Up to 25 MB each |
-| **Document** | Those, PDF, or plain UTF-8 text | Up to 25 MB each |
+| **Scan** | The photo formats, or PDF | Up to 25 MB each |
+| **Document** | The photo formats, PDF, or plain UTF-8 text | Up to 25 MB each |
 
-HEIC is refused: phones convert to JPEG when they upload. The server may set
-other limits ([Photos and storage](../install/storage)).
+HEIC is not accepted; phones convert photos to JPEG when uploading them. The
+server can be configured with different limits
+([Photos and storage](../install/storage)).
 
-## Describe and link
+## Description and links
 
 | Field | Example |
 | --- | --- |
@@ -27,32 +29,34 @@ other limits ([Photos and storage](../install/storage)).
 | Kind | Photo, scan or document |
 | Date | 1947, abt. 1953, 12 Oct 1947: any [genealogical date](./events-and-dates#dates) |
 | Place | Where it was taken |
-| Description | Who is on it, where it was kept, what is written on the back |
-| Links | People (with an optional region of the photo around each), events, sources, families |
+| Description | Who is in it, where it was kept, what is written on the back |
+| Links | People (optionally with a marked area of the photo for each person), events, sources, families |
 
 ## Portraits
 
-On a person's Photos card, **Set as portrait** on a photo opens a square
-crop. The portrait then shows wherever the person does: their page, tree
-cards, lists.
+On the Photos card of a person's page, select **Set as portrait** on a photo
+to open a square crop tool. The portrait is then shown wherever the person
+appears: their page, tree cards and lists.
 
 ## The gallery
 
-**Photos** filters by kind, person, place, decade, linked or not, and words in
-titles and descriptions; it sorts by date or by recently added.
+The **Photos** page can be filtered by kind, person, place, decade, whether
+the photo is linked, and words in titles and descriptions. It can be sorted
+by date or by most recently added.
 
 ## The viewer
 
 ![The photo viewer](/screenshots/desktop-viewer.webp){.shot}
 
-Every photo opens in one full-screen viewer: on a computer, with zoom, the
-details in a side panel and a filmstrip; on a phone, pinch, double-tap and
-swipe. **Download** is there on phones too. **Delete** names what goes with
-the file first.
+All photos open in the same full-screen viewer. On a computer, it has zoom,
+a side panel with the details and a filmstrip; on a phone, you can pinch,
+double-tap and swipe. **Download** is also available on phones. **Delete**
+lists everything that will be deleted along with the file before deleting
+it.
 
-## Where a photo was taken
+## Photo location
 
-On upload and import, a photo's own GPS position is read once into the
-archive and shown only on the [map](./places#the-map), as its photos layer.
-It is taken out of photos in an [export](./export) unless you ask to keep it.
-The stored original never changes.
+When a photo is uploaded or imported, its GPS position is read once, saved in
+the archive and shown only on the [map](./places#the-map), in the photos
+layer. It is removed from photos in an [export](./export) unless you choose
+to keep it. The stored original is never modified.

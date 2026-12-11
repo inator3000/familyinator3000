@@ -1,33 +1,35 @@
 # Close family and notifications
 
-**Close family** is your own list of the people who matter most to you in an
-archive. Nobody else sees it. Familyinator tells you their birthdays and
-anniversaries: in the app, by Web Push, or by ntfy.
+**Close family** is your personal list of the people in an archive you are
+closest to. Other members cannot see it. Familyinator notifies you of these
+people's birthdays and anniversaries in the app, by Web Push or by ntfy.
 
-## Make your list
+## Create your list
 
-- On a person's page, the heart: **Add to close family**, and again to take
-  them out (**In close family**).
-- On **People**, with your list empty: **Suggest from Home person** offers
-  parents, partners, children, siblings, grandparents and grandchildren, all
-  ticked. Nothing is added until you press **Add**. With people in the list,
-  the same suggestion is one of the page's actions.
+- On a person's page, select the heart icon (**Add to close family**).
+  Select it again (**In close family**) to remove the person from the list.
+- On the **People** page, while your list is empty, select **Suggest from
+  Home person**. This suggests parents, partners, children, siblings,
+  grandparents and grandchildren, all ticked. Nothing is added until you
+  select **Add**. Once your list contains people, the same action is in the
+  page's action menu.
 
-People shows a small heart on their rows, and the **Close family** filter
-shows only them. Each archive has its own list.
+On the People page, people on your list have a small heart icon, and the
+**Close family** filter shows only them. Each archive has its own list.
 
 ::: details What the list is not
-It is not archive data: it is not exported, it moves to the person who stays
-when two are merged, and undoing an import takes its people off the list.
+The list is not part of the archive data: it is not exported. When two
+people are merged, the list entry moves to the person who is kept, and
+undoing an import removes the imported people from the list.
 :::
 
-## Where their dates show
+## Where their dates appear
 
 | Where | What |
 | --- | --- |
-| **Dashboard and Timeline** | Upcoming's **Whose dates: Your close family** shows only theirs. A wedding counts when either partner is on the list |
-| **The bell** | Each date on its day, in the app |
-| **Web Push or ntfy** | One daily digest per archive, and each date too if you tick it |
+| **Dashboard and Timeline** | In Upcoming, **Whose dates: Your close family** shows only their dates. A wedding anniversary is included if either partner is on the list |
+| **The bell** | Each date on the day, in the app |
+| **Web Push or ntfy** | One daily summary per archive, and optionally each date as a separate notification |
 
 ## Notification settings
 
@@ -35,44 +37,45 @@ when two are merged, and undoing an import takes its people off the list.
 
 ![Settings → Notifications](/screenshots/desktop-notifications.webp){.shot}
 
-| Setting | What it does |
+| Setting | Description |
 | --- | --- |
-| **This device** | Turns Web Push on for the browser you are in. The browser asks first |
-| **Close family** | Every archive you are in, with the size of your list there and **Open on People**. An archive where your list is empty says "Nobody yet — nothing is sent from it" |
-| **Remind ahead** | Off, 1, 3 or 7 days: also tell each date that many days before it, in every archive |
-| **Channels** | Where each kind goes. **Birthdays**, **Wedding anniversaries** and **Death anniversaries** are in the app (the bell) by default; the **Daily digest** is pushed. Tick ntfy, or Web Push, for any of them |
-| **Time of the day's notices** | 09:00 unless you change it, in your time zone from **Preferences** |
-| **Quiet hours** | No pushes in that window |
+| **This device** | Enables Web Push in the current browser. The browser asks for permission first |
+| **Close family** | Lists every archive you belong to, with the number of people on your list there and an **Open on People** link. If your list in an archive is empty, it shows "Nobody yet — nothing is sent from it" |
+| **Remind ahead** | Off, 1, 3 or 7 days: also send a reminder that many days before each date, in every archive |
+| **Channels** | Where each type of notification is sent. **Birthdays**, **Wedding anniversaries** and **Death anniversaries** appear in the app (the bell) by default; the **Daily digest** is sent as a push notification. You can tick ntfy or Web Push for any of them |
+| **Time of the day's notices** | 09:00 by default, in the time zone set in **Preferences** |
+| **Quiet hours** | No push notifications are sent during this period |
 
-Once a day, at that time, each archive tells you its dates for the day (and
-Remind ahead's). The digest is titled "Close family · Roosevelt family" and reads
-"Today: … · In 3 days: …". Each notice opens its person, or the wedding, in its
-own archive.
+Once a day, at the time you set, each archive sends you its dates for that
+day (and any Remind ahead reminders). The digest has the title "Close family
+· Roosevelt family" and the text "Today: … · In 3 days: …". Each notification
+opens the person, or the wedding, in the archive it belongs to.
 
-The archive's [Upcoming settings](./timeline#upcoming-settings) apply: a kind
-switched off there is not told.
+The archive's [Upcoming settings](./timeline#upcoming-settings) also apply:
+no notifications are sent for a date type that is turned off there.
 
-A day the app was down past its time is not caught up the next day.
+If the app was not running at the notification time, the missed
+notifications are not sent the next day.
 
 ## Web Push on a phone
 
-On Android, turn it on in the browser. On an iPhone or iPad, add the app to
-the Home Screen first (Share → Add to Home Screen), open it from there, then
-turn it on.
+On Android, enable notifications in the browser. On an iPhone or iPad, first
+add the app to the Home Screen (Share → Add to Home Screen), open it from
+there, and then enable notifications.
 
 ## ntfy
 
 1. In **Settings → Notifications**, save your topic URL, such as
-   `https://ntfy.sh/my-family-xyz`, and for a protected topic its access
+   `https://ntfy.sh/my-family-xyz`, and, for a protected topic, its access
    token.
-2. Press **Send test**.
-3. Tick ntfy for the notices you want there.
+2. Select **Send test**.
+3. Tick ntfy for the notifications you want to receive there.
 
-The token is stored encrypted and never shown again; the page only says that
-one is set.
+The token is stored encrypted and is never shown again; the page only shows
+that a token is set.
 
-::: info A self-hosted ntfy
-Topics reach public addresses only. An ntfy on your own network needs its
-network in `NTFY_ALLOWED_NETWORKS` on the server
-([Configuration](../reference/configuration#notifications)).
+::: info A self-hosted ntfy server
+By default, notifications can only be sent to public addresses. To use an
+ntfy server on your own network, add its network to `NTFY_ALLOWED_NETWORKS`
+on the server ([Configuration](../reference/configuration#notifications)).
 :::

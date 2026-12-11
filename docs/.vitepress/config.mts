@@ -5,7 +5,7 @@ import { defineConfig } from 'vitepress'
 export default defineConfig({
   title: 'Familyinator 3000',
   description:
-    'A self-hosted family history app: people, how they are related, and the events, places, sources and photos that tell their story.',
+    'A self-hosted family history app for people, relationships, events, places, sources and photos.',
   lang: 'en-US',
   base: '/',
   appearance: 'dark',
@@ -32,7 +32,7 @@ export default defineConfig({
       {
         text: 'Overview',
         items: [
-          { text: 'What it is', link: '/overview' },
+          { text: 'Overview', link: '/overview' },
           { text: 'Try the demo', link: '/demo' },
         ],
       },

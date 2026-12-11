@@ -1,8 +1,8 @@
 # Sources and citations
 
-A source is where you found something: a metric book, a census, a letter, a
-website. A citation ties one fact to it: which page, what it says, how far
-it can be trusted.
+A source is where you found information: a metric book, a census, a letter,
+a website. A citation links one fact to a source, with the page, what the
+record says and how reliable it is.
 
 ![A source's page](/screenshots/desktop-source.webp){.shot}
 
@@ -12,58 +12,62 @@ it can be trusted.
 | --- | --- |
 | **Kind** | Church record, Civil record, Census, Military record, Letter, Interview, Photo, Newspaper, Book, Website, Other |
 | **Title** | Metric book, Transfiguration Church |
-| **Author** | Who made or wrote it |
-| **Date, place** | When and where it was made, with the place as written in it |
-| **Repository, call number** | The archive that keeps it, and `f. 1011, op. 1, spr. 2133` |
-| **Link** | A web address. It opens only as `http:` or `https:` |
-| **Note** | What the record is, its condition, how to find it |
+| **Author** | The person who created or wrote it |
+| **Date, place** | When and where it was created, with the place name as written in the source |
+| **Repository, call number** | The archive that holds it, and the call number, such as `f. 1011, op. 1, spr. 2133` |
+| **Link** | A web address. Only `http:` and `https:` links can be opened |
+| **Note** | A description of the record, its condition and how to find it |
 
-Each source gets a number, S1, S2, …, never reused. **Sources** lists them,
-searched across scripts and sorted by title, recently cited or most cited.
-A source's page shows everything it shows, grouped by person.
+Each source is given a number (S1, S2, …) that is never reused. The
+**Sources** page lists all sources; you can search them across scripts and
+sort them by title, most recently cited or most cited. A source's page shows
+all facts that cite it, grouped by person.
 
 ![Sources](/screenshots/desktop-sources.webp){.shot}
 
-Deleting a source that is cited asks first, and names the citations.
+If you delete a source that is cited, the app asks for confirmation first
+and lists the citations.
 
 ## Citations
 
-Cite a source from an event, a name, a family or a child's link (its
-**Evidence**). Pick an existing source, or make one on the spot.
+You can cite a source for an event, a name, a family or a child's
+relationship to a family (its **Evidence**). Select an existing source or
+create a new one.
 
 | Field | Example |
 | --- | --- |
 | **Page** | ark. 45, p. 2 |
-| **Quality** | Not assessed, or one of the four below |
-| **Text of the record** | What the record says, as written |
-| **Note** | What you make of it |
+| **Quality** | Not assessed, or one of the four levels below |
+| **Text of the record** | The text of the record, as written |
+| **Note** | Your interpretation |
 
-| Quality | Means |
+| Quality | Meaning |
 | --- | --- |
-| Primary | Made at the time by someone who was there |
-| Secondary | Written later or from what others said |
-| Questionable | Doubtful or hard to read |
-| Unreliable | Known to be wrong in places |
+| Primary | Created at the time by someone who was present |
+| Secondary | Written later or based on what others reported |
+| Questionable | Doubtful or difficult to read |
+| Unreliable | Known to contain errors |
 
 ## Proof marks
 
-Every event and name shows where it stands:
+Every event and name shows its evidence status:
 
-| Mark | Means |
+| Mark | Meaning |
 | --- | --- |
 | ✓ green check | **Confirmed**: it cites a source |
 | ○ hollow ring | **Without a source** |
-| **!** coral | **In conflict**: two records that cannot both be true, such as two births on different dates |
+| **!** coral | **In conflict**: two records that cannot both be correct, such as two births on different dates |
 
-The person's header counts "N facts confirmed / without a source", and
-S-badges open the source. Being a witness or a godparent at an event does
-not source anything about that person.
+The header of a person's page shows "N facts confirmed / without a source",
+and the S badges open the source. A person's role as a witness or godparent
+at an event does not count as a source for any facts about that person.
 
-The People filter **Unsourced**, the Dashboard's count and the research
-**Unsourced** research suggestions agree ([Research suggestions](./research)).
+The **Unsourced** filter on the People page, the count on the Dashboard and
+the **Unsourced** research suggestions all use the same rules
+([Research suggestions](./research)).
 
 ## Repositories
 
-A repository is the archive or library that keeps a source: "State Archive
-of Poltava Oblast", short name "DAPO". Pick one, or add a **New
-repository**, while adding a source.
+A repository is the archive or library that holds a source, for example
+"State Archive of Poltava Oblast", short name "DAPO". When you add a source,
+select an existing repository or add a **New repository**.

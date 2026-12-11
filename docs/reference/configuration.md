@@ -1,11 +1,11 @@
 # Configuration
 
-Every setting is an environment variable, set in `.env` next to the Compose
-file. `.env.example` lists them with their defaults. Only the first table is
-required; everything else has a default.
+All settings are environment variables, set in `.env` next to the Compose
+file. `.env.example` lists them with their defaults. Only the settings in the
+first table are required; all others have defaults.
 
-If a value cannot be used, the app does not start, and the log names the
-variable.
+If a value is invalid, the app does not start, and the log shows which
+variable is wrong.
 
 ## Required
 
@@ -13,58 +13,58 @@ variable.
 | --- | --- |
 | `DATABASE_URL` | `postgresql+asyncpg://<user>:<password>@<host>:5432/<database>`. PostgreSQL 16 or newer, UTF-8 locale ([Requirements](../install/requirements)) |
 | `JWT_SECRET` | At least 32 bytes (`openssl rand -hex 32`) |
-| `BROWSER_SESSION_PUBLIC_ORIGIN` | The exact origin browsers use, such as `https://family.example.com` |
-| `BOOTSTRAP_CODE` | Only while the database has no account: the setup code the first account registers with (`openssl rand -hex 16`). Ignored once an account exists |
-| `APP_IMAGE` | The image to run, such as `ghcr.io/inator3000/familyinator3000:1.0.0`. Leave it unset for a source build |
+| `BROWSER_SESSION_PUBLIC_ORIGIN` | The exact origin that browsers use, such as `https://family.example.com` |
+| `BOOTSTRAP_CODE` | Only needed while the database has no accounts: the setup code used to register the first account (`openssl rand -hex 16`). Ignored once an account exists |
+| `APP_IMAGE` | The image to run, such as `ghcr.io/inator3000/familyinator3000:1.0.0`. Leave it unset when building from source |
 
 ## The bundled database
 
-Only with PostgreSQL next to the app ([Requirements](../install/requirements#no-postgresql-yet)).
+Only used when PostgreSQL runs alongside the app ([Requirements](../install/requirements#no-postgresql-yet)).
 
 | Variable | Meaning |
 | --- | --- |
 | `COMPOSE_FILE` | `docker-compose.yml:docker-compose.postgres.yml`, so Compose reads both files |
-| `POSTGRES_PASSWORD` | The database's password, set before its first start. Changing it later locks the app out |
+| `POSTGRES_PASSWORD` | The database password, set before the database is first started. If you change it later, the app can no longer connect |
 
 ## Network and sign-in
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_BIND_ADDRESS` | `127.0.0.1` | The host address the app's port listens on. `0.0.0.0` only for an intentional LAN exposure |
+| `APP_BIND_ADDRESS` | `127.0.0.1` | The host address the app's port listens on. Use `0.0.0.0` only if you intend to expose the app on your local network |
 | `APP_PORT` | `9100` | The host port the app is published on |
-| `FORWARDED_ALLOW_IPS` | `127.0.0.1,172.16.0.0/12` | Addresses whose `X-Forwarded-*` headers are trusted. Narrow it to your proxy |
-| `BROWSER_SESSION_ALLOW_INSECURE` | unset | `1` allows a plain-HTTP origin, local and LAN hosts only |
-| `CORS_ORIGINS` | unset | Other origins allowed to call the API, comma-separated. The web app needs none |
-| `JWT_ACCESS_TTL_MIN` | `10` | Minutes an access token lives; the web app renews it silently |
-| `JWT_REFRESH_TTL_DAYS` | `30` | Days a sign-in lasts on a device |
-| `JWT_ALGORITHM` | `HS256` | `HS384` or `HS512` are accepted too |
-| `INVITE_TTL_DAYS` | `7` | Days an invite made in Settings stays redeemable (whole days, at least 1) |
-| `ENABLE_API_DOCS` | on | `0` turns off Swagger UI at `/docs` and ReDoc at `/redoc`. `/openapi.json` is always served |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1,172.16.0.0/12` | Addresses whose `X-Forwarded-*` headers are trusted. Restrict it to your proxy |
+| `BROWSER_SESSION_ALLOW_INSECURE` | unset | `1` allows a plain HTTP origin, for localhost and local network addresses only |
+| `CORS_ORIGINS` | unset | Other origins allowed to call the API, comma-separated. Not needed for the web app |
+| `JWT_ACCESS_TTL_MIN` | `10` | Access token lifetime in minutes; the web app renews tokens automatically |
+| `JWT_REFRESH_TTL_DAYS` | `30` | How many days a sign-in on a device lasts |
+| `JWT_ALGORITHM` | `HS256` | `HS384` and `HS512` are also accepted |
+| `INVITE_TTL_DAYS` | `7` | How many days an invite created in Settings remains valid (whole days, at least 1) |
+| `ENABLE_API_DOCS` | on | `0` disables Swagger UI at `/docs` and ReDoc at `/redoc`. `/openapi.json` is always available |
 
-Single sign-on has its own table: [Sign-in and single sign-on](../install/sign-in#settings).
+Single sign-on settings are listed separately: [Sign-in and single sign-on](../install/sign-in#settings).
 
 ## Database and migrations
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `AUTO_MIGRATE` | `1` | Migrate on start. `0` leaves it to the one-shot steps ([Upgrading](../install/upgrading#how-migrations-run)) |
-| `MIGRATION_CONNECT_ATTEMPTS` | `30` | Tries to reach PostgreSQL before giving up |
-| `MIGRATION_CONNECT_INTERVAL_SECONDS` | `2` | Seconds between those tries |
-| `MIGRATION_LOCK_TIMEOUT_SECONDS` | `300` | How long a start waits for another start's migration lock |
-| `MIGRATION_STATEMENT_LOCK_TIMEOUT_SECONDS` | unset | A shorter wait for each statement's table lock; a blocked migration then fails (and is rolled back) sooner |
-| `DB_POOL_SIZE` | `5` | The app's database connections |
-| `DB_MAX_OVERFLOW` | `5` | Extra connections under load |
-| `DB_STATEMENT_TIMEOUT_SECONDS` | `30` | PostgreSQL cancels a longer statement. `0` keeps PostgreSQL's own setting |
-| `DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS` | `60` | PostgreSQL ends a session left idle inside a transaction. `0` keeps PostgreSQL's own setting |
+| `AUTO_MIGRATE` | `1` | Run migrations at startup. With `0`, run them manually with the one-off commands ([Upgrading](../install/upgrading#how-migrations-run)) |
+| `MIGRATION_CONNECT_ATTEMPTS` | `30` | Number of attempts to connect to PostgreSQL before giving up |
+| `MIGRATION_CONNECT_INTERVAL_SECONDS` | `2` | Seconds between connection attempts |
+| `MIGRATION_LOCK_TIMEOUT_SECONDS` | `300` | How long an app instance waits for the migration lock held by another instance |
+| `MIGRATION_STATEMENT_LOCK_TIMEOUT_SECONDS` | unset | A shorter timeout for each statement's table lock, so that a blocked migration fails (and is rolled back) sooner |
+| `DB_POOL_SIZE` | `5` | Number of database connections in the app's pool |
+| `DB_MAX_OVERFLOW` | `5` | Additional connections allowed under load |
+| `DB_STATEMENT_TIMEOUT_SECONDS` | `30` | PostgreSQL cancels statements that run longer. `0` uses PostgreSQL's own setting |
+| `DB_IDLE_IN_TRANSACTION_TIMEOUT_SECONDS` | `60` | PostgreSQL ends sessions that stay idle inside a transaction for longer. `0` uses PostgreSQL's own setting |
 
 ## Container
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `APP_RESTART_POLICY` | `unless-stopped` | Compose's restart policy for the app |
+| `APP_RESTART_POLICY` | `unless-stopped` | The Compose restart policy for the app |
 | `FAMILY_FILES_HOST_DIR` | `./family-files` | The photo directory on the host ([Photos and storage](../install/storage)) |
 
-Compose sets these inside the container; leave them alone:
+Compose sets the following inside the container; do not change them:
 `FAMILY_FILES_DIR=/app/family-files`,
 `WEB_PUSH_VAPID_KEY_FILE=/app/data-secrets/web-push-vapid.key`,
 `DATA_ENCRYPTION_KEYRING_FILE=/app/data-secrets/keyring.json`.
@@ -73,55 +73,57 @@ Compose sets these inside the container; leave them alone:
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FAMILY_FILE_MAX_BYTES` | `26214400` (25 MiB) | One file |
-| `FAMILY_UPLOAD_FILES_MAX` | `10` | Files in one upload |
-| `FAMILY_MEDIA_MAX` | `20000` | Photos and documents in one archive |
-| `DISK_RESERVE_BYTES` | `536870912` (512 MiB) | Free space every upload leaves on the disk |
+| `FAMILY_FILE_MAX_BYTES` | `26214400` (25 MiB) | Maximum size of one file |
+| `FAMILY_UPLOAD_FILES_MAX` | `10` | Maximum number of files in one upload |
+| `FAMILY_MEDIA_MAX` | `20000` | Maximum number of photos and documents in one archive |
+| `DISK_RESERVE_BYTES` | `536870912` (512 MiB) | Minimum free disk space; uploads are rejected below it |
 
 ## GEDCOM import
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `FAMILY_IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | The uploaded file or ZIP |
-| `FAMILY_IMPORT_GEDCOM_MAX_BYTES` | `67108864` (64 MiB) | The GEDCOM text in it |
-| `FAMILY_IMPORT_MAX_ENTRIES` | `20000` | Entries in a ZIP |
-| `FAMILY_IMPORT_MAX_LINES` | `2000000` | GEDCOM lines |
-| `FAMILY_IMPORT_MAX_RECORDS` | `200000` | GEDCOM records |
+| `FAMILY_IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | Maximum size of the uploaded file or ZIP |
+| `FAMILY_IMPORT_GEDCOM_MAX_BYTES` | `67108864` (64 MiB) | Maximum size of the GEDCOM text in the upload |
+| `FAMILY_IMPORT_MAX_ENTRIES` | `20000` | Maximum number of entries in a ZIP |
+| `FAMILY_IMPORT_MAX_LINES` | `2000000` | Maximum number of GEDCOM lines |
+| `FAMILY_IMPORT_MAX_RECORDS` | `200000` | Maximum number of GEDCOM records |
 
-A level deeper than 32 or a value longer than 1 MB is refused or cut; each
-media file in a ZIP keeps the upload limits above.
+Lines nested deeper than level 32 or values longer than 1 MB are rejected
+or truncated; each media file in a ZIP is subject to the upload limits
+above.
 
 ## The map
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `MAP_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | The tile URL template members' browsers load |
-| `MAP_TILE_ATTRIBUTION` | `© OpenStreetMap contributors` | The credit on the map, plain text. Its "OpenStreetMap" links to the OSM copyright page |
+| `MAP_TILE_URL` | `https://tile.openstreetmap.org/{z}/{x}/{y}.png` | The URL template that members' browsers load tiles from |
+| `MAP_TILE_ATTRIBUTION` | `© OpenStreetMap contributors` | The attribution shown on the map, as plain text. The word "OpenStreetMap" links to the OSM copyright page |
 
-`MAP_TILE_URL` must be `https://`, with a host, and with `{z}`, `{x}` and
-`{y}`. `{s}` (a subdomain) and `{r}` (`@2x` on a high-density screen) are
-allowed too, and no other field: a provider's `{token}` left unreplaced would
-stop the map from drawing. No user name or password in it. A key in the URL
-(`?key=…`, written out) reaches every member's browser. Keep the OSM credit
-for any tiles made from OSM data.
+`MAP_TILE_URL` must be an `https://` URL with a host, and must contain
+`{z}`, `{x}` and `{y}`. `{s}` (a subdomain) and `{r}` (`@2x` on a
+high-density screen) are also allowed, but no other placeholders: a
+provider's `{token}` placeholder that is not replaced would prevent the map
+from loading. The URL must not contain a username or password. An API key in
+the URL (`?key=…`, written out in full) is sent to every member's browser.
+Keep the OSM attribution for any tiles based on OSM data.
 
 ## Notifications
 
-Web Push needs nothing set: the first start makes its key.
+Web Push needs no configuration: the key is created on first start.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `WEB_PUSH_VAPID_PRIVATE_KEY` | unset | Bring a key of your own instead (`python -m inator_backend_kit.push generate-vapid-keys --subject mailto:ops@example.org`) |
-| `WEB_PUSH_VAPID_SUBJECT` | unset | Its contact, such as `mailto:ops@example.org` |
-| `NTFY_ALLOWED_NETWORKS` | unset | CIDRs an ntfy topic may reach besides public addresses, for a self-hosted ntfy. Plain `http` only to an IP address in them; loopback only when listed; cloud metadata addresses never |
-| `NTFY_BLOCKED_NETWORKS` | unset | CIDRs refused whatever else says, such as your router inside an allowed network |
+| `WEB_PUSH_VAPID_PRIVATE_KEY` | unset | Use your own key instead (`python -m inator_backend_kit.push generate-vapid-keys --subject mailto:ops@example.org`) |
+| `WEB_PUSH_VAPID_SUBJECT` | unset | The contact for that key, such as `mailto:ops@example.org` |
+| `NTFY_ALLOWED_NETWORKS` | unset | CIDRs that ntfy topic URLs may point to in addition to public addresses, for a self-hosted ntfy server. Plain `http` is only allowed for an IP address in these networks; loopback only if listed; cloud metadata addresses are never allowed |
+| `NTFY_BLOCKED_NETWORKS` | unset | CIDRs that are always blocked, regardless of other settings, such as your router within an allowed network |
 
 ## Public demo
 
-Never on a real archive. See [Running a public demo](../administration/public-demo).
+Never enable this on an instance with real data. See [Running a public demo](../administration/public-demo).
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `FAMILY_DEMO` | `0` | `1` makes the instance a public demo |
-| `FAMILY_DEMO_RESET_MINUTES` | `60` | How often the operator resets it, counted from midnight UTC. Must divide a day |
-| `FAMILY_DEMO_PHOTOS_DIR` | unset | Where the demo's portraits are cached |
+| `FAMILY_DEMO_RESET_MINUTES` | `60` | How often the demo is reset by the operator's scheduler, counted from midnight UTC. Must divide evenly into a day |
+| `FAMILY_DEMO_PHOTOS_DIR` | unset | The directory where the demo portraits are cached |

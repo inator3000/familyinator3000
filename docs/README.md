@@ -2,8 +2,8 @@
 
 This directory is the source of the documentation site,
 [family.inator3000.app](https://family.inator3000.app), built with
-[VitePress](https://vitepress.dev). The pages are plain Markdown and read
-fine here too:
+[VitePress](https://vitepress.dev). The pages are plain Markdown and can also
+be read here:
 
 - [Overview](overview.md), [Demo](demo.md)
 - Install: [requirements](install/requirements.md),
@@ -30,8 +30,8 @@ fine here too:
   [API](reference/api.md), [GEDCOM extensions](reference/gedcom-extensions.md),
   [development](reference/development.md), [FAQ](reference/faq.md)
 
-`openapi.json` is the API schema the backend serves (checked against it in
-CI).
+`openapi.json` is the API schema served by the backend (CI checks that the
+two match).
 
 ## Building the site
 
@@ -40,8 +40,8 @@ cd docs
 npm ci
 npm run docs:dev           # a local preview with live reload
 npm run docs:build         # static files in docs/.vitepress/dist
-npm run docs:check-links   # every link between pages and its anchor
+npm run docs:check-links   # checks all links between pages and their anchors
 ```
 
-Screenshots live in `public/screenshots/` (WebP, from an instance loaded
-with the demo's seed).
+Screenshots are stored in `public/screenshots/` (WebP, taken from an
+instance loaded with the demo seed data).

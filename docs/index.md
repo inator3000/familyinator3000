@@ -3,8 +3,8 @@ layout: home
 
 hero:
   name: Familyinator 3000
-  text: Your family's history, on your own server
-  tagline: People with their names in any script, how they are related, and the events, places, sources and photos that tell their story. A tree that draws itself.
+  text: Self-hosted family history
+  tagline: Record people, their names in any script and how they are related, with events, places, sources and photos. The family tree is laid out automatically.
   image:
     src: /logo.svg
     alt: Familyinator 3000
@@ -16,33 +16,33 @@ hero:
       text: Try the demo
       link: /demo
     - theme: alt
-      text: What it is
+      text: Overview
       link: /overview
 
 features:
   - icon: 🌳
-    title: A tree that draws itself
-    details: Ancestors and descendants laid out around whoever is in the centre, coloured by family side. Relation names and the path between any two people, and an SVG or PNG export.
+    title: Automatic tree layout
+    details: Ancestors and descendants are arranged around the focus person and coloured by family side. You can see what any two people are to each other and how they are connected, and export the tree as SVG or PNG.
     link: /guides/tree
   - icon: ✍️
-    title: Names as families write them
-    details: Birth and married names, patronymics, "Goes by", nicknames, names in any script, found across scripts. Name forms suggest a child's patronymic and surname.
+    title: Names in any script
+    details: Record birth and married names, patronymics, a "Goes by" name and nicknames in any script, and search for them in any other script. Name forms are used to suggest a child's patronymic and surname.
     link: /guides/people-and-names
   - icon: 📅
-    title: Dates as records say them
-    details: Exact, about, before, after, between, Julian or Gregorian, the way GEDCOM writes them. A timeline of lives and events, and birthdays and anniversaries ahead.
+    title: Dates as they appear in records
+    details: Exact, approximate, before, after and between dates, in the Julian or Gregorian calendar, as in GEDCOM. A timeline of lives and events, and a list of upcoming birthdays and anniversaries.
     link: /guides/events-and-dates
   - icon: 🗺️
-    title: Places that change names
-    details: A town keeps every name it had and every region it lay in, with dates. Each event names its place as it was then, and as it is today. A map of them all.
+    title: Historical place names
+    details: Record every name a town has had and every region it has belonged to, with dates. Events show the place name at the time of the event and the current name. All places can be shown on a map.
     link: /guides/places
   - icon: 📜
     title: Sources and evidence
-    details: Every name and event can cite its record, with page, quality and text. Facts show as confirmed, unsourced or in conflict, and suggestions say what to look for next.
+    details: Cite a source for any name or event, with the page, quality and transcribed text. Each fact is marked as confirmed, unsourced or in conflict, and research suggestions show which records to look for next.
     link: /guides/sources
   - icon: 🔁
-    title: GEDCOM in and out
-    details: Import from Family Tree Builder, Gramps or any GEDCOM 5.5.1 or 7.0 file, with its photos, after a review. Export the whole archive back, and undo an import.
+    title: GEDCOM import and export
+    details: Import a GEDCOM 5.5.1 or 7.0 file from Family Tree Builder, Gramps or another program, with its photos, after reviewing it. Export the whole archive as GEDCOM, and undo an import if needed.
     link: /guides/import-gedcom
 ---
 
@@ -64,17 +64,18 @@ features:
 
 ## Try it first
 
-The [demo](/demo) holds two real families from Wikidata, Lesia Ukrainka's
+The [demo](/demo) contains two real families from Wikidata, Lesia Ukrainka's
 and the Roosevelts, with portraits. Sign in as `demo`, password
 `familyinator3000`; the data is reset every hour.
 
 [Open the demo →](https://demo.family.inator3000.app)
 
-## Runs on your own server
+## Self-hosted
 
-One container next to your own PostgreSQL. Archives shared by invite with
-owner, editor and viewer roles, single sign-on with OpenID Connect, an
-installable web app with push notifications, and an HTTP API with tokens.
+Familyinator runs as one container with your own PostgreSQL database. You can
+share an archive by invite with owner, editor and viewer roles, sign in with
+OpenID Connect, install the web app on a phone with push notifications, and
+use the HTTP API with tokens.
 
 [Install with the setup script →](/install/quick-start)
 

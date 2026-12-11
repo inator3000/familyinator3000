@@ -1,44 +1,48 @@
 # Running a public demo
 
-`FAMILY_DEMO=1` makes an instance a public demo: one shared account anyone
-may sign in with, its data reset on a schedule. It is how
-[demo.family.inator3000.app](https://demo.family.inator3000.app) runs. Leave
-it unset (or `0`) everywhere else; any other value stops the app at start.
+`FAMILY_DEMO=1` turns an instance into a public demo: a single shared
+account that anyone can sign in with, and data that is reset on a schedule.
+[demo.family.inator3000.app](https://demo.family.inator3000.app) runs in this
+mode. On all other instances, leave it unset (or `0`); any other value
+prevents the app from starting.
 
-## What demo mode changes
+## Changes in demo mode
 
-**Signing in.** The sign-in page comes filled in with the shared account
-(`demo` / `familyinator3000`, public on purpose) and offers no sign-up.
+**Sign-in.** The sign-in form is prefilled with the shared account
+(`demo` / `familyinator3000`, which is intentionally public), and there is
+no option to register.
 
-**While signed in**, a line above the account says "Demo · resets hourly ·
-next at 15:00", with the credits of the demo's data.
+**While you are signed in**, a line above the account menu shows "Demo ·
+resets hourly · next at 15:00", together with the attribution for the demo
+data.
 
-**Turned off**, each refused by the server with 403 `demo.disabled`, its
-`params.feature` naming what is off. The app's controls say so before anyone
-tries.
+**Disabled features.** The server rejects these with 403 `demo.disabled`,
+and `params.feature` identifies the feature. The app's controls show that a
+feature is disabled before you try to use it.
 
 | Feature | `params.feature` |
 | --- | --- |
 | Uploads: photos and scans, files for missing media, a GEDCOM import, account and workspace pictures | `uploads` |
-| Changes to the shared account: password, e-mail, sign-in settings, the sessions list | `account` |
+| Changes to the shared account: password, email, sign-in settings, the sessions list | `account` |
 | Invites and members | `sharing` |
 | API tokens | `tokens` |
 | Deleting a workspace | `workspace_delete` |
 | Settings → Instance | `admin` |
-| Web Push and ntfy, so also the daily digest, which is pushed | `outgoing` |
+| Web Push and ntfy, and therefore also the daily digest, which is sent as a push notification | `outgoing` |
 
 Everything else works: people, families, events, places, sources, the tree,
-the map and the GEDCOM export. Close family dates still reach the bell.
+the map and the GEDCOM export. Close family dates still appear under the
+bell.
 
 ## Set up a demo
 
-1. Start with an empty database, and set in `.env`:
+1. Start with an empty database, and set the following in `.env`:
 
    ```dotenv
    FAMILY_DEMO=1
    FAMILY_DEMO_RESET_MINUTES=60
    FAMILY_DEMO_PHOTOS_DIR=/app/demo-photos
-   BOOTSTRAP_CODE=…   # anything; needed only while the database has no account
+   BOOTSTRAP_CODE=…   # any value; only needed while the database has no accounts
    ```
 
 2. For portraits, mount a persistent directory owned by `10001:10001` in
@@ -51,7 +55,7 @@ the map and the GEDCOM export. Close family dates still reach the bell.
          - ./demo-photos:/app/demo-photos
    ```
 
-3. Start the app, fetch the portraits once, then load the data:
+3. Start the app, download the portraits once, then load the data:
 
    ```bash
    docker compose up -d
@@ -59,35 +63,36 @@ the map and the GEDCOM export. Close family dates still reach the bell.
    docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_reset
    ```
 
-4. Schedule the reset at the times the app announces: every
-   `FAMILY_DEMO_RESET_MINUTES` from midnight UTC. Hourly with cron:
+4. Schedule the reset at the times the app displays: every
+   `FAMILY_DEMO_RESET_MINUTES` starting from midnight UTC. For an hourly
+   reset with cron:
 
    ```cron
    0 * * * * cd /srv/family-demo && docker compose exec -T app /app/backend/.venv/bin/python -m scripts.demo_reset
    ```
 
-`FAMILY_DEMO_RESET_MINUTES` must divide a day (30, 60, 120, …). The app only
-shows the time; your scheduler runs the reset.
+`FAMILY_DEMO_RESET_MINUTES` must divide evenly into a day (30, 60, 120, …).
+The app only displays the time; your scheduler runs the reset.
 
 ## The reset
 
-`scripts.demo_reset` refuses unless `FAMILY_DEMO=1`, and refuses a database
-with any account but `demo`, so it never wipes a real archive (exit code 2).
-It:
+`scripts.demo_reset` only runs when `FAMILY_DEMO=1` is set and the database
+has no accounts other than `demo`, so it never erases a real archive (it
+exits with code 2 otherwise). It:
 
 1. deletes everything;
-2. makes the `demo` account (not an instance admin) with a password nobody
-   knows;
+2. creates the `demo` account (not an instance admin) with a random
+   password;
 3. loads the seed through the app's own API and adds the cached portraits;
 4. only then sets the public password.
 
-While it runs, about half a minute, the demo takes no sign-in, and a visitor
-is told "The demo is being reset; try again in a minute."
+While the reset runs (about half a minute), sign-in is not possible, and
+visitors see "The demo is being reset; try again in a minute."
 
 ## The data
 
-Two archives of people who died long ago, from Wikidata (CC0), each fact
-citing the person's Wikidata item:
+Two archives of historical people, taken from Wikidata (CC0). Each fact
+cites the person's Wikidata item:
 
 | Archive | Home person | Names |
 | --- | --- | --- |
@@ -95,32 +100,34 @@ citing the person's Wikidata item:
 | Roosevelt family | Eleanor Roosevelt | English, patronymics off |
 
 The seed is `backend/scripts/demo/seed.json`. `python -m
-scripts.demo.build_seed` rebuilds it byte for byte from the Wikidata
-revisions it pins (`--refresh` reads the latest ones);
+scripts.demo.build_seed` rebuilds it byte for byte from the pinned Wikidata
+revisions (`--refresh` uses the latest revisions instead);
 `backend/scripts/demo/NOTICE` lists every item and revision.
 
 ## Portraits
 
-`scripts.demo_photos` fetches, once, each person's portrait named by their
-Wikidata item, or chosen by hand in the seed's `portrait_overrides` (which
-wins over the item's; the choices and their licences are in
-`backend/scripts/demo/NOTICE`): Wikimedia Commons' 800-pixel rendering,
-**public-domain and CC0 files only**, checked the same way either way.
+`scripts.demo_photos` downloads each person's portrait once: the image given
+in their Wikidata item, or an image selected manually in the seed's
+`portrait_overrides`, which takes precedence (the selections and their
+licences are listed in `backend/scripts/demo/NOTICE`). It downloads the
+800-pixel version from Wikimedia Commons, **public domain and CC0 files
+only**; the licence check is the same for both kinds of portrait.
 
 | | |
 | --- | --- |
-| Pace | One request a second, under a User-Agent naming this project |
-| Another licence | Skipped with the reason (`<key>.refused`) |
-| A file Commons no longer has | Remembered (`<key>.missing`), never asked again |
-| An unexpected answer | Stops the run (exit 1), keeping what it has. Run it again to resume |
+| Rate | One request per second, with a User-Agent that identifies this project |
+| Other licences | Skipped, with the reason recorded (`<key>.refused`) |
+| A file that is no longer on Commons | Recorded (`<key>.missing`) and never requested again |
+| An unexpected response | Stops the run (exit 1) and keeps the files already downloaded. Run it again to resume |
 
-Every reset then adds each cached portrait to its person, with its author,
-licence and source page as the photo's description; the reset never
-fetches. Without the directory the demo has no portraits. The pictures are
-never committed. Back the directory up: refilling it asks Commons again.
+Each reset then adds the cached portraits to their people, with the author,
+licence and source page in the photo's description; the reset itself never
+downloads anything. Without the directory, the demo has no portraits. The
+images are never committed to the repository. Back up the directory, because
+refilling it means downloading everything from Commons again.
 
 ## `GET /api/demo`
 
-Public. Answers `enabled`, and on a demo `reset_minutes`, `next_reset_at`,
-the shared account and the `credits` for the demo's data (Wikidata, plus
-Wikimedia Commons while the last reset added portraits).
+Public. Returns `enabled` and, on a demo instance, `reset_minutes`,
+`next_reset_at`, the shared account and the `credits` for the demo data
+(Wikidata, plus Wikimedia Commons if the last reset added portraits).

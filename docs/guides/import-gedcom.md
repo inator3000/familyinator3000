@@ -1,95 +1,103 @@
 # Import a GEDCOM file
 
-Bring a family tree in from another program: a GEDCOM file, or a ZIP with
-its photos. Familyinator reads the whole file first and shows what it found;
-nothing is written until you say so.
+You can import a family tree from another program as a GEDCOM file, or as a
+ZIP file that also contains its photos. Familyinator reads the whole file
+first and shows a summary for review; nothing is saved until you confirm the
+import.
 
 ![Import GEDCOM](/screenshots/desktop-import.webp){.shot}
 
-## What it reads
+## Supported files
 
-| File | From |
+| File | Source |
 | --- | --- |
 | `.ged`, GEDCOM 5.5.1 or 7.0 | Any genealogy program |
 | `.zip` or `.gdz` with the photos | Family Tree Builder, Gramps, a GEDZIP |
 
-Character sets: UTF-8, UTF-16, ANSEL, ASCII, Windows-1251 and Windows-1252.
-A `CHAR ANSI` file in Cyrillic is detected. If the review's names look wrong,
-change the character set there.
+Supported character sets: UTF-8, UTF-16, ANSEL, ASCII, Windows-1251 and
+Windows-1252. Cyrillic in a `CHAR ANSI` file is detected automatically. If
+names in the review look wrong, change the character set there.
 
 ## Import a file
 
-1. **People → Import** (under **⋯** on a phone), or **Import it on People**
-   on an empty Dashboard. Only owners and editors import.
-2. Drop the file, or click to choose it. Familyinator reads it and shows the
-   review.
-3. Look through **To review** (below), then **Import N people**.
-4. The import runs on the server, with its progress. You can close the window
-   and come back, or **Cancel**: cancelling removes what it wrote.
+1. Select **People → Import** (under **⋯** on a phone), or **Import it on
+   People** on an empty Dashboard. Only owners and editors can import.
+2. Drag and drop the file, or click to choose it. Familyinator reads it and
+   shows the review.
+3. Check the **To review** list (see below), then select **Import N
+   people**.
+4. The import runs on the server and shows its progress. You can close the
+   window and come back later, or select **Cancel**; cancelling removes
+   everything the import has written.
 
-Everything comes in as new records, beside what the archive already has.
+All data is imported as new records, alongside the existing data in the
+archive.
 
 ## The review
 
-The review says which program wrote the file, its version, size, character
-set and counts, and lists what deserves a look:
+The review shows which program created the file, its version, size,
+character set and record counts, and lists the items you should check:
 
-| Section | What it means |
+| Section | Meaning |
 | --- | --- |
-| **Missing media** | The file links photos by a path that is not in the upload. They import as placeholders; upload the files later |
-| **Possible duplicates** | Someone already in the archive, or in the file twice, by the [duplicates rule](./research#possible-duplicates). They import as separate people; merge them later |
-| **Conflicting dates** | Two records disagree. Both are kept, the first is preferred |
-| **Families that disagree** | Two records of one couple say different things about a child (birth, adopted, foster). Choose the answer; the first family's is chosen |
-| **Places** | Places to match or create |
-| **Possibly living** | Counted from their own dates only. Once imported, the archive decides from the whole family |
-| **Kept lines** | Lines the archive has no field for. They are kept with their record, exactly as written, and the export writes them back |
-| **Broken pointers** | Pointers to records that are not in the file. They are left out |
-| **Dates read from a local form** | `07.07.2012`, `7 липня 2012 р.`: each is read as that date, and keeps its text as the date's phrase |
+| **Missing media** | The file refers to photos at paths that are not included in the upload. They are imported as placeholders; you can upload the files later |
+| **Possible duplicates** | A person who is already in the archive, or who appears twice in the file, according to the [duplicates rule](./research#possible-duplicates). They are imported as separate people; you can merge them later |
+| **Conflicting dates** | Two records disagree. Both are kept, and the first one is marked as preferred |
+| **Families that disagree** | Two records for the same couple give different relationships for a child (birth, adopted, foster). Choose the correct one; by default, the first family's value is used |
+| **Places** | Places to match with existing places or to create |
+| **Possibly living** | Determined from the person's own dates only. After the import, the archive uses the whole family to decide |
+| **Kept lines** | Lines for which the archive has no field. They are stored with their record exactly as written, and are included again in exports |
+| **Broken pointers** | References to records that are not in the file. They are skipped |
+| **Dates read from a local form** | `07.07.2012`, `7 липня 2012 р.`: each is interpreted as that date, and the original text is kept as the date phrase |
 
-## What comes in
+## What is imported
 
-Names with their parts and types, events, families with child order and
-relations, places with coordinates, sources, repositories and citations,
-photos with the regions of the people on them and portraits, and notes.
-Two family records of one couple become one family.
+Names with their parts and types, events, families with the order of
+children and their relationships, places with coordinates, sources,
+repositories and citations, photos with marked areas for the people in them
+and portraits, and notes. Two family records for the same couple are
+combined into one family.
 
 ## Missing photos
 
-The archive lists the media files the import still waits for, under
-**Missing media files**. Drop the photos or a ZIP there to attach them, or
-delete the placeholders. Until then the people, events and sources show a
-placeholder.
+The archive lists the media files that the import is still waiting for
+under **Missing media files**. Drag and drop the photos or a ZIP file there
+to attach them, or delete the placeholders. Until then, the people, events
+and sources show a placeholder image.
 
-## While an import runs
+## During an import
 
-The archive is read-only until the import ends. Every page says "Import in
-progress — editing resumes when it finishes", with its progress, and edits
-are off. Reading, your own settings and the import's own controls stay open.
-One import runs per archive at a time.
+The archive is read-only until the import is complete. Every page shows
+"Import in progress — editing resumes when it finishes" with the progress,
+and editing is disabled. You can still view data, change your own settings
+and use the import controls. Only one import can run in an archive at a
+time.
 
 ## Undo an import
 
-The import history lists each file, when and by whom. **Undo this import**
-deletes what it made, as long as none of it has been changed, added to,
-merged, used by a later import or made a Home person. After that, the
-history says what changed: remove or merge those records by hand.
+The import history lists each file, with the time and the user who imported
+it. **Undo this import** deletes the records the import created, provided
+that none of them has been changed, added to, merged, used by a later import
+or set as the home person. Otherwise, the history shows what has changed,
+and you need to remove or merge those records manually.
 
 ## Limits
 
 | Limit | Default |
 | --- | --- |
-| The upload | 1 GiB |
-| The GEDCOM text in it | 64 MiB |
+| Upload size | 1 GiB |
+| GEDCOM text in the upload | 64 MiB |
 | ZIP entries | 20 000 |
 | Lines | 2 000 000 |
 | Records | 200 000 |
 | Each photo | 25 MiB |
 
-The server sets them ([Configuration](../reference/configuration#gedcom-import)).
-A 5 000-person file (2.2 MB) imports in about 10 seconds.
+The limits are set on the server ([Configuration](../reference/configuration#gedcom-import)).
+A file with 5 000 people (2.2 MB) takes about 10 seconds to import.
 
-## Coming back from Familyinator
+## Re-importing a Familyinator export
 
-A file Familyinator exported comes back with what GEDCOM can hold. Our own
+When you import a file exported from Familyinator, everything that GEDCOM
+can represent is restored. Familyinator's own
 [extension tags](../reference/gedcom-extensions), such as patronymics and
-"Goes by", are read back too.
+"Goes by", are also imported.

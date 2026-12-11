@@ -1,51 +1,51 @@
 # API
 
-Everything the web app does goes through one HTTP API under `/api`. Scripts
-use it with an [API token](../administration/api-tokens).
+The web app uses a single HTTP API under `/api` for everything it does.
+Scripts can use the same API with an [API token](../administration/api-tokens).
 
-## Where the schema is
+## API schema
 
 | | |
 | --- | --- |
 | **Swagger UI** | `/docs` on your install |
 | **ReDoc** | `/redoc` on your install |
-| **OpenAPI schema** | `/openapi.json`, always served. The same schema is in the repository as [`docs/openapi.json`](https://github.com/inator3000/familyinator3000/blob/main/docs/openapi.json), checked against the server in CI |
+| **OpenAPI schema** | `/openapi.json`, always available. The same schema is in the repository as [`docs/openapi.json`](https://github.com/inator3000/familyinator3000/blob/main/docs/openapi.json); CI checks that it matches the server |
 
-`ENABLE_API_DOCS=0` turns off `/docs` and `/redoc`, not `/openapi.json`.
+`ENABLE_API_DOCS=0` disables `/docs` and `/redoc`, but not `/openapi.json`.
 
-## Signing requests
+## Authentication
 
 | Caller | How |
 | --- | --- |
 | A script | `X-API-Token: family_…`. The token belongs to one archive |
-| The web app | A bearer access token from its browser session, and `X-Workspace-ID` naming the archive |
+| The web app | A bearer access token from its browser session, and `X-Workspace-ID` with the archive ID |
 
-Account routes (password, notifications, sessions, the account's picture)
-take a signed-in session, not a token.
+Account endpoints (password, notifications, sessions, profile picture)
+require a signed-in session; API tokens are not accepted.
 
 ## Conventions
 
 | | |
 | --- | --- |
-| **Lists** | `limit` and `cursor`; the answer carries `items`, `next_cursor`, `has_more` and, where counted, `total` |
-| **Errors** | A JSON `detail`. Errors the app explains carry a stable `code` in it, such as `import.in_progress` or `demo.disabled`, with `params` |
-| **Archive scope** | Every route acts inside one archive. Another archive's ids answer like ids never issued |
-| **Dates** | Genealogical dates are objects with a qualifier, a start, an optional end, a calendar and a phrase, plus their GEDCOM text |
-| **Text** | A NUL or a lone surrogate answers 422 naming the field. Names, places, titles, pages, URLs and custom event types are one line; notes, the biography, descriptions and citation text keep their lines |
-| **Today** | `X-Timezone` names the caller's time zone, so birthdays, ages and "today" follow its calendar |
+| **Lists** | `limit` and `cursor`; the response contains `items`, `next_cursor`, `has_more` and, where available, `total` |
+| **Errors** | A JSON `detail`. Application errors include a stable `code`, such as `import.in_progress` or `demo.disabled`, and `params` |
+| **Archive scope** | Every endpoint operates within one archive. IDs from another archive are treated as if they did not exist |
+| **Dates** | Genealogical dates are objects with a qualifier, a start, an optional end, a calendar and a phrase, as well as their GEDCOM text |
+| **Text** | A NUL character or an unpaired surrogate returns 422 with the field name. Names, places, titles, pages, URLs and custom event types are single-line; notes, the biography, descriptions and citation text can have multiple lines |
+| **Today** | `X-Timezone` gives the caller's time zone, which is used to calculate birthdays, ages and the current date |
 
-## A few routes
+## Common endpoints
 
-| Route | What it does |
+| Endpoint | Description |
 | --- | --- |
-| `GET /api/tokens/whoami` | Which account and archive a token acts for |
-| `GET /api/people?q=…` | People whose names match, in any case, accent and script |
+| `GET /api/tokens/whoami` | The account and archive the token belongs to |
+| `GET /api/people?q=…` | People whose names match, ignoring case, accents and script |
 | `GET /api/people/{id}` | One person with names, events, relatives, sources and suggestions |
-| `GET /api/tree` | The tree around a focus, as the Tree page draws it |
-| `GET /api/upcoming` | Birthdays and anniversaries ahead |
+| `GET /api/tree` | The tree around a focus person, as shown on the Tree page |
+| `GET /api/upcoming` | Upcoming birthdays and anniversaries |
 | `GET /api/search?q=…` | People, places and sources by name, and the app's pages |
 | `GET /api/export/gedcom` | The archive as GEDCOM: `version=7.0` or `5.5.1`, `with_media`, `keep_locations` ([Export](../guides/export)) |
-| `GET /api/imports/active` | Whether an import runs in the archive |
-| `GET /api/demo` | Public: whether this is a demo, and its next reset |
-| `GET /api/ready` | Public: 200 once the app is up, 503 while the disk is short |
+| `GET /api/imports/active` | Whether an import is running in the archive |
+| `GET /api/demo` | Public: whether this instance is a demo, and the time of its next reset |
+| `GET /api/ready` | Public: 200 once the app is ready, 503 while disk space is low |
 | `GET /api/version` | The running version |

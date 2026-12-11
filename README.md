@@ -5,8 +5,8 @@
 <h1 align="center">Familyinator 3000</h1>
 
 <p align="center">
-  A self-hosted family history app: the people in a family, how they are
-  related, and the events, places, sources and photos that tell their story.
+  A self-hosted family history app for recording people and their
+  relationships, with events, places, sources and photos.
 </p>
 
 <p align="center">
@@ -25,14 +25,14 @@
 
 ## Try it
 
-The [demo](https://demo.family.inator3000.app) holds Lesia Ukrainka's family
-and the Roosevelts, from Wikidata. Sign in as `demo`, password
-`familyinator3000`; it is reset every hour.
+The [demo](https://demo.family.inator3000.app) contains Lesia Ukrainka's
+family and the Roosevelts, with data from Wikidata. Sign in as `demo`,
+password `familyinator3000`; the data is reset every hour.
 
 ## Quick start
 
 You need Docker with Compose v2. In an empty directory, download the setup
-script, read it, run it:
+script, read it and run it:
 
 ```bash
 mkdir familyinator && cd familyinator
@@ -41,28 +41,28 @@ less install.sh
 sh install.sh
 ```
 
-It asks for the address, the port, the photo directory and the database (a
-PostgreSQL next to the app, or your own), writes `.env` and
-`docker-compose.yml`, starts the app and creates the first account (with the
-app's [account command](https://family.inator3000.app/administration/accounts#from-the-command-line),
-which also sets a forgotten password). See
-[Quick start](https://family.inator3000.app/install/quick-start). To set up by
-hand instead, follow
+The script asks for the address, the port, the photo directory and the
+database (PostgreSQL alongside the app, or your own server), writes `.env`
+and `docker-compose.yml`, starts the app and creates the first account with
+the app's [account command](https://family.inator3000.app/administration/accounts#from-the-command-line)
+(the same command can also reset a forgotten password). See
+[Quick start](https://family.inator3000.app/install/quick-start). To set up the app
+manually instead, follow
 [Install with Docker Compose](https://family.inator3000.app/install/docker-compose).
-Everything else is in the [documentation](https://family.inator3000.app); its
-source is [docs/](docs/README.md).
+For everything else, see the [documentation](https://family.inator3000.app);
+its source is in [docs/](docs/README.md).
 
 ## License
 
-[AGPL-3.0](LICENSE). Third-party parts are listed in
+[AGPL-3.0](LICENSE). Third-party components are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Credits
 
 Built on [FastAPI](https://fastapi.tiangolo.com), [Vue](https://vuejs.org)
 and [PostgreSQL](https://www.postgresql.org); docs with
-[VitePress](https://vitepress.dev). The demo's data comes from
+[VitePress](https://vitepress.dev). The demo data comes from
 [Wikidata](https://www.wikidata.org) (CC0) and its portraits from
 [Wikimedia Commons](https://commons.wikimedia.org) (public domain and CC0
-only), fetched on the demo's host. Maps by
+only), downloaded on the demo server. Maps by
 [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.

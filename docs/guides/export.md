@@ -1,62 +1,65 @@
 # Export
 
-Take the whole archive to another family tree program as a GEDCOM file, with
-or without its photos. To save a picture of the tree instead, see
-[Export an image](./tree#export-an-image).
+You can export the whole archive as a GEDCOM file, with or without its
+photos, for use in another family tree program. To save an image of the tree
+instead, see [Export an image](./tree#export-an-image).
 
 ![Export GEDCOM](/screenshots/desktop-export.webp){.shot}
 
 ## Export the archive
 
-**Settings → Archive → Export GEDCOM**, then **Download**.
+Go to **Settings → Archive → Export GEDCOM** and select **Download**.
 
 | Option | Choices |
 | --- | --- |
 | **Version** | GEDCOM 7.0, or 5.5.1 for older programs |
-| **Include photos and scans** | Off: one `.ged` file (UTF-8). On: a GEDZIP (`.gdz`, 7.0) or a ZIP with a `media/` folder (5.5.1) |
-| **Keep photo locations** | Off by default: photos in the ZIP don't say where they were taken. On: they keep it |
+| **Include photos and scans** | Off: a single `.ged` file (UTF-8). On: a GEDZIP (`.gdz`, 7.0) or a ZIP with a `media/` folder (5.5.1) |
+| **Keep photo locations** | Off by default: location data is removed from photos in the ZIP. On: location data is kept |
 
-A 5 000-person archive exports in about a second. Scripts can do the same
-with `GET /api/export/gedcom` ([API tokens](../administration/api-tokens)).
+Exporting an archive with 5 000 people takes about a second. Scripts can do
+the same with `GET /api/export/gedcom` ([API tokens](../administration/api-tokens)).
 
-## What goes in
+## What is exported
 
-- Names with their types, scripts, patronymics and "Goes by".
-- Dates with their calendars and phrases; places as named on each date.
+- Names with their types, scripts, patronymics and "Goes by" names.
+- Dates with their calendars and date phrases; places with the name valid
+  on each date.
 - Sources, repositories and citations with quality and text.
-- Photos with each person's region and the portrait.
-- The preferred claim first, and events in the page's order.
-- Every line an import kept from another program, written back where it
-  came from.
+- Photos with each person's marked area and the portrait.
+- The preferred claim first, and events in the same order as on the
+  person's page.
+- All lines from other programs that were kept during import, written back
+  in their original position.
 
-Pointers stay the same from one export to the next: an imported record keeps
-its own when it is free. What GEDCOM has no tag for is written with
-[our extension tags](../reference/gedcom-extensions).
+Record pointers (IDs) stay the same between exports: an imported record
+keeps its original pointer if it is not already in use. Data that has no
+standard GEDCOM tag is written with
+[Familyinator's extension tags](../reference/gedcom-extensions).
 
-Round trips, import → export → import, give the same archive for the
-Family Tree Builder, Gramps and GEDCOM 7 files the project tests with.
+A round trip (import → export → import) produces the same archive for the
+Family Tree Builder, Gramps and GEDCOM 7 files used in the project's tests.
 
 ## Photo locations
 
-The ZIP leaves your server, so by default its photos lose where they were
-taken. Each JPEG, PNG, WebP or AVIF copy has these taken out, in place,
-without touching its pixels or other metadata:
+The ZIP file is meant to leave your server, so by default location data is
+removed from its photos. In each JPEG, PNG, WebP or AVIF copy, the following
+is removed without changing the pixels or other metadata:
 
 - the EXIF GPS block;
 - the XMP and IPTC location fields (city, state, country, location);
-- the place of a phone motion photo's video.
+- the location of the video in a phone's motion photo.
 
-A photo whose metadata cannot be changed safely stays out of the ZIP, such as
-a JPEG with a location in a comment or in C2PA's signed block. The dialog and
-the ZIP's comment name such photos, and their GEDCOM records stay, so
-importing the export lists them as missing. **Keep photo locations** includes
-them.
+A photo whose metadata cannot be changed safely is left out of the ZIP, for
+example a JPEG with a location in a comment or in a signed C2PA block. These
+photos are listed in the dialog and in the ZIP file comment, and their
+GEDCOM records are kept, so they are listed as missing when you import the
+export. **Keep photo locations** includes them.
 
-The archive's own originals never change.
+The originals stored in the archive are never modified.
 
 ## An export is not a backup
 
-Importing an export again gives back the people, families, events, sources
-and photos, but not the accounts, members, settings, name forms or the place
-structure. Back up the database and the photo directory:
-[Backup and restore](../install/backup-and-restore).
+Importing an export again restores the people, families, events, sources and
+photos, but not the accounts, members, settings, name forms or the place
+hierarchy. To back up the archive, back up the database and the photo
+directory: [Backup and restore](../install/backup-and-restore).

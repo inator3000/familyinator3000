@@ -1,95 +1,100 @@
 # GEDCOM extensions
 
-GEDCOM has no tag for a few things Familyinator keeps, such as a patronymic or
-"Goes by". The export writes those with extension tags of its own, listed
-here, and the import reads them back.
+GEDCOM has no standard tags for some of the data Familyinator stores, such
+as a patronymic or a "Goes by" name. The export writes this data with the
+extension tags listed on this page, and the import reads them back.
 
 | | |
 | --- | --- |
-| **GEDCOM 7.0** | `HEAD.SCHMA` declares every extension tag the export writes itself, each with the address of its section below, such as `…/reference/gedcom-extensions#_stat` |
+| **GEDCOM 7.0** | `HEAD.SCHMA` declares every extension tag defined by Familyinator that the export writes, each with the URL of its section below, such as `…/reference/gedcom-extensions#_stat` |
 | **GEDCOM 5.5.1** | The same tags, without a schema |
-| **Files exported before** | Named the same sections at the project's former address. Familyinator imports them exactly as before |
-| **Lines kept from an import** | A line another program wrote, which Familyinator has no field for, is written back with its own tag where it came from, and is not declared here |
+| **Files exported by earlier versions** | Refer to the same sections at the project's previous address. Familyinator imports them in the same way |
+| **Lines kept from an import** | A line written by another program that Familyinator has no field for is exported again with its original tag in its original position, and is not declared here |
 
 See [Export](../guides/export) and [Import a GEDCOM file](../guides/import-gedcom).
 
-## The tags
+## Tags
 
-| Tag | Where | What |
+| Tag | Context | Meaning |
 | --- | --- | --- |
 | [`_ABBR`](#_abbr) | `REPO` | A repository's short name |
-| [`_DATE`](#_date) | media `OBJE` | When the photo or document was made |
-| [`_FREL`](#_frel) | `INDI.FAMC` | The child's relation to the first partner |
+| [`_DATE`](#_date) | media `OBJE` | When the photo or document was created |
+| [`_FREL`](#_frel) | `INDI.FAMC` | The child's relationship to the first partner |
 | [`_KIND`](#_kind) | media `OBJE` | Photo, scan or document |
-| [`_LIVING`](#_living) | `INDI` | Your own answer to "is this person living" |
+| [`_LIVING`](#_living) | `INDI` | A manual setting for whether the person is living |
 | [`_MILT`](#_milt) | `INDI` | Military service |
-| [`_MREL`](#_mrel) | `INDI.FAMC` | The child's relation to the second partner |
+| [`_MREL`](#_mrel) | `INDI.FAMC` | The child's relationship to the second partner |
 | [`_PATR`](#_patr) | `NAME`, `NAME.TRAN` | The patronymic |
-| [`_PLAC`](#_plac) | media `OBJE` | Where the photo or document was made |
+| [`_PLAC`](#_plac) | media `OBJE` | Where the photo or document was created |
 | [`_PRIM`](#_prim) | a person's `OBJE` link | The portrait |
 | [`_RUFNAME`](#_rufname) | `NAME`, `NAME.TRAN` | The name the person goes by |
-| [`_SEPR`](#_sepr) | `FAM` | The partners separated |
-| [`_SOUR`](#_sour) | `INDI.FAMC` | A citation of the child link |
+| [`_SEPR`](#_sepr) | `FAM` | Separation of the partners |
+| [`_SOUR`](#_sour) | `INDI.FAMC` | A citation for the child's link to the family |
 | [`_STAT`](#_stat) | `FAM` | Married, or never married |
-| [`_TYPE`](#_type) | `SOUR` | The kind of source |
+| [`_TYPE`](#_type) | `SOUR` | The source type |
 | [`_URL`](#_url) | `SOUR` | The source's web address |
-| [`_VALUE`](#_value) | an event | A 5.5.1 event's value text |
+| [`_VALUE`](#_value) | an event | The value text of a 5.5.1 event |
 
 ## _ABBR {#_abbr}
 Under `REPO`: the repository's short name.
 
 ## _DATE {#_date}
-Under a media `OBJE` record: when the photo or document was made, a GEDCOM
-date (`PHRASE` allowed).
+Under a media `OBJE` record: when the photo or document was created, as a
+GEDCOM date (`PHRASE` allowed).
 
 ## _FREL {#_frel}
-Under `INDI.FAMC`: the child's relation to the family's first partner
-(`Birth`, `Adopted`, `Foster` or `Unknown`), written with
-`_MREL` when the two partners' relations differ (`PEDI` cannot say that).
+Under `INDI.FAMC`: the child's relationship to the family's first partner
+(`Birth`, `Adopted`, `Foster` or `Unknown`). Written together with `_MREL`
+when the child's relationships to the two partners differ, which `PEDI`
+cannot express.
 
 ## _KIND {#_kind}
 Under a media `OBJE` record: `photo`, `scan` or `document`.
 
 ## _LIVING {#_living}
-Under `INDI`: `Y` or `N`, the user's own answer to "is this person living",
-which overrides the rule that guesses it from dates.
+Under `INDI`: `Y` or `N`, set manually by the user to indicate whether the
+person is living. It overrides the rule that determines this from dates.
 
 ## _MILT {#_milt}
-An individual event: military service (date, place, `TYPE` like any event).
+An individual event: military service (with date, place and `TYPE`, like
+any other event).
 
 ## _MREL {#_mrel}
-Under `INDI.FAMC`: the child's relation to the family's second partner; see
-`_FREL`.
+Under `INDI.FAMC`: the child's relationship to the family's second partner;
+see `_FREL`.
 
 ## _PATR {#_patr}
-Under `NAME` and `NAME.TRAN`: the patronymic ("Петрович"), a name part GEDCOM
-has no tag for.
+Under `NAME` and `NAME.TRAN`: the patronymic ("Петрович"), a name part that
+has no standard GEDCOM tag.
 
 ## _PLAC {#_plac}
-Under a media `OBJE` record: where the photo or document was made, a `PLAC`
-structure.
+Under a media `OBJE` record: where the photo or document was created, as a
+`PLAC` structure.
 
 ## _PRIM {#_prim}
-Under a person's `OBJE` link: `Y` on the photo that is the person's portrait.
+Under a person's `OBJE` link: `Y` marks the photo used as the person's
+portrait.
 
 ## _RUFNAME {#_rufname}
-Under `NAME` and `NAME.TRAN`: the name the person goes by ("Woodrow" of
-`GIVN Thomas Woodrow`), one word or a run of words of the given names; Gramps
-and German programs (Rufname) use the same tag.
+Under `NAME` and `NAME.TRAN`: the name the person goes by ("Woodrow" in
+`GIVN Thomas Woodrow`), one or more consecutive words of the given names.
+Gramps and German programs (Rufname) use the same tag.
 
 ## _SEPR {#_sepr}
-A family event: the partners separated (date, place like any event).
+A family event: separation of the partners (with date and place, like any
+other event).
 
 ## _SOUR {#_sour}
-Under `INDI.FAMC`: a citation of the child link itself (the `SOURCE_CITATION`
-structure), where 7.0 allows none.
+Under `INDI.FAMC`: a citation for the child's link to the family (the
+`SOURCE_CITATION` structure), which GEDCOM 7.0 does not allow there.
 
 ## _STAT {#_stat}
-Under `FAM`: `MARRIED` (married without a marriage event in the file) or
-`NOT MARRIED` (partners who never married); absent when the events say it.
+Under `FAM`: `MARRIED` (married, but without a marriage event in the file)
+or `NOT MARRIED` (partners who never married). Omitted when the events
+already make this clear.
 
 ## _TYPE {#_type}
-Under `SOUR`: what kind of source it is: `church_record`, `civil_record`,
+Under `SOUR`: the source type: `church_record`, `civil_record`,
 `census`, `military_record`, `letter`, `interview`, `photo`, `newspaper`,
 `book`, `website`.
 
@@ -97,5 +102,5 @@ Under `SOUR`: what kind of source it is: `church_record`, `civil_record`,
 Under `SOUR`: the source's web address.
 
 ## _VALUE {#_value}
-Under an individual or family event: the text an imported 5.5.1 file had as
-the event's value (7.0 allows only `Y` there).
+Under an individual or family event: the event's value text from an imported
+5.5.1 file (GEDCOM 7.0 only allows `Y` there).

@@ -1,62 +1,67 @@
 # Accounts and invites
 
-An account is one person signing in. It can be a member of several
-archives ([Workspaces and members](../guides/workspaces)). This page is about
-the accounts themselves: how people get one, and what each can change.
+An account belongs to one person. It can be a member of several archives
+([Workspaces and members](../guides/workspaces)). This page covers the
+accounts themselves: how they are created and which settings each user can
+change.
 
-## How people get an account
+## Creating accounts
 
-| Way | How |
+| Method | How |
 | --- | --- |
-| **The first account** | Registers with `BOOTSTRAP_CODE` and is the instance admin ([Install](../install/docker-compose#_4-create-the-first-account)), or is created [from the command line](#from-the-command-line) |
-| **An invite code** | Someone makes one in **Settings → Invites** and hands it over; the new person enters it on the Register page |
-| **Open registration** | The admin opens it in [Instance settings](./instance); the Register page then asks for no code |
-| **Single sign-on** | With `OIDC_AUTO_REGISTER=on`, the first sign-in through the provider makes the account ([Sign-in](../install/sign-in)) |
-| **The command line** | Whoever runs the server creates it in the app container ([below](#from-the-command-line)) |
+| **The first account** | Registered with `BOOTSTRAP_CODE`; it becomes the instance admin ([Install](../install/docker-compose#_4-create-the-first-account)), or created [from the command line](#from-the-command-line) |
+| **An invite code** | An existing user creates a code in **Settings → Invites** and gives it to the new user, who enters it on the Register page |
+| **Open registration** | The admin enables it in [Instance settings](./instance); the Register page then does not ask for a code |
+| **Single sign-on** | With `OIDC_AUTO_REGISTER=on`, the account is created on the first sign-in through the provider ([Sign-in](../install/sign-in)) |
+| **The command line** | The server administrator creates it in the app container ([below](#from-the-command-line)) |
 
-Every new account starts with an empty archive of its own. To bring someone
-into **your** archive, invite them as a member instead, or as well:
+Each new account starts with its own empty archive. To give someone access
+to **your** archive, invite them as a member instead of, or in addition to,
+creating an account:
 [Member invites](../guides/workspaces#inviting-members).
 
 ## Invite codes
 
-**Settings → Invites** makes a code like `FAMILY-XXXX-XXXX-XXXX`.
+**Settings → Invites** creates a code like `FAMILY-XXXX-XXXX-XXXX`.
 
-- It is shown **once**, as it is made. Copy it then.
-- It stays redeemable for `INVITE_TTL_DAYS` days (7 by default), and the
-  dialog says when it expires.
-- The list shows each code as `FAMILY-••••-••••-XXXX`: only its last four
-  characters are kept, beside a SHA-256 of the whole code.
+- It is shown **only once**, when it is created. Copy it at that point.
+- It can be used for `INVITE_TTL_DAYS` days (7 by default), and the dialog
+  shows when it expires.
+- The list shows each code as `FAMILY-••••-••••-XXXX`: only the last four
+  characters are stored, together with a SHA-256 hash of the whole code.
 - Revoke a code from the list before it is used.
 
-Who may make invites is an instance setting: everyone, or admins only
+An instance setting controls who can create invites: everyone, or admins only
 ([Instance settings](./instance#registration)).
 
-## What each account changes itself
+## Account settings
 
-| Settings page | What is there |
+Each user can change these settings for their own account:
+
+| Settings page | Contents |
 | --- | --- |
-| **Account** | The password, a picture (the server crops and re-encodes it) and the single sign-on identity the account is linked to |
-| **Preferences** | Date format, clock, first day of the week and time zone. The time zone is the app's "today" for birthdays and ages |
-| **Notifications** | Devices, close family and when notices come ([Close family](../guides/close-family)) |
+| **Account** | The password, a profile picture (the server crops and re-encodes it) and the linked single sign-on identity |
+| **Preferences** | Date format, clock, first day of the week and time zone. The time zone determines the current date for birthdays and ages |
+| **Notifications** | Devices, close family and notification times ([Close family](../guides/close-family)) |
 | **API tokens** | Tokens for scripts ([API tokens](./api-tokens)) |
-| **Sessions** | Where the account is signed in, with browser, address and how it signed in. Sign out one, or all others |
+| **Sessions** | Where the account is signed in, with the browser, IP address and sign-in method. You can sign out one session or all other sessions |
 
 An account that signs in only through single sign-on has no password.
 
 ## Forgotten passwords
 
-There is no e-mail reset. An admin makes a one-time password-reset link in
-**Settings → Instance → Users** and hands it over; it opens
-`/reset-password`. Whoever runs the server can also set a new password
-[from the command line](#from-the-command-line), which also works when the
-admin's own password is lost.
+There is no password reset by email. An admin creates a one-time password
+reset link in **Settings → Instance → Users** and gives it to the user; the
+link opens `/reset-password`. The server administrator can also set a new
+password [from the command line](#from-the-command-line), which also works if
+the admin has lost their own password.
 
 ## From the command line
 
-Whoever runs the server can create accounts and set passwords in the app
-container, from the directory with `docker-compose.yml`. Use the interpreter
-that runs the app, because `docker compose exec` skips the image's entrypoint:
+The server administrator can create accounts and set passwords in the app
+container, from the directory that contains `docker-compose.yml`. Use the
+app's own Python interpreter, because `docker compose exec` bypasses the
+image's entrypoint:
 
 ```sh
 # Create an account; --admin makes it an instance admin
@@ -72,35 +77,39 @@ docker compose exec app /app/backend/.venv/bin/python -m inator_backend_kit.acco
   app.main:auth list
 ```
 
-- **create** follows the **Register** page's rules for the username and the
-  password, and gives the account its own empty archive. It needs no invite,
-  whatever the registration mode. On an install with no account yet, the
-  account is the instance admin and the setup code (`BOOTSTRAP_CODE`) opens
-  nothing afterwards. It is refused when password sign-in is switched off
+- **create** applies the same username and password rules as the
+  **Register** page, and creates an empty archive for the account. It does
+  not require an invite, regardless of the registration mode. If the
+  installation has no accounts yet, the new account becomes the instance
+  admin, and the setup code (`BOOTSTRAP_CODE`) no longer works afterwards.
+  The command fails when password sign-in is disabled
   ([Sign-in](../install/sign-in)).
-- **set-password** does what a password-reset link does: the account is
-  signed out everywhere, its devices get no more notifications until it
-  signs in again, and a reset link not yet used stops working.
+- **set-password** has the same effect as a password reset link: the
+  account is signed out everywhere, its devices stop receiving notifications
+  until the user signs in again, and any unused reset link stops working.
 
-The password is asked twice and not shown. It is never an option on the
-command line, where the process list and the shell history would keep it.
-A script pipes it in with `-T` and `--password-stdin` instead:
+The password is entered twice and is not displayed. It cannot be passed as a
+command-line option, because it would then appear in the process list and
+the shell history. In a script, pipe it in with `-T` and `--password-stdin`
+instead:
 
 ```sh
 printf '%s\n' "$password" | docker compose exec -T app /app/backend/.venv/bin/python \
   -m inator_backend_kit.accounts app.main:auth create --username anna --password-stdin
 ```
 
-Nothing secret is printed. Exit status 3 means the username is taken, 4 no
-such account, 5 a username or password the rules refuse (or the two entries
-differ), and 6 the database cannot be reached.
+No secrets are printed. Exit status 3 means the username is already taken,
+4 means the account does not exist, 5 means the username or password does
+not meet the rules (or the two entries do not match), and 6 means the
+database cannot be reached.
 
-On the [public demo](./public-demo), the web pages cannot change accounts.
-This command still can, because it runs on the server.
+On the [public demo](./public-demo), accounts cannot be changed through the
+web interface. This command still works, because it runs on the server.
 
 ## Removing someone
 
-Familyinator deletes no accounts: an archive keeps who wrote what. An admin
-**disables** the account instead ([Users](./instance#users)). To take someone
-out of one archive only, remove them as a member
+Familyinator does not delete accounts, so that an archive keeps a record of
+who made each change. Instead, an admin **disables** the account
+([Users](./instance#users)). To remove someone from a single archive, remove
+them as a member
 ([Members](../guides/workspaces#members-and-roles)).

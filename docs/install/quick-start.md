@@ -1,12 +1,12 @@
 # Quick start with the setup script
 
 The setup script, `install.sh`, asks a few questions, writes `.env` and
-`docker-compose.yml` into its own directory, starts the app and creates
-the first account. It needs Docker with Compose v2 and nothing else.
+`docker-compose.yml` to its own directory, starts the app and creates the
+first account. It only requires Docker with Compose v2.
 
-To set things up by hand instead, follow [Docker Compose](./docker-compose).
+To set up the app manually instead, follow [Docker Compose](./docker-compose).
 
-## Download, read, run
+## Download and run the script
 
 ```bash
 mkdir familyinator && cd familyinator
@@ -16,66 +16,66 @@ sh install.sh
 ```
 
 It is a short shell script; read it before you run it.
-`curl -fsSL … | sh` works too, but then nobody reads it first.
+`curl -fsSL … | sh` also works, but then you run the script without reading it.
 
-## What it asks
+## Questions
 
-Every question shows a default; Enter keeps it.
+Each question shows a default value; press Enter to accept it.
 
-| Question | What it becomes |
+| Question | Setting |
 | --- | --- |
-| **Address**: what people type in the browser, such as `https://family.example.com` | `BROWSER_SESSION_PUBLIC_ORIGIN`. An `http://` address (a test on your own network) also sets `BROWSER_SESSION_ALLOW_INSECURE=1` |
-| **Listen address**: `127.0.0.1` when a [reverse proxy](./reverse-proxy) on the same machine forwards to the app, `0.0.0.0` to answer on every interface | `APP_BIND_ADDRESS` |
+| **Address**: the URL people open in the browser, such as `https://family.example.com` | `BROWSER_SESSION_PUBLIC_ORIGIN`. An `http://` address (a test on your own network) also sets `BROWSER_SESSION_ALLOW_INSECURE=1` |
+| **Listen address**: `127.0.0.1` when a [reverse proxy](./reverse-proxy) on the same machine forwards to the app, `0.0.0.0` to listen on all interfaces | `APP_BIND_ADDRESS` |
 | **Port**, 9100 by default | `APP_PORT` |
 | **Directory** for photos and scans, `./family-files` by default | `FAMILY_FILES_HOST_DIR` ([Photos and storage](./storage)) |
 | **Database**: `bundled` runs PostgreSQL next to the app; `external` asks for the URL of an empty database on your own server ([Requirements](./requirements#the-database)) | `DATABASE_URL` |
 
-Then it offers to start the app (`docker compose up -d`), waits until
-`/api/ready` answers, and asks for the first account's username and
-password (twice, not shown). That account is the instance admin. The script
-creates it with the app's
+The script then offers to start the app (`docker compose up -d`), waits
+until `/api/ready` responds, and asks for the first account's username and
+password (the password is entered twice and is not displayed). This account
+becomes the instance admin. The script creates it with the app's
 [account command](../administration/accounts#from-the-command-line), which
-follows the **Register** page's rules. The password goes to the command on
-stdin and never appears in a process list. The script then takes
-`BOOTSTRAP_CODE` out of `.env` and restarts the app.
+applies the same rules as the **Register** page. The password is passed to
+the command on stdin, so it never appears in the process list. Finally, the
+script removes `BOOTSTRAP_CODE` from `.env` and restarts the app.
 
-Optional features are not asked: single sign-on ([Sign-in](./sign-in)),
-ntfy, the map tiles and the rest go into `.env` later, see
-[Configuration](../reference/configuration).
+The script does not ask about optional features. You can add single sign-on
+([Sign-in](./sign-in)), ntfy, map tiles and other settings to `.env` later;
+see [Configuration](../reference/configuration).
 
-## What it writes
+## Files it creates
 
-| File | What is in it |
+| File | Contents |
 | --- | --- |
 | `docker-compose.yml` | The release's own Compose file, unchanged |
-| `docker-compose.postgres.yml` | With the bundled database only: PostgreSQL next to the app, its data in the `pgdata` volume ([Requirements](./requirements#no-postgresql-yet)). `COMPOSE_FILE` in `.env` has Compose read both files |
-| `.env` | Your answers and the secrets it generated: `JWT_SECRET`, `BOOTSTRAP_CODE` and, with the bundled database, `POSTGRES_PASSWORD`. Readable by you only (mode 600). The script never prints a secret |
+| `docker-compose.postgres.yml` | Only with the bundled database: PostgreSQL alongside the app, with its data in the `pgdata` volume ([Requirements](./requirements#no-postgresql-yet)). `COMPOSE_FILE` in `.env` makes Compose read both files |
+| `.env` | Your answers and the generated secrets: `JWT_SECRET`, `BOOTSTRAP_CODE` and, with the bundled database, `POSTGRES_PASSWORD`. Readable only by you (mode 600). The script never prints a secret |
 
-`APP_IMAGE` is `ghcr.io/inator3000/familyinator3000:1.0.0`, the version the
-script came with. Back up the database, the photo directory and the
+`APP_IMAGE` is set to `ghcr.io/inator3000/familyinator3000:1.0.0`, the
+version the script was released with. Back up the database, the photo directory and the
 `data-secrets` volume: [Backup and restore](./backup-and-restore).
 
 ## Running it again
 
-Run it again in the same directory to see the settings or change them:
+Run the script again in the same directory to view or change the settings:
 
 ```bash
 sh install.sh
 ```
 
-It shows the current values (secrets hidden) and asks whether to change any.
-It keeps every secret and never touches the data. It refuses to give the
-bundled database a new password, because the database keeps the one it was
-created with and the app would be locked out. It also refuses to switch between
-the bundled and an external database. Moving data is a
-[backup and restore](./backup-and-restore). The script does not upgrade;
-see [Upgrading](./upgrading).
+It shows the current values (with secrets hidden) and asks whether you want
+to change any of them. It keeps all secrets and does not modify your data. It
+does not change the password of the bundled database, because the database
+keeps the password it was created with and the app would no longer be able to
+connect. It also does not switch between the bundled and an external
+database; to move your data, use [backup and restore](./backup-and-restore).
+The script does not upgrade the app; see [Upgrading](./upgrading).
 
-## Without questions
+## Non-interactive setup
 
-`--yes` asks nothing: each setting comes from an option or the environment,
-then from the current `.env`, then from the default. `sh install.sh --help`
-lists them all.
+With `--yes`, the script asks no questions. Each setting is taken from a
+command-line option or an environment variable, then from the current `.env`,
+then from the default. `sh install.sh --help` lists all options.
 
 ```bash
 FAMILY_ADMIN_PASSWORD='a long password' \
@@ -96,8 +96,9 @@ FAMILY_ADMIN_PASSWORD='a long password' \
 | `--dir DIR` | | Write into DIR instead of the script's directory |
 | `--no-start` | | Write the files only |
 
-The database URL and the password are read from the environment only: as
-options they would show in the process list. Without both `--admin` and
-`FAMILY_ADMIN_PASSWORD`, `--yes` creates no account. The script then says how
-to register on the web page with the setup code, or you can create the account
-later [from the command line](../administration/accounts#from-the-command-line).
+The database URL and the password can only be set in the environment,
+because command-line options are visible in the process list. Unless both
+`--admin` and `FAMILY_ADMIN_PASSWORD` are set, `--yes` does not create an
+account. In that case the script explains how to register on the web page
+with the setup code; you can also create the account later
+[from the command line](../administration/accounts#from-the-command-line).

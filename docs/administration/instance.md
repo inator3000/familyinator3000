@@ -1,21 +1,22 @@
 # Instance settings
 
-Instance admins have **Settings → Instance**, with two pages: **Users** and
-**Registration**. The first account is an admin; an admin can make others.
+Instance admins have access to **Settings → Instance**, which has two pages:
+**Users** and **Registration**. The first account is an admin; admins can
+make other accounts admins.
 
 ## Users
 
 ![Settings → Instance → Users](/screenshots/desktop-users.webp){.shot}
 
-| Action | What it does |
+| Action | Effect |
 | --- | --- |
-| **Make admin / Remove admin** | Gives or takes Settings → Instance |
+| **Make admin / Remove admin** | Grants or removes access to Settings → Instance |
 | **Disable** | Signs the account out everywhere and revokes its API tokens. It can no longer sign in |
-| **Enable** | Lets a disabled account sign in again. Its old tokens stay revoked |
-| **Reset password** | Makes a one-time link to `/reset-password` (**Copy reset link**), for someone who forgot their password. Hand it over yourself |
+| **Enable** | Allows a disabled account to sign in again. Its old tokens remain revoked |
+| **Reset password** | Creates a one-time link to `/reset-password` (**Copy reset link**) for a user who has forgotten their password. You need to send it to them yourself |
 
-No account is ever deleted: an archive keeps who wrote what. Disable one
-instead.
+Accounts are never deleted, so that an archive keeps a record of who made
+each change. Disable an account instead.
 
 ## Registration
 
@@ -23,13 +24,13 @@ instead.
 
 | Setting | Choices |
 | --- | --- |
-| **Registration** | Open (anyone may register), Invite only, or Closed |
-| **Who may create invites** | Everyone, or Admins only. A new install starts with admins only |
-| **Single sign-on** | Read only: whether it is set up, the redirect URI to register at the provider, and **Test**, which asks the provider whether it answers. It is configured in the server's environment ([Sign-in and single sign-on](../install/sign-in)) |
+| **Registration** | Open (anyone can register), Invite only, or Closed |
+| **Who may create invites** | Everyone, or Admins only. The default for a new installation is Admins only |
+| **Single sign-on** | Read-only: whether it is configured, the redirect URI to register with the provider, and **Test**, which checks whether the provider responds. It is configured in the server's environment ([Sign-in and single sign-on](../install/sign-in)) |
 
-::: details An install upgraded from before admins existed
-Migration `0026_instance_admin` makes the oldest account the admin when there
-is none, and lets every account keep making invites, as before. An install
-that already has an admin keeps its roles. Invite codes handed out before
-the upgrade keep working.
+::: details Installations upgraded from a version without admins
+If there is no admin, migration `0026_instance_admin` makes the oldest account
+the admin, and allows all accounts to continue creating invites, as before.
+An installation that already has an admin keeps its roles. Invite codes
+created before the upgrade remain valid.
 :::

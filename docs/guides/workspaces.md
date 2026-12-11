@@ -1,62 +1,64 @@
 # Workspaces and members
 
-An archive (a workspace, in Settings) is one family history with its own
-people, places, sources, photos and members. You can be in several, and
-switch between them.
+An archive (called a workspace in Settings) is one family history with its
+own people, places, sources, photos and members. You can belong to several
+archives and switch between them.
 
 ## Switch archives
 
-The account block at the foot of the sidebar lists your archives, each with
-its picture. Pick one, and the page you are on reads the new archive's data.
-**Manage workspaces** opens Settings.
+The account menu at the bottom of the sidebar lists your archives, each with
+its picture. When you select one, the current page shows the data of the
+selected archive. **Manage workspaces** opens Settings.
 
-Every account has a **personal archive**: it is always yours and cannot be
-deleted. To start another, use the Workspace heading's switcher in Settings:
-**Create and switch**. A new archive starts empty, with the default name
-forms.
+Every account has a **personal archive**, which always belongs to you and
+cannot be deleted. To create another archive, use the switcher next to the
+Workspace heading in Settings and select **Create and switch**. A new archive
+starts empty, with the default name forms.
 
 ## Members and roles
 
 ![Settings → Members](/screenshots/desktop-members.webp){.shot}
 
-| Role | May |
+| Role | Permissions |
 | --- | --- |
-| **Owner** | Everything, members and deletion too |
+| **Owner** | Everything, including managing members and deleting the archive |
 | **Editor** | Add and change people, places, sources and photos, and the archive's settings |
-| **Viewer** | Only look |
+| **Viewer** | Read-only access |
 
-**Settings → Members** lists everyone in the archive. Owners change roles and
-remove members; the server says what each row may do. An archive always keeps
-at least one owner.
+**Settings → Members** lists everyone in the archive. Owners can change roles
+and remove members; the server determines which actions are available for
+each row. An archive must always have at least one owner.
 
 ## Inviting members
 
-Owners have **Settings → Member invites**:
+Owners can use **Settings → Member invites**:
 
-1. Choose the role, **Editor** or **Viewer**, and how long the link lasts,
-   1 to 30 days.
-2. Copy the link. It is shown once.
-3. Send it. Opened by someone signed in, `/join/<code>` asks them to join.
+1. Choose the role, **Editor** or **Viewer**, and how long the link is valid,
+   from 1 to 30 days.
+2. Copy the link. It is only shown once.
+3. Send it. When a signed-in user opens `/join/<code>`, they are asked to
+   join the archive.
 
-Revoke a link from the list before it is used. Someone without an account
-needs an [invite code](../administration/accounts#invite-codes) first, or
-open registration.
+You can revoke a link from the list before it is used. A person without an
+account first needs an [invite code](../administration/accounts#invite-codes),
+or registration must be open.
 
-## The archive's own settings
+## Archive settings
 
-| Page | What |
+| Page | Contents |
 | --- | --- |
-| **General** | The archive's picture and name, what it holds ("214 people · 3 families · …"), leaving it, deleting it |
+| **General** | The archive's picture and name, a summary of its contents ("214 people · 3 families · …"), and options to leave or delete it |
 | **Archive** | [Names](./people-and-names#patronymics), [name forms](./people-and-names#suggestions-from-name-forms), [research suggestions](./research#turn-checks-off), [upcoming dates](./timeline#upcoming-settings), [GEDCOM export](./export) |
 
 ![Settings → Archive](/screenshots/desktop-settings-archive.webp){.shot}
 
-Owners rename the archive; owners and editors change its picture.
+Owners can rename the archive; owners and editors can change its picture.
 
 ## Leave or delete an archive
 
-- **Leave** on General takes you out. Its notifications to you stop. The only
-  owner must make another member an owner first.
-- **Delete workspace** (owners only) asks you to type its name. People,
-  families, places, sources and the files on disk go, for every member. It is
-  refused while an import runs.
+- **Leave** on the General page removes you from the archive, and you no
+  longer receive its notifications. If you are the only owner, you must make
+  another member an owner first.
+- **Delete workspace** (owners only) asks you to type the archive's name. It
+  deletes the people, families, places, sources and files on disk for all
+  members. You cannot delete an archive while an import is running.

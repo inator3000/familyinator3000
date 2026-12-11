@@ -1,84 +1,87 @@
 # Places and the map
 
-Places change their names and borders. A place in Familyinator keeps every
-name it had and every region it lay in, with dates, so each record names it
-as it was then.
+Place names and borders change over time. In Familyinator, a place stores
+every name it has had and every region it has belonged to, with dates, so
+each record can show the place as it was at the time.
 
 ![Zviahel: names over time](/screenshots/desktop-place.webp){.shot}
 
-## What a place holds
+## Place fields
 
 | Field | Example |
 | --- | --- |
 | **Type** | Settlement, District, Region, Country, Parish, Building, Cemetery, Other |
 | **Names over time** | Звягель until 1795 · Новоград-Волинський 1795–2022 · Звягель since 2022 |
-| **Lay in** | Its district, region or parish over time: Myrhorod uyezd until 1923, then Myrhorod raion |
-| **Coordinates** | Latitude and longitude, both or neither, for the map |
-| **Note** | What is known about the place, where its records are |
+| **Lay in** | The district, region or parish the place belonged to over time: Myrhorod uyezd until 1923, then Myrhorod raion |
+| **Coordinates** | Latitude and longitude for the map; enter both or neither |
+| **Note** | Information about the place, such as where its records are kept |
 
-Each name has a language and a **When**: from, until, both or neither
-(always). A year or a full date works. Of two names in use on one day, the
-first wins.
+Each name has a language and a **When** period: from, until, both or neither
+(meaning always). You can enter a year or a full date. If two names are
+valid on the same day, the first one is used.
 
-## How records name a place
+## Historical and current names
 
-Every event, source and vital names its place **as of its own date**, and
-**as it is today**:
+Every event, source and vital record shows its place **as of its own date**
+and **as it is today**:
 
 > Velyki Sorochyntsi, Myrhorod uyezd, Poltava gubernia · now: … Myrhorod raion, Poltava oblast
 
-The event still keeps the record's own wording ("place as written").
+The event also keeps the wording from the record ("place as written").
 
-Where a line has room for one place only, such as the tree's panel, People
-or the Dashboard, it names the settlement the place lay in then: a church
-gives its village. When another settlement has the same name, the place
-above it is added: "Олександрівка, Кіровоградська обл.".
+Where there is room for only one place name, such as in the tree panel, on
+the People page or on the Dashboard, the app shows the settlement the place
+belonged to at the time; for a church, this is its village. If another
+settlement has the same name, the next higher place is added:
+"Олександрівка, Кіровоградська обл.".
 
 ## Add and find places
 
-- Pick or create a place from the place field of an event or a source.
-- **Places** lists every place, with filters by type and by
+- Select or create a place in the place field of an event or a source.
+- The **Places** page lists all places, with filters by type and by
   **Coordinates** (with or without).
-- Search finds a place by any name of any era, in any script.
+- Search finds a place by any of its names, from any period, in any script.
 
 ![Places](/screenshots/desktop-places.webp){.shot}
 
 A place's page shows its names and jurisdictions over time, the places
-inside it, its note, the sources made there, its photos, and **Events here**
-as one list, **By date** or **By person**.
+within it, its note, sources created there, its photos, and **Events here**
+as a single list, sorted **By date** or **By person**.
 
 ## Merge places
 
-**⋯ → Merge into another place** on a place's page makes two records of
-one place one: their names, jurisdictions, the places
-inside them, events and sources move to the one that stays. A merge that
-would put a place inside itself is refused.
+To combine two records of the same place, select **⋯ → Merge into another
+place** on a place's page. Names, jurisdictions, places within it, events and
+sources are moved to the place you keep. A merge that would place a place
+inside itself is not allowed.
 
 ## The map
 
-**Map** draws every place with coordinates.
+The **Map** page shows every place that has coordinates.
 
 ![The map](/screenshots/desktop-map.webp){.shot}
 
-| On the map | What it is |
+| On the map | Description |
 | --- | --- |
-| A pin | A place, with the number of people who had an event there or at a place inside it |
-| "N places" | A cluster; zoom in to split it |
-| A place without coordinates | Drawn at the pinned place it lies in |
-| **Fit** | Every place, and every photo while photos show |
-| "N places have no coordinates" | Opens Places filtered to them |
+| A pin | A place, with the number of people who had an event there or at a place within it |
+| "N places" | A cluster; zoom in to show the individual places |
+| A place without coordinates | Shown at the location of the place it belongs to, if that place has coordinates |
+| **Fit** | Zooms to show all places, and all photos when photos are shown |
+| "N places have no coordinates" | Opens the Places page filtered to these places |
 
-A pin opens its place: where it lies, its first events, people and photos,
-and **Open place**.
+Select a pin to see the place's location in the hierarchy, its first events,
+people and photos, and an **Open place** link.
 
-**Photos** (off by default) shows photos too: at their own GPS position (a
-green dot), or at their place. The app remembers the switch on the device.
+**Photos** (off by default) also shows photos on the map, either at their
+own GPS position (a green dot) or at their place. The setting is saved on
+the device.
 
-::: info Coordinates come from you
-There is no geocoder and no placing by click. Coordinates come from Edit
-place, or from a GEDCOM import whose places carry them.
+::: info Coordinates are entered manually
+There is no geocoding, and you cannot set a location by clicking the map.
+Coordinates are entered in Edit place or imported from a GEDCOM file that
+includes them.
 :::
 
-The tiles are OpenStreetMap's unless the server says otherwise
-([Configuration](../reference/configuration#the-map)). When they do not load,
-the map says so, and places still work.
+The map uses OpenStreetMap tiles unless the server is configured otherwise
+([Configuration](../reference/configuration#the-map)). If the tiles do not
+load, the map shows a message, and places can still be used.

@@ -1,160 +1,171 @@
 # People and names
 
-Every person has a page with their names, family, events, photos and
-sources. People can have as many names as they had in life, in any script.
+Each person has a page with their names, family, events, photos and sources.
+A person can have any number of names, in any script.
 
 ![Lesia Ukrainka's page](/screenshots/desktop-person.webp){.shot}
 
 ## Add a person
 
-- **The first person:** on an empty Dashboard, **Add person**. Tick **This
-  is me** for yourself: you become the archive's Home person.
-- **A relative:** on a person's page, the **+** of the Relatives card, or on
-  the tree in [Research & edit](./tree#research-edit) mode. One form adds a
-  new person or links an existing one, with the relation.
-- **Anyone:** **Add person** on People.
+- **The first person:** on an empty Dashboard, select **Add person**. Tick
+  **This is me** if the person is you; you then become the archive's home
+  person.
+- **A relative:** on a person's page, use the **+** button on the Relatives
+  card, or use the tree in [Research & edit](./tree#research-edit) mode. The
+  same form adds a new person or links an existing one, together with the
+  relationship.
+- **Anyone else:** select **Add person** on the People page.
 
-A new child asks for the other parent: a partner, "Without a partner" or
-"Someone else…".
+When you add a child, the form asks for the other parent: a partner,
+"Without a partner" or "Someone else…".
 
 ## Names
 
-A person has any number of names. The first is the display name, shown
-everywhere; the others are found by search and shown on the person's page.
+A person can have any number of names. The first name is the display name
+and is used throughout the app; the others are included in search and shown
+on the person's page.
 
 ![Edit person: names](/screenshots/desktop-person-edit.webp){.shot}
 
-| Name type | For |
+| Name type | Use |
 | --- | --- |
-| **Birth** | The name they were born with |
-| **Married** | A name taken at marriage. A second name starts as Married |
+| **Birth** | The name the person was born with |
+| **Married** | A name taken at marriage. A second name is set to Married by default |
 | **Also known as** | Pen names, stage names, a name in another language |
 | **Religious** | A name taken in religious life |
-| **Other** | Anything else |
+| **Other** | Any other name |
 
 Each name has these parts:
 
 | Part | Example | Notes |
 | --- | --- | --- |
 | Given names | Anna Eleanor | First and middle names |
-| Goes by | Eleanor | The name they are called by (below) |
-| Patronymic | Петрівна | The name from the father. Only while patronymics are on |
+| Goes by | Eleanor | The name the person is usually called by (see below) |
+| Patronymic | Петрівна | The name derived from the father's name. Only shown while patronymics are enabled |
 | Surname | Roosevelt | |
 | Prefix, Suffix | Rev., Jr. | Under **More** |
-| Nickname | Hanusia | Under **More**. The page's heading puts it in quotes: John Fitzgerald "Jack" Kennedy Jr. |
+| Nickname | Hanusia | Under **More**. The page heading shows it in quotes: John Fitzgerald "Jack" Kennedy Jr. |
 | Note | | Under **More** |
 
-Each name can cite its own sources, like an event.
+Each name can have its own source citations, in the same way as an event.
 
-The display name ends with the suffix: "John Fitzgerald Kennedy Jr.". A
-married woman's row on People shows "née X" under her name.
+The display name ends with the suffix: "John Fitzgerald Kennedy Jr.". On the
+People page, a married woman's maiden name is shown as "née X" under her
+name.
 
 ### Goes by
 
-With two or more given names, the form offers a chip per word under Given
-names. A tap sets the name the person goes by; a second tap clears it.
+If a person has two or more given names, the form shows a chip for each name
+under Given names. Tap a chip to set the name the person goes by; tap it
+again to clear it.
 
-Short forms use it: tree cards, relation labels ("Woodrow's wife"), Upcoming
-and notifications. The full name, search, sorting and GEDCOM keep every given
-name.
+This name is used in short forms: tree cards, relationship labels
+("Woodrow's wife"), Upcoming and notifications. The full name, search,
+sorting and GEDCOM export always include all given names.
 
 ### Patronymics
 
-Each archive has a switch: **Settings → Archive → Names → Patronymics**, on
-by default.
+Each archive has a setting for this: **Settings → Archive → Names →
+Patronymics**, enabled by default.
 
-| Patronymics | What changes |
+| Patronymics | Effect |
 | --- | --- |
-| **On** | Add and Edit ask for a patronymic, and tree cards can show it |
-| **Off** | Add and Edit leave the Patronymic out (a name that has one keeps it), Suffix sits by the surname, tree cards show no patronymic |
+| **On** | The Add and Edit forms include a Patronymic field, and tree cards can show it |
+| **Off** | The Add and Edit forms hide the Patronymic field (existing patronymics are kept), the Suffix field is placed next to the surname, and tree cards do not show patronymics |
 
-Names themselves never change with the switch.
+Changing the setting never changes the stored names.
 
 ### Suggestions from name forms
 
-When you add a child, Familyinator suggests the patronymic and surname from
-the father ("Петро" → "Петрович" / "Петрівна", "Косач" → "Косач"). Adding a
-father, it suggests his given name from the child's patronymic. Suggestions
-are chips under the field: a tap fills it, and nothing is filled silently.
+When you add a child, Familyinator suggests a patronymic and surname based
+on the father's name ("Петро" → "Петрович" / "Петрівна", "Косач" → "Косач").
+When you add a father, it suggests his given name based on the child's
+patronymic. Suggestions appear as chips under the field: tap one to fill in
+the field. Fields are never filled in automatically.
 
-A patronymic chip for one sex also sets a still-unknown sex, and says so:
-"Female · from the patronymic Петрівна."
+If the person's sex is not set yet, choosing a patronymic that implies a sex
+also sets it, and the form shows a note: "Female · from the patronymic
+Петрівна."
 
-The rules are the archive's **name forms**, in **Settings → Archive → Name
-forms**. Every archive starts with a Ukrainian set, which members edit:
+The suggestions come from the archive's **name forms** in **Settings →
+Archive → Name forms**. Each archive starts with a Ukrainian set of rules,
+which members can edit:
 
 ![Name forms](/screenshots/desktop-name-forms.webp){.shot}
 
-| Rule kind | Example |
+| Rule type | Example |
 | --- | --- |
-| A patronymic from an exact father's name | Микола → Миколайович / Миколаївна |
-| A patronymic from an ending | -ій → -ійович / -іївна |
-| A surname's feminine form | -ський → -ська |
+| A patronymic from a specific father's name | Микола → Миколайович / Миколаївна |
+| A patronymic from a name ending | -ій → -ійович / -іївна |
+| The feminine form of a surname | -ський → -ська |
 
-**Try a name** shows what the rules make of a name before you rely on them.
-A surname no rule fits stays the same for both sexes.
+Use **Try a name** to test how the rules handle a name before you rely on
+them. A surname that matches no rule is the same for both sexes.
 
 ## Finding people
 
-- **Search**: press `/` or `Ctrl K` on any page (the magnifier on a phone).
-  It finds people, places and sources by any of their names, and the app's
-  pages.
-- **People** lists everyone, with filters and a sort.
+- **Search**: press `/` or `Ctrl K` on any page (or tap the magnifying glass
+  on a phone). Search finds people, places and sources by any of their
+  names, as well as pages of the app.
+- The **People** page lists everyone, with filters and sorting.
 
-Search works across scripts: "Kosach" finds "Косач", through the Ukrainian
-transliteration (KMU 2010).
+Search works across scripts: "Kosach" finds "Косач" using the Ukrainian
+transliteration standard (KMU 2010).
 
 ![People](/screenshots/desktop-people.webp){.shot}
 
 | People filter | Shows |
 | --- | --- |
-| Living, Sex | As it says |
+| Living, Sex | People matching the selected value |
 | Conflicts | People with conflicting claims ([Sources](./sources#proof-marks)) |
-| Missing parents | People whose birth family lacks a parent |
-| Unsourced | People with a fact that cites no source |
-| Close family | Your own [close family](./close-family) |
+| Missing parents | People with a missing parent in their birth family |
+| Unsourced | People with at least one fact that has no source |
+| Close family | Your own [close family](./close-family) list |
 
-The default sort, once a Home person is set, is **Closest to you**: the Home
-person, partners and blood relatives by closeness, then relatives by
-marriage, then everyone else. You can also sort by name, birth or recent
-edits.
+Once a home person is set, the default sort order is **Closest to you**: the
+home person, their partners and blood relatives by closeness, then relatives
+by marriage, then everyone else. You can also sort by name, birth date or
+most recently edited.
 
 ## Living or deceased
 
-Familyinator works it out, and the person's page says why:
+Familyinator determines this automatically, and the person's page shows the
+reason:
 
-- a death, burial or cremation means deceased;
-- otherwise the birth date decides: born more than 110 years ago is
-  deceased;
-- without a birth date, relatives decide: a descendant `g` generations down
-  born more than `110 − 15·g` years ago (a child 95, a grandchild 80, up to
-  seven generations), or a partner or sibling born more than 110 years ago.
+- a death, burial or cremation event means the person is deceased;
+- otherwise, the birth date is used: a person born more than 110 years ago
+  is deceased;
+- if there is no birth date, relatives' dates are used: a descendant `g`
+  generations down who was born more than `110 − 15·g` years ago (95 for a
+  child, 80 for a grandchild, up to seven generations), or a partner or
+  sibling born more than 110 years ago.
 
-Anyone else counts as living.
+Everyone else is treated as living.
 
-To override it, set **Living** to Living or Deceased instead of Auto.
+To override this, change **Living** from Auto to Living or Deceased.
 
 ## Merge duplicates
 
-Two records of one person become one: **⋯ → Merge into another person…** on
-the page of the one that should go.
+To combine two records of the same person into one, open the page of the
+record you want to remove and select **⋯ → Merge into another person…**.
 
-1. Pick the person who stays.
-2. The comparison shows both side by side, and what moves, before anything
-   changes. It asks about every conflict.
-3. Merge. The one who stays keeps their id, name and portrait, and gains the
-   other's names, events, families, citations and photos. Identical events
-   are kept once. An old link to the merged person opens the survivor.
+1. Select the person to keep.
+2. Before anything changes, a comparison shows both records side by side and
+   what will be moved. You are asked to resolve each conflict.
+3. Select Merge. The person you keep retains their ID, name and portrait, and
+   receives the other record's names, events, families, citations and
+   photos. Identical events are kept only once. Old links to the merged
+   person open the remaining person.
 
 ::: warning
-A merge cannot be undone. It is refused for a person with themselves, with
-their own ancestor, descendant or partner, and when the survivor would get a
-third birth parent.
+A merge cannot be undone. You cannot merge a person with themselves, with
+their own ancestor, descendant or partner, or when the remaining person
+would end up with a third birth parent.
 :::
 
-Research suggestions point at [possible duplicates](./research#possible-duplicates).
+Research suggestions list [possible duplicates](./research#possible-duplicates).
 
 ## Delete a person
 
-**⋯ → Delete person** names what goes with them before anything is
-deleted.
+**⋯ → Delete person** lists everything that will be deleted along with the
+person before anything is deleted.

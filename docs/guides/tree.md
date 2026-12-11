@@ -1,122 +1,128 @@
 # The tree
 
-**Tree** draws the family around one person, the focus, and lays it out by
-itself: ancestors above, descendants below, each family's children together
-in birth order, the father's side on his side and the mother's on hers.
+The **Tree** page shows the family around one person, the focus person, and
+arranges it automatically: ancestors above, descendants below, each family's
+children together in birth order, and the father's relatives on his side and
+the mother's relatives on hers.
 
 ![The tree of the Kosaches and the Drahomanovs](/screenshots/desktop-tree.webp){.shot}
 
-## Move around
+## Navigation
 
-| To | Do |
+| Action | How |
 | --- | --- |
 | Pan | Drag, or swipe on a phone |
-| Zoom | Wheel, pinch, or the + and − buttons |
-| See the whole tree | **Fit the whole tree** |
-| Go back to the focus | **Centre on the focus** |
-| Pick someone | The focus picker at the top. It selects them without moving the tree |
-| Open a profile in a new tab | Ctrl / Cmd or middle click on a card |
+| Zoom | Scroll wheel, pinch, or the + and − buttons |
+| Show the whole tree | **Fit the whole tree** |
+| Return to the focus person | **Centre on the focus** |
+| Select a person | Use the focus picker at the top. It selects the person without moving the tree |
+| Open a profile in a new tab | Ctrl / Cmd-click or middle-click a card |
 
-The focus and the zoom stay in the address, so a link opens the same view.
+The focus person and the zoom level are stored in the URL, so a link opens
+the same view.
 
 ## The person panel
 
-Click a card to open the person's panel (a bottom sheet on a phone): their
-relation to the focus, relatives, where they lived, research suggestions,
-**Open profile** and **Centre here**.
+Click a card to open the person's panel (a bottom sheet on a phone). It shows
+their relationship to the focus person, their relatives, where they lived,
+research suggestions, and the **Open profile** and **Centre here** buttons.
 
-The panel is for reading. To edit from the tree, turn on
+The panel is read-only. To edit from the tree, turn on
 [Research & edit](#research-edit).
 
-## The centre and relations
+## Relationships from the centre
 
-Every card can show the person's **relation** and **distance**, counted from
-the person in the centre: "Your sister · 1/2".
+Each card can show the person's **relationship** and **distance** from the
+person in the centre: "Your sister · 1/2".
 
-**Centre here** in the panel moves the centre to that person. Relations, the
-panel's line and the path then start from them, and a banner over the tree
-says "Relations from Tetiana · Back to you", and the panel's line reads
-"Tetiana's brother · 1/2". **Back to you** returns to your
-Home person. The "You" chip stays on the Home person.
+**Centre here** in the panel moves the centre to that person. Relationships,
+the relationship line in the panel and the path are then calculated from
+that person. A banner above the tree shows "Relations from Tetiana · Back to
+you", and the panel shows "Tetiana's brother · 1/2". **Back to you** returns
+to your home person. The "You" chip always stays on the home person.
 
 ![Relations from someone else](/screenshots/desktop-tree-centre.webp){.shot}
 
 ## The path between two people
 
-The panel's relation line is a toggle: press it to draw the path from the
-centre to that person, and press it again to clear it. On a computer,
-**Shift+click** on a second card draws the path between the selected person
-and that one, through a couple too.
+The relationship line in the panel works as a toggle: select it to show the
+path from the person in the centre to that person, and select it again to
+hide the path. On a computer, **Shift+click** a second card to show the path
+between the selected person and that person; the path can also pass through
+a couple.
 
 ![The path to a grandfather](/screenshots/desktop-tree-path.webp){.shot}
 
 ## Tree view
 
-**View** (a window on a computer, a sheet on a phone) decides who is drawn
-and how. Changes apply at once and are kept on the server, for you and this
-archive.
+**View** (a dialog on a computer, a sheet on a phone) controls which people
+are shown and how. Changes take effect immediately and are saved on the
+server for your account and this archive.
 
 ![Tree view](/screenshots/desktop-tree-view.webp){.shot}
 
-| Setting | Choices |
+| Setting | Options |
 | --- | --- |
-| **Relatives** | **Direct** ancestors and descendants (the default) · **Siblings**: the direct line with brothers and sisters · **Blood**: cousins, nephews, great-aunts' lines · **All**: partners' families, in-laws, step relatives |
+| **Relatives** | **Direct** ancestors and descendants (the default) · **Siblings**: the direct line plus brothers and sisters · **Blood**: also cousins, nephews and the lines of great-aunts and great-uncles · **All**: also partners' families, in-laws and step relatives |
 | **Ancestors, Descendants** | All, or 0 to 8 generations each |
-| **Newer generations on top** | Mirrors the layout: children above, ancestors below |
+| **Newer generations on top** | Flips the layout vertically: children above, ancestors below |
 | **On cards** | Patronymic, Age, City, Relation, Distance |
 | **Photo size, Card style** | Small, medium or large; Photo left or Photo on top |
-| **Relation names** | English or Українська, on cards, in the panel and on the path. The rest of the app stays in English |
-| **Colour by family side** | A stripe on each card: father's side, mother's side, and the partner's |
-| **Minimap** | The whole tree in a corner when it doesn't fit the screen. Phones show it while you pan |
-| **Generation labels** | Parents, Grandparents, Children… at the left edge, counted from the focus |
+| **Relation names** | English or Українська, on cards, in the panel and on the path. The rest of the app remains in English |
+| **Colour by family side** | A coloured stripe on each card: father's side, mother's side, and the partner's side |
+| **Minimap** | An overview of the whole tree in a corner when the tree does not fit on the screen. On phones, it is shown while you pan |
+| **Generation labels** | Parents, Grandparents, Children… on the left edge, counted from the focus person |
 
-A tree is at most 600 people: past that it says "Showing 600 of N relatives",
-and fewer generations show everyone. "+N" markers at the edge of the window
-open more.
+The tree shows at most 600 people. Above that, it shows "Showing 600 of N
+relatives"; reduce the number of generations to see everyone. "+N" markers
+at the edge of the view show more people.
 
-## Reading the lines
+## Line styles
 
-The **legend** (the ⓘ button in the bottom-left corner) explains every line:
+The **legend** (the ⓘ button in the bottom-left corner) explains each line
+style:
 
-| Line | Means |
+| Line | Meaning |
 | --- | --- |
 | Colour | The family side, when **Colour by family side** is on |
 | Double line | A married couple |
-| Dashed couple line | Divorced, or the union ended |
-| Double drop to a child | Adopted or foster |
-| Dotted | Not by blood |
+| Dashed couple line | Divorced, or the relationship ended |
+| Double line down to a child | Adopted or foster child |
+| Dotted | Not related by blood |
 
-A person drawn twice, where a family loops, appears once with a reference
-card at the second place.
+If a person would appear twice because of a loop in the family, they are
+shown once, and a reference card is shown in the second
+position.
 
 ## Research & edit
 
-The toolbar's **Research & edit** turns the tree into a working surface.
-Nothing is saved by turning it on.
+**Research & edit** in the toolbar switches the tree to an editing mode.
+Turning it on does not save or change anything.
 
 ![Research & edit](/screenshots/desktop-tree-research.webp){.shot}
 
-- Cards without [research suggestions](./research) dim; the others count
-  theirs.
+- Cards without [research suggestions](./research) are dimmed; the other
+  cards show the number of suggestions.
 - The legend becomes a filter: No parents, One parent missing, No birth date,
   No death date, Unsourced, Conflicts, Duplicates, Photo, Names, Sex unknown.
-- The panel offers **Edit** and quick-adds: Parent, Partner, Child, Sibling.
-- "Add parents" slots appear above people without parents.
+- The panel offers **Edit** and quick-add buttons: Parent, Partner, Child,
+  Sibling.
+- "Add parents" placeholders appear above people without parents.
 
 ## Export an image
 
-**Export image** saves the whole tree as it is drawn now: the same people,
-card lines and photo size.
+**Export image** saves the whole tree exactly as it is currently displayed:
+the same people, card fields and photo size.
 
 ![Export image](/screenshots/desktop-tree-export.webp){.shot}
 
 | Option | Choices |
 | --- | --- |
 | **Format** | SVG or PNG |
-| **Photos** | On: each card shows its photo, a bigger file. Off: a smaller file, with the placeholder in each card |
+| **Photos** | On: each card shows its photo, and the file is larger. Off: each card shows a placeholder, and the file is smaller |
 | **Colours** | Light (for printing), or As on screen |
 
-Cyrillic is embedded, so the file looks the same anywhere.
+Cyrillic fonts are embedded, so the file looks the same on any device.
 
 ## On a phone
 
@@ -126,5 +132,5 @@ Cyrillic is embedded, so the file looks the same anywhere.
 
 </div>
 
-View, Export and Research & edit sit in the top-right corner, and the panel
-is a bottom sheet. Everything else works the same.
+View, Export and Research & edit are in the top-right corner, and the panel
+opens as a bottom sheet. Everything else works the same way.
