@@ -311,7 +311,8 @@ ROOSEVELT = Archive(
     },
 )
 
-ARCHIVES = (KOSACH, ROOSEVELT)
+# The first becomes the demo account's own archive: the one a visitor's sign-in opens.
+ARCHIVES = (ROOSEVELT, KOSACH)
 
 
 @dataclass(frozen=True)

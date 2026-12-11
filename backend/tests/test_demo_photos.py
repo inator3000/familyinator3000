@@ -158,11 +158,11 @@ async def test_a_reset_gives_each_cached_person_their_portrait_with_its_credit(
     api_database, stores, tmp_path, monkeypatch: pytest.MonkeyPatch
 ):
     from tests.family_support import Member
-    from tests.test_demo_reset import SEED, _in_first_archive, _visitor
+    from tests.test_demo_reset import SEED, _in_archive, _visitor
 
     store, _archives = stores
     monkeypatch.setattr(config, "FAMILY_DEMO", True)
-    lesia = next(p for p in SEED["archives"][0]["people"] if p["key"] == "Q298033")
+    lesia = next(p for one in SEED["archives"] for p in one["people"] if p["key"] == "Q298033")
     commons = _Commons([_page(lesia["image"], "pd", "Public domain", "Unknown author")])
     _fetch(tmp_path, commons, [lesia["image"]])
     monkeypatch.setattr(config, "FAMILY_DEMO_PHOTOS_DIR", str(tmp_path))
@@ -170,7 +170,7 @@ async def test_a_reset_gives_each_cached_person_their_portrait_with_its_credit(
     counts = await reset(store=store, sessions=api_database.session_factory)
     assert counts["portraits"] == 1
 
-    visitor: Member = await _in_first_archive(await _visitor())
+    visitor: Member = await _in_archive(await _visitor(), "Косачі й Драгоманови")
     home = await visitor.ok("GET", "/api/me/home-person")
     person = await visitor.ok("GET", f"/api/people/{home['person']['id']}")
     assert person["portrait_url"]
@@ -314,7 +314,7 @@ async def test_below_the_disk_reserve_the_seed_loads_without_portraits(
 
     store, _archives = stores
     monkeypatch.setattr(config, "FAMILY_DEMO", True)
-    lesia = next(p for p in SEED["archives"][0]["people"] if p["key"] == "Q298033")
+    lesia = next(p for one in SEED["archives"] for p in one["people"] if p["key"] == "Q298033")
     _fetch(tmp_path, _Commons([_page(lesia["image"], "pd", "Public domain")]), [lesia["image"]])
 
     def full() -> None:
@@ -335,11 +335,11 @@ async def test_below_the_disk_reserve_the_seed_loads_without_portraits(
 async def test_a_cached_file_the_decoder_refuses_is_skipped_and_the_demo_opens(
     api_database, stores, tmp_path, monkeypatch: pytest.MonkeyPatch
 ):
-    from tests.test_demo_reset import SEED, _in_first_archive, _visitor
+    from tests.test_demo_reset import SEED, _in_archive, _visitor
 
     store, _archives = stores
     monkeypatch.setattr(config, "FAMILY_DEMO", True)
-    lesia = next(p for p in SEED["archives"][0]["people"] if p["key"] == "Q298033")
+    lesia = next(p for one in SEED["archives"] for p in one["people"] if p["key"] == "Q298033")
     _fetch(tmp_path, _Commons([_page(lesia["image"], "pd", "Public domain")]), [lesia["image"]])
     # The cached file damaged after it was fetched.
     meta = json.loads((tmp_path / f"{file_key(lesia['image'])}.json").read_text())
@@ -347,7 +347,7 @@ async def test_a_cached_file_the_decoder_refuses_is_skipped_and_the_demo_opens(
 
     counts = await reset(store=store, sessions=api_database.session_factory, photos=tmp_path)
     assert counts["portraits"] == 0
-    visitor = await _in_first_archive(await _visitor())
+    visitor = await _in_archive(await _visitor(), "Косачі й Драгоманови")
     home = await visitor.ok("GET", "/api/me/home-person")
     person = await visitor.ok("GET", f"/api/people/{home['person']['id']}")
     assert person["display_name"].startswith("Лариса") and not person["portrait_url"]

@@ -5,6 +5,3519 @@
    "families": [
     {
      "children": [
+      "Q8007"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q2616627"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q2616627"
+        }
+       ],
+       "date": "1880",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q2616627",
+      "Q4994309"
+     ]
+    },
+    {
+     "children": [
+      "Q6142411"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q2616627"
+      }
+     ],
+     "events": [],
+     "kind": "married",
+     "partners": [
+      "Q2616627",
+      "Q75766481"
+     ]
+    },
+    {
+     "children": [],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q27927426"
+      }
+     ],
+     "events": [],
+     "kind": "married",
+     "partners": [
+      "Q27927426",
+      "Q5170600"
+     ]
+    },
+    {
+     "children": [
+      "Q449894",
+      "Q330431",
+      "Q5403210",
+      "Q4786498",
+      "Q4889668"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q33866"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q33866"
+        }
+       ],
+       "date": "2 DEC 1886",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q33866",
+      "Q237590"
+     ]
+    },
+    {
+     "children": [
+      "Q2836665"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q33866"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q33866"
+        }
+       ],
+       "date": "27 OCT 1880",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q33866",
+      "Q2836599"
+     ]
+    },
+    {
+     "children": [
+      "Q4853497",
+      "Q33866",
+      "Q5365719",
+      "Q5170600"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q3564517"
+      }
+     ],
+     "events": [],
+     "kind": "married",
+     "partners": [
+      "Q3564517",
+      "Q6774355"
+     ]
+    },
+    {
+     "children": [
+      "Q7781999"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q449894"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q449894"
+        }
+       ],
+       "date": "29 JUN 1910",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q449894",
+      "Q5354235"
+     ]
+    },
+    {
+     "children": [],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q465874"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q2836665"
+        }
+       ],
+       "date": "17 FEB 1906",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q465874",
+      "Q2836665"
+     ]
+    },
+    {
+     "children": [
+      "Q83396",
+      "Q116439512",
+      "Q5642630"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q5365719"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q5365719"
+        }
+       ],
+       "date": "1 DEC 1883",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q5365719",
+      "Q4767063"
+     ]
+    },
+    {
+     "children": [
+      "Q4767446",
+      "Q359797",
+      "Q75766447",
+      "Q3889699",
+      "Q275876",
+      "Q6219636"
+     ],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q8007"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q83396"
+        }
+       ],
+       "date": "17 MAR 1905",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q8007",
+      "Q83396"
+     ]
+    },
+    {
+     "children": [],
+     "citations": [
+      {
+       "page": "P26 spouse",
+       "person": "Q8017920"
+      }
+     ],
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P26 spouse",
+         "person": "Q4853497"
+        }
+       ],
+       "date": "1895",
+       "type": "marriage"
+      }
+     ],
+     "kind": "married",
+     "partners": [
+      "Q8017920",
+      "Q4853497"
+     ]
+    }
+   ],
+   "home": "Q83396",
+   "key": "roosevelt",
+   "lang": "en",
+   "name": "Roosevelt family",
+   "patronymics": false,
+   "people": [
+    {
+     "biography": "American businessman, father of U.S. President Theodore Roosevelt (1831–1878)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q3564517"
+        }
+       ],
+       "date": "22 SEP 1831",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q3564517"
+        }
+       ],
+       "date": "9 FEB 1878",
+       "place": "Q60",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q3564517"
+        }
+       ],
+       "place": "Q239043",
+       "type": "burial"
+      }
+     ],
+     "image": "Theodore Roosevelt Senior.jpg",
+     "key": "Q3564517",
+     "names": [
+      {
+       "given": "Theodore",
+       "suffix": "Sr.",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q3564517",
+      "title": "Wikidata: Theodore Roosevelt Sr. (Q3564517)"
+     }
+    },
+    {
+     "biography": "American socialite and mother of President Theodore Roosevelt",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q6774355"
+        }
+       ],
+       "date": "8 JUL 1835",
+       "place": "Q33486",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q6774355"
+        }
+       ],
+       "date": "14 FEB 1884",
+       "place": "Q60",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q6774355"
+        }
+       ],
+       "place": "Q239043",
+       "type": "burial"
+      }
+     ],
+     "image": "Martha Bulloch.jpg",
+     "key": "Q6774355",
+     "names": [
+      {
+       "given": "Martha Stewart",
+       "nickname": "Mittie",
+       "surname": "Bulloch",
+       "type": "birth"
+      },
+      {
+       "given": "Martha",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q6774355",
+      "title": "Wikidata: Martha Bulloch Roosevelt (Q6774355)"
+     }
+    },
+    {
+     "biography": "elder sister of Theodore Roosevelt",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q4853497"
+        }
+       ],
+       "date": "18 JAN 1855",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q4853497"
+        }
+       ],
+       "date": "25 AUG 1931",
+       "place": "Q60",
+       "type": "death"
+      }
+     ],
+     "image": "Bamie Roosevelt.jpg",
+     "key": "Q4853497",
+     "names": [
+      {
+       "given": "Anna",
+       "nickname": "Bamie",
+       "surname": "Roosevelt",
+       "type": "birth"
+      },
+      {
+       "given": "Anna",
+       "surname": "Cowles",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q4853497",
+      "title": "Wikidata: Bamie Roosevelt (Q4853497)"
+     }
+    },
+    {
+     "biography": "United States admiral (1846-1923)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q8017920"
+        }
+       ],
+       "date": "1 AUG 1846",
+       "place": "Q743287",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q8017920"
+        }
+       ],
+       "date": "1 MAY 1923",
+       "place": "Q743287",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q8017920"
+        }
+       ],
+       "place": "Q105633652",
+       "type": "burial"
+      }
+     ],
+     "image": "William Sheffield Cowles LCCN2016869808 (cropped).jpg",
+     "key": "Q8017920",
+     "names": [
+      {
+       "given": "William Sheffield",
+       "surname": "Cowles",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q8017920",
+      "title": "Wikidata: William S. Cowles (Q8017920)"
+     }
+    },
+    {
+     "biography": "26th President of the United States from 1901 to 1909 (1858–1919)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q33866"
+        }
+       ],
+       "date": "27 OCT 1858",
+       "place": "Q11299",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q33866"
+        }
+       ],
+       "date": "6 JAN 1919",
+       "place": "Q7398976",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q33866"
+        }
+       ],
+       "place": "Q14707829",
+       "type": "burial"
+      }
+     ],
+     "image": "Theodore Roosevelt by the Pach Bros.jpg",
+     "key": "Q33866",
+     "names": [
+      {
+       "given": "Theodore",
+       "nickname": "Teddy",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q33866",
+      "title": "Wikidata: Theodore Roosevelt (Q33866)"
+     }
+    },
+    {
+     "biography": "American socialite (1860–1894); father of Eleanor Roosevelt and brother of Theodore Roosevelt",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q5365719"
+        }
+       ],
+       "date": "28 FEB 1860",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q5365719"
+        }
+       ],
+       "date": "14 AUG 1894",
+       "place": "Q137919",
+       "type": "death"
+      }
+     ],
+     "image": "Elliott Roosevelt, father of Eleanor Roosevelt.jpg",
+     "key": "Q5365719",
+     "names": [
+      {
+       "call_name": "Elliott",
+       "given": "Elliott Bulloch",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q5365719",
+      "title": "Wikidata: Elliott Bulloch Roosevelt (Q5365719)"
+     }
+    },
+    {
+     "biography": "American poet, public speaker, lecturer, and writer (1861-1933)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q5170600"
+        }
+       ],
+       "date": "27 SEP 1861",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q5170600"
+        }
+       ],
+       "date": "17 FEB 1933",
+       "place": "Q60",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q5170600"
+        }
+       ],
+       "place": "Q98926144",
+       "type": "burial"
+      }
+     ],
+     "image": "Corrine Roosevelt Robinson LCCN00652558 (cropped).jpg",
+     "key": "Q5170600",
+     "names": [
+      {
+       "given": "Corinne",
+       "surname": "Roosevelt",
+       "type": "birth"
+      },
+      {
+       "given": "Corinne",
+       "surname": "Robinson",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q5170600",
+      "title": "Wikidata: Corinne Roosevelt Robinson (Q5170600)"
+     }
+    },
+    {
+     "biography": "American businessman",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q27927426"
+        }
+       ],
+       "date": "3 JAN 1855",
+       "place": "Q23436",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q27927426"
+        }
+       ],
+       "date": "12 SEP 1918",
+       "place": "Q478456",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q27927426"
+        }
+       ],
+       "place": "Q98926144",
+       "type": "burial"
+      }
+     ],
+     "image": "Douglas Robinson on horse back LCCN2013651280 (cropped).jpg",
+     "key": "Q27927426",
+     "names": [
+      {
+       "given": "Douglas",
+       "suffix": "Jr.",
+       "surname": "Robinson",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q27927426",
+      "title": "Wikidata: Douglas Robinson (Q27927426)"
+     }
+    },
+    {
+     "biography": "American socialite and the first wife of Theodore Roosevelt (1861–1884)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q2836599"
+        }
+       ],
+       "date": "29 JUL 1861",
+       "place": "Q990957",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q2836599"
+        }
+       ],
+       "date": "14 FEB 1884",
+       "place": "Q11299",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q2836599"
+        }
+       ],
+       "place": "Q239043",
+       "type": "burial"
+      }
+     ],
+     "image": "Alice Hathaway Roosevelt 1.jpg",
+     "key": "Q2836599",
+     "names": [
+      {
+       "call_name": "Alice",
+       "given": "Alice Hathaway",
+       "surname": "Lee",
+       "type": "birth"
+      },
+      {
+       "call_name": "Alice",
+       "given": "Alice Hathaway",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q2836599",
+      "title": "Wikidata: Alice Hathaway Lee Roosevelt (Q2836599)"
+     }
+    },
+    {
+     "biography": "First Lady of the United States from 1901 to 1909",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q237590"
+        }
+       ],
+       "date": "6 AUG 1861",
+       "place": "Q631402",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q237590"
+        }
+       ],
+       "date": "30 SEP 1948",
+       "place": "Q3477026",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q237590"
+        }
+       ],
+       "place": "Q14707829",
+       "type": "burial"
+      }
+     ],
+     "image": "Edith Kermit Carow Roosevelt 1900-1910.jpg",
+     "key": "Q237590",
+     "names": [
+      {
+       "call_name": "Edith",
+       "given": "Edith Kermit",
+       "surname": "Carow",
+       "type": "birth"
+      },
+      {
+       "call_name": "Edith",
+       "given": "Edith Kermit",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q237590",
+      "title": "Wikidata: Edith Roosevelt (Q237590)"
+     }
+    },
+    {
+     "biography": "American writer and socialite (1884–1980)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q2836665"
+        }
+       ],
+       "date": "12 FEB 1884",
+       "place": "Q11299",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q2836665"
+        }
+       ],
+       "date": "20 FEB 1980",
+       "place": "Q61",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q2836665"
+        }
+       ],
+       "place": "Q7354368",
+       "type": "burial"
+      }
+     ],
+     "image": "Mrs. N. Longworth LOC 15123921926.jpg",
+     "key": "Q2836665",
+     "names": [
+      {
+       "call_name": "Alice",
+       "given": "Alice Lee",
+       "surname": "Roosevelt",
+       "type": "birth"
+      },
+      {
+       "given": "Alice",
+       "surname": "Longworth",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q2836665",
+      "title": "Wikidata: Alice Lee Roosevelt (Q2836665)"
+     }
+    },
+    {
+     "biography": "American politician (1869-1931)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q465874"
+        }
+       ],
+       "date": "5 NOV 1869",
+       "place": "Q43196",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q465874"
+        }
+       ],
+       "date": "9 APR 1931",
+       "place": "Q404887",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q465874"
+        }
+       ],
+       "place": "Q2313810",
+       "type": "burial"
+      }
+     ],
+     "image": "N. Longworth LCCN2014715692.jpg",
+     "key": "Q465874",
+     "names": [
+      {
+       "given": "Nicholas",
+       "suffix": "III",
+       "surname": "Longworth",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q465874",
+      "title": "Wikidata: Nicholas Longworth (Q465874)"
+     }
+    },
+    {
+     "biography": "US Army Medal of Honor recipient (1886–1944)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q449894"
+        }
+       ],
+       "date": "13 SEP 1887",
+       "place": "Q129361",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q449894"
+        }
+       ],
+       "date": "12 JUL 1944",
+       "place": "Q579402",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q449894"
+        }
+       ],
+       "place": "Q2134416",
+       "type": "burial"
+      }
+     ],
+     "image": "LC-DIG-ggbain-37582.jpg",
+     "key": "Q449894",
+     "names": [
+      {
+       "given": "Theodore",
+       "nickname": "Ted",
+       "suffix": "Jr.",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q449894",
+      "title": "Wikidata: Theodore Roosevelt Jr. (Q449894)"
+     }
+    },
+    {
+     "biography": "American philanthropist",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q5354235"
+        }
+       ],
+       "date": "26 DEC 1888",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q5354235"
+        }
+       ],
+       "date": "29 MAY 1960",
+       "place": "Q129361",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q5354235"
+        }
+       ],
+       "place": "Q14707829",
+       "type": "burial"
+      }
+     ],
+     "image": "ROOSEVELT, THEODORE, JR., MRS. LCCN2016861196 (cropped).jpg",
+     "key": "Q5354235",
+     "names": [
+      {
+       "call_name": "Eleanor",
+       "given": "Eleanor Butler",
+       "surname": "Alexander",
+       "type": "birth"
+      },
+      {
+       "call_name": "Eleanor",
+       "given": "Eleanor Butler",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q5354235",
+      "title": "Wikidata: Eleanor Butler Roosevelt (Q5354235)"
+     }
+    },
+    {
+     "biography": "World War II Veteran (1914-2001)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q7781999"
+        }
+       ],
+       "date": "14 JUN 1914",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q7781999"
+        }
+       ],
+       "date": "2 MAY 2001",
+       "place": "Q995267",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q7781999"
+        }
+       ],
+       "place": "Q724",
+       "type": "burial"
+      }
+     ],
+     "image": "Theodore Roosevelt III portrait 1923.jpg",
+     "key": "Q7781999",
+     "names": [
+      {
+       "given": "Theodore",
+       "suffix": "III",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q7781999",
+      "title": "Wikidata: Theodore Roosevelt III (Q7781999)"
+     }
+    },
+    {
+     "biography": "United States Army officer (1889–1943)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q330431"
+        }
+       ],
+       "date": "10 OCT 1889",
+       "place": "Q129361",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q330431"
+        }
+       ],
+       "date": "4 JUN 1943",
+       "place": "Q5471914",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q330431"
+        }
+       ],
+       "place": "Q5471918",
+       "type": "burial"
+      }
+     ],
+     "image": "Kermit Roosevelt 1926.jpg",
+     "key": "Q330431",
+     "names": [
+      {
+       "given": "Kermit",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q330431",
+      "title": "Wikidata: Kermit Roosevelt (Q330431)"
+     }
+    },
+    {
+     "biography": "daughter of Theodore Roosevelt (1891–1977)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q5403210"
+        }
+       ],
+       "date": "13 AUG 1891",
+       "place": "Q3477026",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q5403210"
+        }
+       ],
+       "date": "10 DEC 1977",
+       "place": "Q60",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q5403210"
+        }
+       ],
+       "place": "Q14707829",
+       "type": "burial"
+      }
+     ],
+     "image": "Ethel Roosevelt cph.3c34884.jpg",
+     "key": "Q5403210",
+     "names": [
+      {
+       "call_name": "Ethel",
+       "given": "Ethel Carow",
+       "surname": "Roosevelt",
+       "type": "birth"
+      },
+      {
+       "given": "Ethel",
+       "surname": "Derby",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q5403210",
+      "title": "Wikidata: Ethel Roosevelt Derby (Q5403210)"
+     }
+    },
+    {
+     "biography": "United States Army officer",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q4786498"
+        }
+       ],
+       "date": "10 APR 1894",
+       "place": "Q61",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q4786498"
+        }
+       ],
+       "date": "13 OCT 1979",
+       "place": "Q988744",
+       "type": "death"
+      }
+     ],
+     "image": "Archibald Roosevelt WW-II LtCol.jpg",
+     "key": "Q4786498",
+     "names": [
+      {
+       "call_name": "Archibald",
+       "given": "Archibald Bulloch",
+       "nickname": "Archie",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q4786498",
+      "title": "Wikidata: Archibald Roosevelt (Q4786498)"
+     }
+    },
+    {
+     "biography": "son of Theodore Roosevelt (1897–1918)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q4889668"
+        }
+       ],
+       "date": "19 NOV 1897",
+       "place": "Q61",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q4889668"
+        }
+       ],
+       "date": "14 JUL 1918",
+       "place": "Q1074446",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q4889668"
+        }
+       ],
+       "place": "Q3249",
+       "type": "burial"
+      }
+     ],
+     "image": "Quentin Roosevelt LCCN2016874660.jpg",
+     "key": "Q4889668",
+     "names": [
+      {
+       "given": "Quentin",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q4889668",
+      "title": "Wikidata: Quentin Roosevelt (Q4889668)"
+     }
+    },
+    {
+     "biography": "mother of American First Lady Eleanor Roosevelt (1863-1892)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q4767063"
+        }
+       ],
+       "date": "17 MAR 1863",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q4767063"
+        }
+       ],
+       "date": "7 DEC 1892",
+       "place": "Q60",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q4767063"
+        }
+       ],
+       "place": "Q117524381",
+       "type": "burial"
+      }
+     ],
+     "image": "Anna Rebecca Hall.jpg",
+     "key": "Q4767063",
+     "names": [
+      {
+       "call_name": "Anna",
+       "given": "Anna Rebecca",
+       "surname": "Hall",
+       "type": "birth"
+      },
+      {
+       "call_name": "Anna",
+       "given": "Anna Rebecca",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q4767063",
+      "title": "Wikidata: Anna Hall Roosevelt (Q4767063)"
+     }
+    },
+    {
+     "biography": "American diplomat and activist, First Lady of the United States from 1933 to 1945 (1884–1962)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q83396"
+        }
+       ],
+       "date": "11 OCT 1884",
+       "place": "Q11299",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q83396"
+        }
+       ],
+       "date": "7 NOV 1962",
+       "place": "Q455587",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q83396"
+        }
+       ],
+       "place": "Q954276",
+       "type": "burial"
+      }
+     ],
+     "image": "Eleanor Roosevelt at the United Nations, circa 1946-1947 (3x4 cropped).jpg",
+     "key": "Q83396",
+     "names": [
+      {
+       "call_name": "Eleanor",
+       "given": "Anna Eleanor",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q83396",
+      "title": "Wikidata: Eleanor Roosevelt (Q83396)"
+     }
+    },
+    {
+     "biography": "(1889-1893)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth",
+         "person": "Q116439512"
+        }
+       ],
+       "date": "29 SEP 1889",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death",
+         "person": "Q116439512"
+        }
+       ],
+       "date": "25 MAY 1893",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q116439512"
+        }
+       ],
+       "place": "Q117524381",
+       "type": "burial"
+      }
+     ],
+     "key": "Q116439512",
+     "names": [
+      {
+       "call_name": "Elliott",
+       "given": "Elliott Bulloch",
+       "suffix": "Jr.",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q116439512",
+      "title": "Wikidata: Elliott Roosevelt Jr. (Q116439512)"
+     }
+    },
+    {
+     "biography": "American engineer and banker, brother of Eleanor Roosevelt (1891–1941)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q5642630"
+        }
+       ],
+       "date": "28 JUN 1891",
+       "place": "Q48958",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q5642630"
+        }
+       ],
+       "date": "25 SEP 1941",
+       "place": "Q61",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q5642630"
+        }
+       ],
+       "place": "Q117524381",
+       "type": "burial"
+      }
+     ],
+     "image": "Gracie Hall Roosevelt WWI.jpg",
+     "key": "Q5642630",
+     "names": [
+      {
+       "call_name": "Hall",
+       "given": "Gracie Hall",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q5642630",
+      "title": "Wikidata: Hall Roosevelt (Q5642630)"
+     }
+    },
+    {
+     "biography": "American businessman and father of American president Franklin Delano Roosevelt (1828–1900)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q2616627"
+        }
+       ],
+       "date": "17 JUL 1828",
+       "place": "Q988554",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q2616627"
+        }
+       ],
+       "date": "8 DEC 1900",
+       "place": "Q60",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q2616627"
+        }
+       ],
+       "place": "Q106703795",
+       "type": "burial"
+      }
+     ],
+     "image": "James Roosevelt, Sr.jpg",
+     "key": "Q2616627",
+     "names": [
+      {
+       "given": "James",
+       "suffix": "Sr.",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q2616627",
+      "title": "Wikidata: James Roosevelt (Q2616627)"
+     }
+    },
+    {
+     "biography": "(1831-1876)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth",
+         "person": "Q75766481"
+        }
+       ],
+       "date": "1831",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death",
+         "person": "Q75766481"
+        }
+       ],
+       "date": "1876",
+       "type": "death"
+      }
+     ],
+     "key": "Q75766481",
+     "names": [
+      {
+       "call_name": "Rebecca",
+       "given": "Rebecca Brien",
+       "surname": "Howland",
+       "type": "birth"
+      },
+      {
+       "given": "Rebecca",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q75766481",
+      "title": "Wikidata: Rebecca Howland Roosevelt (Q75766481)"
+     }
+    },
+    {
+     "biography": "American diplomat (1854–1927)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q6142411"
+        }
+       ],
+       "date": "27 MAR 1854",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q6142411"
+        }
+       ],
+       "date": "7 MAY 1927",
+       "place": "Q988554",
+       "type": "death"
+      }
+     ],
+     "image": "James Rosey Roosevelt.jpg",
+     "key": "Q6142411",
+     "names": [
+      {
+       "call_name": "James",
+       "given": "James Roosevelt",
+       "nickname": "Rosy",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q6142411",
+      "title": "Wikidata: James Roosevelt Roosevelt (Q6142411)"
+     }
+    },
+    {
+     "biography": "mother of Franklin D. Roosevelt (1854-1941)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q4994309"
+        }
+       ],
+       "date": "21 SEP 1854",
+       "place": "Q7017154",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q4994309"
+        }
+       ],
+       "date": "7 SEP 1941",
+       "place": "Q988554",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q4994309"
+        }
+       ],
+       "place": "Q106703795",
+       "type": "burial"
+      }
+     ],
+     "image": "Sara Delano Roosevelt July 1932.jpg",
+     "key": "Q4994309",
+     "names": [
+      {
+       "call_name": "Sara",
+       "given": "Sara Ann",
+       "surname": "Delano",
+       "type": "birth"
+      },
+      {
+       "call_name": "Sara",
+       "given": "Sara Ann",
+       "surname": "Roosevelt",
+       "type": "married"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q4994309",
+      "title": "Wikidata: Sara Delano Roosevelt (Q4994309)"
+     }
+    },
+    {
+     "biography": "president of the United States from 1933 to 1945 (1882–1945)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q8007"
+        }
+       ],
+       "date": "30 JAN 1882",
+       "place": "Q954276",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q8007"
+        }
+       ],
+       "date": "12 APR 1945",
+       "place": "Q2714456",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q8007"
+        }
+       ],
+       "place": "Q89060309",
+       "type": "burial"
+      }
+     ],
+     "image": "FDR 1944 Color Portrait.jpg",
+     "key": "Q8007",
+     "names": [
+      {
+       "call_name": "Franklin",
+       "given": "Franklin Delano",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q8007",
+      "title": "Wikidata: Franklin Delano Roosevelt (Q8007)"
+     }
+    },
+    {
+     "biography": "American writer and socialite (1906-1975)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q4767446"
+        }
+       ],
+       "date": "3 MAY 1906",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q4767446"
+        }
+       ],
+       "date": "1 DEC 1975",
+       "place": "Q18426",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q4767446"
+        }
+       ],
+       "place": "Q988554",
+       "type": "burial"
+      }
+     ],
+     "image": "Anna Roosevelt LCCN2016889869 (cropped).jpg",
+     "key": "Q4767446",
+     "names": [
+      {
+       "call_name": "Anna",
+       "given": "Anna Eleanor",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "female",
+     "source": {
+      "item": "Q4767446",
+      "title": "Wikidata: Anna Roosevelt Halsted (Q4767446)"
+     }
+    },
+    {
+     "biography": "son of U.S. President Franklin D. Roosevelt (1907-1991)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q359797"
+        }
+       ],
+       "date": "23 DEC 1907",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q359797"
+        }
+       ],
+       "date": "13 AUG 1991",
+       "place": "Q268873",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q359797"
+        }
+       ],
+       "place": "Q78976032",
+       "type": "burial"
+      }
+     ],
+     "image": "James Roosevelt 1962.jpg",
+     "key": "Q359797",
+     "names": [
+      {
+       "given": "James",
+       "suffix": "II",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q359797",
+      "title": "Wikidata: James Roosevelt (Q359797)"
+     }
+    },
+    {
+     "biography": "second son of Franklin and Eleanor Roosevelt (1909-1909)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth",
+         "person": "Q75766447"
+        }
+       ],
+       "date": "18 MAR 1909",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death",
+         "person": "Q75766447"
+        }
+       ],
+       "date": "8 NOV 1909",
+       "type": "death"
+      }
+     ],
+     "key": "Q75766447",
+     "names": [
+      {
+       "call_name": "Franklin",
+       "given": "Franklin Delano",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q75766447",
+      "title": "Wikidata: Franklin Delano Roosevelt (Q75766447)"
+     }
+    },
+    {
+     "biography": "American air force general, author, and mayor (1910–1990)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q3889699"
+        }
+       ],
+       "date": "23 SEP 1910",
+       "place": "Q60",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q3889699"
+        }
+       ],
+       "date": "27 OCT 1990",
+       "place": "Q49221",
+       "type": "death"
+      }
+     ],
+     "image": "Lt Col Elliott Roosevelt.jpg",
+     "key": "Q3889699",
+     "names": [
+      {
+       "given": "Elliott",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q3889699",
+      "title": "Wikidata: Elliott Roosevelt (Q3889699)"
+     }
+    },
+    {
+     "biography": "American politician (1914–1988)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q275876"
+        }
+       ],
+       "date": "17 AUG 1914",
+       "place": "Q1031502",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q275876"
+        }
+       ],
+       "date": "17 AUG 1988",
+       "place": "Q178093",
+       "type": "death"
+      },
+      {
+       "citations": [
+        {
+         "page": "P119 place of burial",
+         "person": "Q275876"
+        }
+       ],
+       "place": "Q106703795",
+       "type": "burial"
+      }
+     ],
+     "image": "FDR Jr 1945.jpg",
+     "key": "Q275876",
+     "names": [
+      {
+       "call_name": "Franklin",
+       "given": "Franklin Delano",
+       "suffix": "Jr.",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q275876",
+      "title": "Wikidata: Franklin Delano Roosevelt Jr. (Q275876)"
+     }
+    },
+    {
+     "biography": "American businessman (1916-1981)",
+     "events": [
+      {
+       "citations": [
+        {
+         "page": "P569 date of birth; P19 place of birth",
+         "person": "Q6219636"
+        }
+       ],
+       "date": "13 MAR 1916",
+       "place": "Q988554",
+       "type": "birth"
+      },
+      {
+       "citations": [
+        {
+         "page": "P570 date of death; P20 place of death",
+         "person": "Q6219636"
+        }
+       ],
+       "date": "27 APR 1981",
+       "place": "Q60",
+       "type": "death"
+      }
+     ],
+     "image": "John Aspinwall Roosevelt Harris & Ewing Portrait 1954.jpg",
+     "key": "Q6219636",
+     "names": [
+      {
+       "call_name": "John",
+       "given": "John Aspinwall",
+       "surname": "Roosevelt",
+       "type": "birth"
+      }
+     ],
+     "sex": "male",
+     "source": {
+      "item": "Q6219636",
+      "title": "Wikidata: John Aspinwall Roosevelt (Q6219636)"
+     }
+    }
+   ],
+   "places": [
+    {
+     "key": "Q100",
+     "latitude": 42.36028,
+     "longitude": -71.05778,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Boston"
+      }
+     ],
+     "note": "Wikidata Q100",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q1031502",
+     "latitude": 44.89021,
+     "longitude": -66.93099,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Campobello Island"
+      }
+     ],
+     "note": "Wikidata Q1031502",
+     "parents": [
+      {
+       "parent": "Q15162831"
+      },
+      {
+       "parent": "Q1965"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q105633652",
+     "latitude": 41.72046,
+     "longitude": -72.83575,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Riverside Cemetery"
+      }
+     ],
+     "note": "Wikidata Q105633652",
+     "parents": [
+      {
+       "parent": "Q743287"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q106703795",
+     "latitude": 41.80103,
+     "longitude": -73.93766,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Saint James Episcopal Churchyard"
+      }
+     ],
+     "note": "Wikidata Q106703795",
+     "parents": [
+      {
+       "parent": "Q988554"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q1074446",
+     "latitude": 49.20111,
+     "longitude": 3.63639,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Coulonges-Cohan"
+      }
+     ],
+     "note": "Wikidata Q1074446",
+     "parents": [
+      {
+       "parent": "Q3093"
+      },
+      {
+       "parent": "Q700965"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q108618",
+     "latitude": 41.4,
+     "longitude": -74.31,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Orange County"
+      }
+     ],
+     "note": "Wikidata Q108618",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q11299",
+     "latitude": 40.72833,
+     "longitude": -73.99417,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Manhattan"
+      }
+     ],
+     "note": "Wikidata Q11299",
+     "parents": [
+      {
+       "parent": "Q60"
+      }
+     ],
+     "type": "district"
+    },
+    {
+     "key": "Q1142326",
+     "latitude": 48.85,
+     "longitude": 2.35,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Seine"
+      }
+     ],
+     "note": "Wikidata Q1142326",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q115148",
+     "latitude": 41.76,
+     "longitude": -73.75,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Dutchess County"
+      }
+     ],
+     "note": "Wikidata Q115148",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q117286854",
+     "latitude": 41.85,
+     "longitude": -72.65,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Capitol Planning Region"
+      }
+     ],
+     "note": "Wikidata Q117286854",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q117524381",
+     "latitude": 42.06193,
+     "longitude": -73.9165,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Saint Paul's Episcopal Church Cemetery"
+      }
+     ],
+     "note": "Wikidata Q117524381",
+     "parents": [
+      {
+       "parent": "Q115148"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q12543",
+     "latitude": 48.83333,
+     "longitude": 2.2,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Hauts-de-Seine"
+      }
+     ],
+     "note": "Wikidata Q12543",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q12589",
+     "latitude": 49.05,
+     "longitude": -1.25,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Manche"
+      }
+     ],
+     "note": "Wikidata Q12589",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q129361",
+     "latitude": 40.7594,
+     "longitude": -73.5028,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Oyster Bay"
+      }
+     ],
+     "note": "Wikidata Q129361",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q137919",
+     "latitude": 36.70972,
+     "longitude": -81.97556,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Abingdon"
+      }
+     ],
+     "note": "Wikidata Q137919",
+     "parents": [
+      {
+       "parent": "Q510915"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q1384",
+     "latitude": 43,
+     "longitude": -75,
+     "names": [
+      {
+       "lang": "en",
+       "name": "State of New York"
+      }
+     ],
+     "note": "Wikidata Q1384",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q14707829",
+     "latitude": 40.8703,
+     "longitude": -73.5064,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Youngs Memorial Cemetery"
+      }
+     ],
+     "note": "Wikidata Q14707829",
+     "parents": [
+      {
+       "parent": "Q1384"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q15162831",
+     "latitude": 44.8982,
+     "longitude": -66.93489,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Campobello Island"
+      }
+     ],
+     "note": "Wikidata Q15162831",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q152891",
+     "latitude": 39.2,
+     "longitude": -84.54,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Hamilton County"
+      }
+     ],
+     "note": "Wikidata Q152891",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q16665915",
+     "latitude": 48.8535,
+     "longitude": 2.34839,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Grand Paris"
+      }
+     ],
+     "note": "Wikidata Q16665915",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q16954",
+     "latitude": 49,
+     "longitude": -1,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Lower Normandy"
+      }
+     ],
+     "note": "Wikidata Q16954",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q178093",
+     "latitude": 41.70528,
+     "longitude": -73.93056,
+     "names": [
+      {
+       "lang": "en",
+       "name": "City of Poughkeepsie"
+      },
+      {
+       "lang": "en",
+       "name": "Poughkeepsie"
+      }
+     ],
+     "note": "Wikidata Q178093",
+     "parents": [
+      {
+       "parent": "Q115148"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q18419",
+     "latitude": 40.65083,
+     "longitude": -73.94972,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Brooklyn"
+      }
+     ],
+     "note": "Wikidata Q18419",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q18426",
+     "latitude": 40.84667,
+     "longitude": -73.87333,
+     "names": [
+      {
+       "lang": "en",
+       "name": "The Bronx"
+      }
+     ],
+     "note": "Wikidata Q18426",
+     "parents": [
+      {
+       "parent": "Q60"
+      }
+     ],
+     "type": "district"
+    },
+    {
+     "key": "Q1965",
+     "latitude": 46.6,
+     "longitude": -66,
+     "names": [
+      {
+       "lang": "en",
+       "name": "New Brunswick"
+      }
+     ],
+     "note": "Wikidata Q1965",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q2134416",
+     "latitude": 49.36,
+     "longitude": -0.8575,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Normandy American Cemetery"
+      }
+     ],
+     "note": "Wikidata Q2134416",
+     "parents": [
+      {
+       "parent": "Q270047"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q22",
+     "latitude": 57,
+     "longitude": -5,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Scotland"
+      }
+     ],
+     "note": "Wikidata Q22",
+     "parents": [],
+     "type": "country"
+    },
+    {
+     "key": "Q2313810",
+     "latitude": 39.16456,
+     "longitude": -84.52267,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Spring Grove Cemetery"
+      }
+     ],
+     "note": "Wikidata Q2313810",
+     "parents": [
+      {
+       "parent": "Q43196"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q23436",
+     "latitude": 55.95333,
+     "longitude": -3.18917,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Edinburgh"
+      }
+     ],
+     "note": "Wikidata Q23436",
+     "parents": [
+      {
+       "parent": "Q2379199",
+       "valid": "FROM 1975 TO 1996"
+      },
+      {
+       "parent": "Q2379199",
+       "valid": "FROM 1930 TO 1975"
+      },
+      {
+       "parent": "Q68826067",
+       "valid": "FROM 1845 TO 1930"
+      },
+      {
+       "parent": "Q22",
+       "valid": "FROM 1707 TO 1845"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q2379199",
+     "latitude": 55.94973,
+     "longitude": -3.19333,
+     "names": [
+      {
+       "lang": "en",
+       "name": "City of Edinburgh"
+      }
+     ],
+     "note": "Wikidata Q2379199",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q239043",
+     "latitude": 40.65241,
+     "longitude": -73.99024,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Green-Wood Cemetery"
+      }
+     ],
+     "note": "Wikidata Q239043",
+     "parents": [
+      {
+       "parent": "Q18419"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q268873",
+     "latitude": 33.61667,
+     "longitude": -117.8975,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Newport Beach"
+      }
+     ],
+     "note": "Wikidata Q268873",
+     "parents": [
+      {
+       "parent": "Q5925"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q270047",
+     "latitude": 49.34833,
+     "longitude": -0.84361,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Colleville-sur-Mer"
+      }
+     ],
+     "note": "Wikidata Q270047",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q2714456",
+     "latitude": 32.88139,
+     "longitude": -84.68765,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Little White House"
+      }
+     ],
+     "note": "Wikidata Q2714456",
+     "parents": [
+      {
+       "parent": "Q501151"
+      },
+      {
+       "parent": "Q995678"
+      }
+     ],
+     "type": "building"
+    },
+    {
+     "key": "Q30",
+     "latitude": 39.82818,
+     "longitude": -98.5795,
+     "names": [
+      {
+       "lang": "en",
+       "name": "the United States of America"
+      },
+      {
+       "lang": "en",
+       "name": "United States"
+      },
+      {
+       "lang": "en",
+       "name": "United States of America"
+      }
+     ],
+     "note": "Wikidata Q30",
+     "parents": [],
+     "type": "country"
+    },
+    {
+     "key": "Q3093",
+     "latitude": 49.5,
+     "longitude": 3.5,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Aisne"
+      }
+     ],
+     "note": "Wikidata Q3093",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q3249",
+     "latitude": 49.03333,
+     "longitude": 0.25,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Calvados"
+      }
+     ],
+     "note": "Wikidata Q3249",
+     "parents": [
+      {
+       "parent": "Q16954",
+       "valid": "TO 2015"
+      }
+     ],
+     "type": "region"
+    },
+    {
+     "key": "Q33486",
+     "latitude": 41.76333,
+     "longitude": -72.685,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Hartford"
+      }
+     ],
+     "note": "Wikidata Q33486",
+     "parents": [
+      {
+       "parent": "Q117286854"
+      },
+      {
+       "parent": "Q54236"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q3448984",
+     "latitude": 40.8778,
+     "longitude": -73.4972,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Village of Cove Neck"
+      },
+      {
+       "lang": "en",
+       "name": "Cove Neck"
+      }
+     ],
+     "note": "Wikidata Q3448984",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q3477026",
+     "latitude": 40.7594,
+     "longitude": -73.5028,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Oyster Bay"
+      }
+     ],
+     "note": "Wikidata Q3477026",
+     "parents": [
+      {
+       "parent": "Q129361"
+      },
+      {
+       "parent": "Q54064"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q3551781",
+     "latitude": 38.91694,
+     "longitude": -77.00861,
+     "names": [
+      {
+       "lang": "en",
+       "name": "District of Columbia"
+      }
+     ],
+     "note": "Wikidata Q3551781",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q378527",
+     "latitude": 40.21,
+     "longitude": -75.37,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Montgomery County"
+      }
+     ],
+     "note": "Wikidata Q378527",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q385728",
+     "latitude": 48.89444,
+     "longitude": 2.20333,
+     "names": [
+      {
+       "lang": "en",
+       "name": "arrondissement of Nanterre"
+      }
+     ],
+     "note": "Wikidata Q385728",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q39450",
+     "latitude": 61.21667,
+     "longitude": -149.89361,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Municipality of Anchorage"
+      },
+      {
+       "lang": "en",
+       "name": "Anchorage"
+      }
+     ],
+     "note": "Wikidata Q39450",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q404887",
+     "latitude": 33.54944,
+     "longitude": -81.72056,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Aiken"
+      }
+     ],
+     "note": "Wikidata Q404887",
+     "parents": [
+      {
+       "parent": "Q404898"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q404898",
+     "latitude": 33.55,
+     "longitude": -81.64,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Aiken County"
+      }
+     ],
+     "note": "Wikidata Q404898",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q43196",
+     "latitude": 39.1,
+     "longitude": -84.5125,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Cincinnati",
+       "valid": "FROM 1790"
+      },
+      {
+       "lang": "en",
+       "name": "Losantiville",
+       "valid": "FROM 1788 TO 1790"
+      }
+     ],
+     "note": "Wikidata Q43196",
+     "parents": [
+      {
+       "parent": "Q152891"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q455587",
+     "latitude": 40.76917,
+     "longitude": -73.96556,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Upper East Side"
+      }
+     ],
+     "note": "Wikidata Q455587",
+     "parents": [
+      {
+       "parent": "Q11299"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q478456",
+     "latitude": 42.9433,
+     "longitude": -74.1903,
+     "names": [
+      {
+       "lang": "en",
+       "name": "City of Amsterdam"
+      },
+      {
+       "lang": "en",
+       "name": "Amsterdam"
+      }
+     ],
+     "note": "Wikidata Q478456",
+     "parents": [
+      {
+       "parent": "Q487572"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q48742581",
+     "latitude": 42.9325,
+     "longitude": -75.03722,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Columbia Center"
+      }
+     ],
+     "note": "Wikidata Q48742581",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q487572",
+     "latitude": 42.91,
+     "longitude": -74.44,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Montgomery County"
+      }
+     ],
+     "note": "Wikidata Q487572",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q48958",
+     "latitude": 48.88722,
+     "longitude": 2.2675,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Neuilly-sur-Seine"
+      }
+     ],
+     "note": "Wikidata Q48958",
+     "parents": [
+      {
+       "parent": "Q385728",
+       "valid": "FROM 1968"
+      },
+      {
+       "parent": "Q1142326",
+       "valid": "TO 1967"
+      },
+      {
+       "parent": "Q12543",
+       "valid": "FROM 1968"
+      },
+      {
+       "parent": "Q16665915"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q49142",
+     "latitude": 42.33167,
+     "longitude": -71.12167,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Brookline"
+      }
+     ],
+     "note": "Wikidata Q49142",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q49196",
+     "latitude": 42.33694,
+     "longitude": -71.20972,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Newton"
+      }
+     ],
+     "note": "Wikidata Q49196",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q49221",
+     "latitude": 33.49306,
+     "longitude": -111.92611,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Scottsdale"
+      }
+     ],
+     "note": "Wikidata Q49221",
+     "parents": [
+      {
+       "parent": "Q58691"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q501151",
+     "latitude": 33.04,
+     "longitude": -84.69,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Meriwether County"
+      }
+     ],
+     "note": "Wikidata Q501151",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q510915",
+     "latitude": 36.72,
+     "longitude": -81.96,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Washington County"
+      }
+     ],
+     "note": "Wikidata Q510915",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q54064",
+     "latitude": 40.74722,
+     "longitude": -73.63806,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Nassau County"
+      }
+     ],
+     "note": "Wikidata Q54064",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q54236",
+     "latitude": 41.81,
+     "longitude": -72.73,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Hartford County"
+      }
+     ],
+     "note": "Wikidata Q54236",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q54240",
+     "latitude": 41.47,
+     "longitude": -72.1,
+     "names": [
+      {
+       "lang": "en",
+       "name": "New London County"
+      }
+     ],
+     "note": "Wikidata Q54240",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q5471914",
+     "latitude": 61.2541,
+     "longitude": -149.695,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Fort Richardson"
+      }
+     ],
+     "note": "Wikidata Q5471914",
+     "parents": [
+      {
+       "parent": "Q39450"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q5471918",
+     "latitude": 61.2753,
+     "longitude": -149.66,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Fort Richardson National Cemetery"
+      }
+     ],
+     "note": "Wikidata Q5471918",
+     "parents": [
+      {
+       "parent": "Q39450"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q579402",
+     "latitude": 49.27806,
+     "longitude": -1.29944,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Méautis"
+      }
+     ],
+     "note": "Wikidata Q579402",
+     "parents": [
+      {
+       "parent": "Q12589"
+      },
+      {
+       "parent": "Q702381"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q58691",
+     "latitude": 33.51389,
+     "longitude": -112.47583,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Maricopa County"
+      }
+     ],
+     "note": "Wikidata Q58691",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q5925",
+     "latitude": 33.67,
+     "longitude": -117.78,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Orange County"
+      }
+     ],
+     "note": "Wikidata Q5925",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q60",
+     "latitude": 40.71278,
+     "longitude": -74.00611,
+     "names": [
+      {
+       "lang": "en",
+       "name": "New York",
+       "valid": "FROM 1664"
+      },
+      {
+       "lang": "en",
+       "name": "City of New York"
+      },
+      {
+       "lang": "en",
+       "name": "New York City"
+      },
+      {
+       "lang": "en",
+       "name": "Fort Neu-Amsterdam",
+       "valid": "FROM 1624 TO 1664"
+      }
+     ],
+     "note": "Wikidata Q60",
+     "parents": [
+      {
+       "parent": "Q1384"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q61",
+     "latitude": 38.895,
+     "longitude": -77.03667,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Washington, District of Columbia"
+      }
+     ],
+     "note": "Wikidata Q61",
+     "parents": [
+      {
+       "parent": "Q3551781"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q631402",
+     "latitude": 41.55028,
+     "longitude": -72.0875,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Norwich"
+      }
+     ],
+     "note": "Wikidata Q631402",
+     "parents": [
+      {
+       "parent": "Q54240",
+       "valid": "TO 1992"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q648752",
+     "latitude": 27.08,
+     "longitude": -80.4,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Martin County"
+      }
+     ],
+     "note": "Wikidata Q648752",
+     "parents": [],
+     "type": "district"
+    },
+    {
+     "key": "Q68826067",
+     "latitude": 55.93478,
+     "longitude": -3.2163,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Edinburgh"
+      }
+     ],
+     "note": "Wikidata Q68826067",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q700965",
+     "latitude": 49.04417,
+     "longitude": 3.40139,
+     "names": [
+      {
+       "lang": "en",
+       "name": "arrondissement of Château-Thierry"
+      }
+     ],
+     "note": "Wikidata Q700965",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q7017154",
+     "latitude": 41.5417,
+     "longitude": -74.0631,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Town of Newburgh"
+      },
+      {
+       "lang": "en",
+       "name": "Newburgh"
+      }
+     ],
+     "note": "Wikidata Q7017154",
+     "parents": [
+      {
+       "parent": "Q108618"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q702381",
+     "latitude": 49.11306,
+     "longitude": -1.095,
+     "names": [
+      {
+       "lang": "en",
+       "name": "arrondissement of Saint-Lô"
+      }
+     ],
+     "note": "Wikidata Q702381",
+     "parents": [],
+     "type": "region"
+    },
+    {
+     "key": "Q724",
+     "latitude": 45.5,
+     "longitude": -69,
+     "names": [
+      {
+       "lang": "en",
+       "name": "State of Maine"
+      }
+     ],
+     "note": "Wikidata Q724",
+     "parents": [
+      {
+       "parent": "Q30"
+      }
+     ],
+     "type": "region"
+    },
+    {
+     "key": "Q7354368",
+     "latitude": 38.94778,
+     "longitude": -77.01306,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Rock Creek Cemetery"
+      }
+     ],
+     "note": "Wikidata Q7354368",
+     "parents": [
+      {
+       "parent": "Q61"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q7398976",
+     "latitude": 40.88556,
+     "longitude": -73.4975,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Sagamore Hill"
+      }
+     ],
+     "note": "Wikidata Q7398976",
+     "parents": [
+      {
+       "parent": "Q3448984"
+      }
+     ],
+     "type": "building"
+    },
+    {
+     "key": "Q743287",
+     "latitude": 41.72778,
+     "longitude": -72.84028,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Farmington"
+      }
+     ],
+     "note": "Wikidata Q743287",
+     "parents": [
+      {
+       "parent": "Q117286854"
+      },
+      {
+       "parent": "Q54236"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q78976032",
+     "latitude": 33.60881,
+     "longitude": -117.85615,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Pacific View Memorial Park"
+      }
+     ],
+     "note": "Wikidata Q78976032",
+     "parents": [
+      {
+       "parent": "Q268873"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q89060309",
+     "latitude": 41.76806,
+     "longitude": -73.93483,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Franklin Delano and Anna Eleanor Roosevelt tomb"
+      }
+     ],
+     "note": "Wikidata Q89060309",
+     "parents": [
+      {
+       "parent": "Q988554"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q954276",
+     "latitude": 41.76722,
+     "longitude": -73.93556,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Home of Franklin D. Roosevelt National Historic Site"
+      }
+     ],
+     "note": "Wikidata Q954276",
+     "parents": [
+      {
+       "parent": "Q988554"
+      }
+     ],
+     "type": "building"
+    },
+    {
+     "key": "Q988554",
+     "latitude": 41.78472,
+     "longitude": -73.93333,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Hyde Park"
+      }
+     ],
+     "note": "Wikidata Q988554",
+     "parents": [],
+     "type": "settlement"
+    },
+    {
+     "key": "Q988744",
+     "latitude": 27.19722,
+     "longitude": -80.25306,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Stuart"
+      }
+     ],
+     "note": "Wikidata Q988744",
+     "parents": [
+      {
+       "parent": "Q648752"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q98926144",
+     "latitude": 42.9416,
+     "longitude": -74.97802,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Robinson Cemetery"
+      }
+     ],
+     "note": "Wikidata Q98926144",
+     "parents": [
+      {
+       "parent": "Q48742581"
+      }
+     ],
+     "type": "cemetery"
+    },
+    {
+     "key": "Q990957",
+     "latitude": 42.33056,
+     "longitude": -71.16611,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Chestnut Hill"
+      }
+     ],
+     "note": "Wikidata Q990957",
+     "parents": [
+      {
+       "parent": "Q49196"
+      },
+      {
+       "parent": "Q100"
+      },
+      {
+       "parent": "Q49142"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q995267",
+     "latitude": 40.0211,
+     "longitude": -75.3169,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Bryn Mawr"
+      }
+     ],
+     "note": "Wikidata Q995267",
+     "parents": [
+      {
+       "parent": "Q378527"
+      }
+     ],
+     "type": "settlement"
+    },
+    {
+     "key": "Q995678",
+     "latitude": 32.8886,
+     "longitude": -84.68,
+     "names": [
+      {
+       "lang": "en",
+       "name": "Warm Springs"
+      }
+     ],
+     "note": "Wikidata Q995678",
+     "parents": [],
+     "type": "settlement"
+    }
+   ]
+  },
+  {
+   "families": [
+    {
+     "children": [
       "Q65202685"
      ],
      "citations": [
@@ -3956,3519 +7469,6 @@
        "valid": "FROM 1930 TO 1934"
       }
      ],
-     "type": "settlement"
-    }
-   ]
-  },
-  {
-   "families": [
-    {
-     "children": [
-      "Q8007"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q2616627"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q2616627"
-        }
-       ],
-       "date": "1880",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q2616627",
-      "Q4994309"
-     ]
-    },
-    {
-     "children": [
-      "Q6142411"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q2616627"
-      }
-     ],
-     "events": [],
-     "kind": "married",
-     "partners": [
-      "Q2616627",
-      "Q75766481"
-     ]
-    },
-    {
-     "children": [],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q27927426"
-      }
-     ],
-     "events": [],
-     "kind": "married",
-     "partners": [
-      "Q27927426",
-      "Q5170600"
-     ]
-    },
-    {
-     "children": [
-      "Q449894",
-      "Q330431",
-      "Q5403210",
-      "Q4786498",
-      "Q4889668"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q33866"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q33866"
-        }
-       ],
-       "date": "2 DEC 1886",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q33866",
-      "Q237590"
-     ]
-    },
-    {
-     "children": [
-      "Q2836665"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q33866"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q33866"
-        }
-       ],
-       "date": "27 OCT 1880",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q33866",
-      "Q2836599"
-     ]
-    },
-    {
-     "children": [
-      "Q4853497",
-      "Q33866",
-      "Q5365719",
-      "Q5170600"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q3564517"
-      }
-     ],
-     "events": [],
-     "kind": "married",
-     "partners": [
-      "Q3564517",
-      "Q6774355"
-     ]
-    },
-    {
-     "children": [
-      "Q7781999"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q449894"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q449894"
-        }
-       ],
-       "date": "29 JUN 1910",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q449894",
-      "Q5354235"
-     ]
-    },
-    {
-     "children": [],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q465874"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q2836665"
-        }
-       ],
-       "date": "17 FEB 1906",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q465874",
-      "Q2836665"
-     ]
-    },
-    {
-     "children": [
-      "Q83396",
-      "Q116439512",
-      "Q5642630"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q5365719"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q5365719"
-        }
-       ],
-       "date": "1 DEC 1883",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q5365719",
-      "Q4767063"
-     ]
-    },
-    {
-     "children": [
-      "Q4767446",
-      "Q359797",
-      "Q75766447",
-      "Q3889699",
-      "Q275876",
-      "Q6219636"
-     ],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q8007"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q83396"
-        }
-       ],
-       "date": "17 MAR 1905",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q8007",
-      "Q83396"
-     ]
-    },
-    {
-     "children": [],
-     "citations": [
-      {
-       "page": "P26 spouse",
-       "person": "Q8017920"
-      }
-     ],
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P26 spouse",
-         "person": "Q4853497"
-        }
-       ],
-       "date": "1895",
-       "type": "marriage"
-      }
-     ],
-     "kind": "married",
-     "partners": [
-      "Q8017920",
-      "Q4853497"
-     ]
-    }
-   ],
-   "home": "Q83396",
-   "key": "roosevelt",
-   "lang": "en",
-   "name": "Roosevelt family",
-   "patronymics": false,
-   "people": [
-    {
-     "biography": "American businessman, father of U.S. President Theodore Roosevelt (1831–1878)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q3564517"
-        }
-       ],
-       "date": "22 SEP 1831",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q3564517"
-        }
-       ],
-       "date": "9 FEB 1878",
-       "place": "Q60",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q3564517"
-        }
-       ],
-       "place": "Q239043",
-       "type": "burial"
-      }
-     ],
-     "image": "Theodore Roosevelt Senior.jpg",
-     "key": "Q3564517",
-     "names": [
-      {
-       "given": "Theodore",
-       "suffix": "Sr.",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q3564517",
-      "title": "Wikidata: Theodore Roosevelt Sr. (Q3564517)"
-     }
-    },
-    {
-     "biography": "American socialite and mother of President Theodore Roosevelt",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q6774355"
-        }
-       ],
-       "date": "8 JUL 1835",
-       "place": "Q33486",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q6774355"
-        }
-       ],
-       "date": "14 FEB 1884",
-       "place": "Q60",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q6774355"
-        }
-       ],
-       "place": "Q239043",
-       "type": "burial"
-      }
-     ],
-     "image": "Martha Bulloch.jpg",
-     "key": "Q6774355",
-     "names": [
-      {
-       "given": "Martha Stewart",
-       "nickname": "Mittie",
-       "surname": "Bulloch",
-       "type": "birth"
-      },
-      {
-       "given": "Martha",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q6774355",
-      "title": "Wikidata: Martha Bulloch Roosevelt (Q6774355)"
-     }
-    },
-    {
-     "biography": "elder sister of Theodore Roosevelt",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q4853497"
-        }
-       ],
-       "date": "18 JAN 1855",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q4853497"
-        }
-       ],
-       "date": "25 AUG 1931",
-       "place": "Q60",
-       "type": "death"
-      }
-     ],
-     "image": "Bamie Roosevelt.jpg",
-     "key": "Q4853497",
-     "names": [
-      {
-       "given": "Anna",
-       "nickname": "Bamie",
-       "surname": "Roosevelt",
-       "type": "birth"
-      },
-      {
-       "given": "Anna",
-       "surname": "Cowles",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q4853497",
-      "title": "Wikidata: Bamie Roosevelt (Q4853497)"
-     }
-    },
-    {
-     "biography": "United States admiral (1846-1923)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q8017920"
-        }
-       ],
-       "date": "1 AUG 1846",
-       "place": "Q743287",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q8017920"
-        }
-       ],
-       "date": "1 MAY 1923",
-       "place": "Q743287",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q8017920"
-        }
-       ],
-       "place": "Q105633652",
-       "type": "burial"
-      }
-     ],
-     "image": "William Sheffield Cowles LCCN2016869808 (cropped).jpg",
-     "key": "Q8017920",
-     "names": [
-      {
-       "given": "William Sheffield",
-       "surname": "Cowles",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q8017920",
-      "title": "Wikidata: William S. Cowles (Q8017920)"
-     }
-    },
-    {
-     "biography": "26th President of the United States from 1901 to 1909 (1858–1919)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q33866"
-        }
-       ],
-       "date": "27 OCT 1858",
-       "place": "Q11299",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q33866"
-        }
-       ],
-       "date": "6 JAN 1919",
-       "place": "Q7398976",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q33866"
-        }
-       ],
-       "place": "Q14707829",
-       "type": "burial"
-      }
-     ],
-     "image": "Theodore Roosevelt by the Pach Bros.jpg",
-     "key": "Q33866",
-     "names": [
-      {
-       "given": "Theodore",
-       "nickname": "Teddy",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q33866",
-      "title": "Wikidata: Theodore Roosevelt (Q33866)"
-     }
-    },
-    {
-     "biography": "American socialite (1860–1894); father of Eleanor Roosevelt and brother of Theodore Roosevelt",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q5365719"
-        }
-       ],
-       "date": "28 FEB 1860",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q5365719"
-        }
-       ],
-       "date": "14 AUG 1894",
-       "place": "Q137919",
-       "type": "death"
-      }
-     ],
-     "image": "Elliott Roosevelt, father of Eleanor Roosevelt.jpg",
-     "key": "Q5365719",
-     "names": [
-      {
-       "call_name": "Elliott",
-       "given": "Elliott Bulloch",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q5365719",
-      "title": "Wikidata: Elliott Bulloch Roosevelt (Q5365719)"
-     }
-    },
-    {
-     "biography": "American poet, public speaker, lecturer, and writer (1861-1933)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q5170600"
-        }
-       ],
-       "date": "27 SEP 1861",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q5170600"
-        }
-       ],
-       "date": "17 FEB 1933",
-       "place": "Q60",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q5170600"
-        }
-       ],
-       "place": "Q98926144",
-       "type": "burial"
-      }
-     ],
-     "image": "Corrine Roosevelt Robinson LCCN00652558 (cropped).jpg",
-     "key": "Q5170600",
-     "names": [
-      {
-       "given": "Corinne",
-       "surname": "Roosevelt",
-       "type": "birth"
-      },
-      {
-       "given": "Corinne",
-       "surname": "Robinson",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q5170600",
-      "title": "Wikidata: Corinne Roosevelt Robinson (Q5170600)"
-     }
-    },
-    {
-     "biography": "American businessman",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q27927426"
-        }
-       ],
-       "date": "3 JAN 1855",
-       "place": "Q23436",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q27927426"
-        }
-       ],
-       "date": "12 SEP 1918",
-       "place": "Q478456",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q27927426"
-        }
-       ],
-       "place": "Q98926144",
-       "type": "burial"
-      }
-     ],
-     "image": "Douglas Robinson on horse back LCCN2013651280 (cropped).jpg",
-     "key": "Q27927426",
-     "names": [
-      {
-       "given": "Douglas",
-       "suffix": "Jr.",
-       "surname": "Robinson",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q27927426",
-      "title": "Wikidata: Douglas Robinson (Q27927426)"
-     }
-    },
-    {
-     "biography": "American socialite and the first wife of Theodore Roosevelt (1861–1884)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q2836599"
-        }
-       ],
-       "date": "29 JUL 1861",
-       "place": "Q990957",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q2836599"
-        }
-       ],
-       "date": "14 FEB 1884",
-       "place": "Q11299",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q2836599"
-        }
-       ],
-       "place": "Q239043",
-       "type": "burial"
-      }
-     ],
-     "image": "Alice Hathaway Roosevelt 1.jpg",
-     "key": "Q2836599",
-     "names": [
-      {
-       "call_name": "Alice",
-       "given": "Alice Hathaway",
-       "surname": "Lee",
-       "type": "birth"
-      },
-      {
-       "call_name": "Alice",
-       "given": "Alice Hathaway",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q2836599",
-      "title": "Wikidata: Alice Hathaway Lee Roosevelt (Q2836599)"
-     }
-    },
-    {
-     "biography": "First Lady of the United States from 1901 to 1909",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q237590"
-        }
-       ],
-       "date": "6 AUG 1861",
-       "place": "Q631402",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q237590"
-        }
-       ],
-       "date": "30 SEP 1948",
-       "place": "Q3477026",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q237590"
-        }
-       ],
-       "place": "Q14707829",
-       "type": "burial"
-      }
-     ],
-     "image": "Edith Kermit Carow Roosevelt 1900-1910.jpg",
-     "key": "Q237590",
-     "names": [
-      {
-       "call_name": "Edith",
-       "given": "Edith Kermit",
-       "surname": "Carow",
-       "type": "birth"
-      },
-      {
-       "call_name": "Edith",
-       "given": "Edith Kermit",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q237590",
-      "title": "Wikidata: Edith Roosevelt (Q237590)"
-     }
-    },
-    {
-     "biography": "American writer and socialite (1884–1980)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q2836665"
-        }
-       ],
-       "date": "12 FEB 1884",
-       "place": "Q11299",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q2836665"
-        }
-       ],
-       "date": "20 FEB 1980",
-       "place": "Q61",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q2836665"
-        }
-       ],
-       "place": "Q7354368",
-       "type": "burial"
-      }
-     ],
-     "image": "Mrs. N. Longworth LOC 15123921926.jpg",
-     "key": "Q2836665",
-     "names": [
-      {
-       "call_name": "Alice",
-       "given": "Alice Lee",
-       "surname": "Roosevelt",
-       "type": "birth"
-      },
-      {
-       "given": "Alice",
-       "surname": "Longworth",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q2836665",
-      "title": "Wikidata: Alice Lee Roosevelt (Q2836665)"
-     }
-    },
-    {
-     "biography": "American politician (1869-1931)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q465874"
-        }
-       ],
-       "date": "5 NOV 1869",
-       "place": "Q43196",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q465874"
-        }
-       ],
-       "date": "9 APR 1931",
-       "place": "Q404887",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q465874"
-        }
-       ],
-       "place": "Q2313810",
-       "type": "burial"
-      }
-     ],
-     "image": "N. Longworth LCCN2014715692.jpg",
-     "key": "Q465874",
-     "names": [
-      {
-       "given": "Nicholas",
-       "suffix": "III",
-       "surname": "Longworth",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q465874",
-      "title": "Wikidata: Nicholas Longworth (Q465874)"
-     }
-    },
-    {
-     "biography": "US Army Medal of Honor recipient (1886–1944)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q449894"
-        }
-       ],
-       "date": "13 SEP 1887",
-       "place": "Q129361",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q449894"
-        }
-       ],
-       "date": "12 JUL 1944",
-       "place": "Q579402",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q449894"
-        }
-       ],
-       "place": "Q2134416",
-       "type": "burial"
-      }
-     ],
-     "image": "LC-DIG-ggbain-37582.jpg",
-     "key": "Q449894",
-     "names": [
-      {
-       "given": "Theodore",
-       "nickname": "Ted",
-       "suffix": "Jr.",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q449894",
-      "title": "Wikidata: Theodore Roosevelt Jr. (Q449894)"
-     }
-    },
-    {
-     "biography": "American philanthropist",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q5354235"
-        }
-       ],
-       "date": "26 DEC 1888",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q5354235"
-        }
-       ],
-       "date": "29 MAY 1960",
-       "place": "Q129361",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q5354235"
-        }
-       ],
-       "place": "Q14707829",
-       "type": "burial"
-      }
-     ],
-     "image": "ROOSEVELT, THEODORE, JR., MRS. LCCN2016861196 (cropped).jpg",
-     "key": "Q5354235",
-     "names": [
-      {
-       "call_name": "Eleanor",
-       "given": "Eleanor Butler",
-       "surname": "Alexander",
-       "type": "birth"
-      },
-      {
-       "call_name": "Eleanor",
-       "given": "Eleanor Butler",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q5354235",
-      "title": "Wikidata: Eleanor Butler Roosevelt (Q5354235)"
-     }
-    },
-    {
-     "biography": "World War II Veteran (1914-2001)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q7781999"
-        }
-       ],
-       "date": "14 JUN 1914",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q7781999"
-        }
-       ],
-       "date": "2 MAY 2001",
-       "place": "Q995267",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q7781999"
-        }
-       ],
-       "place": "Q724",
-       "type": "burial"
-      }
-     ],
-     "image": "Theodore Roosevelt III portrait 1923.jpg",
-     "key": "Q7781999",
-     "names": [
-      {
-       "given": "Theodore",
-       "suffix": "III",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q7781999",
-      "title": "Wikidata: Theodore Roosevelt III (Q7781999)"
-     }
-    },
-    {
-     "biography": "United States Army officer (1889–1943)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q330431"
-        }
-       ],
-       "date": "10 OCT 1889",
-       "place": "Q129361",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q330431"
-        }
-       ],
-       "date": "4 JUN 1943",
-       "place": "Q5471914",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q330431"
-        }
-       ],
-       "place": "Q5471918",
-       "type": "burial"
-      }
-     ],
-     "image": "Kermit Roosevelt 1926.jpg",
-     "key": "Q330431",
-     "names": [
-      {
-       "given": "Kermit",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q330431",
-      "title": "Wikidata: Kermit Roosevelt (Q330431)"
-     }
-    },
-    {
-     "biography": "daughter of Theodore Roosevelt (1891–1977)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q5403210"
-        }
-       ],
-       "date": "13 AUG 1891",
-       "place": "Q3477026",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q5403210"
-        }
-       ],
-       "date": "10 DEC 1977",
-       "place": "Q60",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q5403210"
-        }
-       ],
-       "place": "Q14707829",
-       "type": "burial"
-      }
-     ],
-     "image": "Ethel Roosevelt cph.3c34884.jpg",
-     "key": "Q5403210",
-     "names": [
-      {
-       "call_name": "Ethel",
-       "given": "Ethel Carow",
-       "surname": "Roosevelt",
-       "type": "birth"
-      },
-      {
-       "given": "Ethel",
-       "surname": "Derby",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q5403210",
-      "title": "Wikidata: Ethel Roosevelt Derby (Q5403210)"
-     }
-    },
-    {
-     "biography": "United States Army officer",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q4786498"
-        }
-       ],
-       "date": "10 APR 1894",
-       "place": "Q61",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q4786498"
-        }
-       ],
-       "date": "13 OCT 1979",
-       "place": "Q988744",
-       "type": "death"
-      }
-     ],
-     "image": "Archibald Roosevelt WW-II LtCol.jpg",
-     "key": "Q4786498",
-     "names": [
-      {
-       "call_name": "Archibald",
-       "given": "Archibald Bulloch",
-       "nickname": "Archie",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q4786498",
-      "title": "Wikidata: Archibald Roosevelt (Q4786498)"
-     }
-    },
-    {
-     "biography": "son of Theodore Roosevelt (1897–1918)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q4889668"
-        }
-       ],
-       "date": "19 NOV 1897",
-       "place": "Q61",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q4889668"
-        }
-       ],
-       "date": "14 JUL 1918",
-       "place": "Q1074446",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q4889668"
-        }
-       ],
-       "place": "Q3249",
-       "type": "burial"
-      }
-     ],
-     "image": "Quentin Roosevelt LCCN2016874660.jpg",
-     "key": "Q4889668",
-     "names": [
-      {
-       "given": "Quentin",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q4889668",
-      "title": "Wikidata: Quentin Roosevelt (Q4889668)"
-     }
-    },
-    {
-     "biography": "mother of American First Lady Eleanor Roosevelt (1863-1892)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q4767063"
-        }
-       ],
-       "date": "17 MAR 1863",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q4767063"
-        }
-       ],
-       "date": "7 DEC 1892",
-       "place": "Q60",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q4767063"
-        }
-       ],
-       "place": "Q117524381",
-       "type": "burial"
-      }
-     ],
-     "image": "Anna Rebecca Hall.jpg",
-     "key": "Q4767063",
-     "names": [
-      {
-       "call_name": "Anna",
-       "given": "Anna Rebecca",
-       "surname": "Hall",
-       "type": "birth"
-      },
-      {
-       "call_name": "Anna",
-       "given": "Anna Rebecca",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q4767063",
-      "title": "Wikidata: Anna Hall Roosevelt (Q4767063)"
-     }
-    },
-    {
-     "biography": "American diplomat and activist, First Lady of the United States from 1933 to 1945 (1884–1962)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q83396"
-        }
-       ],
-       "date": "11 OCT 1884",
-       "place": "Q11299",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q83396"
-        }
-       ],
-       "date": "7 NOV 1962",
-       "place": "Q455587",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q83396"
-        }
-       ],
-       "place": "Q954276",
-       "type": "burial"
-      }
-     ],
-     "image": "Eleanor Roosevelt at the United Nations, circa 1946-1947 (3x4 cropped).jpg",
-     "key": "Q83396",
-     "names": [
-      {
-       "call_name": "Eleanor",
-       "given": "Anna Eleanor",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q83396",
-      "title": "Wikidata: Eleanor Roosevelt (Q83396)"
-     }
-    },
-    {
-     "biography": "(1889-1893)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth",
-         "person": "Q116439512"
-        }
-       ],
-       "date": "29 SEP 1889",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death",
-         "person": "Q116439512"
-        }
-       ],
-       "date": "25 MAY 1893",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q116439512"
-        }
-       ],
-       "place": "Q117524381",
-       "type": "burial"
-      }
-     ],
-     "key": "Q116439512",
-     "names": [
-      {
-       "call_name": "Elliott",
-       "given": "Elliott Bulloch",
-       "suffix": "Jr.",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q116439512",
-      "title": "Wikidata: Elliott Roosevelt Jr. (Q116439512)"
-     }
-    },
-    {
-     "biography": "American engineer and banker, brother of Eleanor Roosevelt (1891–1941)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q5642630"
-        }
-       ],
-       "date": "28 JUN 1891",
-       "place": "Q48958",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q5642630"
-        }
-       ],
-       "date": "25 SEP 1941",
-       "place": "Q61",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q5642630"
-        }
-       ],
-       "place": "Q117524381",
-       "type": "burial"
-      }
-     ],
-     "image": "Gracie Hall Roosevelt WWI.jpg",
-     "key": "Q5642630",
-     "names": [
-      {
-       "call_name": "Hall",
-       "given": "Gracie Hall",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q5642630",
-      "title": "Wikidata: Hall Roosevelt (Q5642630)"
-     }
-    },
-    {
-     "biography": "American businessman and father of American president Franklin Delano Roosevelt (1828–1900)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q2616627"
-        }
-       ],
-       "date": "17 JUL 1828",
-       "place": "Q988554",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q2616627"
-        }
-       ],
-       "date": "8 DEC 1900",
-       "place": "Q60",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q2616627"
-        }
-       ],
-       "place": "Q106703795",
-       "type": "burial"
-      }
-     ],
-     "image": "James Roosevelt, Sr.jpg",
-     "key": "Q2616627",
-     "names": [
-      {
-       "given": "James",
-       "suffix": "Sr.",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q2616627",
-      "title": "Wikidata: James Roosevelt (Q2616627)"
-     }
-    },
-    {
-     "biography": "(1831-1876)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth",
-         "person": "Q75766481"
-        }
-       ],
-       "date": "1831",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death",
-         "person": "Q75766481"
-        }
-       ],
-       "date": "1876",
-       "type": "death"
-      }
-     ],
-     "key": "Q75766481",
-     "names": [
-      {
-       "call_name": "Rebecca",
-       "given": "Rebecca Brien",
-       "surname": "Howland",
-       "type": "birth"
-      },
-      {
-       "given": "Rebecca",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q75766481",
-      "title": "Wikidata: Rebecca Howland Roosevelt (Q75766481)"
-     }
-    },
-    {
-     "biography": "American diplomat (1854–1927)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q6142411"
-        }
-       ],
-       "date": "27 MAR 1854",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q6142411"
-        }
-       ],
-       "date": "7 MAY 1927",
-       "place": "Q988554",
-       "type": "death"
-      }
-     ],
-     "image": "James Rosey Roosevelt.jpg",
-     "key": "Q6142411",
-     "names": [
-      {
-       "call_name": "James",
-       "given": "James Roosevelt",
-       "nickname": "Rosy",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q6142411",
-      "title": "Wikidata: James Roosevelt Roosevelt (Q6142411)"
-     }
-    },
-    {
-     "biography": "mother of Franklin D. Roosevelt (1854-1941)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q4994309"
-        }
-       ],
-       "date": "21 SEP 1854",
-       "place": "Q7017154",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q4994309"
-        }
-       ],
-       "date": "7 SEP 1941",
-       "place": "Q988554",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q4994309"
-        }
-       ],
-       "place": "Q106703795",
-       "type": "burial"
-      }
-     ],
-     "image": "Sara Delano Roosevelt July 1932.jpg",
-     "key": "Q4994309",
-     "names": [
-      {
-       "call_name": "Sara",
-       "given": "Sara Ann",
-       "surname": "Delano",
-       "type": "birth"
-      },
-      {
-       "call_name": "Sara",
-       "given": "Sara Ann",
-       "surname": "Roosevelt",
-       "type": "married"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q4994309",
-      "title": "Wikidata: Sara Delano Roosevelt (Q4994309)"
-     }
-    },
-    {
-     "biography": "president of the United States from 1933 to 1945 (1882–1945)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q8007"
-        }
-       ],
-       "date": "30 JAN 1882",
-       "place": "Q954276",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q8007"
-        }
-       ],
-       "date": "12 APR 1945",
-       "place": "Q2714456",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q8007"
-        }
-       ],
-       "place": "Q89060309",
-       "type": "burial"
-      }
-     ],
-     "image": "FDR 1944 Color Portrait.jpg",
-     "key": "Q8007",
-     "names": [
-      {
-       "call_name": "Franklin",
-       "given": "Franklin Delano",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q8007",
-      "title": "Wikidata: Franklin Delano Roosevelt (Q8007)"
-     }
-    },
-    {
-     "biography": "American writer and socialite (1906-1975)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q4767446"
-        }
-       ],
-       "date": "3 MAY 1906",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q4767446"
-        }
-       ],
-       "date": "1 DEC 1975",
-       "place": "Q18426",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q4767446"
-        }
-       ],
-       "place": "Q988554",
-       "type": "burial"
-      }
-     ],
-     "image": "Anna Roosevelt LCCN2016889869 (cropped).jpg",
-     "key": "Q4767446",
-     "names": [
-      {
-       "call_name": "Anna",
-       "given": "Anna Eleanor",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "female",
-     "source": {
-      "item": "Q4767446",
-      "title": "Wikidata: Anna Roosevelt Halsted (Q4767446)"
-     }
-    },
-    {
-     "biography": "son of U.S. President Franklin D. Roosevelt (1907-1991)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q359797"
-        }
-       ],
-       "date": "23 DEC 1907",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q359797"
-        }
-       ],
-       "date": "13 AUG 1991",
-       "place": "Q268873",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q359797"
-        }
-       ],
-       "place": "Q78976032",
-       "type": "burial"
-      }
-     ],
-     "image": "James Roosevelt 1962.jpg",
-     "key": "Q359797",
-     "names": [
-      {
-       "given": "James",
-       "suffix": "II",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q359797",
-      "title": "Wikidata: James Roosevelt (Q359797)"
-     }
-    },
-    {
-     "biography": "second son of Franklin and Eleanor Roosevelt (1909-1909)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth",
-         "person": "Q75766447"
-        }
-       ],
-       "date": "18 MAR 1909",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death",
-         "person": "Q75766447"
-        }
-       ],
-       "date": "8 NOV 1909",
-       "type": "death"
-      }
-     ],
-     "key": "Q75766447",
-     "names": [
-      {
-       "call_name": "Franklin",
-       "given": "Franklin Delano",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q75766447",
-      "title": "Wikidata: Franklin Delano Roosevelt (Q75766447)"
-     }
-    },
-    {
-     "biography": "American air force general, author, and mayor (1910–1990)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q3889699"
-        }
-       ],
-       "date": "23 SEP 1910",
-       "place": "Q60",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q3889699"
-        }
-       ],
-       "date": "27 OCT 1990",
-       "place": "Q49221",
-       "type": "death"
-      }
-     ],
-     "image": "Lt Col Elliott Roosevelt.jpg",
-     "key": "Q3889699",
-     "names": [
-      {
-       "given": "Elliott",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q3889699",
-      "title": "Wikidata: Elliott Roosevelt (Q3889699)"
-     }
-    },
-    {
-     "biography": "American politician (1914–1988)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q275876"
-        }
-       ],
-       "date": "17 AUG 1914",
-       "place": "Q1031502",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q275876"
-        }
-       ],
-       "date": "17 AUG 1988",
-       "place": "Q178093",
-       "type": "death"
-      },
-      {
-       "citations": [
-        {
-         "page": "P119 place of burial",
-         "person": "Q275876"
-        }
-       ],
-       "place": "Q106703795",
-       "type": "burial"
-      }
-     ],
-     "image": "FDR Jr 1945.jpg",
-     "key": "Q275876",
-     "names": [
-      {
-       "call_name": "Franklin",
-       "given": "Franklin Delano",
-       "suffix": "Jr.",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q275876",
-      "title": "Wikidata: Franklin Delano Roosevelt Jr. (Q275876)"
-     }
-    },
-    {
-     "biography": "American businessman (1916-1981)",
-     "events": [
-      {
-       "citations": [
-        {
-         "page": "P569 date of birth; P19 place of birth",
-         "person": "Q6219636"
-        }
-       ],
-       "date": "13 MAR 1916",
-       "place": "Q988554",
-       "type": "birth"
-      },
-      {
-       "citations": [
-        {
-         "page": "P570 date of death; P20 place of death",
-         "person": "Q6219636"
-        }
-       ],
-       "date": "27 APR 1981",
-       "place": "Q60",
-       "type": "death"
-      }
-     ],
-     "image": "John Aspinwall Roosevelt Harris & Ewing Portrait 1954.jpg",
-     "key": "Q6219636",
-     "names": [
-      {
-       "call_name": "John",
-       "given": "John Aspinwall",
-       "surname": "Roosevelt",
-       "type": "birth"
-      }
-     ],
-     "sex": "male",
-     "source": {
-      "item": "Q6219636",
-      "title": "Wikidata: John Aspinwall Roosevelt (Q6219636)"
-     }
-    }
-   ],
-   "places": [
-    {
-     "key": "Q100",
-     "latitude": 42.36028,
-     "longitude": -71.05778,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Boston"
-      }
-     ],
-     "note": "Wikidata Q100",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q1031502",
-     "latitude": 44.89021,
-     "longitude": -66.93099,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Campobello Island"
-      }
-     ],
-     "note": "Wikidata Q1031502",
-     "parents": [
-      {
-       "parent": "Q15162831"
-      },
-      {
-       "parent": "Q1965"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q105633652",
-     "latitude": 41.72046,
-     "longitude": -72.83575,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Riverside Cemetery"
-      }
-     ],
-     "note": "Wikidata Q105633652",
-     "parents": [
-      {
-       "parent": "Q743287"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q106703795",
-     "latitude": 41.80103,
-     "longitude": -73.93766,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Saint James Episcopal Churchyard"
-      }
-     ],
-     "note": "Wikidata Q106703795",
-     "parents": [
-      {
-       "parent": "Q988554"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q1074446",
-     "latitude": 49.20111,
-     "longitude": 3.63639,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Coulonges-Cohan"
-      }
-     ],
-     "note": "Wikidata Q1074446",
-     "parents": [
-      {
-       "parent": "Q3093"
-      },
-      {
-       "parent": "Q700965"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q108618",
-     "latitude": 41.4,
-     "longitude": -74.31,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Orange County"
-      }
-     ],
-     "note": "Wikidata Q108618",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q11299",
-     "latitude": 40.72833,
-     "longitude": -73.99417,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Manhattan"
-      }
-     ],
-     "note": "Wikidata Q11299",
-     "parents": [
-      {
-       "parent": "Q60"
-      }
-     ],
-     "type": "district"
-    },
-    {
-     "key": "Q1142326",
-     "latitude": 48.85,
-     "longitude": 2.35,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Seine"
-      }
-     ],
-     "note": "Wikidata Q1142326",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q115148",
-     "latitude": 41.76,
-     "longitude": -73.75,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Dutchess County"
-      }
-     ],
-     "note": "Wikidata Q115148",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q117286854",
-     "latitude": 41.85,
-     "longitude": -72.65,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Capitol Planning Region"
-      }
-     ],
-     "note": "Wikidata Q117286854",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q117524381",
-     "latitude": 42.06193,
-     "longitude": -73.9165,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Saint Paul's Episcopal Church Cemetery"
-      }
-     ],
-     "note": "Wikidata Q117524381",
-     "parents": [
-      {
-       "parent": "Q115148"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q12543",
-     "latitude": 48.83333,
-     "longitude": 2.2,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Hauts-de-Seine"
-      }
-     ],
-     "note": "Wikidata Q12543",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q12589",
-     "latitude": 49.05,
-     "longitude": -1.25,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Manche"
-      }
-     ],
-     "note": "Wikidata Q12589",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q129361",
-     "latitude": 40.7594,
-     "longitude": -73.5028,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Oyster Bay"
-      }
-     ],
-     "note": "Wikidata Q129361",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q137919",
-     "latitude": 36.70972,
-     "longitude": -81.97556,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Abingdon"
-      }
-     ],
-     "note": "Wikidata Q137919",
-     "parents": [
-      {
-       "parent": "Q510915"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q1384",
-     "latitude": 43,
-     "longitude": -75,
-     "names": [
-      {
-       "lang": "en",
-       "name": "State of New York"
-      }
-     ],
-     "note": "Wikidata Q1384",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q14707829",
-     "latitude": 40.8703,
-     "longitude": -73.5064,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Youngs Memorial Cemetery"
-      }
-     ],
-     "note": "Wikidata Q14707829",
-     "parents": [
-      {
-       "parent": "Q1384"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q15162831",
-     "latitude": 44.8982,
-     "longitude": -66.93489,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Campobello Island"
-      }
-     ],
-     "note": "Wikidata Q15162831",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q152891",
-     "latitude": 39.2,
-     "longitude": -84.54,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Hamilton County"
-      }
-     ],
-     "note": "Wikidata Q152891",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q16665915",
-     "latitude": 48.8535,
-     "longitude": 2.34839,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Grand Paris"
-      }
-     ],
-     "note": "Wikidata Q16665915",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q16954",
-     "latitude": 49,
-     "longitude": -1,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Lower Normandy"
-      }
-     ],
-     "note": "Wikidata Q16954",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q178093",
-     "latitude": 41.70528,
-     "longitude": -73.93056,
-     "names": [
-      {
-       "lang": "en",
-       "name": "City of Poughkeepsie"
-      },
-      {
-       "lang": "en",
-       "name": "Poughkeepsie"
-      }
-     ],
-     "note": "Wikidata Q178093",
-     "parents": [
-      {
-       "parent": "Q115148"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q18419",
-     "latitude": 40.65083,
-     "longitude": -73.94972,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Brooklyn"
-      }
-     ],
-     "note": "Wikidata Q18419",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q18426",
-     "latitude": 40.84667,
-     "longitude": -73.87333,
-     "names": [
-      {
-       "lang": "en",
-       "name": "The Bronx"
-      }
-     ],
-     "note": "Wikidata Q18426",
-     "parents": [
-      {
-       "parent": "Q60"
-      }
-     ],
-     "type": "district"
-    },
-    {
-     "key": "Q1965",
-     "latitude": 46.6,
-     "longitude": -66,
-     "names": [
-      {
-       "lang": "en",
-       "name": "New Brunswick"
-      }
-     ],
-     "note": "Wikidata Q1965",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q2134416",
-     "latitude": 49.36,
-     "longitude": -0.8575,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Normandy American Cemetery"
-      }
-     ],
-     "note": "Wikidata Q2134416",
-     "parents": [
-      {
-       "parent": "Q270047"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q22",
-     "latitude": 57,
-     "longitude": -5,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Scotland"
-      }
-     ],
-     "note": "Wikidata Q22",
-     "parents": [],
-     "type": "country"
-    },
-    {
-     "key": "Q2313810",
-     "latitude": 39.16456,
-     "longitude": -84.52267,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Spring Grove Cemetery"
-      }
-     ],
-     "note": "Wikidata Q2313810",
-     "parents": [
-      {
-       "parent": "Q43196"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q23436",
-     "latitude": 55.95333,
-     "longitude": -3.18917,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Edinburgh"
-      }
-     ],
-     "note": "Wikidata Q23436",
-     "parents": [
-      {
-       "parent": "Q2379199",
-       "valid": "FROM 1975 TO 1996"
-      },
-      {
-       "parent": "Q2379199",
-       "valid": "FROM 1930 TO 1975"
-      },
-      {
-       "parent": "Q68826067",
-       "valid": "FROM 1845 TO 1930"
-      },
-      {
-       "parent": "Q22",
-       "valid": "FROM 1707 TO 1845"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q2379199",
-     "latitude": 55.94973,
-     "longitude": -3.19333,
-     "names": [
-      {
-       "lang": "en",
-       "name": "City of Edinburgh"
-      }
-     ],
-     "note": "Wikidata Q2379199",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q239043",
-     "latitude": 40.65241,
-     "longitude": -73.99024,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Green-Wood Cemetery"
-      }
-     ],
-     "note": "Wikidata Q239043",
-     "parents": [
-      {
-       "parent": "Q18419"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q268873",
-     "latitude": 33.61667,
-     "longitude": -117.8975,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Newport Beach"
-      }
-     ],
-     "note": "Wikidata Q268873",
-     "parents": [
-      {
-       "parent": "Q5925"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q270047",
-     "latitude": 49.34833,
-     "longitude": -0.84361,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Colleville-sur-Mer"
-      }
-     ],
-     "note": "Wikidata Q270047",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q2714456",
-     "latitude": 32.88139,
-     "longitude": -84.68765,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Little White House"
-      }
-     ],
-     "note": "Wikidata Q2714456",
-     "parents": [
-      {
-       "parent": "Q501151"
-      },
-      {
-       "parent": "Q995678"
-      }
-     ],
-     "type": "building"
-    },
-    {
-     "key": "Q30",
-     "latitude": 39.82818,
-     "longitude": -98.5795,
-     "names": [
-      {
-       "lang": "en",
-       "name": "the United States of America"
-      },
-      {
-       "lang": "en",
-       "name": "United States"
-      },
-      {
-       "lang": "en",
-       "name": "United States of America"
-      }
-     ],
-     "note": "Wikidata Q30",
-     "parents": [],
-     "type": "country"
-    },
-    {
-     "key": "Q3093",
-     "latitude": 49.5,
-     "longitude": 3.5,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Aisne"
-      }
-     ],
-     "note": "Wikidata Q3093",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q3249",
-     "latitude": 49.03333,
-     "longitude": 0.25,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Calvados"
-      }
-     ],
-     "note": "Wikidata Q3249",
-     "parents": [
-      {
-       "parent": "Q16954",
-       "valid": "TO 2015"
-      }
-     ],
-     "type": "region"
-    },
-    {
-     "key": "Q33486",
-     "latitude": 41.76333,
-     "longitude": -72.685,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Hartford"
-      }
-     ],
-     "note": "Wikidata Q33486",
-     "parents": [
-      {
-       "parent": "Q117286854"
-      },
-      {
-       "parent": "Q54236"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q3448984",
-     "latitude": 40.8778,
-     "longitude": -73.4972,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Village of Cove Neck"
-      },
-      {
-       "lang": "en",
-       "name": "Cove Neck"
-      }
-     ],
-     "note": "Wikidata Q3448984",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q3477026",
-     "latitude": 40.7594,
-     "longitude": -73.5028,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Oyster Bay"
-      }
-     ],
-     "note": "Wikidata Q3477026",
-     "parents": [
-      {
-       "parent": "Q129361"
-      },
-      {
-       "parent": "Q54064"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q3551781",
-     "latitude": 38.91694,
-     "longitude": -77.00861,
-     "names": [
-      {
-       "lang": "en",
-       "name": "District of Columbia"
-      }
-     ],
-     "note": "Wikidata Q3551781",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q378527",
-     "latitude": 40.21,
-     "longitude": -75.37,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Montgomery County"
-      }
-     ],
-     "note": "Wikidata Q378527",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q385728",
-     "latitude": 48.89444,
-     "longitude": 2.20333,
-     "names": [
-      {
-       "lang": "en",
-       "name": "arrondissement of Nanterre"
-      }
-     ],
-     "note": "Wikidata Q385728",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q39450",
-     "latitude": 61.21667,
-     "longitude": -149.89361,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Municipality of Anchorage"
-      },
-      {
-       "lang": "en",
-       "name": "Anchorage"
-      }
-     ],
-     "note": "Wikidata Q39450",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q404887",
-     "latitude": 33.54944,
-     "longitude": -81.72056,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Aiken"
-      }
-     ],
-     "note": "Wikidata Q404887",
-     "parents": [
-      {
-       "parent": "Q404898"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q404898",
-     "latitude": 33.55,
-     "longitude": -81.64,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Aiken County"
-      }
-     ],
-     "note": "Wikidata Q404898",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q43196",
-     "latitude": 39.1,
-     "longitude": -84.5125,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Cincinnati",
-       "valid": "FROM 1790"
-      },
-      {
-       "lang": "en",
-       "name": "Losantiville",
-       "valid": "FROM 1788 TO 1790"
-      }
-     ],
-     "note": "Wikidata Q43196",
-     "parents": [
-      {
-       "parent": "Q152891"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q455587",
-     "latitude": 40.76917,
-     "longitude": -73.96556,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Upper East Side"
-      }
-     ],
-     "note": "Wikidata Q455587",
-     "parents": [
-      {
-       "parent": "Q11299"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q478456",
-     "latitude": 42.9433,
-     "longitude": -74.1903,
-     "names": [
-      {
-       "lang": "en",
-       "name": "City of Amsterdam"
-      },
-      {
-       "lang": "en",
-       "name": "Amsterdam"
-      }
-     ],
-     "note": "Wikidata Q478456",
-     "parents": [
-      {
-       "parent": "Q487572"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q48742581",
-     "latitude": 42.9325,
-     "longitude": -75.03722,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Columbia Center"
-      }
-     ],
-     "note": "Wikidata Q48742581",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q487572",
-     "latitude": 42.91,
-     "longitude": -74.44,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Montgomery County"
-      }
-     ],
-     "note": "Wikidata Q487572",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q48958",
-     "latitude": 48.88722,
-     "longitude": 2.2675,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Neuilly-sur-Seine"
-      }
-     ],
-     "note": "Wikidata Q48958",
-     "parents": [
-      {
-       "parent": "Q385728",
-       "valid": "FROM 1968"
-      },
-      {
-       "parent": "Q1142326",
-       "valid": "TO 1967"
-      },
-      {
-       "parent": "Q12543",
-       "valid": "FROM 1968"
-      },
-      {
-       "parent": "Q16665915"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q49142",
-     "latitude": 42.33167,
-     "longitude": -71.12167,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Brookline"
-      }
-     ],
-     "note": "Wikidata Q49142",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q49196",
-     "latitude": 42.33694,
-     "longitude": -71.20972,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Newton"
-      }
-     ],
-     "note": "Wikidata Q49196",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q49221",
-     "latitude": 33.49306,
-     "longitude": -111.92611,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Scottsdale"
-      }
-     ],
-     "note": "Wikidata Q49221",
-     "parents": [
-      {
-       "parent": "Q58691"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q501151",
-     "latitude": 33.04,
-     "longitude": -84.69,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Meriwether County"
-      }
-     ],
-     "note": "Wikidata Q501151",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q510915",
-     "latitude": 36.72,
-     "longitude": -81.96,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Washington County"
-      }
-     ],
-     "note": "Wikidata Q510915",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q54064",
-     "latitude": 40.74722,
-     "longitude": -73.63806,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Nassau County"
-      }
-     ],
-     "note": "Wikidata Q54064",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q54236",
-     "latitude": 41.81,
-     "longitude": -72.73,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Hartford County"
-      }
-     ],
-     "note": "Wikidata Q54236",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q54240",
-     "latitude": 41.47,
-     "longitude": -72.1,
-     "names": [
-      {
-       "lang": "en",
-       "name": "New London County"
-      }
-     ],
-     "note": "Wikidata Q54240",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q5471914",
-     "latitude": 61.2541,
-     "longitude": -149.695,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Fort Richardson"
-      }
-     ],
-     "note": "Wikidata Q5471914",
-     "parents": [
-      {
-       "parent": "Q39450"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q5471918",
-     "latitude": 61.2753,
-     "longitude": -149.66,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Fort Richardson National Cemetery"
-      }
-     ],
-     "note": "Wikidata Q5471918",
-     "parents": [
-      {
-       "parent": "Q39450"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q579402",
-     "latitude": 49.27806,
-     "longitude": -1.29944,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Méautis"
-      }
-     ],
-     "note": "Wikidata Q579402",
-     "parents": [
-      {
-       "parent": "Q12589"
-      },
-      {
-       "parent": "Q702381"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q58691",
-     "latitude": 33.51389,
-     "longitude": -112.47583,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Maricopa County"
-      }
-     ],
-     "note": "Wikidata Q58691",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q5925",
-     "latitude": 33.67,
-     "longitude": -117.78,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Orange County"
-      }
-     ],
-     "note": "Wikidata Q5925",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q60",
-     "latitude": 40.71278,
-     "longitude": -74.00611,
-     "names": [
-      {
-       "lang": "en",
-       "name": "New York",
-       "valid": "FROM 1664"
-      },
-      {
-       "lang": "en",
-       "name": "City of New York"
-      },
-      {
-       "lang": "en",
-       "name": "New York City"
-      },
-      {
-       "lang": "en",
-       "name": "Fort Neu-Amsterdam",
-       "valid": "FROM 1624 TO 1664"
-      }
-     ],
-     "note": "Wikidata Q60",
-     "parents": [
-      {
-       "parent": "Q1384"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q61",
-     "latitude": 38.895,
-     "longitude": -77.03667,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Washington, District of Columbia"
-      }
-     ],
-     "note": "Wikidata Q61",
-     "parents": [
-      {
-       "parent": "Q3551781"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q631402",
-     "latitude": 41.55028,
-     "longitude": -72.0875,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Norwich"
-      }
-     ],
-     "note": "Wikidata Q631402",
-     "parents": [
-      {
-       "parent": "Q54240",
-       "valid": "TO 1992"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q648752",
-     "latitude": 27.08,
-     "longitude": -80.4,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Martin County"
-      }
-     ],
-     "note": "Wikidata Q648752",
-     "parents": [],
-     "type": "district"
-    },
-    {
-     "key": "Q68826067",
-     "latitude": 55.93478,
-     "longitude": -3.2163,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Edinburgh"
-      }
-     ],
-     "note": "Wikidata Q68826067",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q700965",
-     "latitude": 49.04417,
-     "longitude": 3.40139,
-     "names": [
-      {
-       "lang": "en",
-       "name": "arrondissement of Château-Thierry"
-      }
-     ],
-     "note": "Wikidata Q700965",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q7017154",
-     "latitude": 41.5417,
-     "longitude": -74.0631,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Town of Newburgh"
-      },
-      {
-       "lang": "en",
-       "name": "Newburgh"
-      }
-     ],
-     "note": "Wikidata Q7017154",
-     "parents": [
-      {
-       "parent": "Q108618"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q702381",
-     "latitude": 49.11306,
-     "longitude": -1.095,
-     "names": [
-      {
-       "lang": "en",
-       "name": "arrondissement of Saint-Lô"
-      }
-     ],
-     "note": "Wikidata Q702381",
-     "parents": [],
-     "type": "region"
-    },
-    {
-     "key": "Q724",
-     "latitude": 45.5,
-     "longitude": -69,
-     "names": [
-      {
-       "lang": "en",
-       "name": "State of Maine"
-      }
-     ],
-     "note": "Wikidata Q724",
-     "parents": [
-      {
-       "parent": "Q30"
-      }
-     ],
-     "type": "region"
-    },
-    {
-     "key": "Q7354368",
-     "latitude": 38.94778,
-     "longitude": -77.01306,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Rock Creek Cemetery"
-      }
-     ],
-     "note": "Wikidata Q7354368",
-     "parents": [
-      {
-       "parent": "Q61"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q7398976",
-     "latitude": 40.88556,
-     "longitude": -73.4975,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Sagamore Hill"
-      }
-     ],
-     "note": "Wikidata Q7398976",
-     "parents": [
-      {
-       "parent": "Q3448984"
-      }
-     ],
-     "type": "building"
-    },
-    {
-     "key": "Q743287",
-     "latitude": 41.72778,
-     "longitude": -72.84028,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Farmington"
-      }
-     ],
-     "note": "Wikidata Q743287",
-     "parents": [
-      {
-       "parent": "Q117286854"
-      },
-      {
-       "parent": "Q54236"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q78976032",
-     "latitude": 33.60881,
-     "longitude": -117.85615,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Pacific View Memorial Park"
-      }
-     ],
-     "note": "Wikidata Q78976032",
-     "parents": [
-      {
-       "parent": "Q268873"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q89060309",
-     "latitude": 41.76806,
-     "longitude": -73.93483,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Franklin Delano and Anna Eleanor Roosevelt tomb"
-      }
-     ],
-     "note": "Wikidata Q89060309",
-     "parents": [
-      {
-       "parent": "Q988554"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q954276",
-     "latitude": 41.76722,
-     "longitude": -73.93556,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Home of Franklin D. Roosevelt National Historic Site"
-      }
-     ],
-     "note": "Wikidata Q954276",
-     "parents": [
-      {
-       "parent": "Q988554"
-      }
-     ],
-     "type": "building"
-    },
-    {
-     "key": "Q988554",
-     "latitude": 41.78472,
-     "longitude": -73.93333,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Hyde Park"
-      }
-     ],
-     "note": "Wikidata Q988554",
-     "parents": [],
-     "type": "settlement"
-    },
-    {
-     "key": "Q988744",
-     "latitude": 27.19722,
-     "longitude": -80.25306,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Stuart"
-      }
-     ],
-     "note": "Wikidata Q988744",
-     "parents": [
-      {
-       "parent": "Q648752"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q98926144",
-     "latitude": 42.9416,
-     "longitude": -74.97802,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Robinson Cemetery"
-      }
-     ],
-     "note": "Wikidata Q98926144",
-     "parents": [
-      {
-       "parent": "Q48742581"
-      }
-     ],
-     "type": "cemetery"
-    },
-    {
-     "key": "Q990957",
-     "latitude": 42.33056,
-     "longitude": -71.16611,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Chestnut Hill"
-      }
-     ],
-     "note": "Wikidata Q990957",
-     "parents": [
-      {
-       "parent": "Q49196"
-      },
-      {
-       "parent": "Q100"
-      },
-      {
-       "parent": "Q49142"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q995267",
-     "latitude": 40.0211,
-     "longitude": -75.3169,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Bryn Mawr"
-      }
-     ],
-     "note": "Wikidata Q995267",
-     "parents": [
-      {
-       "parent": "Q378527"
-      }
-     ],
-     "type": "settlement"
-    },
-    {
-     "key": "Q995678",
-     "latitude": 32.8886,
-     "longitude": -84.68,
-     "names": [
-      {
-       "lang": "en",
-       "name": "Warm Springs"
-      }
-     ],
-     "note": "Wikidata Q995678",
-     "parents": [],
      "type": "settlement"
     }
    ]

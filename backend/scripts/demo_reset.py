@@ -10,9 +10,10 @@ no instance admin) is made with its personal archive and a one-time
 password; and ``scripts/demo/seed.json`` is loaded through the app's own API,
 in process, as a browser would send it, so every rule the app checks holds
 for the seed too. Its first archive is the account's personal one renamed,
-each other one a new archive the account owns; each gets its name settings,
-the tree's relation language, its Home person and a Close family (the Home
-person's parents, siblings and spouses). Only once everything is in does the
+and so the one a visitor's sign-in opens; each other one is a new archive
+the account owns. Each gets its name settings, the tree's relation language,
+its Home person and a Close family (the Home person's parents, siblings and
+spouses). Only once everything is in does the
 account take its public password: nobody signs in to a half-loaded demo, and
 one whose load failed stays closed until the next reset. Running it again
 gives the same data.

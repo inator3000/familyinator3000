@@ -33,10 +33,10 @@ async def _visitor() -> Member:
     return Member(token=body["access_token"], host="visitor")
 
 
-async def _in_first_archive(visitor: Member) -> Member:
+async def _in_archive(visitor: Member, name: str = SEED["archives"][0]["name"]) -> Member:
     me = await visitor.ok("GET", "/api/auth/me")
-    first = next(one for one in me["workspaces"] if one["name"] == SEED["archives"][0]["name"])
-    return Member(token=visitor.token, host=visitor.host, workspace=first["id"])
+    archive = next(one for one in me["workspaces"] if one["name"] == name)
+    return Member(token=visitor.token, host=visitor.host, workspace=archive["id"])
 
 
 @pytest.mark.asyncio
@@ -84,19 +84,54 @@ async def test_a_visitor_finds_both_archives_with_their_home_person(
 
 
 @pytest.mark.asyncio
+async def test_a_visitor_lands_on_the_roosevelts_with_each_archive_in_its_own_relation_words(
+    api_database, stores, demo_on: None
+) -> None:
+    store, _archives = stores
+    await reset(store=store, sessions=api_database.session_factory)
+
+    visitor = await _visitor()
+    me = await visitor.ok("GET", "/api/auth/me")
+    names = {one["id"]: one["name"] for one in me["workspaces"]}
+    # The archive a fresh sign-in opens; the other one stays in the switcher.
+    assert names[me["default_workspace_id"]] == "Roosevelt family"
+    assert "Косачі й Драгоманови" in names.values()
+
+    async def words_for_close_family(archive: str) -> set[str]:
+        inside = Member(
+            token=visitor.token,
+            host=visitor.host,
+            workspace=next(id_ for id_, name in names.items() if name == archive),
+        )
+        home = (await inside.ok("GET", "/api/me/home-person"))["person"]["id"]
+        close = await inside.ok("GET", "/api/people", close="true", limit=100)
+        words = set()
+        for one in close["items"]:
+            if one["id"] == home:
+                continue
+            path = await inside.ok("GET", "/api/tree/path", **{"from": home, "to": one["id"]})
+            words.add(path["kinship"]["name"])
+        return words
+
+    # The tree names Eleanor's family in English and Lesia's in Ukrainian.
+    assert {"mother", "father"} <= await words_for_close_family("Roosevelt family")
+    assert {"мати", "батько"} <= await words_for_close_family("Косачі й Драгоманови")
+
+
+@pytest.mark.asyncio
 async def test_it_runs_again_to_the_same_data_and_signs_everyone_out(
     api_database, stores, demo_on: None
 ) -> None:
     store, _archives = stores
     await reset(store=store, sessions=api_database.session_factory)
-    before = await _in_first_archive(await _visitor())
+    before = await _in_archive(await _visitor())
     first = await before.ok("GET", "/api/people")
     # A visitor's changes go with the next reset.
     await before.ok("DELETE", f"/api/people/{first['items'][0]['id']}")
     await reset(store=store, sessions=api_database.session_factory)
     status, _body, _cookies = await before.call("GET", "/api/people")
     assert status == 401
-    after = await _in_first_archive(await _visitor())
+    after = await _in_archive(await _visitor())
     again = await after.ok("GET", "/api/people")
     assert [one["display_name"] for one in again["items"]] == [
         one["display_name"] for one in first["items"]
