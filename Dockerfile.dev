@@ -3,15 +3,7 @@
 FROM gitea.misaka.ai/inator3000/python-builder:3.15.2-uv0.13.7-r15@sha256:1f9e6291738b1b182c2fd43429644147ebf4f8f4604296c49341956f4ec38569 AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
-RUN --mount=type=secret,id=registry_user,required=true \
-    --mount=type=secret,id=registry_password,required=true \
-    set -eu; \
-    UV_INDEX_INATOR_USERNAME="$(cat /run/secrets/registry_user)"; \
-    UV_INDEX_INATOR_PASSWORD="$(cat /run/secrets/registry_password)"; \
-    test -n "${UV_INDEX_INATOR_USERNAME}"; test -n "${UV_INDEX_INATOR_PASSWORD}"; \
-    export UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD; \
-    uv sync --no-dev --locked --no-cache; \
-    unset UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD
+RUN uv sync --no-dev --locked --no-cache
 
 FROM backend-base AS openapi-export
 COPY backend/app/ app/
@@ -38,15 +30,7 @@ RUN npm run test:node \
  && npm run build
 
 FROM backend-base AS backend-test
-RUN --mount=type=secret,id=registry_user,required=true \
-    --mount=type=secret,id=registry_password,required=true \
-    set -eu; \
-    UV_INDEX_INATOR_USERNAME="$(cat /run/secrets/registry_user)"; \
-    UV_INDEX_INATOR_PASSWORD="$(cat /run/secrets/registry_password)"; \
-    test -n "${UV_INDEX_INATOR_USERNAME}"; test -n "${UV_INDEX_INATOR_PASSWORD}"; \
-    export UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD; \
-    uv sync --extra dev --locked --no-cache; \
-    unset UV_INDEX_INATOR_USERNAME UV_INDEX_INATOR_PASSWORD
+RUN uv sync --extra dev --locked --no-cache
 COPY backend/app/ app/
 COPY backend/db/ db/
 COPY backend/scripts/ scripts/

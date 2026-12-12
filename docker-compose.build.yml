@@ -8,12 +8,3 @@ services:
         APP_NAME: ${APP_NAME:-familyinator3000}
         APP_VERSION: ${APP_VERSION:-0.0.0+local}
         APP_REVISION: ${APP_REVISION:-unknown}
-      secrets:
-        - registry_user
-        - registry_password
-
-secrets:
-  registry_user:
-    environment: REGISTRY_USER
-  registry_password:
-    environment: REGISTRY_PASSWORD

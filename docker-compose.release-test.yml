@@ -26,9 +26,6 @@ services:
         APP_NAME: familyinator3000
         APP_VERSION: 0.0.0+release-gate
         APP_REVISION: 0000000000000000000000000000000000000000
-      secrets:
-        - registry_user
-        - registry_password
     user: "0:0"
     cap_drop:
       - ALL
@@ -71,9 +68,6 @@ services:
       context: .
       dockerfile: Dockerfile.dev
       target: backend-test
-      secrets:
-        - registry_user
-        - registry_password
     environment:
       DATABASE_URL: postgresql+asyncpg://postgres:release-gate@postgres:5432/postgres
       JWT_SECRET: release-gate-only-secret-do-not-use-outside-ci
@@ -83,12 +77,6 @@ services:
       storage-gate:
         condition: service_healthy
     command: ["uv", "run", "python", "-m", "scripts.postgres_release_gate"]
-
-secrets:
-  registry_user:
-    environment: REGISTRY_USER
-  registry_password:
-    environment: REGISTRY_PASSWORD
 
 volumes:
   release-family-files:

@@ -11,8 +11,8 @@ To install and run it, see [Install](../install/docker-compose).
 | `frontend/` | The web app: Vue 3, Vite | Node 26, npm |
 | `docs/` | This site: VitePress | Node 26, npm |
 
-Two shared packages: `@inator3000/ui-kit` comes from npm, and
-`inator-backend-kit` (Python) from the project's package registry.
+Two shared packages, `@inator3000/ui-kit` from npm and `inator-backend-kit`
+from PyPI, install like any other dependency: no registry setting or token.
 
 ## Checks
 

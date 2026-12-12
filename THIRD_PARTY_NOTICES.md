@@ -69,11 +69,8 @@ which their authors publish under the SIL Open Font License 1.1, and icons from
 [Lucide](https://lucide.dev) (ISC License); the app uses them for its
 interface.
 
-<!-- TODO(kit-license): name inator-backend-kit's license here once it publishes a LICENSE
-     file, and repin to that version. -->
 `@inator3000/ui-kit` and `inator-backend-kit` are this project's shared kits.
-`@inator3000/ui-kit` is MIT-licensed (its LICENSE ships in the package); the
-backend kit's license is published with it.
+Both are MIT-licensed; each ships its LICENSE in its package.
 
 ## Map tiles
 
