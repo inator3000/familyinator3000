@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   release:
-    uses: inator3000/ci-kit/.gitea/workflows/public-release.yml@4c81117bd3728a1703e89058ba6549a07d944a0d
+    uses: inator3000/ci-kit/.gitea/workflows/public-release.yml@e58aef9680b3928df4fef49ce1fdec4a9d75b98c
     with:
       event-ref: ${{ gitea.ref }}
       event-sha: ${{ gitea.sha }}
