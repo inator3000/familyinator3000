@@ -35,9 +35,14 @@ jobs:
       dockerfile: Dockerfile.dev
       deploy-dir: /root/familyinator3000
       backend-paths: app db scripts tests
+      # The verified release digest is also copied, unchanged, to
+      # ghcr.io/inator3000/familyinator3000 (version tag; latest when promoted).
+      ghcr-repository: inator3000/familyinator3000
     secrets:
       REGISTRY_USER: ${{ secrets.REGISTRY_USER }}
       REGISTRY_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}
+      GHCR_USER: ${{ secrets.XGHCR_USER }}
+      GHCR_TOKEN: ${{ secrets.XGHCR_TOKEN }}
       # ci-kit's alert job reports a failed or cancelled run to the Alerts
       # topic. Org secrets reach a called workflow only when mapped here.
       ALERTS_TELEGRAM_BOT_TOKEN: ${{ secrets.ALERTS_TELEGRAM_BOT_TOKEN }}

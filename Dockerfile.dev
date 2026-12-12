@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
 
-FROM gitea.misaka.ai/inator3000/python-builder:3.15.2-uv0.13.7-r15@sha256:1f9e6291738b1b182c2fd43429644147ebf4f8f4604296c49341956f4ec38569 AS backend-base
+FROM ghcr.io/inator3000/python-builder:3.15.2-uv0.13.7-r15@sha256:1f9e6291738b1b182c2fd43429644147ebf4f8f4604296c49341956f4ec38569 AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --no-dev --locked --no-cache
@@ -11,7 +11,7 @@ COPY backend/db/ db/
 COPY backend/scripts/ scripts/
 RUN .venv/bin/python -m scripts.export_openapi --output /tmp/openapi.json
 
-FROM gitea.misaka.ai/inator3000/node-builder:26.13.1-npm12.0.2-r10@sha256:951565a094b3017a00a818fc5b3f2d7dcea6f23d2114c40913e86805dfb6a36b AS frontend
+FROM ghcr.io/inator3000/node-builder:26.13.1-npm12.0.2-r10@sha256:951565a094b3017a00a818fc5b3f2d7dcea6f23d2114c40913e86805dfb6a36b AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN set -eu; \
@@ -49,7 +49,7 @@ RUN uv run ruff check app db scripts tests \
  && uv run python -m compileall -q app db scripts tests \
  && touch /tmp/backend-checks-passed
 
-FROM gitea.misaka.ai/inator3000/python-runtime:3.15.2-r15@sha256:bd0046975af3d1a32c0907a6882040bf3c21c134493f63d53c14dcb5a2585b7b AS runtime
+FROM ghcr.io/inator3000/python-runtime:3.15.2-r15@sha256:bd0046975af3d1a32c0907a6882040bf3c21c134493f63d53c14dcb5a2585b7b AS runtime
 ARG APP_NAME=familyinator3000
 ARG APP_VERSION=0.0.0+local
 ARG APP_REVISION=unknown

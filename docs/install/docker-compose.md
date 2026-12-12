@@ -135,15 +135,16 @@ source, add `docker-compose.build.yml`:
 ```bash
 git clone https://github.com/inator3000/familyinator3000.git && cd familyinator3000
 cp .env.example .env   # and edit it as above, without APP_IMAGE
-docker login gitea.misaka.ai   # the base images; see below
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
-The build installs the two shared packages, `@inator3000/ui-kit` from npm
-and `inator-backend-kit` from PyPI, with no registry setting or token. It
-starts from the project's base images (`Dockerfile.dev`), which are on the
-project's container registry, and pulling them still needs a login there.
-Until the base images can be pulled anonymously, use the published image.
+The build needs no login or token. It installs the two shared packages,
+`@inator3000/ui-kit` from npm and `inator-backend-kit` from PyPI, and starts
+from the project's public base images on GHCR (`Dockerfile.dev`):
+`ghcr.io/inator3000/python-builder`, `node-builder` and `python-runtime`,
+each pinned by digest. They are built from
+[inator3000/runtime-images](https://github.com/inator3000/runtime-images),
+whose README shows how to check them.
 
 After a source build, `docker compose logs` and `ps` only need the runtime
 file. To upgrade, rebuild the new source with the same command.
