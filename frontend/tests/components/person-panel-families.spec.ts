@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { ActionMenu } from '@inator/ui-kit/v2'
+import { ActionMenu } from '@inator3000/ui-kit/v2'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 

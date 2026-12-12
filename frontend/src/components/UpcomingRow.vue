@@ -7,7 +7,14 @@ let heldRow: symbol | null = null
 </script>
 
 <script setup lang="ts">
-import { Row, ToneChip, useAnchoredPopover, useMediaQuery, Icon, icons } from '@inator/ui-kit/v2'
+import {
+  Row,
+  ToneChip,
+  useAnchoredPopover,
+  useMediaQuery,
+  Icon,
+  icons,
+} from '@inator3000/ui-kit/v2'
 // One upcoming date. A wedding anniversary also opens a mini profile of the couple, where the
 // pointer can hover (the given names alone hardly tell who): on hovering the row, and on
 // keyboard focus. It is teleported (a popover on the top layer), not nested in the row's link, so Tab is walked by hand:

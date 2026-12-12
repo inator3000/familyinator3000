@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FileDropzone, Modal } from '@inator/ui-kit/v2'
+import { FileDropzone, Modal } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { MediaSummary, PlaceRecord } from '../../src/api/contracts'
 import MediaViewer from '../../src/components/MediaViewer.vue'

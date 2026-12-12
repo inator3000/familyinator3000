@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { connectAccountPreferences, disconnectAccountPreferences } from '@inator/ui-kit/v2'
+import { connectAccountPreferences, disconnectAccountPreferences } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'

@@ -141,8 +141,8 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
 
 The build starts from the project's base images (`Dockerfile.dev`) and
-installs two shared packages, `@inator/ui-kit` (npm) and
-`inator-backend-kit` (Python), from the project's package registry. It
+installs two shared packages: `@inator3000/ui-kit` from npm, and
+`inator-backend-kit` (Python) from the project's package registry. It
 passes the registry credentials as Docker build secrets and fails without
 them. Until the registry allows anonymous reads, use the published image.
 

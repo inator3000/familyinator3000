@@ -7,10 +7,10 @@ import {
   type PhotoViewerItem,
   requestFailureMessage,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { downloadBlob } from '@inator/ui-kit/runtime'
+import { downloadBlob } from '@inator3000/ui-kit/runtime'
 import { api } from '../api/client'
 import type { MediaLink, MediaRecord } from '../api/contracts'
 import { eventPath } from '../lib/events'

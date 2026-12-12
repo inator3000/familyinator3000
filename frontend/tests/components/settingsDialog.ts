@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { installModalRoutes, modalRoute, PageRouterView } from '@inator/ui-kit/v2'
+import { installModalRoutes, modalRoute, PageRouterView } from '@inator3000/ui-kit/v2'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
-import { ComboBox, useRequestGate } from '@inator/ui-kit/v2'
+import { ComboBox, useRequestGate } from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
 
 /**

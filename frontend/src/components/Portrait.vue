@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useAuthedImage } from '@inator/ui-kit/v2'
+import { useAuthedImage } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import { images } from '../lib/media'
 

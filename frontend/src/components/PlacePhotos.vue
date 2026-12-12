@@ -8,8 +8,8 @@ import {
   CardHeader,
   Icon,
   icons,
-} from '@inator/ui-kit/v2'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator3000/ui-kit/v2'
+import { requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../api/client'
 import type { MediaSummary } from '../api/contracts'
 import { useAuthStore } from '../stores/auth'

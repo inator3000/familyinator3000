@@ -12,8 +12,8 @@ import {
   useToast,
   useAsyncAction,
   icons,
-} from '@inator/ui-kit/v2'
-import { downloadBlob } from '@inator/ui-kit/runtime'
+} from '@inator3000/ui-kit/v2'
+import { downloadBlob } from '@inator3000/ui-kit/runtime'
 import type { Tree } from '../api/contracts'
 import { localDay } from '../lib/dates'
 import { type CardLook, cardMetrics } from '../lib/treeCards'

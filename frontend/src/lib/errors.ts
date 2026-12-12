@@ -1,4 +1,4 @@
-import { isApiError } from '@inator/ui-kit/api'
+import { isApiError } from '@inator3000/ui-kit/api'
 
 /**
  * Field messages from a 422: FastAPI's validation list (`loc`) or the app's

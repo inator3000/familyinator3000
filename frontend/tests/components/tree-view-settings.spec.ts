@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Select, Toaster } from '@inator/ui-kit/v2'
+import { Select, Toaster } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'

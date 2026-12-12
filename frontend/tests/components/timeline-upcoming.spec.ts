@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ComboBox, FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit/v2'
+import { ComboBox, FilterToolbar, SegmentedPicker, SelectChip } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import TimelinePlaceFilter from '../../src/components/timeline/TimelinePlaceFilter.vue'
 import TimelineView from '../../src/views/timeline/TimelineView.vue'
@@ -411,7 +411,7 @@ describe('the Timeline’s Upcoming order', () => {
         compileStyle({ source: style.content, filename, id: scope, scoped: style.scoped }).code,
     )
     const kit = readFileSync(
-      resolve(import.meta.dirname, '../../node_modules/@inator/ui-kit/dist/core.css'),
+      resolve(import.meta.dirname, '../../node_modules/@inator3000/ui-kit/dist/core.css'),
       'utf8',
     )
     const sheet = document.createElement('style')

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Icon, CardContent, CardAction, Card, CardHeader, icons } from '@inator/ui-kit/v2'
+import { Icon, CardContent, CardAction, Card, CardHeader, icons } from '@inator3000/ui-kit/v2'
 import type { Box, MediaRecord, MediaRef, PortraitRecord } from '../api/contracts'
 import { useAuthStore } from '../stores/auth'
 import CropEditor from './CropEditor.vue'

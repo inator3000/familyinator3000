@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button } from '@inator/ui-kit/v2'
+import { Button } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 
 /** Suggested values under a name field: one tap fills the field, nothing fills it alone. */

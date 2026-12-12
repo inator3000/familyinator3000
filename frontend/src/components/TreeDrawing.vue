@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon, icons } from '@inator/ui-kit/v2'
+import { Icon, icons } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import type { SuggestionKind, Tree, TreePerson } from '../api/contracts'
 import { localDay } from '../lib/dates'

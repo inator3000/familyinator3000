@@ -25,7 +25,7 @@ import {
   LoadFailure,
   TimeAgo,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
 import type { Dashboard, PersonSummary, UpcomingPage } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { QuickChips } from '@inator/ui-kit/v2'
+import { QuickChips } from '@inator3000/ui-kit/v2'
 import { computed, watch } from 'vue'
 import { callNameFits, goesByChoices } from '../lib/people'
 

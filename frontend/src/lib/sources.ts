@@ -1,4 +1,4 @@
-import { icons } from '@inator/ui-kit/v2'
+import { icons } from '@inator3000/ui-kit/v2'
 import type { Component } from 'vue'
 import type { PlaceRef } from '../api/contracts'
 import type { components } from '../api/generated/openapi'

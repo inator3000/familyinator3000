@@ -14,7 +14,7 @@ import {
   useAvatarUpload,
   useToast,
   workspaceAvatarPath,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { kit, transport } from '../../api/client'
 import type { WorkspaceDetail } from '../../api/contracts'
 import { DEMO_UPLOADS_OFF, isDemo } from '../../lib/demo'

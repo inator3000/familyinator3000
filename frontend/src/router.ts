@@ -4,7 +4,7 @@ import {
   installModalRoutes,
   modalRoute,
   NotFoundPage,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { useAuthStore } from './stores/auth'
 import { installWorkspaceLinks } from './lib/workspaceLinks'
 

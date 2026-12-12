@@ -10,7 +10,7 @@ export default defineConfig({
     restoreMocks: true,
     server: {
       deps: {
-        inline: [/@inator\/ui-kit/],
+        inline: [/@inator3000\/ui-kit/],
       },
     },
   },

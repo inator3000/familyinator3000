@@ -20,7 +20,7 @@ vi.mock('../../src/lib/treeExportFiles', async (original) => ({
 import type { Tree } from '../../src/api/contracts'
 import { setTokensFromResponse } from '../../src/api/client'
 import TreeExportDialog from '../../src/components/TreeExportDialog.vue'
-import { Toaster, clearToasts } from '@inator/ui-kit/v2'
+import { Toaster, clearToasts } from '@inator3000/ui-kit/v2'
 let toaster: ReturnType<typeof mount> | null = null
 import { localDay } from '../../src/lib/dates'
 import TreeView from '../../src/views/tree/TreeView.vue'

@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Modal, Card } from '@inator/ui-kit/v2'
+import { Modal, Card } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import ResearchSettingsCard from '../../src/components/ResearchSettingsCard.vue'
 import { useArchiveImportStore } from '../../src/stores/archiveImport'

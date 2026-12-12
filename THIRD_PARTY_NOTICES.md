@@ -53,7 +53,7 @@ build time:
 
 | Package | License |
 | --- | --- |
-| `@inator/ui-kit` | published with the kit (see below) |
+| `@inator3000/ui-kit` | MIT |
 | `leaflet` (the Map page) | BSD-2-Clause |
 | `leaflet.markercluster` | MIT |
 | `pinia` | MIT |
@@ -64,15 +64,16 @@ Their own runtime dependencies come along, each under its license as recorded
 in `frontend/package-lock.json`: the `@vue/*` runtime packages and
 `@vue/devtools-api` (MIT).
 
-`@inator/ui-kit` ships the **Inter** and **JetBrains Mono** variable fonts,
+`@inator3000/ui-kit` ships the **Inter** and **JetBrains Mono** variable fonts,
 which their authors publish under the SIL Open Font License 1.1, and icons from
 [Lucide](https://lucide.dev) (ISC License); the app uses them for its
 interface.
 
-<!-- TODO(kit-license): name the kits' license here (MIT proposed) once ui-kit and backend-kit
-     publish it with a LICENSE file, and repin to that version. -->
-`@inator/ui-kit` and `inator-backend-kit` are this project's shared kits.
-Their license is published with each kit.
+<!-- TODO(kit-license): name inator-backend-kit's license here once it publishes a LICENSE
+     file, and repin to that version. -->
+`@inator3000/ui-kit` and `inator-backend-kit` are this project's shared kits.
+`@inator3000/ui-kit` is MIT-licensed (its LICENSE ships in the package); the
+backend kit's license is published with it.
 
 ## Map tiles
 

@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Modal } from '@inator/ui-kit/v2'
+import { Modal } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import type { EventPage } from '../../src/api/contracts'
 import { useAuthStore } from '../../src/stores/auth'

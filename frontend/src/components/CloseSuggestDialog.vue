@@ -14,7 +14,7 @@ import {
   ModalFooter,
   requestFailureMessage,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { api } from '../api/client'
 import type { CloseFamily, CloseSuggestion } from '../api/contracts'
 import { count } from '../lib/people'

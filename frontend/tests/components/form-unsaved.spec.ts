@@ -41,7 +41,7 @@ vi.mock('../../src/lib/media', async (original) => {
   return { ...real, uploadFile: upload.file }
 })
 
-import { Select as FormSelect } from '@inator/ui-kit/v2'
+import { Select as FormSelect } from '@inator3000/ui-kit/v2'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import CropEditor from '../../src/components/CropEditor.vue'
 import EditPersonDrawer from '../../src/components/EditPersonDrawer.vue'

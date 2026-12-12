@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FileDropzone, SelectChip } from '@inator/ui-kit/v2'
+import { FileDropzone, SelectChip } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import MediaStrip from '../../src/components/MediaStrip.vue'

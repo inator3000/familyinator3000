@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { installModalRoutes, modalRoute } from '@inator/ui-kit/v2'
+import { installModalRoutes, modalRoute } from '@inator3000/ui-kit/v2'
 
 // Workspaces like thinginator's: the account block switches archives in place (the page
 // reads the new archive's data), Settings → Workspace makes a new one and switches to it,
@@ -221,7 +221,7 @@ describe('workspaces', () => {
       server.requests.filter((one) => one.method === 'GET' && one.path === `/workspaces/${SHARED}`)
         .length
     const readBefore = listReads()
-    const { SettingsMembersPage } = await import('@inator/ui-kit/v2')
+    const { SettingsMembersPage } = await import('@inator3000/ui-kit/v2')
     wrapper!
       .findComponent(SettingsMembersPage)
       .vm.$emit('changed', [member('owner'), member('editor', true)])
@@ -237,7 +237,7 @@ describe('workspaces', () => {
     const router = await openApp('/settings/general', [TWO[0]!])
     expect(sectionLabels()).toContain('Member invites')
 
-    const { newWorkspaceDialogOpen } = await import('@inator/ui-kit/v2')
+    const { newWorkspaceDialogOpen } = await import('@inator3000/ui-kit/v2')
     newWorkspaceDialogOpen.value = true
     await flushPromises()
     const name = document.body.querySelector<HTMLInputElement>('input[aria-label="Name"]')!

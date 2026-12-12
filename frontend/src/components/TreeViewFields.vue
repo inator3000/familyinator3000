@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Field, Select, useToast, FormStack, SegmentedPicker, ToggleField } from '@inator/ui-kit/v2'
+import {
+  Field,
+  Select,
+  useToast,
+  FormStack,
+  SegmentedPicker,
+  ToggleField,
+} from '@inator3000/ui-kit/v2'
 import type { TreeMode, TreeSettings } from '../api/contracts'
 import type { AvatarSize, CardField, CardStyle } from '../lib/treeCards'
 import type { RelationLanguage } from '../lib/treePath'

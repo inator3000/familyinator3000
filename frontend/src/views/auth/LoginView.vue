@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { SignInPage } from '@inator/ui-kit/v2'
-import { isApiError } from '@inator/ui-kit/api'
+import { SignInPage } from '@inator3000/ui-kit/v2'
+import { isApiError } from '@inator3000/ui-kit/api'
 import FamilyBackdrop from '../../components/auth/FamilyBackdrop.vue'
 import DemoCredits from '../../components/demo/DemoCredits.vue'
 import { hasCredentials, sso } from '../../api/client'

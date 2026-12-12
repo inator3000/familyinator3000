@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TextInput, TextArea, Field, Select } from '@inator/ui-kit/v2'
+import { TextInput, TextArea, Field, Select } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import type { CitationDraft } from '../lib/citations'
 import { CITATION_QUALITIES, type CitationQuality, problemsUnder } from '../lib/sources'

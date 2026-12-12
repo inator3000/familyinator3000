@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
-import { Modal as ModalCard } from '@inator/ui-kit/v2'
+import { Modal as ModalCard } from '@inator3000/ui-kit/v2'
 import EventDrawer from '../../src/components/EventDrawer.vue'
 import {
   buttonNamed,

@@ -9,7 +9,7 @@ import {
   useScopedLoader,
   Eyebrow,
   LoadFailure,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { api } from '../api/client'
 import type { MediaSummary, PlaceRecord } from '../api/contracts'
 import { eventPath } from '../lib/events'

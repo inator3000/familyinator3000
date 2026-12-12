@@ -18,7 +18,7 @@ import {
   requestFailureMessage,
   LoadFailure,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
 import type { MapData, MapPhoto, MapPlace } from '../../api/contracts'
 import MapPlaceSheet from '../../components/MapPlaceSheet.vue'

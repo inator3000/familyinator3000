@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon, icons } from '@inator/ui-kit/v2'
+import { Icon, icons } from '@inator3000/ui-kit/v2'
 import { computed, ref } from 'vue'
 import type { MediaKind } from '../api/contracts'
 import type { MediaTileItem, UploadTarget } from '../lib/media'

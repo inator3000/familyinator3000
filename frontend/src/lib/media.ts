@@ -1,4 +1,4 @@
-import { createAuthedImages, PHOTO_ACCEPT } from '@inator/ui-kit/v2'
+import { createAuthedImages, PHOTO_ACCEPT } from '@inator3000/ui-kit/v2'
 import { archiveFoundReadOnly, transport, workspaceStore } from '../api/client'
 import type { Box, MediaKind, MediaRecord, MediaUploaded } from '../api/contracts'
 

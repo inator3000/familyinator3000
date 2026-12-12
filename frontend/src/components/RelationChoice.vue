@@ -4,7 +4,7 @@
 // to keep. The import's review screen and the merge preview both ask
 // with this.
 import { computed } from 'vue'
-import { Field, SegmentedPicker } from '@inator/ui-kit/v2'
+import { Field, SegmentedPicker } from '@inator3000/ui-kit/v2'
 import type { ChildRelation } from '../api/contracts'
 
 const RELATION_WORDS: Record<ChildRelation, string> = {

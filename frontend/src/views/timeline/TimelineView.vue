@@ -24,8 +24,8 @@ import {
   useStoredChoice,
   Eyebrow,
   LoadFailure,
-} from '@inator/ui-kit/v2'
-import { apiErrorCode, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
+import { apiErrorCode, isNotFoundFailure, requestFailureMessage } from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
 import type {
   EventType,

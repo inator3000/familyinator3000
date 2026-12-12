@@ -1,5 +1,5 @@
 import type { Router } from 'vue-router'
-import { firstQueryValue } from '@inator/ui-kit/v2'
+import { firstQueryValue } from '@inator3000/ui-kit/v2'
 
 /** What the links need of the signed-in account (the auth store). */
 export interface WorkspaceLinkAccount {

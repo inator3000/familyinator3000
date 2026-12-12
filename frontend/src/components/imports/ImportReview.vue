@@ -12,7 +12,7 @@ import {
   Button,
   ToneChip,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import type { ChildRelation, ImportRecord } from '../../api/contracts'
 import RelationChoice from '../RelationChoice.vue'

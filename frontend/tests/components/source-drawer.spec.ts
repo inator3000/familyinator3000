@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ComboBox, Modal as ModalCard } from '@inator/ui-kit/v2'
+import { ComboBox, Modal as ModalCard } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { SourceRecord } from '../../src/api/contracts'
 import SourceDrawer from '../../src/components/SourceDrawer.vue'

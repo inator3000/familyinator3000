@@ -3,7 +3,7 @@ import {
   type GlobalSearchSource,
   type NavEntry,
   navSearchSource,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { searchRequest } from '../api/client'
 
 /** The shell's "/" dialog: people, places and sources from `GET /api/search`

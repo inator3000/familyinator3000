@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CardRows, DateGroupHeader } from '@inator/ui-kit/v2'
+import { CardRows, DateGroupHeader } from '@inator3000/ui-kit/v2'
 // Upcoming dates as rows: who, the original date and settlement, and when it comes round;
 // grouped (the Timeline's Upcoming), one group per day under its title instead.
 import { computed } from 'vue'

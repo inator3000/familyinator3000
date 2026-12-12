@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Eyebrow } from '@inator/ui-kit/v2'
+import { Eyebrow } from '@inator3000/ui-kit/v2'
 import type { Lifespan, PersonSummary, TimelinePeople } from '../../api/contracts'
 import { givenName, shortName } from '../../lib/people'
 import {

@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => {
   // How often the app placed a popover again (the focus picker, once its list arrives).
   return { fetcher, places: 0 }
 })
-vi.mock('@inator/ui-kit/v2', async (original) => {
-  const kit = await original<typeof import('@inator/ui-kit/v2')>()
+vi.mock('@inator3000/ui-kit/v2', async (original) => {
+  const kit = await original<typeof import('@inator3000/ui-kit/v2')>()
   return {
     ...kit,
     useAnchoredPopover: (options: Parameters<typeof kit.useAnchoredPopover>[0]) => {

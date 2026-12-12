@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { FilterToolbar, Select, SelectChip } from '@inator/ui-kit/v2'
+import { FilterToolbar, Select, SelectChip } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import SourcesView from '../../src/views/sources/SourcesView.vue'
 import { path, requests, sourceS1 } from '../support/sources'

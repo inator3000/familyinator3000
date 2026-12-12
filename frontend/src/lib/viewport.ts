@@ -1,4 +1,4 @@
-import { IK_MOBILE_BREAKPOINT, useMediaQuery } from '@inator/ui-kit/v2'
+import { IK_MOBILE_BREAKPOINT, useMediaQuery } from '@inator3000/ui-kit/v2'
 
 /** Phone layout: the kit's breakpoint, the same one its scaffold and popups use. */
 export function useIsMobile() {

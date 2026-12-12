@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Field, SegmentedPicker } from '@inator/ui-kit/v2'
+import { Field, SegmentedPicker } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import { choiceOf, type LivingChoice, overrideOf, overrideText } from '../lib/living'
 

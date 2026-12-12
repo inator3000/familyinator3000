@@ -1,5 +1,5 @@
 import { flushPromises, mount } from '@vue/test-utils'
-import { SelectChip } from '@inator/ui-kit/v2'
+import { SelectChip } from '@inator3000/ui-kit/v2'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => {
   globalThis.fetch = (...args) => fetcher(...args)
   return { fetcher, success: vi.fn(), warning: vi.fn() }
 })
-vi.mock('@inator/ui-kit/v2', async (original) => ({
-  ...(await original<typeof import('@inator/ui-kit/v2')>()),
+vi.mock('@inator3000/ui-kit/v2', async (original) => ({
+  ...(await original<typeof import('@inator3000/ui-kit/v2')>()),
   useToast: () => ({ success: mocks.success, error: vi.fn(), warning: mocks.warning }),
 }))
 

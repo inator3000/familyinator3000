@@ -7,8 +7,8 @@ const mocks = vi.hoisted(() => {
   globalThis.fetch = (...args) => fetcher(...args)
   return { fetcher, saved: [] as { name: string; size: number }[] }
 })
-vi.mock('@inator/ui-kit/runtime', async (original) => ({
-  ...(await original<typeof import('@inator/ui-kit/runtime')>()),
+vi.mock('@inator3000/ui-kit/runtime', async (original) => ({
+  ...(await original<typeof import('@inator3000/ui-kit/runtime')>()),
   downloadBlob: (blob: Blob, name: string) => mocks.saved.push({ name, size: blob.size }),
 }))
 

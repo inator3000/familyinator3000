@@ -1,5 +1,5 @@
 import { ref, shallowRef } from 'vue'
-import { requestFailureMessage } from '@inator/ui-kit/api'
+import { requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../api/client'
 import type { Tree } from '../api/contracts'
 import { FAMILY_SCOPE_WINDOW, familyScope } from './treeScope'

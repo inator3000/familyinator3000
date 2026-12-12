@@ -1,4 +1,4 @@
-import { isApiError } from '@inator/ui-kit/api'
+import { isApiError } from '@inator3000/ui-kit/api'
 import type { components } from '../api/generated/openapi'
 import { fieldErrors } from './errors'
 import {

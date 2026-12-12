@@ -13,9 +13,9 @@ import {
   TimeAgo,
   useAsyncAction,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { computed, ref } from 'vue'
-import { isApiError } from '@inator/ui-kit/api'
+import { isApiError } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
 import type { ImportRecord, UndoCounts } from '../../api/contracts'
 import {

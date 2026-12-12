@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { Icon, Row, SearchInput, Eyebrow, useAnchoredPopover, icons } from '@inator/ui-kit/v2'
+import { Icon, Row, SearchInput, Eyebrow, useAnchoredPopover, icons } from '@inator3000/ui-kit/v2'
 import { api } from '../api/client'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'

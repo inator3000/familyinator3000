@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse, type User } from '../../src/api/client'
 import { useAuthStore } from '../../src/stores/auth'
 import { openSettings, overSettings } from './settingsDialog'
-import { Toaster, clearToasts } from '@inator/ui-kit/v2'
+import { Toaster, clearToasts } from '@inator3000/ui-kit/v2'
 let toaster: ReturnType<typeof mount> | null = null
 
 const jordan: User = {

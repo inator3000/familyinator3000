@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon, Field, Row, SearchInput, Button, useRequestGate, icons } from '@inator/ui-kit/v2'
+import { Icon, Field, Row, SearchInput, Button, useRequestGate, icons } from '@inator3000/ui-kit/v2'
 import { onMounted, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { SourceSummary } from '../api/contracts'

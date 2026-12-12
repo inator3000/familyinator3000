@@ -38,7 +38,7 @@
     "manifest": ".vite/manifest.json",
     "entry_key": "index.html",
     "lazy_view_prefixes": ["src/views/"],
-    "kit_stylesheets": ["frontend/node_modules/@inator/ui-kit/dist/core.css"],
+    "kit_stylesheets": ["frontend/node_modules/@inator3000/ui-kit/dist/core.css"],
     "budgets": {
       "entry_bytes": 100000,
       "largest_initial_chunk_bytes": 650000,

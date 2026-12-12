@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
-import { Select as FormSelect } from '@inator/ui-kit/v2'
+import { Select as FormSelect } from '@inator3000/ui-kit/v2'
 import AddPersonDrawer from '../../src/components/AddPersonDrawer.vue'
 import { pressOutside } from '../support/modal'
 

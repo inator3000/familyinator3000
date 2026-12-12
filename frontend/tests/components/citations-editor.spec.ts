@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Select as FormSelect } from '@inator/ui-kit/v2'
+import { Select as FormSelect } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Citation } from '../../src/api/contracts'
 import CitationFields from '../../src/components/CitationFields.vue'

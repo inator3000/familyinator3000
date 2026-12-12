@@ -24,7 +24,7 @@ import {
   useToast,
   useTokenManager,
   type SettingsDialogSection,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { kit, sso, transport } from '../../api/client'
 import DemoOff from '../../components/demo/DemoOff.vue'
 import { DEMO_ACCOUNT_OFF, isDemo } from '../../lib/demo'

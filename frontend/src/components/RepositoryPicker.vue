@@ -5,7 +5,7 @@ import {
   ComboBox,
   SegmentedPicker,
   requestFailureMessage,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { Repository } from '../api/contracts'

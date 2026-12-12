@@ -7,7 +7,7 @@ import {
   ModalFooter,
   requestFailureMessage,
   useAsyncAction,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { SourceRecord } from '../api/contracts'

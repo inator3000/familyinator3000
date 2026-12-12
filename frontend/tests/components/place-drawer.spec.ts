@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Modal as ModalCard } from '@inator/ui-kit/v2'
+import { Modal as ModalCard } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { PlaceRecord } from '../../src/api/contracts'
 import PlaceDrawer from '../../src/components/PlaceDrawer.vue'

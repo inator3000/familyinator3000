@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TextInput, TextArea, Field, Select, FormStack } from '@inator/ui-kit/v2'
+import { TextInput, TextArea, Field, Select, FormStack } from '@inator3000/ui-kit/v2'
 import { watch } from 'vue'
 import type { PlaceAt, PlaceRef } from '../api/contracts'
 import PlacePicker from './PlacePicker.vue'

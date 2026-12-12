@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Row, ToneChip, Icon, icons } from '@inator/ui-kit/v2'
+import { Row, ToneChip, Icon, icons } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import type { PersonListItem } from '../api/contracts'
 import { bornAs, otherScriptNames } from '../lib/people'

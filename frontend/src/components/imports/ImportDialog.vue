@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // GEDCOM import in a popup, opened from People. Its content mounts
 // while it is open; a job keeps running on the server when it closes.
-import { Modal } from '@inator/ui-kit/v2'
+import { Modal } from '@inator3000/ui-kit/v2'
 import { ref, watch } from 'vue'
 import { isDemo } from '../../lib/demo'
 import DemoOff from '../demo/DemoOff.vue'

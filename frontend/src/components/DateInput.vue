@@ -1,7 +1,13 @@
 <script setup lang="ts">
-import { TextInput, Field, SegmentedPicker, ToggleField, useRequestGate } from '@inator/ui-kit/v2'
+import {
+  TextInput,
+  Field,
+  SegmentedPicker,
+  ToggleField,
+  useRequestGate,
+} from '@inator3000/ui-kit/v2'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { isApiError } from '@inator/ui-kit/api'
+import { isApiError } from '@inator3000/ui-kit/api'
 import { api } from '../api/client'
 import type { DateQualifier, DateRead, DateValue } from '../api/contracts'
 import {

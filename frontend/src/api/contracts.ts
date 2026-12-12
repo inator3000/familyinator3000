@@ -1,4 +1,4 @@
-import type { KitInvite, KitWorkspaceDetail } from '@inator/ui-kit/api'
+import type { KitInvite, KitWorkspaceDetail } from '@inator3000/ui-kit/api'
 import type { components, paths } from './generated/openapi'
 
 type Component<Name extends keyof components['schemas']> = components['schemas'][Name]

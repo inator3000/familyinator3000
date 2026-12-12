@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter, type Router } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { icons } from '@inator/ui-kit/v2'
+import { icons } from '@inator3000/ui-kit/v2'
 
 // The real API client runs; only the network under it is replaced.
 const mocks = vi.hoisted(() => {

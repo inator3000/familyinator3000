@@ -19,8 +19,8 @@ import {
   useStoredChoice,
   LoadFailure,
   icons,
-} from '@inator/ui-kit/v2'
-import { formatCount } from '@inator/ui-kit/runtime'
+} from '@inator3000/ui-kit/v2'
+import { formatCount } from '@inator3000/ui-kit/runtime'
 import { api } from '../../api/client'
 import type { Person, PersonSummary, RelativeKind, Tree, TreePath } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'

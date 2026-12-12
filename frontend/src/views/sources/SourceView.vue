@@ -20,8 +20,8 @@ import {
   LoadFailure,
   useAsyncAction,
   icons,
-} from '@inator/ui-kit/v2'
-import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator3000/ui-kit/v2'
+import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
 import type { SourceRecord } from '../../api/contracts'
 import PlaceLines from '../../components/PlaceLines.vue'

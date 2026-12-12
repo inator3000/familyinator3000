@@ -16,7 +16,7 @@ import {
   requestFailureMessage,
   useAsyncAction,
   icons,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { computed, nextTick, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import type {

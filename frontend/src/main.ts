@@ -1,6 +1,6 @@
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import { registerPushServiceWorker } from '@inator/ui-kit/v2'
+import { registerPushServiceWorker } from '@inator3000/ui-kit/v2'
 import { router } from './router'
 import App from './App.vue'
 import './styles/tailwind.css'

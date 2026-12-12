@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { Modal } from '@inator/ui-kit/v2'
+import { Modal } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { SourceRecord } from '../../src/api/contracts'
 import SourceView from '../../src/views/sources/SourceView.vue'

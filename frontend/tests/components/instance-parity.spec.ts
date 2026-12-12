@@ -16,12 +16,12 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-vi.mock('@inator/ui-kit/v2', async (original) => ({
-  ...(await original<typeof import('@inator/ui-kit/v2')>()),
+vi.mock('@inator3000/ui-kit/v2', async (original) => ({
+  ...(await original<typeof import('@inator3000/ui-kit/v2')>()),
   useToast: () => ({ success: vi.fn(), error: vi.fn(), warning: vi.fn() }),
 }))
 
-import { disconnectAccountPreferences } from '@inator/ui-kit/v2'
+import { disconnectAccountPreferences } from '@inator3000/ui-kit/v2'
 import { useAuthStore } from '../../src/stores/auth'
 import { openSettings } from './settingsDialog'
 

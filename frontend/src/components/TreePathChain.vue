@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Icon, icons } from '@inator/ui-kit/v2'
+import { Button, Icon, icons } from '@inator3000/ui-kit/v2'
 import { RouterLink } from 'vue-router'
 import type { PathStep } from '../lib/treePath'
 

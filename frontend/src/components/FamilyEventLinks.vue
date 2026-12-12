@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
-import { Icon, CardAction, icons } from '@inator/ui-kit/v2'
+import { Icon, CardAction, icons } from '@inator3000/ui-kit/v2'
 import type { PartnerFamily } from '../api/contracts'
 import { eventPath } from '../lib/events'
 import { placeFull } from '../lib/places'

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { NotificationBell, useNotificationInbox } from '@inator/ui-kit/v2'
+import { NotificationBell, useNotificationInbox } from '@inator3000/ui-kit/v2'
 import { transport } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Icon, Button, icons } from '@inator/ui-kit/v2'
+import { Icon, Button, icons } from '@inator3000/ui-kit/v2'
 import { computed } from 'vue'
 import SourceBadge from './SourceBadge.vue'
 

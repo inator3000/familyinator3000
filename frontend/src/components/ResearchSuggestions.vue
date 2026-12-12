@@ -1,5 +1,13 @@
 <script setup lang="ts">
-import { Row, CardHeader, CardRows, SectionHeader, Button, Icon, icons } from '@inator/ui-kit/v2'
+import {
+  Row,
+  CardHeader,
+  CardRows,
+  SectionHeader,
+  Button,
+  Icon,
+  icons,
+} from '@inator3000/ui-kit/v2'
 import type { Suggestion } from '../lib/suggestions'
 
 /** A person's Research suggestions, each with its action button: the person page's card and

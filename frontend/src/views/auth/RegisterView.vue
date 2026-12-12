@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { SignUpPage } from '@inator/ui-kit/v2'
+import { SignUpPage } from '@inator3000/ui-kit/v2'
 import FamilyBackdrop from '../../components/auth/FamilyBackdrop.vue'
 import { kit } from '../../api/client'
 import { useAuthStore } from '../../stores/auth'

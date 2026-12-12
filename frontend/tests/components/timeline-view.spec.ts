@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
   return { fetcher }
 })
 
-import { ComboBox, FilterToolbar, SegmentedPicker, SelectChip } from '@inator/ui-kit/v2'
+import { ComboBox, FilterToolbar, SegmentedPicker, SelectChip } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Lifespan, TimelinePeople } from '../../src/api/contracts'
 import LifespanChart from '../../src/components/timeline/LifespanChart.vue'

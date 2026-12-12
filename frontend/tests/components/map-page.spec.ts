@@ -6,7 +6,7 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const kitCss = readFileSync(
-  createRequire(import.meta.url).resolve('@inator/ui-kit/style/core.css'),
+  createRequire(import.meta.url).resolve('@inator3000/ui-kit/style/core.css'),
   'utf8',
 )
 

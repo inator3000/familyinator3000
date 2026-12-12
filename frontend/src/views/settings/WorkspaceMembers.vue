@@ -7,7 +7,7 @@ import {
   SettingsMembersPage,
   WorkspaceInviteDialog,
   workspaceMemberRoutes,
-} from '@inator/ui-kit/v2'
+} from '@inator3000/ui-kit/v2'
 import { kit } from '../../api/client'
 import { ROLE_HINTS } from '../../lib/workspaces'
 import { useAuthStore } from '../../stores/auth'

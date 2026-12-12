@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ApiError } from '@inator/ui-kit/api'
+import { ApiError } from '@inator3000/ui-kit/api'
 import type { Person, Sibling } from '../../src/api/contracts'
 import { errorAt, familyRule, fieldErrors } from '../../src/lib/errors'
 import {

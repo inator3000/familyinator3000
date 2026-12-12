@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { type Component, computed } from 'vue'
-import { ActionMenu, Button, Icon, Row, SectionHeader, ToneChip, icons } from '@inator/ui-kit/v2'
+import {
+  ActionMenu,
+  Button,
+  Icon,
+  Row,
+  SectionHeader,
+  ToneChip,
+  icons,
+} from '@inator3000/ui-kit/v2'
 import type { Person, RelativeKind, TreePerson } from '../api/contracts'
 import type { RelationLanguage } from '../lib/treePath'
 import {

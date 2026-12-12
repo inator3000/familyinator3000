@@ -16,8 +16,8 @@ import {
   LoadFailure,
   useAsyncAction,
   icons,
-} from '@inator/ui-kit/v2'
-import { isNotFoundFailure, requestFailureMessage } from '@inator/ui-kit/api'
+} from '@inator3000/ui-kit/v2'
+import { isNotFoundFailure, requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
 import type { EventPage, Person } from '../../api/contracts'
 import EventDrawer from '../../components/EventDrawer.vue'

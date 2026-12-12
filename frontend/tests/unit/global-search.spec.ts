@@ -1,4 +1,4 @@
-import { menuItem } from '@inator/ui-kit/v2'
+import { menuItem } from '@inator3000/ui-kit/v2'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The "/" dialog's sources: the backend's people, places and sources through the
