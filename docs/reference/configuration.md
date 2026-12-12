@@ -15,7 +15,7 @@ variable is wrong.
 | `JWT_SECRET` | At least 32 bytes (`openssl rand -hex 32`) |
 | `BROWSER_SESSION_PUBLIC_ORIGIN` | The exact origin that browsers use, such as `https://family.example.com` |
 | `BOOTSTRAP_CODE` | Only needed while the database has no accounts: the setup code used to register the first account (`openssl rand -hex 16`). Ignored once an account exists |
-| `APP_IMAGE` | The image to run, such as `ghcr.io/inator3000/familyinator3000:1.0.0`. Leave it unset when building from source |
+| `APP_IMAGE` | The image to run, such as `ghcr.io/inator3000/familyinator3000:1.0.0`. For a source build, a local name such as `familyinator3000:local` ([Building from source](../install/docker-compose#building-from-source)) |
 
 ## The bundled database
 

@@ -134,9 +134,13 @@ source, add `docker-compose.build.yml`:
 
 ```bash
 git clone https://github.com/inator3000/familyinator3000.git && cd familyinator3000
-cp .env.example .env   # and edit it as above, without APP_IMAGE
+cp .env.example .env   # and edit it as above, with APP_IMAGE=familyinator3000:local
 docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 ```
+
+`APP_IMAGE` names the image the build makes. Give it a local name such as
+`familyinator3000:local`: without it, the build is named after the published
+image, and a later `docker compose pull` would replace your build with it.
 
 The build needs no login or token. It installs the two shared packages,
 `@inator3000/ui-kit` from npm and `inator-backend-kit` from PyPI, and starts
