@@ -21,8 +21,8 @@ release tag into a new directory:
 
 ```bash
 mkdir familyinator && cd familyinator
-curl -LO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/docker-compose.yml
-curl -L -o .env https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/.env.example
+curl -LO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/docker-compose.yml
+curl -L -o .env https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/.env.example
 ```
 
 ## 2. Fill in `.env`

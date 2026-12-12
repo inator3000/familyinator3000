@@ -44,7 +44,7 @@ SEED_PATH = Path(__file__).resolve().parent / "demo" / "seed.json"
 API = "https://commons.wikimedia.org/w/api.php"
 USER_AGENT = (
     "familyinator3000-demo-photos/1.0 "
-    "(https://gitea.misaka.ai/inator3000/familyinator3000; demo portraits, 1 request/s)"
+    "(https://github.com/inator3000/familyinator3000; demo portraits, 1 request/s)"
 )
 DELAY_SECONDS = 1.0
 WIDTH = 800

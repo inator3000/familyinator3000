@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   preflight:
-    uses: inator3000/ci-kit/.gitea/workflows/app-preflight.yml@0d0aeb5f57ea826217abfa2aa0a187ae2456f32a
+    uses: inator3000/ci-kit/.gitea/workflows/app-preflight.yml@e04fdbc0d9727f75d21d2aaca7a41d40636e3e9c
     with:
       commit-sha: ${{ gitea.sha }}
       branch: main

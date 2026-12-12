@@ -46,7 +46,7 @@ SEED_PATH = HERE / "seed.json"
 CACHE_DIR = HERE / ".cache" / "wikidata"
 USER_AGENT = (
     "familyinator3000-demo-seed/1.0 "
-    "(https://gitea.misaka.ai/inator3000/familyinator3000; demo seed builder)"
+    "(https://github.com/inator3000/familyinator3000; demo seed builder)"
 )
 ENTITY_URL = "https://www.wikidata.org/wiki/Special:EntityData/{q}.json"
 ITEM_URL = "https://www.wikidata.org/wiki/{q}"

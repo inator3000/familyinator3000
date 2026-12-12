@@ -331,7 +331,7 @@ wheels = [
 
 [[package]]
 name = "familyinator3000"
-version = "0.1.0"
+version = "1.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "alembic" },

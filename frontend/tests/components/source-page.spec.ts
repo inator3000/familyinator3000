@@ -240,7 +240,7 @@ describe('Source page', () => {
     expect(document.body.textContent).toContain('S1 and its 4 citations go:')
   })
 
-  // Misaka 2026-12-08: Edit and Delete sit in the header's corner, as on a place's page.
+  // Edit and Delete sit in the header's corner, as on a place's page.
   describe('header actions', () => {
     const editorOpen = () =>
       wrapper!

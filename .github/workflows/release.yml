@@ -1,0 +1,252 @@
+# Publishes the Familyinator3000 image from the GitHub repository to GitHub's
+# container registry, ghcr.io/inator3000/familyinator3000, with a build
+# provenance attestation, and makes the GitHub release that carries the tag's
+# Compose files, settings template and setup script.
+#
+# GitHub only. Gitea Actions reads .gitea/workflows and ignores this
+# directory while that one exists; the `if` on the job keeps it so should that
+# change.
+#
+# The release chain:
+# 1. Every check runs on Gitea. A commit reaches main only through a pull
+#    request whose `checks / release-ready` is green, and a `vX.Y.Z` tag on
+#    it deploys there like a push (.gitea/workflows/deploy.yml: the release
+#    gate with its PostgreSQL migration checks, the deploy, the smoke), so the
+#    managed installation reports X.Y.Z at /api/version.
+#    .gitea/workflows/build.yml then publishes the deployed image to the
+#    project's own registry.
+# 2. The tag reaches this repository with main, once those runs are green.
+# 3. This workflow checks that the tag names a commit on main and the version
+#    in backend/pyproject.toml, builds the image from the tag with the
+#    Dockerfile and stage the Gitea deploy builds (Dockerfile.dev, its last
+#    stage `runtime`) for linux/amd64, pushes `X.Y.Z` (and `latest` when it
+#    is the newest release that is not a prerelease), checks the pushed
+#    image, attests its provenance and makes the release. It runs no tests:
+#    they ran on Gitea against the same commit. The build stays here because
+#    the attestation states that this workflow built the image from this
+#    commit.
+#
+# The job's GITHUB_TOKEN is the only credential: `packages: write` for the
+# image, `id-token: write` and `attestations: write` for the attestation,
+# `contents: write` for the release.
+#
+# GitHub starts no run for a push of more than three tags at once (a first
+# sync of the repository), so a tag can also be published by hand: Actions →
+# "Release" → Run workflow, with the tag chosen under "Use workflow from".
+# A run for a tag that is already published pushes its version again (a new
+# build, so a new digest) and replaces the release's files; `latest` and the
+# release marked latest move only for the newest final tag.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/inator3000/familyinator3000
+
+jobs:
+  image:
+    if: ${{ github.server_url == 'https://github.com' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    steps:
+      # actions/checkout v7.0.1
+      - name: Check out the tag
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the tag, its commit and the app version
+        id: release
+        shell: bash
+        env:
+          RELEASE_REF: ${{ github.ref }}
+        run: |
+          set -euo pipefail
+          case "$RELEASE_REF" in
+            refs/tags/v*) tag="${RELEASE_REF#refs/tags/}" ;;
+            *)
+              echo "::error::Release runs from a v* tag, got $RELEASE_REF"
+              exit 1
+              ;;
+          esac
+          version="${tag#v}"
+          # X.Y.Z or X.Y.Z-<prerelease>, as the Gitea deploy reads a tag.
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if ! [[ "$version" =~ $semver ]]; then
+            echo "::error::Tag $tag is not v<semantic version>"
+            exit 1
+          fi
+          # fetch-depth 0 brought origin/main with the tag.
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::Release tags must point to a commit from main"
+            exit 1
+          fi
+          app_version="$(python3 -I -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["project"]["version"])' backend/pyproject.toml)"
+          if [ "$app_version" != "$version" ]; then
+            echo "::error::Tag $tag does not match backend/pyproject.toml version $app_version"
+            exit 1
+          fi
+          prerelease=false
+          case "$version" in *-*) prerelease=true ;; esac
+          # `latest` names the newest final release: a run for an older tag
+          # (by hand, after a newer one) leaves it where it is.
+          newest="$(git tag -l 'v*' --sort=-v:refname | grep -v -- - | head -n 1 || true)"
+          latest=false
+          if [ "$prerelease" = false ] && [ "$tag" = "$newest" ]; then
+            latest=true
+          fi
+          tags="$IMAGE:$version"
+          if [ "$latest" = true ]; then
+            tags="$tags"$'\n'"$IMAGE:latest"
+          elif [ "$prerelease" = false ]; then
+            echo "::notice::$tag is not the newest final tag ($newest): latest stays"
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "revision=$(git rev-parse HEAD)"
+            echo "prerelease=$prerelease"
+            echo "latest=$latest"
+            echo "image-tags<<EOF"
+            echo "$tags"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # docker/setup-buildx-action v4.4.1
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
+
+      # docker/login-action v4.8.0
+      - name: Log in to ghcr.io
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # docker/build-push-action v7.4.0. The base images are pulled by digest
+      # from ghcr.io, the packages from npm and PyPI by the lockfiles' hashes.
+      - name: Build and push the image
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          context: .
+          file: Dockerfile.dev
+          target: runtime
+          platforms: linux/amd64
+          pull: true
+          no-cache: true
+          push: true
+          provenance: mode=max
+          sbom: true
+          build-args: |
+            APP_NAME=familyinator3000
+            APP_VERSION=${{ steps.release.outputs.version }}
+            APP_REVISION=${{ steps.release.outputs.revision }}
+            APP_REF_NAME=${{ steps.release.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.title=Familyinator3000
+            org.opencontainers.image.description=A self-hosted family history app
+            org.opencontainers.image.licenses=AGPL-3.0-only
+          tags: ${{ steps.release.outputs.image-tags }}
+
+      # What a user pulls: the pushed digest reports the tag's version and
+      # commit, in its labels and in the /app/VERSION the API serves.
+      - name: Check the pushed image
+        shell: bash
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          VERSION: ${{ steps.release.outputs.version }}
+          REVISION: ${{ steps.release.outputs.revision }}
+        run: |
+          set -euo pipefail
+          ref="$IMAGE@$DIGEST"
+          docker pull --platform linux/amd64 "$ref"
+          labels="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}} {{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")"
+          if [ "$labels" != "$VERSION $REVISION" ]; then
+            echo "::error::$ref is labelled '$labels', expected '$VERSION $REVISION'"
+            exit 1
+          fi
+          served="$(docker run --rm --network none --entrypoint cat "$ref" /app/VERSION)"
+          if [ "$served" != "$VERSION" ]; then
+            echo "::error::$ref has /app/VERSION '$served', expected '$VERSION'"
+            exit 1
+          fi
+          echo "$ref: version $VERSION, revision $REVISION"
+
+      # actions/attest-build-provenance v4.2.2
+      - name: Attest the image's build provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.build.outputs.digest }}
+          push-to-registry: true
+
+      # The release notes are the version's CHANGELOG section, its relative
+      # links pointed at the tag's tree (a release page resolves them against
+      # nothing). GitHub renames an asset that starts with a dot, so
+      # .env.example goes as env.example.
+      - name: Make the GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.release.outputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+          PRERELEASE: ${{ steps.release.outputs.prerelease }}
+          LATEST: ${{ steps.release.outputs.latest }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          set -euo pipefail
+          assets="$RUNNER_TEMP/assets"
+          mkdir -p "$assets"
+          cp docker-compose.yml "$assets/docker-compose.yml"
+          cp .env.example "$assets/env.example"
+          cp docker-compose.postgres.yml "$assets/docker-compose.postgres.yml"
+          cp install.sh "$assets/install.sh"
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v heading="## $VERSION " '
+            index($0, heading) == 1 { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md \
+            | sed -E "s#\]\(([^)#:/][^):]*)\)#](https://github.com/$GH_REPO/blob/$TAG/\1)#g" > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "::error::CHANGELOG.md has no section for $VERSION"
+            exit 1
+          fi
+          {
+            echo
+            echo "Image: \`$IMAGE:$VERSION\` (\`$IMAGE@$DIGEST\`)."
+            echo "Install: run \`install.sh\`, or save \`env.example\` as \`.env\` next to"
+            echo "\`docker-compose.yml\`; see https://family.inator3000.app/install/quick-start."
+          } >> "$notes"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$notes"
+            gh release upload "$TAG" --clobber "$assets"/*
+          else
+            flags=(--verify-tag --title "Familyinator3000 $VERSION" --notes-file "$notes")
+            if [ "$PRERELEASE" = true ]; then
+              flags+=(--prerelease)
+            fi
+            flags+=("--latest=$LATEST")
+            gh release create "$TAG" "${flags[@]}" "$assets"/*
+          fi

@@ -101,17 +101,35 @@ instance; its header lists what it needs.
 
 ## Releases
 
-A release is a `<version>` tag (`X.Y.Z` or `X.Y.Z-rc.N`, optionally with a
-`v` prefix) on the deployed head of `main`.
+A release is a `vX.Y.Z` tag (`vX.Y.Z-rc.N` for a release candidate) on the
+deployed head of `main`, whose `backend/pyproject.toml` has the same
+`version`.
 
 1. In the tagged commit, the `## Unreleased` heading in `CHANGELOG.md` must
-   be renamed to `## <version> — YYYY-MM-DD`; without that heading, the
-   release fails.
+   be renamed to `## X.Y.Z — YYYY-MM-DD`; without that heading, the
+   release fails. The install pages' download links and image tag, and
+   `APP_VERSION` in `install.sh`, name the new version.
 2. `deploy.yml` deploys the tag in the same way as a push, so `/api/version`
    reports the exact version.
 3. `build.yml` passes it to ci-kit's `public-release.yml`, which waits until
-   production runs that commit, checks and scans the image, and publishes
-   `:<version>` (and `:latest` for a stable version).
+   production runs that commit, checks and scans the image, and publishes it
+   to the project's own registry.
+4. The tag reaches the GitHub repository with `main`. There,
+   `.github/workflows/release.yml` checks that the tag names a commit on
+   `main` and the version in `pyproject.toml`, builds the `runtime` stage of
+   `Dockerfile.dev` for linux/amd64, pushes
+   `ghcr.io/inator3000/familyinator3000:X.Y.Z` (and `latest` for the newest
+   stable release), checks that the pushed image reports the version, attests
+   its build provenance, and makes the GitHub release: the changelog section
+   as its notes, and the tag's Compose files, `.env.example` (as
+   `env.example`) and `install.sh` as its files. It runs no tests: every
+   check ran on the project's CI against the same commit.
+
+Anyone can check a published image against its attestation:
+
+```bash
+gh attestation verify oci://ghcr.io/inator3000/familyinator3000:1.0.0 --owner inator3000
+```
 
 A tag on any commit other than the deployed head fails. To fix this, create
 a new tag on the new head instead of retrying.

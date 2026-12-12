@@ -51,7 +51,7 @@ manually, save `docker-compose.postgres.yml` from the release tag next to
 `docker-compose.yml`:
 
 ```bash
-curl -LO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/docker-compose.postgres.yml
+curl -LO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/docker-compose.postgres.yml
 ```
 
 <<< @/../docker-compose.postgres.yml

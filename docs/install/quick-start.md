@@ -10,7 +10,7 @@ To set up the app manually instead, follow [Docker Compose](./docker-compose).
 
 ```bash
 mkdir familyinator && cd familyinator
-curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/install.sh
+curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/install.sh
 less install.sh
 sh install.sh
 ```

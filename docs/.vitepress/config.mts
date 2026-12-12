@@ -98,7 +98,8 @@ export default defineConfig({
     ],
     socialLinks: [{ icon: 'github', link: 'https://github.com/inator3000/familyinator3000' }],
     footer: {
-      message: 'Released under the AGPL-3.0 licence.',
+      message:
+        'Released under the AGPL-3.0 licence. Source, releases and changelog on <a href="https://github.com/inator3000/familyinator3000">GitHub</a>.',
     },
   },
 })

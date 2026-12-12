@@ -21,7 +21,7 @@
 # the same for another app with the same Compose layout.
 APP_TITLE="Familyinator 3000"
 # The release this script belongs to: the Compose file and .env.example come
-# from this tag, and the image defaults to it.
+# from its tag (v$APP_VERSION), and the image defaults to it.
 APP_VERSION=1.0.0
 APP_IMAGE_REPO=ghcr.io/inator3000/familyinator3000
 APP_RAW_BASE=https://raw.githubusercontent.com/inator3000/familyinator3000
@@ -88,7 +88,7 @@ variable shown in brackets.
                        [${OPT_PREFIX}_IMAGE]
   --source DIR|URL     where to get $COMPOSE_MAIN, $COMPOSE_DB and .env.example
                        (default: this script's checkout, otherwise the
-                       $APP_VERSION tag)   [${OPT_PREFIX}_SOURCE]
+                       v$APP_VERSION tag)   [${OPT_PREFIX}_SOURCE]
   --admin NAME         the first account's username   [${OPT_PREFIX}_ADMIN]
                        its password can only be set in the environment:
                        ${OPT_PREFIX}_ADMIN_PASSWORD
@@ -297,7 +297,7 @@ if [ -z "$source" ]; then
 	if [ -f "$script_dir/$COMPOSE_MAIN" ] && [ -f "$script_dir/$COMPOSE_DB" ] && [ -f "$script_dir/.env.example" ]; then
 		source=$script_dir
 	else
-		source=$APP_RAW_BASE/$APP_VERSION
+		source=$APP_RAW_BASE/v$APP_VERSION
 	fi
 fi
 

@@ -13,7 +13,8 @@
   <a href="https://family.inator3000.app">Docs</a> ·
   <a href="https://demo.family.inator3000.app">Demo</a> ·
   <a href="https://family.inator3000.app/install/docker-compose">Install</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/inator3000/familyinator3000/releases">Releases</a>
 </p>
 
 ![The tree of Eleanor Roosevelt's family](docs/public/screenshots/roosevelt/desktop-tree.webp)
@@ -36,7 +37,7 @@ script, read it and run it:
 
 ```bash
 mkdir familyinator && cd familyinator
-curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/1.0.0/install.sh
+curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/install.sh
 less install.sh
 sh install.sh
 ```

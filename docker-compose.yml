@@ -1,5 +1,5 @@
 x-runtime: &runtime
-  image: ${APP_IMAGE:-gitea.misaka.ai/inator3000/familyinator3000:latest}
+  image: ${APP_IMAGE:-ghcr.io/inator3000/familyinator3000:latest}
   env_file: .env
   # The installation's secrets: the keyring of the encrypted columns (each
   # account's ntfy token), created by the migration step and then needed by
