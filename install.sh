@@ -413,7 +413,7 @@ url=${opt_url:-$cur_url}
 bind=${opt_bind:-$cur_bind}
 port=${opt_port:-${cur_port:-$APP_DEFAULT_PORT}}
 files=${opt_files:-${cur_files:-$APP_FILES_DEFAULT}}
-# A re-run keeps an install without APP_IMAGE (a source build) as it is.
+# A re-run keeps APP_IMAGE as it is: unset, or a source build's local name.
 image=${opt_image:-$cur_image}
 [ "$first_install" = 0 ] || image=${image:-$APP_IMAGE_REPO:$APP_VERSION}
 database=${cur_database:-${opt_database:-bundled}}
