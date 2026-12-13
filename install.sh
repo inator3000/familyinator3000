@@ -377,10 +377,30 @@ check_others() {
 		[ -n "$item" ] || continue
 		check_url "$item" || return 1
 		case $2 in https://*) case $item in http://*) return 1 ;; esac ;; esac
+		case $item in http://*) is_local_host "$(url_host "$item")" || return 1 ;; esac
 		others_out=${others_out:+$others_out,}$item
 	done
 }
 url_host() { printf '%s' "$1" | sed 's#^[a-z]*://##; s#:[0-9]*$##'; }
+# is_local_host HOST: a host the app accepts over plain HTTP, as the kit's
+# check does: a loopback, private or link-local address, localhost, a
+# .localhost/.local/.home.arpa name, or a single-label name.
+is_local_host() {
+	h=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+	h=${h%.}
+	case $h in
+	127.* | 10.* | 192.168.* | 169.254.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*)
+		case $h in *[!0-9.]*) return 1 ;; esac
+		return 0
+		;;
+	'[::1]' | '[fc'*']' | '[fd'*']' | '[fe8'*']' | '[fe9'*']' | '[fea'*']' | '[feb'*']') return 0 ;;
+	'['*) return 1 ;;
+	localhost | *.localhost | *.local | home.arpa | *.home.arpa) return 0 ;;
+	'' | *[!0-9a-z-]*) return 1 ;;
+	*[!0-9]*) case $h in 0x*) return 1 ;; esac; return 0 ;;
+	esac
+	return 1
+}
 url_port() { printf '%s' "$1" | sed -n 's#^[a-z]*://[^/]*:\([0-9][0-9]*\)$#\1#p'; }
 is_loopback() {
 	case $(url_host "$1") in localhost | 127.* | '[::1]') return 0 ;; esac
@@ -495,7 +515,7 @@ ask_settings() {
 	while :; do
 		ask "Other addresses (comma-separated)" "$others"
 		check_others "$answer" "$url" && break
-		tell "  Enter addresses such as http://10.0.0.5:$APP_DEFAULT_PORT, without a path; with an https:// address above, only https:// ones."
+		tell "  Enter addresses such as http://10.0.0.5:$APP_DEFAULT_PORT, without a path; http:// only on this machine or the local network, and with an https:// address above, only https:// ones."
 		[ "$interactive" = 1 ] || die "not a list of addresses: $answer"
 	done
 	others=$others_out
@@ -610,7 +630,7 @@ else
 fi
 # Whatever set them (an answer, --other-urls, .env), they must suit the address.
 check_others "$others" "$url" ||
-	die "other addresses: '$others' must be comma-separated addresses without a path, and https:// ones with an https:// address (--other-urls - for none)"
+	die "other addresses: '$others' must be comma-separated addresses without a path; http:// only for localhost or a local network address, and only https:// ones with an https:// address (--other-urls - for none)"
 others=$others_out
 case $url in
 http://*)
