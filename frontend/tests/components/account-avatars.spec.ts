@@ -17,6 +17,9 @@ const WORKSPACE_PICTURE = `/api/workspaces/${WORKSPACE}/avatar/71bd04`
 
 const server = vi.hoisted(() => ({
   pictures: [] as { path: string; authorization: string | null }[],
+  // The account's own picture (an upload) and its picture link (`avatar_url`, set through
+  // PATCH /auth/me: an absolute https URL elsewhere).
+  account: { avatar: null as string | null, avatar_url: null as string | null },
 }))
 vi.hoisted(() => {
   globalThis.fetch = async (input, init) => {
@@ -49,8 +52,8 @@ function respond(pathname: string, authorization: string | null): Response {
       id: USER,
       username: 'jordan',
       email: null,
-      avatar_url: null,
-      avatar: ACCOUNT_PICTURE,
+      avatar_url: server.account.avatar_url,
+      avatar: server.account.avatar,
       locale: 'en',
       is_admin: false,
       workspaces: [
@@ -92,6 +95,7 @@ const loaded = new Map<string, Blob>()
 
 beforeEach(() => {
   server.pictures = []
+  server.account = { avatar: ACCOUNT_PICTURE, avatar_url: null }
   // Each test starts with nothing cached, as after a sign-in.
   images.clear()
   loaded.clear()
@@ -168,5 +172,17 @@ describe('account and workspace pictures', () => {
     expect(server.pictures.map((one) => one.path)).toContain(WORKSPACE_PICTURE)
     expectPicturesThroughTheTransport()
     expect(imageSources(dialog!).some((src) => src.startsWith('blob:'))).toBe(true)
+  })
+
+  it('an account with only a picture link elsewhere shows that link as it is', async () => {
+    // The transport sends the API's credentials to the API only, so a picture on another
+    // site is no request of its: the <img> loads it itself, as before.
+    const LINK = 'https://pictures.example.org/jordan.png'
+    server.account = { avatar: null, avatar_url: LINK }
+    await openApp('/settings/account')
+
+    const dialog = document.body.querySelector('dialog[open]')
+    expect(imageSources(dialog!)).toContain(LINK)
+    expect(imageSources().filter((src) => src === LINK).length).toBeGreaterThan(1)
   })
 })
