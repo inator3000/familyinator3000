@@ -107,8 +107,9 @@ deployed head of `main`, whose `backend/pyproject.toml` has the same
 
 1. In the tagged commit, the `## Unreleased` heading in `CHANGELOG.md` must
    be renamed to `## X.Y.Z — YYYY-MM-DD`; without that heading, the
-   release fails. The install pages' download links and image tag, and
-   `APP_VERSION` in `install.sh`, name the new version.
+   release fails. Every `vX.Y.Z` URL in `README.md` and `docs/install/`
+   (the download links and the links to read `install.sh` on GitHub), the
+   image tag there, and `APP_VERSION` in `install.sh` name the new version.
 2. `deploy.yml` deploys the tag in the same way as a push, so `/api/version`
    reports the exact version.
 3. `build.yml` passes it to ci-kit's `public-release.yml`, which waits until
