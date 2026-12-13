@@ -33,14 +33,16 @@ password `familyinator3000`; the data is reset every hour.
 ## Quick start
 
 You need Docker with Compose v2. In an empty directory, download the setup
-script, read it and run it:
+script and run it:
 
 ```bash
 mkdir familyinator && cd familyinator
 curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/install.sh
-less install.sh
 sh install.sh
 ```
+
+You can [read the script on GitHub](https://github.com/inator3000/familyinator3000/blob/v1.0.0/install.sh)
+before you run it.
 
 The script asks for the address, the port, the photo directory and the
 database (PostgreSQL alongside the app, or your own server), writes `.env`

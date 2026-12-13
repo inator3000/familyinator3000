@@ -11,11 +11,11 @@ To set up the app manually instead, follow [Docker Compose](./docker-compose).
 ```bash
 mkdir familyinator && cd familyinator
 curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0/install.sh
-less install.sh
 sh install.sh
 ```
 
-It is a short shell script; read it before you run it.
+It is a short shell script; you can [read it on GitHub](https://github.com/inator3000/familyinator3000/blob/v1.0.0/install.sh)
+before you run it.
 `curl -fsSL … | sh` also works, but then you run the script without reading it.
 
 ## Questions
