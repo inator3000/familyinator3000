@@ -386,7 +386,7 @@ url_host() { printf '%s' "$1" | sed 's#^[a-z]*://##; s#:[0-9]*$##'; }
 # check does: a loopback, private or link-local address, localhost, a
 # .localhost/.local/.home.arpa name, or a single-label name.
 is_local_host() {
-	h=$(printf '%s' "$1" | tr 'A-Z' 'a-z')
+	h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
 	h=${h%.}
 	case $h in
 	127.* | 10.* | 192.168.* | 169.254.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*)
