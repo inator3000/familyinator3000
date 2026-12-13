@@ -1,0 +1,232 @@
+name: Mirror to GitHub
+
+# Publishes exactly two kinds of ref to the public GitHub repository of the same
+# name: refs/heads/main and refs/tags/*. Nothing else leaves Gitea: no other
+# branches and no refs/pull/*, which on Gitea still point at commits from before
+# the history rewrite. That is why this is not Gitea's built-in push mirror.
+#
+# Triggers: a push to main, a manual run, and an hourly run. A tag is not a
+# trigger here: the ci-kit fleet contract allows no tag workflow besides the
+# managed tag deploy (deploy.yml) and the declared public release (build.yml),
+# so a new tag reaches GitHub with the next run (at most an hour, or dispatch
+# this workflow once the tag's deploy is green).
+#
+# Tags follow Gitea exactly: new and moved tags are force-pushed, tags deleted on
+# Gitea are deleted on GitHub. One exception: a v* tag whose commit carries
+# .github/workflows/ starts the image release on GitHub, so it is pushed only
+# once both of this repository's gates are green on that commit:
+# - release-ready: the pull request's `checks / release-ready (pull_request)`
+#   status; or, only for a commit from before the history rewrite (an
+#   ancestor of rewrite_tip, whose old SHA passed that gate), the
+#   `release-ready` job of a checks run dispatched on it (Actions > checks >
+#   Run workflow), which posts no status and does not run the release gate;
+# - `deploy / deploy (push)`: the commit was deployed to production, from main
+#   or from the tag (the status cannot tell the two apart).
+# A gate still running holds the tag with a notice until the next run. A gate
+# that failed, or a deployed commit that no checks run covers, fails the run
+# with an error and the tag stays off GitHub.
+#
+# Secret: organisation Actions secret XGITHUB_MIRROR_TOKEN, a fine-grained
+# GitHub token for the inator3000 repositories with Contents: write (push) and
+# Workflows: write (commits that touch .github/workflows/). An unset secret or a
+# GitHub repository that answers 404 (missing, or private and not covered by
+# the token) skips the run with a notice.
+
+on:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # The tag gate reads a dispatched checks run's jobs through the Actions API.
+  actions: read
+
+concurrency:
+  group: mirror-github-${{ gitea.repository }}
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # actions/checkout v4.4.0
+      - name: Check out full history with tags
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+
+      - name: Push main and tags to GitHub
+        shell: bash
+        env:
+          MIRROR_TOKEN: ${{ secrets.XGITHUB_MIRROR_TOKEN }}
+          GITEA_TOKEN: ${{ gitea.token }}
+          GITEA_API: ${{ gitea.api_url }}
+        run: |
+          set -euo pipefail
+          repo="${GITHUB_REPOSITORY##*/}"
+          github_url="https://github.com/inator3000/$repo.git"
+          github_api="https://api.github.com/repos/inator3000/$repo"
+          # main after the attribution-only history rewrite of 2026-12-12: commits up
+          # to it lost their pull request statuses with their old SHAs.
+          rewrite_tip=0680e50dae28e009c6bbcc6c2911fd47dbc6fa52
+
+          if [ -z "${MIRROR_TOKEN:-}" ]; then
+            echo "::notice::XGITHUB_MIRROR_TOKEN is not set; nothing mirrored"
+            exit 0
+          fi
+
+          answer="$(mktemp)"
+          status="$(curl -sS -o "$answer" -w '%{http_code}' --config - "$github_api" <<EOF || true
+          header = "Authorization: Bearer $MIRROR_TOKEN"
+          header = "Accept: application/vnd.github+json"
+          EOF
+          )"
+          case "$status" in
+            200) ;;
+            404)
+              echo "::notice::$github_api answers 404 (missing, or not covered by the token); nothing mirrored"
+              exit 0
+              ;;
+            *)
+              echo "::error::$github_api answered HTTP $status; nothing mirrored"
+              exit 1
+              ;;
+          esac
+          if ! python3 -c 'import json, sys; sys.exit(0 if json.load(open(sys.argv[1])).get("permissions", {}).get("push") else 1)' "$answer"; then
+            echo "::error::XGITHUB_MIRROR_TOKEN cannot push to $github_api (needs Contents: write); nothing mirrored"
+            exit 1
+          fi
+
+          # The auth header lives only in this process's environment: never in a
+          # URL, an argument list, .git/config or the log (no ::add-mask:: either:
+          # that line would itself carry it).
+          auth="$(printf 'x-access-token:%s' "$MIRROR_TOKEN" | base64 -w0)"
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
+          export GIT_TERMINAL_PROMPT=0
+
+          # Exactly Gitea's main and tags, whatever the checkout left behind.
+          git fetch --no-tags --force --prune origin \
+            "+refs/heads/main:refs/remotes/origin/main" \
+            "+refs/tags/*:refs/tags/*"
+          main_sha="$(git rev-parse refs/remotes/origin/main)"
+
+          # main: a plain push; a diverged GitHub main stops the run.
+          git push --no-verify "$github_url" "refs/remotes/origin/main:refs/heads/main"
+
+          gate() {  # gate <commit>: "success", "<release-ready>,<deploy>" states, or "unreadable"
+            local rewritten=0
+            git merge-base --is-ancestor "$1" "$rewrite_tip" 2>/dev/null && rewritten=1
+            python3 - "$1" "$rewritten" <<'PY'
+          import json, os, sys, urllib.request
+          api = os.environ["GITEA_API"] + "/repos/" + os.environ["GITHUB_REPOSITORY"]
+          sha = sys.argv[1]
+          def get(path):
+              req = urllib.request.Request(api + path, headers={"Authorization": "token " + os.environ["GITEA_TOKEN"]})
+              with urllib.request.urlopen(req, timeout=30) as answer:
+                  return json.load(answer)
+          try:
+              statuses = get("/commits/" + sha + "/status?limit=50").get("statuses") or []
+              found = {s.get("context", ""): (s.get("status") or s.get("state") or "none") for s in statuses}
+              ready = found.get("checks / release-ready (pull_request)", "none")
+              deploy = found.get("deploy / deploy (push)", "none")
+              if ready != "success" and sys.argv[2] == "1":
+                  # Only for a commit from before the rewrite: its tree passed the pull
+                  # request gate (release gate included) under its old SHA. A checks run
+                  # dispatched on it posts no status and skips the release gate, so its
+                  # release-ready job counts here and nowhere else.
+                  runs = get("/actions/runs?head_sha=" + sha + "&limit=50").get("workflow_runs") or []
+                  for run in runs:
+                      if not str(run.get("path", "")).startswith("ci.yml@"):
+                          continue
+                      if run.get("status") != "completed":
+                          ready = "pending" if ready == "none" else ready
+                          continue
+                      jobs = get("/actions/runs/" + str(run["id"]) + "/jobs?limit=100").get("jobs") or []
+                      if any(j.get("name") == "release-ready" and j.get("conclusion") == "success" for j in jobs):
+                          ready = "success"
+                          break
+          except Exception:
+              print("unreadable")
+              sys.exit(0)
+          print("success" if ready == deploy == "success" else ready + "," + deploy)
+          PY
+          }
+
+          # Proves early that the run can read both APIs the gate uses.
+          if ! python3 - "$main_sha" <<'PY'
+          import json, os, sys, urllib.request
+          api = os.environ["GITEA_API"] + "/repos/" + os.environ["GITHUB_REPOSITORY"]
+          for path in ("/commits/" + sys.argv[1] + "/status?limit=1", "/actions/runs?head_sha=" + sys.argv[1] + "&limit=1"):
+              req = urllib.request.Request(api + path, headers={"Authorization": "token " + os.environ["GITEA_TOKEN"]})
+              try:
+                  json.load(urllib.request.urlopen(req, timeout=30))
+              except Exception:
+                  sys.exit(1)
+          PY
+          then
+            echo "::warning::cannot read commit statuses or Actions runs from $GITEA_API; v* tags that need the gates will not be mirrored"
+          fi
+
+          declare -A on_github=()
+          while read -r object ref; do
+            case "$ref" in *"^{}") continue ;; esac
+            on_github["${ref#refs/tags/}"]="$object"
+          done < <(git ls-remote --tags "$github_url")
+
+          refspecs=()
+          held=0
+          failed=0
+          declare -A on_gitea=()
+          while read -r tag object; do
+            on_gitea["$tag"]=1
+            [ "${on_github[$tag]:-}" = "$object" ] && continue
+            commit="$(git rev-parse "refs/tags/$tag^{commit}")"
+            needs_gate=0
+            case "$tag" in
+              v*) git cat-file -e "$commit:.github/workflows" 2>/dev/null && needs_gate=1 ;;
+            esac
+            if [ "$needs_gate" = 1 ]; then
+              state="$(gate "$commit")"
+              if [ "$state" != success ]; then
+                held=$((held + 1))
+                case ",$state," in
+                  *,failure,* | *,error,* | ,none,success, )
+                    # Cannot turn green by waiting: a failed gate, or a deployed
+                    # commit that no checks run covers (a commit from before the
+                    # history rewrite: dispatch the checks workflow on it).
+                    echo "::error::tag $tag not mirrored: gates on $commit are $state (release-ready,deploy)"
+                    failed=1
+                    ;;
+                  ,unreadable,)
+                    echo "::warning::tag $tag held: the gates on $commit could not be read"
+                    ;;
+                  *)
+                    echo "::notice::tag $tag held until both gates are green on $commit (now $state)"
+                    ;;
+                esac
+                continue
+              fi
+            fi
+            refspecs+=("+refs/tags/$tag:refs/tags/$tag")
+          done < <(git for-each-ref refs/tags --format='%(refname:strip=2) %(objectname)')
+          deleted=0
+          for tag in "${!on_github[@]}"; do
+            if [ -z "${on_gitea[$tag]:-}" ]; then
+              refspecs+=(":refs/tags/$tag")
+              deleted=$((deleted + 1))
+            fi
+          done
+
+          # Tags are forced (+): a tag moved on Gitea moves on GitHub too.
+          if [ "${#refspecs[@]}" -gt 0 ]; then
+            git push --no-verify "$github_url" "${refspecs[@]}"
+          fi
+          echo "mirrored main $main_sha; tag refs: ${#on_gitea[@]} on Gitea, $((${#refspecs[@]} - deleted)) pushed, $deleted deleted, $held held"
+          exit "$failed"
