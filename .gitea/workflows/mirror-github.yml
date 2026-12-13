@@ -73,7 +73,7 @@ jobs:
           github_api="https://api.github.com/repos/inator3000/$repo"
           # main after the attribution-only history rewrite of 2026-12-12: commits up
           # to it lost their pull request statuses with their old SHAs.
-          rewrite_tip=0680e50dae28e009c6bbcc6c2911fd47dbc6fa52
+          rewrite_tip=f90eb2b3245a7fa91f6069004bfe019b1e39c322
 
           if [ -z "${MIRROR_TOKEN:-}" ]; then
             echo "::notice::XGITHUB_MIRROR_TOKEN is not set; nothing mirrored"
@@ -116,6 +116,12 @@ jobs:
             "+refs/heads/main:refs/remotes/origin/main" \
             "+refs/tags/*:refs/tags/*"
           main_sha="$(git rev-parse refs/remotes/origin/main)"
+          # A tip this repository does not have would silently treat every commit
+          # as one from after the rewrite.
+          if ! git cat-file -e "$rewrite_tip^{commit}" 2>/dev/null; then
+            echo "::error::rewrite_tip $rewrite_tip is not a commit of this repository; nothing mirrored"
+            exit 1
+          fi
 
           # main: a plain push; a diverged GitHub main stops the run.
           git push --no-verify "$github_url" "refs/remotes/origin/main:refs/heads/main"
