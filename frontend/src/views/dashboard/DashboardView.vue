@@ -475,7 +475,7 @@ function saved(person: PersonSummary) {
                 days.
                 <template v-if="upcomingWho === 'close'">
                   <RouterLink
-                    class="fam-quiet-link"
+                    class="ik-quiet-link"
                     :to="{ path: '/people', query: { close: 'true' } }"
                     >Your close family</RouterLink
                   ></template
