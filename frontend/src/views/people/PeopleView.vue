@@ -386,7 +386,7 @@ watch(
           >
           <p v-if="!hasHome" class="fam-close-hint">
             {{ SUGGEST_HINT }}
-            <RouterLink class="fam-quiet-link" :to="{ path: '/people' }"
+            <RouterLink class="ik-quiet-link" :to="{ path: '/people' }"
               >Find yourself in People</RouterLink
             >
           </p>

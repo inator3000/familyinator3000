@@ -3,7 +3,7 @@
 ## Unreleased
 
 - **Account and workspace pictures show again.** An uploaded account or workspace picture stayed blank: the account block, its menu, Settings → Account and General, the members list and the workspace switcher used the picture's address as a plain image, and the server answers `401` to an image request because it carries no sign-in token. They now load through the app's API connection with its token, like photos, and are cached and cleared on sign-out with them.
-- The People page's «Import GEDCOM» icon is frameless like the other page headers' icons (it was the last framed one), and the Dashboard's «Import it on People» link in an empty archive reads as part of its line (the kit's quiet link) instead of the browser's blue, purple once visited.
+- The People page's «Import GEDCOM» icon is frameless like the other page headers' icons (it was the last framed one), and the Dashboard's «Import it on People» link in an empty archive reads as part of its line (the kit's quiet link) instead of the browser's blue, purple once visited; the «Find yourself in People» hint under Close family's empty list uses the same quiet link.
 
 ## 1.0.0 — 2026-12-13
 
