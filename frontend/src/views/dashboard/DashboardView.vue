@@ -327,7 +327,7 @@ function saved(person: PersonSummary) {
         >
           <p class="home-note">
             Have a GEDCOM file?
-            <RouterLink :to="{ path: '/people', query: { import: '1' } }"
+            <RouterLink class="ik-quiet-link" :to="{ path: '/people', query: { import: '1' } }"
               >Import it on People</RouterLink
             >.
           </p>

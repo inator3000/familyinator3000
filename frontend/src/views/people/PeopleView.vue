@@ -295,7 +295,7 @@ watch(
         >
         <Button
           v-if="!isPhone"
-          variant="soft"
+          variant="quiet"
           icon-only
           aria-label="Import GEDCOM"
           title="Import GEDCOM"
