@@ -50,6 +50,7 @@ export default defineConfig({
           { text: 'Photos and storage', link: '/install/storage' },
           { text: 'Backup and restore', link: '/install/backup-and-restore' },
           { text: 'Upgrading', link: '/install/upgrading' },
+          { text: 'Troubleshooting', link: '/install/troubleshooting' },
         ],
       },
       {

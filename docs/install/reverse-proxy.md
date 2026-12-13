@@ -85,7 +85,9 @@ token rotation, replay detection and server-side revocation remain enabled.
 
 If you move the app to another address, update
 `BROWSER_SESSION_PUBLIC_ORIGIN` as well: sign-in, the single sign-on redirect
-URI and push notifications depend on it.
+URI and push notifications depend on it. A page opened at any other address
+cannot sign in, and says which address to open; to accept more than one, see
+[Troubleshooting](./troubleshooting).
 
 ::: details Cookies and tokens
 Browser sign-in keeps access tokens in memory and refresh sessions in

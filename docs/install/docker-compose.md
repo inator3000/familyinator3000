@@ -122,7 +122,9 @@ BROWSER_SESSION_ALLOW_INSECURE=1
 
 ::: warning
 The origin must match the address in the browser's address bar exactly,
-including the port; otherwise sign-in fails. The app does not start with a
+including the port; otherwise the sign-in page says which address to open
+([Troubleshooting](./troubleshooting)). List other addresses in
+`BROWSER_SESSION_ALLOWED_ORIGINS`. The app does not start with a
 public HTTP origin: in this mode only localhost and local network addresses
 are accepted. Web Push does not work without HTTPS.
 :::

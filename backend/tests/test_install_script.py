@@ -243,6 +243,77 @@ def test_a_lan_address_without_https(tmp_path: Path) -> None:
     assert env["APP_PORT"] == "9400"
 
 
+def test_other_addresses_are_written_for_the_app_and_can_be_cleared(tmp_path: Path) -> None:
+    target = tmp_path / "family"
+    _run(
+        target,
+        "--url",
+        "http://192.168.31.101:9100",
+        "--other-urls",
+        " http://10.12.255.5:9100/ ,, http://family.local:9100",
+    )
+
+    env = _env(target)
+    assert env["BROWSER_SESSION_PUBLIC_ORIGIN"] == "http://192.168.31.101:9100"
+    assert env["BROWSER_SESSION_ALLOWED_ORIGINS"] == (
+        "http://10.12.255.5:9100,http://family.local:9100"
+    )
+    assert env["BROWSER_SESSION_ALLOW_INSECURE"] == "1"
+    config = _compose_config(target)
+    if config is not None:
+        app_environment = config["services"]["app"]["environment"]
+        assert app_environment["BROWSER_SESSION_ALLOWED_ORIGINS"] == (
+            "http://10.12.255.5:9100,http://family.local:9100"
+        )
+
+    # A re-run keeps them unless told otherwise; - clears them.
+    _run(target, "--port", "9200")
+    assert _env(target)["BROWSER_SESSION_ALLOWED_ORIGINS"] == (
+        "http://10.12.255.5:9100,http://family.local:9100"
+    )
+    _run(target, "--other-urls", "-")
+    assert "BROWSER_SESSION_ALLOWED_ORIGINS" not in _env(target)
+
+
+def test_without_other_addresses_nothing_is_written(tmp_path: Path) -> None:
+    target = tmp_path / "family"
+    _run(target, "--url", "https://family.example.com")
+
+    assert "BROWSER_SESSION_ALLOWED_ORIGINS" not in _env(target)
+
+
+@pytest.mark.parametrize(
+    ("url", "others"),
+    [
+        # An https address's cookies are never sent to a plain-HTTP one.
+        ("https://family.example.com", "http://192.168.1.20:9100"),
+        ("http://192.168.1.20:9100", "http://10.0.0.5:9100/family"),
+        ("http://192.168.1.20:9100", "family.local"),
+    ],
+)
+def test_other_addresses_that_cannot_work_are_refused(
+    tmp_path: Path, url: str, others: str
+) -> None:
+    target = tmp_path / "family"
+    result = _run(target, "--url", url, "--other-urls", others, check=False)
+
+    assert result.returncode != 0
+    assert "address" in result.stderr
+    assert not (target / ".env").exists()
+
+
+def test_switching_to_https_refuses_kept_http_other_addresses(tmp_path: Path) -> None:
+    target = tmp_path / "family"
+    _run(target, "--url", "http://192.168.1.20:9100", "--other-urls", "http://10.0.0.5:9100")
+    before = (target / ".env").read_text()
+
+    result = _run(target, "--url", "https://family.example.com", check=False)
+
+    assert result.returncode != 0
+    assert "--other-urls -" in result.stderr
+    assert (target / ".env").read_text() == before
+
+
 def _stub(directory: Path, name: str, output: str | None) -> None:
     script = directory / name
     script.write_text("#!/bin/sh\n" + (f"printf '%s\\n' '{output}'\n" if output else "exit 1\n"))

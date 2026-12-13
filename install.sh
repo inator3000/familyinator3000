@@ -74,6 +74,9 @@ variable shown in brackets.
                        (default: this script's directory)
   --url URL            the address people open, such as
                        https://family.example.com   [${OPT_PREFIX}_URL]
+  --other-urls LIST    other addresses people open, comma-separated, such
+                       as a second LAN address; - for none. Each keeps its
+                       own sign-in, and links use --url   [${OPT_PREFIX}_OTHER_URLS]
   --bind ADDRESS       the host address the port listens on: 127.0.0.1
                        behind a reverse proxy, 0.0.0.0 for all
                        interfaces   [${OPT_PREFIX}_BIND]
@@ -109,6 +112,7 @@ env_opt() {
 
 opt_dir=
 opt_url=$(env_opt URL)
+opt_other_urls=$(env_opt OTHER_URLS)
 opt_bind=$(env_opt BIND)
 opt_port=$(env_opt PORT)
 eval "opt_files=\${$APP_FILES_KEY:-}"
@@ -128,6 +132,7 @@ while [ "$#" -gt 0 ]; do
 	case $1 in
 	--dir) need_arg "$@"; opt_dir=$2; shift ;;
 	--url) need_arg "$@"; opt_url=$2; shift ;;
+	--other-urls) need_arg "$@"; opt_other_urls=$2; shift ;;
 	--bind) need_arg "$@"; opt_bind=$2; shift ;;
 	--port) need_arg "$@"; opt_port=$2; shift ;;
 	--files) need_arg "$@"; opt_files=$2; shift ;;
@@ -354,6 +359,27 @@ check_url() {
 	esac
 	case $1 in *[\ \"\'\#\?\$\\]*) return 1 ;; esac
 }
+# check_others LIST MAIN: LIST is comma-separated origins (spaces and a
+# trailing / dropped, - for none); sets $others_out to them, joined by
+# commas. An https:// MAIN address takes only https:// ones: its cookies are
+# never sent over plain HTTP.
+check_others() {
+	others_out=
+	[ "$1" != - ] || return 0
+	rest=$1
+	while [ -n "$rest" ]; do
+		case $rest in
+		*,*) item=${rest%%,*}; rest=${rest#*,} ;;
+		*) item=$rest; rest= ;;
+		esac
+		item=$(printf '%s' "$item" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')
+		item=${item%/}
+		[ -n "$item" ] || continue
+		check_url "$item" || return 1
+		case $2 in https://*) case $item in http://*) return 1 ;; esac ;; esac
+		others_out=${others_out:+$others_out,}$item
+	done
+}
 url_host() { printf '%s' "$1" | sed 's#^[a-z]*://##; s#:[0-9]*$##'; }
 url_port() { printf '%s' "$1" | sed -n 's#^[a-z]*://[^/]*:\([0-9][0-9]*\)$#\1#p'; }
 is_loopback() {
@@ -395,6 +421,7 @@ asyncpg_url() {
 
 # Current settings (a re-run), then the options over them.
 cur_url=$(env_get BROWSER_SESSION_PUBLIC_ORIGIN)
+cur_others=$(env_get BROWSER_SESSION_ALLOWED_ORIGINS)
 cur_bind=$(env_get APP_BIND_ADDRESS)
 cur_port=$(env_get APP_PORT)
 cur_files=$(env_get "$APP_FILES_KEY")
@@ -410,6 +437,7 @@ if [ "$first_install" = 0 ]; then
 fi
 
 url=${opt_url:-$cur_url}
+others=${opt_other_urls:-$cur_others}
 bind=${opt_bind:-$cur_bind}
 port=${opt_port:-${cur_port:-$APP_DEFAULT_PORT}}
 files=${opt_files:-${cur_files:-$APP_FILES_DEFAULT}}
@@ -460,6 +488,17 @@ ask_settings() {
 	done
 	follow_port "$candidate"
 	url=$candidate
+	tell ""
+	tell "Other addresses people will open, if any, comma-separated: a second LAN"
+	tell "address, say. Each keeps its own sign-in; links use the address above."
+	[ -z "$others" ] || tell "(Enter keeps them; - for none)"
+	while :; do
+		ask "Other addresses (comma-separated)" "$others"
+		check_others "$answer" "$url" && break
+		tell "  Enter addresses such as http://10.0.0.5:$APP_DEFAULT_PORT, without a path; with an https:// address above, only https:// ones."
+		[ "$interactive" = 1 ] || die "not a list of addresses: $answer"
+	done
+	others=$others_out
 	default_bind=$bind
 	if [ -z "$default_bind" ]; then
 		case $url in
@@ -532,6 +571,7 @@ ask_settings() {
 
 show_settings() {
 	say "  Address:       $url"
+	[ -z "$others" ] || say "  Also opened at: $others"
 	say "  Listens on:    $bind:$port"
 	say "  Files:         $files ($APP_FILES_WHAT)"
 	if [ "$database" = bundled ]; then
@@ -568,6 +608,10 @@ else
 		fi
 	fi
 fi
+# Whatever set them (an answer, --other-urls, .env), they must suit the address.
+check_others "$others" "$url" ||
+	die "other addresses: '$others' must be comma-separated addresses without a path, and https:// ones with an https:// address (--other-urls - for none)"
+others=$others_out
 case $url in
 http://*)
 	if ! is_loopback "$url" && [ "$bind" = 127.0.0.1 ]; then
@@ -611,6 +655,11 @@ case $url in
 http://*) env_set BROWSER_SESSION_ALLOW_INSECURE 1 ;;
 *) [ -z "$(env_get BROWSER_SESSION_ALLOW_INSECURE)" ] || env_unset BROWSER_SESSION_ALLOW_INSECURE ;;
 esac
+if [ -n "$others" ]; then
+	env_set BROWSER_SESSION_ALLOWED_ORIGINS "$others"
+elif [ -n "$(env_get BROWSER_SESSION_ALLOWED_ORIGINS)" ]; then
+	env_unset BROWSER_SESSION_ALLOWED_ORIGINS
+fi
 env_set APP_BIND_ADDRESS "$bind"
 env_set APP_PORT "$port"
 env_set "$APP_FILES_KEY" "$files"

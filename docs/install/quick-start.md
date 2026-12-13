@@ -25,6 +25,7 @@ Each question shows a default value; press Enter to accept it.
 | Question | Setting |
 | --- | --- |
 | **Address**: the URL people open in the browser, such as `https://family.example.com` | `BROWSER_SESSION_PUBLIC_ORIGIN`. An `http://` address (a test on your own network) also sets `BROWSER_SESSION_ALLOW_INSECURE=1` |
+| **Other addresses**: more addresses people open, comma-separated, such as a second local network address; Enter for none, `-` to remove them on a re-run | `BROWSER_SESSION_ALLOWED_ORIGINS` ([Troubleshooting](./troubleshooting#keep-this-address-as-well)) |
 | **Listen address**: `127.0.0.1` when a [reverse proxy](./reverse-proxy) on the same machine forwards to the app, `0.0.0.0` to listen on all interfaces | `APP_BIND_ADDRESS` |
 | **Port**, 9100 by default | `APP_PORT` |
 | **Directory** for photos and scans, `./family-files` by default | `FAMILY_FILES_HOST_DIR` ([Photos and storage](./storage)) |
@@ -85,6 +86,7 @@ FAMILY_ADMIN_PASSWORD='a long password' \
 | Option | Environment | |
 | --- | --- | --- |
 | `--url URL` | `FAMILY_URL` | The address |
+| `--other-urls LIST` | `FAMILY_OTHER_URLS` | Other addresses, comma-separated; `-` for none |
 | `--bind ADDRESS` | `FAMILY_BIND` | The listen address |
 | `--port PORT` | `FAMILY_PORT` | The port |
 | `--files DIR` | `FAMILY_FILES_HOST_DIR` | The photo directory |

@@ -34,6 +34,7 @@ Only used when PostgreSQL runs alongside the app ([Requirements](../install/requ
 | `APP_PORT` | `9100` | The host port the app is published on |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1,172.16.0.0/12` | Addresses whose `X-Forwarded-*` headers are trusted. Restrict it to your proxy |
 | `BROWSER_SESSION_ALLOW_INSECURE` | unset | `1` allows a plain HTTP origin, for localhost and local network addresses only |
+| `BROWSER_SESSION_ALLOWED_ORIGINS` | unset | Other addresses people open, comma-separated, such as `http://10.0.0.5:9100,http://family.local:9100`. Each is checked like `BROWSER_SESSION_PUBLIC_ORIGIN` and keeps its own sign-in; notification links and single sign-on use the main address ([Troubleshooting](../install/troubleshooting#keep-this-address-as-well)) |
 | `CORS_ORIGINS` | unset | Other origins allowed to call the API, comma-separated. Not needed for the web app |
 | `JWT_ACCESS_TTL_MIN` | `10` | Access token lifetime in minutes; the web app renews tokens automatically |
 | `JWT_REFRESH_TTL_DAYS` | `30` | How many days a sign-in on a device lasts |
