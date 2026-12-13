@@ -14,18 +14,14 @@ import {
   workspaceStore,
   type User,
 } from '../api/client'
-import { images } from '../lib/media'
 
 export const useAuthStore = defineStore('auth', () => {
   const auth = createAuthStoreController<User, EntityId>({
     loadUser: kit.me,
     hasCredentials,
     restoreSession,
-    // Images fetched with this session's credentials go with it.
-    clearCredentials: () => {
-      clearTokens()
-      images.clear()
-    },
+    // clearTokens also releases the images fetched with this session's credentials.
+    clearCredentials: clearTokens,
     logoutSession,
     revokeAllSessions,
     workspace: workspaceStore,

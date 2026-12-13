@@ -1,30 +1,13 @@
-import { type AuthedImages, createAuthedImages, PHOTO_ACCEPT } from '@inator3000/ui-kit/v2'
-import { archiveFoundReadOnly, transport, workspaceStore } from '../api/client'
+import { PHOTO_ACCEPT } from '@inator3000/ui-kit/v2'
+import { archiveFoundReadOnly, images, transport, workspaceStore } from '../api/client'
 import type { Box, MediaKind, MediaRecord, MediaUploaded } from '../api/contracts'
 
 // Images answer only with the API's credentials, which an <img src> cannot
-// send: they load through the kit's loader on the app's transport (cached
-// thumbnails, one original at a time), cleared with the credentials.
-export const images = createAuthedImages(transport, { maxCached: 400 })
-
-/**
- * What account and workspace pictures load through (App's `provideAccountAvatars`): the
- * API's own (an upload, `/api/avatars/…`) with its credentials, through `images`; an
- * account's picture link on another site (`avatar_url`, an https URL set through
- * PATCH /auth/me) as it is, since the transport sends credentials to the API only.
- */
-export const avatarImages: AuthedImages = {
-  ...images,
-  objectUrl: (url) => (onAnotherSite(url) ? Promise.resolve(url) : images.objectUrl(url)),
-}
-
-function onAnotherSite(url: string): boolean {
-  try {
-    return new URL(url, window.location.href).origin !== window.location.origin
-  } catch {
-    return false
-  }
-}
+// send: they load through the API context's images on the app's transport
+// (cached thumbnails, one original at a time), cleared with the credentials.
+// The same images are the kit's default for AccountAvatar and WorkspaceAvatar,
+// and a picture link on another site (avatar_url) shows as it is.
+export { images }
 
 /** What a tile needs of a media item (a summary, a target's ref, a record). */
 export interface MediaTileItem {

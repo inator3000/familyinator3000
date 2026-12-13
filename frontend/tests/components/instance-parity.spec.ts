@@ -132,6 +132,7 @@ describe('Thinginator parity in Settings', () => {
   })
 
   it('shows the uploaded picture before the older picture link and offers an upload', async () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:family/uploaded')
     await signIn(false, UPLOADED)
     ;({ wrapper } = await openSettings('account'))
     await flushPromises()
@@ -139,7 +140,11 @@ describe('Thinginator parity in Settings', () => {
     const shown = [...document.body.querySelectorAll<HTMLImageElement>('dialog[open] img')].map(
       (img) => img.getAttribute('src'),
     )
-    expect(shown).toContain(UPLOADED)
+    // The upload is loaded through the API (it answers only with the token) and shown as an
+    // object URL; the older link is not shown.
+    const requested = mocks.fetcher.mock.calls.map(([input]) => endpoint(input))
+    expect(requested).toContain(UPLOADED.replace(/^\/api/, ''))
+    expect(shown).toContain('blob:family/uploaded')
     expect(shown).not.toContain(LINK)
     // A picture to change or remove, through the kit's cropping upload.
     expect(document.body.querySelector('dialog[open] input[type="file"]')).not.toBeNull()

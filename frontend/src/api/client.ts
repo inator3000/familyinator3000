@@ -122,10 +122,15 @@ const apiContext = createInatorApiContext({
     timeoutMs: 15_000,
     paths: ['/auth/me', '/auth/logout', '/auth/revoke-all'],
   },
+  // The API's images (photos, thumbnails, account and workspace pictures) load
+  // through the transport with its credentials; an archive's grid keeps more
+  // thumbnails than the kit's default. clearTokens releases them.
+  images: { maxCached: 400 },
 })
 export const {
   transport,
   workspaceStore,
+  images,
   hasCredentials,
   restoreSession,
   setTokensFromResponse,
