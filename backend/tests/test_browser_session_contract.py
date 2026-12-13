@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 import pytest
-
 from inator_backend_kit import browser_session_config_from_env
 
 from db.models import BrowserSession
