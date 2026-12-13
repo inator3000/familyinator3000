@@ -289,10 +289,13 @@ def test_without_other_addresses_nothing_is_written(tmp_path: Path) -> None:
         ("https://family.example.com", "http://192.168.1.20:9100"),
         ("http://192.168.1.20:9100", "http://10.0.0.5:9100/family"),
         ("http://192.168.1.20:9100", "family.local"),
-        # The app refuses a public plain-HTTP origin at start.
+        # The app refuses a public plain-HTTP origin at start, and takes
+        # 127.1 or 10.0.0.256 for a public name.
         ("http://192.168.1.20:9100", "http://family.example.com:9100"),
-        ("http://192.168.1.20:9100", "http://203.0.113.5:9100"),
+        ("http://192.168.1.20:9100", "http://1.1.1.1:9100"),
         ("http://192.168.1.20:9100", "http://2130706433:9100"),
+        ("http://192.168.1.20:9100", "http://127.1:9100"),
+        ("http://192.168.1.20:9100", "http://10.0.0.256:9100"),
     ],
 )
 def test_other_addresses_that_cannot_work_are_refused(

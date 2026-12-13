@@ -384,16 +384,26 @@ check_others() {
 url_host() { printf '%s' "$1" | sed 's#^[a-z]*://##; s#:[0-9]*$##'; }
 # is_local_host HOST: a host the app accepts over plain HTTP, as the kit's
 # check does: a loopback, private or link-local address, localhost, a
-# .localhost/.local/.home.arpa name, or a single-label name.
+# .localhost/.local/.home.arpa name, or a single-label name. It is stricter
+# than the app on purpose for rarer forms (the documentation ranges, other
+# IPv6 spellings): a refusal here only asks for the address again.
 is_local_host() {
 	h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
 	h=${h%.}
 	case $h in
 	127.* | 10.* | 192.168.* | 169.254.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].*)
-		case $h in *[!0-9.]*) return 1 ;; esac
+		# Exactly four octets 0-255 without a leading zero: 127.1 and
+		# 10.0.0.256 are names to the app, not addresses, and refused.
+		printf '%s' "$h" | awk -F. 'NF != 4 { exit 1 }
+			{ for (i = 1; i <= 4; i++) if ($i !~ /^(0|[1-9][0-9]?[0-9]?)$/ || $i > 255) exit 1 }'
+		return
+		;;
+	'[::1]') return 0 ;;
+	# Private (fc00::/7) and link-local (fe80::/10), by the full first group.
+	'[f'[cd][0-9a-f][0-9a-f]:*']' | '[fe'[89ab][0-9a-f]:*']')
+		case $h in *[!0-9a-f:.[\]]*) return 1 ;; esac
 		return 0
 		;;
-	'[::1]' | '[fc'*']' | '[fd'*']' | '[fe8'*']' | '[fe9'*']' | '[fea'*']' | '[feb'*']') return 0 ;;
 	'['*) return 1 ;;
 	localhost | *.localhost | *.local | home.arpa | *.home.arpa) return 0 ;;
 	'' | *[!0-9a-z-]*) return 1 ;;
