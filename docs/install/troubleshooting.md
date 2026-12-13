@@ -4,10 +4,10 @@
 
 The sign-in page says, for example:
 
-> This page is open at http://127.0.0.1:9100, but the app’s address is
-> http://localhost:9100.
+> This page is open at `http://127.0.0.1:9100`, but the app’s address is
+> `http://localhost:9100`.
 
-and offers **Open http://localhost:9100**. The app only accepts sign-ins from
+and offers **Open `http://localhost:9100`**. The app only accepts sign-ins from
 pages opened at its own address, `BROWSER_SESSION_PUBLIC_ORIGIN` in `.env`
 (the **Address** question of the [setup script](./quick-start)). A browser
 sends the page's address with every sign-in, and a session from any other
