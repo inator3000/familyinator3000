@@ -385,8 +385,8 @@ url_host() { printf '%s' "$1" | sed 's#^[a-z]*://##; s#:[0-9]*$##'; }
 # is_local_host HOST: a host the app accepts over plain HTTP, as the kit's
 # check does: a loopback, private or link-local address, localhost, a
 # .localhost/.local/.home.arpa name, or a single-label name. It is stricter
-# than the app on purpose for rarer forms (the documentation ranges, other
-# IPv6 spellings): a refusal here only asks for the address again.
+# than the app on purpose for rarer forms (the documentation ranges, IPv6
+# addresses other than [::1]): a refusal here only asks for the address again.
 is_local_host() {
 	h=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
 	h=${h%.}
@@ -398,12 +398,9 @@ is_local_host() {
 			{ for (i = 1; i <= 4; i++) if ($i !~ /^(0|[1-9][0-9]?[0-9]?)$/ || $i > 255) exit 1 }'
 		return
 		;;
+	# IPv6: loopback only. A LAN address is easier given as IPv4 or a name,
+	# and a refusal here only asks again.
 	'[::1]') return 0 ;;
-	# Private (fc00::/7) and link-local (fe80::/10), by the full first group.
-	'[f'[cd][0-9a-f][0-9a-f]:*']' | '[fe'[89ab][0-9a-f]:*']')
-		case $h in *[!0-9a-f:.[\]]*) return 1 ;; esac
-		return 0
-		;;
 	'['*) return 1 ;;
 	localhost | *.localhost | *.local | home.arpa | *.home.arpa) return 0 ;;
 	'' | *[!0-9a-z-]*) return 1 ;;

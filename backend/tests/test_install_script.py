@@ -250,26 +250,26 @@ def test_other_addresses_are_written_for_the_app_and_can_be_cleared(tmp_path: Pa
         "--url",
         "http://192.168.31.101:9100",
         "--other-urls",
-        " http://10.12.255.5:9100/ ,, http://family.local:9100",
+        " http://10.12.255.5:9100/ ,, http://family.local:9100, http://[::1]:9100",
     )
 
     env = _env(target)
     assert env["BROWSER_SESSION_PUBLIC_ORIGIN"] == "http://192.168.31.101:9100"
     assert env["BROWSER_SESSION_ALLOWED_ORIGINS"] == (
-        "http://10.12.255.5:9100,http://family.local:9100"
+        "http://10.12.255.5:9100,http://family.local:9100,http://[::1]:9100"
     )
     assert env["BROWSER_SESSION_ALLOW_INSECURE"] == "1"
     config = _compose_config(target)
     if config is not None:
         app_environment = config["services"]["app"]["environment"]
         assert app_environment["BROWSER_SESSION_ALLOWED_ORIGINS"] == (
-            "http://10.12.255.5:9100,http://family.local:9100"
+            "http://10.12.255.5:9100,http://family.local:9100,http://[::1]:9100"
         )
 
     # A re-run keeps them unless told otherwise; - clears them.
     _run(target, "--port", "9200")
     assert _env(target)["BROWSER_SESSION_ALLOWED_ORIGINS"] == (
-        "http://10.12.255.5:9100,http://family.local:9100"
+        "http://10.12.255.5:9100,http://family.local:9100,http://[::1]:9100"
     )
     _run(target, "--other-urls", "-")
     assert "BROWSER_SESSION_ALLOWED_ORIGINS" not in _env(target)
@@ -296,6 +296,11 @@ def test_without_other_addresses_nothing_is_written(tmp_path: Path) -> None:
         ("http://192.168.1.20:9100", "http://2130706433:9100"),
         ("http://192.168.1.20:9100", "http://127.1:9100"),
         ("http://192.168.1.20:9100", "http://10.0.0.256:9100"),
+        ("http://192.168.1.20:9100", "http://10.0.0.1.5:9100"),
+        ("http://192.168.1.20:9100", "http://10.0.0.05:9100"),
+        # IPv6: only loopback is offered.
+        ("http://192.168.1.20:9100", "http://[fd00::1]:9100"),
+        ("http://192.168.1.20:9100", "http://[fd00:::1]:9100"),
     ],
 )
 def test_other_addresses_that_cannot_work_are_refused(
