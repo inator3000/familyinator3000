@@ -54,7 +54,13 @@ function respond(pathname: string, authorization: string | null): Response {
       locale: 'en',
       is_admin: false,
       workspaces: [
-        { id: WORKSPACE, name: 'Personal', role: 'owner', kind: 'personal', avatar: WORKSPACE_PICTURE },
+        {
+          id: WORKSPACE,
+          name: 'Personal',
+          role: 'owner',
+          kind: 'personal',
+          avatar: WORKSPACE_PICTURE,
+        },
       ],
       default_workspace_id: WORKSPACE,
     })
