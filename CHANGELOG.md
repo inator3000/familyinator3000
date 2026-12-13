@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Account and workspace pictures show again.** An uploaded account or workspace picture stayed blank: the account block, its menu, Settings → Account and General, the members list and the workspace switcher used the picture's address as a plain image, and the server answers `401` to an image request because it carries no sign-in token. They now load through the app's API connection with its token, like photos, and are cached and cleared on sign-out with them.
+
 ## 1.0.0 — 2026-12-13
 
 The first public release, under the [AGPL-3.0](LICENSE). The source, the releases and this changelog are on [GitHub](https://github.com/inator3000/familyinator3000), the documentation is at https://family.inator3000.app, and the image is `ghcr.io/inator3000/familyinator3000:1.0.0`.

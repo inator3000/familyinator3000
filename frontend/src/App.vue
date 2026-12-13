@@ -10,6 +10,7 @@ import {
   navIcons,
   newWorkspaceDialogOpen,
   PageRouterView,
+  provideAccountAvatars,
   switchWorkspace,
   useModalRoute,
 } from '@inator3000/ui-kit/v2'
@@ -17,6 +18,7 @@ import '@inator3000/ui-kit/style/core.css'
 import { kit } from './api/client'
 import { searchSources } from './lib/globalSearch'
 import { archiveReadOnlyText } from './lib/imports'
+import { images } from './lib/media'
 import { useArchiveImportStore } from './stores/archiveImport'
 import { useAuthStore } from './stores/auth'
 import AppBell from './components/AppBell.vue'
@@ -27,6 +29,11 @@ import AppSettings from './views/settings/AppSettings.vue'
 const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
+
+// Account and workspace pictures (the account block, Settings, members) are served only
+// with the API's credentials, which an <img src> cannot send: every AccountAvatar and
+// WorkspaceAvatar loads them through the app's authed images, as photos do.
+provideAccountAvatars(images)
 
 const isPublic = computed(() => !!route.meta.public)
 // A public demo (FAMILY_DEMO=1) says so above the account; GET /demo tells.
