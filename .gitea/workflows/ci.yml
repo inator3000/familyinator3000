@@ -56,9 +56,10 @@ jobs:
       - name: Check links between pages and their anchors
         run: npm run docs:check-links
 
-  # install.sh, the self-hoster's setup script: POSIX sh that shellcheck
-  # accepts, and the files it writes are a configuration Compose accepts
-  # (backend/tests/test_install_script.py checks what is in them).
+  # install.sh, the self-hoster's setup script (inator-backend-kit's template
+  # with install.toml's values; backend/tests/test_install_script.py fails on
+  # a stale copy): POSIX sh that shellcheck accepts, and the files it writes
+  # are a configuration Compose accepts.
   install-script:
     name: install-script
     runs-on: ubuntu-latest

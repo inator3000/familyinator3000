@@ -18,7 +18,9 @@
 
 # --- The app ----------------------------------------------------------------
 # Everything that names this app is in this block; the rest of the script is
-# the same for another app with the same Compose layout.
+# the same for another app with the same Compose layout. The script is made
+# from inator-backend-kit's template (inator_backend_kit/installer) and the
+# values in this repository's install.toml: change them there.
 APP_TITLE="Familyinator 3000"
 # The release this script belongs to: the Compose file and .env.example come
 # from its tag (v$APP_VERSION), and the image defaults to it.
@@ -26,6 +28,8 @@ APP_VERSION=1.0.0
 APP_IMAGE_REPO=ghcr.io/inator3000/familyinator3000
 APP_RAW_BASE=https://raw.githubusercontent.com/inator3000/familyinator3000
 APP_DOCS=https://family.inator3000.app
+# The docs page that lists every setting, below APP_DOCS.
+APP_CONFIG_PAGE=reference/configuration
 # docker-compose.yml's host port when APP_PORT is unset.
 APP_DEFAULT_PORT=9100
 # The bundled PostgreSQL's role and database, as docker-compose.postgres.yml
@@ -36,6 +40,8 @@ APP_DB_NAME=familyinator
 APP_FILES_KEY=FAMILY_FILES_HOST_DIR
 APP_FILES_DEFAULT=./family-files
 APP_FILES_WHAT="photos and scans"
+# The named volume that holds the app's keys (back it up with the database).
+APP_KEYS_VOLUME=data-secrets
 # Settings this script takes from the environment start with this prefix:
 # FAMILY_URL, FAMILY_IMAGE, FAMILY_ADMIN_PASSWORD... (see --help).
 OPT_PREFIX=FAMILY
@@ -101,7 +107,7 @@ variable shown in brackets.
   --help, -h           show this help
 
 Optional features (single sign-on, ntfy, Web Push, the map) can be set in
-.env later: $APP_DOCS/reference/configuration
+.env later: $APP_DOCS/$APP_CONFIG_PAGE
 EOF
 }
 
@@ -836,5 +842,5 @@ fi
 case $url in
 https://*) say "Configure your reverse proxy to forward to $bind:$port: $APP_DOCS/install/reverse-proxy" ;;
 esac
-say "Back up the database, $files and the data-secrets volume: $APP_DOCS/install/backup-and-restore"
-say "Single sign-on, notifications and other settings: $APP_DOCS/reference/configuration"
+say "Back up the database, $files and the $APP_KEYS_VOLUME volume: $APP_DOCS/install/backup-and-restore"
+say "Optional features (single sign-on, ntfy, Web Push, the map) and every other setting: $APP_DOCS/$APP_CONFIG_PAGE"

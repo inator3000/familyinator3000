@@ -1,0 +1,23 @@
+# The values of install.sh's app block. The script itself is
+# inator-backend-kit's template (docs/installer.md in the kit); after changing
+# this file or moving to a new kit, render it again from the repository root:
+#   uv run --project backend python -m inator_backend_kit.installer render install.toml -o install.sh
+# backend/tests/test_install_script.py fails while install.sh is out of date.
+title = "Familyinator 3000"
+version = "1.0.0"
+version_from = "backend/pyproject.toml"
+image_repo = "ghcr.io/inator3000/familyinator3000"
+raw_base = "https://raw.githubusercontent.com/inator3000/familyinator3000"
+docs = "https://family.inator3000.app"
+config_page = "reference/configuration"
+example_url = "https://family.example.com"
+default_port = 9100
+db_name = "familyinator"
+files_key = "FAMILY_FILES_HOST_DIR"
+files_default = "./family-files"
+files_what = "photos and scans"
+keys_volume = "data-secrets"
+optional_features = "single sign-on, ntfy, Web Push, the map"
+env_prefix = "FAMILY"
+python = "/app/backend/.venv/bin/python"
+auth_bundle = "app.main:auth"
