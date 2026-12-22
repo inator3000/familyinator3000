@@ -82,12 +82,18 @@ def open_file(name: str, data: bytes, wanted: str | None, scan: bool) -> File:
     return File(name, data, stored, kind)
 
 
+def title_of(name: str) -> str:
+    """The title of a photo nobody named: its file's name."""
+
+    return (decode.title_from_name(name) or "Photo")[:500]
+
+
 def media_row(item: MediaRec, file: File, place_id: UUID | None) -> dict[str, Any]:
     """The media item's columns: the file's own and what its record said."""
 
     return {
         "kind": file.kind,
-        "title": (item.title or decode.title_from_name(file.name) or "Photo")[:500],
+        "title": item.title[:500] if item.title else title_of(file.name),
         "description": item.note,
         "file_name": decode.clean_name(file.name, file.kind),
         "content_type": file.stored.content_type,
@@ -303,4 +309,5 @@ __all__ = [
     "portrait_row",
     "record_of",
     "ref_of",
+    "title_of",
 ]

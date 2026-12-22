@@ -72,6 +72,7 @@ IMPORT_TOO_LARGE = "import.too_large"
 IMPORT_UNREADABLE = "import.unreadable"
 IMPORT_RELATION = "import.relation_choice"
 MISSING_MEDIA_NOT_FOUND = "missing_media.not_found"
+MISSING_MEDIA_NOT_WAITING = "missing_media.not_waiting"
 NAME_FORM_NOT_FOUND = "name_form.not_found"
 NAME_FORM_DUPLICATE = "name_form.duplicate"
 NAME_FORM_EXACT_NEEDS_NAME = "name_form.exact_needs_name"
@@ -92,6 +93,7 @@ NOT_FOUND_ERRORS = (
     PORTRAIT_NOT_FOUND,
     IMPORT_NOT_FOUND,
     MISSING_MEDIA_NOT_FOUND,
+    MISSING_MEDIA_NOT_WAITING,
     NAME_FORM_NOT_FOUND,
 )
 CONFLICT_ERRORS = (
@@ -583,6 +585,13 @@ def import_relation_choice(index: int) -> InvalidInputError:
         IMPORT_RELATION,
         "Not one of the claims the file's families disagree on: read the preview again",
         params={"path": f"relations.{index}"},
+    )
+
+
+def media_not_waiting() -> NotFoundError:
+    return NotFoundError(
+        MISSING_MEDIA_NOT_WAITING,
+        "No photo with this id waits for a choice: it may have one by now",
     )
 
 

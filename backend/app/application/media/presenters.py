@@ -45,9 +45,17 @@ def box_out(row: object, prefix: str) -> dict | None:
     }
 
 
-def _fields(media: Media, places: PlaceIndex) -> dict:
+def picture_urls(media: Media) -> dict[str, str | None]:
     image = is_image(media)
     base = f"/api/media/{media.id}"
+    return {
+        "thumbnail_url": f"{base}/thumbnail" if image else None,
+        "preview_url": f"{base}/preview" if image else None,
+        "file_url": f"{base}/file",
+    }
+
+
+def _fields(media: Media, places: PlaceIndex) -> dict:
     return {
         "id": media.id,
         "kind": media.kind,
@@ -57,9 +65,7 @@ def _fields(media: Media, places: PlaceIndex) -> dict:
         "content_type": media.content_type,
         "width": media.width,
         "height": media.height,
-        "thumbnail_url": f"{base}/thumbnail" if image else None,
-        "preview_url": f"{base}/preview" if image else None,
-        "file_url": f"{base}/file",
+        **picture_urls(media),
     }
 
 

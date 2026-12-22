@@ -1411,10 +1411,52 @@ export interface paths {
         put?: never;
         /**
          * Attach Missing File
-         * @description Upload one file an import was missing: it is matched to the missing
-         *     entries by its name and becomes their media item with their links.
+         * @description Upload one file an import was missing: it becomes the media item of ``entry_id``, or
+         *     of the missing entries with its name, with their links. A name that fits entries with
+         *     different paths is ``undecided``.
          */
         post: operations["attach_missing_file_api_missing_media_files_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/missing-media/undecided": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Undecided Media
+         * @description Photos uploaded for the missing files, or found in an import's ZIP, whose name fits
+         *     several of them, with the paths each may be and what those were shown with.
+         */
+        get: operations["list_undecided_media_api_missing_media_undecided_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/missing-media/undecided/{media_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose Undecided Media
+         * @description Say which missing files the photo is: one, several or none of them.
+         */
+        post: operations["choose_undecided_media_api_missing_media_undecided__media_id__post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2798,6 +2840,11 @@ export interface components {
             attached: number;
             /** Refused */
             refused: string[];
+            /**
+             * Undecided
+             * @description Files whose name fits missing files with different paths: stored without links until a member says whose they are (``GET /missing-media/undecided``)
+             */
+            undecided: string[];
             /** Unmatched */
             unmatched: string[];
         };
@@ -4186,6 +4233,12 @@ export interface components {
             present: number;
             /** Too Large */
             too_large: number;
+            /**
+             * Undecided
+             * @description Files of the ZIP whose name fits several of the paths: they are stored without links, and a member says whose they are (``GET /missing-media/undecided``)
+             * @default 0
+             */
+            undecided?: number;
         };
         /** ImportOut */
         ImportOut: {
@@ -4928,6 +4981,26 @@ export interface components {
          * @enum {string}
          */
         MergeText: "none" | "kept" | "taken" | "joined";
+        /** MissingChoiceOut */
+        MissingChoiceOut: {
+            /**
+             * Entry Id
+             * Format: uuid
+             */
+            entry_id: string;
+            /**
+             * Path
+             * @description The path as the GEDCOM file wrote it
+             */
+            path: string;
+            /**
+             * Targets
+             * @description What the file at this path is shown with that still exists
+             */
+            targets: components["schemas"]["MissingTargetOut"][];
+            /** Title */
+            title: string | null;
+        };
         /** MissingMediaDeletedOut */
         MissingMediaDeletedOut: {
             /** Deleted */
@@ -4973,6 +5046,21 @@ export interface components {
             targets: components["schemas"]["MissingTargetOut"][];
             /** Title */
             title: string | null;
+        };
+        /** MissingNameOut */
+        MissingNameOut: {
+            /**
+             * Choices
+             * @description The first 200 of them
+             */
+            choices: components["schemas"]["MissingChoiceOut"][];
+            /** Name */
+            name: string;
+            /**
+             * Total
+             * @description Different paths still missing with this name
+             */
+            total: number;
         };
         /** MissingParentsOut */
         MissingParentsOut: {
@@ -8361,6 +8449,63 @@ export interface components {
             /** Newer On Top */
             newer_on_top?: boolean | null;
             relation_language?: components["schemas"]["RelationLanguage"] | null;
+        };
+        /** UndecidedChoiceIn */
+        UndecidedChoiceIn: {
+            /**
+             * Entry Ids
+             * @description The missing files it is; none: it stays a photo without links and is no longer asked about
+             */
+            entry_ids: string[];
+        };
+        /** UndecidedChosenOut */
+        UndecidedChosenOut: {
+            /**
+             * Attached
+             * @description Missing files that are this photo now
+             */
+            attached: number;
+        };
+        /**
+         * UndecidedMediaOut
+         * @description Photos whose name fits missing files with different paths.
+         */
+        UndecidedMediaOut: {
+            /** Names */
+            names: components["schemas"]["MissingNameOut"][];
+            /**
+             * Photos
+             * @description The first 50, oldest first
+             */
+            photos: components["schemas"]["UndecidedPhotoOut"][];
+            /** Total */
+            total: number;
+        };
+        /** UndecidedPhotoOut */
+        UndecidedPhotoOut: {
+            /** Content Type */
+            content_type: string;
+            /** File Name */
+            file_name: string;
+            /** File Url */
+            file_url: string;
+            /**
+             * Id
+             * Format: uuid
+             * @description The media item: a photo of the archive without links
+             */
+            id: string;
+            /**
+             * Name
+             * @description What it is matched by: a ``name`` of ``names``
+             */
+            name: string;
+            /** Preview Url */
+            preview_url: string | null;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Title */
+            title: string;
         };
         /**
          * UndoCountsOut
@@ -20943,6 +21088,11 @@ export interface operations {
         requestBody: {
             content: {
                 "multipart/form-data": {
+                    /**
+                     * Format: uuid
+                     * @description The missing file it is, whatever its name
+                     */
+                    entry_id?: string;
                     /** Format: binary */
                     file: string;
                 };
@@ -21012,7 +21162,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description The workspace does not exist or the user is not a member of it */
+            /** @description Application error: missing_media.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -21021,7 +21171,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "workspace_not_found";
+                            code: "missing_media.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -21141,6 +21291,312 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "insufficient_storage";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_undecided_media_api_missing_media_undecided_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndecidedMediaOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    choose_undecided_media_api_missing_media_undecided__media_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                media_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UndecidedChoiceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UndecidedChosenOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: missing_media.not_found, missing_media.not_waiting; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "missing_media.not_found" | "missing_media.not_waiting" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: import.in_progress; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

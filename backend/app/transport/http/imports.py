@@ -11,7 +11,7 @@ from inator_backend_kit.http_error_responses import application_error_responses
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.imports import commands, missing
+from app.application.imports import commands, missing, waiting
 from app.contracts.imports import (
     ImportActivityOut,
     ImportDeletedOut,
@@ -21,10 +21,14 @@ from app.contracts.imports import (
     ImportStartIn,
     MissingMediaDeletedOut,
     MissingMediaListOut,
+    UndecidedChoiceIn,
+    UndecidedChosenOut,
+    UndecidedMediaOut,
     UndoCountsOut,
 )
+from app.infrastructure.file_store import get_file_store
 from app.infrastructure.import_archives import get_import_archives
-from app.ports.files import FileLimits
+from app.ports.files import FileLimits, FileStore
 from app.ports.imports import ImportArchives, ImportLimits
 from app.transport.dependencies import (
     get_db,
@@ -66,6 +70,40 @@ async def delete_all_missing_media(
     The people, events and sources stay."""
 
     return await missing.delete_all_missing(workspace, db, mutation_uow_factory(db))
+
+
+@router.get("/missing-media/undecided", response_model=UndecidedMediaOut)
+async def list_undecided_media(
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """Photos uploaded for the missing files, or found in an import's ZIP, whose name fits
+    several of them, with the paths each may be and what those were shown with."""
+
+    return await waiting.list_waiting(workspace, db)
+
+
+@router.post(
+    "/missing-media/undecided/{media_id}",
+    response_model=UndecidedChosenOut,
+    responses=_errors(
+        errors.MISSING_MEDIA_NOT_WAITING,
+        errors.MISSING_MEDIA_NOT_FOUND,
+        errors.IMPORT_IN_PROGRESS,
+    ),
+)
+async def choose_undecided_media(
+    media_id: UUID,
+    payload: UndecidedChoiceIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+    store: FileStore = Depends(get_file_store),
+):
+    """Say which missing files the photo is: one, several or none of them."""
+
+    return await waiting.choose(
+        media_id, payload.entry_ids, workspace, db, mutation_uow_factory(db), store
+    )
 
 
 @router.delete(

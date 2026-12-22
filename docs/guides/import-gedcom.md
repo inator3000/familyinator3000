@@ -63,10 +63,29 @@ combined into one family.
 ## Missing photos
 
 The archive lists the media files that the import is still waiting for
-under **Missing media files**. Drag and drop the photos or a ZIP file there
-to attach them, or delete the placeholders. A photo added later gets the same
-marked areas, portrait, date and place as one imported with the file. Until then, the people, events
-and sources show a placeholder image.
+under **Missing media files**. Until they are added, the people, events and
+sources show a placeholder image. To add them:
+
+- Drag and drop the photos there. Each photo is matched by its file name.
+- Drag and drop a ZIP file of the program's photo folder. Each file is
+  matched by its path, so photos with the same name in different folders stay
+  apart. A file name without a matching folder counts only if a single
+  missing file has that name.
+- Select the upload button next to a file in the list and choose its photo. The
+  photo can have any name.
+
+A photo added later gets the same marked areas, portrait, date and place as
+one imported with the file. You can also delete the placeholders.
+
+### Choose whose photo it is
+
+If a file name matches several missing files with different paths, for
+example `One/portrait.jpg` and `Two/portrait.jpg`, nothing is attached. Select
+**Choose** to see the photo with each path, and the people and events that
+the path belongs to. Select one or more of them, or **None of these** to keep
+the photo in **Photos** without a link. This also applies to photos in the ZIP
+file of an import. Until you choose, the photo is in **Photos**, linked to
+nobody.
 
 ## During an import
 

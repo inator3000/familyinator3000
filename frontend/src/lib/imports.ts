@@ -9,6 +9,7 @@ import type {
   ImportRelationConflict,
   ImportStartInput,
   ImportStatus,
+  MissingTarget,
 } from '../api/contracts'
 import { failureOf, send, type UploadFailure } from './media'
 import { count } from './people'
@@ -28,6 +29,7 @@ const FAILURES: Record<string, string> = {
   'import.changed': 'Something this import made was changed since; remove or merge it by hand',
   'file.too_large': 'Larger than the archive takes',
   'file.unsupported_type': 'Not a photo, scan or document the archive takes',
+  'missing_media.not_found': 'This file is no longer missing',
   'media.limit_reached': 'The archive holds as many photos as it may',
   insufficient_storage: "The server's disk is full; nothing was stored",
 }
@@ -68,18 +70,26 @@ export async function uploadGedcom(
   throw failureOf(answer.status, answer.text)
 }
 
-/** A file an import was missing, or a ZIP holding several of them. */
+/** What a missing file is shown with: «Birth · 1901 (Taras Bilyk)». */
+export function targetText(target: MissingTarget): string {
+  return target.detail ? `${target.label} (${target.detail})` : target.label
+}
+
+/** A file an import was missing, or a ZIP holding several of them; for `entry` whatever
+ * the file is called. */
 export async function attachMissing(
   file: File,
   onProgress: (fraction: number) => void = () => {},
   signal?: AbortSignal,
+  entry?: string,
 ): Promise<AttachResult> {
   const zip = /\.(zip|gdz)$/i.test(file.name)
   let answer
-  if (zip) {
+  if (zip && !entry) {
     answer = await post('/api/missing-media/zip', file, onProgress, signal, 'application/zip')
   } else {
     const form = new FormData()
+    if (entry) form.append('entry_id', entry)
     form.append('file', file, file.name)
     answer = await post('/api/missing-media/files', form, onProgress, signal)
   }

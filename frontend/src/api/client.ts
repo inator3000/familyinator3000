@@ -57,6 +57,8 @@ import type {
   MergeRelationChoice,
   MissingMediaDeleted,
   MissingMediaList,
+  UndecidedChosen,
+  UndecidedMedia,
   Person,
   PersonDeleted,
   PersonMerge,
@@ -426,6 +428,15 @@ export const api = {
   undoImport: (id: string) => request<ImportRecord>(`/imports/${id}/undo`, { method: 'POST' }),
   discardImport: (id: string) => request<ImportDeleted>(`/imports/${id}`, { method: 'DELETE' }),
   missingMedia: (init: ApiRequestOptions = {}) => request<MissingMediaList>('/missing-media', init),
+  /** Photos whose name fits several missing files, and the paths each may be. */
+  undecidedMedia: (init: ApiRequestOptions = {}) =>
+    request<UndecidedMedia>('/missing-media/undecided', init),
+  /** Which missing files the photo is; none leaves it in Photos, linked to nobody. */
+  chooseUndecidedMedia: (id: string, entryIds: string[]) =>
+    request<UndecidedChosen>(`/missing-media/undecided/${id}`, {
+      method: 'POST',
+      json: { entry_ids: entryIds },
+    }),
   /** Forget one missing file: the entry and where it was shown. */
   deleteMissingMedia: (id: string) =>
     request<MissingMediaDeleted>(`/missing-media/${id}`, { method: 'DELETE' }),

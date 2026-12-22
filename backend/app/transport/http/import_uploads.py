@@ -10,6 +10,7 @@ caps the body at the ASGI boundary (``request_body_limit``).
 from __future__ import annotations
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
 from inator_backend_kit import read_multipart_form, request_body_limit, uuid7
@@ -96,10 +97,20 @@ async def upload_gedcom(
     )
 
 
+def _entry_id(value: object) -> UUID | None:
+    if not value:
+        return None
+    try:
+        return UUID(str(value))
+    except ValueError as error:
+        raise errors.missing_media_not_found() from error
+
+
 _ATTACH_ERRORS = application_error_responses(
     APPLICATION_ERROR_CATALOG,
     errors.MEDIA_LIMIT,
     errors.IMPORT_IN_PROGRESS,
+    errors.MISSING_MEDIA_NOT_FOUND,
     errors.FILE_MISSING,
     errors.FILE_TOO_LARGE,
     errors.TOO_MANY_FILES,
@@ -120,7 +131,14 @@ _ATTACH_ERRORS = application_error_responses(
                     "schema": {
                         "type": "object",
                         "required": ["file"],
-                        "properties": {"file": {"type": "string", "format": "binary"}},
+                        "properties": {
+                            "file": {"type": "string", "format": "binary"},
+                            "entry_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "description": "The missing file it is, whatever its name",
+                            },
+                        },
                     }
                 }
             },
@@ -135,8 +153,9 @@ async def attach_missing_file(
     store: FileStore = Depends(get_file_store),
     limits: FileLimits = Depends(get_file_limits),
 ):
-    """Upload one file an import was missing: it is matched to the missing
-    entries by its name and becomes their media item with their links."""
+    """Upload one file an import was missing: it becomes the media item of ``entry_id``, or
+    of the missing entries with its name, with their links. A name that fits entries with
+    different paths is ``undecided``."""
 
     await media_commands.admit_upload(workspace, db, store, limits)
     form = await read_multipart_form(
@@ -157,10 +176,11 @@ async def attach_missing_file(
         if len(data) > limits.max_bytes:
             raise errors.file_too_large(limits.max_bytes, 0)
         name = files[0].filename
+        entry_id = _entry_id(form.get("entry_id"))
     finally:
         await form.close()
     return await attach.attach_file(
-        name, data, workspace, db, mutation_uow_factory(db), store, limits
+        name, data, workspace, db, mutation_uow_factory(db), store, limits, entry_id
     )
 
 

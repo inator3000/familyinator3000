@@ -13,6 +13,7 @@ is computed from the file alone, so every attempt makes the same choices.
 from __future__ import annotations
 
 import logging
+import zipfile
 from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
@@ -432,6 +433,68 @@ class Writer:
                 if position <= done:
                     continue
                 await write(chunk)
+        await self._undecided()
+
+    async def _undecided(self) -> None:
+        """Photos of the ZIP that fit several of the file's paths are stored without links and
+        wait for a choice (``waiting``). No step of the plan: each batch is skipped by the
+        records of the ones before it, so an import resumed here repeats nothing."""
+
+        package = self.read.package
+        async with self.session_factory() as db:
+            stored = {
+                (data or {}).get("member")
+                for (data,) in await db.execute(
+                    select(GedcomRecord.data).where(
+                        GedcomRecord.workspace_id == self.workspace_id,
+                        GedcomRecord.import_id == self.import_id,
+                        GedcomRecord.kind == "media",
+                    )
+                )
+            }
+        left = [member for member in package.undecided if member.filename not in stored]
+        for start in range(0, len(left), MEDIA_CHUNK):
+            files: dict[UUID, media_items.File] = {}
+            for member in left[start : start + MEDIA_CHUNK]:
+                file = await anyio.to_thread.run_sync(self._waiting_file, member)
+                if file is not None:
+                    files[uuid7()] = file
+            if files:
+                await self._store_waiting(files)
+
+    def _waiting_file(self, member: zipfile.ZipInfo) -> media_items.File | None:
+        try:
+            data = self.read.package.read(member, self.file_limits.max_bytes)
+            return media_items.open_file(member.filename, data, None, scan=False)
+        except packages.MemberUnreadable, ApplicationError:
+            return None
+
+    async def _store_waiting(self, files: dict[UUID, media_items.File]) -> None:
+        check = commit_check(self.session_factory, Media, list(files))
+
+        async def body(db: AsyncSession) -> None:
+            rows = []
+            for media_id, file in files.items():
+                rows.append(
+                    {
+                        "id": media_id,
+                        "workspace_id": self.workspace_id,
+                        **media_items.media_row(mapping.MediaRec(), file, None),
+                        "waiting_name": packages.file_key(file.name),
+                        **self._audit(),
+                    }
+                )
+                self._record("media", media_id, None, None, {"member": file.name})
+            await self._insert(db, Media, rows)
+            self._count("undecided_media", len(rows))
+
+        await write_all_then_commit(
+            self.store,
+            self.workspace_id,
+            {key: decode.variants(file.data, file.stored) for key, file in files.items()},
+            lambda: self._chunk(0, body, check),
+            committed=check,
+        )
 
     async def _load_ids(self) -> None:
         async with self.session_factory() as db:

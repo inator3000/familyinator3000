@@ -168,6 +168,8 @@ function answerTheNetwork() {
       return Response.json({ deleted })
     }
     if (route === '/missing-media') return Response.json(missing)
+    if (route === '/missing-media/undecided')
+      return Response.json({ photos: [], total: 0, names: [] })
     const one = /^\/missing-media\/(.+)$/.exec(route)
     if (one && method === 'DELETE') {
       const gone = missing.items.find((item) => item.id === one[1])

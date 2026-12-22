@@ -52,6 +52,7 @@ from sqlalchemy import (
     Uuid,
     false,
     func,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -1093,6 +1094,13 @@ class Media(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7Acto
         Index("ix_media_workspace_sort", "workspace_id", "date_sort_key"),
         Index("ix_media_workspace_created", "workspace_id", "created_at"),
         Index("ix_media_workspace_place", "workspace_id", "place_id"),
+        Index(
+            "ix_media_workspace_waiting",
+            "workspace_id",
+            "waiting_name",
+            postgresql_where=text("waiting_name IS NOT NULL"),
+            sqlite_where=text("waiting_name IS NOT NULL"),
+        ),
     )
 
     kind: Mapped[str] = mapped_column(String(16))
@@ -1115,6 +1123,9 @@ class Media(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7Acto
     # as they decode the image and say so; any other row (one stored before
     # the columns existed) is read once by the backfill at startup.
     gps_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # The name of the missing files it may be, with different paths, until a member says
+    # which (``application.imports.waiting``); NULL for every other item.
+    waiting_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
 

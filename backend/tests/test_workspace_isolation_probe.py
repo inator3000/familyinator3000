@@ -684,6 +684,10 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
             "POST /api/media": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/files": "multipart; the kit probe sends JSON",
             "POST /api/missing-media/zip": "a raw ZIP; the kit probe sends JSON",
+            "POST /api/missing-media/undecided/{media_id}": (
+                "only a photo that waits for a choice, one of the missing files with its name; "
+                "test_undecided_photos: another archive's is like one never made"
+            ),
             "POST /api/events/{event_id}/preferred": (
                 "a person or a family, each a principal of the event, and no event has both; "
                 "test_preferred_of_another_workspace_is_like_one_never_made"

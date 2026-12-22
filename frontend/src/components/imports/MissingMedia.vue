@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // The media files imports pointed to but never got: each file as the GEDCOM
-// wrote it and what it is shown with. Upload them to attach, or forget one
-// or all of them.
+// wrote it and what it is shown with. Upload them to attach (one entry's own
+// upload takes a file of any name), or forget one or all of them. A photo
+// whose name fits several of them waits for a choice (WhichPhotoDialog).
 import {
   Progress,
   Icon,
@@ -19,11 +20,18 @@ import {
 } from '@inator3000/ui-kit/v2'
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../../api/client'
-import type { MissingMediaItem, MissingMediaList } from '../../api/contracts'
-import { attachMissing, importFailureMessage } from '../../lib/imports'
+import type {
+  AttachResult,
+  MissingMediaItem,
+  MissingMediaList,
+  MissingTarget,
+  UndecidedMedia,
+} from '../../api/contracts'
+import { attachMissing, importFailureMessage, targetText } from '../../lib/imports'
 import type { UploadFailure } from '../../lib/media'
 import { count } from '../../lib/people'
 import { useArchiveImportStore } from '../../stores/archiveImport'
+import WhichPhotoDialog from './WhichPhotoDialog.vue'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
@@ -36,8 +44,6 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ attaching: [value: boolean] }>()
 
-type Target = MissingMediaItem['targets'][number]
-
 const REASONS: Record<string, string> = {
   too_large: 'too large to import',
   unreadable: 'could not be read',
@@ -45,11 +51,12 @@ const REASONS: Record<string, string> = {
 }
 
 const list = ref<MissingMediaList | null>(null)
+const undecided = ref<UndecidedMedia | null>(null)
 const loadFailure = ref('')
 
 async function load() {
   try {
-    list.value = await api.missingMedia()
+    ;[list.value, undecided.value] = await Promise.all([api.missingMedia(), api.undecidedMedia()])
     loadFailure.value = ''
   } catch (error) {
     loadFailure.value = requestFailureMessage(error, 'Could not load the missing files')
@@ -66,13 +73,9 @@ function fileName(path: string): string {
   return path.replace(/\\/g, '/').split('/').pop() || path
 }
 
-function targetTo(target: Target): string | null {
+function targetTo(target: MissingTarget): string | null {
   if (target.kind === 'source') return `/sources/${target.id}`
   return target.person_id ? `/people/${target.person_id}` : null
-}
-
-function targetText(target: Target): string {
-  return target.detail ? `${target.label} (${target.detail})` : target.label
 }
 
 // -- delete ---------------------------------------------------------------------------
@@ -130,34 +133,67 @@ const note = ref('')
 const failure = ref('')
 const progress = ref<number | null>(null)
 
-const { pending: attaching, run: attach } = useAsyncAction(async (files: File[]) => {
-  note.value = ''
-  failure.value = ''
-  let attached = 0
-  const unmatched: string[] = []
-  const refused: string[] = []
-  try {
-    for (const [index, file] of files.entries()) {
-      progress.value = index / files.length
-      const answer = await attachMissing(file, (fraction) => {
-        progress.value = (index + fraction) / files.length
-      })
-      attached += answer.attached
-      unmatched.push(...answer.unmatched)
-      refused.push(...answer.refused)
+const { pending: attaching, run: attach } = useAsyncAction(
+  async (files: File[], entry?: string) => {
+    note.value = ''
+    failure.value = ''
+    const sum: AttachResult = { attached: 0, unmatched: [], refused: [], undecided: [] }
+    try {
+      for (const [index, file] of files.entries()) {
+        progress.value = index / files.length
+        const answer = await attachMissing(
+          file,
+          (fraction) => {
+            progress.value = (index + fraction) / files.length
+          },
+          undefined,
+          entry,
+        )
+        sum.attached += answer.attached
+        sum.unmatched.push(...answer.unmatched)
+        sum.refused.push(...answer.refused)
+        sum.undecided.push(...answer.undecided)
+      }
+    } catch (error) {
+      failure.value = importFailureMessage(error as UploadFailure)
+    } finally {
+      progress.value = null
+      picked.value = []
     }
-  } catch (error) {
-    failure.value = importFailureMessage(error as UploadFailure)
-  } finally {
-    progress.value = null
-    picked.value = []
-  }
-  const parts = [`${count(attached, 'file', 'files')} attached`]
-  if (unmatched.length) parts.push(`no missing file is called ${unmatched.slice(0, 3).join(', ')}`)
-  if (refused.length) parts.push(`${count(refused.length, 'file', 'files')} could not be read`)
-  note.value = `${parts.join('; ')}.`
+    const { attached, unmatched, refused } = sum
+    const parts =
+      attached || !sum.undecided.length ? [`${count(attached, 'file', 'files')} attached`] : []
+    if (unmatched.length)
+      parts.push(`no missing file is called ${unmatched.slice(0, 3).join(', ')}`)
+    if (refused.length) parts.push(`${count(refused.length, 'file', 'files')} could not be read`)
+    note.value = parts.length ? `${parts.join('; ')}.` : ''
+    await load()
+    if (sum.undecided.length && undecided.value?.total) choosing.value = true
+  },
+)
+
+// One entry's own upload: the file it is, whatever its name.
+const chooser = ref<HTMLInputElement | null>(null)
+let chooserEntry = ''
+function pickFor(item: MissingMediaItem) {
+  chooserEntry = item.id
+  chooser.value?.click()
+}
+function picksFor(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file && chooserEntry) void attach([file], chooserEntry)
+}
+
+// -- photos that fit several missing files ----------------------------------------------
+
+const choosing = ref(false)
+async function decided(attached: number) {
+  if (attached) note.value = `The photo is attached.`
   await load()
-})
+  if (!undecided.value?.total) choosing.value = false
+}
 watch(picked, (files) => {
   if (files.length && !attaching.value) void attach([...files])
 })
@@ -168,6 +204,16 @@ watch(attaching, (value) => emit('attaching', value))
   <InlineNotice v-if="loadFailure" tone="error">
     {{ loadFailure }}
     <template #actions><Button variant="soft" size="small" @click="load">Retry</Button></template>
+  </InlineNotice>
+  <InlineNotice v-if="undecided?.total" tone="warning">
+    {{ count(undecided.total, 'photo fits', 'photos fit') }}
+    several missing files. Choose whose
+    {{ undecided.total === 1 ? 'it is' : 'they are' }}.
+    <template #actions
+      ><Button variant="soft" size="small" :disabled="archive.active" @click="choosing = true"
+        >Choose</Button
+      ></template
+    >
   </InlineNotice>
   <Card v-if="total || note"
     ><CardHeader
@@ -222,6 +268,19 @@ watch(attaching, (value) => emit('attaching', value))
             variant="soft"
             icon-only
             size="small"
+            :aria-label="`Upload ${item.path}`"
+            title="Upload this file"
+            :disabled="archive.active || attaching"
+            @click="pickFor(item)"
+          >
+            <template #icon
+              ><Icon aria-hidden="true"><component :is="icons.upload" /></Icon></template
+            >
+          </Button>
+          <Button
+            variant="soft"
+            icon-only
+            size="small"
             tone="danger"
             :aria-label="`Delete ${fileName(item.path)}`"
             title="Delete"
@@ -242,8 +301,16 @@ watch(attaching, (value) => emit('attaching', value))
         <p class="missing-text">
           Imported records point to these files by path. Upload them, or a ZIP of the program's
           photo folder: each is matched by its name (a ZIP by the path the GEDCOM file wrote) and
-          appears where the file showed it.
+          appears where the file showed it. If a name fits several files, you choose.
         </p>
+        <input
+          ref="chooser"
+          type="file"
+          hidden
+          accept="image/*,.pdf,.txt"
+          data-missing-file
+          @change="picksFor"
+        >
         <FileDropzone
           v-model="picked"
           multiple
@@ -266,6 +333,8 @@ watch(attaching, (value) => emit('attaching', value))
       <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
     </CardContent></Card
   >
+
+  <WhichPhotoDialog v-model:show="choosing" :media="undecided" @decided="decided" />
 
   <Modal
     :show="asked !== null"

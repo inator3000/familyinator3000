@@ -33,6 +33,7 @@ from tests.test_name_forms_migration import _alembic
 BEFORE = "0019_media_location"
 AFTER = "0020_single_line_values"
 TODAYS_NAME = "call_name VARCHAR(200)"
+TODAYS_MEDIA = "waiting_name VARCHAR(255)"
 
 
 def _upgrade(engine) -> None:
@@ -42,9 +43,11 @@ def _upgrade(engine) -> None:
         postgresql = connection.dialect.name == "postgresql"
         if postgresql:
             connection.exec_driver_sql("ALTER TABLE person_names DROP COLUMN call_name")
+            connection.exec_driver_sql("ALTER TABLE media DROP COLUMN waiting_name")
         _alembic(connection, command.upgrade, AFTER)
         if postgresql:
             connection.exec_driver_sql(f"ALTER TABLE person_names ADD COLUMN {TODAYS_NAME}")
+            connection.exec_driver_sql(f"ALTER TABLE media ADD COLUMN {TODAYS_MEDIA}")
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -64,8 +67,10 @@ def engine(request, tmp_path):
         engine = sa.create_engine(url.set(drivername="postgresql+psycopg2"))
         with engine.begin() as connection:
             _alembic(connection, command.upgrade, BEFORE)
-            # Today's models write and read the archive: they map `call_name` (0030).
+            # Today's models write and read the archive: they map `call_name` (0030)
+            # and `waiting_name` (0033).
             connection.exec_driver_sql(f"ALTER TABLE person_names ADD COLUMN {TODAYS_NAME}")
+            connection.exec_driver_sql(f"ALTER TABLE media ADD COLUMN {TODAYS_MEDIA}")
     try:
         yield engine
     finally:

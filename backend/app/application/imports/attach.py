@@ -1,8 +1,10 @@
 """Files uploaded for the missing files of an import.
 
-A file uploaded for them is matched by its name (case-folded, without folders); a ZIP is
-searched for each entry's path the way the import searched its own upload. A matched file
-is checked and decoded like any media upload, becomes one media item with everything the
+A file uploaded for them is matched by its name (case-folded, without folders), or goes to
+the one entry it was uploaded for; a ZIP is searched for each entry's path the way the
+import searched its own upload. Entries with the same path share one file. A name that fits
+entries with different paths attaches nothing: the file is stored without links and waits
+until a member says whose it is (``waiting``). A matched file is checked and decoded like any media upload, becomes one media item with everything the
 import would have given it (``media_items``: links with their areas and kept lines, the
 portraits, the place and date of its record) on every target of the entries it matches
 that still exists, and those entries go. Files are written before the rows commit and
@@ -12,7 +14,7 @@ removed again if the commit fails.
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from uuid import UUID
 
@@ -57,6 +59,16 @@ class Entry:
     data: dict | None
 
     @property
+    def name(self) -> str:
+        """What it is matched by, read from the path: rows written before kept another."""
+
+        return packages.file_key(self.path)
+
+    @property
+    def path_key(self) -> str:
+        return packages.path_key(self.path)
+
+    @property
     def record(self) -> MediaRec:
         return media_items.record_of(self.path, self.title, self.form, self.data)
 
@@ -72,12 +84,36 @@ class Square:
 
 @dataclass(frozen=True)
 class Upload:
-    """A file on its way into the archive for these entries."""
+    """A file on its way into the archive for these entries; one without entries waits for
+    a choice under ``waiting_name``."""
 
     media_id: UUID
     entries: list[Entry]
     file: media_items.File
     squares: list[Square]
+
+    @property
+    def waiting_name(self) -> str | None:
+        return None if self.entries else packages.file_key(self.file.name)
+
+
+@dataclass
+class Attached:
+    """What became of the uploaded files."""
+
+    attached: int = 0
+    unmatched: list[str] = field(default_factory=list)
+    refused: list[str] = field(default_factory=list)
+    # Stored without links: each fits several missing files.
+    undecided: list[str] = field(default_factory=list)
+
+    def add(self, other: Attached) -> None:
+        self.attached += other.attached
+        for name in ("unmatched", "refused", "undecided"):
+            getattr(self, name).extend(getattr(other, name))
+
+    def out(self) -> dict:
+        return asdict(self)
 
 
 async def read_entries(db: AsyncSession, workspace_id: UUID) -> list[Entry]:
@@ -97,6 +133,13 @@ async def read_entries(db: AsyncSession, workspace_id: UUID) -> list[Entry]:
 def _joined_orig(first: dict, other: dict) -> dict:
     notes = joined_lines(first.get("note_ext", ()), other.get("note_ext", ()))
     return {**other, **first, **({"note_ext": notes} if notes else {})}
+
+
+def sharing_path(entries: Iterable[Entry], chosen: Iterable[Entry]) -> list[Entry]:
+    """The chosen entries and every other one with a path of theirs: one file for them."""
+
+    paths = {entry.path_key for entry in chosen}
+    return [entry for entry in entries if entry.path_key in paths]
 
 
 def joined_record(entries: Sequence[Entry]) -> MediaRec:
@@ -123,8 +166,13 @@ def joined_record(entries: Sequence[Entry]) -> MediaRec:
 
 
 def _open(name: str, data: bytes, entries: list[Entry]) -> media_items.File:
-    scan = all(link.get("target") == "source" for entry in entries for link in entry.links)
-    return media_items.open_file(name, data, joined_record(entries).kind, scan)
+    if not entries:
+        return media_items.open_file(name, data, None, scan=False)
+    return media_items.open_file(name, data, joined_record(entries).kind, only_sources(entries))
+
+
+def only_sources(entries: Iterable[Entry]) -> bool:
+    return all(link.get("target") == "source" for entry in entries for link in entry.links)
 
 
 def cut_squares(
@@ -244,10 +292,19 @@ async def link_entries(
             .select_from(MediaLink)
             .where(getattr(MediaLink, f"{target}_id") == target_id)
         )
-        row = media_items.link_row(ref, media_id, target, target_id, position or 0, size)
-        link = MediaLink(id=uuid7(), workspace_id=workspace_id, **row)
-        db.add(link)
-        await db.flush()
+        # A photo that waited may have been linked by hand meanwhile: that link stays.
+        link = await db.scalar(
+            select(MediaLink).where(
+                MediaLink.workspace_id == workspace_id,
+                MediaLink.media_id == media_id,
+                getattr(MediaLink, f"{target}_id") == target_id,
+            )
+        )
+        if link is None:
+            row = media_items.link_row(ref, media_id, target, target_id, position or 0, size)
+            link = MediaLink(id=uuid7(), workspace_id=workspace_id, **row)
+            db.add(link)
+            await db.flush()
         kept = ref.data()
         if kept:
             db.add(
@@ -285,7 +342,16 @@ async def link_entries(
     if xref is not None and len(xref) > 64:
         kept = {**kept, "orig": {**item.orig, "xref": xref}}
         xref = None
-    # The export finds the media's GEDCOM path and xref here.
+    # The export finds the media's GEDCOM path and xref here. A photo that waited since its
+    # import's ZIP has a row already: that it came with it.
+    await db.execute(
+        delete(GedcomRecord).where(
+            GedcomRecord.workspace_id == workspace_id,
+            GedcomRecord.kind == "media",
+            GedcomRecord.record_id == media_id,
+        ),
+        execution_options={"synchronize_session": False},
+    )
     db.add(
         GedcomRecord(
             workspace_id=workspace_id,
@@ -307,6 +373,35 @@ async def link_entries(
     return used
 
 
+async def store_waiting(db: AsyncSession, workspace: OperationContext, upload: Upload) -> bool:
+    """Keep a file that waits for a choice, unless the same one waits already."""
+
+    row = media_items.media_row(MediaRec(), upload.file, None)
+    if await db.scalar(
+        select(Media.id).where(
+            Media.workspace_id == workspace.workspace_id,
+            Media.waiting_name == upload.waiting_name,
+            Media.sha256 == row["sha256"],
+        )
+    ):
+        return False
+    now = utc_now()
+    db.add(
+        Media(
+            id=upload.media_id,
+            workspace_id=workspace.workspace_id,
+            **row,
+            waiting_name=upload.waiting_name,
+            created_by_id=workspace.actor_id,
+            updated_by_id=workspace.actor_id,
+            created_at=now,
+            updated_at=now,
+        )
+    )
+    await db.flush()
+    return True
+
+
 async def _attach(
     pairs: list[tuple[list[Entry], str, bytes]],
     workspace: OperationContext,
@@ -314,18 +409,19 @@ async def _attach(
     uow_factory: UnitOfWorkFactory,
     store_: FileStore,
     limits: FileLimits,
-) -> tuple[int, list[str]]:
-    """Each (entries, file name, bytes) becomes a media item with the entries' links."""
+) -> Attached:
+    """Each (entries, file name, bytes) becomes a media item with the entries' links, or
+    without any one that waits for a choice."""
 
     workspace_id = workspace.workspace_id
     uploads: list[Upload] = []
     files: dict[UUID, dict[Variant, bytes]] = {}
-    refused: list[str] = []
+    result = Attached()
     for entries, name, data in pairs:
         try:
             file = await anyio.to_thread.run_sync(_open, name, data, entries)
         except ApplicationError:
-            refused.append(name)
+            result.refused.append(name)
             continue
         squares, square_files = await anyio.to_thread.run_sync(
             cut_squares, data, file.size, entries
@@ -335,13 +431,13 @@ async def _attach(
         files[upload.media_id] = decode.variants(data, file.stored)
         files.update(square_files)
     if not uploads:
-        return 0, refused
+        return result
 
     # Files written for rows that were not needed after all (an entry attached or removed
     # meanwhile, a portrait chosen since): they go again after the commit.
     unused: list[UUID] = []
 
-    async def commit(check: CommitCheck) -> int:
+    async def commit(check: CommitCheck) -> Attached:
         unused.clear()
         async with uow_factory() as uow:
             await store.lock_archive(db, workspace_id)
@@ -349,9 +445,14 @@ async def _attach(
             await refuse_while_importing(db, workspace_id)
             if await reads.count_media(db, workspace_id) + len(uploads) > limits.media_max:
                 raise errors.media_limit(limits.media_max)
-            attached = 0
+            done = Attached()
             resolver = await Resolver.load(db, workspace_id, workspace.actor_id)
             for upload in uploads:
+                if upload.waiting_name is not None:
+                    done.undecided.append(upload.file.name)
+                    if not await store_waiting(db, workspace, upload):
+                        unused.append(upload.media_id)
+                    continue
                 squares = {square.id for square in upload.squares}
                 alive = await _current(db, workspace_id, upload.entries)
                 if not alive:
@@ -385,15 +486,15 @@ async def _attach(
                     upload.squares,
                 )
                 unused.extend(squares - used)
-                attached += 1
+                done.attached += 1
             await db.flush()
             await check.capture(db)
             await uow.commit()
-            return attached
+            return done
 
-    attached = await store_then_commit(store_, workspace_id, files, commit, db, Media)
+    result.add(await store_then_commit(store_, workspace_id, files, commit, db, Media))
     await remove_stored(store_, workspace_id, unused)
-    return attached, refused
+    return result
 
 
 async def attach_file(
@@ -404,33 +505,43 @@ async def attach_file(
     uow_factory: UnitOfWorkFactory,
     store_: FileStore,
     limits: FileLimits,
+    entry_id: UUID | None = None,
 ) -> dict:
-    """One uploaded file for the missing entries with its name."""
+    """One uploaded file: for the entry it was uploaded for, whatever it is called, else for
+    the missing entries with its name."""
 
-    key = packages.file_key(name)
-    entries = [
-        entry
-        for entry in await read_entries(db, workspace.workspace_id)
-        if packages.file_key(entry.path) == key
-    ]
+    waiting = await read_entries(db, workspace.workspace_id)
     await close_clean_read_transaction(db)
-    if not entries or not key:
-        return {"attached": 0, "unmatched": [name or ""], "refused": []}
-    attached, refused = await _attach(
-        [(entries, name or key, data)], workspace, db, uow_factory, store_, limits
+    if entry_id is not None:
+        entries = [entry for entry in waiting if entry.id == entry_id]
+        if not entries:
+            raise errors.missing_media_not_found()
+        entries = sharing_path(waiting, entries)
+    else:
+        key = packages.file_key(name)
+        entries = [entry for entry in waiting if key and entry.name == key]
+        if not entries:
+            return Attached(unmatched=[name or ""]).out()
+        if len({entry.path_key for entry in entries}) > 1:
+            entries = []
+    done = await _attach(
+        [(entries, name or "file", data)], workspace, db, uow_factory, store_, limits
     )
-    return {"attached": attached, "unmatched": [], "refused": refused}
+    return done.out()
 
 
-def _match(package: packages.Package, entries: list[Entry]) -> tuple[dict, dict]:
-    by_member: dict[str, list[Entry]] = {}
-    members = {}
-    for entry in entries:
-        member = package.find(entry.path)
-        if member is not None:
-            by_member.setdefault(member.filename, []).append(entry)
-            members[member.filename] = member
-    return by_member, members
+async def _known_paths(db: AsyncSession, workspace_id: UUID, entries: list[Entry]) -> list[str]:
+    """The paths the entries' imports got a file for: a member of a ZIP that is one of
+    those is no other entry's."""
+
+    rows = await db.execute(
+        select(GedcomRecord.data).where(
+            GedcomRecord.workspace_id == workspace_id,
+            GedcomRecord.kind == "media",
+            GedcomRecord.import_id.in_({entry.import_id for entry in entries}),
+        )
+    )
+    return [path for (data,) in rows if (path := (data or {}).get("path"))]
 
 
 async def attach_zip(
@@ -442,19 +553,26 @@ async def attach_zip(
     limits: FileLimits,
     entries_max: int,
 ) -> dict:
-    """A ZIP searched for every missing entry's path; one file per entry."""
+    """A ZIP searched for every missing entry's path; one file per path."""
 
     entries = await read_entries(db, workspace.workspace_id)
+    known = await _known_paths(db, workspace.workspace_id, entries)
     await close_clean_read_transaction(db)
     try:
         package = await anyio.to_thread.run_sync(packages.open_media_zip, path, entries_max)
     except GedcomError as error:
         raise errors.import_unreadable(error.code, str(error), error.line) from error
     try:
-        by_member, members = await anyio.to_thread.run_sync(_match, package, entries)
-        attached = 0
-        refused: list[str] = []
-        names = sorted(by_member)
+        await anyio.to_thread.run_sync(package.match, [*known, *(entry.path for entry in entries)])
+        wanted: dict[str, list[Entry]] = {}
+        members = {member.filename: member for member in package.undecided}
+        for entry in entries:
+            member = package.find(entry.path)
+            if member is not None:
+                wanted.setdefault(member.filename, []).append(entry)
+                members[member.filename] = member
+        done = Attached()
+        names = [*sorted(wanted), *(member.filename for member in package.undecided)]
         for start in range(0, len(names), ZIP_CHUNK):
             pairs = []
             for member_name in names[start : start + ZIP_CHUNK]:
@@ -463,15 +581,24 @@ async def attach_zip(
                         package.read, members[member_name], limits.max_bytes
                     )
                 except packages.MemberUnreadable:
-                    refused.append(member_name)
+                    done.refused.append(member_name)
                     continue
-                pairs.append((by_member[member_name], member_name, data))
-            done, failed = await _attach(pairs, workspace, db, uow_factory, store_, limits)
-            attached += done
-            refused += failed
-        return {"attached": attached, "unmatched": [], "refused": refused}
+                pairs.append((wanted.get(member_name, []), member_name, data))
+            done.add(await _attach(pairs, workspace, db, uow_factory, store_, limits))
+        return done.out()
     finally:
         package.close()
 
 
-__all__ = ["attach_file", "attach_zip"]
+__all__ = [
+    "Entry",
+    "attach_file",
+    "attach_zip",
+    "cut_squares",
+    "give_place",
+    "joined_record",
+    "link_entries",
+    "only_sources",
+    "read_entries",
+    "sharing_path",
+]

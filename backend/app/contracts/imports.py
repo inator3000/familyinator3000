@@ -72,6 +72,11 @@ class ImportMediaOut(StrictResponseModel):
     missing: int
     too_large: int
     missing_examples: list[str]
+    undecided: int = Field(
+        default=0,
+        description="Files of the ZIP whose name fits several of the paths: they are stored "
+        "without links, and a member says whose they are (``GET /missing-media/undecided``)",
+    )
 
 
 class ImportPlacesOut(StrictResponseModel):
@@ -273,12 +278,62 @@ class MissingMediaDeletedOut(StrictResponseModel):
     deleted: int
 
 
+class UndecidedPhotoOut(StrictResponseModel):
+    id: UUID = Field(description="The media item: a photo of the archive without links")
+    name: str = Field(description="What it is matched by: a ``name`` of ``names``")
+    title: str
+    file_name: str
+    content_type: str
+    thumbnail_url: str | None
+    preview_url: str | None
+    file_url: str
+
+
+class MissingChoiceOut(StrictResponseModel):
+    entry_id: UUID
+    path: str = Field(description="The path as the GEDCOM file wrote it")
+    title: str | None
+    targets: list[MissingTargetOut] = Field(
+        description="What the file at this path is shown with that still exists"
+    )
+
+
+class MissingNameOut(StrictResponseModel):
+    name: str
+    total: int = Field(description="Different paths still missing with this name")
+    choices: list[MissingChoiceOut] = Field(description="The first 200 of them")
+
+
+class UndecidedMediaOut(StrictResponseModel):
+    """Photos whose name fits missing files with different paths."""
+
+    photos: list[UndecidedPhotoOut] = Field(description="The first 50, oldest first")
+    total: int
+    names: list[MissingNameOut]
+
+
+class UndecidedChoiceIn(StrictRequestModel):
+    entry_ids: list[UUID] = Field(
+        max_length=200,
+        description="The missing files it is; none: it stays a photo without links and is no "
+        "longer asked about",
+    )
+
+
+class UndecidedChosenOut(StrictResponseModel):
+    attached: int = Field(description="Missing files that are this photo now")
+
+
 class AttachOut(StrictResponseModel):
     # Missing entries that became media with their links.
     attached: int
     # Files that matched no missing entry.
     unmatched: list[str]
     refused: list[str]
+    undecided: list[str] = Field(
+        description="Files whose name fits missing files with different paths: stored without "
+        "links until a member says whose they are (``GET /missing-media/undecided``)"
+    )
 
 
 __all__ = [
@@ -294,5 +349,8 @@ __all__ = [
     "MissingMediaListOut",
     "MissingMediaOut",
     "MissingTargetOut",
+    "UndecidedChoiceIn",
+    "UndecidedChosenOut",
+    "UndecidedMediaOut",
     "UndoCountsOut",
 ]

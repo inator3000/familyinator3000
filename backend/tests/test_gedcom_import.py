@@ -34,6 +34,7 @@ async def test_ftb_file_preview_import_and_undo(owner, api_database, stores):
         "missing": 1,
         "too_large": 0,
         "missing_examples": [r"C:\Users\Olha\Pictures\Родина\mykola.jpg"],
+        "undecided": 0,
     }
     assert preview["conflicts"]["count"] == 1
     tags = {item["tag"]: item["count"] for item in preview["custom_tags"]}

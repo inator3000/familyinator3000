@@ -229,6 +229,10 @@ export type UndoCounts = SuccessJson<'/api/imports/{import_id}/undo', 'get'>
 export type ImportDeleted = SuccessJson<'/api/imports/{import_id}', 'delete'>
 export type MissingMediaList = SuccessJson<'/api/missing-media', 'get'>
 export type MissingMediaItem = MissingMediaList['items'][number]
+export type MissingTarget = MissingMediaItem['targets'][number]
+export type UndecidedMedia = SuccessJson<'/api/missing-media/undecided', 'get'>
+export type MissingChoice = UndecidedMedia['names'][number]['choices'][number]
+export type UndecidedChosen = SuccessJson<'/api/missing-media/undecided/{media_id}', 'post'>
 export type MissingMediaDeleted = SuccessJson<'/api/missing-media', 'delete'>
 export type AttachResult = Component<'AttachOut'>
 

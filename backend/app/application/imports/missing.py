@@ -59,7 +59,7 @@ async def list_missing(workspace: OperationContext, db: AsyncSession) -> dict:
     ]
     existing = await existing_targets(db, workspace_id, {pair for pairs in shown for pair in pairs})
     link_total = sum(len(existing.intersection(pairs)) for pairs in shown)
-    targets = await _targets(db, workspace_id, rows)
+    targets = await targets_of(db, workspace_id, {row.id: row.links or [] for row in rows})
     return {
         "items": [
             {
@@ -78,18 +78,17 @@ async def list_missing(workspace: OperationContext, db: AsyncSession) -> dict:
     }
 
 
-def _target_ids(row: MissingMedia) -> list[tuple[str, UUID]]:
-    return list(dict.fromkeys(pair for link in row.links or [] if (pair := target_of(link))))
-
-
-async def _targets(
-    db: AsyncSession, workspace_id: UUID, rows: list[MissingMedia]
+async def targets_of(
+    db: AsyncSession, workspace_id: UUID, links_of: dict[UUID, list[dict]]
 ) -> dict[UUID, list[dict]]:
-    """What each listed entry is shown with that still exists: its label as a
+    """What each entry (its links by its id) is shown with that still exists: its label as a
     media link reads, and the person whose page shows it (an event's first
     principal, a family's first partner; none for a source)."""
 
-    per_row = {row.id: _target_ids(row) for row in rows}
+    per_row = {
+        row_id: list(dict.fromkeys(pair for link in links if (pair := target_of(link))))
+        for row_id, links in links_of.items()
+    }
     wanted: dict[str, set[UUID]] = {kind: set() for kind in TARGETS}
     for pairs in per_row.values():
         for kind, target_id in pairs:
@@ -232,4 +231,4 @@ async def _delete(
     return {"deleted": deleted}
 
 
-__all__ = ["delete_all_missing", "delete_missing", "list_missing"]
+__all__ = ["delete_all_missing", "delete_missing", "list_missing", "targets_of"]

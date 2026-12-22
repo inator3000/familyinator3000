@@ -17,7 +17,7 @@ import struct
 import unicodedata
 import weakref
 import zipfile
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable, Iterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -91,6 +91,9 @@ class Package:
     by_name: dict[str, list[zipfile.ZipInfo]]
     # Every path tail (``b/c.jpg`` of ``a/b/c.jpg``, the whole path too) → members.
     tails: dict[str, list[zipfile.ZipInfo]] = field(default_factory=dict)
+    # What ``match`` found: each path's member, and the members it left undecided.
+    found: dict[str, zipfile.ZipInfo] = field(default_factory=dict)
+    undecided: list[zipfile.ZipInfo] = field(default_factory=list)
 
     @property
     def is_zip(self) -> bool:
@@ -100,25 +103,68 @@ class Package:
         if self.archive is not None:
             self.archive.close()
 
-    def find(self, file_path: str) -> zipfile.ZipInfo | None:
-        """The member a GEDCOM ``FILE`` path names: the same relative path,
-        else the longest matching tail, else a unique base name."""
+    def match(self, file_paths: Iterable[str]) -> None:
+        """Find the member of every ``FILE`` path of the GEDCOM: the same relative path, else
+        the longest tail of it that one member has and no other path ends with. So a bare
+        name counts only when one path has it: ``One/photo.jpg`` and ``Two/photo.jpg`` never
+        share a lone ``photo.jpg``. Such a member is ``undecided``: a member no path took
+        with the name of a path that found none."""
 
         if not self.members:
-            return None
-        for candidate in _path_forms(file_path):
-            member = self.members.get(candidate)
+            return
+        paths = {file_path: _path_forms(file_path) for file_path in file_paths}
+        # Whose path each tail of a member ends: one path's, or several different ones'.
+        owners: dict[str, str | None] = {}
+        for file_path, forms in paths.items():
+            key = path_key(file_path)
+            for tail in {tail for form in forms for tail in self._tails(form)}:
+                owners[tail] = key if owners.get(tail, key) == key else None
+        for file_path, forms in paths.items():
+            # A path with a drive is no path inside the ZIP: its tails speak for it.
+            whole = () if _cleaned(file_path)[0] else forms
+            member = next((self.members[form] for form in whole if form in self.members), None)
+            if member is None:
+                member = next(
+                    (
+                        members[0]
+                        for form in forms
+                        for tail in self._tails(form)
+                        if owners[tail] is not None and len(members := self._ending(tail)) == 1
+                    ),
+                    None,
+                )
             if member is not None:
-                return member
-            parts = candidate.split("/")
-            for start in range(max(1, len(parts) - _TAIL_SEGMENTS), len(parts) - 1):
-                matches = self.tails.get("/".join(parts[start:]), ())
-                if len(matches) == 1:
-                    return matches[0]
-            found = self.by_name.get(parts[-1], [])
-            if len(found) == 1:
-                return found[0]
-        return None
+                self.found[file_path] = member
+        taken = {member.filename for member in self.found.values()}
+        names = {
+            form.rsplit("/", 1)[-1]
+            for file_path, forms in paths.items()
+            if file_path not in self.found
+            for form in forms
+        }
+        self.undecided = [
+            member
+            for name in sorted(names)
+            for member in self.by_name.get(name, ())
+            if member.filename not in taken
+        ]
+
+    def _ending(self, tail: str) -> Sequence[zipfile.ZipInfo]:
+        return self.tails.get(tail, ()) if "/" in tail else self.by_name.get(tail, ())
+
+    def _tails(self, form: str) -> Iterator[str]:
+        """The path's tails that a member has too, the longest first."""
+
+        parts = form.split("/")
+        for start in range(max(0, len(parts) - _TAIL_SEGMENTS), len(parts)):
+            tail = "/".join(parts[start:])
+            if self._ending(tail):
+                yield tail
+
+    def find(self, file_path: str) -> zipfile.ZipInfo | None:
+        """The member ``match`` found for the path."""
+
+        return self.found.get(file_path)
 
     def read(self, member: zipfile.ZipInfo, max_bytes: int) -> bytes:
         if self.archive is None:
@@ -134,6 +180,14 @@ def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
 
+def path_key(file_path: str) -> str:
+    """The path as it is compared: two spellings of one file (slashes, a URL's escapes,
+    case) are the same; two drives are not."""
+
+    drive, value = _cleaned(unquote(file_path))
+    return _fold(drive + value)
+
+
 def file_key(name: str | None) -> str:
     """The name a file is matched by: without its folders, case-folded, and unescaped when
     the path is a URL (a 7.0 ``FILE``: ``jos%C3%A9.jpg`` is the file ``josé.jpg``)."""
@@ -142,18 +196,25 @@ def file_key(name: str | None) -> str:
     return _fold(unquote(base) if _PERCENT.search(base) else base)[:255]
 
 
+def _cleaned(text: str) -> tuple[str, str]:
+    """A path's drive (``C:/`` or nothing) and the rest of it, with ``/`` between folders."""
+
+    value = text.strip().replace("\\", "/")
+    if value.lower().startswith("file://"):
+        value = value[7:]
+        if value.startswith("/") and _DRIVE.match(value[1:]):
+            value = value[1:]
+    drive = _DRIVE.match(value)
+    value = posixpath.normpath("/" + _DRIVE.sub("", value)).lstrip("/")
+    return drive.group() if drive else "", "" if value == "." else value
+
+
 def _path_forms(file_path: str) -> list[str]:
     forms = []
     for text in (file_path, unquote(file_path)):
-        value = text.strip().replace("\\", "/")
-        if value.lower().startswith("file://"):
-            value = value[7:]
-            if value.startswith("/") and _DRIVE.match(value[1:]):
-                value = value[1:]
-        value = _DRIVE.sub("", value)
-        value = posixpath.normpath("/" + value).lstrip("/")
-        if value and value != "." and (folded := _fold(value)) not in forms:
-            forms.append(folded)
+        value = _fold(_cleaned(text)[1])
+        if value and value not in forms:
+            forms.append(value)
     return forms
 
 
@@ -338,6 +399,7 @@ def read(path: Path, override: str | None, limits: PackageLimits = PackageLimits
             raise GedcomError("too_deep", "The file nests too deeply") from error
         if not has_header and not (archive.people or archive.families):
             raise GedcomError("not_gedcom", "This is not a GEDCOM file")
+        package.match(item.path for item in archive.media)
         return Read(package, decoded, parsed, archive)
     except BaseException:
         package.close()

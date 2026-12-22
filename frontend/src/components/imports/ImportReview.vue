@@ -84,7 +84,10 @@ const items = computed<ReviewItem[]>(() => {
         (p.media.too_large
           ? `${n(p.media.too_large, 'is', 'are')} larger than the archive takes. `
           : '') +
-        'The file links them by path. They import as placeholders that keep the path; upload the files or a ZIP after the import to attach them.',
+        'The file links them by path. They import as placeholders that keep the path; upload the files or a ZIP after the import to attach them.' +
+        (p.media.undecided
+          ? ` ${n(p.media.undecided, 'photo', 'photos')} of the ZIP ${p.media.undecided === 1 ? 'fits' : 'fit'} several of the paths: after the import you choose whose ${p.media.undecided === 1 ? 'it is' : 'they are'}.`
+          : ''),
       examples: p.media.missing_examples,
     })
   }

@@ -254,6 +254,7 @@ def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_m
             "missing": len(missing),
             "too_large": too_large,
             "missing_examples": missing[:EXAMPLES],
+            "undecided": len(read.package.undecided),
         },
         "places": places,
         "living": {

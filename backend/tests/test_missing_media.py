@@ -98,6 +98,7 @@ async def test_one_missing_file_is_forgotten_with_its_links(owner, api_database,
     assert await attach(owner, "parish-page.jpg") == {
         "attached": 0,
         "unmatched": ["parish-page.jpg"],
+        "undecided": [],
         "refused": [],
     }
     status, _code, _params = await owner.refused("DELETE", f"/api/missing-media/{page['id']}")
