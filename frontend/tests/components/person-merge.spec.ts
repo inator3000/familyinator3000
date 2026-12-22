@@ -259,10 +259,11 @@ describe('merging a duplicate person', () => {
   it('says when the portrait of the merged person is dropped, and only then', async () => {
     const line =
       'Portrait: the one of Микола Коваленко stays; the other is dropped, its photo moves'
+    let portrait = 'kept'
     previewReply = () =>
       Response.json({
         person: after(),
-        moves: { ...MOVES, portrait: 'kept' },
+        moves: { ...MOVES, portrait },
         warnings: [],
         dropped: [],
         relation_conflicts: [],
@@ -278,6 +279,15 @@ describe('merging a duplicate person', () => {
     await open()
     await pickTheTwin()
     expect(modalText()).toContain(line)
+
+    // Taken by the one that stays: nothing is dropped.
+    wrapper!.unmount()
+    document.body.innerHTML = ''
+    portrait = 'taken'
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain('takes the portrait')
+    expect(modalText()).not.toContain('Portrait:')
   })
 
   it('tells two people of the same name apart by their years, or by what happens to them', async () => {
