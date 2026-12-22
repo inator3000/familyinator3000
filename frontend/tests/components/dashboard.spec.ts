@@ -145,6 +145,32 @@ describe('the Dashboard', () => {
     expect(document.title).toBe('Dashboard - Familyinator3000')
   })
 
+  // The diagram and the Upcoming card came in after the rest and pushed it down.
+  it.each(['/api/tree', '/api/upcoming'])(
+    'waits for %s, so nothing moves once it is drawn',
+    async (late) => {
+      let answer = () => {}
+      const rest = mocks.fetcher.getMockImplementation()!
+      mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+        const path = urlOf(input).pathname
+        if (path === '/api/me/home-person') return Response.json({ person: zoriana })
+        if (path === '/api/dashboard')
+          return Response.json({
+            ...board(1),
+            home: { person: zoriana, parents: 0, partners: 0, children: 0 },
+          })
+        if (path === late) await new Promise<void>((resolve) => (answer = resolve))
+        return rest(input, init)
+      })
+      await mountDashboard()
+      expect(text()).not.toContain('Recently edited')
+
+      answer()
+      await flushPromises()
+      expect(text()).toContain('Recently edited')
+    },
+  )
+
   it('has no Import GEDCOM and no search: both live on People', async () => {
     await mountDashboard()
     expect(text()).toContain('Recently edited')

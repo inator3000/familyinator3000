@@ -237,28 +237,71 @@ describe('the import on People', () => {
     expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')
   })
 
-  it("leads from a finished import to the archive's possible duplicates", async () => {
-    jobs = [running()]
-    await visit('/people?import=1', true)
-    jobs = [
-      {
-        ...finishedRun(),
-        preview: { duplicates: { count: 2, examples: [] } },
-      } as unknown as ImportRecord,
-    ]
-    // Closed while it ran, opened again after it ended.
-    buttons(/^Close$/)[0]!.click()
-    await flushPromises()
-    buttons(/^Import GEDCOM$/)[0]!.click()
-    await flushPromises()
-    buttons(/^See possible duplicates$/)[0]!.click()
-    await flushPromises()
+  describe('a finished import whose file had possible duplicates', () => {
+    /** How many the file had by the preview, and how many the archive has now. */
+    let found = 2
+    let now = 2
+    beforeEach(() => {
+      found = 2
+      now = 2
+      const rest = mocks.fetcher.getMockImplementation()!
+      mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+        const url = new URL(
+          String(input instanceof Request ? input.url : input),
+          'https://family.test',
+        )
+        return path(input) === '/people' && url.searchParams.get('research') === 'duplicates'
+          ? Response.json({ items: [], total: now, has_more: false, next_cursor: null })
+          : rest(input, init)
+      })
+    })
+    /** Closed while it ran, opened again after it ended. */
+    async function finish(address = '/people?import=1') {
+      jobs = [running()]
+      await visit(address, true)
+      jobs = [
+        {
+          ...finishedRun(),
+          preview: { duplicates: { count: found, examples: [] } },
+        } as unknown as ImportRecord,
+      ]
+      buttons(/^Close$/)[0]!.click()
+      await flushPromises()
+      buttons(/^Import GEDCOM$/)[0]!.click()
+      await flushPromises()
+      expect(importDialog()?.textContent).toContain('Imported')
+    }
+    const link = () => buttons(/possible duplicates?$/)[0]
 
-    expect(importDialog()).toBeNull()
-    expect(router.currentRoute.value.query).toEqual({ research: 'duplicates' })
-    expect(new URL(sent('GET', '/people').at(-1)!.url).searchParams.get('research')).toBe(
-      'duplicates',
-    )
+    it('leads to them in the list, without the filters that were on', async () => {
+      await finish('/people?import=1&sex=male&q=Ivan&close=true')
+      expect(link()?.textContent?.trim()).toBe('See 2 possible duplicates')
+      link()!.click()
+      await flushPromises()
+      await vi.waitFor(() =>
+        expect(router.currentRoute.value.query).toEqual({ research: 'duplicates' }),
+      )
+      expect(importDialog()).toBeNull()
+      const asked = new URL(sent('GET', '/people').at(-1)!.url).searchParams
+      expect([asked.get('research'), asked.get('sex'), asked.get('q'), asked.get('close')]).toEqual(
+        ['duplicates', null, null, null],
+      )
+    })
+
+    it('has no button when none is left, or the check is off in Settings', async () => {
+      now = 0
+      await finish()
+      expect(link()).toBeUndefined()
+    })
+
+    it('asks for no list when the file had none', async () => {
+      found = 0
+      await finish()
+      expect(link()).toBeUndefined()
+      expect(
+        sent('GET', '/people').some((request) => request.url.includes('research=duplicates')),
+      ).toBe(false)
+    })
   })
 
   it('opens from the "..." menu on a phone', async () => {

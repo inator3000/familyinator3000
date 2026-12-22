@@ -98,6 +98,28 @@ describe('People and the address', () => {
     expect(router.currentRoute.value.fullPath).toBe('/people')
     expect(listRequests().at(-1)?.searchParams.has('missing_parents')).toBe(false)
   })
+  it('leaves the next page’s address alone when it is left in the middle of a search', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [
+        { path: '/people', component: PeopleView },
+        { path: '/tree', component: { template: '<p>tree</p>' } },
+      ],
+    })
+    await router.push('/people')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    const box = document.body.querySelector<HTMLInputElement>('input[aria-label="Search people"]')!
+    box.value = 'Ivan'
+    box.dispatchEvent(new Event('input'))
+    await router.push('/tree')
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    expect(router.currentRoute.value.fullPath).toBe('/tree')
+  })
+
   it('lists the people of a to-do row of the Dashboard, and says so in its filters', async () => {
     const router = createRouter({
       history: createMemoryHistory(),

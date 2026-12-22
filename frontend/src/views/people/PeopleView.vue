@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, h, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Button,
@@ -205,6 +205,8 @@ function reload() {
 // The first page waits for the Home person, which decides the default sort.
 let started = false
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+// Gone with the page: a search still waiting would write its words into the next page's address.
+onBeforeUnmount(() => clearTimeout(searchTimer))
 watch(query, () => {
   clearTimeout(searchTimer)
   if (started) searchTimer = setTimeout(reload, 250)

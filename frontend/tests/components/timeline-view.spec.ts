@@ -125,6 +125,26 @@ describe('Timeline', () => {
     })
   }
 
+  // The list stood under an empty Lifespans card and jumped down when the chart came, and the
+  // header grew by a line with the person's name.
+  it('brings the events in under the lifespans, and holds the header’s line for the name', async () => {
+    const chart = deferred<unknown>()
+    answers['/timeline/people'] = () => chart.promise
+    await visit('/timeline')
+    const titles = () =>
+      [...document.body.querySelectorAll('main h2')].map((title) => title.textContent?.trim())
+    const line = () => document.body.querySelector('.ik-page-header p')?.textContent
+    expect(titles()).toContain('Lifespans')
+    expect(titles()).not.toContain('Events')
+    // A no-break space: the line is there, and says nothing yet.
+    expect(line()).toBe('\u00a0')
+
+    chart.resolve(ancestors)
+    await flushPromises()
+    expect(titles()).toContain('Events')
+    expect(line()?.trim()).toBeTruthy()
+  })
+
   // The Timeline's Events read better newest first: so by default, with a remembered
   // switch.
   describe('Events order', () => {

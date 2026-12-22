@@ -73,6 +73,26 @@ watch(currentId, () => (relationChoices.value = {}))
 const attaching = ref(false)
 
 const current = computed(() => jobs.value.find((job) => job.id === currentId.value) ?? null)
+// How many people of the archive have a possible duplicate now, asked once an import that found
+// some is done: those already compared, or the check turned off in Settings, leave no list to open.
+const duplicates = ref(0)
+watch(
+  () =>
+    current.value?.status === 'done' && current.value.preview?.duplicates.count
+      ? current.value.id
+      : null,
+  async (id) => {
+    duplicates.value = 0
+    if (!id) return
+    try {
+      const page = await api.people({ research: 'duplicates', limit: 1 })
+      if (id === current.value?.id) duplicates.value = page.total ?? 0
+    } catch {
+      // The Dashboard counts them too; the result of the import stands without the button.
+    }
+  },
+  { immediate: true },
+)
 const anyActive = computed(() => jobs.value.some(isActive))
 watch(anyActive, (value) => (sawRunning.value = value))
 
@@ -340,15 +360,11 @@ watch(
               >
               Open the tree
             </Button>
-            <Button
-              v-if="current.preview?.duplicates.count"
-              variant="soft"
-              @click="emit('duplicates')"
-            >
+            <Button v-if="duplicates" variant="soft" @click="emit('duplicates')">
               <template #icon
                 ><Icon aria-hidden="true"><component :is="icons.copy" /></Icon></template
               >
-              See possible duplicates
+              See {{ count(duplicates, 'possible duplicate', 'possible duplicates') }}
             </Button>
             <Button variant="soft" @click="startOver">Import another file</Button>
           </div>

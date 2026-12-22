@@ -59,6 +59,7 @@
 - **Possible duplicates can be found.** The Dashboard counted them and led nowhere. Every row of its Research to-do now opens the people it counts: possible duplicates, no birth date, deceased with no death recorded, no photo, a patronymic or surname to add, an unknown sex. The same choice is a filter in People, **Research to-do**, and a finished import with possible duplicates opens the list too. New: `GET /api/people?research=duplicates` (`birth`, `death`, `photo`, `names`, `sex`).
 - **«Who here is you?»** on the Dashboard finds any living person by name; it offered the last five edited people only, some of them long dead.
 - The Dashboard and the Timeline no longer jump while they load.
+- Leaving People, Places, Sources or Photos in the middle of a search no longer adds the search to the next page's address.
 - An empty People, Places, Sources or Photos page has one Add (Upload) button instead of two.
 - Closing the form opened by a page's Add or Upload button brings the keyboard back to that button; it went to the top of the page.
 - **Reset password** in Settings → Users offers «Also revoke all API tokens», as changing your own password already did.

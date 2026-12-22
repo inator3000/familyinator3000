@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoadFailure, type RecordSearchStatus } from '@inator3000/ui-kit/v2'
+import { LoadFailure, Loading, type RecordSearchStatus } from '@inator3000/ui-kit/v2'
 
 /**
  * What a search over the archive's records says under its box when there are no rows: that it
@@ -24,9 +24,7 @@ const emit = defineEmits<{ retry: [] }>()
     :message="error ?? ''"
     @retry="emit('retry')"
   />
-  <p v-else-if="status === 'searching' && !shown" class="fam-search-note" role="status">
-    Searching…
-  </p>
+  <Loading v-else-if="status === 'searching' && !shown" compact label="Searching…" />
   <p v-else-if="status === 'none' && !shown" class="fam-search-note" role="status">{{ none }}</p>
 </template>
 

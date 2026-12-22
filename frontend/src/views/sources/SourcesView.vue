@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import SourceBadge from '../../components/SourceBadge.vue'
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Button,
@@ -117,6 +117,8 @@ function reload() {
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+// Gone with the page: a search still waiting would write its words into the next page's address.
+onBeforeUnmount(() => clearTimeout(searchTimer))
 watch(query, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(reload, 250)
