@@ -22,7 +22,7 @@ the import) count as the import's.
 
 The answer counts the import's records touched, by kind; all zero is untouched. The
 import history asks for all its imports at once (``changes_since_many``): the same
-statements, however many imports it lists (audit 2 B-P3).
+statements, however many imports it lists.
 """
 
 from __future__ import annotations

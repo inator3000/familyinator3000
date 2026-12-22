@@ -21,12 +21,12 @@ import {
   useAsyncAction,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { requestFailureMessage } from '@inator3000/ui-kit/api'
+import { apiErrorCode, requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../api/client'
 import type { NameForms, NameTry, PatronymicRule, SurnameRule } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
 import { fieldPart, RecordGone, useEditConflict } from '../lib/editConflict'
-import { errorAt, errorCode, fieldErrors } from '../lib/errors'
+import { errorAt, fieldErrors } from '../lib/errors'
 import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
 import EditConflictNotice from './EditConflictNotice.vue'
@@ -356,7 +356,7 @@ const { pending: saving, run: save } = useAsyncAction(async () => {
         .map((field) => [field, errorAt(found, field)] as const)
         .filter(([, text]) => text),
     )
-    if (errorCode(error) === 'name_form.duplicate') {
+    if (apiErrorCode(error) === 'name_form.duplicate') {
       const field = open.type === 'patronymic' ? 'name' : 'masculine'
       problems.value = { ...problems.value, [field]: 'There is a rule for this already' }
     } else if (!Object.keys(problems.value).length) {

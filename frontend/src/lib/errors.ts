@@ -22,14 +22,6 @@ export function fieldErrors(error: unknown): Record<string, string> {
   return found
 }
 
-/** The application error `code` of a failed request (`name_form.duplicate`), else null. */
-export function errorCode(error: unknown): string | null {
-  if (!isApiError(error)) return null
-  const detail = (error.body as { detail?: unknown } | null)?.detail
-  if (!detail || typeof detail !== 'object' || Array.isArray(detail)) return null
-  return (detail as { code?: string }).code ?? null
-}
-
 /** The first message of a 422, wherever it points (a body-level check has no path). */
 export function validationMessage(error: unknown): string {
   if (!isApiError(error) || error.status !== 422) return ''
@@ -82,7 +74,7 @@ const FAMILY_RULES: Record<string, string> = {
   'person.not_found': 'That person is no longer in the archive.',
 }
 
-/** A family the server kept although it is odd (a partner of their own ancestor, B-P3-2): its
+/** A family the server kept although it is odd (a partner of their own ancestor): its
  * warning, worded by the server in the member's relation language. */
 export function familyWarningText(warning: { message: string }): string {
   return `Saved all the same: ${warning.message}.`

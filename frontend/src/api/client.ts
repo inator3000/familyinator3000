@@ -49,7 +49,6 @@ import type {
   MapData,
   MediaChanges,
   MediaDeleted,
-  MediaLinkChanges,
   MediaLinkInput,
   MediaListQuery,
   MediaPage,
@@ -392,8 +391,6 @@ export const api = {
   deleteMedia: (id: string) => request<MediaDeleted>(`/media/${id}`, { method: 'DELETE' }),
   linkMedia: (id: string, data: MediaLinkInput) =>
     request<MediaRecord>(`/media/${id}/links`, { method: 'POST', json: data }),
-  updateMediaLink: (id: string, linkId: string, data: MediaLinkChanges) =>
-    request<MediaRecord>(`/media/${id}/links/${linkId}`, { method: 'PATCH', json: data }),
   unlinkMedia: (id: string, linkId: string) =>
     request<MediaRecord>(`/media/${id}/links/${linkId}`, { method: 'DELETE' }),
   setPortrait: (personId: string, data: PortraitInput) =>

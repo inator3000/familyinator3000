@@ -156,7 +156,6 @@ ROLES = {
 _GODPARENT_WORDS = re.compile(
     r"god|sponsor|pate|parrain|marraine|крестн|хрещен|хресн|кум", re.IGNORECASE
 )
-MEDIA_KINDS_BY_FORM = {"pdf": "document", "txt": "document", "text": "document"}
 SOURCE_KINDS_BY_MEDIUM = {
     "BOOK": "book",
     "CENSUS": "census",

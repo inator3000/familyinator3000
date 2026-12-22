@@ -120,7 +120,7 @@ class Resolver:
             return None
         chain = tuple(key(part) for part in ref.parts)
         # The chain names the place once (its identity); coordinates fill in whenever a
-        # mention brings them, an earlier one without MAP or not (audit 2 B-P2-2).
+        # mention brings them, an earlier one without MAP or not.
         place_id = self._chains.get(chain)
         if place_id is None:
             place_id = await self._walk(db, ref)

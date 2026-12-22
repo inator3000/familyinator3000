@@ -174,10 +174,6 @@ def test_blank_lines_before_the_character_set_are_passed_over_once():
 # -- family plans: the work is counted --------------------------------------------------
 
 
-def _plan(*text: str):
-    return plan_families(mapping.map_archive(parse(lines(*text))))
-
-
 def _person(number: int) -> tuple[str, str]:
     return f"0 @I{number}@ INDI", f"1 NAME Person{number} /Fictional/"
 
@@ -231,7 +227,7 @@ def _cousins(generations: int, couples: int, group: int, *, circle: int | None =
 def test_no_tree_without_a_circle_is_too_complex(monkeypatch, generations, couples, group):
     monkeypatch.setattr(writer, "MAX_CIRCLE_STEPS", 0)
     archive = _cousins(generations, couples, group)
-    plans, _alias = plan_families(archive)
+    plans = plan_families(archive)
     assert sum(len(plan.children) for plan in plans) == 2 * generations * couples
     assert not archive.report.counts
 
@@ -239,7 +235,7 @@ def test_no_tree_without_a_circle_is_too_complex(monkeypatch, generations, coupl
 @pytest.mark.parametrize("generations", [30, 50])
 def test_one_wrong_link_in_an_entangled_tree_leaves_the_rest(generations):
     archive = _cousins(generations, 200, 200, circle=generations)
-    plans, _alias = plan_families(archive)
+    plans = plan_families(archive)
     left_out = archive.report.counts["link_cycle"]
     assert 1 <= left_out <= 10
     assert sum(len(plan.children) for plan in plans) == 2 * generations * 200 + 1 - left_out
@@ -259,7 +255,7 @@ def test_a_link_that_closes_a_circle_is_left_out_whichever_comes_last(closing):
             )
         )
     )
-    plans, _alias = plan_families(archive)
+    plans = plan_families(archive)
     assert sum(len(plan.children) for plan in plans) == 2
     assert archive.report.counts["link_cycle"] == 1
     last = links[-1]
@@ -283,7 +279,7 @@ def test_only_the_people_of_a_circle_are_searched(monkeypatch):
 
     monkeypatch.setattr(writer, "MAX_CIRCLE_STEPS", 3000)
     archive = _cousins(40, 100, 100, circle=12)
-    plans, _alias = plan_families(archive)
+    plans = plan_families(archive)
     left_out = archive.report.counts["link_cycle"]
     assert 1 <= left_out <= 10
     assert sum(len(plan.children) for plan in plans) == 2 * 40 * 100 + 1 - left_out

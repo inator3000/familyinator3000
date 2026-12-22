@@ -10,7 +10,7 @@ from app.application.archive import edits, store, views
 from app.application.archive.missing_links import forget_deleted
 from app.application.errors import name_not_found, person_merge_relation_choice
 from app.application.families.warnings import merge_warnings
-from app.application.imports.preview import refuse_while_importing
+from app.application.imports.status import refuse_while_importing
 from app.application.media import reads as media_reads
 from app.application.media.cleanup import remove_stored
 from app.application.people import merge

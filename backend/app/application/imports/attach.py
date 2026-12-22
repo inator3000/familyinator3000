@@ -32,7 +32,7 @@ from app.application.archive.missing_links import TARGETS, target_of
 from app.application.imports import media_items
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver
-from app.application.imports.preview import refuse_while_importing
+from app.application.imports.status import refuse_while_importing
 from app.application.media import decode, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
 from app.domain.gedcom.lines import GedcomError

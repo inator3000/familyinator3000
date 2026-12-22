@@ -18,7 +18,7 @@ import {
   useAsyncAction,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { isApiError, requestFailureMessage } from '@inator3000/ui-kit/api'
+import { apiErrorCode, requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
 import type { SourceRecord } from '../../api/contracts'
 import PlaceLines from '../../components/PlaceLines.vue'
@@ -97,12 +97,6 @@ const deleteText = computed(() => {
   return `${record.label} and its ${citations} go:`
 })
 
-function isCited(error: unknown): boolean {
-  if (!isApiError(error) || error.status !== 409) return false
-  const detail = (error.body as { detail?: { code?: string } } | null)?.detail
-  return detail?.code === 'source.cited'
-}
-
 const { pending: deleting, run: remove } = useAsyncAction(async () => {
   const record = s.value
   if (!record) return
@@ -112,7 +106,7 @@ const { pending: deleting, run: remove } = useAsyncAction(async () => {
     confirming.value = false
     void router.push('/sources')
   } catch (error) {
-    if (isCited(error)) {
+    if (apiErrorCode(error) === 'source.cited') {
       // Cited or uncited since the page loaded: show what would go now and ask again.
       deleteFailure.value =
         'Its citations changed meanwhile. The list is updated; delete again to confirm.'

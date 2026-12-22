@@ -257,7 +257,6 @@ def is_living(
 def oldest_line(
     own_birth: GenealogicalDate | None,
     descendants: Sequence[RelativeBirth],
-    today: date,
     ref: object = None,
 ) -> Line | None:
     """The strongest evidence a new parent of this person would inherit: the

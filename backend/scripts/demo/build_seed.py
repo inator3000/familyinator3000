@@ -49,7 +49,6 @@ USER_AGENT = (
     "(https://github.com/inator3000/familyinator3000; demo seed builder)"
 )
 ENTITY_URL = "https://www.wikidata.org/wiki/Special:EntityData/{q}.json"
-ITEM_URL = "https://www.wikidata.org/wiki/{q}"
 JULIAN = "http://www.wikidata.org/entity/Q1985786"
 CIRCA = "Q5727902"
 MALE, FEMALE = "Q6581097", "Q6581072"
@@ -119,7 +118,6 @@ class Archive:
 
 
 PEN_UK = "Псевдонім"
-PEN_EN = "Pen name"
 
 
 def uk(given, patronymic, surname, type="birth", **extra) -> N:

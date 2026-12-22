@@ -27,15 +27,9 @@ from app.application.archive import store
 from app.application.archive.summaries import forget_kept
 from app.application.imports import package as packages
 from app.application.imports.changes import changes_since, changes_since_many, is_untouched
-from app.application.imports.preview import (
-    active_job,
-    actor_names,
-    effective_status,
-    import_out,
-    is_active,
-    measure,
-)
+from app.application.imports.preview import actor_names, import_out, measure
 from app.application.imports.runner import undo_counts
+from app.application.imports.status import active_job, effective_status, is_active
 from app.application.media.decode import clean_name
 from app.contracts.imports import ImportOut, ImportStartIn
 from app.domain.gedcom.encoding import ENCODINGS

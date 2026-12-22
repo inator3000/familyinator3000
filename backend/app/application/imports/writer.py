@@ -88,8 +88,8 @@ class Cancelled(Exception):
 
 def plan_families(
     archive: mapping.Archive, choices: dict[tuple[str, str], str] | None = None
-) -> tuple[list[FamilyPlan], dict[str, str]]:
-    """The families to write and the xref each FAM is written as.
+) -> list[FamilyPlan]:
+    """The families to write.
 
     One family per pair of partners: a second FAM of the same two people is
     merged into the first. Its child links read by partner, not by slot (HUSB
@@ -115,7 +115,6 @@ def plan_families(
     }
     plans: list[FamilyPlan] = []
     by_pair: dict[tuple[str, str], FamilyPlan] = {}
-    alias: dict[str, str] = {}
     # What the FAM records of one couple say so far, by the first record's xref.
     joined: dict[str, _Joined] = {}
     for family in archive.families:
@@ -125,7 +124,6 @@ def plan_families(
             first = by_pair.get(pair)  # type: ignore[arg-type]
             if first is not None:
                 first.merged.append(family)
-                alias[family.xref] = first.family.xref
                 report.warn("families_merged", f"{family.xref} → {first.family.xref}")
                 known = joined.get(first.family.xref)
                 if known is None:
@@ -144,7 +142,6 @@ def plan_families(
         if family.partner1 and family.partner2:
             by_pair[tuple(sorted(partners))] = plan  # type: ignore[index]
         plans.append(plan)
-        alias[family.xref] = family.xref
     plans = derive_step_links(plans, report)
     # Child links, checked one by one against the graph built so far.
     parents_of: dict[str, list[tuple[str, str]]] = defaultdict(list)
@@ -167,7 +164,7 @@ def plan_families(
                     parents_of[child.xref].append((partner, relation))
                     ancestry.add(child.xref, partner)
         plan.children = kept
-    return plans, alias
+    return plans
 
 
 @dataclass
@@ -185,7 +182,7 @@ def _join_child(
     known: _Joined,
     choices: dict[tuple[str, str], str] | None,
 ) -> None:
-    """A child of a second FAM of ``first``'s couple joins ``first`` (audit 2 B-P2-3)."""
+    """A child of a second FAM of ``first``'s couple joins ``first``."""
 
     if family.partner1 != first.partner1:
         # HUSB and WIFE the other way round: each relation stays with its parent.
@@ -341,7 +338,6 @@ Progress = Callable[[AsyncSession, int], Awaitable[None]]
 @dataclass
 class Ids:
     people: dict[str, UUID] = field(default_factory=dict)
-    families: dict[str, UUID] = field(default_factory=dict)
     sources: dict[str, UUID] = field(default_factory=dict)
     repositories: dict[str, UUID] = field(default_factory=dict)
     # Media key → id, and the image size of each.
@@ -392,8 +388,7 @@ class Writer:
 
     def steps(self) -> list[tuple[str, list, int, Callable]]:
         archive = self.archive
-        plans, self.alias = plan_families(archive, self.relation_choices)
-        self.plans = plans
+        plans = self.plans = plan_families(archive, self.relation_choices)
         return [
             ("repositories", archive.repositories, SMALL_CHUNK, self._repositories),
             ("media", archive.media, MEDIA_CHUNK, self._media),
@@ -414,7 +409,7 @@ class Writer:
             + len(archive.media)
             + len(archive.sources)
             + len(archive.people)
-            + len(plan_families(archive)[0])
+            + len(plan_families(archive))
             + 2
             + primaries
             + len(archive.other_records)
@@ -504,9 +499,7 @@ class Writer:
                 ).where(
                     GedcomRecord.workspace_id == self.workspace_id,
                     GedcomRecord.import_id == self.import_id,
-                    GedcomRecord.kind.in_(
-                        ("person", "family", "source", "repository", "media", "event")
-                    ),
+                    GedcomRecord.kind.in_(("person", "source", "repository", "media", "event")),
                 )
             )
             for kind, record_id, xref, data in rows:
@@ -515,10 +508,6 @@ class Writer:
                 xref = xref or (data.get("orig") or {}).get("xref")
                 if kind == "person" and xref:
                     self.ids.people[xref] = record_id
-                elif kind == "family" and xref:
-                    self.ids.families[xref] = record_id
-                    for merged in (data.get("orig") or {}).get("merged", []):
-                        self.ids.families[merged] = record_id
                 elif kind == "source":
                     if xref:
                         self.ids.sources[xref] = record_id
@@ -1081,10 +1070,6 @@ class Writer:
                 family_id = uuid7()
                 partner1 = self.ids.people.get(plan.partner1 or "")
                 partner2 = self.ids.people.get(plan.partner2 or "")
-                if plan.split_from is None:
-                    self.ids.families[family.xref] = family_id
-                for merged in plan.merged:
-                    self.ids.families[merged.xref] = family_id
                 events = list(family.events) + [e for m in plan.merged for e in m.events]
                 kind = family.kind
                 if any(m.kind == "married" for m in plan.merged):

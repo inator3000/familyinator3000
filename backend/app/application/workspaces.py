@@ -21,7 +21,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.imports.preview import refuse_while_importing
+from app.application.imports.status import refuse_while_importing
 from app.application.name_forms import rules as name_form_rules
 from app.contracts.workspaces import WorkspaceContentsOut
 from db.models import Family, Media, Person, Place, Source

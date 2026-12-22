@@ -715,10 +715,6 @@ class FamilyGraph:
                     window.more_down[person_id] = len(hidden_down)
 
 
-def clamp_window(value: int) -> int:
-    return max(0, min(MAX_WINDOW, value))
-
-
 __all__ = [
     "CHILD_RELATIONS",
     "FAMILY_KINDS",

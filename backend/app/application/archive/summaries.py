@@ -153,7 +153,6 @@ class Snapshot:
         line = people_rules.oldest_line(
             self.birth_date(person_id),
             self.relative_births(person_id).descendants,
-            self.today,
             ref=person_id,
         )
         if line is None:

@@ -215,7 +215,6 @@ export type MediaUploaded = SuccessJson<'/api/media', 'post'>
 export type MediaRef = Component<'MediaRefOut'>
 export type MediaLink = Component<'MediaLinkOut'>
 export type MediaLinkInput = JsonRequest<'/api/media/{media_id}/links', 'post'>
-export type MediaLinkChanges = JsonRequest<'/api/media/{media_id}/links/{link_id}', 'patch'>
 export type Box = Component<'BoxOut'>
 export type PortraitInput = JsonRequest<'/api/people/{person_id}/portrait', 'put'>
 export type PortraitRecord = SuccessJson<'/api/people/{person_id}/portrait', 'put'>

@@ -19,7 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app import config
 from app.application import clock, errors
-from app.application.imports.preview import refuse_while_importing
+from app.application.imports.status import refuse_while_importing
 from app.application.name_forms import rules as name_form_rules
 from app.application.places.map import MapTiles
 from app.ports.files import FileLimits
@@ -111,7 +111,7 @@ async def get_family_context(
     db: AsyncSession = Depends(get_db),
 ) -> OperationContext:
     """Every archive route: while an import or undo of the archive is active the
-    archive is read-only (audit B-P1-2), so a write answers 409
+    archive is read-only, so a write answers 409
     ``import.in_progress`` and a Cancel never meets manual work. Reads stay open;
     the import's run writes through its own sessions, not through a request."""
 

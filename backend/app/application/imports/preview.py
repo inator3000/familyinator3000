@@ -17,10 +17,10 @@ import anyio
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application import errors
 from app.application.archive import duplicates as duplicate_reads
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver, preview_places
+from app.application.imports.status import effective_status
 from app.application.imports.writer import Writer, plan_families
 from app.domain import duplicates
 from app.domain.gedcom import encoding, mapping
@@ -31,44 +31,6 @@ from db.models import (
 
 EXAMPLES = 5
 TAG_LIST = 30
-ACTIVE = ("queued", "running", "undoing")
-
-
-def effective_status(job: GedcomImport) -> str:
-    """The stored status, except that a job nobody holds or will pick up
-    again (its last lease ran out) has failed, or for an undo, not happened."""
-
-    if job.status in ACTIVE and job.available_at is None:
-        return "done" if job.job == "undo" else "failed"
-    if job.status == "queued" and job.job == "undo":
-        return "undoing"
-    return job.status
-
-
-def is_active(job: GedcomImport) -> bool:
-    return effective_status(job) in ACTIVE
-
-
-async def active_job(db: AsyncSession, workspace_id: UUID) -> GedcomImport | None:
-    """The archive's import or undo that is active, by the same rule as everywhere
-    else (a job whose attempts ran out is not), or None."""
-
-    jobs = (
-        await db.execute(
-            select(GedcomImport).where(
-                GedcomImport.workspace_id == workspace_id, GedcomImport.status.in_(ACTIVE)
-            )
-        )
-    ).scalars()
-    return next((job for job in jobs if is_active(job)), None)
-
-
-async def refuse_while_importing(db: AsyncSession, workspace_id: UUID) -> None:
-    """409 while an import or undo of the archive is active: the archive is read-only."""
-
-    job = await active_job(db, workspace_id)
-    if job is not None:
-        raise errors.archive_read_only(job.job)
 
 
 def _birth_year(person: mapping.PersonRec) -> int | None:
@@ -219,7 +181,7 @@ def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_m
     duplicate_count, duplicates_found = _duplicates(people, archive.families, known)
 
     tags = Counter(report.tags)
-    plans, _alias = plan_families(archive)
+    plans = plan_families(archive)
     named = {person.xref: mapping.display_name(person) for person in people}
     header = archive.header
     decoded = read.decoded
@@ -338,12 +300,8 @@ def import_out(job: GedcomImport, who: dict[UUID, str]) -> dict:
 
 
 __all__ = [
-    "active_job",
     "actor_names",
-    "effective_status",
     "import_out",
-    "is_active",
     "measure",
-    "refuse_while_importing",
     "relation_choices",
 ]

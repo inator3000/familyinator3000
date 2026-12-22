@@ -129,9 +129,7 @@ def test_an_exact_tie_names_the_nearer_generation():
         descendants=[descendant("1940", 2, "grandchild"), descendant("1925", 1, "child")]
     )
     assert (found.relative, found.generations) == ("child", 1)
-    line = oldest_line(
-        None, [descendant("1990", 2, "grandchild"), descendant("1975", 1, "child")], TODAY
-    )
+    line = oldest_line(None, [descendant("1990", 2, "grandchild"), descendant("1975", 1, "child")])
     assert (line.ref, line.generations) == ("child", 1)
 
 
@@ -142,7 +140,6 @@ def test_oldest_line_compares_by_the_day():
     line = oldest_line(
         None,
         [descendant("31 DEC 1946", 1, "child"), descendant("1 JAN 1961", 2, "grandchild")],
-        TODAY,
     )
     assert (line.ref, line.latest) == ("grandchild", date(1961, 1, 1))
 
@@ -207,16 +204,14 @@ def test_relatives_are_read_only_when_no_own_date_decides():
 
 def test_oldest_line_keeps_the_strongest_evidence():
     # Own birth 1945: 81. A child of 1970: 56 + 15 = 71.
-    line = oldest_line(dates.parse("1945"), [descendant("1970", 1, "child")], TODAY, ref="me")
+    line = oldest_line(dates.parse("1945"), [descendant("1970", 1, "child")], ref="me")
     assert (line.ref, line.year, line.generations) == ("me", 1945, 0)
     # No own birth; a child of 1975 (66) against a grandchild of 1960 (96).
-    line = oldest_line(
-        None, [descendant("1975", 1, "child"), descendant("1960", 2, "grandchild")], TODAY
-    )
+    line = oldest_line(None, [descendant("1975", 1, "child"), descendant("1960", 2, "grandchild")])
     assert (line.ref, line.year, line.generations) == ("grandchild", 1960, 2)
     # A new parent is one generation further: a descendant seven down is out of reach.
-    assert oldest_line(None, [descendant("2018", 7)], TODAY) is None
-    assert oldest_line(None, [descendant(None, 1)], TODAY) is None
+    assert oldest_line(None, [descendant("2018", 7)]) is None
+    assert oldest_line(None, [descendant(None, 1)]) is None
 
 
 def _chain(length: int) -> tuple[FamilyGraph, list]:
