@@ -1035,7 +1035,9 @@ class Writer:
                         "partner2_id": partner2,
                         "pair_key": pair_key(partner1, partner2),
                         "kind": kind,
-                        "note": "\n\n".join(notes)[: mapping.NOTE] if notes else None,
+                        "note": "\n\n".join(dict.fromkeys(notes))[: mapping.NOTE]
+                        if notes
+                        else None,
                         **self._audit(),
                     }
                 )

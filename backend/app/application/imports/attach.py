@@ -34,7 +34,7 @@ from app.application.imports.preview import refuse_while_importing
 from app.application.media import decode, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
 from app.domain.gedcom.lines import GedcomError
-from app.domain.gedcom.mapping import MediaRec, MediaRef
+from app.domain.gedcom.mapping import MediaRec, MediaRef, joined_lines
 from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
 from db.models import GedcomRecord, Media, MediaLink, MissingMedia, Portrait, utc_now
@@ -95,7 +95,7 @@ async def read_entries(db: AsyncSession, workspace_id: UUID) -> list[Entry]:
 
 
 def _joined_orig(first: dict, other: dict) -> dict:
-    notes = [*first.get("note_ext", ()), *other.get("note_ext", ())]
+    notes = joined_lines(first.get("note_ext", ()), other.get("note_ext", ()))
     return {**other, **first, **({"note_ext": notes} if notes else {})}
 
 
@@ -111,7 +111,7 @@ def joined_record(entries: Sequence[Entry]) -> MediaRec:
         same = entry.import_id == first.import_id
         item = replace(
             item,
-            ext=media_items.unique_lines(item.ext, other.ext if same else ()),
+            ext=joined_lines(item.ext, other.ext if same else ()),
             orig=_joined_orig(item.orig, other.orig if same else {}),
             title=item.title or other.title,
             note="\n\n".join(dict.fromkeys(notes)) or None,

@@ -134,10 +134,13 @@ async def test_a_photo_two_imports_name_keeps_the_lines_of_the_first(
 
 
 async def test_a_photo_two_records_name_keeps_the_lines_of_both(owner, api_database, stores):
+    # Both point to one shared note besides: its own line comes once, as its text does.
     text = lines(
+        "0 @N1@ NOTE From the attic", "1 _TOLD 1988",
         "0 @S1@ SOUR", "1 TITL Book", "1 OBJE @O1@", "1 OBJE @O2@", "2 _LINK second",
-        "0 @O1@ OBJE", "1 FILE both.jpg", "2 FORM jpg", "1 NOTE First", "2 _SEEN 2019",
+        "0 @O1@ OBJE", "1 FILE both.jpg", "2 FORM jpg", "1 NOTE First", "2 _SEEN 2019", "1 NOTE @N1@",
         "0 @O2@ OBJE", "1 FILE both.jpg", "2 FORM jpg", "1 NOTE Second", "2 _SEEN 2020",
+        "1 NOTE @N1@",
         "1 _BOX 7",
     )  # fmt: skip
     await imported(owner, api_database, stores, text.encode())
@@ -146,7 +149,7 @@ async def test_a_photo_two_records_name_keeps_the_lines_of_both(owner, api_datab
 
     exported = (await export(owner, "5.5.1")).decode("utf-8")
     assert exported.count(" OBJE\n1 FILE") == 1
-    for line in ("_SEEN 2019", "_SEEN 2020", "_BOX 7", "_LINK second", "Second"):
+    for line in ("_SEEN 2019", "_SEEN 2020", "_TOLD 1988", "_BOX 7", "_LINK second", "Second"):
         assert exported.count(line) == 1, line
 
 

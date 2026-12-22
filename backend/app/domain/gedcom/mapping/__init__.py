@@ -48,6 +48,7 @@ from app.domain.gedcom.mapping.records import (
     Report,
     RepositoryRec,
     SourceRec,
+    joined_lines,
     raw,
 )
 
@@ -81,6 +82,7 @@ __all__ = [
     "RepositoryRec",
     "SourceRec",
     "display_name",
+    "joined_lines",
     "living_guess",
     "map_archive",
     "raw",

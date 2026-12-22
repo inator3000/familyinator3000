@@ -9,7 +9,6 @@ its record and links said (``missing_facts``, ``missing_link``), so ``record_of`
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -21,7 +20,7 @@ from app.application.media import decode
 from app.domain import dates
 from app.domain.dates import GenealogicalDate
 from app.domain.dates import gedcom as gedcom_date
-from app.domain.gedcom.mapping import MediaRec, MediaRef, PlaceRef
+from app.domain.gedcom.mapping import MediaRec, MediaRef, PlaceRef, joined_lines
 
 # A portrait needs at least this many pixels of the photo.
 MIN_PORTRAIT = 16
@@ -111,17 +110,9 @@ def media_source(item: MediaRec) -> dict:
 # -- the links ----------------------------------------------------------------------
 
 
-def unique_lines(*kept: Iterable[dict]) -> list[dict]:
-    """The kept lines of several records, one that they all have once."""
-
-    return list(
-        {json.dumps(line, sort_keys=True): line for lines in kept for line in lines}.values()
-    )
-
-
 def _joined(first: MediaRef, other: MediaRef) -> MediaRef:
     return MediaRef(
-        ext=unique_lines(first.ext, other.ext),
+        ext=joined_lines(first.ext, other.ext),
         orig={**other.orig, **first.orig},
         key=first.key,
         crop=first.crop if first.crop is not None else other.crop,
@@ -312,5 +303,4 @@ __all__ = [
     "portrait_row",
     "record_of",
     "ref_of",
-    "unique_lines",
 ]

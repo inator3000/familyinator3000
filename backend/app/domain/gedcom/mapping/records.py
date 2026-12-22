@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
 from app.domain import dates
@@ -188,6 +189,19 @@ _LON = re.compile(r"^([EW])?\s*(-?\d+(?:[.,]\d+)?)\s*([EW])?$", re.IGNORECASE)
 
 
 Raw = dict  # {"t": tag, "v": value?, "x": xref?, "c": [Raw, …]}
+
+
+def joined_lines(*kept: Iterable[Raw]) -> list[Raw]:
+    """The kept lines of records that become one: a line a record before has too (the same
+    shared note's, for one) is not written again."""
+
+    found: list[Raw] = []
+    seen: set[str] = set()
+    for lines in kept:
+        keys = [(json.dumps(line, sort_keys=True), line) for line in lines]
+        found += [line for key, line in keys if key not in seen]
+        seen.update(key for key, _line in keys)
+    return found
 
 
 def raw(node: Node) -> Raw:

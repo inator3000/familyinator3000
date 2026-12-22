@@ -82,9 +82,11 @@ async def test_the_second_record_of_a_couple_keeps_its_lines(owner, api_database
     text = lines(
         *COUPLE,
         "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I3@", "1 _STATUS first",
+        "1 NOTE @N1@",
         "0 @F2@ FAM", "1 HUSB @I2@", "2 _ROLE the bride", "1 WIFE @I1@", "2 _ROLE the groom",
         "1 CHIL @I3@", "2 _FREL Natural", "2 _MREL Adopted", "2 _CHILDNOTE eldest",
         "1 REFN 1947-12", "2 TYPE register", "1 _STATUS second",
+        "1 NOTE @N1@", "0 @N1@ NOTE Told by an aunt", "1 _TOLD 1988",
     )  # fmt: skip
 
     found = await exported_twice(owner, api_database, stores, text, version)
@@ -95,6 +97,7 @@ async def test_the_second_record_of_a_couple_keeps_its_lines(owner, api_database
     # The second record names the couple the other way round: each line stays with its partner.
     assert found["FAM.HUSB._ROLE=the groom"] == found["FAM.WIFE._ROLE=the bride"] == 1
     assert found["FAM.CHIL._CHILDNOTE=eldest"] == 1
+    assert found["FAM.NOTE._TOLD=1988"] == 1
     assert found["INDI.FAMC._LINKNOTE=from the second record"] == 1
 
 

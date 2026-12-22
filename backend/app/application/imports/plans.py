@@ -90,7 +90,9 @@ class FamilyPlan:
             "merged": [record.xref for record in self.merged],
             "partner_ext": {t: list(x) for t, x in (first.orig.get("partner_ext") or {}).items()},
             "chil_ext": {c: list(x) for c, x in (first.orig.get("chil_ext") or {}).items()},
-            "note_ext": list(first.orig.get("note_ext") or ()),
+            "note_ext": mapping.joined_lines(
+                *(record.orig.get("note_ext") or () for record in (first, *self.merged))
+            ),
         }
         # Which relation lines a child already has: another word for the same is no news.
         said = {
@@ -109,7 +111,6 @@ class FamilyPlan:
                     if not keys or not keys <= said:
                         said |= keys
                         kept.append(line)
-            orig["note_ext"].extend(record.orig.get("note_ext") or ())
             if "stat" in record.orig:
                 orig.setdefault("stat", record.orig["stat"])
         return mapping.Kept(
