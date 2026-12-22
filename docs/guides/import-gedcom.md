@@ -64,7 +64,8 @@ combined into one family.
 
 The archive lists the media files that the import is still waiting for
 under **Missing media files**. Drag and drop the photos or a ZIP file there
-to attach them, or delete the placeholders. Until then, the people, events
+to attach them, or delete the placeholders. A photo added later gets the same
+marked areas, portrait, date and place as one imported with the file. Until then, the people, events
 and sources show a placeholder image.
 
 ## During an import

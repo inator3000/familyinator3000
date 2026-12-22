@@ -24,6 +24,7 @@ from inator_backend_kit.photos import Crop as Box
 from app.application.errors import unsupported_file
 from app.application.media.gps import Location, location
 from app.domain.text import one_line
+from app.ports.files import Variant
 
 THUMBNAIL_EDGE = 480
 PREVIEW_EDGE = 1600
@@ -110,6 +111,16 @@ def classify(data: bytes, kind: str) -> Stored:
     if TEXT_TYPE in accepted and photos.is_plain_text(data):
         return Stored(TEXT_TYPE)
     raise unsupported_file()
+
+
+def variants(data: bytes, stored: Stored) -> dict[Variant, bytes]:
+    """The files stored for a media item: the original and, of an image, its small copies."""
+
+    out = {Variant.ORIGINAL: data}
+    if stored.picture is not None:
+        out[Variant.THUMBNAIL] = stored.picture.thumbnail
+        out[Variant.PREVIEW] = stored.picture.preview
+    return out
 
 
 def portrait(data: bytes, crop: Box) -> bytes:

@@ -32,6 +32,7 @@ from app.ports.imports import ImportLimits
 _ZIP_MAGIC = b"PK\x03\x04"
 _GEDCOM_SUFFIXES = (".ged", ".gedcom")
 _CHUNK = 1024 * 1024
+_PERCENT = re.compile(r"%[0-9A-Fa-f]{2}")
 _DRIVE = re.compile(r"^[a-zA-Z]:/")
 # The central directory a ZIP may declare per allowed entry, in bytes: a
 # long Cyrillic path with its extra fields fits, while a directory of
@@ -131,6 +132,14 @@ class Package:
 
 def _fold(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
+
+
+def file_key(name: str | None) -> str:
+    """The name a file is matched by: without its folders, case-folded, and unescaped when
+    the path is a URL (a 7.0 ``FILE``: ``jos%C3%A9.jpg`` is the file ``josé.jpg``)."""
+
+    base = (name or "").replace("\\", "/").rsplit("/", 1)[-1]
+    return _fold(unquote(base) if _PERCENT.search(base) else base)[:255]
 
 
 def _path_forms(file_path: str) -> list[str]:
@@ -335,4 +344,12 @@ def read(path: Path, override: str | None, limits: PackageLimits = PackageLimits
         raise
 
 
-__all__ = ["MemberUnreadable", "Package", "PackageLimits", "Read", "open_package", "read"]
+__all__ = [
+    "MemberUnreadable",
+    "Package",
+    "PackageLimits",
+    "Read",
+    "file_key",
+    "open_package",
+    "read",
+]

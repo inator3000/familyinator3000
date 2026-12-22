@@ -87,6 +87,11 @@ export function send(
   contentType?: string,
 ): Promise<{ status: number; text: string }> {
   return new Promise((resolve, reject) => {
+    // Cancelled before this request, for instance while the session was refreshed.
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
     const request = new XMLHttpRequest()
     request.open('POST', url)
     if (contentType) request.setRequestHeader('Content-Type', contentType)

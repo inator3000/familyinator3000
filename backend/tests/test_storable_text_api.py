@@ -335,7 +335,7 @@ async def test_a_missing_photo_titled_by_its_file_name_is_one_line(
     assert status == 200, raw
     assert json.loads(raw)["attached"] == 1, raw
     (item,) = (await owner.ok("GET", "/api/media"))["items"]
-    assert item["title"] == "ганна бойко 1962"
+    assert item["title"] == "Ганна Бойко 1962"
     status, answer, _ = await owner.call(
         "PATCH", f"/api/media/{item['id']}", {"title": item["title"]}
     )

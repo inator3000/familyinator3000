@@ -21,7 +21,7 @@ from starlette.datastructures import UploadFile
 
 from app import config
 from app.application import errors
-from app.application.imports import commands, missing
+from app.application.imports import attach, commands
 from app.application.media import commands as media_commands
 from app.contracts.imports import AttachOut, ImportOut
 from app.infrastructure.file_store import get_file_store
@@ -159,7 +159,7 @@ async def attach_missing_file(
         name = files[0].filename
     finally:
         await form.close()
-    return await missing.attach_file(
+    return await attach.attach_file(
         name, data, workspace, db, mutation_uow_factory(db), store, limits
     )
 
@@ -200,7 +200,7 @@ async def attach_missing_zip(
     upload_id = uuid7()
     await commands.receive_upload(request.stream(), upload_id, workspace, archives, limits)
     try:
-        return await missing.attach_zip(
+        return await attach.attach_zip(
             archives.path(workspace.workspace_id, upload_id),
             workspace,
             db,

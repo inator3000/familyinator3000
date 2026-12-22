@@ -3,6 +3,9 @@
 ## Unreleased
 
 - **Pages of large places open.** The page of a region or a country brought every event inside it at once: megabytes of them, and an error with tens of thousands. It now brings the first 50 rows of each list (events, people, and those born, married and died there), and «Show more» brings the next 50. API: `GET /api/places/{id}` has a cursor for each list, and `GET /api/places/{id}/events` and `/people` return the rest.
+- **Photos added after an import get their portraits.** A photo uploaded under «Missing media files» was linked to its people, but the portrait marked in the GEDCOM file, the title and the other program's lines on the link were dropped. It now gets everything it would have got inside the import's ZIP. A portrait you chose yourself stays. Photos added this way before keep what they have; the original GEDCOM file still holds the marks.
+- **Missing files no longer count deleted records.** After a person, event, source or family was deleted, the missing files still counted their links to it.
+- An upload cancelled while the session was being renewed is no longer sent.
 - **An import carries on after a short interruption.** A brief disk or connection error during a GEDCOM import ended it for good; it is now tried again, up to three times. If the server stops in the middle of an import, the import continues within a minute of the restart instead of five (the archive is read-only until then). After a very large import, its page and Undo no longer answer `503` for the first minutes on PostgreSQL.
 - **A wrong limit in `.env` is named.** `FAMILY_FILE_MAX_BYTES=25MB` stopped the app without saying which setting was wrong. The eight `FAMILY_…_MAX…` limits now name themselves in the error, and zero or a negative number is refused.
 - **Public demo:** visitors can no longer add or rename workspaces, which everyone shares.

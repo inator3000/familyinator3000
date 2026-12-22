@@ -13,13 +13,11 @@ is computed from the file alone, so every attempt makes the same choices.
 from __future__ import annotations
 
 import logging
-import re
 from collections import Counter, defaultdict
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
-from urllib.parse import unquote
 from uuid import UUID
 
 import anyio
@@ -30,6 +28,7 @@ from sqlalchemy import insert, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
+from app.application.imports import media_items
 from app.application.imports import package as packages
 from app.application.imports.places import Resolver
 from app.application.imports.plans import ChildPlan, FamilyPlan, RelationConflict
@@ -37,8 +36,6 @@ from app.application.imports.step_links import derive_step_links
 from app.application.media import decode
 from app.application.media.cleanup import commit_check
 from app.domain import names as name_rules
-from app.domain.dates import GenealogicalDate
-from app.domain.dates import gedcom as gedcom_date
 from app.domain.gedcom import mapping
 from app.domain.gedcom.lines import GedcomError
 from app.domain.gedcom.mapping import CitationRec, EventRec, Kept, MediaRef
@@ -67,7 +64,6 @@ LOGGER = logging.getLogger(__name__)
 
 NO_PART = UUID(int=0)
 PEOPLE_CHUNK = 250
-_PERCENT = re.compile(r"%[0-9A-Fa-f]{2}")
 FAMILY_CHUNK = 250
 SMALL_CHUNK = 100
 MEDIA_CHUNK = 10
@@ -84,25 +80,6 @@ MAX_CIRCLE_STEPS = 30_000_000
 
 class Cancelled(Exception):
     """The user asked the import to stop."""
-
-
-def date_columns(value: GenealogicalDate | None) -> dict:
-    start = value.start if value else None
-    end = value.end if value else None
-    return {
-        "date_qualifier": value.qualifier if value else None,
-        "date_calendar": value.calendar if value else None,
-        "date_start_year": start.year if start else None,
-        "date_start_month": start.month if start else None,
-        "date_start_day": start.day if start else None,
-        "date_end_year": end.year if end else None,
-        "date_end_month": end.month if end else None,
-        "date_end_day": end.day if end else None,
-        "date_phrase": value.phrase if value else None,
-        "date_earliest": value.earliest if value else None,
-        "date_latest": value.latest if value else None,
-        "date_sort_key": value.sort_key if value else None,
-    }
 
 
 # -- the plan --------------------------------------------------------------------
@@ -663,7 +640,7 @@ class Writer:
                         "place_text": source.place.text if source.place else None,
                         "url": source.url,
                         "note": source.note,
-                        **date_columns(source.date),
+                        **media_items.date_columns(source.date),
                         **self._audit(),
                     }
                 )
@@ -751,88 +728,54 @@ class Writer:
         sources = {ref.key for source in archive.sources for ref in source.media}
         return sources - elsewhere
 
-    def _media_read(self, item: mapping.MediaRec, scan: bool) -> tuple | None:
+    def _media_read(self, item: mapping.MediaRec, scan: bool) -> media_items.File | None:
         package = self.read.package
         member = package.find(item.path)
         if member is None:
             return None
         try:
             data = package.read(member, self.file_limits.max_bytes)
+            return media_items.open_file(member.filename, data, item.kind, scan)
         except packages.MemberUnreadable as error:
             self.result.setdefault("media_refused", {})[item.key] = str(error)
-            return None
-        kind = item.kind or ("scan" if scan else "photo")
-        try:
-            stored = decode.classify(data, kind)
         except ApplicationError:
-            try:
-                kind = "document"
-                stored = decode.classify(data, kind)
-            except ApplicationError:
-                self.result.setdefault("media_refused", {})[item.key] = "unsupported"
-                return None
-        if stored.content_type in (decode.PDF_TYPE, decode.TEXT_TYPE) and kind != "document":
-            kind = "scan" if scan and stored.content_type == decode.PDF_TYPE else "document"
-        return data, stored, kind, member.filename
+            self.result.setdefault("media_refused", {})[item.key] = "unsupported"
+        return None
 
     async def _media(self, chunk: list[mapping.MediaRec]) -> None:
         if not hasattr(self, "_scan_keys"):
             self._scan_keys = self._source_only_keys()
-        prepared = []
+        prepared: list[tuple[mapping.MediaRec, media_items.File]] = []
         for item in chunk:
-            read = await anyio.to_thread.run_sync(
+            file = await anyio.to_thread.run_sync(
                 self._media_read, item, item.key in self._scan_keys
             )
-            if read is not None:
-                prepared.append((item, *read))
-        files = {}
-        for item, data, stored, _kind, _member in prepared:
-            media_id = uuid7()
-            contents = {Variant.ORIGINAL: data}
-            if stored.picture is not None:
-                contents[Variant.THUMBNAIL] = stored.picture.thumbnail
-                contents[Variant.PREVIEW] = stored.picture.preview
-            files[item.key] = (media_id, contents)
+            if file is not None:
+                prepared.append((item, file))
+        files = {
+            item.key: (uuid7(), decode.variants(file.data, file.stored)) for item, file in prepared
+        }
         check = commit_check(
             self.session_factory, Media, [media_id for media_id, _contents in files.values()]
         )
 
         async def body(db: AsyncSession) -> None:
             rows = []
-            for item, data, stored, kind, member in prepared:
+            for item, file in prepared:
                 media_id = files[item.key][0]
-                picture = stored.picture
                 place_id = await self.resolver.resolve(db, item.place)  # type: ignore[union-attr]
-                title = item.title or decode.title_from_name(member)
                 rows.append(
                     {
                         "id": media_id,
                         "workspace_id": self.workspace_id,
-                        "kind": kind,
-                        "title": (title or "Photo")[:500],
-                        "description": item.note,
-                        "file_name": decode.clean_name(member, kind),
-                        "content_type": stored.content_type,
-                        "size_bytes": len(data),
-                        "sha256": decode.sha256(data),
-                        "width": picture.width if picture else None,
-                        "height": picture.height if picture else None,
-                        **decode.location_columns(stored),
-                        "place_id": place_id,
-                        **date_columns(item.date),
+                        **media_items.media_row(item, file, place_id),
                         **self._audit(),
                     }
                 )
                 self.ids.media[item.key] = media_id
-                if picture is not None:
-                    self.ids.sizes[media_id] = (picture.width, picture.height)
-                self._record(
-                    "media",
-                    media_id,
-                    item.xref,
-                    item,
-                    {"key": item.key, "path": item.path, "form": item.form},
-                )
+                if file.size is not None:
+                    self.ids.sizes[media_id] = file.size
+                self._record("media", media_id, item.xref, item, media_items.media_source(item))
             await self._insert(db, Media, rows)
             self._count("media", len(rows))
 
@@ -844,53 +787,26 @@ class Writer:
             committed=check,
         )
 
-    def _region(self, ref: MediaRef, media_id: UUID) -> dict:
-        size = self.ids.sizes.get(media_id)
-        if ref.crop is None or size is None:
-            return {}
-        top, left, height, width = ref.crop
-        image_w, image_h = size
-        x, y = left / image_w, top / image_h
-        w, h = min(width / image_w, 1 - x), min(height / image_h, 1 - y)
-        if not (0 <= x < 1 and 0 <= y < 1 and w > 0 and h > 0):
-            return {}
-        return {"region_x": x, "region_y": y, "region_w": w, "region_h": h}
-
-    def _media_links(self, refs: list[MediaRef], column: str, target: UUID) -> list[dict]:
-        rows = []
-        seen: set[UUID] = set()
+    def _media_links(self, refs: Sequence[MediaRef], column: str, target_id: UUID) -> list[dict]:
+        target = column.removesuffix("_id")
+        found = []
         for ref in refs:
             media_id = self.ids.media.get(ref.key)
             if media_id is None:
-                self._missing_link(ref, column, target)
-                continue
-            if media_id in seen:
-                continue
-            seen.add(media_id)
+                self._missing_link(ref, target, target_id)
+            else:
+                found.append((media_id, ref))
+        rows = []
+        for media_id, ref in media_items.one_per_target(found).items():
             link_id = uuid7()
-            rows.append(
-                {
-                    "id": link_id,
-                    "workspace_id": self.workspace_id,
-                    "media_id": media_id,
-                    "person_id": None,
-                    "event_id": None,
-                    "source_id": None,
-                    "family_id": None,
-                    column: target,
-                    "position": len(rows),
-                    "region_x": None,
-                    "region_y": None,
-                    "region_w": None,
-                    "region_h": None,
-                    **(self._region(ref, media_id) if column == "person_id" else {}),
-                }
-            )
+            size = self.ids.sizes.get(media_id)
+            row = media_items.link_row(ref, media_id, target, target_id, len(rows), size)
+            rows.append({"id": link_id, "workspace_id": self.workspace_id, **row})
             if ref.ext or ref.orig:
                 self._record("media_link", link_id, None, ref)
         return rows
 
-    def _missing_link(self, ref: MediaRef, column: str, target: UUID) -> None:
+    def _missing_link(self, ref: MediaRef, target: str, target_id: UUID) -> None:
         item = self._media_item(ref.key)
         if item is None:
             return
@@ -900,14 +816,7 @@ class Writer:
             self.ids.missing[ref.key] = entry
             self._missing_new = getattr(self, "_missing_new", set())
             self._missing_new.add(ref.key)
-        link = {"target": column.removesuffix("_id"), "id": str(target)}
-        if ref.crop is not None:
-            link["crop"] = list(ref.crop)
-        if ref.primary:
-            link["primary"] = True
-        if ref.ext or ref.orig:
-            link["data"] = ref.data()
-        entry[1].append(link)
+        entry[1].append(media_items.missing_link(ref, target, target_id))
         self._missing_dirty.add(ref.key)
 
     def _media_item(self, key: str) -> mapping.MediaRec | None:
@@ -944,17 +853,12 @@ class Writer:
                             "workspace_id": self.workspace_id,
                             "import_id": self.import_id,
                             "path": item.path,
-                            "file_key": _file_key(item.path),
+                            "file_key": packages.file_key(item.path),
                             "title": item.title,
                             "form": (item.form or "")[:32] or None,
                             "reason": self._missing_reason(item),
                             "links": links,
-                            "data": {
-                                "key": key,
-                                "xref": item.xref,
-                                **(item.data() or {}),
-                                **_media_facts(item),
-                            },
+                            "data": media_items.missing_facts(item),
                         }
                     ],
                 )
@@ -1006,7 +910,7 @@ class Writer:
                     "place_text": event.place.text if event.place else None,
                     "description": event.description,
                     "note": event.note,
-                    **date_columns(event.date),
+                    **media_items.date_columns(event.date),
                     **self._audit(),
                 }
             )
@@ -1262,20 +1166,6 @@ class Writer:
                 found.append((person.xref, ref))
         return found
 
-    def _portrait_box(self, ref: MediaRef, size: tuple[int, int]) -> decode.Box:
-        width, height = size
-        if ref.crop is not None:
-            top, left, crop_h, crop_w = ref.crop
-            side = max(crop_w, crop_h)
-            cx, cy = left + crop_w / 2, top + crop_h / 2
-        else:
-            side = min(width, height)
-            cx, cy = width / 2, height / 3 if height > width else height / 2
-        side = min(side, width, height)
-        x = min(max(cx - side / 2, 0), width - side)
-        y = min(max(cy - side / 2, 0), height - side)
-        return decode.Box(x / width, y / height, side / width, side / height)
-
     async def _portraits(self, chunk: list[tuple[str, MediaRef]]) -> None:
         made: list[tuple[UUID, UUID, UUID, decode.Box]] = []
         squares: dict[UUID, dict[Variant, bytes]] = {}
@@ -1290,14 +1180,14 @@ class Writer:
             )
             if data is None:
                 continue
-            box = self._portrait_box(ref, size)
-            if box.w * size[0] < 16:
-                continue
             try:
-                square = await anyio.to_thread.run_sync(decode.portrait, data, box)
+                cut = await anyio.to_thread.run_sync(media_items.portrait, data, ref.crop, size)
             except ApplicationError, OSError, ValueError:
                 self.archive.report.warn("portrait_failed", xref)
                 continue
+            if cut is None:
+                continue
+            box, square = cut
             portrait_id = uuid7()
             squares[portrait_id] = {Variant.PORTRAIT: square}
             made.append((portrait_id, person_id, media_id, box))
@@ -1324,13 +1214,7 @@ class Writer:
                         {
                             "id": portrait_id,
                             "workspace_id": self.workspace_id,
-                            "person_id": person_id,
-                            "media_id": media_id,
-                            "link_id": link_id,
-                            "crop_x": box.x,
-                            "crop_y": box.y,
-                            "crop_w": box.w,
-                            "crop_h": box.h,
+                            **media_items.portrait_row(person_id, media_id, link_id, box),
                         }
                     ],
                 )
@@ -1345,28 +1229,4 @@ class Writer:
         )
 
 
-def _media_facts(item: mapping.MediaRec) -> dict:
-    """What a missing file's record said besides its path, kept for the
-    media item it becomes and for the export."""
-
-    facts: dict = {}
-    if item.note:
-        facts["note"] = item.note
-    if item.kind:
-        facts["kind"] = item.kind
-    if item.date is not None:
-        facts["date"] = gedcom_date(item.date)
-    if item.place is not None:
-        facts["place"] = item.place.text
-    return facts
-
-
-def _file_key(path: str) -> str:
-    base = path.replace("\\", "/").rsplit("/", 1)[-1]
-    if _PERCENT.search(base):
-        # A 7.0 FILE is a URL: ``jos%C3%A9.jpg`` is the file ``josé.jpg``.
-        base = unquote(base)
-    return base.casefold()[:255]
-
-
-__all__ = ["Cancelled", "Ids", "Writer", "date_columns", "plan_families"]
+__all__ = ["Cancelled", "Ids", "Writer", "plan_families"]

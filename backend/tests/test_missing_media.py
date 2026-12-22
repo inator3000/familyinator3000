@@ -27,7 +27,7 @@ def family_with_missing_files() -> bytes:
     ).encode()  # fmt: skip
 
 
-async def attach(owner, name: str) -> dict:
+async def attach(owner, name: str, data: bytes | None = None) -> dict:
     from tests.app_http import app_request_raw
 
     boundary = "xBOUNDARYx"
@@ -36,7 +36,7 @@ async def attach(owner, name: str) -> dict:
             f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{name}"\r\n'
             "Content-Type: image/jpeg\r\n\r\n"
         ).encode()
-        + photo(200, 200)
+        + (data or photo(200, 200))
         + f"\r\n--{boundary}--\r\n".encode()
     )
     status, _headers, raw = await app_request_raw(

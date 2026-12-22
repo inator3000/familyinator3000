@@ -251,9 +251,9 @@ async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survi
     first, second = await _imported_olenas(
         owner, api_database, stores, _olenas(("1 OBJE @O1@",), ("1 OBJE @O2@",))
     )
-    from app.application.imports import missing as missing_module
+    from app.application.imports import attach as attach_module
 
-    original = missing_module.store_then_commit
+    original = attach_module.store_then_commit
 
     async def merge_in_between(store_, workspace_id, files, commit, *args):
         async def merged_then_commit(check):
@@ -262,9 +262,9 @@ async def test_a_merge_while_a_missing_photo_uploads_still_lands_it_on_the_survi
 
         return await original(store_, workspace_id, files, merged_then_commit, *args)
 
-    monkeypatch.setattr(missing_module, "store_then_commit", merge_in_between)
+    monkeypatch.setattr(attach_module, "store_then_commit", merge_in_between)
     assert (await attach(owner, "olena-2.jpg"))["attached"] == 1
-    monkeypatch.setattr(missing_module, "store_then_commit", original)
+    monkeypatch.setattr(attach_module, "store_then_commit", original)
     page = await owner.ok("GET", f"/api/people/{first['id']}")
     assert len(page["media"]) == 1
 

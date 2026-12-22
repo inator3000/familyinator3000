@@ -118,11 +118,7 @@ async def upload_media(
     ids = [uuid7() for _ in uploads]
     files: dict[UUID, dict[Variant, bytes]] = {}
     for file_id, upload, stored in zip(ids, uploads, processed, strict=True):
-        contents = {Variant.ORIGINAL: upload.data}
-        if stored.picture is not None:
-            contents[Variant.THUMBNAIL] = stored.picture.thumbnail
-            contents[Variant.PREVIEW] = stored.picture.preview
-        files[file_id] = contents
+        files[file_id] = decode.variants(upload.data, stored)
 
     async def commit(check: CommitCheck) -> MediaUploadOut:
         async with uow_factory() as uow:
