@@ -104,7 +104,7 @@ const NOTHING_TO_DO = {
 /** The archive's answers: with one of each record, or with nothing in it. */
 function answer(route: string, full: boolean): unknown {
   const someone = summary({ id: PERSON, display_name: 'Mykola Kovalenko' })
-  const place = sorochyntsi({ parents: [], people_here: [], events_here: [] })
+  const place = sorochyntsi({ parents: [], events: 0, people: 0, people_here: [], events_here: [] })
   if (route === '/dashboard')
     return {
       today: '2026-12-22',

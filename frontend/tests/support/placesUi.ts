@@ -162,6 +162,11 @@ export function sorochyntsi(overrides: Partial<PlaceRecord> = {}): PlaceRecord {
     born_here: [person(MYKOLA_ID, 'Mykola Kovalenko', '1921–1994')],
     married_here: [],
     died_here: [],
+    events_cursor: null,
+    people_cursor: null,
+    born_cursor: null,
+    married_cursor: null,
+    died_cursor: null,
     sources: [
       {
         id: S1_ID,

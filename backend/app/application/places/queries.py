@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Hashable, Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import date
 from uuid import UUID
 
 from inator_backend_kit.context import OperationContext
-from inator_backend_kit.pagination import CursorCodec
+from inator_backend_kit.pagination import CursorCodec, CursorQueryMismatch
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,9 +18,18 @@ from app.application.archive import store, views
 from app.application.archive.citations import source_ref
 from app.application.archive.places import PlaceIndex, load_places
 from app.application.archive.presenters import date_out
+from app.application.archive.summaries import Snapshot, snapshot
 from app.application.places import writes
 from app.contracts.place_refs import PlaceType
-from app.contracts.places import PlaceCoordinates, PlaceOut, PlacePageOut, PlaceSort
+from app.contracts.places import (
+    PlaceCoordinates,
+    PlaceEventPageOut,
+    PlaceOut,
+    PlacePageOut,
+    PlacePeoplePageOut,
+    PlacePeoplePart,
+    PlaceSort,
+)
 from app.domain import names as name_rules
 from app.domain import places as place_rules
 from app.domain.graph import FamilyGraph
@@ -34,7 +43,17 @@ PLACE_CURSORS = {
         namespace="familyinator.places", sort="people", key_types=(int, str, UUID)
     ),
 }
-_BIRTH, _MARRIAGE, _DEATH = ("birth",), ("marriage",), ("death",)
+# A place page's lists: this many rows with the page, the rest a page at a time (a
+# region's page once held every event inside it, megabytes of them). A cursor holds the
+# last row's id.
+PAGE_ROWS = 50
+_EVENT_ROWS = CursorCodec(namespace="familyinator.place", sort="events", key_types=(UUID,))
+_PEOPLE_ROWS = CursorCodec(namespace="familyinator.place", sort="people", key_types=(UUID,))
+_FACTS = {
+    PlacePeoplePart.BORN: "birth",
+    PlacePeoplePart.MARRIED: "marriage",
+    PlacePeoplePart.DIED: "death",
+}
 
 
 @dataclass
@@ -42,6 +61,14 @@ class Usage:
     """The workspace's principal parts in events, by the event's place."""
 
     events: dict[UUID, list[store.Participation]] = field(default_factory=lambda: defaultdict(list))
+
+    @classmethod
+    def of(cls, principals: Iterable[store.Participation]) -> Usage:
+        usage = cls()
+        for item in principals:
+            if item.event.place_id is not None:
+                usage.events[item.event.place_id].append(item)
+        return usage
 
     def people(self, item: store.Participation, graph: FamilyGraph) -> list[UUID]:
         if item.participant.person_id is not None:
@@ -208,44 +235,218 @@ def _dated_order(row) -> tuple:
     return (row.date_earliest is not None, row.date_earliest or date.min, row.position)
 
 
-async def place_page(db: AsyncSession, workspace_id: UUID, place_id: UUID) -> dict:
-    place = await writes.get_place(db, workspace_id, place_id)
-    today = clock.today()
-    index = await load_places(db, workspace_id, today)
-    node = index.places.nodes[place_id]
-    current_name = place_rules.name_on(node.names, today)
-    current_link = place_rules.valid_on(node.parents, today)
-    rows = await store.load_graph(db, workspace_id)
-    usage = await load_usage(db, workspace_id)
-    within = index.within(place_id)
-    here = sorted(
-        (item for pid in within for item in usage.events.get(pid, [])), key=store.event_order
-    )
-    view = await views.load_view(db, workspace_id, participations=here, rows=rows)
-    snap = view.snap
-    by_person: dict[UUID, list[dict]] = defaultdict(list)
-    born: set[UUID] = set()
-    married: set[UUID] = set()
-    died: set[UUID] = set()
-    for item in here:
+@dataclass
+class Here:
+    """What happened at a place and inside it, and to whom."""
+
+    place_id: UUID
+    index: PlaceIndex
+    usage: Usage
+    rows: store.GraphRows
+    snap: Snapshot
+    # By date, an event's principals in their recorded order.
+    items: list[store.Participation]
+    # Each person's events here with their part in each, in the same order.
+    by_person: dict[UUID, dict[UUID, str]]
+    # Everyone of ``by_person``, by name.
+    named: list[UUID]
+    # Whether ``snap`` holds the whole archive.
+    whole: bool
+
+    def people(self, part: PlacePeoplePart = PlacePeoplePart.ALL) -> list[UUID]:
+        """Everyone with an event here, or with their birth, marriage or death, by name."""
+
+        if part is PlacePeoplePart.ALL:
+            return self.named
+        found = {
+            person_id
+            for item in self.items
+            if item.event.type == _FACTS[part]
+            for person_id in self.usage.people(item, self.rows.graph)
+        }
+        return [person_id for person_id in self.named if person_id in found]
+
+    async def view(self, db: AsyncSession, workspace_id: UUID, events: set[UUID]) -> views.View:
+        shown = [item for item in self.items if item.event.id in events]
+        return await views.load_view(
+            db,
+            workspace_id,
+            participations=shown,
+            rows=self.rows,
+            snap=self.snap if self.whole else None,
+        )
+
+    def event_rows(self, view: views.View, shown: list[tuple]) -> list[dict]:
+        return [
+            {
+                **view.event(item.event.id),
+                "people": [
+                    {"id": pid, "display_name": self.snap.display_name(pid)}
+                    for pid in dict.fromkeys(
+                        pid for part in parts for pid in self.usage.people(part, self.rows.graph)
+                    )
+                ],
+            }
+            for item, parts in shown
+        ]
+
+    def person_rows(self, view: views.View, shown: list[UUID]) -> list[dict]:
+        return [
+            {
+                "person": self.snap.summary(person_id),
+                "events": [
+                    {**view.event(event_id), "role": role}
+                    for event_id, role in self.by_person[person_id].items()
+                ],
+            }
+            for person_id in shown
+        ]
+
+
+async def _here(
+    db: AsyncSession, workspace_id: UUID, place_id: UUID, *, written: bool = False
+) -> Here:
+    """``written``: inside the transaction that changed the archive, whose kept snapshot is
+    the one from before; everything is read again."""
+
+    if written:
+        index = await load_places(db, workspace_id, clock.today())
+        rows = await store.load_graph(db, workspace_id)
+        usage = await load_usage(db, workspace_id)
+    else:
+        snap = await snapshot(db, workspace_id)
+        index, rows, usage = snap.places, snap.rows, Usage.of(snap.principals)
+    items = [item for pid in index.within(place_id) for item in usage.events.get(pid, [])]
+    items.sort(key=lambda item: (store.event_order(item), item.participant.position))
+    by_person: dict[UUID, dict[UUID, str]] = defaultdict(dict)
+    for item in items:
         for person_id in usage.people(item, rows.graph):
-            events = by_person[person_id]
-            if all(event["id"] != item.event.id for event in events):
-                events.append({**view.event(item.event.id), "role": item.participant.role})
-            if item.event.type in _BIRTH:
-                born.add(person_id)
-            elif item.event.type in _MARRIAGE:
-                married.add(person_id)
-            elif item.event.type in _DEATH:
-                died.add(person_id)
+            by_person[person_id].setdefault(item.event.id, item.participant.role)
+    if written:
+        snap = await snapshot(db, workspace_id, by_person, rows=rows)
 
     def by_name(person_id: UUID) -> tuple:
         person = snap.summary(person_id)
         return (
-            name_rules.sort_key(person["surname"]) or "￿",
+            name_rules.sort_key(person["surname"]) or "\uffff",
             name_rules.sort_key(person["given"]),
             str(person_id),
         )
+
+    named = sorted(by_person, key=by_name)
+    return Here(place_id, index, usage, rows, snap, items, by_person, named, not written)
+
+
+def _page[Row](
+    rows: list[Row],
+    row_id: Callable[[Row], Hashable],
+    codec: CursorCodec,
+    query: dict,
+    cursor: str | None = None,
+    limit: int = PAGE_ROWS,
+) -> tuple[list[Row], str | None]:
+    """The rows after ``cursor`` and the next cursor. A cursor whose row is gone is of
+    another list: the client starts over."""
+
+    start = 0
+    if cursor is not None:
+        (last,) = codec.decode(cursor, query=query)
+        start = next((n for n, row in enumerate(rows, 1) if row_id(row) == last), -1)
+        if start < 0:
+            raise CursorQueryMismatch("The list has changed since this page was read")
+    shown = rows[start : start + limit]
+    more = start + limit < len(rows)
+    return shown, codec.encode(row_id(shown[-1]), query=query) if more else None  # type: ignore[arg-type]
+
+
+def _event_page(here: Here, cursor: str | None = None, limit: int = PAGE_ROWS):
+    return _page(
+        _once(here.items),
+        lambda row: row[0].event.id,
+        _EVENT_ROWS,
+        {"place": str(here.place_id)},
+        cursor,
+        limit,
+    )
+
+
+def _people_page(
+    here: Here, part: PlacePeoplePart, cursor: str | None = None, limit: int = PAGE_ROWS
+):
+    query = {"place": str(here.place_id), "part": part.value}
+    return _page(here.people(part), lambda row: row, _PEOPLE_ROWS, query, cursor, limit)
+
+
+async def place_events(
+    place_id: UUID,
+    cursor: str | None,
+    limit: int,
+    workspace: OperationContext,
+    db: AsyncSession,
+) -> PlaceEventPageOut:
+    """A place's events by date, a page at a time."""
+
+    workspace_id = workspace.workspace_id
+    place_id = await store.read_as(db, workspace_id, "place", place_id)
+    await writes.get_place(db, workspace_id, place_id)
+    here = await _here(db, workspace_id, place_id)
+    shown, following = _event_page(here, cursor, limit)
+    view = await here.view(db, workspace_id, {item.event.id for item, _parts in shown})
+    return PlaceEventPageOut.model_validate(
+        {
+            "items": here.event_rows(view, shown),
+            "next_cursor": following,
+            "has_more": following is not None,
+        }
+    )
+
+
+async def place_people(
+    place_id: UUID,
+    part: PlacePeoplePart,
+    cursor: str | None,
+    limit: int,
+    workspace: OperationContext,
+    db: AsyncSession,
+) -> PlacePeoplePageOut:
+    """The people with an event at a place, by name, a page at a time."""
+
+    workspace_id = workspace.workspace_id
+    place_id = await store.read_as(db, workspace_id, "place", place_id)
+    await writes.get_place(db, workspace_id, place_id)
+    here = await _here(db, workspace_id, place_id)
+    shown, following = _people_page(here, part, cursor, limit)
+    events = {event_id for person_id in shown for event_id in here.by_person[person_id]}
+    view = await here.view(db, workspace_id, events)
+    return PlacePeoplePageOut.model_validate(
+        {
+            "items": here.person_rows(view, shown),
+            "next_cursor": following,
+            "has_more": following is not None,
+        }
+    )
+
+
+async def place_page(
+    db: AsyncSession, workspace_id: UUID, place_id: UUID, *, written: bool = True
+) -> dict:
+    place = await writes.get_place(db, workspace_id, place_id)
+    today = clock.today()
+    here = await _here(db, workspace_id, place_id, written=written)
+    index, usage, rows, snap = here.index, here.usage, here.rows, here.snap
+    within = index.within(place_id)
+    node = index.places.nodes[place_id]
+    current_name = place_rules.name_on(node.names, today)
+    current_link = place_rules.valid_on(node.parents, today)
+    events, events_cursor = _event_page(here)
+    people, people_cursor = _people_page(here, PlacePeoplePart.ALL)
+    lived = {part: _people_page(here, part) for part in _FACTS}
+    view = await here.view(
+        db,
+        workspace_id,
+        {item.event.id for item, _parts in events}
+        | {event_id for person_id in people for event_id in here.by_person[person_id]},
+    )
 
     sources = (
         await db.execute(
@@ -302,25 +503,15 @@ async def place_page(db: AsyncSession, workspace_id: UUID, place_id: UUID) -> di
             }
             for child_id, link in children
         ],
-        "events_here": [
-            {
-                **view.event(item.event.id),
-                "people": [
-                    {"id": pid, "display_name": snap.display_name(pid)}
-                    for pid in dict.fromkeys(
-                        pid for part in parts for pid in usage.people(part, rows.graph)
-                    )
-                ],
-            }
-            for item, parts in _once(here)
-        ],
-        "people_here": [
-            {"person": snap.summary(person_id), "events": events}
-            for person_id, events in sorted(by_person.items(), key=lambda pair: by_name(pair[0]))
-        ],
-        "born_here": [snap.summary(pid) for pid in sorted(born, key=by_name)],
-        "married_here": [snap.summary(pid) for pid in sorted(married, key=by_name)],
-        "died_here": [snap.summary(pid) for pid in sorted(died, key=by_name)],
+        "events_here": here.event_rows(view, events),
+        "events_cursor": events_cursor,
+        "people_here": here.person_rows(view, people),
+        "people_cursor": people_cursor,
+        **{
+            f"{part.value}_here": [snap.summary(person_id) for person_id in shown]
+            for part, (shown, _following) in lived.items()
+        },
+        **{f"{part.value}_cursor": following for part, (_shown, following) in lived.items()},
         "sources": [source_ref(source, repository) for source, repository in sources],
         "created_at": place.created_at,
         "updated_at": place.updated_at,
@@ -332,4 +523,4 @@ async def get_place(place_id: UUID, workspace: OperationContext, db: AsyncSessio
 
     workspace_id = workspace.workspace_id
     place_id = await store.read_as(db, workspace_id, "place", place_id)
-    return PlaceOut.model_validate(await place_page(db, workspace_id, place_id))
+    return PlaceOut.model_validate(await place_page(db, workspace_id, place_id, written=False))

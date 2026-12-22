@@ -414,6 +414,93 @@ describe('Place page', () => {
       row.textContent!.replace(/\s+/g, ' ').trim(),
     )
 
+  // A region's page once brought every event inside it, megabytes of them.
+  describe('with more rows than the page brings', () => {
+    const [group] = sorochyntsi().people_here
+    const row = (n: number) => ({
+      ...group!.events[0]!,
+      id: `e-${n}`,
+      label: `Event ${n}`,
+      people: [{ id: `p-${n}`, display_name: `Person ${n}` }],
+    })
+    const next = (items: unknown[], cursor: string | null) =>
+      Response.json({ items, next_cursor: cursor, has_more: cursor !== null })
+    let replies: Record<string, (url: URL) => Response>
+
+    beforeEach(() => {
+      record = sorochyntsi({
+        events: 4,
+        events_here: [row(1), row(2)],
+        events_cursor: 'c1',
+        born_cursor: 'b1',
+      })
+      const reply = mocks.fetcher.getMockImplementation()!
+      replies = {}
+      mocks.fetcher.mockImplementation((input: unknown, init?: RequestInit) => {
+        const url = new URL(String(input instanceof Request ? input.url : input), 'https://f.test')
+        const own = replies[path(input)]
+        return own ? Promise.resolve(own(url)) : reply(input, init)
+      })
+    })
+    const labels = () => datedRows().map((text) => text.match(/Event \d/)![0])
+
+    it('shows the next events after «Show more», and no button after the last', async () => {
+      replies[`/places/${SOROCHYNTSI}/events`] = (url) =>
+        url.searchParams.get('cursor') === 'c1' ? next([row(3)], 'c2') : next([row(4)], null)
+      await visit()
+      expect(labels()).toEqual(['Event 1', 'Event 2'])
+      // Nothing more is read until it is asked for.
+      expect(sent('GET', `/places/${SOROCHYNTSI}/events`)).toEqual([])
+      const more = 'Show more: events here'
+      buttons(more)[0]!.click()
+      await flushPromises()
+      expect(labels()).toEqual(['Event 1', 'Event 2', 'Event 3'])
+      buttons(more)[0]!.click()
+      await flushPromises()
+      expect(labels()).toEqual(['Event 1', 'Event 2', 'Event 3', 'Event 4'])
+      expect(buttons(more)).toEqual([])
+    })
+
+    it('keeps the rows and offers «Try again» when the next ones fail', async () => {
+      let broken = true
+      replies[`/places/${SOROCHYNTSI}/events`] = () =>
+        broken ? new Response('{}', { status: 503 }) : next([row(3)], null)
+      await visit()
+      buttons('Show more: events here')[0]!.click()
+      await flushPromises()
+      expect(labels()).toEqual(['Event 1', 'Event 2'])
+      broken = false
+      buttons('Try again: events here')[0]!.click()
+      await flushPromises()
+      expect(labels()).toEqual(['Event 1', 'Event 2', 'Event 3'])
+    })
+
+    it('starts over from the server when the list has changed meanwhile', async () => {
+      replies[`/places/${SOROCHYNTSI}/events`] = (url) =>
+        url.searchParams.has('cursor')
+          ? Response.json({ detail: { code: 'cursor_query_mismatch' } }, { status: 400 })
+          : next([row(2), row(3)], null)
+      await visit()
+      buttons('Show more: events here')[0]!.click()
+      await flushPromises()
+      expect(labels()).toEqual(['Event 2', 'Event 3'])
+    })
+
+    it('shows more of those born here on its own', async () => {
+      replies[`/places/${SOROCHYNTSI}/people`] = (url) => {
+        expect(url.searchParams.get('part')).toBe('born')
+        const person = { ...group!.person, id: 'p-late', display_name: 'Late Child' }
+        return next([{ person, events: [] }], null)
+      }
+      await visit()
+      buttons('Show more: born here')[0]!.click()
+      await flushPromises()
+      const names = [...document.body.querySelectorAll('.place-lived__people a')]
+      expect(names.map((a) => a.textContent!.trim())).toEqual(['Mykola Kovalenko', 'Late Child'])
+      expect(buttons('Show more: born here')).toEqual([])
+    })
+  })
+
   // Events here were not sorted: one list by date, like a village chronicle.
   it('lists the events here once each by date, a marriage with both partners', async () => {
     const [group] = record.people_here

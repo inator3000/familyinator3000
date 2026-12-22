@@ -181,8 +181,31 @@ class PlacePersonOut(StrictResponseModel):
     events: list[PlaceEventOut] = Field(description="By date")
 
 
+class PlacePeoplePart(StrEnum):
+    ALL = "all"
+    BORN = "born"
+    MARRIED = "married"
+    DIED = "died"
+
+
+class PlaceEventPageOut(StrictResponseModel):
+    items: list[PlaceDatedEventOut]
+    next_cursor: str | None
+    has_more: bool
+
+
+class PlacePeoplePageOut(StrictResponseModel):
+    items: list[PlacePersonOut]
+    next_cursor: str | None
+    has_more: bool
+
+
 class PlaceOut(PlaceSummaryOut):
-    """A place's page. Events "here" include those at places inside it."""
+    """A place's page. Events "here" include those at places inside it.
+
+    The lists of what happened here hold their first 50 rows; where there are more, the
+    list's cursor asks for the next ones: ``events_cursor`` at ``/places/{id}/events``, the
+    others at ``/places/{id}/people`` (with their ``part``)."""
 
     latitude: float | None
     longitude: float | None
@@ -202,6 +225,11 @@ class PlaceOut(PlaceSummaryOut):
     born_here: list[PersonSummaryOut]
     married_here: list[PersonSummaryOut]
     died_here: list[PersonSummaryOut]
+    events_cursor: str | None = Field(description="The rest of events_here; null: all shown")
+    people_cursor: str | None = Field(description="The rest of people_here (part=all)")
+    born_cursor: str | None = Field(description="The rest of born_here (part=born)")
+    married_cursor: str | None = Field(description="The rest of married_here (part=married)")
+    died_cursor: str | None = Field(description="The rest of died_here (part=died)")
     sources: list[SourceRefOut] = Field(description="Sources made here")
     created_at: datetime
     updated_at: datetime

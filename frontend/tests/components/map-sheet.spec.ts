@@ -77,6 +77,37 @@ describe('the map’s place sheet', () => {
     expect(text()).toContain('Mykola Kovalenko')
   })
 
+  // The place brings its first 50 rows; the counts are the place's own.
+  it('counts every event and person of a large place, not only those it brought', async () => {
+    const reply = mocks.fetcher.getMockImplementation()!
+    const [group] = sorochyntsi().people_here
+    const rows = <T extends object>(row: T) => Array.from({ length: 50 }, (_, n) => ({ row, n }))
+    mocks.fetcher.mockImplementation((input: unknown, init?: RequestInit) => {
+      if (path(input) !== `/places/${SOROCHYNTSI}`) return reply(input, init)
+      return Promise.resolve(
+        Response.json(
+          sorochyntsi({
+            events: 120,
+            people: 80,
+            events_here: rows(group!.events[0]!).map(({ row, n }) => ({
+              ...row,
+              id: `e-${n}`,
+              people: [],
+            })),
+            people_here: rows(group!.person).map(({ row, n }) => ({
+              person: { ...row, id: `p-${n}` },
+              events: [],
+            })),
+          }),
+        ),
+      )
+    })
+    await open()
+    expect(text()).toContain('120 events · 80 people')
+    expect(text()).toContain('and 117 more')
+    expect(text()).toContain('+74')
+  })
+
   it('shows the pin pressed last when an earlier pin’s place and photos answer late', async () => {
     const HADIACH = '01a1566f-0000-7000-8000-0000000000f9'
     const reply = mocks.fetcher.getMockImplementation()!
@@ -89,6 +120,8 @@ describe('the map’s place sheet', () => {
             id: HADIACH,
             name: 'Hadiach',
             full_name: 'Hadiach',
+            events: 0,
+            people: 0,
             people_here: [],
             events_here: [],
           }),

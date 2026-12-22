@@ -193,9 +193,11 @@ async def load_view(
     name_ids: Iterable[UUID] = (),
     cited_people: Iterable[UUID] = (),
     media_people: Iterable[UUID] = (),
+    snap: Snapshot | None = None,
 ) -> View:
     """Everything shown about these people, families (with their partners,
-    children and events) and events (with their participants)."""
+    children and events) and events (with their participants). ``snap``: the whole
+    archive's snapshot, where the caller has it."""
 
     rows = rows or await store.load_graph(db, workspace_id)
     families = set(family_ids)
@@ -218,7 +220,8 @@ async def load_view(
                 people.add(participant.person_id)
             elif participant.family_id in rows.graph.families:
                 people.update(rows.graph.families[participant.family_id].partners)
-    snap = await snapshot(db, workspace_id, people, rows=rows)
+    if snap is None:
+        snap = await snapshot(db, workspace_id, people, rows=rows)
     citations = await load_citations(
         db,
         workspace_id,

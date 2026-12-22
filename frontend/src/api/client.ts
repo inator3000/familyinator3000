@@ -70,6 +70,9 @@ import type {
   PlaceListQuery,
   PlaceMerged,
   PlacePage,
+  PlaceEventsPage,
+  PlacePeoplePage,
+  PlacePeopleQuery,
   PlaceRecord,
   PortraitInput,
   PortraitRecord,
@@ -345,6 +348,11 @@ export const api = {
   places: (query: PlaceListQuery, init: ApiRequestOptions = {}) =>
     request<PlacePage>('/places', { ...init, query }),
   place: (id: string, init: ApiRequestOptions = {}) => request<PlaceRecord>(`/places/${id}`, init),
+  /** The rows after a place page's own (its cursors). */
+  placeEvents: (id: string, query: { cursor?: string }, init: ApiRequestOptions = {}) =>
+    request<PlaceEventsPage>(`/places/${id}/events`, { ...init, query }),
+  placePeople: (id: string, query: PlacePeopleQuery, init: ApiRequestOptions = {}) =>
+    request<PlacePeoplePage>(`/places/${id}/people`, { ...init, query }),
   /** The Map page: pins, the photos it can show, places without coordinates, the tiles. */
   mapPlaces: (init: ApiRequestOptions = {}) => request<MapData>('/map/places', init),
   createPlace: (data: PlaceInput) =>

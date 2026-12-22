@@ -81,8 +81,8 @@ const ids = computed(() => photos.value.map((item) => item.id))
   <div v-else class="map-sheet">
     <p class="map-sheet__where">
       {{ where }}
-      · {{ count(place.events_here.length, 'event', 'events') }} ·
-      {{ count(people.length, 'person', 'people') }}
+      · {{ count(place.events, 'event', 'events') }} ·
+      {{ count(place.people, 'person', 'people') }}
     </p>
     <section v-if="events.length" class="map-sheet__section">
       <Eyebrow>Events here</Eyebrow>
@@ -97,8 +97,8 @@ const ids = computed(() => photos.value.map((item) => item.id))
           >
         </li>
       </ul>
-      <p v-if="place.events_here.length > events.length" class="map-sheet__more">
-        and {{ place.events_here.length - events.length }} more
+      <p v-if="place.events > events.length" class="map-sheet__more">
+        and {{ place.events - events.length }} more
       </p>
     </section>
     <section v-if="people.length" class="map-sheet__section">
@@ -113,8 +113,8 @@ const ids = computed(() => photos.value.map((item) => item.id))
           <Portrait :id="person.id" :url="person.portrait_url" :size="26" />
           <span>{{ person.display_name }}</span>
         </router-link>
-        <span v-if="people.length > PEOPLE" class="map-sheet__more"
-          >+{{ people.length - PEOPLE }}</span
+        <span v-if="place.people > PEOPLE" class="map-sheet__more"
+          >+{{ place.people - PEOPLE }}</span
         >
       </div>
     </section>

@@ -15,11 +15,14 @@ from app.contracts.places import (
     PlaceCoordinates,
     PlaceCreate,
     PlaceDeletedOut,
+    PlaceEventPageOut,
     PlaceMergedOut,
     PlaceMergeIn,
     PlaceOut,
     PlacePageOut,
     PlacePatch,
+    PlacePeoplePageOut,
+    PlacePeoplePart,
     PlaceSort,
 )
 from app.transport.dependencies import get_db, get_family_context, mutation_uow_factory
@@ -92,6 +95,40 @@ async def get_place(
     db: AsyncSession = Depends(get_db),
 ):
     return await queries.get_place(place_id=place_id, workspace=workspace, db=db)
+
+
+@router.get(
+    "/places/{place_id}/events",
+    response_model=PlaceEventPageOut,
+    responses={**_errors(errors.PLACE_NOT_FOUND), **cursor_error_responses()},
+)
+async def list_place_events(
+    place_id: UUID,
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None, max_length=2048),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.place_events(place_id, cursor, limit, workspace, db)
+
+
+@router.get(
+    "/places/{place_id}/people",
+    response_model=PlacePeoplePageOut,
+    responses={**_errors(errors.PLACE_NOT_FOUND), **cursor_error_responses()},
+)
+async def list_place_people(
+    place_id: UUID,
+    part: PlacePeoplePart = Query(
+        default=PlacePeoplePart.ALL,
+        description="all: everyone with an event here; born, married, died: those with that one",
+    ),
+    limit: int = Query(default=50, ge=1, le=200),
+    cursor: str | None = Query(default=None, max_length=2048),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    return await queries.place_people(place_id, part, cursor, limit, workspace, db)
 
 
 @router.patch(

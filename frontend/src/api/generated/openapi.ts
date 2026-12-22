@@ -1964,6 +1964,23 @@ export interface paths {
         patch: operations["update_place_api_places__place_id__patch"];
         trace?: never;
     };
+    "/api/places/{place_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Place Events */
+        get: operations["list_place_events_api_places__place_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/places/{place_id}/merge": {
         parameters: {
             query?: never;
@@ -2003,6 +2020,23 @@ export interface paths {
          *     as it would be and what moves. Refused like the merge itself.
          */
         post: operations["preview_place_merge_api_places__place_id__merge_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{place_id}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Place People */
+        get: operations["list_place_people_api_places__place_id__people_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6301,6 +6335,15 @@ export interface components {
              */
             updated_at: string;
         };
+        /** PlaceEventPageOut */
+        PlaceEventPageOut: {
+            /** Has More */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["PlaceDatedEventOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
         /**
          * PlaceMergeCoordinates
          * @enum {string}
@@ -6320,6 +6363,11 @@ export interface components {
          * @description The place that stays, after the merge (the preview: as it would be), and what moved.
          */
         PlaceMergedOut: {
+            /**
+             * Born Cursor
+             * @description The rest of born_here (part=born)
+             */
+            born_cursor: string | null;
             /** Born Here */
             born_here: components["schemas"]["PersonSummaryOut"][];
             /** Child Places */
@@ -6336,6 +6384,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Died Cursor
+             * @description The rest of died_here (part=died)
+             */
+            died_cursor: string | null;
             /** Died Here */
             died_here: components["schemas"]["PersonSummaryOut"][];
             /**
@@ -6343,6 +6396,11 @@ export interface components {
              * @description Events here
              */
             events: number;
+            /**
+             * Events Cursor
+             * @description The rest of events_here; null: all shown
+             */
+            events_cursor: string | null;
             /**
              * Events Here
              * @description The same events, each once, by date (undated ones last, in the order they were recorded)
@@ -6367,6 +6425,11 @@ export interface components {
             latitude: number | null;
             /** Longitude */
             longitude: number | null;
+            /**
+             * Married Cursor
+             * @description The rest of married_here (part=married)
+             */
+            married_cursor: string | null;
             /** Married Here */
             married_here: components["schemas"]["PersonSummaryOut"][];
             /**
@@ -6420,6 +6483,11 @@ export interface components {
              */
             people: number;
             /**
+             * People Cursor
+             * @description The rest of people_here (part=all)
+             */
+            people_cursor: string | null;
+            /**
              * People Here
              * @description Events here (and at places inside it) by person, people by name
              */
@@ -6469,8 +6537,17 @@ export interface components {
         /**
          * PlaceOut
          * @description A place's page. Events "here" include those at places inside it.
+         *
+         *     The lists of what happened here hold their first 50 rows; where there are more, the
+         *     list's cursor asks for the next ones: ``events_cursor`` at ``/places/{id}/events``, the
+         *     others at ``/places/{id}/people`` (with their ``part``).
          */
         PlaceOut: {
+            /**
+             * Born Cursor
+             * @description The rest of born_here (part=born)
+             */
+            born_cursor: string | null;
             /** Born Here */
             born_here: components["schemas"]["PersonSummaryOut"][];
             /** Child Places */
@@ -6485,6 +6562,11 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Died Cursor
+             * @description The rest of died_here (part=died)
+             */
+            died_cursor: string | null;
             /** Died Here */
             died_here: components["schemas"]["PersonSummaryOut"][];
             /**
@@ -6492,6 +6574,11 @@ export interface components {
              * @description Events here
              */
             events: number;
+            /**
+             * Events Cursor
+             * @description The rest of events_here; null: all shown
+             */
+            events_cursor: string | null;
             /**
              * Events Here
              * @description The same events, each once, by date (undated ones last, in the order they were recorded)
@@ -6511,6 +6598,11 @@ export interface components {
             latitude: number | null;
             /** Longitude */
             longitude: number | null;
+            /**
+             * Married Cursor
+             * @description The rest of married_here (part=married)
+             */
+            married_cursor: string | null;
             /** Married Here */
             married_here: components["schemas"]["PersonSummaryOut"][];
             /**
@@ -6540,6 +6632,11 @@ export interface components {
              * @description People with an event here (principals)
              */
             people: number;
+            /**
+             * People Cursor
+             * @description The rest of people_here (part=all)
+             */
+            people_cursor: string | null;
             /**
              * People Here
              * @description Events here (and at places inside it) by person, people by name
@@ -6613,6 +6710,20 @@ export interface components {
             parents?: components["schemas"]["PlaceParentIn"][] | null;
             type?: components["schemas"]["PlaceType"] | null;
         };
+        /** PlacePeoplePageOut */
+        PlacePeoplePageOut: {
+            /** Has More */
+            has_more: boolean;
+            /** Items */
+            items: components["schemas"]["PlacePersonOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * PlacePeoplePart
+         * @enum {string}
+         */
+        PlacePeoplePart: "all" | "born" | "married" | "died";
         /** PlacePersonOut */
         PlacePersonOut: {
             /**
@@ -26512,6 +26623,134 @@ export interface operations {
             };
         };
     };
+    list_place_events_api_places__place_id__events_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceEventPageOut"];
+                };
+            };
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
     merge_place_api_places__place_id__merge_post: {
         parameters: {
             query?: never;
@@ -26839,6 +27078,136 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_place_people_api_places__place_id__people_get: {
+        parameters: {
+            query?: {
+                /** @description all: everyone with an event here; born, married, died: those with that one */
+                part?: components["schemas"]["PlacePeoplePart"];
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlacePeoplePageOut"];
+                };
+            };
+            /** @description The page cursor is invalid or belongs to another listing; The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces (workspace_id_invalid, workspace_required) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "cursor_namespace_mismatch" | "cursor_query_mismatch" | "cursor_shape_mismatch" | "cursor_sort_mismatch" | "cursor_version_mismatch" | "invalid_cursor" | "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

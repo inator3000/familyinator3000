@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Button,
@@ -29,6 +29,7 @@ import { api } from '../../api/client'
 import type { PersonSummary, PlaceMerged, PlaceRecord, PlaceSummary } from '../../api/contracts'
 import DateText from '../../components/DateText.vue'
 import PlaceDrawer from '../../components/PlaceDrawer.vue'
+import PlaceMore from '../../components/PlaceMore.vue'
 import PlacePhotos from '../../components/PlacePhotos.vue'
 import PlaceSearchPick from '../../components/PlaceSearchPick.vue'
 import ProofMark from '../../components/ProofMark.vue'
@@ -49,6 +50,7 @@ import {
   validText,
 } from '../../lib/places'
 import { eventPath } from '../../lib/events'
+import { usePlaceRows } from '../../lib/placeRows'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile, useOneColumn } from '../../lib/viewport'
 import { useAuthStore } from '../../stores/auth'
@@ -167,15 +169,36 @@ watch(
 )
 watch([() => p.value?.note, noteOpen], measureNote, { flush: 'post' })
 onBeforeUnmount(() => noteObserver?.disconnect())
-const lived = computed(() => {
-  const record = p.value
-  if (!record) return []
-  return [
-    { title: 'Born here', people: record.born_here },
-    { title: 'Married here', people: record.married_here },
-    { title: 'Died here', people: record.died_here },
-  ].filter((group) => group.people.length)
-})
+// The page brings the first rows of each list; "Show more" asks for the next ones.
+const dated = reactive(
+  usePlaceRows(
+    () => p.value && { items: p.value.events_here, cursor: p.value.events_cursor },
+    (cursor, init) => api.placeEvents(id.value, { cursor }, init),
+  ),
+)
+const byPerson = reactive(
+  usePlaceRows(
+    () => p.value && { items: p.value.people_here, cursor: p.value.people_cursor },
+    (cursor, init) => api.placePeople(id.value, { cursor }, init),
+  ),
+)
+function livedRows(part: 'born' | 'married' | 'died') {
+  return reactive(
+    usePlaceRows<PersonSummary>(
+      () => p.value && { items: p.value[`${part}_here`], cursor: p.value[`${part}_cursor`] },
+      async (cursor, init) => {
+        const page = await api.placePeople(id.value, { part, cursor }, init)
+        return { ...page, items: page.items.map((row) => row.person) }
+      },
+    ),
+  )
+}
+const LIVED = [
+  { title: 'Born here', rows: livedRows('born') },
+  { title: 'Married here', rows: livedRows('married') },
+  { title: 'Died here', rows: livedRows('died') },
+]
+const lived = computed(() => LIVED.filter((group) => group.rows.items.length))
 /** Nothing points at it: no events here or inside, no places inside, no sources made here. */
 const unused = computed(() => {
   const record = p.value
@@ -467,7 +490,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
             >
             <Card v-else-if="section === 'events'" :style="sectionStyle(section)">
               <CardHeader title="Events here" :aside="summary">
-                <template v-if="p.events_here.length && !isMobile" #actions>
+                <template v-if="p.events && !isMobile" #actions>
                   <SegmentedPicker
                     v-model="eventsBy"
                     :options="EVENTS_BY"
@@ -479,20 +502,20 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               <CardContent class="place-events-content">
                 <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
                 <SegmentedPicker
-                  v-if="p.events_here.length && isMobile"
+                  v-if="p.events && isMobile"
                   v-model="eventsBy"
                   class="place-events-by"
                   :options="EVENTS_BY"
                   aria-label="Show the events here"
                   fit="content"
                 />
-                <p v-if="!p.people_here.length" class="place-muted">
+                <p v-if="!p.events" class="place-muted">
                   No events here yet.<template v-if="auth.canWrite">
                     Pick this place on an event or a source.</template
                   >
                 </p>
                 <ul v-else-if="eventsBy === 'date'" class="place-events place-events--dated">
-                  <li v-for="event in p.events_here" :key="event.id" class="place-event">
+                  <li v-for="event in dated.items" :key="event.id" class="place-event">
                     <span class="place-event__date">
                       <DateText v-if="event.date" :text="event.date.display" />
                       <template v-else>no date</template>
@@ -528,7 +551,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 </ul>
                 <template v-else>
                   <section
-                    v-for="group in p.people_here"
+                    v-for="group in byPerson.items"
                     :key="group.person.id"
                     class="place-person"
                   >
@@ -564,6 +587,10 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                     </ul>
                   </section>
                 </template>
+                <PlaceMore
+                  :rows="eventsBy === 'date' ? dated : byPerson"
+                  :of="eventsBy === 'date' ? 'events here' : 'people with events here'"
+                />
               </CardContent></Card
             >
             <Card
@@ -645,7 +672,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 <section v-for="group in lived" :key="group.title" class="place-lived">
                   <h3 class="place-lived__title">{{ group.title }}</h3>
                   <ul class="place-lived__people">
-                    <li v-for="person in group.people" :key="person.id">
+                    <li v-for="person in group.rows.items" :key="person.id">
                       <router-link
                         class="place-link"
                         :to="`/people/${person.id}`"
@@ -657,6 +684,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                       <span class="fam-years place-person__life">{{ person.lifespan }}</span>
                     </li>
                   </ul>
+                  <PlaceMore :rows="group.rows" :of="group.title.toLowerCase()" />
                 </section>
               </CardContent></Card
             >
