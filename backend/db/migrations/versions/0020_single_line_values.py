@@ -4,10 +4,10 @@ Revision ID: 0020_single_line_values
 Revises: 0019_media_location
 Create Date: 2026-10-25 14:30:00.000000
 
-Since backend-kit 1.1.0 a name, a place, a title, a page, a URL or a custom event
+Since backend-kit 1.1.0 (#90) a name, a place, a title, a page, a URL or a custom event
 type is one line: Enter, Tab or a control character in it answers 422. A value saved
-before could still hold one, so the field looked clean and saving it answered 422.
-Every such column is run once through ``_one_line``, a
+before could still hold one, so the field looked clean and saving it answered 422
+(Misaka 19771: «90 - окей»). Every such column is run once through ``_one_line``, a
 copy of ``app.domain.text.one_line`` as the GEDCOM import joins lines with it today
 (line breaks and tabs → one space, other control characters go; a copy, so that this
 revision does what it did whatever that function becomes), then trimmed. An optional
