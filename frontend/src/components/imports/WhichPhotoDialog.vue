@@ -44,7 +44,10 @@ const waiting = computed(() =>
 )
 const photo = computed(() => waiting.value[0] ?? null)
 const left = computed(() => (props.media?.total ?? 0) - skipped.value.length)
-const name = computed(() => props.media?.names.find((row) => row.name === photo.value?.name))
+const name = computed(() => {
+  const asked = photo.value?.name
+  return asked ? props.media?.names.find((row) => row.name === asked) : undefined
+})
 const choices = computed(() => name.value?.choices ?? [])
 const more = computed(() => (name.value?.total ?? 0) - choices.value.length)
 const chosen = computed(() => choices.value.filter((choice) => picked.value[choice.entry_id]))
