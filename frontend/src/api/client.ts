@@ -83,6 +83,9 @@ import type {
   RegisterInput,
   RelativeAdded,
   RelativeInput,
+  Repository,
+  RepositoryChanges,
+  RepositoryDeleted,
   RepositoryList,
   ResearchSettingIn,
   ResearchSettings,
@@ -265,8 +268,8 @@ export const api = {
   closeSuggestions: (init: ApiRequestOptions = {}) =>
     request<CloseSuggestions>('/me/close-family/suggestions', init),
   treeSettings: (init: ApiRequestOptions = {}) => request<TreeSettings>('/me/tree-settings', init),
-  updateTreeSettings: (data: TreeSettingsPatch) =>
-    request<TreeSettings>('/me/tree-settings', { method: 'PATCH', json: data }),
+  updateTreeSettings: (data: TreeSettingsPatch, init: ApiRequestOptions = {}) =>
+    request<TreeSettings>('/me/tree-settings', { ...init, method: 'PATCH', json: data }),
   dashboard: (init: ApiRequestOptions = {}) => request<Dashboard>('/dashboard', init),
   /** Birthdays, wedding and death anniversaries from today through the next `days` - 1 days. */
   upcoming: (query: UpcomingQuery, init: ApiRequestOptions = {}) =>
@@ -329,6 +332,11 @@ export const api = {
   nameSuggestions: (id: string, query: NameSuggestionsQuery, init: ApiRequestOptions = {}) =>
     request<NameSuggestions>(`/people/${id}/name-suggestions`, { ...init, query }),
   repositories: (init: ApiRequestOptions = {}) => request<RepositoryList>('/repositories', init),
+  updateRepository: (id: string, data: RepositoryChanges) =>
+    request<Repository>(`/repositories/${id}`, { method: 'PATCH', json: data }),
+  /** Its sources stay, without a repository. */
+  deleteRepository: (id: string) =>
+    request<RepositoryDeleted>(`/repositories/${id}`, { method: 'DELETE' }),
   sources: (query: SourceListQuery, init: ApiRequestOptions = {}) =>
     request<SourcePage>('/sources', { ...init, query }),
   source: (id: string, init: ApiRequestOptions = {}) =>

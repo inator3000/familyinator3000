@@ -29,7 +29,11 @@ const archive = useArchiveImportStore()
 
 /** Adds a source, or edits ``source`` when one is given. */
 const props = withDefaults(defineProps<{ source?: SourceRecord | null }>(), { source: null })
-const emit = defineEmits<{ saved: [source: SourceRecord] }>()
+const emit = defineEmits<{
+  saved: [source: SourceRecord]
+  /** The form closed after a repository was corrected or deleted: the page may name it. */
+  changed: []
+}>()
 const show = defineModel<boolean>('show', { required: true })
 
 const draft = ref<SourceDraft>(emptySourceDraft())
@@ -46,8 +50,16 @@ const placeTyped = ref(false)
 let opening = 0
 // Remounts the fields per opening, so the repository list is fresh every time.
 const formKey = ref(0)
+let repositoriesChanged = false
+function repositoryEdited() {
+  repositoriesChanged = true
+}
 watch(show, (open) => {
-  if (!open) return
+  if (!open) {
+    if (repositoriesChanged) emit('changed')
+    repositoriesChanged = false
+    return
+  }
   formKey.value = ++opening
   editing.value = props.source
   before.value = props.source ? sourceDraftFrom(props.source) : emptySourceDraft()
@@ -172,6 +184,7 @@ async function submit() {
           :place-at="editing?.place ?? null"
           @pending="(value: boolean) => (placePending = value)"
           @typing="(value: boolean) => (placeTyped = value)"
+          @repositories="repositoryEdited"
         />
         <InlineNotice v-if="failure" tone="error">{{ failure }}</InlineNotice>
       </FormStack>

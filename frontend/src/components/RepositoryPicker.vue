@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import {
+  Button,
+  Icon,
+  icons,
   TextInput,
   Field,
   ComboBox,
@@ -9,6 +12,7 @@ import {
 import { computed, onMounted, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { Repository } from '../api/contracts'
+import RepositoryDialog from './RepositoryDialog.vue'
 import { problemAt, type RepositoryChoice } from '../lib/sources'
 
 /**
@@ -24,7 +28,11 @@ const props = withDefaults(
   }>(),
   { problems: () => ({}), disabled: false },
 )
-const emit = defineEmits<{ 'update:modelValue': [value: RepositoryChoice] }>()
+const emit = defineEmits<{
+  'update:modelValue': [value: RepositoryChoice]
+  /** A repository was corrected or deleted: it is so for all its sources. */
+  changed: []
+}>()
 
 type Mode = RepositoryChoice['mode']
 const MODES: { value: Mode; label: string }[] = [
@@ -91,6 +99,25 @@ function setNew(field: 'name' | 'short_name', value: string) {
   send({ ...latest, [field]: value })
 }
 
+// The one picked, corrected or deleted in its own dialog.
+const editing = ref(false)
+const picked = computed(() => {
+  const id = props.modelValue.mode === 'existing' ? props.modelValue.id : ''
+  return repositories.value.find((item) => item.id === id) ?? null
+})
+function saved(repository: Repository) {
+  repositories.value = repositories.value
+    .map((item) => (item.id === repository.id ? repository : item))
+    .sort((one, other) => one.name.localeCompare(other.name))
+  emit('changed')
+}
+function deleted(id: string) {
+  repositories.value = repositories.value.filter((item) => item.id !== id)
+  if (lastId === id) lastId = ''
+  send({ mode: 'none' })
+  emit('changed')
+}
+
 const pickError = computed(() => problemAt(props.problems, 'repository_id'))
 </script>
 
@@ -106,16 +133,31 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
       @update:model-value="setMode"
     />
     <template v-if="modelValue.mode === 'existing'">
-      <ComboBox
-        :model-value="modelValue.id || null"
-        :options="options"
-        :loading="loading"
-        :disabled="disabled"
-        filterable
-        placeholder="Choose a repository"
-        aria-label="Choose a repository"
-        @update:model-value="pick"
-      />
+      <div class="fam-repo__pick">
+        <ComboBox
+          class="fam-repo__box"
+          :model-value="modelValue.id || null"
+          :options="options"
+          :loading="loading"
+          :disabled="disabled"
+          filterable
+          placeholder="Choose a repository"
+          aria-label="Choose a repository"
+          @update:model-value="pick"
+        />
+        <Button
+          v-if="picked"
+          variant="quiet"
+          icon-only
+          aria-label="Edit repository"
+          title="Edit repository"
+          :disabled="disabled"
+          @click="editing = true"
+          ><template #icon
+            ><Icon aria-hidden="true"><component :is="icons.edit" /></Icon></template
+          ></Button
+        >
+      </div>
       <p v-if="loadFailure" class="fam-repo__error" role="alert">{{ loadFailure }}</p>
       <p v-else-if="pickError" class="fam-repo__error" role="alert">{{ pickError }}</p>
       <p v-else-if="!loading && !repositories.length" class="fam-repo__muted">
@@ -144,6 +186,13 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
         />
       </Field>
     </div>
+    <RepositoryDialog
+      v-if="picked"
+      v-model:show="editing"
+      :repository="picked"
+      @saved="saved"
+      @deleted="deleted"
+    />
   </Field>
 </template>
 
@@ -160,6 +209,15 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
   .fam-repo__new {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.fam-repo__pick {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.fam-repo__box {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 .fam-repo__muted {
   margin: 0;

@@ -73,3 +73,8 @@ the **Unsourced** research suggestions all use the same rules
 A repository is the archive or library that holds a source, for example
 "State Archive of Poltava Oblast", short name "DAPO". When you add a source,
 select an existing repository or add a **New repository**.
+
+To correct a repository, choose it in a source's form and press the pencil
+beside it: its name, short name, address, link and note. The change applies to
+every source kept there. **Delete** removes the repository; its sources and
+their call numbers stay.

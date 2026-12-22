@@ -306,7 +306,7 @@ function saved(record: SourceRecord) {
       </div>
     </RecordPageState>
 
-    <SourceDrawer v-if="s" v-model:show="editing" :source="s" @saved="saved" />
+    <SourceDrawer v-if="s" v-model:show="editing" :source="s" @saved="saved" @changed="load" />
     <Modal
       :show="confirming"
       :title="s ? `Delete ${s.label}?` : 'Delete source?'"

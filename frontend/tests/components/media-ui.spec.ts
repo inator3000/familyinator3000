@@ -193,6 +193,26 @@ describe('the gallery', () => {
     expect(action!.isConnected).toBe(true)
   })
 
+  // An iPhone's photo copied to a computer is a HEIC: it was dropped without a word.
+  it('names a file the upload does not take, and says what to do with a HEIC', async () => {
+    await visit('/photos')
+    buttons('Upload')[0]!.click()
+    await flushPromises()
+    const input = document.body.querySelector<HTMLInputElement>('dialog[open] input[type="file"]')!
+    Object.defineProperty(input, 'files', {
+      configurable: true,
+      value: [new File(['x'], 'IMG_0001.HEIC', { type: 'image/heic' })],
+    })
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    await flushPromises()
+
+    const dialog = document.body.querySelector('dialog[open]')!.textContent
+    expect(dialog).toContain('IMG_0001.HEIC')
+    expect(dialog).toContain('export')
+    expect(dialog).toContain('JPEG')
+    expect(sent('/media').filter((one) => one.method === 'POST')).toEqual([])
+  })
+
   it('writes the sort back into the address', async () => {
     const router = await visit('/photos')
     wrapper!.findComponent(SelectChip).vm.$emit('update:modelValue', 'recent')

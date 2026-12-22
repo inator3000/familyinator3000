@@ -34,6 +34,8 @@ const emit = defineEmits<{
   pending: [pending: boolean]
   /** A place is typed into the place picker and not picked yet. */
   typing: [typing: boolean]
+  /** A repository was corrected or deleted from its picker. */
+  repositories: []
 }>()
 
 // Two fields can change before the parent's value comes back (autofill, paste): build on
@@ -89,6 +91,7 @@ const at = (key: string) => problemAt(props.problems, key)
       :problems="problems"
       :disabled="disabled"
       @update:model-value="(value: RepositoryChoice) => set('repository', value)"
+      @changed="emit('repositories')"
     />
     <Field label="Call number" optional :error="at('call_number')">
       <TextInput

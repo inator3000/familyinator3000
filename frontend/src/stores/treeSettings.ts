@@ -109,11 +109,20 @@ export const useTreeSettingsStore = defineStore('treeSettings', () => {
    * last one; resolves false when the save failed. */
   function update(patch: Partial<TreeSettings>): Promise<boolean> {
     const key = scope.value
+    // The archive the change was made in: by the time an earlier save has answered, another one
+    // may be open.
+    const member = auth.user?.id
+    const archive = auth.activeWorkspaceId ?? auth.user?.default_workspace_id
     const mine = ++writes
     shown.value = { ...shown.value, ...patch }
     const save = queue.then(async () => {
       try {
-        const answer = await api.updateTreeSettings(patch)
+        // Signed out, or in as someone else, meanwhile: it is not theirs to save.
+        if (auth.user?.id !== member) return false
+        const answer = await api.updateTreeSettings(
+          patch,
+          archive ? { headers: { 'X-Workspace-ID': String(archive) } } : {},
+        )
         if (scope.value !== key) return true
         saved.value = withDefaults(answer)
         if (mine === writes) shown.value = { ...saved.value }

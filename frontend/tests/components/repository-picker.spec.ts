@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
 })
 
 import { setTokensFromResponse } from '../../src/api/client'
+import RepositoryDialog from '../../src/components/RepositoryDialog.vue'
 import RepositoryPicker from '../../src/components/RepositoryPicker.vue'
 import type { RepositoryChoice } from '../../src/lib/sources'
 import { DAPO, path, repositories } from '../support/sources'
@@ -125,5 +126,105 @@ describe('Repository picker', () => {
     expect(name.closest('label, fieldset, .ik-field')?.textContent ?? '').toContain(
       'String should have at least 1 character',
     )
+  })
+
+  const field = (label: string) =>
+    document.body.querySelector<HTMLInputElement | HTMLTextAreaElement>(
+      `dialog[open] [aria-label="${label}"]`,
+    )!
+  function button(label: string): HTMLButtonElement {
+    const found = [...document.body.querySelectorAll<HTMLButtonElement>('button')].find(
+      (item) =>
+        !item.closest('dialog:not([open])') &&
+        (item.getAttribute('aria-label') ?? item.textContent?.trim()) === label,
+    )
+    if (!found) throw new Error(`no ${label} button`)
+    return found
+  }
+  async function press(label: string) {
+    button(label).click()
+    await flushPromises()
+  }
+  const sentTo = (method: string) =>
+    mocks.fetcher.mock.calls
+      .map(([input, init]) => ({ route: path(input), init }))
+      .filter((one) => one.route === `/repositories/${DAPO}` && one.init?.method === method)
+
+  // A typo in an archive's name stayed for ever, and an imported one's address, link and note
+  // were shown nowhere.
+  it('corrects the picked repository, sending only what changed', async () => {
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (path(input) === '/repositories')
+        return Response.json({
+          items: repositories.map((one) =>
+            one.id === DAPO ? { ...one, address: 'Poltava', url: 'https://poltava.example' } : one,
+          ),
+        })
+      return Response.json({ ...repositories[1], ...JSON.parse(String(init?.body ?? '{}')) })
+    })
+    await mountPicker({ mode: 'existing', id: DAPO })
+    await press('Edit repository')
+    expect(document.body.textContent).toContain('3 sources kept here')
+    expect(field('Address of the repository').value).toBe('Poltava')
+    expect(field('Link of the repository').value).toBe('https://poltava.example')
+
+    const name = field('Name of the repository')
+    name.value = 'State Archive of Poltava Region'
+    name.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await press('Save repository')
+
+    expect(sentTo('PATCH').map((one) => JSON.parse(String(one.init?.body)))).toEqual([
+      { name: 'State Archive of Poltava Region' },
+    ])
+    // Its transition never ends in happy-dom: the dialog is told to close.
+    expect(wrapper!.findComponent(RepositoryDialog).props('show')).toBe(false)
+    const box = document.querySelector<HTMLInputElement>('input[role="combobox"]')!
+    expect(box.value || box.closest('div')?.textContent).toContain('Poltava Region')
+    expect(choice()).toEqual({ mode: 'existing', id: DAPO })
+    expect(wrapper!.emitted('changed')).toHaveLength(1)
+  })
+
+  it('keeps what was typed when the server refuses it, with the reason at the field', async () => {
+    mocks.fetcher.mockImplementation(async (input: unknown) =>
+      path(input) === '/repositories'
+        ? Response.json({ items: repositories })
+        : Response.json(
+            { detail: [{ loc: ['body', 'url'], msg: 'Not a link', type: 'value_error' }] },
+            { status: 422 },
+          ),
+    )
+    await mountPicker({ mode: 'existing', id: DAPO })
+    await press('Edit repository')
+    const link = field('Link of the repository')
+    link.value = 'poltava'
+    link.dispatchEvent(new Event('input'))
+    await flushPromises()
+    await press('Save repository')
+
+    expect(document.body.querySelector('dialog[open]')?.textContent).toContain('Not a link')
+    expect(field('Link of the repository').value).toBe('poltava')
+  })
+
+  it('deletes it after saying what stays, and the source has none then', async () => {
+    mocks.fetcher.mockImplementation(async (input: unknown) =>
+      path(input) === '/repositories'
+        ? Response.json({ items: repositories })
+        : Response.json({ ok: true, sources_detached: 3 }),
+    )
+    await mountPicker({ mode: 'existing', id: DAPO })
+    await press('Edit repository')
+    await press('Delete')
+    expect(document.body.textContent).toContain(
+      'Its 3 sources stay, with their call numbers, and have no repository.',
+    )
+    expect(sentTo('DELETE')).toHaveLength(0)
+    await press('Delete repository')
+
+    expect(sentTo('DELETE')).toHaveLength(1)
+    expect(choice()).toEqual({ mode: 'none' })
+    mode('Existing').click()
+    await flushPromises()
+    expect(choice()).toEqual({ mode: 'existing', id: '' })
   })
 })
