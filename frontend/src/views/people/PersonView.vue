@@ -986,6 +986,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
 }
 .person-head__proof {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 4px;
   margin-left: 8px;
@@ -1037,7 +1038,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   color: var(--color-text-muted);
 }
 .person-head__arrow {
-  margin: 0 6px;
+  margin: 0 2px;
   color: var(--color-text-dim);
 }
 .person-head__or {

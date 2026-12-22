@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
 import PersonView from '../../src/views/people/PersonView.vue'
-import { personRecord } from '../support/proofFixtures'
+import { citation, personRecord, sourceRef } from '../support/proofFixtures'
 import { signInAs } from '../support/signIn'
 import { path } from '../support/sources'
 
@@ -81,6 +81,24 @@ describe('the header of a person', () => {
     const together = heading.querySelector('.person-head__glue')!
     expect(together.textContent?.trim()).toBe('Вишневецька')
     expect(together.querySelector('.person-head__proof')).not.toBeNull()
+  })
+
+  it('lets the marks of a name cited many times wrap', async () => {
+    const first = personRecord().names[0]!
+    await open({
+      surname: 'Коваленко',
+      names: [
+        {
+          ...first,
+          display: 'Микола Коваленко',
+          surname: 'Коваленко',
+          citations: [1, 2, 3].map((number) => citation(sourceRef(number, `Book ${number}`))),
+        },
+      ],
+    })
+    const heading = document.body.querySelector('h1')!
+    expect(heading.querySelectorAll('.person-head__proof a')).toHaveLength(3)
+    expect(heading.querySelector('.person-head__glue')).toBeNull()
   })
 
   it('has a space to break a line at between two places', async () => {
