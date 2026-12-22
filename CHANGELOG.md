@@ -6,6 +6,14 @@
 - **The server log no longer holds searched names and codes.** Each request still has its line with the page and the result, but without what follows the `?`, and with `{code}` in place of an invite code.
 - **`http://` addresses ending in `.lan`** work: `install.sh` accepts them and the app starts with them.
 - inator-backend-kit 2.35.0 (from 2.34.1).
+- **Back closes the open form, and an invitation survives creating an account.** `@inator3000/ui-kit` 3.8.0 (from 3.7.1):
+  - The browser's Back, and Android's back gesture, close the open dialog and leave the page where it is; a form with changes asks «Discard changes?» first. Before, Back left the page and the typed text was gone.
+  - If your session ends while a form has changes, the form says so and keeps the text: sign in in another tab and save again.
+  - A link to an archive opened without an account leads through sign-in and **Create account**, and the invitation opens right after. Both pages say that the account takes a code of its own; a link's code pasted there is recognised and explained instead of «doesn't exist».
+  - Upload names the files it did not take. For an iPhone's HEIC photo it says to export it as JPEG first; before, nothing happened.
+  - Settings → Members and Users offer «Try again» when they could not load, instead of «No members».
+- **Reset password** in Settings → Users offers «Also revoke all API tokens», as changing your own password already did.
+- The Create account page shows an invite code in its real shape, `FAMILY-XXXX-XXXX-XXXX`.
 - **Base images r16.** The image is built on python-builder `3.15.2-uv0.13.7-r16` and python-runtime `3.15.2-r16` (from r15), which carry Debian's fix for CVE-2026-150246 in `passwd`. ci-kit 1.5.0 and later (`b5dcf5af`, from `e04fdbc0`): its dependency audit accepts Pillow's CVE-2026-137940 until 2027-01-22, because no fixed Pillow is released yet and the app does not use the affected part (ImageMath).
 - **A safer setup script.** inator-backend-kit 2.34.1 (from 2.33.0), with `install.sh` rendered again. On a plain `http://` installation in a local network the app no longer trusts Docker's address range to name the client; run the new `install.sh` again, or set `FORWARDED_ALLOW_IPS=127.0.0.1` in `.env`, to get this on an existing one. The script also refuses a public `http://` address, a port out of range and the leftover database volume of an earlier installation before it starts anything, and says when the machine is not amd64. A `DATABASE_URL` with TLS options (`?sslmode=require`) works.
 - **Tabs, focus and contrast.** `@inator3000/ui-kit` 3.7.1 (from 3.5.0): a new tab opens on the archive picked last in this browser; tabs on plain `http://` no longer sign each other out; Escape in a dialog's search field no longer erases the text; the keyboard keeps its place in Settings → Users; the current tab's label, empty fields and focus rings have enough contrast.

@@ -22,7 +22,7 @@ const auth = useAuthStore()
         })
     "
     :session-error="auth.sessionError"
-    invite-placeholder="FAMILY-XXXX"
+    invite-placeholder="FAMILY-XXXX-XXXX-XXXX"
     invite-hint="Paste the invite code from this instance's admin."
     :registration="kit.registration"
   >

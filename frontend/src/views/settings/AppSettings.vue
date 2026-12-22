@@ -161,7 +161,8 @@ const DEMO_OFF: Record<string, string> = {
 
 // ── Account ────────────────────────────────────────────────────────────
 // The kit owns POST /auth/password: it signs out every other browser session.
-// API tokens survive unless the user ticks "Also revoke all API tokens".
+// API tokens survive unless the user ticks "Also revoke all API tokens"; an
+// admin's Reset password in Users offers the same.
 const passwordChange = usePasswordChange({ api: transport })
 
 // The account's picture (backend-kit avatars): the server crops, re-encodes
@@ -276,6 +277,7 @@ const invites = useInviteManager({
         :current-user-id="auth.user?.id"
         :base-url="origin"
         reset-path="/reset-password"
+        offer-token-revocation
       />
       <SettingsRegistrationPage
         v-else-if="section === 'registration' && auth.user?.is_admin"

@@ -23,7 +23,7 @@ vi.mock('@inator3000/ui-kit/v2', async (original) => ({
 
 import { disconnectAccountPreferences } from '@inator3000/ui-kit/v2'
 import { useAuthStore } from '../../src/stores/auth'
-import { openSettings } from './settingsDialog'
+import { openSettings, overSettings } from './settingsDialog'
 
 const WORKSPACE = '019f71aa-0000-7000-8000-0000000000a1'
 const LINK = 'https://family.example.test/avatars/alice.png'
@@ -68,6 +68,18 @@ const hashedInvite = {
   revoked_at: null,
 }
 
+// Another account of the instance, as Settings → Users lists it.
+const dariia = {
+  id: '019f71aa-0000-7000-8000-0000000000cc',
+  username: 'dariia',
+  email: null,
+  avatar: null,
+  avatar_url: null,
+  is_admin: false,
+  disabled_at: null,
+  created_at: '2026-11-01T12:00:00Z',
+}
+
 function endpoint(input: unknown): string {
   return String(input instanceof Request ? input.url : input).replace(/^.*\/api/, '')
 }
@@ -82,6 +94,9 @@ async function signIn(isAdmin: boolean, avatar: string | null = null) {
     if (path === '/auth/me') return Response.json(account(isAdmin, avatar))
     if (path === '/invites' && method === 'GET') return Response.json([hashedInvite])
     if (path === '/invites/settings') return Response.json({ can_create: true })
+    if (path === '/admin/users') return Response.json([account(true, avatar), dariia])
+    if (path === `/admin/users/${dariia.id}/password-reset`)
+      return Response.json({ code: 'reset-code-1', expires_at: '2026-12-23T12:00:00Z' })
     if (path === '/auth/preferences')
       return Response.json({ ...account(isAdmin, avatar).preferences })
     return Response.json([])
@@ -120,6 +135,47 @@ describe('Thinginator parity in Settings', () => {
     await signIn(true)
     ;({ wrapper } = await openSettings('account'))
     expect(sectionLabels()).toEqual(expect.arrayContaining(['Users', 'Registration']))
+  })
+
+  // A password reset for a stolen account leaves its API tokens working unless the admin says so.
+  it("asks an admin who resets a password whether to end the account's API tokens too", async () => {
+    await signIn(true)
+    ;({ wrapper } = await openSettings('users'))
+    await flushPromises()
+    const press = async (find: () => HTMLElement | undefined, what: string) => {
+      const target = find()
+      if (!target) throw new Error(`no ${what}`)
+      target.click()
+      await flushPromises()
+    }
+    const buttons = () => [
+      ...document.body.querySelectorAll<HTMLElement>('button, [role="menuitem"]'),
+    ]
+    const row = [...document.body.querySelectorAll('tr')].find((one) =>
+      one.textContent?.includes('dariia'),
+    )
+    await press(
+      () => row?.querySelector<HTMLElement>('button[aria-haspopup="menu"]') ?? undefined,
+      "menu on dariia's row",
+    )
+    await press(
+      () => buttons().find((one) => one.textContent?.trim() === 'Reset password'),
+      'Reset password in the menu',
+    )
+    await press(
+      () => overSettings()?.querySelector<HTMLElement>('input[role="switch"]') ?? undefined,
+      'switch for the API tokens',
+    )
+    await press(
+      () => buttons().find((one) => one.textContent?.trim() === 'Create reset link'),
+      'Create reset link',
+    )
+
+    const [input, init] = mocks.fetcher.mock.calls.find(([one]) =>
+      endpoint(one).endsWith('/password-reset'),
+    ) as [RequestInfo, RequestInit?]
+    const sent = input instanceof Request ? input : new Request(`https://family.test${input}`, init)
+    expect(await sent.json()).toEqual({ revoke_api_tokens: true })
   })
 
   it('lists an invite by its FAMILY prefix and last four characters, never a whole code', async () => {

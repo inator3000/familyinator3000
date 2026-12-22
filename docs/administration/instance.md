@@ -15,7 +15,7 @@ make other accounts admins.
 | **Make admin / Remove admin** | Grants or removes access to Settings → Instance |
 | **Disable** | Signs the account out everywhere and revokes its API tokens. It can no longer sign in |
 | **Enable** | Allows a disabled account to sign in again. Its old tokens remain revoked |
-| **Reset password** | Creates a one-time link to `/reset-password` (**Copy reset link**) for a user who has forgotten their password. You need to send it to them yourself |
+| **Reset password** | Creates a one-time link to `/reset-password` (**Copy reset link**) for a user who has forgotten their password. You need to send it to them yourself. **Also revoke all API tokens** in the same dialog also deletes the account's API tokens once the link is used; without it they keep working |
 
 Accounts are never deleted, so that an archive keeps a record of who made
 each change. Disable an account instead.

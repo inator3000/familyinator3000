@@ -19,8 +19,9 @@ can keep working while the upload runs.
 | **Scan** | The photo formats, or PDF | Up to 25 MB each |
 | **Document** | The photo formats, PDF, or plain UTF-8 text | Up to 25 MB each |
 
-HEIC is not accepted; phones convert photos to JPEG when uploading them. The
-server can be configured with different limits
+HEIC is not accepted; the upload names each file it did not take. Phones
+convert photos to JPEG when uploading them; on a computer, export them as
+JPEG first. The server can be configured with different limits
 ([Photos and storage](../install/storage)).
 
 ## Description and links

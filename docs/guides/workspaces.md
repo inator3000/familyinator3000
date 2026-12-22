@@ -41,9 +41,14 @@ Owners can use **Settings → Member invites**:
 3. Send it. When a signed-in user opens `/join/<code>`, they are asked to
    join the archive.
 
-You can revoke a link from the list before it is used. A person without an
-account first needs an [invite code](../administration/accounts#invite-codes),
-or registration must be open.
+You can revoke a link from the list before it is used.
+
+An account and access to an archive are separate. A person without an
+account can open the same link: it leads to sign-in and from there to
+**Create account**, and the invitation opens right after they create one.
+Unless registration is open, the account needs a code of its own, an
+[invite code](../administration/accounts#invite-codes) from the instance's
+admin. The link's code does not create an account.
 
 ## Archive settings
 
