@@ -55,7 +55,7 @@ docker compose start app
 Check that no command printed an error and that no file is empty:
 
 ```bash
-ls -l backup
+ls -la backup
 ```
 
 Then move the `backup` directory to another machine. It contains passwords and

@@ -68,5 +68,6 @@ The database is created with this password on first start and keeps it. If
 you change `POSTGRES_PASSWORD` later, the app can no longer connect to the
 database.
 
-Back up the database in the `pgdata` volume like any other database; see
+The database is in the `pgdata` volume. Back it up together with the photo
+directory, the `data-secrets` volume and `.env`:
 [Backup and restore](./backup-and-restore).

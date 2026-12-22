@@ -1,8 +1,8 @@
 # Photos and storage
 
 Photos, document scans and portraits are stored as plain files in one
-directory on the host; everything else is stored in the database. The
-directory and the database must be backed up together
+directory on the host; everything else is stored in the database. Back
+it up together with the database, the `data-secrets` volume and `.env`
 ([Backup and restore](./backup-and-restore)).
 
 ## File locations

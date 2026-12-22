@@ -63,7 +63,7 @@ class FamilyinatorMigrationRuntime(AlembicMigrationRuntime):
             # Once per installation: the deploy log says when, so the volume gets backed up.
             print(
                 "Created the encryption keyring (DATA_ENCRYPTION_KEYRING_FILE); "
-                "back up the data-secrets volume apart from the database",
+                "back up the data-secrets volume with the database",
                 flush=True,
             )
 
