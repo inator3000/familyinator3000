@@ -68,7 +68,7 @@ import {
 import { useFamilyDiagram } from '../../lib/familyDiagram'
 import { useAuthStore } from '../../stores/auth'
 import { useTreeSettingsStore } from '../../stores/treeSettings'
-import { useIsMobile } from '../../lib/viewport'
+import { useIsMobile, useOneColumn } from '../../lib/viewport'
 import { useRecordPage } from '../../lib/recordPage'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
@@ -82,6 +82,9 @@ const treeSettings = useTreeSettingsStore()
 // A viewer reads: the Relatives card offers no "+", pencils or "Add father".
 const auth = useAuthStore()
 const isMobile = useIsMobile()
+/** Below 900 px only the eyebrow and the name stand beside the portrait; the rest of the header
+ * runs the card's full width under them. */
+const stacked = useOneColumn()
 
 /** The family diagram: the family card's window, on every width. */
 const {
@@ -172,12 +175,25 @@ const proof = computed(() =>
 /** The first name is the display name (the heading); the rest are listed under it. */
 const primaryName = computed(() => p.value?.names[0] ?? null)
 const otherNames = computed(() => p.value?.names.slice(1) ?? [])
-// The name's last word and its proof mark wrap together, so the mark never sits alone on a line.
+// The name wraps between its words (and after the hyphen of a double surname), never inside one.
+// Its last word and its proof mark wrap together, so the mark never sits alone on a line.
 const titleParts = computed(() => {
   const name = headingName(primaryName.value, p.value?.display_name ?? '')
-  const cut = p.value?.surname ? name.lastIndexOf(' ') + 1 : name.length
-  return { head: name.slice(0, cut), tail: name.slice(cut) }
+  const words = name.split(/(?<=[\s-])/)
+  const cut = p.value?.surname ? name.length - (words.at(-1)?.length ?? 0) : name.length
+  return {
+    head: name.slice(0, cut),
+    tail: name.slice(cut),
+    /** The longest word, by which the heading's size gives way on a narrow card. */
+    longest: Math.max(...words.map((word) => word.trim().length), 1),
+  }
 })
+/** A name cited many times has more marks than one line holds: those may wrap. */
+const nameMarks = computed(
+  () =>
+    (primaryName.value?.proof === 'unconfirmed' ? 1 : 0) +
+    citedSources(primaryName.value?.citations ?? []).length,
+)
 const familySummary = computed(() => {
   if (!p.value) return ''
   const r = p.value.relatives
@@ -391,7 +407,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       @retry="load"
     >
       <template v-if="p">
-        <Card class="person-head" :class="{ 'person-head--corner': isMobile }"
+        <Card
+          class="person-head"
+          :class="{ 'person-head--stacked': stacked, 'person-head--phone': isMobile }"
           ><CardContent padding="even">
             <div class="person-head__row">
               <Portrait
@@ -407,9 +425,9 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       · {{ p.birth_surname }} family</template
                     >
                   </Eyebrow>
-                  <h1 class="person-head__name">
+                  <h1 class="person-head__name" :style="{ '--longest': titleParts.longest }">
                     {{ titleParts.head
-                    }}<span class="person-head__glue"
+                    }}<span :class="{ 'person-head__glue': nameMarks < 3 }"
                       >{{ titleParts.tail
                       }}<span v-if="!p.surname" class="person-head__unknown">
                         · surname unknown</span
@@ -434,7 +452,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                     >
                   </h1>
                 </div>
-                <!-- A phone: only the eyebrow and the name beside the portrait; this runs the card's
+                <!-- Below 900 px: only the eyebrow and the name beside the portrait; this runs the card's
                  full width under them. -->
                 <div class="person-head__more">
                   <div v-for="name in otherNames" :key="name.id" class="person-head__other">
@@ -485,7 +503,11 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   <p v-if="p.places.length" class="person-head__places">
                     <span class="person-head__places-label">Places</span>
                     <template v-for="(place, index) in p.places" :key="place.id">
-                      <span v-if="index" class="person-head__arrow" aria-hidden="true">→</span>
+                      <!-- The arrow stays at the end of its line; the next place starts one. -->
+                      <template v-if="index"
+                        >&nbsp;<span class="person-head__arrow" aria-hidden="true">→</span>
+                        {{ ' ' }}</template
+                      >
                       <RouterLink class="fam-quiet-link" :to="placePath(place.id)">{{
                         place.full_name
                       }}</RouterLink>
@@ -976,7 +998,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   font-size: 22px;
   font-weight: 700;
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .person-head__unknown {
   font-size: 15px;
@@ -988,7 +1010,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin-top: 2px;
   font-size: 13.5px;
   color: var(--color-text-muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .person-head__other .person-head__proof {
   margin-left: 6px;
@@ -1008,7 +1030,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin: 6px 0 0;
   font-size: 13.5px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 .person-head__places-label {
   margin-right: 8px;
@@ -1031,43 +1053,61 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   gap: 8px;
   align-items: center;
 }
-/* A phone: «…» alone, in the card's top-right corner; the name keeps clear of it. */
-.person-head--corner {
+/* Below 900 px: the actions stand in the card's top-right corner. The eyebrow and the name flow
+   around them beside the portrait, so the name has the full width from its second line on, and
+   the rest of the header runs the card's full width under both. */
+.person-head--stacked {
+  --person-corner: 170px;
   position: relative;
 }
-.person-head__corner {
+.person-head--phone {
+  --person-corner: 72px;
+}
+.person-head__corner,
+.person-head--stacked .person-head__actions {
   position: absolute;
   top: 8px;
   right: 8px;
   display: flex;
   gap: 4px;
 }
-/* A phone: the portrait, the eyebrow and the name in a row, clear of the heart and «…»;
-   the rest of the header under them at the card's full width. */
-.person-head--corner .person-head__row {
+.person-head--stacked .person-head__row {
   display: grid;
   grid-template-areas:
     'media lead'
     'more more';
   grid-template-columns: auto minmax(0, 1fr);
-  column-gap: 14px;
+  gap: 0 14px;
   align-items: center;
 }
-.person-head--corner .person-head__row > :first-child {
+.person-head--stacked .person-head__row > :first-child {
   grid-area: media;
 }
-.person-head--corner .person-head__copy {
+.person-head--stacked .person-head__copy {
   display: contents;
 }
-.person-head--corner .person-head__lead {
+.person-head--stacked .person-head__lead {
   grid-area: lead;
-  padding-right: 76px;
+  container-type: inline-size;
 }
-.person-head--corner .person-head__more {
+.person-head--stacked .person-head__lead::before {
+  content: '';
+  float: right;
+  width: var(--person-corner);
+  height: 26px;
+}
+/* A name's longest word sets the size where it would not fit: 0.64em is a wide bold letter. */
+.person-head--stacked .person-head__name {
+  font-size: clamp(14px, calc(100cqi / (var(--longest) * 0.64)), 22px);
+}
+.person-head--phone .person-head__name {
+  font-size: clamp(14px, calc(100cqi / (var(--longest) * 0.64)), 19px);
+}
+.person-head--stacked .person-head__more {
   grid-area: more;
-  margin-top: 12px;
+  margin-top: 16px;
 }
-.person-head--corner .person-head__more > :first-child {
+.person-head--stacked .person-head__more > :first-child {
   margin-top: 0;
 }
 .person-mini {
@@ -1180,18 +1220,5 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
   margin: 0 0 12px;
   font-size: 13.5px;
   line-height: 1.5;
-}
-
-@media (max-width: 767px) {
-  .person-head__row {
-    flex-wrap: wrap;
-    gap: 14px;
-  }
-  .person-head__copy {
-    flex-basis: calc(100% - 90px);
-  }
-  .person-head__name {
-    font-size: 19px;
-  }
 }
 </style>

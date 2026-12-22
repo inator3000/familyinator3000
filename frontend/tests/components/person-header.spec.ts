@@ -1,0 +1,97 @@
+// The header of a person's page on a narrow card: a long name broke inside a word
+// («Костянтинівн|а»), a double surname ran past the card's edge, and a line of places could
+// start with a comma. A browser breaks a line only where the text lets it, which is what these
+// cases look at.
+import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// The real API client runs; only the network under it is replaced.
+const mocks = vi.hoisted(() => {
+  const fetcher = vi.fn()
+  globalThis.fetch = (...args) => fetcher(...args)
+  return { fetcher }
+})
+
+import { setTokensFromResponse } from '../../src/api/client'
+import type { Person } from '../../src/api/contracts'
+import PersonView from '../../src/views/people/PersonView.vue'
+import { personRecord } from '../support/proofFixtures'
+import { signInAs } from '../support/signIn'
+import { path } from '../support/sources'
+
+const ID = '01a1556d-2276-7528-824d-ed9b3df1de3e'
+let wrapper: ReturnType<typeof mount> | null = null
+
+async function open(fields: Partial<Person>) {
+  const record = personRecord({ id: ID, ...fields })
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation(async (input: unknown) =>
+    path(input) === `/people/${ID}`
+      ? Response.json(record)
+      : Response.json({ items: [], person: null }),
+  )
+  const router = createRouter({
+    history: createMemoryHistory(),
+    routes: [
+      { path: '/people/:id', component: PersonView },
+      { path: '/:p(.*)*', component: { template: '<p />' } },
+    ],
+  })
+  await router.push(`/people/${ID}`)
+  wrapper = mount(
+    { template: '<router-view />' },
+    { global: { plugins: [router] }, attachTo: document.body },
+  )
+  await flushPromises()
+}
+
+beforeEach(() => {
+  document.body.innerHTML = ''
+  setActivePinia(createPinia())
+  signInAs('owner')
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+})
+afterEach(() => {
+  wrapper?.unmount()
+  wrapper = null
+})
+
+describe('the header of a person', () => {
+  it('keeps only the last part of a double surname together with its mark', async () => {
+    const name = 'Олександра Костянтинівна Задорожна-Ковальчук-Вишневецька'
+    await open({
+      display_name: name,
+      surname: 'Задорожна-Ковальчук-Вишневецька',
+      names: [
+        {
+          ...personRecord().names[0]!,
+          display: name,
+          given: 'Олександра',
+          patronymic: 'Костянтинівна',
+          surname: 'Задорожна-Ковальчук-Вишневецька',
+          proof: 'unconfirmed',
+        },
+      ],
+    })
+    const heading = document.body.querySelector('h1')!
+    expect(heading.textContent?.replace(/\s+/g, ' ').trim()).toContain(name)
+    // What may not wrap is one word and the mark, not the whole surname.
+    const together = heading.querySelector('.person-head__glue')!
+    expect(together.textContent?.trim()).toBe('Вишневецька')
+    expect(together.querySelector('.person-head__proof')).not.toBeNull()
+  })
+
+  it('has a space to break a line at between two places', async () => {
+    const place = (id: string, name: string) => ({ id, name, full_name: name, type: 'settlement' })
+    await open({
+      places: [place('p1', 'Звягель'), place('p2', 'Сурамі, Хашурський муніципалітет')],
+    } as unknown as Partial<Person>)
+    const line = [...document.body.querySelectorAll('p')].find((one) =>
+      one.textContent?.includes('Звягель'),
+    )!
+    // The arrow ends its line (a no-break space before it), the next place may start one.
+    expect(line.textContent).toMatch(/Звягель\u00a0→\s+Сурамі, Хашурський/)
+  })
+})
