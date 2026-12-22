@@ -602,6 +602,49 @@ describe('the edit and link popups', () => {
     pressOutside()
   }
 
+  it('sends the date of an edited photo only when it changed', async () => {
+    const dated = mediaRecord({
+      date: {
+        qualifier: 'exact',
+        calendar: 'gregorian',
+        start: { year: 12, month: 12, day: null },
+        end: null,
+        phrase: 'on the back',
+        display: 'Dec 12',
+      },
+    })
+    const bodies: Record<string, unknown>[] = []
+    for (const change of [
+      { label: 'Title', to: 'Wedding' },
+      { label: 'Date', to: '1947' },
+      { label: 'Date', to: '' },
+    ]) {
+      mocks.fetcher.mockClear()
+      wrapper = mount(MediaEditDrawer, {
+        attachTo: document.body,
+        props: { show: false, media: dated },
+      })
+      await wrapper.setProps({ show: true })
+      await flushPromises()
+      const input = document.body.querySelector<HTMLInputElement>(
+        `dialog[open] input[aria-label="${change.label}"]`,
+      )!
+      input.value = change.to
+      input.dispatchEvent(new Event('input'))
+      await flushPromises()
+      buttons('Save')[0]!.click()
+      await flushPromises()
+      const [sent] = requests(mocks.fetcher.mock.calls).filter((item) => item.method === 'PATCH')
+      bodies.push(await sent!.json())
+      wrapper.unmount()
+      document.body.innerHTML = ''
+    }
+    expect(bodies[0]).toMatchObject({ title: 'Wedding' })
+    expect(bodies[0]).not.toHaveProperty('date')
+    expect(bodies[1]).toMatchObject({ date: { text: '1947' } })
+    expect(bodies[2]).toMatchObject({ date: null })
+  })
+
   it('cannot be dismissed while an edit saves', async () => {
     const save = held()
     answers[`PATCH /media/${WEDDING}`] = save.reply

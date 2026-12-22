@@ -87,10 +87,14 @@ async function save() {
   failure.value = ''
   problems.value = {}
   try {
+    // The date only when it changed: its text here is the short one, without a phrase, so
+    // sending it back would rewrite a date nobody touched.
+    const date = dateText.value.trim()
+    const dateChanged = date !== (props.media.date?.display ?? '')
     const saved = await api.updateMedia(props.media.id, {
       title: title.value.trim(),
       kind: kind.value,
-      date: dateText.value.trim() ? { text: dateText.value.trim() } : null,
+      ...(dateChanged ? { date: date ? { text: date } : null } : {}),
       place_id: place.value?.id ?? null,
       description: description.value.trim() || null,
     })
