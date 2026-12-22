@@ -5353,6 +5353,17 @@ export interface components {
             current_password: string;
         };
         /**
+         * PasswordResetIn
+         * @description The admin's choice for one reset; the body may be left out.
+         */
+        PasswordResetIn: {
+            /**
+             * Revoke Api Tokens
+             * @default false
+             */
+            revoke_api_tokens?: boolean;
+        };
+        /**
          * PasswordResetOut
          * @description The reset code, shown to the admin once; it is stored only hashed.
          */
@@ -9650,7 +9661,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetIn"] | null;
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -9708,6 +9723,24 @@ export interface operations {
                     };
                 };
             };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
             /** @description Application error: account_disabled, own_password_reset */
             409: {
                 headers: {
@@ -9718,6 +9751,24 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "account_disabled" | "own_password_reset";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

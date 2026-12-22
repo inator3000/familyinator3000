@@ -26,6 +26,10 @@ By default, `FORWARDED_ALLOW_IPS` trusts loopback and the default Docker
 bridge range (`127.0.0.1,172.16.0.0/12`). Restrict it to the exact address or
 CIDR of your proxy.
 
+Without a proxy, set `FORWARDED_ALLOW_IPS=127.0.0.1`: a local network can use
+the same range as Docker. The setup script does this when people open the app
+directly at an `http://` address on the network.
+
 ::: warning
 Never set `FORWARDED_ALLOW_IPS=*` when other hosts can reach the app's port:
 anyone could then send a forged client address. Set `APP_BIND_ADDRESS=0.0.0.0`
