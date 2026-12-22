@@ -1,4 +1,4 @@
-// happy-dom has no Web Locks. A browser has them on https and on localhost, and the
+// In happy-dom `navigator.locks` is null. A browser has them on https and on localhost, and the
 // ui-kit's API client then sends a sign-in at once; without them it first waits its turn
 // among the tabs through localStorage (plain http on a LAN). This lock is the page's own.
 const tails = new Map<string, Promise<unknown>>()
@@ -14,6 +14,6 @@ const locks = {
   },
 }
 
-if (typeof navigator !== 'undefined' && !('locks' in navigator)) {
+if (typeof navigator !== 'undefined' && !navigator.locks) {
   Object.defineProperty(navigator, 'locks', { value: locks, configurable: true })
 }
