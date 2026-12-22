@@ -100,6 +100,7 @@ def _shared(name: str, xref: str) -> bytes:
     return lines(
         "0 @S1@ SOUR", f"1 TITL Book {name}", f"1 OBJE {xref}", f"2 _LINK {name}",
         f"0 {xref} OBJE", "1 FILE both.jpg", "2 FORM jpg", f"1 _FROM {name}", "2 _BOOK @S1@",
+        f"1 NOTE Album {name}", f"2 {'_SEEN' if name == 'two' else '_PAGE'} {name}",
     ).encode()  # fmt: skip
 
 
@@ -124,11 +125,29 @@ async def test_a_photo_two_imports_name_keeps_the_lines_of_the_first(
     text = (await export(owner, version)).decode("utf-8")
     (record,) = [row for row in text.split("\n0 ") if " OBJE" in row.split("\n")[0]]
     assert "_FROM one" in record and "_FROM two" not in record
+    assert "_PAGE one" in record and "_SEEN two" not in record
     one, two = (
         next(row for row in text.split("\n0 ") if f"Book {name}" in row) for name in ("one", "two")
     )
     assert "_LINK one" in one and "_LINK two" not in one
     assert "_LINK two" in two
+
+
+async def test_a_photo_two_records_name_keeps_the_lines_of_both(owner, api_database, stores):
+    text = lines(
+        "0 @S1@ SOUR", "1 TITL Book", "1 OBJE @O1@", "1 OBJE @O2@", "2 _LINK second",
+        "0 @O1@ OBJE", "1 FILE both.jpg", "2 FORM jpg", "1 NOTE First", "2 _SEEN 2019",
+        "0 @O2@ OBJE", "1 FILE both.jpg", "2 FORM jpg", "1 NOTE Second", "2 _SEEN 2020",
+        "1 _BOX 7",
+    )  # fmt: skip
+    await imported(owner, api_database, stores, text.encode())
+
+    assert (await attach(owner, "both.jpg"))["attached"] == 1
+
+    exported = (await export(owner, "5.5.1")).decode("utf-8")
+    assert exported.count(" OBJE\n1 FILE") == 1
+    for line in ("_SEEN 2019", "_SEEN 2020", "_BOX 7", "_LINK second", "Second"):
+        assert exported.count(line) == 1, line
 
 
 async def test_a_long_pointer_comes_back_for_a_photo_added_later(owner, api_database, stores):

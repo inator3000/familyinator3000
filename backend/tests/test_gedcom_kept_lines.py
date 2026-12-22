@@ -54,7 +54,8 @@ async def test_several_pieces_of_a_name_read_as_one(owner, api_database, stores,
     text = lines(
         "0 @I1@ INDI", "1 NAME Dr. Joseph Mary /Garcia Lopez/", "2 NPFX Dr.",
         "2 GIVN Joseph", "2 GIVN Mary", "2 SURN Garcia", "2 SURN Lopez",
-        "2 TRAN Хосе Мария /Гарсия/", "3 LANG ru", "3 GIVN Хосе", "3 GIVN Мария", "3 SURN Гарсия",
+        "2 NICK Pepe", "2 NICK Joe",
+        "2 TRAN Хосе /Гарсия/", "3 LANG ru", "3 GIVN Хосе", "3 GIVN Мария", "3 SURN Гарсия",
         version="7.0",
     )  # fmt: skip
 
@@ -62,6 +63,7 @@ async def test_several_pieces_of_a_name_read_as_one(owner, api_database, stores,
 
     assert found["INDI.NAME.GIVN=Joseph Mary"] == 1
     assert found["INDI.NAME.SURN=Garcia Lopez"] == 1
+    assert found["INDI.NAME.NICK=Pepe, Joe"] == 1
     assert found["INDI.NAME.TRAN.GIVN=Хосе Мария"] == 1
     (person,) = (await owner.ok("GET", "/api/people"))["items"]
     assert person["given"] == "Joseph Mary"
@@ -223,6 +225,24 @@ async def test_a_word_for_a_role_in_a_5_5_1_file_stays(owner, api_database, stor
 
     where = "INDI.BAPM.ASSO.ROLE.PHRASE" if version == "7.0" else "INDI.BAPM.ASSO.RELA"
     assert found[f"{where}=Хрещена мати"] == 1
+
+
+@VERSIONS
+async def test_a_witness_named_again_on_the_person_keeps_both_words(
+    owner, api_database, stores, version
+):
+    """The baptism names Maria a witness, the person's own ASSO a godmother."""
+
+    text = lines(
+        "0 @I1@ INDI", "1 NAME Olena /Kravets/", "1 BAPM", "2 DATE 1901",
+        "2 ASSO @I2@", "3 RELA Witness", "1 ASSO @I2@", "2 RELA Godmother",
+        "0 @I2@ INDI", "1 NAME Maria /Bondar/",
+    )  # fmt: skip
+
+    found = await exported_twice(owner, api_database, stores, text, version)
+
+    assert sum(count for where, count in found.items() if where.endswith("=Godmother")) == 1
+    assert found["INDI.BAPM.ASSO"] == found["INDI.ASSO"] == 1
 
 
 @VERSIONS

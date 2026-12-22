@@ -94,6 +94,11 @@ async def read_entries(db: AsyncSession, workspace_id: UUID) -> list[Entry]:
     ]
 
 
+def _joined_orig(first: dict, other: dict) -> dict:
+    notes = [*first.get("note_ext", ()), *other.get("note_ext", ())]
+    return {**other, **first, **({"note_ext": notes} if notes else {})}
+
+
 def joined_record(entries: Sequence[Entry]) -> MediaRec:
     """What the entries' records said of the one file: the first's, and what only a later
     one says. Lines kept from another import stay out: their pointers read in that one."""
@@ -107,7 +112,7 @@ def joined_record(entries: Sequence[Entry]) -> MediaRec:
         item = replace(
             item,
             ext=media_items.unique_lines(item.ext, other.ext if same else ()),
-            orig={**(other.orig if same else {}), **item.orig},
+            orig=_joined_orig(item.orig, other.orig if same else {}),
             title=item.title or other.title,
             note="\n\n".join(dict.fromkeys(notes)) or None,
             kind=item.kind or other.kind,
