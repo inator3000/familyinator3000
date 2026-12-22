@@ -5,9 +5,11 @@ SQLite (FK on) and, with ``INATOR_TEST_POSTGRES_URL``, on PostgreSQL."""
 from __future__ import annotations
 
 import pytest
+from sqlalchemy import select
 
+from db.models import GedcomRecord, MissingMedia
 from tests.family_support import member
-from tests.gedcom_roundtrip import export
+from tests.gedcom_roundtrip import export, workspace_of
 from tests.gedcom_support import imported, lines, photo, zipped
 from tests.test_missing_media import attach, family_with_missing_files, missing
 
@@ -91,6 +93,69 @@ async def test_a_portrait_chosen_meanwhile_stays(owner, api_database, stores):
     assert len(set(_portrait_files(stores[0])) - files) == 1
 
 
+def _shared(name: str, xref: str) -> bytes:
+    """An import that names ``both.jpg`` on a source, with pointers of its own."""
+
+    return lines(
+        "0 @S1@ SOUR", f"1 TITL Book {name}", f"1 OBJE {xref}", f"2 _LINK {name}",
+        f"0 {xref} OBJE", "1 FILE both.jpg", "2 FORM jpg", f"1 _FROM {name}", "2 _BOOK @S1@",
+    ).encode()  # fmt: skip
+
+
+@pytest.mark.parametrize("version", ["5.5.1", "7.0"])
+async def test_a_photo_two_imports_name_keeps_the_lines_of_the_first(
+    owner, api_database, stores, version
+):
+    """The second's lines point into its own file: they are not written on the first's."""
+
+    await imported(owner, api_database, stores, _shared("one", "@O1@"))
+    await imported(owner, api_database, stores, _shared("two", "@O2@"))
+    # One source shown by both, as after a merge.
+    async with api_database.session_factory() as db:
+        first, second = (
+            await db.execute(select(MissingMedia).order_by(MissingMedia.created_at))
+        ).scalars()
+        second.links = [*second.links, {**second.links[0], "id": first.links[0]["id"]}]
+        await db.commit()
+
+    assert (await attach(owner, "both.jpg"))["attached"] == 1
+
+    text = (await export(owner, version)).decode("utf-8")
+    (record,) = [row for row in text.split("\n0 ") if " OBJE" in row.split("\n")[0]]
+    assert "_FROM one" in record and "_FROM two" not in record
+    one, two = (
+        next(row for row in text.split("\n0 ") if f"Book {name}" in row) for name in ("one", "two")
+    )
+    assert "_LINK one" in one and "_LINK two" not in one
+    assert "_LINK two" in two
+
+
+async def test_a_long_pointer_comes_back_for_a_photo_added_later(owner, api_database, stores):
+    xref = "@" + "O" * 70 + "@"
+    together = _shared("one", xref)
+    await imported(
+        owner, api_database, stores, zipped({"f.ged": together, "both.jpg": photo()}), "f.zip"
+    )
+    later = await member(api_database, "later")
+    await imported(later, api_database, stores, together)
+    assert (await attach(later, "both.jpg", photo()))["attached"] == 1
+    kept = []
+    for who in (owner, later):
+        async with api_database.session_factory() as db:
+            kept.append(
+                (
+                    await db.execute(
+                        select(GedcomRecord.xref, GedcomRecord.data).where(
+                            GedcomRecord.workspace_id == await workspace_of(who),
+                            GedcomRecord.kind == "media",
+                        )
+                    )
+                ).all()
+            )
+    assert kept[0] == kept[1]
+    assert kept[1][0].data["orig"]["xref"] == xref
+
+
 def _portrait_files(store) -> list[str]:
     return [str(path) for path in store.root.rglob("*portrait*")]
 
@@ -104,14 +169,25 @@ async def test_photos_added_later_leave_the_undo_on(owner, api_database, stores)
     assert undo["available"], undo
 
 
-@pytest.mark.parametrize("gone", ["person", "source", "event"])
+async def stored_links(api_database) -> set[tuple[str, str]]:
+    """What the rows themselves still name, not what the list shows of them."""
+
+    async with api_database.session_factory() as db:
+        rows = (await db.execute(select(MissingMedia.links))).scalars()
+        return {(link["target"], link["id"]) for links in rows for link in links}
+
+
+@pytest.mark.parametrize("gone", ["person", "source", "event", "family"])
 async def test_a_missing_file_forgets_what_was_deleted(owner, api_database, stores, gone):
-    await imported(owner, api_database, stores, family_with_missing_files())
+    couple = "0 @F1@ FAM\n1 HUSB @I1@\n1 WIFE @I2@\n1 OBJE @M3@\n0 TRLR\n"
+    text = family_with_missing_files().decode().replace("0 TRLR\n", couple)
+    await imported(owner, api_database, stores, text.encode())
     listed = await missing(owner)
     path = "photos/birth-record.jpg" if gone == "event" else "photos/parish-page.jpg"
     entry = next(item for item in listed["items"] if item["path"] == path)
     target = next(target for target in entry["targets"] if target["kind"] == gone)
-    route = {"person": "people", "source": "sources", "event": "events"}[gone]
+    assert (gone, target["id"]) in await stored_links(api_database)
+    route = {"person": "people", "source": "sources", "event": "events", "family": "families"}[gone]
 
     await owner.ok("DELETE", f"/api/{route}/{target['id']}")
 
@@ -121,6 +197,7 @@ async def test_a_missing_file_forgets_what_was_deleted(owner, api_database, stor
     kept = next(item for item in after["items"] if item["path"] == path)
     assert kept["links"] == len(kept["targets"]) == entry["links"] - 1
     assert target["id"] not in {item["id"] for item in kept["targets"]}
+    assert (gone, target["id"]) not in await stored_links(api_database)
 
 
 async def test_deleting_a_person_takes_their_own_events_off_the_missing_files(

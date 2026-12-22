@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store, views
+from app.application.archive.missing_links import forget_deleted
 from app.application.families.warnings import family_warnings
 from app.application.people.commands import insert_person
 from app.contracts.families import (
@@ -257,6 +258,7 @@ async def delete_family(
         members = _members(rows.graph.families[family_id])
         db.expunge(family)
         await store.delete_families(db, workspace_id, {family_id})
+        await forget_deleted(db, workspace_id)
         await store.touch_people(db, workspace_id, {pid for pid in members if pid is not None})
         await uow.commit()
         return FamilyDeletedOut(ok=True)
@@ -350,6 +352,8 @@ async def remove_child(
         )
         await _write_children(db, workspace_id, rows, node)
         deleted = family_id in await store.delete_empty_families(db, workspace_id, {family_id})
+        if deleted:
+            await forget_deleted(db, workspace_id)
         await store.touch_people(db, workspace_id, {pid for pid in _members(before) if pid})
         if not deleted:
             await store.touch_families(db, workspace_id, {family_id})

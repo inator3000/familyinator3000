@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store
+from app.application.archive.missing_links import forget_deleted
 from app.application.sources import queries, writes
 from app.contracts.sources import (
     CitationCreate,
@@ -173,7 +174,7 @@ async def delete_source(
             execution_options={"synchronize_session": False},
         )
         await db.delete(source)
-        await db.flush()
+        await forget_deleted(db, workspace_id)
         await store.touch_people(db, workspace_id, touched)
         await uow.commit()
         return SourceDeletedOut(ok=True, citations_deleted=len(cited))

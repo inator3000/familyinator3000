@@ -7,6 +7,7 @@ from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
+from app.application.archive.missing_links import forget_deleted
 from app.application.errors import name_not_found, person_merge_relation_choice
 from app.application.families.warnings import merge_warnings
 from app.application.imports.preview import refuse_while_importing
@@ -243,6 +244,7 @@ async def delete_person(
             execution_options={"synchronize_session": False},
         )
         db.expunge(person)
+        await forget_deleted(db, workspace_id)
         await store.touch_people(db, workspace_id, relatives - {person_id})
         await store.touch_families(db, workspace_id, families)
         await uow.commit()

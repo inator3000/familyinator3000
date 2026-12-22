@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store, views
+from app.application.archive.missing_links import forget_deleted
 from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
 from app.contracts.events import (
@@ -259,6 +260,7 @@ async def delete_event(
         db.expunge(event)
         for row in current:
             db.expunge(row)
+        await forget_deleted(db, workspace_id)
         await _settle_and_touch(db, workspace_id, targets)  # type: ignore[arg-type]
         await uow.commit()
         return EventDeletedOut(ok=True)
