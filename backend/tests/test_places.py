@@ -214,8 +214,8 @@ async def test_merge_moves_everything_and_deletes_the_place(api_database):
     assert [c["place"]["id"] for c in merged["child_places"]] == [plant["id"]]
     assert (await alice.ok("GET", f"/api/events/{event['id']}"))["place"]["id"] == keep["id"]
     assert (await alice.ok("GET", f"/api/sources/{source['id']}"))["place"]["id"] == keep["id"]
-    status, code, _ = await alice.refused("GET", f"/api/places/{dup['id']}")
-    assert (status, code) == (404, "place.not_found")
+    # The old link opens the place that stays; the lists have only that one.
+    assert (await alice.ok("GET", f"/api/places/{dup['id']}"))["id"] == keep["id"]
     assert (await alice.ok("GET", "/api/places", q="Poltava"))["total"] == 2  # city + oblast
 
     status, code, params = await alice.refused(

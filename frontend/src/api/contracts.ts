@@ -187,6 +187,7 @@ export type MapTiles = Component<'MapTilesOut'>
 export type PlaceInput = JsonRequest<'/api/places', 'post'>
 export type PlaceChanges = JsonRequest<'/api/places/{place_id}', 'patch'>
 export type PlaceDeleted = SuccessJson<'/api/places/{place_id}', 'delete'>
+/** A place merge, done or previewed: the place that stays and what moved. */
 export type PlaceMerged = SuccessJson<'/api/places/{place_id}/merge', 'post'>
 export type TimelineScope = Component<'TimelineScope'>
 export type TimelineOrder = Component<'TimelineOrder'>

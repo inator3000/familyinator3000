@@ -21,11 +21,12 @@ import {
   Eyebrow,
   LoadFailure,
   useAsyncAction,
+  useRequestGate,
   icons,
 } from '@inator3000/ui-kit/v2'
 import { isNotFoundFailure, requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
-import type { PersonSummary, PlaceRecord, PlaceSummary } from '../../api/contracts'
+import type { PersonSummary, PlaceMerged, PlaceRecord, PlaceSummary } from '../../api/contracts'
 import DateText from '../../components/DateText.vue'
 import PlaceDrawer from '../../components/PlaceDrawer.vue'
 import PlacePhotos from '../../components/PlacePhotos.vue'
@@ -39,6 +40,7 @@ import {
   jurisdictionName,
   placeWithin,
   placeLines,
+  placeMergeLines,
   placePath,
   placeProblems,
   placeInUse,
@@ -76,6 +78,11 @@ async function load() {
   try {
     const record = await api.place(id.value)
     if (mine !== generation) return
+    if (record.id !== id.value) {
+      // A merged place's old link: the page of the one that stays, under its own address.
+      void router.replace({ path: placePath(record.id), query: route.query })
+      return
+    }
     place.value = record
   } catch (error) {
     if (mine !== generation) return
@@ -265,44 +272,58 @@ function mergeInstead() {
 
 const merging = ref(false)
 const target = shallowRef<PlaceSummary | null>(null)
+/** The server's own run of the merge, rolled back: what the dialog says is what happens. */
+const preview = shallowRef<PlaceMerged | null>(null)
+const previewGate = useRequestGate({ abortable: true })
+const checking = ref(false)
 const mergeError = ref('')
 const mergeFailure = ref('')
 let mergeOpening = 0
 
 function askMerge() {
   mergeOpening++
-  target.value = null
-  mergeError.value = ''
-  mergeFailure.value = ''
+  dropTarget()
   merging.value = true
 }
-function pickTarget(found: PlaceSummary) {
-  target.value = found
+function dropTarget() {
+  previewGate.invalidate()
+  target.value = null
+  preview.value = null
+  checking.value = false
   mergeError.value = ''
+  mergeFailure.value = ''
 }
-
-/** "3 names, 4 events, 1 source and 2 places inside move to Poltava; this place is deleted." */
-const mergeText = computed(() => {
+function showMergeFailure(error: unknown, otherwise: string) {
+  const at = placeProblems(error).into
+  if (at) mergeError.value = at
+  else mergeFailure.value = requestFailureMessage(error, otherwise)
+}
+async function pickTarget(found: PlaceSummary) {
   const record = p.value
-  const into = target.value
-  if (!record) return ''
-  if (!into)
-    return 'Pick the place that stays. Everything of this one moves to it; this place is deleted.'
-  const parts: [number, string, string][] = [
-    [record.names.length, 'name', 'names'],
-    [record.events, 'event', 'events'],
-    [record.sources.length, 'source', 'sources'],
-    [record.children, 'place inside', 'places inside'],
-  ]
-  const moving = parts.filter(([n]) => n > 0)
-  const verb = moving.length === 1 && moving[0]![0] === 1 ? 'moves' : 'move'
-  return `${countsText(parts)} ${verb} to ${into.name}; this place is deleted.`
-})
+  if (!record) return
+  dropTarget()
+  target.value = found
+  const request = previewGate.start()
+  checking.value = true
+  try {
+    const answer = await api.previewPlaceMerge(record.id, found.id, { signal: request.signal })
+    if (request.isCurrent()) preview.value = answer
+  } catch (error) {
+    if (request.isCurrent()) showMergeFailure(error, 'The merge could not be checked')
+  } finally {
+    if (request.isCurrent()) checking.value = false
+  }
+}
+const mergeLines = computed(() =>
+  p.value && target.value && preview.value
+    ? placeMergeLines(p.value, target.value, preview.value)
+    : null,
+)
 
 const { pending: mergePending, run: merge } = useAsyncAction(async () => {
   const record = p.value
   const into = target.value
-  if (!record || !into) return
+  if (!record || !into || !preview.value) return
   const mine = mergeOpening
   mergeError.value = ''
   mergeFailure.value = ''
@@ -312,10 +333,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
     merging.value = false
     await router.replace(placePath(merged.id))
   } catch (error) {
-    if (mine !== mergeOpening) return
-    const at = placeProblems(error).into
-    if (at) mergeError.value = at
-    else mergeFailure.value = requestFailureMessage(error, 'The places could not be merged')
+    if (mine === mergeOpening) showMergeFailure(error, 'The places could not be merged')
   }
 })
 </script>
@@ -710,7 +728,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 placeWithin(target)
               }}</span>
             </span>
-            <Button size="small" :disabled="mergePending" @click="target = null">Change</Button>
+            <Button size="small" :disabled="mergePending" @click="dropTarget">Change</Button>
           </div>
         </Field>
         <PlaceSearchPick
@@ -723,7 +741,27 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
           :error="mergeError"
           @pick="pickTarget"
         />
-        <p class="place-confirm">{{ mergeText }}</p>
+        <p v-if="!target" class="place-confirm">
+          Pick the place that stays. You see everything the merge does before anything changes.
+        </p>
+        <Loading v-else-if="checking" label="Checking the merge…" />
+        <section
+          v-else-if="mergeLines"
+          class="place-merge__preview"
+          aria-label="What the merge does"
+        >
+          <Eyebrow>What the merge does</Eyebrow>
+          <ul class="place-merge__moves">
+            <li v-for="line in mergeLines.moves" :key="line">{{ line }}</li>
+          </ul>
+          <InlineNotice v-if="mergeLines.dropped.length" tone="warning">
+            <div v-for="line in mergeLines.dropped" :key="line">{{ line }}</div>
+          </InlineNotice>
+          <InlineNotice tone="warning"
+            >A merge cannot be undone. This place is deleted; links to it open the one that
+            stays.</InlineNotice
+          >
+        </section>
         <InlineNotice v-if="mergeFailure" tone="error">{{ mergeFailure }}</InlineNotice>
       </div>
       <template #footer>
@@ -732,7 +770,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
           <Button
             variant="primary"
             :loading="mergePending"
-            :disabled="archive.active || !target"
+            :disabled="archive.active || !preview"
             @click="merge"
           >
             Merge
@@ -1022,6 +1060,16 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 }
 .place-merge .place-confirm {
   margin: 0;
+}
+.place-merge__preview {
+  display: grid;
+  gap: 10px;
+}
+.place-merge__moves {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.5;
 }
 .place-merge__picked {
   display: flex;

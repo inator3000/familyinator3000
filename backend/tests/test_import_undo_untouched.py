@@ -269,6 +269,14 @@ async def _merge_imported_away(owner: Member, people: dict, _job) -> None:
     await owner.ok("POST", f"/api/people/{people['Тарас']['id']}/merge", {"into": mine["id"]})
 
 
+async def _merge_its_place_away(owner: Member, _people: dict, _job) -> None:
+    (place,) = (await owner.ok("GET", "/api/places"))["items"]
+    mine = await owner.ok(
+        "POST", "/api/places", {"type": "settlement", "names": [{"name": "Пишне"}]}
+    )
+    await owner.ok("POST", f"/api/places/{place['id']}/merge", {"into": mine["id"]})
+
+
 @pytest.mark.parametrize(
     ("touch", "expected"),
     [
@@ -290,6 +298,7 @@ async def _merge_imported_away(owner: Member, people: dict, _job) -> None:
         (_home, {"home": 1}),
         (_merge_into_imported, {"merged": 1}),
         (_merge_imported_away, {"merged": 1}),
+        (_merge_its_place_away, {"merged": 1}),
     ],
     ids=lambda value: getattr(value, "__name__", "").lstrip("_") or None,
 )

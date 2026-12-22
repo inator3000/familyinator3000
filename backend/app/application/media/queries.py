@@ -15,6 +15,7 @@ from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import clock, errors
+from app.application.archive import store
 from app.application.archive.places import load_places
 from app.application.media import decode, reads
 from app.application.media.presenters import is_image, media_out, media_summary
@@ -105,6 +106,8 @@ async def list_media(
     (one family archive's media)."""
 
     workspace_id = workspace.workspace_id
+    if place_id is not None:
+        place_id = await store.read_as(db, workspace_id, "place", place_id)
     codec = MEDIA_CURSORS[sort]
     query = {
         "q": q,

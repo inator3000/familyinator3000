@@ -101,7 +101,7 @@ async def tree(
         focus = await default_focus(db, workspace, home=home)
     else:
         # An old link to a merged person focuses the survivor.
-        focus = await store.person_read_as(db, workspace_id, focus)
+        focus = await store.read_as(db, workspace_id, "person", focus)
         await store.get_person(db, workspace_id, focus)
     empty = {
         "focus_id": focus,

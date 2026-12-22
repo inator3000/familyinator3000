@@ -1,7 +1,16 @@
 import { icons } from '@inator3000/ui-kit/v2'
 import type { Component } from 'vue'
 import { isApiError } from '@inator3000/ui-kit/api'
-import type { DateRead, DateValue, PlaceAt, PlaceRef, PlaceType } from '../api/contracts'
+import type {
+  DateRead,
+  DateValue,
+  PlaceAt,
+  PlaceMerged,
+  PlaceRecord,
+  PlaceRef,
+  PlaceSummary,
+  PlaceType,
+} from '../api/contracts'
 import { partText } from './dates'
 import { fieldErrors } from './errors'
 
@@ -242,6 +251,63 @@ export function countsText(parts: [number, string, string][]): string {
   const words = parts.filter(([n]) => n > 0).map(([n, one, many]) => `${n} ${n === 1 ? one : many}`)
   if (words.length < 2) return words.join('')
   return `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
+}
+
+/** Coordinates to about a metre, for two that may differ by little: "50.02134, 33.94". */
+export function exactCoordinates(latitude: number, longitude: number): string {
+  return [latitude, longitude].map((value) => String(Number(value.toFixed(5)))).join(', ')
+}
+
+/** What a place merge does, as sentences, from the server's preview; `dropped`: what the
+ * merged place has and the one that stays does not take. */
+export function placeMergeLines(
+  from: PlaceRecord,
+  into: PlaceSummary,
+  merged: PlaceMerged,
+): { moves: string[]; dropped: string[] } {
+  const moves: string[] = []
+  const counts: [number, string, string][] = [
+    [merged.moved_names, 'name', 'names'],
+    [merged.moved_parents, 'jurisdiction', 'jurisdictions'],
+    [merged.moved_children, 'place inside', 'places inside'],
+    [merged.moved_events, 'event', 'events'],
+    [merged.moved_sources, 'source', 'sources'],
+    [merged.moved_media, 'photo or scan', 'photos and scans'],
+  ]
+  const moving = counts.filter(([n]) => n > 0)
+  if (moving.length) {
+    const one = moving.length === 1 && moving[0]![0] === 1
+    moves.push(`${countsText(counts)} ${one ? 'moves' : 'move'} to ${into.name}`)
+  }
+  if (merged.note_result === 'taken') moves.push(`The note moves to ${into.name}`)
+  if (merged.note_result === 'joined')
+    moves.push(`The note is added after the note of ${into.name}`)
+  if (merged.coordinates_result === 'taken') moves.push(`${into.name} takes the coordinates`)
+  if (merged.kept_once)
+    moves.push(
+      `${countsText([[merged.kept_once, 'name or jurisdiction', 'names or jurisdictions']])} both have: kept once`,
+    )
+  if (merged.name !== into.name) moves.push(`Its name today becomes ${merged.name}`)
+  if (!moves.length) moves.push('Nothing moves: this place holds nothing the other lacks')
+
+  const dropped: string[] = []
+  if (merged.coordinates_result === 'conflict')
+    dropped.push(
+      `Both have coordinates, and they differ. ${into.name} keeps ` +
+        `${exactCoordinates(merged.latitude!, merged.longitude!)}; ` +
+        `${exactCoordinates(from.latitude!, from.longitude!)} of this place are dropped.`,
+    )
+  if (from.type !== into.type)
+    dropped.push(
+      `${into.name} keeps its type: ${placeTypeLabel(into.type)}, not ${placeTypeLabel(from.type)}.`,
+    )
+  const each = [
+    ...from.parents.map((row) => row.parent),
+    ...from.child_places.map((row) => row.place),
+  ]
+  if (each.some((place) => place.id === into.id))
+    dropped.push('One of the two lies in the other; that link goes.')
+  return { moves, dropped }
 }
 
 /** The counts of a 409 `place.in_use`, or null for any other answer. */

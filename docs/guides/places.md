@@ -53,9 +53,20 @@ as a single list, sorted **By date** or **By person**.
 ## Merge places
 
 To combine two records of the same place, select **⋯ → Merge into another
-place** on a place's page. Names, jurisdictions, places within it, events and
-sources are moved to the place you keep. A merge that would put a place
-inside itself is not allowed.
+place** on a place's page and pick the place to keep. The dialog lists what the
+merge does before anything changes:
+
+| Of the merged place | After the merge |
+| --- | --- |
+| Names, jurisdictions, places within it | Moved; one that both places have for the same time is kept once |
+| Events, sources, photos | Moved |
+| Note | Added after the note of the place you keep |
+| Coordinates | Used if the place you keep has none; otherwise dropped, and the dialog shows both |
+| Type | Dropped; the place you keep has its own |
+| Links to its page | Open the place you keep |
+
+A merge cannot be undone. A merge that would put a place inside itself is not
+allowed.
 
 ## The map
 

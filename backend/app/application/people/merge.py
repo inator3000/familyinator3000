@@ -36,7 +36,6 @@ from db.models import (
     GedcomRecord,
     HomePerson,
     MediaLink,
-    MergedRecord,
     MissingMedia,
     Person,
     Portrait,
@@ -239,14 +238,6 @@ def _same(row, other, fields: tuple[str, ...]) -> bool:
     return all((getattr(row, key) or None) == (getattr(other, key) or None) for key in fields)
 
 
-def _joined_text(kept: str | None, other: str | None) -> str | None:
-    if not other or other == kept:
-        return kept
-    if not kept:
-        return other
-    return f"{kept}\n\n{other}"
-
-
 class Merger:
     def __init__(
         self,
@@ -324,7 +315,7 @@ class Merger:
                 continue
             self.counts.names_same += 1
             keep, drop = twin, name
-            keep.note = _joined_text(keep.note, drop.note)
+            keep.note = store.joined_text(keep.note, drop.note)
             # Same given names: either's Goes by fits the one kept.
             keep.call_name = keep.call_name or drop.call_name
             await self.db.flush()
@@ -339,7 +330,7 @@ class Merger:
         """``drop`` and ``keep`` are the same event (``_EVENT_FIELDS``, description
         included): one row, with the citations, media, participants and notes of both."""
 
-        keep.note = _joined_text(keep.note, drop.note)
+        keep.note = store.joined_text(keep.note, drop.note)
         await self.move_citations({"event_id": drop.id}, {"event_id": keep.id})
         await self._move_media("event_id", drop.id, keep.id)
         await self.carry_beside("event", drop.id, keep.id)
@@ -570,10 +561,10 @@ class Merger:
         )
         await self._move_participations("family_id", drop.id, keep.id, count=False)
         await self._move_media("family_id", drop.id, keep.id)
-        keep.note = _joined_text(keep.note, drop.note)
+        keep.note = store.joined_text(keep.note, drop.note)
         if keep.kind == "unknown":
             keep.kind = drop.kind
-        await self.redirect("family", drop.id, keep.id)
+        await store.redirect(self.db, self.workspace_id, "family", drop.id, keep.id)
         await self.carry_kept("family", drop.id, keep.id)
         await self.db.execute(
             delete(Family).where(Family.workspace_id == self.workspace_id, Family.id == drop.id),
@@ -645,46 +636,6 @@ class Merger:
             self.counts.parents += 1
 
     # the rest -----------------------------------------------------------------
-
-    async def redirect(self, kind: str, old: UUID, new: UUID) -> None:
-        """``old`` reads as ``new`` from now on, and so does whatever read as ``old``; the
-        row names the imports ``old`` came from."""
-
-        imports = sorted(
-            {
-                str(import_id)
-                for import_id in (
-                    await self.db.execute(
-                        select(GedcomRecord.import_id).where(
-                            GedcomRecord.workspace_id == self.workspace_id,
-                            GedcomRecord.kind == kind,
-                            GedcomRecord.record_id == old,
-                        )
-                    )
-                ).scalars()
-            }
-        )
-
-        await self.db.execute(
-            update(MergedRecord)
-            .where(
-                MergedRecord.workspace_id == self.workspace_id,
-                MergedRecord.kind == kind,
-                MergedRecord.to_id == old,
-            )
-            .values(to_id=new),
-            execution_options=self._opts(),
-        )
-        self.db.add(
-            MergedRecord(
-                workspace_id=self.workspace_id,
-                kind=kind,
-                from_id=old,
-                to_id=new,
-                imports=imports,
-            )
-        )
-        await self.db.flush()
 
     async def carry_kept(self, kind: str, old: UUID, new: UUID) -> None:
         """The GEDCOM lines kept on ``old`` (``gedcom_records``) pass to ``new``, so the
@@ -894,7 +845,7 @@ class Merger:
             target.sex = source.sex
         if target.living_override is None:
             target.living_override = source.living_override
-        target.biography = _joined_text(target.biography, source.biography)
+        target.biography = store.joined_text(target.biography, source.biography)
 
     async def run(self) -> MergeCounts:
         db, workspace_id = self.db, self.workspace_id
@@ -933,7 +884,7 @@ class Merger:
         self.gone[("person", source)] = target
         await self.missing_media()
         await self.dismissals()
-        await self.redirect("person", source, target)
+        await store.redirect(db, workspace_id, "person", source, target)
         await self.carry_kept("person", source, target)
         await db.execute(
             delete(Person).where(Person.workspace_id == workspace_id, Person.id == source),

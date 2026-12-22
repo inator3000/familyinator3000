@@ -353,7 +353,14 @@ export const api = {
     request<PlaceRecord>(`/places/${id}`, { method: 'PATCH', json: data }),
   /** 409 `place.in_use` while events, sources or places inside use it. */
   deletePlace: (id: string) => request<PlaceDeleted>(`/places/${id}`, { method: 'DELETE' }),
-  /** Moves names, jurisdictions, places inside, events and sources to `into`; deletes this one. */
+  /** What merging `id` into `into` would do, changing nothing. */
+  previewPlaceMerge: (id: string, into: string, init: ApiRequestOptions = {}) =>
+    request<PlaceMerged>(`/places/${id}/merge-preview`, {
+      ...init,
+      method: 'POST',
+      json: { into },
+    }),
+  /** Moves everything of the place to `into` and deletes it; its links open `into`. */
   mergePlace: (id: string, into: string) =>
     request<PlaceMerged>(`/places/${id}/merge`, { method: 'POST', json: { into } }),
   media: (query: MediaListQuery, init: ApiRequestOptions = {}) =>

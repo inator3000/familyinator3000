@@ -45,7 +45,7 @@ async def get_person(person_id: UUID, workspace: OperationContext, db: AsyncSess
     """A merged person's id answers with the survivor (its own ``id``)."""
 
     workspace_id = workspace.workspace_id
-    person_id = await store.person_read_as(db, workspace_id, person_id)
+    person_id = await store.read_as(db, workspace_id, "person", person_id)
     return PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
 
 

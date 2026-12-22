@@ -328,4 +328,8 @@ async def place_page(db: AsyncSession, workspace_id: UUID, place_id: UUID) -> di
 
 
 async def get_place(place_id: UUID, workspace: OperationContext, db: AsyncSession) -> PlaceOut:
-    return PlaceOut.model_validate(await place_page(db, workspace.workspace_id, place_id))
+    """A merged place's id answers with the one that stays (its own ``id``)."""
+
+    workspace_id = workspace.workspace_id
+    place_id = await store.read_as(db, workspace_id, "place", place_id)
+    return PlaceOut.model_validate(await place_page(db, workspace_id, place_id))

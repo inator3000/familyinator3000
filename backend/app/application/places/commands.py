@@ -16,8 +16,10 @@ from app.application.places import queries, writes
 from app.contracts.places import (
     PlaceCreate,
     PlaceDeletedOut,
+    PlaceMergeCoordinates,
     PlaceMergedOut,
     PlaceMergeIn,
+    PlaceMergeNote,
     PlaceOut,
     PlacePatch,
 )
@@ -150,18 +152,58 @@ async def delete_place(
         return PlaceDeletedOut(ok=True)
 
 
+def _merge_fields(source: Place, target: Place) -> tuple[PlaceMergeNote, PlaceMergeCoordinates]:
+    """The place's own fields: the notes joined as two people's biographies are, the
+    coordinates filled in where the target has none."""
+
+    note = PlaceMergeNote.NONE
+    if target.note or source.note:
+        joined = store.joined_text(target.note, source.note)
+        note = (
+            PlaceMergeNote.KEPT
+            if joined == target.note
+            else PlaceMergeNote.JOINED
+            if target.note
+            else PlaceMergeNote.TAKEN
+        )
+        target.note = joined
+    theirs, ours = queries.has_coordinates(source), queries.has_coordinates(target)
+    if not theirs:
+        return note, PlaceMergeCoordinates.KEPT if ours else PlaceMergeCoordinates.NONE
+    if not ours:
+        target.latitude, target.longitude = source.latitude, source.longitude
+        return note, PlaceMergeCoordinates.TAKEN
+    return note, (
+        PlaceMergeCoordinates.SAME
+        if _point(source) == _point(target)
+        else PlaceMergeCoordinates.CONFLICT
+    )
+
+
+def _point(place: Place) -> tuple[float, float]:
+    """The position to about a metre, as the merge dialog writes it: closer is the same."""
+
+    assert place.latitude is not None and place.longitude is not None
+    return round(place.latitude, 5), round(place.longitude, 5)
+
+
 async def merge_places(
     place_id: UUID,
     payload: PlaceMergeIn,
     workspace: OperationContext,
     db: AsyncSession,
     uow_factory: UnitOfWorkFactory,
+    *,
+    preview: bool = False,
 ) -> PlaceMergedOut:
     """Move everything of ``place_id`` to ``into`` and delete it: names
     (after the target's, an identical name and range once), jurisdictions,
-    the places inside it, events, sources and media. A link that would put a place
-    inside itself is left out; a merge that would close a loop through
-    other places is refused (422 ``place.cycle``)."""
+    the places inside it, events, sources and media; the notes are joined, and a target
+    without coordinates takes the source's (one with its own keeps them, and its type). A
+    link that would put a place inside itself is left out; a merge that would close a loop
+    through other places is refused (422 ``place.cycle``). The source's id then reads as the
+    target's (``MergedRecord``), and an import that made it can no longer be undone. The
+    preview runs the same merge and rolls it back."""
 
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
@@ -175,11 +217,12 @@ async def merge_places(
         names = index.name_rows.get(target.id, [])
         seen = {(row.name, row.lang, _dated(row)) for row in names}
         position = max((row.position for row in names), default=-1) + 1
-        moved_names = 0
+        moved_names = moved_parents = kept_once = 0
         for row in index.name_rows.get(source.id, []):
             key = (row.name, row.lang, _dated(row))
             if key in seen:
                 await db.delete(row)
+                kept_once += 1
                 continue
             seen.add(key)
             row.place_id, row.position = target.id, position
@@ -192,11 +235,13 @@ async def merge_places(
         for row in index.link_rows.get(source.id, []):
             key = (row.parent_id, _dated(row))
             if row.parent_id == target.id or key in seen_links:
+                kept_once += key in seen_links
                 await db.delete(row)
                 continue
             seen_links.add(key)
             row.place_id, row.position = target.id, position
             position += 1
+            moved_parents += 1
 
         moved_children = 0
         for child_id, _link in index.places.children(source.id):
@@ -210,6 +255,7 @@ async def merge_places(
                     if other is not row
                 }
                 if child_id == target.id or key in others:
+                    kept_once += child_id != target.id
                     await db.delete(row)
                     continue
                 row.parent_id = target.id
@@ -226,6 +272,8 @@ async def merge_places(
                     execution_options={"synchronize_session": False},
                 )
             ).rowcount or 0
+        note, coordinates = _merge_fields(source, target)
+        await store.redirect(db, workspace_id, "place", source.id, target.id)
         await db.delete(source)
         target.updated_at = utc_now()
         await db.flush()
@@ -237,11 +285,17 @@ async def merge_places(
             {
                 **await queries.place_page(db, workspace_id, target.id),
                 "moved_names": moved_names,
+                "moved_parents": moved_parents,
                 "moved_events": moved["events"],
                 "moved_sources": moved["sources"],
                 "moved_media": moved["media"],
                 "moved_children": moved_children,
+                "kept_once": kept_once,
+                "note_result": note,
+                "coordinates_result": coordinates,
             }
         )
+        if preview:
+            return result
         await uow.commit()
         return result

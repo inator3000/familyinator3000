@@ -1975,10 +1975,34 @@ export interface paths {
         put?: never;
         /**
          * Merge Place
-         * @description Moves the place's names, jurisdictions, places inside it, events and
-         *     sources to ``into``, then deletes it; answers with ``into``.
+         * @description Moves the place's names, jurisdictions, places inside it, events, sources and photos
+         *     to ``into`` and adds its note to that place's, then deletes it; answers with ``into``.
+         *     ``into`` keeps its type and its coordinates, and takes the merged place's coordinates
+         *     only if it has none. The merged place's id then reads as ``into`` (``GET /places/{id}``).
+         *     Cannot be undone.
          */
         post: operations["merge_place_api_places__place_id__merge_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/places/{place_id}/merge-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Place Merge
+         * @description What merging the place into ``into`` would do, changing nothing: the place that stays
+         *     as it would be and what moves. Refused like the merge itself.
+         */
+        post: operations["preview_place_merge_api_places__place_id__merge_preview_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6238,6 +6262,11 @@ export interface components {
              */
             updated_at: string;
         };
+        /**
+         * PlaceMergeCoordinates
+         * @enum {string}
+         */
+        PlaceMergeCoordinates: "none" | "kept" | "taken" | "same" | "conflict";
         /** PlaceMergeIn */
         PlaceMergeIn: {
             /**
@@ -6247,7 +6276,15 @@ export interface components {
              */
             into: string;
         };
-        /** PlaceMergedOut */
+        /**
+         * PlaceMergeNote
+         * @enum {string}
+         */
+        PlaceMergeNote: "none" | "kept" | "taken" | "joined";
+        /**
+         * PlaceMergedOut
+         * @description The place that stays, after the merge (the preview: as it would be), and what moved.
+         */
         PlaceMergedOut: {
             /** Born Here */
             born_here: components["schemas"]["PersonSummaryOut"][];
@@ -6258,6 +6295,8 @@ export interface components {
              * @description Places that lie or lay in it
              */
             children: number;
+            /** @description taken: the place that stays had none; conflict: both have their own and they differ, the merged place's are dropped; same: both have the same; kept: the merged place had none */
+            coordinates_result: components["schemas"]["PlaceMergeCoordinates"];
             /**
              * Created At
              * Format: date-time
@@ -6285,20 +6324,36 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Kept Once
+             * @description Names, jurisdictions and places inside that both had, for the same time
+             */
+            kept_once: number;
             /** Latitude */
             latitude: number | null;
             /** Longitude */
             longitude: number | null;
             /** Married Here */
             married_here: components["schemas"]["PersonSummaryOut"][];
-            /** Moved Children */
+            /**
+             * Moved Children
+             * @description Places that lie or lay in it
+             */
             moved_children: number;
-            /** Moved Events */
+            /**
+             * Moved Events
+             * @description Events at the place itself, not at places inside it
+             */
             moved_events: number;
             /** Moved Media */
             moved_media: number;
             /** Moved Names */
             moved_names: number;
+            /**
+             * Moved Parents
+             * @description Jurisdictions: places it lay in
+             */
+            moved_parents: number;
             /** Moved Sources */
             moved_sources: number;
             /**
@@ -6313,6 +6368,8 @@ export interface components {
             names: components["schemas"]["PlaceNameOut"][];
             /** Note */
             note: string | null;
+            /** @description joined: the merged place's note follows the other's; taken: the place that stays had none; kept: the merged place had none, or the same one */
+            note_result: components["schemas"]["PlaceMergeNote"];
             /**
              * Other Names
              * @description Its other names (earlier, later or in other languages), by time
@@ -26422,6 +26479,189 @@ export interface operations {
         };
     };
     merge_place_api_places__place_id__merge_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path: {
+                place_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceMergeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceMergedOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_read_only" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Application error: place.not_found; The workspace does not exist or the user is not a member of it (workspace_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "place.not_found" | "workspace_not_found";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body was not received in time */
+            408: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_timeout";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "import.in_progress";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The request body is larger than 1048576 bytes */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "request_body_too_large";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    preview_place_merge_api_places__place_id__merge_preview_post: {
         parameters: {
             query?: never;
             header?: {

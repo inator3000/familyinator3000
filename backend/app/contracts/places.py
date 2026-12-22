@@ -211,9 +211,39 @@ class PlaceDeletedOut(StrictResponseModel):
     ok: bool
 
 
+class PlaceMergeNote(StrEnum):
+    NONE = "none"
+    KEPT = "kept"
+    TAKEN = "taken"
+    JOINED = "joined"
+
+
+class PlaceMergeCoordinates(StrEnum):
+    NONE = "none"
+    KEPT = "kept"
+    TAKEN = "taken"
+    SAME = "same"
+    CONFLICT = "conflict"
+
+
 class PlaceMergedOut(PlaceOut):
+    """The place that stays, after the merge (the preview: as it would be), and what moved."""
+
     moved_names: int
-    moved_events: int
+    moved_parents: int = Field(description="Jurisdictions: places it lay in")
+    moved_events: int = Field(description="Events at the place itself, not at places inside it")
     moved_sources: int
     moved_media: int
-    moved_children: int
+    moved_children: int = Field(description="Places that lie or lay in it")
+    kept_once: int = Field(
+        description="Names, jurisdictions and places inside that both had, for the same time"
+    )
+    note_result: PlaceMergeNote = Field(
+        description="joined: the merged place's note follows the other's; taken: the place that "
+        "stays had none; kept: the merged place had none, or the same one"
+    )
+    coordinates_result: PlaceMergeCoordinates = Field(
+        description="taken: the place that stays had none; conflict: both have their own and "
+        "they differ, the merged place's are dropped; same: both have the same; kept: the "
+        "merged place had none"
+    )

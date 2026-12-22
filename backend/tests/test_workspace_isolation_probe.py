@@ -547,6 +547,7 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
                 "parents": [{"parent_id": i["parent_id"]}],
             },
             "POST /api/places/{place_id}/merge": lambda i: {"into": i["into"]},
+            "POST /api/places/{place_id}/merge-preview": lambda i: {"into": i["into"]},
             "PATCH /api/repositories/{repository_id}": {"note": "x"},
             "PATCH /api/sources/{source_id}": lambda i: {
                 "note": "x",

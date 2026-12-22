@@ -131,10 +131,37 @@ async def delete_place(
     )
 
 
+MERGE_ERRORS = (errors.PLACE_NOT_FOUND, errors.PLACE_MERGE_SELF, errors.PLACE_CYCLE)
+
+
+@router.post(
+    "/places/{place_id}/merge-preview",
+    response_model=PlaceMergedOut,
+    responses=_errors(*MERGE_ERRORS),
+)
+async def preview_place_merge(
+    place_id: UUID,
+    payload: PlaceMergeIn,
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+):
+    """What merging the place into ``into`` would do, changing nothing: the place that stays
+    as it would be and what moves. Refused like the merge itself."""
+
+    return await commands.merge_places(
+        place_id=place_id,
+        payload=payload,
+        workspace=workspace,
+        db=db,
+        uow_factory=mutation_uow_factory(db),
+        preview=True,
+    )
+
+
 @router.post(
     "/places/{place_id}/merge",
     response_model=PlaceMergedOut,
-    responses=_errors(errors.PLACE_NOT_FOUND, errors.PLACE_MERGE_SELF, errors.PLACE_CYCLE),
+    responses=_errors(*MERGE_ERRORS),
 )
 async def merge_place(
     place_id: UUID,
@@ -142,8 +169,11 @@ async def merge_place(
     workspace: OperationContext = Depends(get_family_context),
     db: AsyncSession = Depends(get_db),
 ):
-    """Moves the place's names, jurisdictions, places inside it, events and
-    sources to ``into``, then deletes it; answers with ``into``."""
+    """Moves the place's names, jurisdictions, places inside it, events, sources and photos
+    to ``into`` and adds its note to that place's, then deletes it; answers with ``into``.
+    ``into`` keeps its type and its coordinates, and takes the merged place's coordinates
+    only if it has none. The merged place's id then reads as ``into`` (``GET /places/{id}``).
+    Cannot be undone."""
 
     return await commands.merge_places(
         place_id=place_id,

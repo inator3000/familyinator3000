@@ -142,6 +142,8 @@ async def timeline(
 ) -> TimelinePageOut:
     workspace_id = workspace.workspace_id
     focus = await _focus(db, workspace, person_id)
+    if place_id is not None:
+        place_id = await store.read_as(db, workspace_id, "place", place_id)
     query = {
         "person_id": str(focus) if focus else None,
         "scope": scope.value,

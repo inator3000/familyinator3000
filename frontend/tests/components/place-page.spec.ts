@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => {
 
 import { FileDropzone, Modal } from '@inator3000/ui-kit/v2'
 import { setTokensFromResponse, type User } from '../../src/api/client'
-import type { MediaSummary, PlaceRecord } from '../../src/api/contracts'
+import type { MediaSummary, PlaceMerged, PlaceRecord } from '../../src/api/contracts'
 import MediaViewer from '../../src/components/MediaViewer.vue'
 import { useAuthStore } from '../../src/stores/auth'
 import PlaceView from '../../src/views/places/PlaceView.vue'
@@ -57,6 +57,7 @@ function photo(id: string, title: string, at: string, fields: Partial<MediaSumma
 }
 let deleteReply: () => Response | Promise<Response>
 let mergeReply: () => Response | Promise<Response>
+let previewReply: () => Response | Promise<Response>
 
 const sent = (method: string, route: string) =>
   requests(mocks.fetcher.mock.calls).filter(
@@ -81,6 +82,21 @@ const unused = () =>
 const poltava = () =>
   sorochyntsi({ id: POLTAVA, name: 'Poltava', full_name: 'Poltava, Poltava oblast' })
 
+/** Poltava after the merge (or as it would be), with what moved. */
+const merged = (changes: Partial<PlaceMerged> = {}): PlaceMerged => ({
+  ...poltava(),
+  moved_names: 2,
+  moved_parents: 0,
+  moved_events: 4,
+  moved_sources: 1,
+  moved_media: 3,
+  moved_children: 1,
+  kept_once: 2,
+  note_result: 'joined',
+  coordinates_result: 'kept',
+  ...changes,
+})
+
 describe('Place page', () => {
   let wrapper: ReturnType<typeof mount> | null = null
   let router: ReturnType<typeof createRouter>
@@ -96,14 +112,8 @@ describe('Place page', () => {
       }),
     ]
     deleteReply = () => Response.json({ ok: true })
-    mergeReply = () =>
-      Response.json({
-        ...poltava(),
-        moved_names: 2,
-        moved_events: 4,
-        moved_sources: 1,
-        moved_children: 1,
-      })
+    mergeReply = () => Response.json(merged())
+    previewReply = () => Response.json(merged())
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       const route = path(input)
@@ -124,6 +134,7 @@ describe('Place page', () => {
       if (route === '/places')
         return Response.json({ items: placeRows, total: 3, has_more: false, next_cursor: null })
       if (route.endsWith('/merge')) return mergeReply()
+      if (route.endsWith('/merge-preview')) return previewReply()
       if (method === 'DELETE') return deleteReply()
       if (route === `/places/${POLTAVA}`) return Response.json(poltava())
       return Response.json(record)
@@ -602,6 +613,19 @@ describe('Place page', () => {
     expect(modal('Merge').props('show')).toBe(true)
   })
 
+  /** Open the merge dialog and pick Poltava as the place that stays. */
+  async function mergeIntoPoltava() {
+    await visit()
+    buttons('Merge into another place')[0]!.click()
+    await flushPromises()
+    document.body
+      .querySelector<HTMLElement>(
+        'dialog[open] [aria-label="Poltava, Poltava oblast, Settlement"]',
+      )!
+      .click()
+    await flushPromises()
+  }
+
   it('merges into a picked place (never itself), naming what moves, once', async () => {
     let answer: (response: Response) => void = () => {}
     mergeReply = () => new Promise<Response>((resolve) => (answer = resolve))
@@ -622,22 +646,17 @@ describe('Place page', () => {
       .click()
     await flushPromises()
     expect(modalText()).toContain(
-      '2 names, 4 events, 1 source and 1 place inside move to Poltava; this place is deleted.',
+      '2 names, 1 place inside, 4 events, 1 source and 3 photos and scans move to Poltava',
     )
+    expect(modalText()).toContain('The note is added after the note of Poltava')
+    expect(modalText()).toContain('2 names or jurisdictions both have: kept once')
+    expect(modalText()).toContain('This place is deleted; links to it open the one that stays.')
 
     buttons('Merge').at(-1)!.click()
     buttons('Merge').at(-1)!.click()
     await flushPromises()
     expect(buttons('Cancel').at(-1)!.disabled).toBe(true)
-    answer(
-      Response.json({
-        ...poltava(),
-        moved_names: 2,
-        moved_events: 4,
-        moved_sources: 1,
-        moved_children: 1,
-      }),
-    )
+    answer(Response.json(merged()))
     await flushPromises()
 
     const merges = sent('POST', `/places/${SOROCHYNTSI}/merge`)
@@ -646,8 +665,43 @@ describe('Place page', () => {
     expect(router.currentRoute.value.path).toBe(`/places/${POLTAVA}`)
   })
 
-  it('shows a refused merge on the picked place', async () => {
-    mergeReply = () =>
+  it('says before the merge which coordinates and which type are dropped', async () => {
+    record = sorochyntsi({ type: 'building', latitude: 50.02134, longitude: 33.94 })
+    previewReply = () =>
+      Response.json(
+        merged({ coordinates_result: 'conflict', latitude: 50.02111, longitude: 33.94 }),
+      )
+    await mergeIntoPoltava()
+    // Less than the header's two decimals apart: written so the two can be told apart.
+    expect(modalText()).toContain(
+      'Poltava keeps 50.02111, 33.94; 50.02134, 33.94 of this place are dropped.',
+    )
+    expect(modalText()).toContain('Poltava keeps its type: Settlement, not Building.')
+  })
+
+  it('says what passes to a place that lacks it, and a name that changes', async () => {
+    previewReply = () =>
+      Response.json(
+        merged({
+          note_result: 'taken',
+          coordinates_result: 'taken',
+          name: 'Полтава',
+          kept_once: 0,
+        }),
+      )
+    await mergeIntoPoltava()
+    for (const line of [
+      'The note moves to Poltava',
+      'Poltava takes the coordinates',
+      'Its name today becomes Полтава',
+    ])
+      expect(modalText()).toContain(line)
+    expect(modalText()).not.toContain('kept once')
+    expect(modalText()).not.toContain('dropped')
+  })
+
+  it('shows a refused merge on the picked place, before Merge can be pressed', async () => {
+    previewReply = () =>
       Response.json(
         {
           detail: {
@@ -658,24 +712,21 @@ describe('Place page', () => {
         },
         { status: 422 },
       )
-    await visit()
-    buttons('Merge into another place')[0]!.click()
-    await flushPromises()
-    document.body
-      .querySelector<HTMLElement>(
-        'dialog[open] [aria-label="Poltava, Poltava oblast, Settlement"]',
-      )!
-      .click()
-    await flushPromises()
-    buttons('Merge').at(-1)!.click()
-    await flushPromises()
-
+    await mergeIntoPoltava()
     const field = [...document.body.querySelectorAll('dialog[open] fieldset')].find((item) =>
       item.textContent?.includes('The place that stays'),
     )
     expect(field?.textContent).toContain('A place cannot lie inside itself')
-    expect(modal('Merge').props('show')).toBe(true)
+    expect(buttons('Merge').at(-1)!.disabled).toBe(true)
+    expect(sent('POST', `/places/${SOROCHYNTSI}/merge`)).toHaveLength(0)
     expect(router.currentRoute.value.path).toBe(`/places/${SOROCHYNTSI}`)
+  })
+
+  it("opens the place that stays on a merged place's old link", async () => {
+    record = poltava()
+    await visit()
+    expect(router.currentRoute.value.path).toBe(`/places/${POLTAVA}`)
+    expect(document.querySelector('h1')?.textContent).toBe('Poltava')
   })
 
   describe('its layout', () => {

@@ -23,6 +23,7 @@ from db.models import (
     EventParticipant,
     Family,
     FamilyChild,
+    GedcomRecord,
     HomePerson,
     MergedRecord,
     Person,
@@ -62,19 +63,64 @@ async def get_person(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> P
     )
 
 
-async def person_read_as(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> UUID:
-    """The person an id reads as: a merged person's survivor, else the id itself."""
+async def read_as(db: AsyncSession, workspace_id: UUID, kind: str, record_id: UUID) -> UUID:
+    """The record an id reads as: a merged one's survivor (``kind``: person, family or
+    place), else the id itself."""
 
     found = (
         await db.execute(
             select(MergedRecord.to_id).where(
                 MergedRecord.workspace_id == workspace_id,
-                MergedRecord.kind == "person",
-                MergedRecord.from_id == person_id,
+                MergedRecord.kind == kind,
+                MergedRecord.from_id == record_id,
             )
         )
     ).scalar_one_or_none()
-    return found or person_id
+    return found or record_id
+
+
+async def redirect(db: AsyncSession, workspace_id: UUID, kind: str, old: UUID, new: UUID) -> None:
+    """``old`` reads as ``new`` from now on, and so does whatever read as ``old``; the
+    row names the imports ``old`` came from."""
+
+    imports = sorted(
+        {
+            str(import_id)
+            for import_id in (
+                await db.execute(
+                    select(GedcomRecord.import_id).where(
+                        GedcomRecord.workspace_id == workspace_id,
+                        GedcomRecord.kind == kind,
+                        GedcomRecord.record_id == old,
+                    )
+                )
+            ).scalars()
+        }
+    )
+    await db.execute(
+        update(MergedRecord)
+        .where(
+            MergedRecord.workspace_id == workspace_id,
+            MergedRecord.kind == kind,
+            MergedRecord.to_id == old,
+        )
+        .values(to_id=new),
+        execution_options={"synchronize_session": False},
+    )
+    db.add(
+        MergedRecord(workspace_id=workspace_id, kind=kind, from_id=old, to_id=new, imports=imports)
+    )
+    await db.flush()
+
+
+def joined_text(kept: str | None, other: str | None) -> str | None:
+    """The text of two records that become one: both, the same one once."""
+
+    if not other or other == kept:
+        return kept
+    if not kept:
+        return other
+    return f"{kept}\n\n{other}"
 
 
 async def get_family(db: AsyncSession, workspace_id: UUID, family_id: UUID) -> Family:
