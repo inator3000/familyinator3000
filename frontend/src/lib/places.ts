@@ -254,7 +254,7 @@ export function countsText(parts: [number, string, string][]): string {
 }
 
 /** Coordinates to about a metre, for two that may differ by little: "50.02134, 33.94". */
-export function exactCoordinates(latitude: number, longitude: number): string {
+function exactCoordinates(latitude: number, longitude: number): string {
   return [latitude, longitude].map((value) => String(Number(value.toFixed(5)))).join(', ')
 }
 
