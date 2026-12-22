@@ -13,7 +13,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import type { DateRead, DateValue } from '../../src/api/contracts'
 import DateInput from '../../src/components/DateInput.vue'
 
-const DATE = '14 May 1921, 07.07.2012, May 1921, 1921'
+const DATE = '14 May 1921, 07.07.2012, c. 1921, 1921'
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** Preview answers the test releases one by one, keyed by the text sent. */

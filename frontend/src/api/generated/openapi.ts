@@ -3299,7 +3299,7 @@ export interface components {
          * @description A date as its parts, or as ``text`` (``14 MAY 1921``, ``abt. 1890``,
          *     ``BET 1880 AND 1885``, ``1941–1945``, ``@#DJULIAN@ 21 FEB 1894``,
          *     ``21 Feb 1894 O.S.``, ``(phrase)``) or as people type it (``07.07.2012``,
-         *     ``2012-07-07``, ``7 липня 2012 р.``). A phrase alone is a date too.
+         *     ``2012-07-07``, ``March 12, 1960``, ``c. 1930``, ``близько 1930``, ``7 липня 2012 р.``). A phrase alone is a date too.
          */
         DateIn: {
             /** @default gregorian */
@@ -3312,7 +3312,7 @@ export interface components {
             start?: components["schemas"]["PartialDateIn"] | null;
             /**
              * Text
-             * @description GEDCOM, display or typed form (07.07.2012, 2012-07-07, 7 липня 2012 р.); replaces the parts
+             * @description GEDCOM, display or typed form (07.07.2012, 2012-07-07, March 12, 1960, c. 1930, бл. 1930, до 1930, після 1930, 7 липня 2012 р.); replaces the parts. A date that can mean two days (03/04/1960) is refused
              */
             text?: string | null;
         };

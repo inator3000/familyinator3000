@@ -33,6 +33,7 @@ import type {
 import { errorAt, type FamilyRule, familyRule, familyWarningText } from '../lib/errors'
 import { draftSnapshot } from '../lib/draft'
 import { predictLiving } from '../lib/living'
+import { useTypedDate } from '../lib/typedDate'
 import { familyDates, givenName, patronymicSexText, SEX_OPTIONS, shortName } from '../lib/people'
 import { placeProblems } from '../lib/places'
 import GoesByChips from './GoesByChips.vue'
@@ -484,10 +485,23 @@ const sexNote = computed(() =>
     : '',
 )
 
+// Both dates as the server reads them: under each field, and in what Auto will say.
+const typed = (text: string) => (text.trim() ? { text: text.trim() } : null)
+const {
+  reading: birthRead,
+  error: birthError,
+  pending: birthPending,
+} = useTypedDate(computed(() => typed(birthDate.value)))
+const { reading: deathRead, error: deathError } = useTypedDate(
+  computed(() => typed(deathDate.value)),
+)
+
 // What Auto will say: a typed death or birth first, else what the anchor passes on.
-const predicted = computed(() =>
-  predictLiving({
-    birth: birthDate.value,
+const predicted = computed<string>((said) => {
+  // Nothing new to say while a birth is being typed.
+  if (birthPending.value && said !== undefined) return said
+  return predictLiving({
+    birth: birthRead.value,
     deathDate: deathDate.value,
     deathPlace: deathPlace.value?.name ?? '',
     relation: anchor.value ? relation.value : null,
@@ -498,8 +512,8 @@ const predicted = computed(() =>
           oldest_line: anchorRecord.value.oldest_line ?? null,
         }
       : null,
-  }),
-)
+  })
+})
 // A rule answer goes on the control it names: the picked person, the family, else the form.
 const personRule = computed(() =>
   rule.value && who.value === 'existing' && rule.value.path.startsWith('person_id')
@@ -780,13 +794,16 @@ async function submit() {
             />
             <p v-if="sexNote" class="fam-add__empty">{{ sexNote }}</p>
           </Field>
-          <Field label="Born" optional :error="errorAt(errors, 'birth', 'date')">
+          <Field label="Born" optional :error="errorAt(errors, 'birth', 'date') || birthError">
             <TextInput
               v-model="birthDate"
               placeholder="14 May 1921, abt. 1890"
               maxlength="120"
               aria-label="Born"
             />
+            <p v-if="birthRead" class="fam-add__read" aria-live="polite">
+              Reads as <strong>{{ birthRead.display }}</strong>
+            </p>
           </Field>
           <PlacePicker
             :key="`birth-${formKey}`"
@@ -797,13 +814,16 @@ async function submit() {
             @pending="(value: boolean) => (placesPending.birth = value)"
             @typing="(value: boolean) => (placesTyped.birth = value)"
           />
-          <Field label="Died" optional :error="errorAt(errors, 'death', 'date')">
+          <Field label="Died" optional :error="errorAt(errors, 'death', 'date') || deathError">
             <TextInput
               v-model="deathDate"
               placeholder="bef. 1920, 1941–1945"
               maxlength="120"
               aria-label="Died"
             />
+            <p v-if="deathRead" class="fam-add__read" aria-live="polite">
+              Reads as <strong>{{ deathRead.display }}</strong>
+            </p>
           </Field>
           <PlacePicker
             :key="`death-${formKey}`"
@@ -927,6 +947,15 @@ async function submit() {
 }
 .fam-add__picked {
   background: var(--color-brand-soft);
+}
+.fam-add__read {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+}
+.fam-add__read strong {
+  font-weight: 600;
+  color: var(--color-text-strong);
 }
 .fam-add__empty {
   margin: 6px 0 0;

@@ -90,8 +90,13 @@ const born = (year: number, latest = `${year}-12-31`) => ({
     start: { year, month: null, day: null },
   },
 })
+/** A typed birth as the server reads it: its year and the last day it can mean. */
+const read = (year: number, latest: string | null = `${year}-12-31`) => ({
+  ...born(year).date,
+  latest,
+})
 const form = (fields: Partial<Prediction>): Prediction => ({
-  birth: '',
+  birth: null,
   deathDate: '',
   deathPlace: '',
   relation: null,
@@ -104,22 +109,38 @@ describe('what Auto predicts for a new person', () => {
     ['nobody to go by', {}, 'Counts as living — no dates yet'],
     [
       'a death date, whatever the birth',
-      { birth: '2001', deathDate: '1941' },
+      { birth: read(2001), deathDate: '1941' },
       'Deceased — death date given',
     ],
     ['only a death place', { deathPlace: 'Lubny' }, 'Deceased — death place given'],
-    ['born 1952', { birth: '1952' }, 'Living — born 1952'],
-    ['born 1880', { birth: '1880' }, 'Deceased — born 1880, over 110 years ago'],
-    ['born 14 May 1916', { birth: '14 May 1916' }, 'Deceased — born 1916, over 110 years ago'],
-    ['born some day of 1916', { birth: '1916' }, 'Living — born 1916'],
-    ['born about 1915 (up to 1920)', { birth: 'abt. 1915' }, 'Living — born 1915'],
-    ['born about 1905', { birth: 'ABT 1905' }, 'Deceased — born 1905, over 110 years ago'],
-    ['born before 1915', { birth: 'bef. 1915' }, 'Deceased — born 1915, over 110 years ago'],
-    ['born 1880–1885', { birth: 'BET 1880 AND 1885' }, 'Deceased — born 1880, over 110 years ago'],
-    ['born 1910–1920', { birth: '1910–1920' }, 'Living — born 1910'],
+    ['born 1952', { birth: read(1952) }, 'Living — born 1952'],
+    ['born 1880', { birth: read(1880) }, 'Deceased — born 1880, over 110 years ago'],
+    [
+      'born 14 May 1916',
+      { birth: read(1916, '1916-05-14') },
+      'Deceased — born 1916, over 110 years ago',
+    ],
+    ['born some day of 1916', { birth: read(1916) }, 'Living — born 1916'],
+    ['born about 1915 (up to 1920)', { birth: read(1915, '1920-12-31') }, 'Living — born 1915'],
+    [
+      'born about 1905',
+      { birth: read(1905, '1910-12-31') },
+      'Deceased — born 1905, over 110 years ago',
+    ],
+    [
+      'born before 1915',
+      { birth: read(1915, '1914-12-31') },
+      'Deceased — born 1915, over 110 years ago',
+    ],
+    [
+      'born 1880–1885',
+      { birth: read(1880, '1885-12-31') },
+      'Deceased — born 1880, over 110 years ago',
+    ],
+    ['born 1910–1920', { birth: read(1910, '1920-12-31') }, 'Living — born 1910'],
     [
       'born after 1850: open, nothing to go by',
-      { birth: 'aft. 1850' },
+      { birth: read(1850, null) },
       'Counts as living — no dates yet',
     ],
     [
@@ -206,7 +227,7 @@ describe('what Auto predicts for a new person', () => {
       'a parent with a typed birth: the own birth wins',
       {
         relation: 'parent',
-        birth: '1960',
+        birth: read(1960),
         anchor: mykola({
           oldest_line: {
             person: ivan,

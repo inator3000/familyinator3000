@@ -183,7 +183,7 @@ function fieldset(legend: string): HTMLFieldSetElement {
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-const DATE = '14 May 1921, 07.07.2012, May 1921, 1921'
+const DATE = '14 May 1921, 07.07.2012, c. 1921, 1921'
 const SEARCH = 'Search by name, any script'
 const AS_WRITTEN = 's. Sorochintsy, Myrgorod uyezd'
 

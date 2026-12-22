@@ -7,7 +7,7 @@ read (``display``), the GEDCOM ``DATE`` value, proleptic-Gregorian
 ``earliest`` / ``latest`` bounds and a ``sort_key``.
 
 ``parse`` reads GEDCOM strings and the display forms back; ``read`` also
-reads what people type (``07.07.2012``, ``2012-07-07``, ``7 липня 2012 р.``).
+reads what people type (``07.07.2012``, ``March 12, 1960``, ``бл. 1930``, ``7 липня 2012 р.``).
 Formatting a parsed value gives the canonical form.
 """
 
@@ -642,7 +642,52 @@ _YEARS_WORD = re.compile(r"(?<=\d)\s*(?:рр|гг)\.?(?!\w)", re.IGNORECASE)
 _ISO = re.compile(r"(?<![\w./-])(\d{4})-(?:(\d{2})-(\d{2})|(0[1-9]|1[0-2]))(?![\w./-])")
 # 07.07.2012, 7.7.2012, 07.2012: with dots the day always comes first.
 _DOTTED = re.compile(r"(?<![\w./])(?:(\d{1,2})\.)?(\d{1,2})\.(\d+)(?![\w/]|\.\d)")
-_SLASHED = re.compile(r"(?<![\w./])\d{1,2}/\d{1,4}(?:/\d+)?(?![\w/])")
+# 03/04/1960 and 03-04-1960: which one is the month is a matter of country.
+_SWAPPED = re.compile(r"(?<![\w./-])(?:(\d{1,2})([/-])(\d{1,2})\2(\d+)|\d{1,2}/\d{1,4})(?![\w/-])")
+# "March 12, 1960", "Mar. 12th 1960": the month first (its word is one of MONTHS by then).
+_MONTH_FIRST = re.compile(
+    r"(?<!\w)([A-Za-z]{3,9})\.?\s+(\d{1,2})(?:st|nd|rd|th)?\s*(?:,\s*|\s)(\d{1,4})(?!\w)",
+    re.IGNORECASE,
+)
+_ORDINAL = re.compile(r"(?<!\w)(\d{1,2})(?:st|nd|rd|th)(?:\s+of)?(?=\s)", re.IGNORECASE)
+_COMMA = re.compile(r",\s*(?=\d{3,4}(?!\w))")
+_NO_YEAR = re.compile(r"([^\W\d_]+)\.?\s+(\d{1,2})|(\d{1,2})\s+([^\W\d_]+)\.?")
+# The dates of a text whose qualifiers are GEDCOM's by then.
+_PARTS = re.compile(r"^(?:ABT|BEF|AFT|BET|FROM|TO)\s+|\s+(?:AND|TO)\s+|\s*[–—]\s*|\s+O\.?S\.?$")
+# The words before a date, English, Ukrainian and Russian, and the GEDCOM one they are.
+_QUALIFIER_WORDS = {
+    "ABT": r"abt\.?|about|around|approx\.?|approximately|circa|ca\.?|c\.?|~"
+    r"|близько|біля|бл\.?|приблизно|прибл\.?|около|ок\.?|примерно",
+    "BEF": r"bef\.?|before|до|перед",
+    "AFT": r"aft\.?|after|після|после",
+    "BET": r"bet\.?|between|між|между",
+    "FROM": r"from|since|від|з|із|от",
+    "TO": r"to|until|till",
+}
+_QUALIFIER = re.compile(
+    "(?:"
+    + "|".join(f"(?P<{word}>{forms})" for word, forms in _QUALIFIER_WORDS.items())
+    + r")(?:\s+|(?=\d))",
+    re.IGNORECASE,
+)
+_QUALIFIER_NAMES = {
+    "ABT": "about",
+    "BEF": "before",
+    "AFT": "after",
+    "BET": "between",
+    "FROM": "from",
+    "TO": "to",
+}
+# What stands between the two dates of a range, after "between" and after "from".
+_RANGE_WORDS = {
+    "BET": (" AND ", re.compile(r"\s+(?:and|і|й|та|и)\s+", re.IGNORECASE)),
+    "FROM": (" TO ", re.compile(r"\s+(?:to|until|till|до|по)\s+", re.IGNORECASE)),
+}
+# "c. 1930–1935": one word cannot say it of both ends.
+_QUALIFIED_RANGE = re.compile(r"(?:ABT|BEF|AFT|TO)\s.*(?:\d\s*-\s*\d|[–—])")
+_PLAIN_ENDS = "Write each end of a range as a plain date: 1930, Mar 1930 or 12 Mar 1930"
+_CYRILLIC_ES = re.compile(r"[сС]\.?\s*(?=\d)")
+_JULIAN_FIRST = re.compile(re.escape(_JULIAN_ESCAPE) + r"\s+", re.IGNORECASE)
 
 
 def _named(day: int | None, month: int, year: int) -> str:
@@ -689,29 +734,134 @@ def _month_word(match: re.Match[str]) -> str:
     return MONTHS[month - 1] if month else match.group(0)
 
 
+def _swapped(match: re.Match[str]) -> DateError:
+    """Never guessed: the sentence names what the text can mean and how to write it."""
+
+    typed, first, second, year = match.group(0), match.group(1), match.group(3), match.group(4)
+    readings = []
+    if first and len(year) >= 3:
+        for day, month in ((int(first), int(second)), (int(second), int(first))):
+            try:
+                _validate_partial(PartialDate(int(year), month, day), "gregorian", "start")
+            except DateError:
+                continue
+            readings.append((day, MONTHS[month - 1].title()))
+    readings = list(dict.fromkeys(readings))
+    if not readings:
+        return DateError(
+            f"{typed} is not clear: write the month as a word and the year in full, 7 Jul 2012",
+            "text",
+        )
+    day, month = readings[0]
+    if len(readings) == 1:
+        return DateError(
+            f"Write {typed} with the month as a word: {day} {month} {int(year)}", "text"
+        )
+    other_day, other_month = readings[1]
+    return DateError(
+        f"{typed} can mean {day} {month} or {other_day} {other_month} {int(year)}: "
+        f"write the month as a word, {day} {month} {int(year)}",
+        "text",
+    )
+
+
+def _qualified(text: str) -> str:
+    """The words before the date as GEDCOM's: ``c. 1930`` → ``ABT 1930``, ``між 1930 і
+    1935`` → ``BET 1930 AND 1935``. A calendar escape before them (the form's Julian
+    switch) goes after the date as O.S., and a word that says again what the form's own
+    qualifier says counts once."""
+
+    found: list[str] = []
+    julian = False
+    while True:
+        escape = _JULIAN_FIRST.match(text)
+        if escape is not None and _QUALIFIER.match(text, escape.end()):
+            julian, text = True, text[escape.end() :]
+        match = _QUALIFIER.match(text)
+        if match is None:
+            break
+        found.append(match.lastgroup or "")
+        text = text[match.end() :]
+        if found[-1] in _RANGE_WORDS:
+            break
+    if _CYRILLIC_ES.match(text):
+        year = _CYRILLIC_ES.sub("", text, count=1)
+        raise DateError(f"Write abt. {year} or from {year}: this с can mean either", "text")
+    if not found:
+        return text
+    if len(set(found)) > 1:
+        names = " or ".join(_QUALIFIER_NAMES[word] for word in dict.fromkeys(found))
+        raise DateError(f"Choose one: {names}", "text")
+    word = found[0]
+    if word in _RANGE_WORDS:
+        joiner, between = _RANGE_WORDS[word]
+        parts = between.split(text, maxsplit=1)
+        if any(_QUALIFIER.match(part) for part in parts):
+            raise DateError(_PLAIN_ENDS, "text")
+        text = joiner.join(parts)
+    if julian and not re.search(r"\sO\.?S\.?$", text, re.IGNORECASE):
+        text = f"{text} O.S."
+    return f"{word} {text}"
+
+
+def _month_first(match: re.Match[str]) -> str:
+    month = _parse_month(match.group(1))
+    if month is None:
+        return match.group(0)
+    if len(match.group(3)) < 3:
+        example = f"{match.group(2)} {MONTHS[month - 1].title()} 1960"
+        raise DateError(f"Write the year in full, as in {example}", "text")
+    return f"{match.group(2)} {MONTHS[month - 1]} {match.group(3)}"
+
+
+def _refuse_a_missing_year(typed: str, text: str) -> None:
+    """A day beside a month and nothing else: "Mar 12" would read as March of year 12.
+    ``typed`` is ``text`` before its month names became MONTHS, for the message."""
+
+    for shown, part in zip(_PARTS.split(typed), _PARTS.split(text), strict=False):
+        match = _NO_YEAR.fullmatch(part)
+        month = _parse_month(match.group(1) or match.group(4)) if match else None
+        if match is None or month is None:
+            continue
+        day = int(match.group(2) or match.group(3))
+        if 1 <= day <= 31:
+            raise DateError(
+                f"{shown} has no year: write {day} {MONTHS[month - 1].title()} 1960", "text"
+            )
+
+
 def read(text: str) -> GenealogicalDate:
     """A date as people type it: everything ``parse`` reads, and also
-    ``07.07.2012`` / ``07.2012`` (with dots the day comes first), ISO
-    ``2012-07-07`` / ``2012-07`` (a ``1910-12`` that can also be the years
-    1910–1912 is asked about) and Ukrainian or Russian month names with a
-    year word (``7 липня 2012 р.``, ``7 июля 2012 г.``). GEDCOM files keep to
-    ``parse``. Raises ``DateError``."""
+
+    - ``07.07.2012`` / ``07.2012`` (with dots the day comes first), ISO ``2012-07-07`` /
+      ``2012-07`` (a ``1910-12`` that can also be the years 1910–1912 is asked about);
+    - the month first (``March 12, 1960``, ``Mar 12 1960``);
+    - Ukrainian or Russian month names with a year word (``7 липня 2012 р.``);
+    - the qualifier in words: ``c. 1930``, ``circa 1930``, ``бл. 1930``, ``близько 1930``,
+      ``до 1930``, ``після 1930``, ``між 1930 і 1935``.
+
+    A date that can mean two days (``03/04/1960``) is refused with both named. GEDCOM
+    files keep to ``parse``. Raises ``DateError``."""
 
     # A phrase in parentheses keeps its words as typed.
     cut = text.find("(")
     head, tail = (text, "") if cut < 0 else (text[:cut], text[cut:])
-    if _SLASHED.search(head):
-        raise DateError(
-            "Write the date with dots, day first (07.07.2012): with slashes "
-            "the day and the month can swap",
-            "text",
-        )
+    swapped = _SWAPPED.search(head)
+    if swapped is not None:
+        raise _swapped(swapped)
     years = _YEARS_WORD.search(head) is not None
-    head = _YEAR_WORD.sub("", head)
+    head = " ".join(_YEAR_WORD.sub("", head).split())
+    interpreted = head[:4].upper() == "INT "
+    head = _qualified(head[4:] if interpreted else head)
     head = _ISO.sub(lambda match: _iso(match, years), head)
     head = _DOTTED.sub(_dotted, head)
-    head = _CYRILLIC_WORD.sub(_month_word, head)
-    return parse(head + tail)
+    if _QUALIFIED_RANGE.match(head):
+        raise DateError(_PLAIN_ENDS, "text")
+    typed, head = head, _CYRILLIC_WORD.sub(_month_word, head)
+    _refuse_a_missing_year(typed, head)
+    head = _MONTH_FIRST.sub(_month_first, head)
+    head = _COMMA.sub(" ", _ORDINAL.sub(r"\1", head))
+    return parse(f"{'INT ' if interpreted else ''}{head}{' ' if tail else ''}{tail}")
 
 
 __all__ = [

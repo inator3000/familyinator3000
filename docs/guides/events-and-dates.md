@@ -49,15 +49,19 @@ date will be interpreted as you type.
 
 | Kind | Enter | Displayed as |
 | --- | --- | --- |
-| Exact | `14.05.1921`, `1921-05-14`, `14 May 1921` | 14 May 1921 |
+| Exact | `14.05.1921`, `1921-05-14`, `14 May 1921`, `May 14, 1921` | 14 May 1921 |
 | Month or year | `05.1921`, `May 1921`, `1921` | May 1921 |
-| About | qualifier **About** | abt. 1890 |
-| Before, After | qualifier **Before** / **After** | bef. 1890, aft. 1890 |
-| Between | qualifier **Between**, two dates | bet. 1880 and 1885 |
+| About | qualifier **About**, or `c. 1890`, `circa 1890`, `бл. 1890`, `близько 1890` | abt. 1890 |
+| Before, After | qualifier **Before** / **After**, or `before 1890`, `до 1890`, `after 1890`, `після 1890` | bef. 1890, aft. 1890 |
+| Between | qualifier **Between**, two dates, or `між 1880 і 1885` | bet. 1880 and 1885 |
 | From–to | qualifier **From–to**, two dates | 1914–1918 |
 
 It also accepts Ukrainian and Russian month names followed by the word for
 "year", as written in metric books: `7 липня 2012 р.`, `9 мая 1945 г.`.
+
+A date that can mean two different days is not guessed. `03/04/1960` is 3 April
+in some countries and 4 March in others, so the field asks you to write the
+month as a word: `3 Apr 1960`.
 
 ::: tip Julian dates
 Tick **Julian calendar (O.S.)** for dates from metric books before 1918.

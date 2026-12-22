@@ -79,10 +79,18 @@ async def test_preview_and_a_saved_date_read_typed_forms(api_database, text):
 
 async def test_preview_refuses_a_slashed_date_with_a_hint(api_database):
     alice = await member(api_database, "alice")
-    status, body, _cookies = await alice.call("POST", "/api/dates/preview", {"text": "07/07/2012"})
+    status, body, _cookies = await alice.call("POST", "/api/dates/preview", {"text": "03/04/1960"})
     assert status == 422
     (error,) = body["detail"]
     assert error["msg"] == (
-        "Value error, text: Write the date with dots, day first (07.07.2012): "
-        "with slashes the day and the month can swap"
+        "Value error, text: 03/04/1960 can mean 3 Apr or 4 Mar 1960: "
+        "write the month as a word, 3 Apr 1960"
     )
+
+
+@pytest.mark.parametrize("text", ["March 12, 1960", "c. 1930", "близько 1930", "до 1930"])
+async def test_preview_and_a_saved_date_read_the_common_notations(api_database, text):
+    alice = await member(api_database, "alice")
+    preview = await alice.ok("POST", "/api/dates/preview", {"text": text})
+    saved = await alice.person(name("Dated"), birth={"date": {"text": text}})
+    assert saved["birth"]["date"] == preview

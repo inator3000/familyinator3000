@@ -230,6 +230,60 @@ TYPED = [
     ("ABT @#DJULIAN@ 21.02.1894", "abt. 21 Feb 1894 O.S."),
     ("29.02.1900 O.S.", "29 Feb 1900 O.S."),
     ("29.02.2000", "29 Feb 2000"),
+    # the month first, with a comma, a dot or an ordinal
+    ("March 12, 1960", "12 Mar 1960"),
+    ("Mar 12 1960", "12 Mar 1960"),
+    ("Mar. 12, 1960", "12 Mar 1960"),
+    ("march 12th, 1960", "12 Mar 1960"),
+    ("12 March, 1960", "12 Mar 1960"),
+    ("12th of March 1960", "12 Mar 1960"),
+    ("March, 1960", "Mar 1960"),
+    ("березня 12, 1960", "12 Mar 1960"),
+    ("c. 1960-03-12", "abt. 12 Mar 1960"),
+    ("bef. Mar 12, 1960", "bef. 12 Mar 1960"),
+    ("bet. Mar 12, 1960 and May 1, 1961", "bet. 12 Mar 1960 and 1 May 1961"),
+    ("Mar 12, 1960 – May 1, 1961", "12 Mar 1960–1 May 1961"),
+    # «about», as people and the tree write it
+    ("c. 1930", "abt. 1930"),
+    ("c.1930", "abt. 1930"),
+    ("c 1930", "abt. 1930"),
+    ("ca. 1930", "abt. 1930"),
+    ("circa 1930", "abt. 1930"),
+    ("Circa March 12, 1930", "abt. 12 Mar 1930"),
+    ("~1930", "abt. 1930"),
+    ("around 1930", "abt. 1930"),
+    ("abt.1930", "abt. 1930"),
+    ("бл. 1930", "abt. 1930"),
+    ("бл.1930", "abt. 1930"),
+    ("Бл. 1930 р.", "abt. 1930"),
+    ("близько 1930", "abt. 1930"),
+    ("близько 12 березня 1930 року", "abt. 12 Mar 1930"),
+    ("біля 1930", "abt. 1930"),
+    ("приблизно 1930", "abt. 1930"),
+    ("около 1930", "abt. 1930"),
+    ("ок. 1930 г.", "abt. 1930"),
+    # before and after, since and until, a range
+    ("до 1930", "bef. 1930"),
+    ("до травня 1930", "bef. May 1930"),
+    ("перед 1930", "bef. 1930"),
+    ("після 1930", "aft. 1930"),
+    ("Після 12.03.1930", "aft. 12 Mar 1930"),
+    ("после 1930", "aft. 1930"),
+    ("since 1930", "from 1930"),
+    ("until 1930", "to 1930"),
+    ("з 1930", "from 1930"),
+    ("від 1930 до 1935", "1930–1935"),
+    ("з 1 травня 1930 по 1935", "1 May 1930–1935"),
+    ("між 1930 і 1935", "bet. 1930 and 1935"),
+    ("між 1930 та 1935 рр.", "bet. 1930 and 1935"),
+    ("между 1930 и 1935", "bet. 1930 and 1935"),
+    # the same said by the form's own qualifier or its Julian switch
+    ("ABT c. 1930", "abt. 1930"),
+    ("BEF до 1930", "bef. 1930"),
+    ("@#DJULIAN@ бл. 1890", "abt. 1890 O.S."),
+    ("ABT @#DJULIAN@ c. 1890", "abt. 1890 O.S."),
+    ("@#DJULIAN@ March 12, 1890", "12 Mar 1890 O.S."),
+    ("@#DJULIAN@ між 1890 і 1895", "bet. 1890 and 1895 O.S."),
     # the old forms read as before
     ("1941-1945", "1941–1945"),
     ("14 May 1921", "14 May 1921"),
@@ -253,6 +307,11 @@ def test_a_typed_phrase_keeps_its_words():
     assert (value.display, value.phrase) == ("7 Jul 2012", "сьоме липня 2012 р.")
 
 
+def test_a_phrase_after_an_about_keeps_its_words():
+    value = dates.read("INT March 12, 1960 (c. 1960 on the back, до війни)")
+    assert (value.display, value.phrase) == ("12 Mar 1960", "c. 1960 on the back, до війни")
+
+
 # (typed, field, message): what the field shows.
 REFUSED = [
     ("32.07.2012", "start.day", "Jul 2012 has no day 32"),
@@ -272,17 +331,53 @@ REFUSED = [
     ("07.07", "text", "Write the year in full, as in 07.07.2012"),
     ("7.45", "text", "Write the year in full, as in 7.2012"),
     ("bet. 1.5.10 and 1912", "text", "Write the year in full, as in 1.5.2012"),
+    # with slashes, or hyphens and the year last, the day and the month can swap
+    (
+        "03/04/1960",
+        "text",
+        "03/04/1960 can mean 3 Apr or 4 Mar 1960: write the month as a word, 3 Apr 1960",
+    ),
+    (
+        "3-4-1960",
+        "text",
+        "3-4-1960 can mean 3 Apr or 4 Mar 1960: write the month as a word, 3 Apr 1960",
+    ),
+    (
+        "abt. 03/04/1960",
+        "text",
+        "03/04/1960 can mean 3 Apr or 4 Mar 1960: write the month as a word, 3 Apr 1960",
+    ),
+    ("25/03/1960", "text", "Write 25/03/1960 with the month as a word: 25 Mar 1960"),
+    ("03/25/1960", "text", "Write 03/25/1960 with the month as a word: 25 Mar 1960"),
+    ("07/07/2012", "text", "Write 07/07/2012 with the month as a word: 7 Jul 2012"),
     *[
         (
             slashed,
             "text",
-            (
-                "Write the date with dots, day first (07.07.2012): "
-                "with slashes the day and the month can swap"
-            ),
+            f"{slashed} is not clear: write the month as a word and the year in full, 7 Jul 2012",
         )
-        for slashed in ("07/07/2012", "7/7/2012", "07/2012", "abt. 07/07/2012")
+        for slashed in ("07/2012", "03/04/60", "25/25/1960")
     ],
+    # a day and a month without a year (the 12 was read as the year 12)
+    ("Mar 12", "text", "Mar 12 has no year: write 12 Mar 1960"),
+    ("12 березня", "text", "12 березня has no year: write 12 Mar 1960"),
+    ("bef. Mar 12", "text", "Mar 12 has no year: write 12 Mar 1960"),
+    ("bet. Mar 12 and Mar 14, 1960", "text", "Mar 12 has no year: write 12 Mar 1960"),
+    # two qualifiers that disagree, or one inside a range
+    ("BEF c. 1930", "text", "Choose one: before or about"),
+    (
+        "bet. c. 1930 and 1935",
+        "text",
+        "Write each end of a range as a plain date: 1930, Mar 1930 or 12 Mar 1930",
+    ),
+    (
+        "c. 1930–1935",
+        "text",
+        "Write each end of a range as a plain date: 1930, Mar 1930 or 12 Mar 1930",
+    ),
+    ("May 12, 45", "text", "Write the year in full, as in 12 May 1960"),
+    # the Cyrillic с: «since» in Russian, or the c. of circa typed on that keyboard
+    ("с. 1930", "text", "Write abt. 1930 or from 1930: this с can mean either"),
     ("7 липеня 2012", "start.month", "Unknown month 'липеня'"),
     ("1941-45", "end", "The end comes before the start"),
     # a year and a month that can also be a shortened range of years
@@ -309,7 +404,18 @@ def test_typed_dates_that_cannot_be_are_refused_with_a_reason(typed, field, mess
     assert (caught.value.field, str(caught.value)) == (field, message)
 
 
-@pytest.mark.parametrize("typed", ["07.07.2012", "2012-07-07", "2012-07", "7 липня 2012 р."])
+@pytest.mark.parametrize(
+    "typed",
+    [
+        "07.07.2012",
+        "2012-07-07",
+        "2012-07",
+        "7 липня 2012 р.",
+        "March 12, 1960",
+        "c. 1930",
+        "до 1930",
+    ],
+)
 def test_gedcom_files_keep_to_the_gedcom_grammar(typed):
     # An import reads a non-standard DATE as a phrase, as before.
     with pytest.raises(DateError):

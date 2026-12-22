@@ -211,6 +211,51 @@ describe('Add a relative', () => {
     expect(wrapper!.emitted('saved')?.[0]?.[0]).toMatchObject({ given: 'Ivan' })
   })
 
+  it('shows what the server reads a typed date as, and the Living answer goes by it', async () => {
+    const respond = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      if (path(input) !== '/dates/preview') return respond(input, init)
+      const { text } = await new Request('https://x.test', init as RequestInit).json()
+      return text === 'бл. 1890'
+        ? Response.json({
+            qualifier: 'about',
+            calendar: 'gregorian',
+            start: { year: 1890, month: null, day: null },
+            end: null,
+            display: 'abt. 1890',
+            earliest: '1885-01-01',
+            latest: '1895-12-31',
+          })
+        : Response.json(
+            {
+              detail: [
+                {
+                  type: 'value_error',
+                  loc: ['body'],
+                  msg: 'Value error, text: 03/04/1960 can mean 3 Apr or 4 Mar 1960: write the month as a word, 3 Apr 1960',
+                },
+              ],
+            },
+            { status: 422 },
+          )
+    })
+    await open()
+    const text = () => document.body.textContent!.replace(/\s+/g, ' ')
+    expect(text()).toContain('Counts as living — no dates yet')
+    await type('14 May 1921, abt. 1890', 'бл. 1890')
+    await vi.waitFor(() => expect(text()).toContain('Reads as abt. 1890'))
+    expect(text()).toContain('Deceased — born 1890, over 110 years ago')
+
+    await type('14 May 1921, abt. 1890', '03/04/1960')
+    await vi.waitFor(() =>
+      expect(text()).toContain(
+        '03/04/1960 can mean 3 Apr or 4 Mar 1960: write the month as a word, 3 Apr 1960',
+      ),
+    )
+    expect(text()).not.toContain('Reads as')
+    expect(text()).not.toContain('Deceased — born')
+  })
+
   it('asks for the other parent with one partner too, and starts on that partner', async () => {
     partnerFamilies = [family(HANNA_FAMILY, HANNA)]
     await open()

@@ -1,14 +1,6 @@
 <script setup lang="ts">
-import {
-  TextInput,
-  Field,
-  SegmentedPicker,
-  ToggleField,
-  useRequestGate,
-} from '@inator3000/ui-kit/v2'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { isApiError } from '@inator3000/ui-kit/api'
-import { api } from '../api/client'
+import { TextInput, Field, SegmentedPicker, ToggleField } from '@inator3000/ui-kit/v2'
+import { computed, ref, watch } from 'vue'
 import type { DateQualifier, DateRead, DateValue } from '../api/contracts'
 import {
   composeDate,
@@ -19,7 +11,7 @@ import {
   KEPT_QUALIFIERS,
   QUALIFIER_OPTIONS,
 } from '../lib/dates'
-import { validationMessage } from '../lib/errors'
+import { useTypedDate } from '../lib/typedDate'
 
 /**
  * A genealogical date: qualifier, one or two typed parts, the calendar. Emits the
@@ -47,7 +39,6 @@ const joiner = computed(() => (draft.value.qualifier === 'between' ? 'and' : 'to
 const keepsPhrase = computed(() => !!props.initial?.phrase)
 
 const composed = computed(() => composeDate(draft.value))
-const key = computed(() => dateKey(composed.value))
 watch(
   composed,
   (next) => {
@@ -56,50 +47,16 @@ watch(
   { immediate: true },
 )
 
-// -- preview: the newest text's answer only --------------------------------------
-
-const preview = ref<{ key: string; display: string } | null>(null)
-const previewError = ref<{ key: string; message: string } | null>(null)
-const gate = useRequestGate({ abortable: true })
-let timer: ReturnType<typeof setTimeout> | undefined
+// -- what the server reads it as ------------------------------------------------
 
 const missingEnd = computed(
   () => ranged.value && !!draft.value.start.trim() && !draft.value.end.trim(),
 )
-
-watch(
-  key,
-  (current) => {
-    clearTimeout(timer)
-    gate.invalidate()
-    const date = composed.value
-    if (!date?.text || missingEnd.value) return
-    timer = setTimeout(async () => {
-      const request = gate.start()
-      try {
-        const answer = await api.previewDate(date, { signal: request.signal })
-        if (request.isCurrent()) preview.value = { key: current, display: answer.display }
-      } catch (error) {
-        if (!request.isCurrent()) return
-        if (isApiError(error) && error.status === 422)
-          previewError.value = { key: current, message: validationMessage(error) || 'Not a date' }
-        // Anything else: no preview; the save still checks the date.
-      }
-    }, 300)
-  },
-  { immediate: true },
+const { reading, error: readingError } = useTypedDate(
+  computed(() => (missingEnd.value ? null : composed.value)),
 )
-onBeforeUnmount(() => clearTimeout(timer))
-
-const shownPreview = computed(() =>
-  preview.value && preview.value.key === key.value ? preview.value.display : '',
-)
-const shownError = computed(() => {
-  if (props.error) return props.error
-  return previewError.value && previewError.value.key === key.value
-    ? previewError.value.message
-    : ''
-})
+const shownPreview = computed(() => reading.value?.display ?? '')
+const shownError = computed(() => props.error || readingError.value)
 
 function setQualifier(next: DateQualifier) {
   draft.value = { ...draft.value, qualifier: next }
@@ -121,7 +78,7 @@ function setQualifier(next: DateQualifier) {
       <div class="fam-date__parts" :class="{ 'fam-date__parts--ranged': ranged }">
         <TextInput
           v-model="draft.start"
-          :placeholder="ranged ? '1880' : '14 May 1921, 07.07.2012, May 1921, 1921'"
+          :placeholder="ranged ? '1880' : '14 May 1921, 07.07.2012, c. 1921, 1921'"
           :aria-label="ranged ? `${label ?? 'Date'}, first` : (label ?? 'Date')"
           maxlength="90"
         />
