@@ -160,4 +160,10 @@ describe('Date input', () => {
     expect(button('Calculated').getAttribute('aria-checked')).toBe('true')
     expect(value).toEqual({ text: 'CAL @#DJULIAN@ 21 Feb 1894', phrase: 'from the age at death' })
   })
+
+  it('fills in a stored year before 100 with its zeros, so it is not read as a day', async () => {
+    render(stored({ start: { year: 12, month: 12, day: null }, display: 'Dec 12' }))
+    await flushPromises()
+    expect(value).toEqual({ text: 'Dec 0012' })
+  })
 })

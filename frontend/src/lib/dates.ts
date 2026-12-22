@@ -42,7 +42,8 @@ export function isRanged(qualifier: DateQualifier): boolean {
   return qualifier === 'between' || qualifier === 'from_to'
 }
 
-/** {year 1921, month 5, day 14} → "14 May 1921"; "May 1921"; "1921". */
+/** {year 1921, month 5, day 14} → "14 May 1921"; "May 1921"; "1921". For an input: a year
+ * before 100 has its zeros, "Dec 0012", since "Dec 12" reads as a day without a year. */
 export function partText(
   part: { year: number; month: number | null; day: number | null } | null,
 ): string {
@@ -50,7 +51,7 @@ export function partText(
   const pieces: string[] = []
   if (part.day !== null) pieces.push(String(part.day))
   if (part.month !== null) pieces.push(MONTHS[part.month - 1] ?? String(part.month))
-  pieces.push(String(part.year))
+  pieces.push(part.year < 100 ? String(part.year).padStart(4, '0') : String(part.year))
   return pieces.join(' ')
 }
 

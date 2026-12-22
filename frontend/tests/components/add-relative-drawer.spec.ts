@@ -213,9 +213,13 @@ describe('Add a relative', () => {
 
   it('shows what the server reads a typed date as, and the Living answer goes by it', async () => {
     const respond = mocks.fetcher.getMockImplementation()!
+    let asked = 0
+    let release = () => {}
     mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
       if (path(input) !== '/dates/preview') return respond(input, init)
       const { text } = await new Request('https://x.test', init as RequestInit).json()
+      asked += 1
+      if (text !== 'бл. 1890') await new Promise<void>((resolve) => (release = resolve))
       return text === 'бл. 1890'
         ? Response.json({
             qualifier: 'about',
@@ -247,6 +251,10 @@ describe('Add a relative', () => {
     expect(text()).toContain('Deceased — born 1890, over 110 years ago')
 
     await type('14 May 1921, abt. 1890', '03/04/1960')
+    await vi.waitFor(() => expect(asked).toBe(2))
+    // Not answered yet: the Living line keeps its last answer.
+    expect(text()).toContain('Deceased — born 1890, over 110 years ago')
+    release()
     await vi.waitFor(() =>
       expect(text()).toContain(
         '03/04/1960 can mean 3 Apr or 4 Mar 1960: write the month as a word, 3 Apr 1960',

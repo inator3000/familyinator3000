@@ -240,6 +240,9 @@ TYPED = [
     ("March, 1960", "Mar 1960"),
     ("березня 12, 1960", "12 Mar 1960"),
     ("c. 1960-03-12", "abt. 12 Mar 1960"),
+    # a year before 100: no day can be meant, or its zeros say it is a year
+    ("May 45", "May 45"),
+    ("Dec 0012", "Dec 12"),
     ("bef. Mar 12, 1960", "bef. 12 Mar 1960"),
     ("bet. Mar 12, 1960 and May 1, 1961", "bet. 12 Mar 1960 and 1 May 1961"),
     ("Mar 12, 1960 – May 1, 1961", "12 Mar 1960–1 May 1961"),
@@ -305,6 +308,11 @@ def test_typed_dates_read_as_the_date_they_name(typed, shown):
 def test_a_typed_phrase_keeps_its_words():
     value = dates.read("INT 07.07.2012 (сьоме липня 2012 р.)")
     assert (value.display, value.phrase) == ("7 Jul 2012", "сьоме липня 2012 р.")
+
+
+def test_an_interpreted_about_is_read_with_its_phrase():
+    value = dates.read("INT c. 1930 (on the back)")
+    assert (value.qualifier, value.display, value.phrase) == ("about", "abt. 1930", "on the back")
 
 
 def test_a_phrase_after_an_about_keeps_its_words():
