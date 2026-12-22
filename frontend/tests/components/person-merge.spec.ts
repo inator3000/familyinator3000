@@ -256,6 +256,30 @@ describe('merging a duplicate person', () => {
       expect(modalText()).toContain(line)
   })
 
+  it('says when the portrait of the merged person is dropped, and only then', async () => {
+    const line =
+      'Portrait: the one of Микола Коваленко stays; the other is dropped, its photo moves'
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: { ...MOVES, portrait: 'kept' },
+        warnings: [],
+        dropped: [],
+        relation_conflicts: [],
+      })
+    pageRecord = () => ({ ...mykola(), portrait_url: null })
+    await open()
+    await pickTheTwin()
+    expect(modalText()).not.toContain('Portrait:')
+
+    wrapper!.unmount()
+    document.body.innerHTML = ''
+    pageRecord = () => ({ ...mykola(), portrait_url: '/api/people/p/portrait?v=1' })
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain(line)
+  })
+
   it('tells two people of the same name apart by their years, or by what happens to them', async () => {
     const namesake = (lifespan: string) => ({ ...twin(), id: mykolaTree.focus_id, lifespan })
     pageRecord = () => namesake('1921 – 1998')
