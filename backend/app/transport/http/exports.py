@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 from urllib.parse import quote
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
@@ -13,6 +14,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.exports.files import GEDCOM_TYPE, GEDZIP_TYPE, ZIP_TYPE, export_gedcom
+from app.application.exports.left_out import photos_left_out
+from app.contracts.exports import PhotosLeftOutOut
 from app.infrastructure.file_store import get_file_store
 from app.ports.files import FileStore
 from app.transport.dependencies import get_db, get_family_context
@@ -24,6 +27,20 @@ router = APIRouter(tags=["export"])
 class GedcomVersion(StrEnum):
     v7 = "7.0"
     v551 = "5.5.1"
+
+
+@router.get("/export/photos-left-out", response_model=PhotosLeftOutOut)
+async def list_photos_left_out(
+    after: UUID | None = Query(default=None, description="``next`` of the page before"),
+    workspace: OperationContext = Depends(get_family_context),
+    db: AsyncSession = Depends(get_db),
+    store: FileStore = Depends(get_file_store),
+):
+    """The photos an export with the media leaves out unless ``keep_locations``: those whose
+    location cannot be removed safely, and why. Every photo is read, so the answer comes in
+    pages: ask until ``next`` is empty."""
+
+    return await photos_left_out(after, workspace, db, store)
 
 
 @router.get(
@@ -54,7 +71,7 @@ async def export_gedcom_file(
             "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the "
             "copies the ZIP packs. Off: the copies lose it; the archive's originals never change. "
             "A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's "
-            "comment names it; the comment also says which way the export went."
+            "comment names it (``GET /export/photos-left-out`` says so before); the comment also says which way the export went."
         ),
     ),
     workspace: OperationContext = Depends(get_family_context),

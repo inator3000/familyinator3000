@@ -751,7 +751,7 @@ async def test_the_gedzip_strips_photo_locations_unless_kept(owner, stores):
     assert (status, body) == (200, original)
 
 
-def test_a_list_too_long_for_the_zip_comment_ends_in_the_mark_the_dialog_reads():
+def test_a_list_too_long_for_the_zip_comment_ends_in_a_mark():
     names = [f"media/{'ф' * 190}{number}.jpg" for number in range(400)]  # the limit is in bytes
 
     comment = files.summary(False, names)
@@ -786,6 +786,64 @@ async def test_a_photo_that_cannot_be_stripped_stays_out_and_is_named(owner, sto
     kept = await _export(owner, keep=True)
     assert _member(kept, "odd.jpg") == broken
     assert kept.comment.decode() == files.SUMMARY_KEPT
+
+
+async def _left_out(member: Member) -> tuple[list[dict], list[int]]:
+    """Every photo the check names, page by page as the dialog asks, and what each page read."""
+
+    photos, checked, after = [], [], ""
+    while True:
+        page = await member.ok("GET", f"/api/export/photos-left-out{after}")
+        photos += page["photos"]
+        checked.append(page["checked"])
+        if page["next"] is None:
+            assert sum(checked) == page["total"]
+            return photos, checked
+        after = f"?after={page['next']}"
+
+
+@pytest.mark.asyncio
+async def test_the_photos_an_export_leaves_out_are_named_before_it(owner, stores):
+    comment = b"<rdf><exif:GPSLatitude>50,27N</exif:GPSLatitude></rdf>"
+    plain = _plain_jpeg()
+    fixed = plain[:2] + _segment(0xFE, comment) + plain[2:]
+    for data, name in (
+        (located("PNG"), "garden.png"),
+        (unreadable_location(), "odd.jpg"),
+        (fixed, "comment.jpg"),
+        (plain, "plain.jpg"),
+        (b"%PDF-1.4 a scan", "scan.pdf"),
+    ):
+        kind = "scan" if name.endswith(".pdf") else "photo"
+        status, answer = await upload(owner, data, name, kind=kind)
+        assert status == 201, answer
+
+    photos, _checked = await _left_out(owner)
+
+    assert {photo["file_name"]: photo["reason"] for photo in photos} == {
+        "odd.jpg": "unreadable", "comment.jpg": "fixed",
+    }  # fmt: skip
+    # Exactly those stay out of the ZIP.
+    packed = {name.removeprefix("media/") for name in (await _export(owner)).namelist()}
+    assert packed == {"gedcom.ged", "garden.png", "plain.jpg", "scan.pdf"}
+
+
+@pytest.mark.asyncio
+async def test_a_large_archive_is_checked_in_pages(owner, api_database, stores, monkeypatch):
+    from app.application.exports import left_out
+
+    monkeypatch.setattr(left_out, "BUDGET", 0)
+    for number in range(3):
+        await upload(owner, unreadable_location(), f"odd-{number}.jpg")
+    stranger = await member(api_database, "stranger")
+    await upload(stranger, unreadable_location(), "theirs.jpg")
+
+    photos, checked = await _left_out(owner)
+
+    assert checked == [1, 1, 1]
+    assert [photo["file_name"] for photo in photos] == ["odd-0.jpg", "odd-1.jpg", "odd-2.jpg"]
+    # Asked again, it is remembered: one page.
+    assert (await _left_out(owner))[1] == [3]
 
 
 @pytest.mark.parametrize(

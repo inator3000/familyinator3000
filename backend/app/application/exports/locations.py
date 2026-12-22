@@ -72,6 +72,16 @@ class Unsafe(Exception):
     """The metadata does not read the way its format says."""
 
 
+class Elsewhere(Unsafe):
+    """A place, or a block that may hold one, stands in a part that is never edited."""
+
+
+# Why a photo keeps its location: it stands where it cannot be taken out (a comment, a
+# signed block, data after the picture), or the metadata does not read as its format says.
+FIXED = "fixed"
+UNREADABLE = "unreadable"
+
+
 def _end_tag(packet: bytes, name: bytes, start: int) -> int:
     """Where ``</name>`` ends after ``start`` (not ``</nameRef>``); ``Unsafe`` without one."""
 
@@ -337,32 +347,32 @@ def _iso_top(buf: bytearray, start: int, end: int, apply: bool, allowed: frozens
     named = False
     top = list(_boxes(buf, start, end))
     if sum(kind == b"ftyp" for kind, _body, _end in top) > 1:
-        raise Unsafe("a second file after the first")
+        raise Elsewhere("a second file after the first")
     for kind, body, box_end in top:
         if kind not in allowed:
-            raise Unsafe("an unknown top-level box")
+            raise Elsewhere("an unknown top-level box")
         if kind == b"ftyp":
             brands = bytes(buf[body:box_end])
             if not _brands(brands) or _xmp_names_place(brands):
                 raise Unsafe("an ftyp that is not brands")
             if any(marker in brands for marker in _ISO_LEFT):
-                raise Unsafe("a place in the ftyp box")
+                raise Elsewhere("a place in the ftyp box")
         if kind == b"uuid":
             if bytes(buf[body : body + 16]) != _XMP_UUID:
-                raise Unsafe("an unknown uuid box")
+                raise Elsewhere("an unknown uuid box")
             named = _xmp(buf, body + 16, box_end, apply) or named
         elif kind == b"moov":
             _iso_places(buf, body, box_end, apply)
             piece = bytes(buf[body:box_end])
             if any(marker in piece for marker in _BINARY_HIDDEN):
-                raise Unsafe("metadata in the movie box")
+                raise Elsewhere("metadata in the movie box")
             if any(marker in piece for marker in _ISO_LEFT) or _xmp_names_place(piece):
                 named = True
         elif kind in (b"free", b"skip"):
             piece = bytes(buf[body:box_end])
             _check_tail(piece, _BINARY_HIDDEN)
             if any(marker in piece for marker in _ISO_LEFT):
-                raise Unsafe("a place in a free box")
+                raise Elsewhere("a place in a free box")
     return named
 
 
@@ -564,7 +574,7 @@ def _segment_names_place(marker: int, body: bytes) -> bool:
     if marker == 0xE2 and body.startswith(_MPF_ID):
         body = body[len(_MPF_ID) + 4 :]  # its own TIFF header, a table of offsets
     if any(hidden in body for hidden in _SEGMENT_HIDDEN):
-        raise Unsafe("metadata inside another segment")
+        raise Elsewhere("metadata inside another segment")
     return _xmp_names_place(body)
 
 
@@ -625,14 +635,14 @@ def _jpeg(buf: bytearray, apply: bool) -> bool:
     if _split_names_place(never_edited):
         named = True
     if any(found.start() not in seen for found in _APP1.finditer(data)):
-        raise Unsafe("EXIF or XMP inside another segment")
+        raise Elsewhere("EXIF or XMP inside another segment")
     if data.endswith(b"SEFT"):
         named = _samsung(buf, at, apply) or named
     elif data[at + 4 : at + 8] == b"ftyp":
         named = _motion_photo(buf, at, apply) or named
     elif b"SEFH" in data[at:] or b"SEFT" in data[at:]:
         # Samsung's trailer with more after it (Sound & Shot's QDIO, the Gallery's junk).
-        raise Unsafe("a Samsung trailer that does not end the file")
+        raise Elsewhere("a Samsung trailer that does not end the file")
     else:
         _check_tail(data[at:])
     return named
@@ -646,7 +656,7 @@ def _check_tail(tail: bytes, markers: tuple[bytes, ...] = ()) -> None:
     if not tail:
         return
     if any(marker in tail for marker in markers or _HIDDEN) or _xmp_names_place(tail):
-        raise Unsafe("metadata after the picture")
+        raise Elsewhere("metadata after the picture")
 
 
 # -- PNG ------------------------------------------------------------------------------------------
@@ -742,7 +752,7 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
         named = _samsung(buf, 0, apply, pointers=False)
         tail = bytes(buf)
     elif b"SEFH" in tail or b"SEFT" in tail:
-        raise Unsafe("a Samsung trailer that does not end the file")
+        raise Elsewhere("a Samsung trailer that does not end the file")
     else:
         _check_tail(tail)
     for kind, body in chunks:
@@ -770,7 +780,7 @@ def _png(data: bytes, apply: bool) -> tuple[bytes, bool]:
                 elif profile.startswith(_EXIF_ID) or profile[:2] in (b"II", b"MM"):
                     named = _exif(profile, 0, len(profile), apply) or named
                 elif _xmp_names_place(bytes(profile)):
-                    raise Unsafe("APP1 profile with XMP")
+                    raise Elsewhere("APP1 profile with XMP")
                 if apply:
                     name = value.split(None, 1)[0]
                     body = write(_raw_profile_text(name, bytes(profile)))  # type: ignore[operator]
@@ -836,7 +846,7 @@ def _avif_items(buf: bytearray) -> list[tuple[str, int, int]]:
         sum(kind == b"ftyp" for kind, _s, _e in top) > 1
         or sum(kind == b"meta" for kind, _s, _e in top) > 1
     ):
-        raise Unsafe("a second file after the first")
+        raise Elsewhere("a second file after the first")
     meta = next(((s, e) for kind, s, e in top if kind == b"meta"), None)
     if meta is None:
         return []
@@ -961,21 +971,29 @@ def names_place(data: bytes, content_type: str) -> bool:
     return _run(data, content_type, apply=False)[1]
 
 
-def strip(data: bytes, content_type: str) -> bytes | None:
-    """The file without its location; ``None`` when that cannot be done safely
-    (the export then leaves it out). A file without one comes back as it is."""
+def take_out(data: bytes, content_type: str) -> tuple[bytes | None, str | None]:
+    """The file without its location, or why (``FIXED``, ``UNREADABLE``) it cannot be taken
+    out safely: the export then leaves the photo out. A file without one comes back as it is."""
 
     try:
         out, named = _run(data, content_type, apply=True)
         if named or names_place(out, content_type):
-            return None
+            return None, FIXED
         if out != data:
             with Image.open(BytesIO(out)) as image:
                 if image.getexif().get_ifd(GPS_IFD):
-                    return None
+                    return None, FIXED
+    except Elsewhere:
+        return None, FIXED
     except Unsafe, struct.error, zlib.error, ValueError, IndexError, OSError:
-        return None
-    return out
+        return None, UNREADABLE
+    return out, None
 
 
-__all__ = ["names_place", "scrub_xmp", "strip"]
+def strip(data: bytes, content_type: str) -> bytes | None:
+    """The file without its location; ``None`` when that cannot be done safely."""
+
+    return take_out(data, content_type)[0]
+
+
+__all__ = ["FIXED", "UNREADABLE", "names_place", "scrub_xmp", "strip", "take_out"]

@@ -51,11 +51,21 @@ is removed without changing the pixels or other metadata:
 - the XMP and IPTC location fields (city, state, country, location);
 - the location of the video in a phone's motion photo.
 
-A photo whose metadata cannot be changed safely is left out of the ZIP, for
-example a JPEG with a location in a comment or in a signed C2PA block. These
-photos are listed in the dialog and in the ZIP file comment, and their
-GEDCOM records are kept, so they are listed as missing when you import the
-export. **Keep photo locations** includes them.
+A photo whose location cannot be removed is left out of the ZIP. There are two
+possible reasons:
+
+- the location is in a part of the file that cannot be changed safely, for
+  example a comment, a signed C2PA block or data after the picture;
+- the metadata is damaged, so a location in it cannot be ruled out.
+
+After you select **Download**, Familyinator checks the photos first and lists
+the ones that would be left out, with the reason. Select **Download without
+them** to continue, or **Back** to change the options: **Keep photo
+locations** includes them. Checking a large archive for the first time can
+take a few minutes; the dialog shows the progress.
+
+The photos left out are also listed in the ZIP file comment, and their GEDCOM
+records are kept, so they are listed as missing when you import the export.
 
 The originals stored in the archive are never modified.
 

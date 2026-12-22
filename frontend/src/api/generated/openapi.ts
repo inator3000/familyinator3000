@@ -722,6 +722,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/export/photos-left-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Photos Left Out
+         * @description The photos an export with the media leaves out unless ``keep_locations``: those whose
+         *     location cannot be removed safely, and why. Every photo is read, so the answer comes in
+         *     pages: ask until ``next`` is empty.
+         */
+        get: operations["list_photos_left_out_api_export_photos_left_out_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/families": {
         parameters: {
             query?: never;
@@ -4422,6 +4444,32 @@ export interface components {
              */
             name: string;
         };
+        /** LeftOutPhotoOut */
+        LeftOutPhotoOut: {
+            /** Content Type */
+            content_type: string;
+            /** File Name */
+            file_name: string;
+            /** File Url */
+            file_url: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Preview Url */
+            preview_url: string | null;
+            reason: components["schemas"]["LeftOutReason"];
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Title */
+            title: string;
+        };
+        /**
+         * LeftOutReason
+         * @enum {string}
+         */
+        LeftOutReason: "fixed" | "unreadable";
         /** LifeEndOut */
         LifeEndOut: {
             /**
@@ -6239,6 +6287,29 @@ export interface components {
          * @enum {string}
          */
         PhotoGap: "none" | "old" | "undated";
+        /**
+         * PhotosLeftOutOut
+         * @description The photos of one page of the check that an export without locations leaves out.
+         */
+        PhotosLeftOutOut: {
+            /**
+             * Checked
+             * @description Photos this page looked at
+             */
+            checked: number;
+            /**
+             * Next
+             * @description Ask again with ``after`` set to it; none at the end
+             */
+            next: string | null;
+            /** Photos */
+            photos: components["schemas"]["LeftOutPhotoOut"][];
+            /**
+             * Total
+             * @description Photos of the archive
+             */
+            total: number;
+        };
         /**
          * PlaceAtOut
          * @description A place as of a record's date, and as it is called today.
@@ -14341,7 +14412,7 @@ export interface operations {
                 version?: components["schemas"]["GedcomVersion"];
                 /** @description A ZIP with the photos and scans: GEDZIP (.gdz) for 7.0, .zip for 5.5.1 */
                 with_media?: boolean;
-                /** @description With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it; the comment also says which way the export went. */
+                /** @description With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it (``GET /export/photos-left-out`` says so before); the comment also says which way the export went. */
                 keep_locations?: boolean;
             };
             header?: {
@@ -14445,6 +14516,132 @@ export interface operations {
                         detail: {
                             /** @enum {string} */
                             code: "export.busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description The database is busy; retry after the Retry-After delay */
+            503: {
+                headers: {
+                    /** @description Seconds to wait before retrying */
+                    "Retry-After"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "database_busy";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+    };
+    list_photos_left_out_api_export_photos_left_out_get: {
+        parameters: {
+            query?: {
+                /** @description ``next`` of the page before */
+                after?: string | null;
+            };
+            header?: {
+                "X-Workspace-ID"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhotosLeftOutOut"];
+                };
+            };
+            /** @description The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_id_invalid" | "workspace_required";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: string | {
+                            /** @enum {string} */
+                            code: "api_token_workspace_missing";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_mismatch" | "workspace_role_invalid" | "workspace_unavailable";
+                            message: string;
+                            params?: {
+                                [key: string]: string | number | boolean | null;
+                            };
+                        };
+                    };
+                };
+            };
+            /** @description The workspace does not exist or the user is not a member of it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        detail: {
+                            /** @enum {string} */
+                            code: "workspace_not_found";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

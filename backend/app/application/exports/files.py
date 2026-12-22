@@ -12,8 +12,9 @@ or vanished client holds a file handle, not the archive or the slot.
 
 Photos in a ZIP lose where they were taken (``locations.strip``) unless the
 user keeps it; the archive's own files are never changed. A photo whose
-location cannot be taken out safely stays out of the ZIP: the comment says
-which way it went and names such a photo. Its GEDCOM record stays, so importing
+location cannot be taken out safely stays out of the ZIP: the user is told
+which and why before the download (``left_out``), and the comment says which
+way it went and names them. Its GEDCOM record stays, so importing
 the export lists its file as missing, like any file a GEDCOM names and a ZIP lacks.
 """
 
@@ -49,7 +50,7 @@ _STORED = ("image/", "application/pdf")
 # 600 MiB): one build per process at a time.
 MAX_BUILDS = 1
 _SLOTS = threading.BoundedSemaphore(MAX_BUILDS)
-_PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp", "image/avif")
+PHOTO_TYPES = ("image/jpeg", "image/png", "image/webp", "image/avif")
 # The ZIP comment's limit is 65 535 bytes; the list of names stops well before.
 _COMMENT_NAMES = 60_000
 SUMMARY_KEPT = "Familyinator3000 export: photo locations kept."
@@ -165,7 +166,7 @@ def _zip(
             data = store.read(workspace_id, item.media_id, Variant.ORIGINAL)
             if data is None:
                 continue
-            if not keep_locations and item.content_type in _PHOTO_TYPES:
+            if not keep_locations and item.content_type in PHOTO_TYPES:
                 stripped = locations.strip(data, item.content_type)
                 if stripped is None:
                     left_out.append(item.path)
@@ -239,6 +240,7 @@ async def export_gedcom(
 __all__ = [
     "GEDCOM_TYPE",
     "GEDZIP_TYPE",
+    "PHOTO_TYPES",
     "ZIP_TYPE",
     "ExportFile",
     "export_gedcom",

@@ -4707,6 +4707,77 @@
         "title": "KinshipOut",
         "type": "object"
       },
+      "LeftOutPhotoOut": {
+        "additionalProperties": false,
+        "properties": {
+          "content_type": {
+            "title": "Content Type",
+            "type": "string"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "file_url": {
+            "title": "File Url",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "preview_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview Url"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/LeftOutReason"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "file_name",
+          "content_type",
+          "thumbnail_url",
+          "preview_url",
+          "file_url",
+          "reason"
+        ],
+        "title": "LeftOutPhotoOut",
+        "type": "object"
+      },
+      "LeftOutReason": {
+        "enum": [
+          "fixed",
+          "unreadable"
+        ],
+        "title": "LeftOutReason",
+        "type": "string"
+      },
       "LifeEndOut": {
         "additionalProperties": false,
         "properties": {
@@ -9219,6 +9290,50 @@
         ],
         "title": "PhotoGap",
         "type": "string"
+      },
+      "PhotosLeftOutOut": {
+        "additionalProperties": false,
+        "description": "The photos of one page of the check that an export without locations leaves out.",
+        "properties": {
+          "checked": {
+            "description": "Photos this page looked at",
+            "title": "Checked",
+            "type": "integer"
+          },
+          "next": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ask again with ``after`` set to it; none at the end",
+            "title": "Next"
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/LeftOutPhotoOut"
+            },
+            "title": "Photos",
+            "type": "array"
+          },
+          "total": {
+            "description": "Photos of the archive",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "photos",
+          "checked",
+          "total",
+          "next"
+        ],
+        "title": "PhotosLeftOutOut",
+        "type": "object"
       },
       "PlaceAtOut": {
         "additionalProperties": false,
@@ -30629,13 +30744,13 @@
             }
           },
           {
-            "description": "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it; the comment also says which way the export went.",
+            "description": "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it (``GET /export/photos-left-out`` says so before); the comment also says which way the export went.",
             "in": "query",
             "name": "keep_locations",
             "required": false,
             "schema": {
               "default": false,
-              "description": "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it; the comment also says which way the export went.",
+              "description": "With the media: keep where each photo was taken (EXIF GPS, XMP location) in the copies the ZIP packs. Off: the copies lose it; the archive's originals never change. A photo it cannot be taken out of safely stays out of the ZIP, and the ZIP's comment names it (``GET /export/photos-left-out`` says so before); the comment also says which way the export went.",
               "title": "Keep Locations",
               "type": "boolean"
             }
@@ -31052,6 +31167,378 @@
           }
         ],
         "summary": "Export Gedcom File",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/api/export/photos-left-out": {
+      "get": {
+        "description": "The photos an export with the media leaves out unless ``keep_locations``: those whose\nlocation cannot be removed safely, and why. Every photo is read, so the answer comes in\npages: ask until ``next`` is empty.",
+        "operationId": "list_photos_left_out_api_export_photos_left_out_get",
+        "parameters": [
+          {
+            "description": "``next`` of the page before",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "``next`` of the page before",
+              "title": "After"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-Workspace-ID",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Workspace-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhotosLeftOutOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_id_invalid",
+                            "workspace_required"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace header is not a workspace ID, or it is missing while the user belongs to several workspaces"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "additionalProperties": false,
+                          "properties": {
+                            "code": {
+                              "enum": [
+                                "api_token_workspace_missing"
+                              ],
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "params": {
+                              "additionalProperties": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "type": "object"
+                            }
+                          },
+                          "required": [
+                            "code",
+                            "message"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The API token is not bound to a workspace; The access token or API token is missing, invalid, revoked or expired"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_mismatch",
+                            "workspace_role_invalid",
+                            "workspace_unavailable"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The user has no workspace, or the workspace header names another workspace than the API token's; The user's role in the workspace does not permit this operation"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "workspace_not_found"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The workspace does not exist or the user is not a member of it"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "properties": {
+                    "detail": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "code": {
+                          "enum": [
+                            "database_busy"
+                          ],
+                          "type": "string"
+                        },
+                        "message": {
+                          "type": "string"
+                        },
+                        "params": {
+                          "additionalProperties": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "integer"
+                              },
+                              {
+                                "type": "number"
+                              },
+                              {
+                                "type": "boolean"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "type": "object"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "type": "object"
+                    }
+                  },
+                  "required": [
+                    "detail"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "The database is busy; retry after the Retry-After delay",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Photos Left Out",
         "tags": [
           "export"
         ]

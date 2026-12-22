@@ -57,6 +57,7 @@ import type {
   MergeRelationChoice,
   MissingMediaDeleted,
   MissingMediaList,
+  PhotosLeftOut,
   UndecidedChosen,
   UndecidedMedia,
   Person,
@@ -396,6 +397,12 @@ export const api = {
     request<ImportActivity>('/imports/active', init),
   /** The whole archive as GEDCOM (a GEDZIP / ZIP with the photos, their locations removed unless
    * kept); the file and its name. */
+  /** One page of the photos an export without locations leaves out; `after`: the page before. */
+  photosLeftOut: (after: string | null, init: ApiRequestOptions = {}) =>
+    request<PhotosLeftOut>('/export/photos-left-out', {
+      ...init,
+      query: after ? { after } : {},
+    }),
   exportGedcom: async ({
     version,
     withMedia,
