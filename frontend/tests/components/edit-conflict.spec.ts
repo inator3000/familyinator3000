@@ -204,12 +204,19 @@ describe('a person someone else saved first', () => {
       biography: 'A teacher in Lubny and Kyiv.',
     })
     await save()
+    const native = Element.prototype.scrollIntoView
+    const scrolled = vi.fn()
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled(this.getAttribute('aria-label'))
+    }
     await press('Load the newer version')
 
     // The page behind shows it too: it stays when the form is closed without saving.
     expect(wrapper!.emitted('newer')).toEqual([[server.record]])
     // The reader starts at what became of their text.
     expect(document.activeElement?.getAttribute('aria-label')).toBe('What you typed')
+    Element.prototype.scrollIntoView = native
+    expect(scrolled).toHaveBeenCalledWith('What you typed')
     // The form is bob's version, whole.
     expect(field('e.g. Hanna').value).toBe('Olena')
     expect(field('e.g. Shevchuk', 1).value).toBe('Shevchenko')
