@@ -86,7 +86,7 @@ Compose sets the following inside the container; do not change them:
 | `FAMILY_IMPORT_MAX_BYTES` | `1073741824` (1 GiB) | Maximum size of the uploaded file or ZIP |
 | `FAMILY_IMPORT_GEDCOM_MAX_BYTES` | `67108864` (64 MiB) | Maximum size of the GEDCOM text in the upload |
 | `FAMILY_IMPORT_MAX_ENTRIES` | `20000` | Maximum number of entries in a ZIP |
-| `FAMILY_IMPORT_MAX_LINES` | `2000000` | Maximum number of GEDCOM lines |
+| `FAMILY_IMPORT_MAX_LINES` | `1000000` | Maximum number of GEDCOM lines. Reading a file at the default takes up to about 900 MB, so raise the memory limit of the container (`mem_limit` in the Compose file) with it |
 | `FAMILY_IMPORT_MAX_RECORDS` | `200000` | Maximum number of GEDCOM records |
 
 Lines nested deeper than level 32 or values longer than 1 MB are rejected

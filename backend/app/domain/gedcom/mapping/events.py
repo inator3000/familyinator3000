@@ -111,4 +111,9 @@ class EventMapper(MapperBase):
         event.note = self.cut(note, NOTE, "event note")
         event.citations = self.citations(cites, label)
         event.media = self.media_refs(objes, label)
+        # Read to the end: a file's events are many and most of these are empty, so those
+        # share one empty tuple (``participants`` may still get godparents).
+        event.ext = event.ext or ()
+        event.citations = event.citations or ()
+        event.media = event.media or ()
         return event

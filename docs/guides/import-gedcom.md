@@ -90,7 +90,7 @@ and you need to remove or merge those records manually.
 | Upload size | 1 GiB |
 | GEDCOM text in the upload | 64 MiB |
 | ZIP entries | 20 000 |
-| Lines | 2 000 000 |
+| Lines | 1 000 000 |
 | Records | 200 000 |
 | Each photo | 25 MiB |
 

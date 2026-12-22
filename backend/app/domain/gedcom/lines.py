@@ -15,7 +15,8 @@ notes that way).
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
 
 LINE_BREAK = re.compile(r"\r\n|\r|\n")
 _LINE = re.compile(r"^\s*(\d{1,3})\s+(?:(@[^@\s]+@)\s+)?([A-Za-z0-9_]+)(?:[ \t](.*))?$")
@@ -27,7 +28,7 @@ _UNSTORABLE = re.compile(r"[\x00\ud800-\udfff]")
 
 @dataclass(frozen=True, slots=True)
 class Limits:
-    max_lines: int = 2_000_000
+    max_lines: int = 1_000_000
     max_depth: int = 32
     max_records: int = 400_000
     # One value after CONC / CONT, in characters.
@@ -52,7 +53,14 @@ class Node:
     value: str | None = None
     xref: str | None = None
     line: int = 0
-    children: list[Node] = field(default_factory=list)
+    # Most lines have none: they share one empty tuple (``add`` makes the list).
+    children: Sequence[Node] = ()
+
+    def add(self, child: Node) -> None:
+        if self.children:
+            self.children.append(child)  # type: ignore[attr-defined]
+        else:
+            self.children = [child]
 
     @property
     def pointer(self) -> str | None:
@@ -89,12 +97,16 @@ class Parsed:
     cut_values: int
     # NUL characters and lone surrogates removed.
     unstorable: int
+    # NOTE and SNOTE lines.
+    notes: int = 0
     version: str | None = None
 
 
 def clean(text: str) -> tuple[str, int]:
     """``text`` without NUL and with lone surrogates as U+FFFD."""
 
+    if _UNSTORABLE.search(text) is None:
+        return text, 0
     count = 0
 
     def replace(match: re.Match[str]) -> str:
@@ -108,9 +120,11 @@ def clean(text: str) -> tuple[str, int]:
 class _Value:
     """A value being joined from CONC / CONT parts, kept as a list."""
 
-    __slots__ = ("length", "parts")
+    __slots__ = ("length", "node", "parts")
 
-    def __init__(self, first: str) -> None:
+    def __init__(self, node: Node) -> None:
+        first = node.value or ""
+        self.node = node
         self.parts = [first]
         self.length = len(first)
 
@@ -124,24 +138,52 @@ def _version(records: list[Node]) -> str | None:
 
 
 DEFAULT_LIMITS = Limits()
+MAX_KEPT_TAGS = 10_000
 
 
-def parse(text: str, limits: Limits = DEFAULT_LIMITS) -> Parsed:
-    text, unstorable = clean(text)
+def too_many_lines(limits: Limits) -> GedcomError:
+    return GedcomError(
+        "too_many_lines", f"The file has more than {limits.max_lines:,} lines", limits.max_lines + 1
+    )
+
+
+class _Lines:
+    """The lines of a text that comes in pieces, each but the last ending with a line
+    break: a million lines are never all in memory next to what they become."""
+
+    def __init__(self, pieces: Iterable[str]) -> None:
+        self.pieces = pieces
+        self.unstorable = 0
+
+    def __iter__(self) -> Iterator[str]:
+        rest = ""
+        for piece in self.pieces:
+            text, unstorable = clean(piece)
+            self.unstorable += unstorable
+            found = LINE_BREAK.split(rest + text)
+            rest = found.pop()
+            yield from found
+        yield rest
+
+
+def parse(text: str | Iterable[str], limits: Limits = DEFAULT_LIMITS) -> Parsed:
+    """The records of a text, whole or in pieces (``encoding.Reader.pieces``)."""
+
+    source = _Lines((text,) if isinstance(text, str) else text)
     records: list[Node] = []
     stack: list[Node] = []
     joined: dict[int, _Value] = {}
     bad: list[tuple[int, str]] = []
-    bad_count = wrapped = cut = 0
+    bad_count = wrapped = cut = notes = 0
+    # Each tag's text once, however many lines have it.
+    tags: dict[str, str] = {}
     record_count = 0
     kept = 0
     last: Node | None = None
     number = 0
-    for number, raw in enumerate(LINE_BREAK.split(text), start=1):
+    for number, raw in enumerate(source, start=1):
         if number > limits.max_lines:
-            raise GedcomError(
-                "too_many_lines", f"The file has more than {limits.max_lines:,} lines", number
-            )
+            raise too_many_lines(limits)
         if not raw.strip():
             continue
         match = _LINE.match(raw)
@@ -149,7 +191,7 @@ def parse(text: str, limits: Limits = DEFAULT_LIMITS) -> Parsed:
             if last is not None and not raw[:1].isdigit():
                 # A wrapped line: the rest of the value above.
                 wrapped += 1
-                value = joined.setdefault(id(last), _Value(last.value or ""))
+                value = joined.setdefault(id(last), _Value(last))
                 piece = raw
                 if value.length + 1 + len(piece) > limits.max_value:
                     cut += 1
@@ -163,7 +205,12 @@ def parse(text: str, limits: Limits = DEFAULT_LIMITS) -> Parsed:
                 bad.append((number, raw[:80]))
             continue
         level = int(match.group(1))
-        xref, tag, value_text = match.group(2), match.group(3).upper(), match.group(4)
+        xref, written, value_text = match.group(2), match.group(3), match.group(4)
+        tag = tags.get(written)
+        if tag is None:
+            tag = written.upper()
+            if len(tags) < MAX_KEPT_TAGS:
+                tags[written] = tag
         if level > limits.max_depth:
             raise GedcomError(
                 "too_deep", f"Line {number} nests deeper than {limits.max_depth} levels", number
@@ -173,7 +220,7 @@ def parse(text: str, limits: Limits = DEFAULT_LIMITS) -> Parsed:
             raise GedcomError("too_much_text", "The file holds more text than allowed", number)
         if tag in ("CONC", "CONT") and level > 0 and stack and stack[-1].level == level - 1:
             parent = stack[-1]
-            value = joined.setdefault(id(parent), _Value(parent.value or ""))
+            value = joined.setdefault(id(parent), _Value(parent))
             piece = ("\n" if tag == "CONT" else "") + (value_text or "")
             if value.length + len(piece) > limits.max_value:
                 if value.length < limits.max_value:
@@ -207,22 +254,18 @@ def parse(text: str, limits: Limits = DEFAULT_LIMITS) -> Parsed:
                 continue
             # A skipped level (1 then 3) hangs under the line above.
             node = Node(level, tag, value_text, xref, number)
-            stack[-1].children.append(node)
+            stack[-1].add(node)
             stack.append(node)
         if value_text is not None and len(value_text) > limits.max_value:
             node.value = value_text[: limits.max_value]
             cut += 1
+        if tag in ("NOTE", "SNOTE"):
+            notes += 1
         last = node
-    # Join the CONC / CONT parts (by the node's identity) in one pass.
-    if joined:
-        pending = list(records)
-        while pending:
-            node = pending.pop()
-            value = joined.get(id(node))
-            if value is not None:
-                node.value = "".join(value.parts)
-            pending.extend(node.children)
-    parsed = Parsed(records, number, bad, bad_count, wrapped, cut, unstorable)
+    # Join the CONC / CONT parts.
+    for value in joined.values():
+        value.node.value = "".join(value.parts)
+    parsed = Parsed(records, number, bad, bad_count, wrapped, cut, source.unstorable, notes)
     parsed.version = _version(records)
     _unescape(records, parsed.version)
     return parsed
@@ -249,4 +292,4 @@ def _unescape(records: list[Node], version: str | None) -> None:
         pending.extend(node.children)
 
 
-__all__ = ["GedcomError", "Limits", "Node", "Parsed", "clean", "is_v7", "parse"]
+__all__ = ["GedcomError", "Limits", "Node", "Parsed", "clean", "is_v7", "parse", "too_many_lines"]

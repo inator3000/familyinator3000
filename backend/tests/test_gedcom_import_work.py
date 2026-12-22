@@ -28,7 +28,7 @@ from tests.gedcom_support import imported, lines, upload
 BACKEND = Path(__file__).parents[1]
 # Seconds: hundreds of times what a file takes, a small part of what it took.
 STOP_AFTER = 120
-MANY = 2_000_000
+MANY = 1_000_000
 HEAD = "0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR UTF-8\n"
 END = "\n0 TRLR\n"
 PERSON = "0 @I1@ INDI\n"

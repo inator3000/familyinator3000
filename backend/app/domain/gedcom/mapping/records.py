@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from app.domain import dates
@@ -213,11 +214,11 @@ def raw(node: Node) -> Raw:
     return top
 
 
-@dataclass
+@dataclass(slots=True)
 class Kept:
     """Raw lines kept on a record and the hints to write it back."""
 
-    ext: list[Raw] = field(default_factory=list)
+    ext: Sequence[Raw] = field(default_factory=list)
     orig: dict = field(default_factory=dict)
 
     def data(self) -> dict | None:
@@ -229,7 +230,7 @@ class Kept:
         return out or None
 
 
-@dataclass
+@dataclass(slots=True)
 class CitationRec(Kept):
     source_xref: str | None = None
     # A 5.5.1 inline source (``SOUR text``): its own new source.
@@ -240,7 +241,7 @@ class CitationRec(Kept):
     note: str | None = None
 
 
-@dataclass
+@dataclass(slots=True)
 class MediaRef(Kept):
     key: str = ""
     # The rectangle in pixels: top, left, height, width (GEDCOM 7 CROP).
@@ -248,7 +249,7 @@ class MediaRef(Kept):
     primary: bool = False
 
 
-@dataclass
+@dataclass(slots=True)
 class MediaRec(Kept):
     key: str = ""
     xref: str | None = None
@@ -262,7 +263,7 @@ class MediaRec(Kept):
     place: PlaceRef | None = None
 
 
-@dataclass
+@dataclass(slots=True)
 class PlaceRef:
     text: str
     # Jurisdictions from the smallest to the largest.
@@ -272,13 +273,13 @@ class PlaceRef:
     longitude: float | None = None
 
 
-@dataclass
+@dataclass(slots=True)
 class Participant:
     xref: str
     role: str
 
 
-@dataclass
+@dataclass(slots=True)
 class EventRec(Kept):
     type: str = "custom"
     custom_type: str | None = None
@@ -287,12 +288,12 @@ class EventRec(Kept):
     place: PlaceRef | None = None
     description: str | None = None
     note: str | None = None
-    citations: list[CitationRec] = field(default_factory=list)
-    media: list[MediaRef] = field(default_factory=list)
+    citations: Sequence[CitationRec] = field(default_factory=list)
+    media: Sequence[MediaRef] = field(default_factory=list)
     participants: list[Participant] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class NameRec(Kept):
     type: str = "birth"
     given: str | None = None
@@ -306,7 +307,7 @@ class NameRec(Kept):
     citations: list[CitationRec] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class ChildOf(Kept):
     family_xref: str = ""
     relation1: str = "birth"
@@ -314,7 +315,7 @@ class ChildOf(Kept):
     citations: list[CitationRec] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class PersonRec(Kept):
     xref: str = ""
     sex: str = "unknown"
@@ -330,7 +331,7 @@ class PersonRec(Kept):
     line: int = 0
 
 
-@dataclass
+@dataclass(slots=True)
 class FamilyRec(Kept):
     xref: str = ""
     partner1: str | None = None
@@ -343,7 +344,7 @@ class FamilyRec(Kept):
     media: list[MediaRef] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class RepositoryRec(Kept):
     xref: str = ""
     name: str = ""
@@ -353,7 +354,7 @@ class RepositoryRec(Kept):
     note: str | None = None
 
 
-@dataclass
+@dataclass(slots=True)
 class SourceRec(Kept):
     xref: str = ""
     title: str = ""
@@ -368,7 +369,7 @@ class SourceRec(Kept):
     media: list[MediaRef] = field(default_factory=list)
 
 
-@dataclass
+@dataclass(slots=True)
 class Header:
     gedcom_version: str | None = None
     program: str | None = None
@@ -379,7 +380,7 @@ class Header:
     place_form: list[str] | None = None
 
 
-@dataclass
+@dataclass(slots=True)
 class Report:
     """What the mapping saw: counts and a few examples per warning."""
 
@@ -395,7 +396,7 @@ class Report:
                 found.append(example[:200])
 
 
-@dataclass
+@dataclass(slots=True)
 class Archive:
     header: Header
     people: list[PersonRec]

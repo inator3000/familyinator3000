@@ -123,17 +123,6 @@ def _duplicates(
     return count, examples
 
 
-def _notes(read: packages.Read) -> int:
-    count = 0
-    pending = list(read.parsed.records)
-    while pending:
-        node = pending.pop()
-        if node.tag in ("NOTE", "SNOTE"):
-            count += 1
-        pending.extend(node.children)
-    return count
-
-
 def _warnings(report: mapping.Report, read: packages.Read) -> list[dict]:
     out = [
         {"code": code, "count": count, "examples": report.examples.get(code, [])}
@@ -255,7 +244,7 @@ def _measure(read: packages.Read, resolver: Resolver, known: list, file_limits_m
             "sources": len(archive.sources),
             "repositories": len(archive.repositories),
             "citations": citations,
-            "notes": _notes(read),
+            "notes": read.parsed.notes,
             "media_files": len(archive.media),
             "media_links": media_links,
             "places": places["distinct"],

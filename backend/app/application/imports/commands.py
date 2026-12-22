@@ -24,6 +24,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
 from app.application.archive import store
+from app.application.archive.summaries import forget_kept
 from app.application.imports import package as packages
 from app.application.imports.changes import changes_since, changes_since_many, is_untouched
 from app.application.imports.preview import (
@@ -179,6 +180,8 @@ async def _preview(
     file_limits: FileLimits,
 ) -> tuple[dict, int]:
     async with packages.read_slot():
+        # Room for the file: the archives' kept snapshots are read again when next needed.
+        forget_kept()
         read = await anyio.to_thread.run_sync(_read, path, override, limits)
         try:
             preview = await measure(db, workspace_id, read, file_limits.max_bytes)

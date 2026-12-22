@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import codecs
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from app.domain.gedcom import ansel
@@ -71,6 +72,9 @@ _CHAR_LINE = re.compile(rb"(?:^|[\r\n])[ \t]*+1[ \t]++CHAR[ \t]++([^\r\n]*)")
 # A Cyrillic word in Windows-1251: three or more letters from 0xC0–0xFF
 # (and ё / Ё, і / І, ї / Ї, є / Є, ґ / Ґ).
 _CP1251_WORD = re.compile(rb"[\xc0-\xff\xa8\xb8\xb2\xb3\xaf\xbf\xaa\xba\xa5\xb4]{3,}")
+_BREAK = re.compile(rb"\r\n|\r|\n")
+# How much of a file is decoded at a time, in bytes (a longer line is decoded whole).
+BLOCK = 1024 * 1024
 _HIGH = re.compile(rb"[\x80-\xff]")
 _HIGH_BYTES = bytes(range(0x80, 0x100))
 _HIGH_WORD = re.compile(rb"(?<![A-Za-z\x80-\xff])[A-Za-z]*+[\x80-\xff][A-Za-z\x80-\xff]*+")
@@ -110,8 +114,11 @@ def _normalised(declared: str) -> str | None:
 
 
 def _is_utf8(data: bytes) -> bool:
+    decoder = codecs.getincrementaldecoder("utf-8")()
     try:
-        data.decode("utf-8")
+        for start in range(0, len(data), BLOCK):
+            decoder.decode(data[start : start + BLOCK])
+        decoder.decode(b"", final=True)
     except UnicodeDecodeError:
         return False
     return True
@@ -191,15 +198,72 @@ def detect(data: bytes, override: str | None = None) -> tuple[str, str | None, s
     return ("utf-8" if not has_high else "windows-1252"), declared, "default"
 
 
+class Reader:
+    """A file's text a piece at a time, so the whole of it is never in memory: one
+    character outside Latin would make every character of it take two or four bytes."""
+
+    def __init__(self, data: bytes, override: str | None = None) -> None:
+        self.encoding, self.declared, self.reason = detect(data, override)
+        self.replaced = 0
+        self._data = data
+        self._start = 0
+        if self.reason == "bom":
+            self._start = 3 if self.encoding == "utf-8" else 2
+
+    @property
+    def _wide(self) -> bool:
+        return self.encoding.startswith("utf-16")
+
+    def line_count(self) -> int | None:
+        """How many lines the file has; None where that takes decoding it (UTF-16)."""
+
+        if self._wide:
+            return None
+        data = self._data
+        return data.count(b"\n") + data.count(b"\r") - data.count(b"\r\n") + 1
+
+    def pieces(self) -> Iterator[str]:
+        """The text in order; every piece but the last ends with a line break."""
+
+        self.replaced = 0
+        if self._wide:
+            yield from self._wide_pieces()
+            return
+        data, start = self._data, self._start
+        while start < len(data):
+            found = _BREAK.search(data, start + BLOCK)
+            end = found.end() if found is not None else len(data)
+            text, replaced = _decode_as(data[start:end], self.encoding)
+            self.replaced += replaced
+            yield text
+            start = end
+
+    def _wide_pieces(self) -> Iterator[str]:
+        decoder = codecs.getincrementaldecoder(self.encoding)(errors="replace")
+        held: list[str] = []
+        for start in range(self._start, len(self._data), BLOCK):
+            block = self._data[start : start + BLOCK]
+            text = decoder.decode(block, final=start + BLOCK >= len(self._data))
+            self.replaced += text.count("\ufffd")
+            # A CR at the very end may be half of a line break.
+            cut = max(text.rfind("\n"), text.rfind("\r", 0, max(len(text) - 1, 0))) + 1
+            held.append(text[:cut])
+            if cut:
+                yield "".join(held)
+                held.clear()
+                held.append(text[cut:])
+            else:
+                held.append(text)
+        if rest := "".join(held):
+            yield rest
+
+    def result(self, text: str = "") -> Decoded:
+        return Decoded(text, self.encoding, self.declared, self.reason, self.replaced)
+
+
 def decode(data: bytes, override: str | None = None) -> Decoded:
-    encoding, declared, reason = detect(data, override)
-    if reason == "bom":
-        bom = {"utf-8": codecs.BOM_UTF8, "utf-16-le": codecs.BOM_UTF16_LE}.get(
-            encoding, codecs.BOM_UTF16_BE
-        )
-        data = data[len(bom) :]
-    text, replaced = _decode_as(data, encoding)
-    return Decoded(text, encoding, declared, reason, replaced)
+    reader = Reader(data, override)
+    return reader.result("".join(reader.pieces()))
 
 
-__all__ = ["ENCODINGS", "Decoded", "decode", "detect", "label", "looks_cp1251"]
+__all__ = ["ENCODINGS", "Decoded", "Reader", "decode", "detect", "label", "looks_cp1251"]

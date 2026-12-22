@@ -32,6 +32,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
+from app.application.archive.summaries import forget_kept
 from app.application.imports import changes
 from app.application.imports import package as packages
 from app.application.imports.changes import made_events
@@ -220,6 +221,7 @@ async def _import_run(
     choices: dict[tuple[str, str], str],
 ) -> Lease:
     path = archives.path(workspace_id, job_id)
+    forget_kept()  # room for the file, as in its preview
     read = await anyio.to_thread.run_sync(
         packages.read, path, override, packages.limits_from(import_limits)
     )

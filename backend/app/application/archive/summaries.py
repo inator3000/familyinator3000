@@ -8,6 +8,8 @@ generations down, partners and siblings) and which facts have a citation.
 
 from __future__ import annotations
 
+import asyncio
+import weakref
 from collections import OrderedDict, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
@@ -37,9 +39,15 @@ from db.models import Event, Person, PersonName, Portrait
 PARTIAL_SNAPSHOT_LIMIT = 2000
 # Whole-archive snapshots kept between requests, by (workspace, revision, viewer's
 # day): People and Dashboard read every summary, and a kept snapshot keeps the
-# summaries it already worked out. A few, for a few archives and time zones.
+# summaries it already worked out. A few, for a few archives and time zones, and only
+# as many as hold ``KEPT_PEOPLE`` between them (the newest whatever its size): one takes
+# tens of megabytes per thousand people. An archive's outdated ones go at once.
 _KEPT: OrderedDict[tuple, Snapshot] = OrderedDict()
 KEPT_SNAPSHOTS = 4
+KEPT_PEOPLE = 10_000
+# One whole-archive snapshot is built at a time (a lock per event loop): a page asks for
+# several at once, and each would hold the archive again.
+_BUILDING: weakref.WeakKeyDictionary = weakref.WeakKeyDictionary()
 
 
 @dataclass
@@ -350,6 +358,26 @@ def kept_snapshot(workspace_id: UUID, today: date | None = None) -> Snapshot | N
     return _KEPT.get((workspace_id, revisions.revision(workspace_id), today or clock.today()))
 
 
+def forget_kept(workspace_id: UUID | None = None) -> None:
+    """Drop the archive's kept snapshots that are out of date; without an archive, all."""
+
+    current = None if workspace_id is None else revisions.revision(workspace_id)
+    for key in list(_KEPT):
+        if workspace_id is None or key[0] == workspace_id and key[1] != current:
+            del _KEPT[key]
+
+
+def _keep(key: tuple, built: Snapshot) -> None:
+    if key[1] != revisions.revision(key[0]):
+        return  # the archive changed while this was read
+    _KEPT[key] = built
+    while len(_KEPT) > 1 and (
+        len(_KEPT) > KEPT_SNAPSHOTS
+        or sum(len(kept.people) for kept in _KEPT.values()) > KEPT_PEOPLE
+    ):
+        _KEPT.popitem(last=False)
+
+
 async def snapshot(
     db: AsyncSession,
     workspace_id: UUID,
@@ -363,13 +391,40 @@ async def snapshot(
     The whole archive's (no ``person_ids``, no ``rows``) is kept until the archive
     changes or the viewer's day does (``revisions``); its rows are read-only."""
 
-    key = None
-    if person_ids is None and rows is None:
-        # Taken before anything is read: a write committed meanwhile makes it stale.
-        key = (workspace_id, revisions.revision(workspace_id), today or clock.today())
-        if (kept := _KEPT.get(key)) is not None:
-            _KEPT.move_to_end(key)
+    if person_ids is not None or rows is not None:
+        return await _build(db, workspace_id, person_ids, rows, today)
+    today = today or clock.today()
+    if (kept := _kept(workspace_id, today)) is not None:
+        return kept
+    # Connected before it waits: the one that builds must never need a connection that
+    # those waiting for it hold.
+    await db.connection()
+    async with _BUILDING.setdefault(asyncio.get_running_loop(), asyncio.Lock()):
+        if (kept := _kept(workspace_id, today)) is not None:
             return kept
+        forget_kept(workspace_id)
+        # Taken before anything is read: a write committed meanwhile makes it stale.
+        key = (workspace_id, revisions.revision(workspace_id), today)
+        built = await _build(db, workspace_id, None, None, today)
+        _keep(key, built)
+        return built
+
+
+def _kept(workspace_id: UUID, today: date) -> Snapshot | None:
+    key = (workspace_id, revisions.revision(workspace_id), today)
+    kept = _KEPT.get(key)
+    if kept is not None:
+        _KEPT.move_to_end(key)
+    return kept
+
+
+async def _build(
+    db: AsyncSession,
+    workspace_id: UUID,
+    person_ids: Iterable[UUID] | None,
+    rows: store.GraphRows | None,
+    today: date | None,
+) -> Snapshot:
     rows = rows or await store.load_graph(db, workspace_id)
     statement = select(Person).where(Person.workspace_id == workspace_id)
     needed: set[UUID] | None = None
@@ -409,7 +464,7 @@ async def snapshot(
             family_events[item.participant.family_id].append(item.event)
             family_parts[item.participant.family_id].append(item)
     today = today or clock.today()
-    built = Snapshot(
+    return Snapshot(
         rows,
         people,
         names,
@@ -423,8 +478,3 @@ async def snapshot(
         family_parts=family_parts,
         workspace_id=workspace_id,
     )
-    if key is not None:
-        _KEPT[key] = built
-        while len(_KEPT) > KEPT_SNAPSHOTS:
-            _KEPT.popitem(last=False)
-    return built

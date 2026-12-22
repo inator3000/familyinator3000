@@ -31,7 +31,7 @@ class _Mapper(PeopleMapper, FamilyMapper, SourceMapper, MediaMapper, EventMapper
         if plac is not None and plac.text("FORM"):
             header.place_form = [part.strip() for part in plac.text("FORM").split(",")]  # type: ignore[union-attr]
 
-    def run(self) -> Archive:
+    def run(self, *, consume: bool = False) -> Archive:
         records = self.parsed.records
         head = next((record for record in records if record.tag == "HEAD"), None)
         if head is not None:
@@ -40,6 +40,8 @@ class _Mapper(PeopleMapper, FamilyMapper, SourceMapper, MediaMapper, EventMapper
             self.report.warn("no_header")
         people, families, sources, repositories, others = [], [], [], [], []
         for record in records:
+            # Pointers to these records need their tags only: their lines can go once read.
+            done = consume and record.tag in ("INDI", "FAM", "SOUR", "REPO")
             tag = record.tag
             if tag == "INDI":
                 people.append(self.person(record))
@@ -57,6 +59,8 @@ class _Mapper(PeopleMapper, FamilyMapper, SourceMapper, MediaMapper, EventMapper
             else:
                 others.append(raw(record))
                 self.report.tags[tag] += 1
+            if done:
+                record.children = ()
         for record in records:
             if record.tag == "OBJE" and record.xref and record.xref not in self.media:
                 items = self._media_from(record, record.xref)
@@ -75,5 +79,11 @@ class _Mapper(PeopleMapper, FamilyMapper, SourceMapper, MediaMapper, EventMapper
         )
 
 
-def map_archive(parsed: Parsed) -> Archive:
-    return _Mapper(parsed).run()
+def map_archive(parsed: Parsed, *, consume: bool = False) -> Archive:
+    """The file's records. ``consume`` takes them apart on the way, so the lines and what
+    they become are not both in memory: ``parsed`` has no records afterwards."""
+
+    archive = _Mapper(parsed).run(consume=consume)
+    if consume:
+        parsed.records = []
+    return archive

@@ -303,6 +303,7 @@ def open_media_zip(path: Path, max_entries: int) -> Package:
 @dataclass
 class Read:
     package: Package
+    # Its text is empty and ``parsed`` has no records: ``archive`` is what they became.
     decoded: encoding.Decoded
     parsed: lines.Parsed
     archive: mapping.Archive
@@ -313,21 +314,21 @@ def read(path: Path, override: str | None, limits: PackageLimits = PackageLimits
 
     package, data = open_package(path, limits)
     try:
-        decoded = encoding.decode(data, override)
+        text = encoding.Reader(data, override)
         del data
+        # Counted first: refusing a file takes no memory for its lines.
+        if (text.line_count() or 0) > limits.line_limits.max_lines:
+            raise lines.too_many_lines(limits.line_limits)
         try:
-            parsed = lines.parse(decoded.text, limits.line_limits)
-            archive = mapping.map_archive(parsed)
+            parsed = lines.parse(text.pieces(), limits.line_limits)
+            decoded = text.result()
+            del text
+            has_header = any(record.tag == "HEAD" for record in parsed.records)
+            archive = mapping.map_archive(parsed, consume=True)
         except RecursionError as error:
             raise GedcomError("too_deep", "The file nests too deeply") from error
-        if not any(record.tag == "HEAD" for record in parsed.records) and not (
-            archive.people or archive.families
-        ):
+        if not has_header and not (archive.people or archive.families):
             raise GedcomError("not_gedcom", "This is not a GEDCOM file")
-        # The text lives on in the parsed lines; drop the copy.
-        decoded = encoding.Decoded(
-            "", decoded.encoding, decoded.declared, decoded.reason, decoded.replaced
-        )
         return Read(package, decoded, parsed, archive)
     except BaseException:
         package.close()
