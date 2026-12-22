@@ -178,6 +178,37 @@ async def stored_links(api_database) -> set[tuple[str, str]]:
         return {(link["target"], link["id"]) for links in rows for link in links}
 
 
+async def test_a_place_cleared_since_takes_the_coordinates_of_the_next_photo(
+    owner, api_database, stores
+):
+    from tests.gedcom_support import run_worker
+
+    place = await owner.ok("POST", "/api/places", {"names": [{"name": "Lone hill"}]})
+    route = f"/api/places/{place['id']}"
+    record = "0 @O{0}@ OBJE\n1 FILE {0}.jpg\n1 _PLAC Lone hill\n2 MAP\n3 LATI N4{0}\n3 LONG E30"
+    text = lines(
+        "0 @I1@ INDI", "1 NAME Olena /Kravets/", *(f"1 OBJE @O{n}@" for n in range(1, 5)),
+        *(record.format(n) for n in range(1, 5)),
+    )  # fmt: skip
+    # The first photo is in the import's ZIP: the import itself gives the place coordinates.
+    job = await imported(
+        owner, api_database, stores, zipped({"f.ged": text.encode(), "1.jpg": photo()}), "f.zip"
+    )
+    assert (await owner.ok("GET", route))["latitude"] == 41
+    for number in (2, 3):
+        await owner.ok("PATCH", route, {"latitude": None, "longitude": None})
+        assert (await attach(owner, f"{number}.jpg"))["attached"] == 1
+        assert (await owner.ok("GET", route))["latitude"] == 40 + number
+    # Nothing to give any more: the place has its own.
+    assert (await attach(owner, "4.jpg"))["attached"] == 1
+    assert (await owner.ok("GET", route))["latitude"] == 43
+
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
+
+    assert (await owner.ok("GET", route))["latitude"] is None
+
+
 async def test_the_undo_takes_back_what_a_photo_added_later_gave_a_place(
     owner, api_database, stores
 ):
@@ -219,6 +250,22 @@ async def test_a_missing_file_forgets_what_was_deleted(owner, api_database, stor
     assert kept["links"] == len(kept["targets"]) == entry["links"] - 1
     assert target["id"] not in {item["id"] for item in kept["targets"]}
     assert (gone, target["id"]) not in await stored_links(api_database)
+
+
+async def test_a_family_that_goes_with_its_last_child_is_forgotten(owner, api_database, stores):
+    text = lines(
+        "0 @I1@ INDI", "1 NAME Taras /Bilyk/", "1 FAMC @F1@",
+        "0 @F1@ FAM", "1 CHIL @I1@", "1 OBJE", "2 FILE children.jpg",
+    )  # fmt: skip
+    await imported(owner, api_database, stores, text.encode())
+    ((kind, family),) = await stored_links(api_database)
+    assert kind == "family"
+    (taras,) = (await owner.ok("GET", "/api/people"))["items"]
+
+    await owner.ok("DELETE", f"/api/families/{family}/children/{taras['id']}")
+
+    assert await stored_links(api_database) == set()
+    assert (await missing(owner))["total"] == 1
 
 
 async def test_deleting_a_person_takes_their_own_events_off_the_missing_files(

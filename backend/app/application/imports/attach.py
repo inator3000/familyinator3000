@@ -166,24 +166,40 @@ async def give_place(
     """The place its record gave it. Places made for it are the import's, as the run's are."""
 
     place_id = await resolver.resolve(db, item.place)
-    rows = [(created, NO_PART, {"created": True}) for created in resolver.created]
-    # A place of the archive that had none got its coordinates: the undo takes them back.
-    rows += [
-        (place, import_id, {"coordinates": [latitude, longitude]})
-        for place, latitude, longitude in resolver.coordinated
-    ]
-    for record_id, part_id, data in rows:
+    for created in resolver.created:
         db.add(
             GedcomRecord(
                 workspace_id=workspace_id,
                 import_id=import_id,
                 kind="place",
-                record_id=record_id,
-                part_id=part_id,
-                data=data,
+                record_id=created,
+                part_id=NO_PART,
+                data={"created": True},
             )
         )
     resolver.created.clear()
+    # A place of the archive that had none got its coordinates: the undo takes them back. The
+    # import may have given it some before, cleared since: its one row says the ones it has now.
+    for filled, latitude, longitude in resolver.coordinated:
+        row = await db.scalar(
+            select(GedcomRecord).where(
+                GedcomRecord.workspace_id == workspace_id,
+                GedcomRecord.kind == "place",
+                GedcomRecord.record_id == filled,
+                GedcomRecord.part_id == import_id,
+            )
+        )
+        if row is None:
+            row = GedcomRecord(
+                workspace_id=workspace_id,
+                import_id=import_id,
+                kind="place",
+                record_id=filled,
+                part_id=import_id,
+            )
+            db.add(row)
+        row.data = {"coordinates": [latitude, longitude]}
+        await db.flush()
     resolver.coordinated.clear()
     return place_id
 
