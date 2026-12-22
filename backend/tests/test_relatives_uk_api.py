@@ -123,7 +123,7 @@ async def test_each_relative_is_named_in_ukrainian_by_sex_line_and_link(api_data
 
 
 async def test_the_words_follow_the_shown_kind_and_an_ended_link(api_database):
-    """A family of kind unknown with an undated Marriage is shown married (#71): its partner
+    """A family of kind unknown with an undated Marriage is shown married: its partner
     is дружина, as on the card, and a step-parent from it is дружина батька; after a divorce
     the step-parent's and the stepchild's links say колишня, the partner row does not (as in
     English, where the family's dates say it)."""

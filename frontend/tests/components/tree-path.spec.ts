@@ -19,8 +19,7 @@ import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 import { signInAs } from '../support/signIn'
 
 // Relation and distance on the tree page's cards, the person panel's relation line (it shows
-// and hides the path),
-// and the path between two people drawn on the tree (#39, #40).
+// and hides the path), and the path between two people drawn on the tree.
 
 const id = (given: string, generation: number) =>
   mykola.people.find((p) => p.given === given && p.generation === generation)!.id

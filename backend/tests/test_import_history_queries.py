@@ -1,4 +1,4 @@
-"""The import history asks whether each import was touched in one batch (audit 2 B-P3):
+"""The import history asks whether each import was touched in one batch:
 the number of statements does not grow with the number of imports, and each import's answer
 is its own, as when it is asked alone."""
 

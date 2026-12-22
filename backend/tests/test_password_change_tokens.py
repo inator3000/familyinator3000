@@ -3,7 +3,7 @@
 A password change is the user's remedy for a stolen password, but whoever knew
 the old one could have minted an API token with it (minting needs only the
 password). ``revoke_api_tokens: true`` must end such a token in the same change;
-without it, tokens keep working as before (audit A-P2-1).
+without it, tokens keep working as before.
 """
 
 from __future__ import annotations

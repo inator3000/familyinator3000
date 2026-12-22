@@ -1,5 +1,5 @@
-"""A shared NOTE / SNOTE and an extension pointer under a PLAC come back on export (audit 2
-B-P2-4): the note's text is kept (written out under the place) and the pointer names the
+"""A shared NOTE / SNOTE and an extension pointer under a PLAC come back on export:
+the note's text is kept (written out under the place) and the pointer names the
 kept record it pointed to, not ``@VOID@`` (5.5.1 and 7.0)."""
 
 from __future__ import annotations

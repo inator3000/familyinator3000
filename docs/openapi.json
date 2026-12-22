@@ -3406,7 +3406,7 @@
       },
       "FamilyWarningOut": {
         "additionalProperties": false,
-        "description": "Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal).",
+        "description": "Something odd the archive keeps all the same (a warning, never a refusal).",
         "properties": {
           "ancestor_id": {
             "format": "uuid",

@@ -1,9 +1,8 @@
 """A commit whose acknowledgement is lost (the database applied it, the
 connection dropped before the answer came back) keeps the files of the rows
 it committed: photos of a batch upload, a replaced portrait and media
-attached to an imported archive stay downloadable (audit 2026-10-27
-D-P1-3). Runs on SQLite (FK on) and, with ``INATOR_TEST_POSTGRES_URL``, on
-PostgreSQL, where the transaction's status decides."""
+attached to an imported archive stay downloadable. Runs on
+SQLite (FK on) and, with ``INATOR_TEST_POSTGRES_URL``, on PostgreSQL, where the transaction's status decides."""
 
 from __future__ import annotations
 

@@ -18,7 +18,7 @@ import { path } from '../support/sources'
 
 const PHOTO = '01a1566f-0000-7000-8000-0000000000b1'
 
-// Audit 2 C-P3-1: the sheet a pin opens recovers from a failed load, and its photos fail alone.
+// The sheet a pin opens recovers from a failed load, and its photos fail alone.
 describe('the map’s place sheet', () => {
   let wrapper: ReturnType<typeof mount> | null = null
 

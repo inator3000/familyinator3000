@@ -105,7 +105,7 @@ async function toggle(key: Key, on: boolean) {
 // Offline the save and the read after it fail in one sentence: it is said once, with its Retry.
 const refusal = computed(() => (failure.value === loadFailure.value ? '' : failure.value))
 const isOn = (key: Key) => (state.value as Record<Key, boolean> | null)?.[key] ?? false
-// ui-kit#232: native Toggle retains a click's checked state when an async save is refused.
+// A native Toggle keeps a click's checked state when an async save is refused.
 // Keep the DOM on the confirmed value; a successful response updates modelValue normally.
 function keepConfirmed(event: Event, key: Key) {
   const input = event.target

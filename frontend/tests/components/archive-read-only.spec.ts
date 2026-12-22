@@ -1,5 +1,5 @@
-// While an import or undo of the archive runs, the archive is read-only (audit
-// B-P1-2): every page says «Import in progress — editing resumes when it finishes»
+// While an import or undo of the archive runs, the archive is read-only: every page
+// says «Import in progress — editing resumes when it finishes»
 // with the import's progress, or «Undo in progress — …» during an undo, its edit actions
 // are off, and a write that still meets the running job reads as that sentence and turns
 // the notice on.

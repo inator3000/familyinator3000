@@ -371,7 +371,7 @@ async def test_a_joined_family_keeps_the_earliest_marriage_as_preferred(
 async def test_events_that_differ_only_in_their_description_stay_two(
     api_database, file_store
 ) -> None:
-    # Audit 2 B-P1-1: «Teacher» and «Carpenter» in 1920 are two claims, not one event;
+    # «Teacher» and «Carpenter» in 1920 are two claims, not one event;
     # only the really equal occupation of 1910 becomes one, with the citations of both.
     alice = await member(api_database, "alice")
     one = await alice.person(name("Іван", "Вигаданий"))
@@ -418,7 +418,7 @@ async def test_events_that_differ_only_in_their_description_stay_two(
 
 async def _disagreeing_families(alice: Member) -> dict:
     """Petro and Oksana with their son Ivan; Petro entered again (Petro Melnyk) with
-    Oksana and Ivan, and there Ivan is Petro's adopted son (audit 2 B-P2-3)."""
+    Oksana and Ivan, and there Ivan is Petro's adopted son."""
 
     petro = await alice.person(name("Петро", "Мельник"), sex="male")
     twin = await alice.person(name("Petro", "Melnyk"), sex="male")

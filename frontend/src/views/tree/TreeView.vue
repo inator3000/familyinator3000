@@ -80,7 +80,7 @@ const page = ref<HTMLElement | null>(null)
  * Firefox on macOS), so its click closes the open window.
  */
 const viewButtonEl = ref<HTMLElement | null>(null)
-/** The export dialog, opened from its toolbar button (#44). */
+/** The export dialog, opened from its toolbar button. */
 const exporting = ref(false)
 function openExport() {
   viewOpen.value = false
@@ -533,7 +533,7 @@ function selectOnPath(id: string) {
   selected.value = id
   canvas.value?.centreOn(id)
 }
-// -- research mode (#43) ---------------------------------------------------------
+// -- research mode ---------------------------------------------------------
 
 /** Research mode: complete cards dim, the others count their gaps. A mode, not a setting: a
  * reload starts without it. */

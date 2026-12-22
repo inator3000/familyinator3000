@@ -629,7 +629,7 @@ function windowOf(
   }
 }
 
-/** The family's kind, from its id alone so the archives stay those of PR4: three in five
+/** The family's kind, from its id alone so the archives stay the same from run to run: three in five
  * married, one partners, one unknown (a marriage date then makes it a married couple's line). */
 function kindOf(id: string): 'married' | 'partners' | 'unknown' {
   let sum = 0
@@ -651,7 +651,7 @@ export function fuzzWindow(seed: number): FuzzWindow {
     .id
   const up = rng() < 0.4 ? 3 : Math.floor(rng() * 5)
   const down = rng() < 0.4 ? 2 : Math.floor(rng() * 4)
-  // The mode comes from the seed, so the archives, focuses and bounds stay those of PR4.
+  // The mode comes from the seed, so the archives, focuses and bounds stay the same from run to run.
   const mode = TREE_MODES[seed % TREE_MODES.length]!
   return { seed, focus, up, down, mode, archive, tree: windowOf(archive, focus, up, down, mode) }
 }

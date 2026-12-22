@@ -1,5 +1,5 @@
 /**
- * The browser's part of the tree export (#44): text measured in the app's fonts, the screen's
+ * The browser's part of the tree export: text measured in the app's fonts, the screen's
  * colours resolved, the portraits fetched and embedded, the PNG rasterised (ui-kit's `downloadBlob`
  * saves the file).
  * The picture itself is built by the pure `treeExport.ts`.

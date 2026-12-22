@@ -2,7 +2,7 @@
 an untouched import undoes whole; a change to its people, families, events or places, an
 addition on them by hand, a merge with one of its people, a later import using its place or
 its person made Home turns undo off with the reason, and the request then answers 409. A
-manual event on an imported person is never deleted (audit B-P1-1)."""
+manual event on an imported person is never deleted."""
 
 from __future__ import annotations
 

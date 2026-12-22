@@ -1,5 +1,5 @@
-"""While an import or undo of the archive runs, the archive is read-only (audit
-B-P1-2): every archive write answers 409 ``import.in_progress``, reads stay open, the
+"""While an import or undo of the archive runs, the archive is read-only: every
+archive write answers 409 ``import.in_progress``, reads stay open, the
 import's own controls and a member's own settings too. So a Cancel never meets manual work;
 should a write slip in all the same, the Cancel keeps what the import wrote rather than
 delete a touched record."""
@@ -48,7 +48,7 @@ def between_chunks(monkeypatch, action) -> dict:
 async def test_a_write_during_the_import_answers_409_and_cancel_leaves_nothing(
     owner, api_database, stores, monkeypatch
 ) -> None:
-    """The audit's repro turned around: the manual event is refused, so the Cancel that
+    """The manual event is refused, so the Cancel that
     follows removes the import whole and deletes nobody's work."""
 
     async def write_then_cancel(import_id, seen) -> None:

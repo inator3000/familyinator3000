@@ -1,4 +1,4 @@
-"""Every route against another workspace's ids (audit A-P2-1): backend-kit's
+"""Every route against another workspace's ids: backend-kit's
 cross-workspace probe calls each id-taking route as workspace A with workspace
 B's ids, and must get exactly what an id that never existed gets, with nothing of
 B's in any answer and nothing of B's changed; A's own ids must get through.
@@ -710,7 +710,7 @@ async def test_no_route_tells_another_workspace_apart_from_nothing(api_database,
     assert len(report.probed) > 60, report.probed
 
 
-# Tables with a workspace_id that are not WorkspaceOwnedMixin models (A-P3-4): each
+# Tables with a workspace_id that are not WorkspaceOwnedMixin models: each
 # keyed by the workspace in its primary key, and every query names it by hand.
 NOT_OWNED_MODELS = {
     "workspace_memberships": "backend-kit auth: who may open a workspace, read per user",

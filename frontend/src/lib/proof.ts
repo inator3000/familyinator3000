@@ -6,7 +6,7 @@ import { PROOF_LABELS, type ProofState } from './sources'
 type Citation = components['schemas']['CitationOut']
 export type SourceRef = components['schemas']['SourceRefOut']
 
-/** The legend's four marks: the three proof states and PR4's living dot. */
+/** The legend's four marks: the three proof states and the living dot. */
 export type MarkState = ProofState | 'living'
 
 export const LEGEND: { state: MarkState; label: string }[] = [

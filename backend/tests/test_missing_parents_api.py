@@ -1,6 +1,6 @@
 """The parents a person lacks, on their page as the tree and the research counters
 count them: the birth family and its empty slots, even after a birth parent is
-unlinked from a family that keeps an adoptive, foster or unknown one (PR #55)."""
+unlinked from a family that keeps an adoptive, foster or unknown one."""
 
 from __future__ import annotations
 

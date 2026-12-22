@@ -3,7 +3,7 @@ import { type ComponentPublicInstance, onBeforeUnmount, onMounted, ref, shallowR
 import { type Box, labelOverCard, type PlacedLabel, type View } from '../lib/treeOverlays'
 
 /**
- * Generation labels at the canvas's left edge (#42): small glass labels on the desktop, a
+ * Generation labels at the canvas's left edge: small glass labels on the desktop, a
  * narrow strip of vertical text on a phone. Each sits on its row's centre; they stay at the
  * left edge while the tree pans sideways. They take no input, so a drag over them pans. A
  * label over a card yields to it (fades), so a zoom or a pan never hides a card's name.

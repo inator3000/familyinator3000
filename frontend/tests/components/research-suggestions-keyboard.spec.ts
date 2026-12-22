@@ -33,7 +33,7 @@ function tabStops(root: Element): Element[] {
   )
 }
 
-// Audit 2 C-P2-1: every suggestion row was a focusable button that did nothing, with the real
+// Every suggestion row was a focusable button that did nothing, with the real
 // buttons inside it.
 describe('research suggestions by keyboard', () => {
   let wrapper: ReturnType<typeof mount> | null = null

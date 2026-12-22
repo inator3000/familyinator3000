@@ -1,4 +1,4 @@
-"""The Timeline's lifespans a page at a time (audit 2 C-P2-3): «Everyone» of a 4 373-person
+"""The Timeline's lifespans a page at a time: «Everyone» of a 4 373-person
 archive drew every bar at once. The chart now asks for pages as Events does; each page also
 says what the chart draws of the whole scope (how many per generation, the earliest year),
 so the year axis and the generations' counts do not move as pages come. SQLite and

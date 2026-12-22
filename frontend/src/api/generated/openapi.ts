@@ -3946,7 +3946,7 @@ export interface components {
         };
         /**
          * FamilyWarningOut
-         * @description Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal).
+         * @description Something odd the archive keeps all the same (a warning, never a refusal).
          */
         FamilyWarningOut: {
             /**

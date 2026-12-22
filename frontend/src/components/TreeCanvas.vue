@@ -467,7 +467,7 @@ function onWheel(event: WheelEvent) {
   zoomAt(Math.exp(-delta * 0.0015), point.x, point.y)
 }
 
-// -- overlays: generation labels (#42) and the minimap (#41) ---------------------
+// -- overlays: generation labels and the minimap ---------------------
 
 /** The labels' strip at the left edge: fitting and centring leave it free. */
 const labelStrip = computed(() => (props.generationLabels ? (props.compact ? 26 : 112) : 0))

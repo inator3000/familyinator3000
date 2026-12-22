@@ -7,7 +7,7 @@ first, at most ``limit`` per group, with the list's total and a link to it.
 The search has a time budget: once it is spent, the groups not asked yet
 answer ``timeout`` with no hits. Here that clock is the test's own and stands
 still unless a test moves it, so a slow CI runner cannot turn a group into an
-empty ``timeout`` (the release gate's flaky ``places[postgresql]``, #297).
+empty ``timeout`` (the release gate's flaky ``places[postgresql]``).
 """
 
 from __future__ import annotations

@@ -784,7 +784,7 @@ class PersonMergeMovesOut(StrictResponseModel):
 
 
 class FamilyWarningOut(StrictResponseModel):
-    """Something odd the archive keeps all the same (B-P3-2: a warning, never a refusal)."""
+    """Something odd the archive keeps all the same (a warning, never a refusal)."""
 
     code: Literal["family.partner_is_relative"] = Field(
         description="One partner is the other's ancestor (by birth or a legal link)"

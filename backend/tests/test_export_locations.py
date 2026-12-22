@@ -1,4 +1,4 @@
-"""Photo locations in an export (A-P3-2): the copies a ZIP export packs lose
+"""Photo locations in an export: the copies a ZIP export packs lose
 where each photo was taken unless the user keeps it; the archive's originals
 never change. ``locations.strip`` per format, then the export as a client
 gets it. Fictional coordinates only.
@@ -65,7 +65,7 @@ def _xmp_of(image: Image.Image) -> bytes:
     "marker", [0xFE, 0xE4, 0xEB, 0xE1], ids=["COM", "APP4", "APP11 (C2PA)", "another APP1"]
 )
 def test_a_location_in_a_segment_never_edited_means_the_file_cannot_be_cleaned(marker):
-    """A-P3-1: the stripper only looked into APP1 and APP13, so these came back as «clean»."""
+    """The stripper only looked into APP1 and APP13, so these came back as «clean»."""
 
     plain = _plain_jpeg()
     payload = b"urn:fictional-extension\x00" + XMP
@@ -406,7 +406,7 @@ XYZ = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")
 
 
 def test_a_samsung_motion_photo_keeps_its_video_without_a_place():
-    """#83 ⚑1: a Samsung motion photo keeps its MP4 in a SEF trailer.
+    """A Samsung motion photo keeps its MP4 in a SEF trailer.
     The EXIF GPS and the MP4's place go like Google's; the video stays where every
     SEF offset still finds it; a block that may name a place (MCC_Data: the network's
     country) goes with its entry, never the place."""
@@ -923,7 +923,7 @@ async def test_importing_the_export_lists_the_photo_left_out_as_missing(
 
 @pytest.mark.asyncio
 async def test_the_export_no_longer_names_a_samsung_motion_photo(owner, stores):
-    """#83 ⚑1: before, its trailer was unknown, so the photo went out with its
+    """Before, its trailer was unknown, so the photo went out with its
     location and only the summary named it."""
 
     xyz = _box(b"\xa9xyz", struct.pack(">HH", 14, 0) + b"+50.45+030.52/")

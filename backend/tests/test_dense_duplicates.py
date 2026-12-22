@@ -1,4 +1,4 @@
-"""An archive whose names all share one duplicate key (audit 2 C-P2-2): numbered
+"""An archive whose names all share one duplicate key: numbered
 placeholders, Fictional00001 … Fictional04373, are one key once the digits go, and the
 importer takes 4 373 of them in seconds. On it the Dashboard used to pair everyone with
 everyone on the request path (45 s, gigabytes, the whole server stalled). Now the server

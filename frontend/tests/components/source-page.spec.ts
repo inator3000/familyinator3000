@@ -88,7 +88,7 @@ describe('Source page', () => {
     await flushPromises()
   }
 
-  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  // A failed load showed its message and nothing to do about it.
   it('offers «Try again» when the source could not be loaded, and shows it after', async () => {
     failOnce(mocks.fetcher, `/sources/${S1}`)
     await visit()
@@ -115,7 +115,7 @@ describe('Source page', () => {
     expect(mykola.querySelector('blockquote')?.textContent).toContain('Born 14 May')
   })
 
-  // Audit A-P3-3: only the production CSP stopped a `javascript:` link.
+  // Only the production CSP stopped a `javascript:` link.
   it.each([
     'javascript:alert(1)',
     ' JavaScript:alert(1)',

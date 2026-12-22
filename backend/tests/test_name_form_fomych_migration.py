@@ -1,4 +1,4 @@
-"""``0016_name_form_fomych`` on SQLite and PostgreSQL (B-P3-3): an archive
+"""``0016_name_form_fomych`` on SQLite and PostgreSQL: an archive
 whose rules still give the seeded Фомович gets Фома → Фомич / Фомівна; one with its own
 Фома rule or its own ``а`` ending keeps what it chose; the downgrade takes back only what
 the migration wrote. A new archive gets the rule from the defaults."""

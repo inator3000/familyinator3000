@@ -13,7 +13,7 @@ import {
 
 /**
  * The whole drawn tree as small blocks, the focus in the brand colour, and the visible part
- * of the canvas as a frame (#41). On the desktop a click jumps there and the frame drags; on
+ * of the canvas as a frame. On the desktop a click jumps there and the frame drags; on
  * a phone it only shows while a pan or pinch is going on and takes no input.
  */
 const props = defineProps<{

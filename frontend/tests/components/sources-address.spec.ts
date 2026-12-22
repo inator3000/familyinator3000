@@ -60,7 +60,7 @@ describe('Sources and the address', () => {
     await flushPromises()
   }
 
-  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  // A failed load showed its message and nothing to do about it.
   it('offers «Try again» when the list could not be loaded, and loads it again', async () => {
     failOnce(mocks.fetcher, '/sources')
     await visit('/sources')

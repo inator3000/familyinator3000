@@ -2,7 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Settings → Archive → Names (after familyinator#276): the card has one switch, «Patronymics»,
+// Settings → Archive → Names: the card has one switch, «Patronymics»,
 // so it says that switch's state («Patronymics on» / «Patronymics off») instead of a count
 // («1 of 1 options on»). The real API client and store run; only the network is replaced.
 const mocks = vi.hoisted(() => {

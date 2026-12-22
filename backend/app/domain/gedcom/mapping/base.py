@@ -281,7 +281,7 @@ class MapperBase:
     def _notes_inline(self, node: Node, kept: Raw) -> Raw:
         """``kept`` (``raw(node)``) with each NOTE / SNOTE pointing to a shared note written as
         that note's text: the shared note records are not kept (``records._HANDLED_RECORDS``),
-        so the pointer could not be written back (audit 2 B-P2-4). As a shared note copied onto
+        so the pointer could not be written back. As a shared note copied onto
         a record: each copy cut to ``NOTE`` and counted against the file's text budget
         (``cut``), and one copy per place however often its lines point to it."""
 

@@ -13,7 +13,7 @@ import {
   viewFrame,
 } from '../../src/lib/treeOverlays'
 
-// Generation labels (#42) and the minimap's frame (#41), over the layout's rows and bounds.
+// Generation labels and the minimap's frame, over the layout's rows and bounds.
 
 const olena = { given: 'Olena', isHome: false }
 

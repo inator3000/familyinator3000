@@ -123,7 +123,7 @@ export const STATUS_TONES: Record<
 }
 
 /** Cancelled after a write slipped in while it ran: the server kept what it had imported
- * rather than delete edited records (audit B-P1-2). */
+ * rather than delete edited records. */
 export function keptOnCancel(job: Pick<ImportRecord, 'status' | 'done'>): boolean {
   return job.status === 'cancelled' && job.done > 0
 }

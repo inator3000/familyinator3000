@@ -1,4 +1,4 @@
-// The password change offers to end every API token too (audit A-P2-1): a token
+// The password change offers to end every API token too: a token
 // minted with a stolen password must die with the password when the user asks.
 // Ticking the option has to reach the backend as revoke_api_tokens: true.
 import { flushPromises, mount } from '@vue/test-utils'

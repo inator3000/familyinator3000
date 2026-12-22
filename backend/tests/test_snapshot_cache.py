@@ -1,5 +1,5 @@
-"""People and Dashboard keep the whole archive's snapshot between requests (audit
-B-P2-1); a kept one must never show an archive as it was: every committed write,
+"""People and Dashboard keep the whole archive's snapshot between requests;
+a kept one must never show an archive as it was: every committed write,
 row by row or in bulk, from a request or the import worker, and the viewer's next
 day make the next answer new. Fictional people; SQLite (FK on) and PostgreSQL.
 """

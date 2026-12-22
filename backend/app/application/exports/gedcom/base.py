@@ -294,7 +294,7 @@ class ExporterBase:
               kept: dict | None = None, tag: str = "PLAC",
               import_id: UUID | None = None) -> None:  # fmt: skip
         """The place; ``kept`` its file's other lines, with ``import_id`` the import they came
-        from (so a pointer among them names the record it pointed to, audit 2 B-P2-4)."""
+        from (so a pointer among them names the record it pointed to)."""
 
         index = self.snapshot.places
         if place_id is not None and place_id in index:

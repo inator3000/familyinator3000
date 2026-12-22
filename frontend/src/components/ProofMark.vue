@@ -4,7 +4,7 @@ import type { MarkState } from '../lib/proof'
 
 /**
  * The one glyph per state, the same on every screen: confirmed is a filled green dot with a
- * check, no source a hollow ring, a conflict a coral "!", living PR4's plain neutral dot.
+ * check, no source a hollow ring, a conflict a coral "!", living a plain neutral dot.
  * Shapes differ, not only colours. `label` makes it an image with that name; without it the
  * mark is decorative (the text next to it says the same).
  */

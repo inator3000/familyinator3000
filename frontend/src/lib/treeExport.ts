@@ -1,5 +1,5 @@
 /**
- * The tree as a picture (#44): the whole drawn window as one SVG, with the cards, family-side
+ * The tree as a picture: the whole drawn window as one SVG, with the cards, family-side
  * stripes, reference cards, wires and marriage labels of the tree page, and a title. The PNG
  * is the same SVG rasterised (`pngScale` caps its size).
  *

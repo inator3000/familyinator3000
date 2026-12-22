@@ -486,7 +486,7 @@ describe('merging a duplicate person', () => {
   })
 
   it('asks which claim to keep where the joined families disagree on a child, and sends it', async () => {
-    // Audit 2 B-P2-3: no stored conflict, the member picks at the merge.
+    // No stored conflict, the member picks at the merge.
     const conflict = {
       family_id: 'fam',
       child_id: 'ivan',

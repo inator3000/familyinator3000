@@ -1,4 +1,4 @@
-"""A partner who is the other partner's own ancestor (B-P3-2): the
+"""A partner who is the other partner's own ancestor: the
 family is saved, and every answer that shows it carries a warning that says what
 the two are to each other, in the member's relation language. Fictional people.
 """

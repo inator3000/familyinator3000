@@ -263,7 +263,7 @@ describe('the Upcoming card', () => {
       link.textContent?.includes('See all'),
     )!
     expect(seeAll.textContent!.trim()).toBe('See all 8')
-    // The card asks for its six rows only; the server counts the rest (audit 2 C-P2-3).
+    // The card asks for its six rows only; the server counts the rest.
     const asked = mocks.fetcher.mock.calls
       .map(([input]) => urlOf(input))
       .filter((url) => url.pathname === '/api/upcoming')
@@ -290,7 +290,7 @@ describe('the Upcoming card', () => {
   })
 
   it('says abt. / est. / calc., leaves the dead’s age out, names a month without a day', async () => {
-    // Settings → Upcoming dates (PR 3): the server marks what the switches let in.
+    // Settings → Upcoming dates: the server marks what the switches let in.
     items = [
       { ...item('birthday', [sofiia], 39, 0, '2026-10-25'), approx: 'abt.' },
       { ...item('birth', [stepan], 100, 1, '2026-10-26'), years: null },

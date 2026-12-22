@@ -155,7 +155,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(text).toContain('in 3 days')
   })
 
-  it('neither asks for nor draws the lifespans: the list comes first (audit 2 C-P2-3)', async () => {
+  it('neither asks for nor draws the lifespans: the list comes first', async () => {
     await visit('/timeline?scope=everyone&upcoming=14')
     expect(sent('/timeline/people')).toEqual([])
     expect(document.body.textContent).not.toContain('Lifespans')
@@ -167,7 +167,7 @@ describe('the Timeline’s Upcoming order', () => {
     expect(document.body.textContent).toContain('Lifespans')
   })
 
-  it('comes a page at a time, as the events: a year of a big archive (audit 2 C-P2-3)', async () => {
+  it('comes a page at a time, as the events: a year of a big archive', async () => {
     const days = DATES.slice()
     DATES.splice(
       0,
@@ -444,7 +444,7 @@ describe('the Timeline’s Upcoming order', () => {
         expect(reachesItsRowsEnd(orderControl()), address).toBe(true)
         if (address.includes('upcoming')) {
           expect(orderControl().parentElement!.contains(rangeButton())).toBe(true)
-          // The picker shares the row where both fit (#221): the switch starts from its
+          // The picker shares the row where both fit: the switch starts from its
           // labels' width and grows from there; started from the row's, it would push the
           // picker under it on every phone.
           const own = getComputedStyle(orderControl())

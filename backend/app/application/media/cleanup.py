@@ -66,7 +66,7 @@ async def store_then_commit[ResultT](
     it fails, the files are removed only when the transaction surely did not
     commit; a committed or unknown outcome (the acknowledgement lost with the
     connection, a cancellation) keeps them, so a row never names a deleted
-    file (the kit's ``write_all_then_commit``; audit 2026-10-27 D-P1-3).
+    file (the kit's ``write_all_then_commit``).
     """
 
     check = commit_check(lambda: AsyncSession(db.bind), model, list(files))

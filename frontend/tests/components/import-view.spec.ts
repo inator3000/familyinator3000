@@ -251,7 +251,7 @@ describe('the import popup', () => {
   })
 
   it('asks which claim to keep where two families of a couple disagree, and starts with it', async () => {
-    // Audit 2 B-P2-3: the review asks, the import keeps the answer.
+    // The review asks, the import keeps the answer.
     const disagreement = {
       child: '@I3@',
       child_name: 'Іван Гуменюк',

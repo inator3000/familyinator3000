@@ -1,4 +1,4 @@
-"""A big archive's Upcoming (audit 2 C-P2-3): «Next year» of 4 373 people was 12 MB of JSON
+"""A big archive's Upcoming: «Next year» of 4 373 people was 12 MB of JSON
 and every row at once. The Timeline now asks for it a page at a time, as Events, and a date
 names its people by what its row shows. SQLite and PostgreSQL."""
 

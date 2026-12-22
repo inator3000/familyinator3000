@@ -1,6 +1,6 @@
 """Which archive changed, counted per workspace, so a whole-archive snapshot can be
-kept between requests (audit B-P2-1: People and Dashboard rebuilt every summary of
-a 4 000-person archive on each request).
+kept between requests (People and Dashboard rebuilt every summary of a
+4 000-person archive on each request).
 
 Every write goes through a SQLAlchemy session's ``execute`` or flush: a request's
 unit of work, the import worker, a merge. Its flushed rows name their workspace

@@ -82,7 +82,7 @@ def _start(**variables: str) -> subprocess.CompletedProcess[str]:
 
 
 def test_two_addresses_in_the_public_origin_name_the_other_variable() -> None:
-    # What Misaka typed: both LAN addresses in the one variable.
+    # As people type it: both LAN addresses in the one variable.
     result = _start(
         BROWSER_SESSION_PUBLIC_ORIGIN="http://192.168.31.101:9100,http://10.12.255.5:9100",
         BROWSER_SESSION_ALLOW_INSECURE="1",

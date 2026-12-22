@@ -29,7 +29,7 @@ import {
 } from '../lib/treeExport'
 import { canvasMeasure, portraitUris, screenPalette, svgToPng } from '../lib/treeExportFiles'
 
-/** "Export image": the whole drawn tree as an SVG, or a PNG of it for messengers (#44). */
+/** "Export image": the whole drawn tree as an SVG, or a PNG of it for messengers. */
 const props = defineProps<{
   tree: Tree
   look: CardLook

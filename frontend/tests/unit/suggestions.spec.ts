@@ -181,7 +181,7 @@ describe('source suggestions', () => {
   })
 })
 
-// The rest of the Dashboard's "without a source" (#43).
+// The rest of the Dashboard's "without a source".
 describe('names and other events without a source', () => {
   it('asks for a source for the names, in the edit sheet', () => {
     const items = suggestionsFor(person({ suggestions: [item('names_source', { count: 2 })] }))

@@ -112,7 +112,7 @@ describe('Timeline', () => {
     await flushPromises()
   }
 
-  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  // A failed load showed its message and nothing to do about it.
   for (const [what, route] of [
     ['events', '/timeline'],
     ['lifespans', '/timeline/people'],
@@ -445,7 +445,7 @@ describe('Timeline', () => {
     expect(second.querySelector('a[href^="/places/"]')).toBeNull()
   })
 
-  it('draws Everyone of a big archive a page at a time, its axis and counts whole (audit 2 C-P2-3)', async () => {
+  it('draws Everyone of a big archive a page at a time, its axis and counts whole', async () => {
     // 250 cousins of Mykola's generation; the oldest, Hryhorii, comes on the last page.
     const cousins = Array.from({ length: 249 }, (_, i) =>
       lifespan(`Cousin${i}`, 0, { year: 1900 + (i % 50) }, null),

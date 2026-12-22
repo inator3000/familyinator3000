@@ -1,4 +1,4 @@
-"""Two FAM records of one couple import as one family (audit 2 B-P2-3):
+"""Two FAM records of one couple import as one family:
 a child link reads by partner, not by slot; the second record's evidence for a child
 the first already has is kept; and where the two disagree on how a child belongs to a
 parent, the review screen asks and the import keeps the answer. SQLite and, with

@@ -8,7 +8,7 @@ them as a conflict), and two families of the same couple become one, the target'
 (its children joined, the other's events moved: the importer's rule). Where the two
 say different things about how a child belongs to one of the couple, the target's
 family's claim stands unless the member picked the other (``Choices``; the preview
-lists them, audit 2 B-P2-3).
+lists them).
 
 A merge with one of an import's people turns that import's undo off
 (``imports.changes``). The photos an import named but never got (``MissingMedia``)
@@ -61,7 +61,7 @@ _EVENT_FIELDS = (
     "place_id",
     "place_text",
     # The fact itself for an occupation or another attribute: «Teacher» and «Carpenter»
-    # in 1920 are two claims (audit 2 B-P1-1).
+    # in 1920 are two claims.
     "description",
 )
 _CITATION_FIELDS = ("source_id", "page", "quality", "excerpt", "note")
@@ -784,7 +784,7 @@ class Merger:
     async def carry_beside(self, kind: str, old: UUID, new: UUID) -> None:
         """A name, event, citation or photo link that becomes one with ``new``: its kept
         GEDCOM lines join ``new``'s beside its own (``part_id = old``), as ``carry_kept``
-        does for a person, so the export still writes them (audit 2 B-P2-1)."""
+        does for a person, so the export still writes them."""
 
         rows = list(
             (

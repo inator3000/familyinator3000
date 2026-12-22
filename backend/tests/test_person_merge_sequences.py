@@ -1,5 +1,5 @@
 """A person merge keeps every piece of information through the operations that come
-after it (audit 2, fix round a2): import → merge → attach the missing photos →
+after it: import → merge → attach the missing photos →
 export. Each test follows one piece of information through such a sequence; SQLite
 and, with ``INATOR_TEST_POSTGRES_URL``, PostgreSQL."""
 
@@ -35,7 +35,7 @@ def _bilyk_with_missing_photos() -> bytes:
 async def test_missing_photos_of_a_merged_person_attach_to_the_survivor(
     owner, api_database, stores
 ):
-    # Audit 2 B-P2-5: the imported Taras (with three photos not in the upload: his own,
+    # The imported Taras (with three photos not in the upload: his own,
     # his birth's, his marriage's) is merged into Taras entered by hand, whose birth
     # 1901 and family with Ivanna are the same. Uploading the photos later puts each on
     # what stays: the survivor, his birth, his family.
@@ -311,7 +311,7 @@ def _records(text: str) -> dict[str, list[str]]:
 async def test_a_merge_keeps_the_gedcom_lines_of_what_it_joins(
     owner, api_database, stores, version
 ):
-    # Audit 2 B-P2-1: Ivan imported twice, each name and birth with its own extension
+    # Ivan imported twice, each name and birth with its own extension
     # line, the second's birth cited the same way as the first's but with an extension;
     # Observer points at the second Ivan and at his family. Merged, then exported as a
     # GEDZIP and imported again: every extension is still there, every pointer reaches

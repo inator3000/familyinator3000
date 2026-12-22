@@ -19,7 +19,7 @@ import archive from '../fixtures/research-hrytsenko.json'
 import { personEvent, personName, personRecord } from '../support/proofFixtures'
 import { signInAs } from '../support/signIn'
 
-// Research mode on the tree page (#43): complete cards dim, the others count their research
+// Research mode on the tree page: complete cards dim, the others count their research
 // suggestions (every suggestion, not only the gaps), the legend counts groups of
 // them and filters by each, everyone drawn with a parent missing gets an "add parents" ghost,
 // and the panel lists the person page's suggestions with their actions. The fixture is a

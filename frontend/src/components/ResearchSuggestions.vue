@@ -43,7 +43,7 @@ const emit = defineEmits<{ follow: [suggestion: Suggestion]; dismiss: [suggestio
       size="sm"
     />
     <component :is="card ? CardRows : 'div'" :class="{ 'fam-suggest__rows--standalone': !card }">
-      <!-- A row is no control of its own: Tab goes straight to its buttons (audit 2 C-P2-1). -->
+      <!-- A row is no control of its own: Tab goes straight to its buttons. -->
       <Row v-for="item in suggestions" :key="item.key" :interactive="false">
         <template v-if="!compact" #leading
           ><Icon aria-hidden="true" :size="18" class="fam-suggest__icon"

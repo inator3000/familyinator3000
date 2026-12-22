@@ -158,7 +158,7 @@ describe('the gallery', () => {
     return router
   }
 
-  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  // A failed load showed its message and nothing to do about it.
   it('offers «Try again» when the photos could not be loaded, and loads them again', async () => {
     failOnce(mocks.fetcher, '/media')
     await visit('/photos')

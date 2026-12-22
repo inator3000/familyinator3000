@@ -1,6 +1,6 @@
 /**
- * The tree page's overlays over the canvas: generation labels at the left edge (#42) and the
- * minimap (#41). Pure helpers over `layoutTree`'s nodes and bounds and the canvas's view
+ * The tree page's overlays over the canvas: generation labels at the left edge and the
+ * minimap. Pure helpers over `layoutTree`'s nodes and bounds and the canvas's view
  * (`x`, `y` in screen pixels, `k` the zoom), so both overlays read the drawn tree as it is.
  */
 import type { TreeLayout } from './treeLayout'

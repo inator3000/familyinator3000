@@ -231,7 +231,7 @@ def test_the_7_0_checker_finds_what_breaks_the_rules(rows, message):
 
 @pytest.mark.asyncio
 async def test_the_7_0_file_documents_every_extension_tag_it_writes(owner):
-    """B-P3-1: a 7.0 reader learns what ``_STAT`` and the other own tags mean
+    """A 7.0 reader learns what ``_STAT`` and the other own tags mean
     from ``HEAD.SCHMA``; the file still keeps the 7.0 rules."""
 
     from app.domain.gedcom.lines import parse

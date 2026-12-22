@@ -6,7 +6,7 @@ import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import { layoutTree } from '../../src/lib/treeLayout'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
-// The tree page's overlays: generation labels at the left edge (#42) and the minimap (#41).
+// The tree page's overlays: generation labels at the left edge and the minimap.
 // Mykola's window holds his grandparents to his grandchildren (generations -2…+2).
 
 const tree = { ...mykola, mode: 'direct', total: mykola.people.length, home_id: null } as Tree

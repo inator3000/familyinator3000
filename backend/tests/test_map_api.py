@@ -195,7 +195,7 @@ async def _start(url: str) -> tuple[int, str]:
         ("http://tile.example.org/{z}/{x}/{y}.png", "it is not https://"),
         ("tile.openstreetmap.org/{z}/{x}/{y}.png", "it is not https://"),
         ("https://tile.example.org/{z}/{x}.png", "{y} missing"),
-        # A field Leaflet cannot fill throws while the map draws (audit D-P2-1).
+        # A field Leaflet cannot fill throws while the map draws.
         ("https://tiles.example.test/{z}/{x}/{y}/{token}.png", "'{token}'"),
         ("https://tiles.example.test/{z}/{x}/{y}.png?v={ver", "'{ver'"),
         ("https://tiles.example.test/{z}/{x}/{y}}.png", "'}'"),

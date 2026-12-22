@@ -2,7 +2,7 @@
 the file» use Research's «Possible duplicates» rule (a name the same in any script and a
 birth within two years, or the same parents), a merge carries the merged person's kept
 GEDCOM lines to the survivor so the export still writes them, and two families of one
-couple in a file import as one (audit B-P2-2)."""
+couple in a file import as one."""
 
 from __future__ import annotations
 

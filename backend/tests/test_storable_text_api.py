@@ -1,4 +1,4 @@
-"""Free text a database can store, on both legs (audit A-P1-1, A-P2-2, D-P2-1).
+"""Free text a database can store, on both legs.
 
 A NUL in a name, a place, a title or a note answered 500 on PostgreSQL (and
 was stored on SQLite); a line break or a control character in a name or a

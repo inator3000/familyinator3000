@@ -166,7 +166,7 @@ describe('the Map page', () => {
     expect(credit.querySelector('a[href="https://www.openstreetmap.org/copyright"]')).not.toBeNull()
   })
 
-  // Audit 2 C-P3-2: a screen reader's «main» and heading jumps reach the map and its controls.
+  // A screen reader's «main» and heading jumps reach the map and its controls.
   it('is the page’s one main landmark, headed «Map», holding the map’s controls', async () => {
     await visit()
     const main = document.body.querySelectorAll('main, [role="main"]')
@@ -177,7 +177,7 @@ describe('the Map page', () => {
     expect(main[0]!.querySelector('[aria-label="Show photos on the map"]')).not.toBeNull()
   })
 
-  // Audit 2 C-P3-4: an icon beside words that say the same is decoration, no unnamed image.
+  // An icon beside words that say the same is decoration, no unnamed image.
   it('reads its controls without unnamed images', async () => {
     localStorage.setItem('familyinator.map.photos', 'on')
     await visit()
@@ -276,7 +276,7 @@ describe('the Map page', () => {
     expect(pins().length).toBeGreaterThan(0)
   })
 
-  // Audit 2 C-P2-4: a photo with GPS far from Ukraine, and no place with coordinates.
+  // A photo with GPS far from Ukraine, and no place with coordinates.
   const winnipeg = {
     id: '01a1566f-0000-7000-8000-0000000000b3',
     title: 'By the river',

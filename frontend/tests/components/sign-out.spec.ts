@@ -1,4 +1,4 @@
-// Protects kits audit E2-P2-1: when the server cannot confirm a sign-out, the local session
+// When the server cannot confirm a sign-out, the local session
 // is cleared anyway, so the app must leave the private pages: it opens the login page and
 // offers to retry the sign-out there instead of staying on the private page, without its
 // shell, telling the user to try again.
