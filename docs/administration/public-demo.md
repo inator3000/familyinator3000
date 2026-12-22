@@ -27,6 +27,7 @@ feature is disabled before you try to use it.
 | Invites and members | `sharing` |
 | API tokens | `tokens` |
 | Deleting a workspace | `workspace_delete` |
+| Adding and renaming workspaces | `workspaces` |
 | Settings → Instance | `admin` |
 | Web Push and ntfy, and therefore also the daily digest, which is sent as a push notification | `outgoing` |
 

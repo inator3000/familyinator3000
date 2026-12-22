@@ -17,7 +17,7 @@ import {
 } from '@inator3000/ui-kit/v2'
 import { kit, transport } from '../../api/client'
 import type { WorkspaceDetail } from '../../api/contracts'
-import { DEMO_UPLOADS_OFF, isDemo } from '../../lib/demo'
+import { DEMO_UPLOADS_OFF, DEMO_WORKSPACES_OFF, isDemo } from '../../lib/demo'
 import { contentsSummary } from '../../lib/workspaces'
 import { useAuthStore } from '../../stores/auth'
 
@@ -132,10 +132,10 @@ const removeTyped = (typed: string) => kit.workspaces.remove(props.id, typed)
       :workspace="workspace"
       :rename="rename"
       :leave="leave"
-      :can-rename="owner"
+      :can-rename="owner && !isDemo"
       :can-leave="!isDemo && !detail.leave_blocked"
       :reasons="{
-        rename: 'The workspace’s owners rename it.',
+        rename: isDemo ? DEMO_WORKSPACES_OFF : 'The workspace’s owners rename it.',
         leave: leaveReason,
         avatar: isDemo ? DEMO_UPLOADS_OFF : 'The workspace’s owners and editors change it.',
       }"

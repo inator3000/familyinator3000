@@ -134,16 +134,21 @@ function selectWorkspace(id: string | number) {
     router.currentRoute.value.fullPath,
   )
 }
-const workspaceActions = [
-  {
-    key: 'new',
-    label: 'New workspace',
-    icon: navIcons.add,
-    onSelect: () => {
-      newWorkspaceDialogOpen.value = true
-    },
-  },
-]
+// The demo's workspaces are everyone's: nobody adds one there.
+const workspaceActions = computed(() =>
+  isDemo.value
+    ? []
+    : [
+        {
+          key: 'new',
+          label: 'New workspace',
+          icon: navIcons.add,
+          onSelect: () => {
+            newWorkspaceDialogOpen.value = true
+          },
+        },
+      ],
+)
 
 // A public demo (FAMILY_DEMO=1): the shared account's own settings are off,
 // each page saying so instead; the server refuses their routes too.

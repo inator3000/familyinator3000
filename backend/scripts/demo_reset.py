@@ -421,6 +421,7 @@ async def reset(
     from app import config
     from app.infrastructure.file_store import get_file_store
     from app.main import app
+    from app.transport.http.demo import loading
     from db.session import get_session
     from scripts.demo_photos import photos_dir
 
@@ -435,7 +436,7 @@ async def reset(
     user, personal = await _wipe_and_make_account(sessions, loading_password, store)
 
     origin = config_origin()
-    transport = httpx.ASGITransport(app=app)
+    transport = httpx.ASGITransport(app=loading(app))
     async with httpx.AsyncClient(
         transport=transport, base_url=origin, headers={"origin": origin}, timeout=120
     ) as client:

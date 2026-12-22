@@ -38,6 +38,7 @@ MESSAGES = {
     "sharing": "Invites and members are off in this demo.",
     "tokens": "API tokens are off in this demo.",
     "workspace_delete": "Workspaces can't be deleted in this demo; its data is reset on a schedule.",
+    "workspaces": "Workspaces can't be added or renamed in this demo: everyone shares them.",
     "admin": "The instance's administration is off in this demo.",
     "outgoing": "Notifications don't leave this demo: no push, ntfy or daily digest; "
     "notices stay in the bell.",
@@ -71,6 +72,8 @@ _RULES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("PATCH DELETE", rf"/api/workspaces/{_ID}/members/{_ID}", "sharing"),
         ("POST", r"/api/tokens", "tokens"),
         ("DELETE", rf"/api/workspaces/{_ID}", "workspace_delete"),
+        ("POST", r"/api/workspaces", "workspaces"),
+        ("PATCH", rf"/api/workspaces/{_ID}", "workspaces"),
         ("GET HEAD POST PUT PATCH DELETE", r"/api/admin(/.*)?", "admin"),
         ("POST", r"/api/push/(subscribe|test)", "outgoing"),
         ("POST", rf"/api/push/devices/{_ID}/test", "outgoing"),
@@ -81,6 +84,21 @@ _RULES: tuple[tuple[frozenset[str], re.Pattern[str], str], ...] = tuple(
         ("PUT", r"/api/me/close-family/notices", "outgoing"),
     )
 )
+
+
+# Set in the ASGI scope of the reset's own requests (``loading``), which run in its process:
+# it names the demo's workspaces through the app. No request over HTTP can carry it.
+_LOADING = "familyinator.demo.loading"
+
+
+def loading(app: ASGIApp) -> ASGIApp:
+    """``app`` for the reset to load the demo's data through: it may do what a visitor
+    may not."""
+
+    async def call(scope: Scope, receive: Receive, send: Send) -> None:
+        await app({**scope, _LOADING: True}, receive, send)
+
+    return call
 
 
 def refused_feature(method: str, path: str) -> str | None:
@@ -133,7 +151,7 @@ class DemoGuard:
         self.app = app
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if config.FAMILY_DEMO and scope["type"] == "http":
+        if config.FAMILY_DEMO and scope["type"] == "http" and not scope.get(_LOADING):
             feature = refused_feature(scope["method"], scope["path"].rstrip("/") or "/")
             if feature is not None:
                 detail = {

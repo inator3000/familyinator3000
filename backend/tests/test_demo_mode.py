@@ -50,6 +50,8 @@ REFUSED = [
     ("DELETE", f"/api/workspaces/{ID}/members/{ID}", None),
     ("POST", "/api/tokens", {"name": "script", "expiresIn": "90d"}),
     ("DELETE", f"/api/workspaces/{ID}", None),
+    ("POST", "/api/workspaces", {"name": "Another"}),
+    ("PATCH", f"/api/workspaces/{ID}", {"name": "Renamed"}),
     ("GET", "/api/admin/users", None),
     ("PATCH", "/api/admin/settings", {}),
     ("POST", "/api/push/subscribe", {}),

@@ -5,6 +5,7 @@ import re
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
+from inator_backend_kit.env import env_int
 
 load_dotenv()
 
@@ -19,9 +20,9 @@ CORS_ORIGINS = [
 # ids only. The free-space reserve is the kit's ``DISK_RESERVE_BYTES``.
 MiB = 1024 * 1024
 FAMILY_FILES_DIR = os.getenv("FAMILY_FILES_DIR", "/app/family-files")
-FAMILY_FILE_MAX_BYTES = int(os.getenv("FAMILY_FILE_MAX_BYTES", str(25 * MiB)))
-FAMILY_MEDIA_MAX = int(os.getenv("FAMILY_MEDIA_MAX", "20000"))
-FAMILY_UPLOAD_FILES_MAX = int(os.getenv("FAMILY_UPLOAD_FILES_MAX", "10"))
+FAMILY_FILE_MAX_BYTES = env_int("FAMILY_FILE_MAX_BYTES", 25 * MiB, minimum=1)
+FAMILY_MEDIA_MAX = env_int("FAMILY_MEDIA_MAX", 20_000, minimum=1)
+FAMILY_UPLOAD_FILES_MAX = env_int("FAMILY_UPLOAD_FILES_MAX", 10, minimum=1)
 
 # The Map page's raster tiles. OpenStreetMap's standard tiles by default (its tile
 # usage policy: this exact URL, its credit always visible); a self-hoster may point
@@ -81,11 +82,11 @@ if (_problem := _tile_url_problem(MAP_TILE_URL)) is not None:
 # GEDCOM imports: the upload (a .ged, or a ZIP with its media) waits under
 # FAMILY_FILES_DIR/.imports until its import ends. The GEDCOM text, the ZIP's
 # entries and the file's lines and records are bounded on their own.
-FAMILY_IMPORT_MAX_BYTES = int(os.getenv("FAMILY_IMPORT_MAX_BYTES", str(1024 * MiB)))
-FAMILY_IMPORT_GEDCOM_MAX_BYTES = int(os.getenv("FAMILY_IMPORT_GEDCOM_MAX_BYTES", str(64 * MiB)))
-FAMILY_IMPORT_MAX_ENTRIES = int(os.getenv("FAMILY_IMPORT_MAX_ENTRIES", "20000"))
-FAMILY_IMPORT_MAX_LINES = int(os.getenv("FAMILY_IMPORT_MAX_LINES", "1000000"))
-FAMILY_IMPORT_MAX_RECORDS = int(os.getenv("FAMILY_IMPORT_MAX_RECORDS", "200000"))
+FAMILY_IMPORT_MAX_BYTES = env_int("FAMILY_IMPORT_MAX_BYTES", 1024 * MiB, minimum=1)
+FAMILY_IMPORT_GEDCOM_MAX_BYTES = env_int("FAMILY_IMPORT_GEDCOM_MAX_BYTES", 64 * MiB, minimum=1)
+FAMILY_IMPORT_MAX_ENTRIES = env_int("FAMILY_IMPORT_MAX_ENTRIES", 20_000, minimum=1)
+FAMILY_IMPORT_MAX_LINES = env_int("FAMILY_IMPORT_MAX_LINES", 1_000_000, minimum=1)
+FAMILY_IMPORT_MAX_RECORDS = env_int("FAMILY_IMPORT_MAX_RECORDS", 200_000, minimum=1)
 
 
 # Familyinator's defaults for the kit's DB_POOL_SIZE, DB_MAX_OVERFLOW,

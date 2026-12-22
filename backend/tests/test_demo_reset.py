@@ -53,6 +53,13 @@ async def test_a_visitor_finds_both_archives_with_their_home_person(
     assert me["is_admin"] is False
     names = {one["name"]: one["id"] for one in me["workspaces"]}
     assert set(names) == {"Косачі й Драгоманови", "Roosevelt family"}
+    # The reset named and added them; a visitor may not.
+    for method, path in (
+        ("POST", "/api/workspaces"),
+        ("PATCH", f"/api/workspaces/{names['Roosevelt family']}"),
+    ):
+        status, _body, _cookies = await visitor.call(method, path, {"name": "Mine"})
+        assert status == 403
 
     kosach = Member(token=visitor.token, host=visitor.host, workspace=names["Косачі й Драгоманови"])
     home = await kosach.ok("GET", "/api/me/home-person")

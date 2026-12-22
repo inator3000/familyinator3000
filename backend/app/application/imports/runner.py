@@ -28,7 +28,7 @@ import anyio
 from inator_backend_kit import bind_audit_context
 from inator_backend_kit.errors import ApplicationError, InsufficientStorageError
 from inator_backend_kit.leases import Lease, LeaseQueue, exponential_backoff
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store
@@ -47,13 +47,16 @@ from db.models import (
     Event,
     EventParticipant,
     Family,
+    FamilyChild,
     GedcomImport,
     GedcomRecord,
     Media,
     MediaLink,
     MissingMedia,
     Person,
+    PersonName,
     Place,
+    PlaceName,
     PlaceParent,
     Portrait,
     Repository,
@@ -63,7 +66,9 @@ from db.models import (
 
 LOGGER = logging.getLogger(__name__)
 
-LEASE_SECONDS = 300
+# How long an import stays claimed when the server stops in the middle of it: the archive
+# is read-only until then and the import goes on. Every chunk claims it anew.
+LEASE_SECONDS = 60
 MAX_ATTEMPTS = 3
 # Ids per statement (PostgreSQL takes at most 32 767 parameters).
 ID_BATCH = 1000
@@ -130,15 +135,13 @@ async def run_next(
 
 
 async def _failed(session_factory: SessionFactory, lease: Lease, job_id: UUID, error: Exception):
-    # A file that cannot be read will not read on the next attempt either;
-    # anything else (the database, a full disk) may pass.
-    permanent = isinstance(error, (ApplicationError, OSError, GedcomError)) and not isinstance(
+    # A file that cannot be read will not read on the next attempt either; anything else
+    # (the database, the disk or its connection) may pass.
+    permanent = isinstance(error, (ApplicationError, GedcomError)) and not isinstance(
         error, InsufficientStorageError
     )
     if isinstance(error, (ApplicationError, GedcomError)):
         message = str(getattr(error, "message", None) or error)
-    elif isinstance(error, FileNotFoundError):
-        message = "The uploaded file is gone; upload it again"
     else:
         message = "The import stopped on an unexpected error"
     LOGGER.warning(
@@ -222,9 +225,12 @@ async def _import_run(
 ) -> Lease:
     path = archives.path(workspace_id, job_id)
     forget_kept()  # room for the file, as in its preview
-    read = await anyio.to_thread.run_sync(
-        packages.read, path, override, packages.limits_from(import_limits)
-    )
+    try:
+        read = await anyio.to_thread.run_sync(
+            packages.read, path, override, packages.limits_from(import_limits)
+        )
+    except FileNotFoundError as error:
+        raise GedcomError("gone", "The uploaded file is gone; upload it again") from error
     state = {"lease": lease, "done": done}
 
     async def progress(db: AsyncSession, units: int) -> None:
@@ -263,8 +269,10 @@ async def _import_run(
     try:
         try:
             await writer.run(done)
+            await _analyze(session_factory)
             await _finish(session_factory, state["lease"], job_id, writer, read)
         except Cancelled:
+            await _analyze(session_factory)
             await _undo(
                 session_factory,
                 job_id,
@@ -279,6 +287,30 @@ async def _import_run(
         read.package.close()
     await anyio.to_thread.run_sync(archives.remove, workspace_id, job_id)
     return state["lease"]
+
+
+# What an import writes and ``changes`` and the undo read again.
+_WRITTEN = (
+    Citation, Event, EventParticipant, Family, FamilyChild, GedcomRecord, Media, MediaLink,
+    MissingMedia, Person, PersonName, Place, PlaceName, PlaceParent, Portrait, Repository, Source,
+)  # fmt: skip
+
+
+async def _analyze(session_factory: SessionFactory) -> None:
+    """Have PostgreSQL count the rows just written before anyone asks about them. Until it
+    has (autovacuum comes a minute later or so), it plans the check whether an import is
+    untouched as if the tables were empty, and with a large file that passes the
+    statement timeout. Only a help: a failure is logged."""
+
+    try:
+        async with session_factory() as db:
+            if db.get_bind().dialect.name != "postgresql":
+                return
+            for model in _WRITTEN:
+                await db.execute(text(f"ANALYZE {model.__tablename__}"))
+                await db.commit()
+    except Exception:
+        LOGGER.warning("Could not analyze the imported tables", exc_info=True)
 
 
 async def _finish(

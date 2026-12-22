@@ -11,6 +11,7 @@ export const isDemo = computed(() => demo.value?.enabled === true)
 
 // The words beside each control the demo turns off.
 export const DEMO_UPLOADS_OFF = 'Uploads are off in the demo.'
+export const DEMO_WORKSPACES_OFF = "Workspaces can't be renamed in the demo: everyone shares them."
 export const DEMO_ACCOUNT_OFF =
   "The demo's account is shared: its password, email, picture and sign-ins can't be changed."
 

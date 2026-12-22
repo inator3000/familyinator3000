@@ -51,6 +51,17 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     return Response.json({ access_token: 'token', token_type: 'bearer' })
   }
   if (url.pathname === '/api/auth/me') return Response.json(ME)
+  if (url.pathname === `/api/workspaces/${WORKSPACE}`) {
+    return Response.json({
+      ...ME.workspaces[0],
+      created_at: null,
+      members: [],
+      invites: [],
+      leave_blocked: null,
+      delete_blocked: null,
+      contents: { people: 3, families: 1, places: 1, sources: 0, media: 0, file_bytes: 0 },
+    })
+  }
   if (url.pathname === '/api/imports/active') {
     return Response.json({ active: false, job: null, import_id: null, done: 0, total: 0 })
   }
@@ -281,6 +292,34 @@ describe('demo settings', () => {
     await openSettingsPage('tokens', { enabled: false })
     expect(document.body.querySelector('[data-testid="demo-off"]')).toBeNull()
     expect(document.body.textContent).toContain('API tokens')
+  })
+
+  // The workspace switcher in the dialog's heading.
+  const offersNewWorkspace = () =>
+    [...document.body.querySelectorAll('dialog [role="menuitem"]')].some((one) =>
+      one.textContent?.includes('New workspace'),
+    )
+  async function openGeneral(info: Record<string, unknown>) {
+    await openSettingsPage('general', info)
+    await vi.waitFor(() => expect(document.body.textContent).not.toContain('Loading the workspace'))
+  }
+  const renaming = () =>
+    [...document.body.querySelectorAll<HTMLInputElement>('dialog input')].find(
+      (one) => one.value === ME.workspaces[0]!.name && !one.disabled && !one.readOnly,
+    )
+
+  it('offers no rename and no new workspace, and says why', async () => {
+    await openGeneral(ON)
+    expect(document.body.textContent).toContain("Workspaces can't be renamed in the demo")
+    expect(renaming()).toBeUndefined()
+    expect(offersNewWorkspace()).toBe(false)
+  })
+
+  it('offers both while the demo is off', async () => {
+    await openGeneral({ enabled: false })
+    expect(document.body.textContent).not.toContain("can't be renamed")
+    expect(renaming()).toBeDefined()
+    expect(offersNewWorkspace()).toBe(true)
   })
 
   it('offers the password change on an ordinary account', async () => {
