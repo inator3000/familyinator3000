@@ -12,6 +12,7 @@ from inator_backend_kit import (
     inator_spa_delivery,
     setup_inator_app,
 )
+from inator_backend_kit.access_log import AccessLogPolicy
 from inator_backend_kit.avatars import avatar_me_extra
 from inator_backend_kit.dependency_error_responses import (
     DATABASE_BUSY_RESPONSE,
@@ -189,4 +190,7 @@ setup_inator_app(
     delivery=inator_spa_delivery(),
     # 503 while the file store's filesystem is below DISK_RESERVE_BYTES.
     readiness_checks=(get_file_store().guard.readiness_check, workers.readiness_check),
+    # A line per request, without searched names and without invite, reset and
+    # single sign-on codes.
+    access_log=AccessLogPolicy(),
 )

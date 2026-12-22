@@ -1,9 +1,11 @@
 """Provision and rotate the keyring of Familyinator's encrypted columns.
 
 ``python -m scripts.secret_storage add-key --offline | reencrypt --offline |
-verify`` are backend-kit's (``run_secret_storage_command``) with Familyinator's
-envelope format and columns. Arguments are actions and flags only; nothing
-prints a key, a value or the database URL.
+verify | secrets-reset`` are backend-kit's (``run_secret_storage_command``) with
+Familyinator's envelope format and columns. Arguments are actions and flags
+only; nothing prints a key, a value or the database URL. ``secrets-reset`` is
+the way back when the keyring is lost: it erases the encrypted values after a
+typed confirmation (docs/install/backup-and-restore.md).
 
 `ensure_database_keyring` runs inside the migration and preflight steps,
 under the application's migration lock: it creates a missing keyring only for
@@ -27,11 +29,13 @@ from inator_backend_kit.secret_columns import (
 from inator_backend_kit.secret_columns import (
     ensure_database_keyring as _ensure_database_keyring,
 )
+from inator_backend_kit.secrets_reset import SecretsReset, SecretWords
 
 from app.secret_storage import STORAGE_FORMAT, Keyring, keyring_path
 
 if TYPE_CHECKING:
     from alembic.script import ScriptDirectory
+    from inator_backend_kit import MigrationRuntimeConfig
     from sqlalchemy import Connection
 
 # The first revision that stores an encrypted value (it encrypts any ntfy
@@ -39,6 +43,35 @@ if TYPE_CHECKING:
 # wrote it, even if every token has since been removed: never guess key loss
 # from row counts.
 ENCRYPTION_REVISION = "0029_encrypted_ntfy_tokens"
+
+
+def _migration_config() -> MigrationRuntimeConfig:
+    from scripts.entrypoint import create_migration_runtime
+
+    return create_migration_runtime().config
+
+
+# What ``secrets-reset`` says before it erases anything. A new encrypted
+# column needs its words here (tests/test_secrets_reset.py).
+SECRETS_RESET = SecretsReset(
+    app="Familyinator",
+    command=(
+        "docker compose run --rm app "
+        "/app/backend/.venv/bin/python -m scripts.secret_storage secrets-reset"
+    ),
+    words={
+        "notification_settings.ntfy_token": SecretWords(
+            what="Access tokens for ntfy",
+            enter_again="each person who uses one, in Settings → Notifications",
+        ),
+    },
+    untouched=(
+        "people, families, events, places, sources and photos; accounts, passwords, invites "
+        "and API tokens; every other setting."
+    ),
+    encryption_revision=ENCRYPTION_REVISION,
+    migration_config=_migration_config,
+)
 
 
 def secret_columns() -> SecretColumns:
@@ -76,6 +109,7 @@ def ensure_database_keyring(
         encryption_revision=ENCRYPTION_REVISION,
         verify=verify_secret_storage,
         version_table=os.environ.get("ALEMBIC_VERSION_TABLE", "alembic_version"),
+        reset_command=SECRETS_RESET.command,
     )
 
 
@@ -93,6 +127,7 @@ def main(argv: list[str] | None = None) -> int:
         database_url=_database_url,
         columns=secret_columns,
         description=__doc__,
+        secrets_reset=SECRETS_RESET,
     )
 
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A way back when the encryption keyring is lost.** If `keyring.json` is gone and there is no copy, the app still refuses to start, and now names a command that lists the encrypted values (each person's ntfy access token), asks you to type a phrase, erases them and creates a new keyring. Everything else in the archive stays. Docs: Install → Backup and restore.
+- **The server log no longer holds searched names and codes.** Each request still has its line with the page and the result, but without what follows the `?`, and with `{code}` in place of an invite code.
+- **`http://` addresses ending in `.lan`** work: `install.sh` accepts them and the app starts with them.
+- inator-backend-kit 2.35.0 (from 2.34.1).
 - **Base images r16.** The image is built on python-builder `3.15.2-uv0.13.7-r16` and python-runtime `3.15.2-r16` (from r15), which carry Debian's fix for CVE-2026-150246 in `passwd`. ci-kit 1.5.0 and later (`b5dcf5af`, from `e04fdbc0`): its dependency audit accepts Pillow's CVE-2026-137940 until 2027-01-22, because no fixed Pillow is released yet and the app does not use the affected part (ImageMath).
 - **A safer setup script.** inator-backend-kit 2.34.1 (from 2.33.0), with `install.sh` rendered again. On a plain `http://` installation in a local network the app no longer trusts Docker's address range to name the client; run the new `install.sh` again, or set `FORWARDED_ALLOW_IPS=127.0.0.1` in `.env`, to get this on an existing one. The script also refuses a public `http://` address, a port out of range and the leftover database volume of an earlier installation before it starts anything, and says when the machine is not amd64. A `DATABASE_URL` with TLS options (`?sslmode=require`) works.
 - **Tabs, focus and contrast.** `@inator3000/ui-kit` 3.7.1 (from 3.5.0): a new tab opens on the archive picked last in this browser; tabs on plain `http://` no longer sign each other out; Escape in a dialog's search field no longer erases the text; the keyboard keeps its place in Settings → Users; the current tab's label, empty fields and focus rings have enough contrast.
