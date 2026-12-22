@@ -260,7 +260,7 @@ onMounted(() => void pager.reset())
       <AutoLoadMore :pager="pager" />
     </div>
 
-    <SourceDrawer v-model:show="adding" @saved="added" />
+    <SourceDrawer v-model:show="adding" @saved="added" @changed="pager.reset()" />
   </PageShell>
 </template>
 
