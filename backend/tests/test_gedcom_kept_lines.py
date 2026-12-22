@@ -86,7 +86,8 @@ async def test_the_second_record_of_a_couple_keeps_its_lines(owner, api_database
         "0 @F2@ FAM", "1 HUSB @I2@", "2 _ROLE the bride", "1 WIFE @I1@", "2 _ROLE the groom",
         "1 CHIL @I3@", "2 _FREL Natural", "2 _MREL Adopted", "2 _CHILDNOTE eldest",
         "1 REFN 1947-12", "2 TYPE register", "1 _STATUS second",
-        "1 NOTE @N1@", "0 @N1@ NOTE Told by an aunt", "1 _TOLD 1988",
+        "1 NOTE @N1@", "1 NOTE From the register", "2 _SEEN 2020",
+        "0 @N1@ NOTE Told by an aunt", "1 _TOLD 1988",
     )  # fmt: skip
 
     found = await exported_twice(owner, api_database, stores, text, version)
@@ -97,8 +98,26 @@ async def test_the_second_record_of_a_couple_keeps_its_lines(owner, api_database
     # The second record names the couple the other way round: each line stays with its partner.
     assert found["FAM.HUSB._ROLE=the groom"] == found["FAM.WIFE._ROLE=the bride"] == 1
     assert found["FAM.CHIL._CHILDNOTE=eldest"] == 1
-    assert found["FAM.NOTE._TOLD=1988"] == 1
+    # The line of the note both share comes once; the second's own note keeps its line.
+    assert found["FAM.NOTE._TOLD=1988"] == found["FAM.NOTE._SEEN=2020"] == 1
     assert found["INDI.FAMC._LINKNOTE=from the second record"] == 1
+
+
+@VERSIONS
+async def test_a_note_both_records_of_a_couple_share_is_written_once(
+    owner, api_database, stores, version
+):
+    text = lines(
+        *COUPLE,
+        "0 @F1@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I3@", "1 NOTE @N1@",
+        "0 @F2@ FAM", "1 HUSB @I1@", "1 WIFE @I2@", "1 CHIL @I3@", "1 NOTE @N1@",
+        "0 @N1@ NOTE Told by an aunt",
+    )  # fmt: skip
+
+    await exported_twice(owner, api_database, stores, text, version)
+
+    exported = (await export(owner, version)).decode("utf-8")
+    assert exported.count("Told by an aunt") == 1
 
 
 NOTES = (

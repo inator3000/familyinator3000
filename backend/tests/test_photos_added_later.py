@@ -231,6 +231,25 @@ async def test_a_place_cleared_since_takes_the_coordinates_of_the_next_photo(
     assert (await owner.ok("GET", route))["latitude"] is None
 
 
+async def test_the_undo_removes_a_place_of_the_import_a_later_photo_filled(
+    owner, api_database, stores
+):
+    from tests.gedcom_support import run_worker
+
+    text = FAMILY.replace(b"Poltava, Ukraine", b"Lone hill").replace(
+        b"1 SEX F\n", b"1 SEX F\n1 BIRT\n2 PLAC Lone hill\n"
+    )
+    job = await imported(owner, api_database, stores, text)
+    (place,) = (await owner.ok("GET", "/api/places"))["items"]
+    await attach(owner, "Kravets Family.jpg")
+    assert (await owner.ok("GET", f"/api/places/{place['id']}"))["latitude"] == 49.59
+
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
+
+    assert (await owner.ok("GET", "/api/places"))["items"] == []
+
+
 async def test_the_undo_takes_back_what_a_photo_added_later_gave_a_place(
     owner, api_database, stores
 ):
