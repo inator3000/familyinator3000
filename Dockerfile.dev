@@ -108,6 +108,15 @@ COPY --link=true --from=frontend /app/frontend/dist /app/static
 # The licences: this app's and the notices, side by side as the notices link them.
 # The frontend's packages: /app/static/third-party-licenses.md, made by its build.
 COPY --link=true LICENSE THIRD_PARTY_NOTICES.md /app/
+# The licences ask to go with every copy, so an image without them does not build.
+RUN set -eu; \
+    test -s /app/LICENSE; \
+    test -s /app/THIRD_PARTY_NOTICES.md; \
+    for text in 'Copyright 2012 David Leaver' 'The Inter Project Authors' \
+        'The JetBrains Mono Project Authors' 'SIL OPEN FONT LICENSE' 'Lucide Icons and Contributors'; do \
+        grep -qF "$text" /app/static/third-party-licenses.md \
+          || { echo "third-party-licenses.md lacks: $text" >&2; exit 1; }; \
+    done
 EXPOSE 8000
 # A fresh bind-mounted file store is root-owned (Docker creates a missing
 # bind-mount source that way). Compose starts the launcher as root to hand it
