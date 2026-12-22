@@ -4,11 +4,9 @@ import {
   Field,
   FormStack,
   InlineNotice,
-  Row,
   Loading,
   Modal,
   ModalFooter,
-  SearchInput,
   Button,
   ToneChip,
   useRequestGate,
@@ -19,15 +17,10 @@ import {
 } from '@inator3000/ui-kit/v2'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
-import type {
-  ChildRelation,
-  MergeRelationConflict,
-  Person,
-  PersonMerge,
-  PersonSummary,
-} from '../api/contracts'
+import type { ChildRelation, MergeRelationConflict, Person, PersonMerge } from '../api/contracts'
 import { conflictTexts, count, SEX_OPTIONS, shortName, vitalText } from '../lib/people'
 import { useIsMobile } from '../lib/viewport'
+import PersonSearch from './PersonSearch.vue'
 import Portrait from './Portrait.vue'
 import RelationChoice from './RelationChoice.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
@@ -48,8 +41,6 @@ const emit = defineEmits<{ 'update:show': [value: boolean]; merged: [id: string]
 
 const isMobile = useIsMobile()
 const query = ref('')
-const results = ref<PersonSummary[]>([])
-const searchGate = useRequestGate({ abortable: true })
 const other = shallowRef<Person | null>(null)
 /** Which of the two stays: the picked person (the default) or the page's own. */
 const keepPicked = ref(true)
@@ -89,37 +80,15 @@ watch(
     if (!open) return
     opening++
     query.value = ''
-    results.value = []
     other.value = null
     keepPicked.value = true
     preview.value = null
     refused.value = ''
     failure.value = ''
     if (props.into) void pick(props.into)
-    else void search('')
   },
   { immediate: true },
 )
-
-async function search(text: string) {
-  const request = searchGate.start()
-  try {
-    // One more than shown, so leaving the person out still leaves a full list.
-    const page = await api.people(text ? { q: text, limit: 9 } : { sort: 'updated', limit: 9 }, {
-      signal: request.signal,
-    })
-    if (request.isCurrent())
-      results.value = page.items.filter((item) => item.id !== props.person.id).slice(0, 8)
-  } catch {
-    if (request.isCurrent()) results.value = []
-  }
-}
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(searchTimer)
-  searchGate.invalidate()
-  searchTimer = setTimeout(() => void search(text.trim()), 200)
-})
 
 async function pick(id: string) {
   const mine = opening
@@ -333,26 +302,15 @@ const title = computed(() =>
     <div class="person-merge">
       <template v-if="!other">
         <Field group label="The person they are a duplicate of">
-          <SearchInput
-            v-model="query"
-            placeholder="Search by name, any script"
-            aria-label="Search the person to merge into"
+          <PersonSearch
+            v-if="show"
+            v-model:query="query"
+            label="Search the person to merge into"
+            none="Nobody by that name."
+            recent
+            :exclude="[person.id]"
+            @pick="(found) => pick(found.id)"
           />
-          <div v-if="results.length" class="person-merge__results">
-            <Row
-              v-for="item in results"
-              :key="item.id"
-              :aria-label="`${item.display_name}, ${item.lifespan}`"
-              @activate="pick(item.id)"
-            >
-              <template #leading
-                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
-              >
-              <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-              <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </Row>
-          </div>
-          <p v-else-if="query.trim()" class="person-merge__empty">Nobody by that name.</p>
         </Field>
         <p class="person-merge__lead">
           Pick the record that describes the same person. You compare the two and see everything the
@@ -502,10 +460,6 @@ const title = computed(() =>
   gap: 14px;
   min-width: 0;
 }
-.person-merge__results {
-  margin-top: 6px;
-}
-.person-merge__empty,
 .person-merge__lead {
   margin: 0;
   color: var(--color-text-muted);

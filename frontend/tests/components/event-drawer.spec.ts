@@ -235,7 +235,7 @@ describe('Event sheet', () => {
     await type(SEARCH, 'Hanna')
     await wait(250)
     await flushPromises()
-    document.body.querySelector<HTMLButtonElement>('.fam-event__results button')!.click()
+    document.body.querySelector<HTMLButtonElement>('.fam-person-search__results button')!.click()
     await flushPromises()
     button('Save event').click()
     await flushPromises()

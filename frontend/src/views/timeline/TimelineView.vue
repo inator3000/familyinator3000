@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { type LocationQuery, useRoute, useRouter } from 'vue-router'
 import {
   Button,
@@ -20,7 +20,7 @@ import {
   SegmentedPicker,
   SelectChip,
   useCursorPager,
-  useRequestGate,
+  useRecordSearch,
   useStoredChoice,
   Eyebrow,
   LoadFailure,
@@ -38,6 +38,7 @@ import type {
   UpcomingQuery,
 } from '../../api/contracts'
 import Portrait from '../../components/Portrait.vue'
+import RecordSearchNote from '../../components/RecordSearchNote.vue'
 import UpcomingRows from '../../components/UpcomingRows.vue'
 import LifespanChart from '../../components/timeline/LifespanChart.vue'
 import TimelineEvents from '../../components/timeline/TimelineEvents.vue'
@@ -411,35 +412,18 @@ const eventsHint = computed(() =>
 )
 
 // Whose timeline: a search over people, picked from the rows under the toolbar.
-const personQuery = ref('')
-const matches = ref<PersonSummary[]>([])
-const searched = ref(false)
-const personSearch = useRequestGate()
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-
-async function findPeople(text: string) {
-  const request = personSearch.start()
-  try {
-    const page = await api.people({ q: text, limit: 6 })
-    if (!request.isCurrent()) return
-    matches.value = page.items
-    searched.value = true
-  } catch {
-    if (request.isCurrent()) matches.value = []
-  }
-}
-watch(personQuery, (value) => {
-  clearTimeout(searchTimer)
-  const text = value.trim()
-  if (!text) {
-    personSearch.invalidate()
-    matches.value = []
-    searched.value = false
-    return
-  }
-  searchTimer = setTimeout(() => void findPeople(text), 200)
+const {
+  query: personQuery,
+  status: personStatus,
+  items: personItems,
+  error: personError,
+  retry: searchPersonAgain,
+} = useRecordSearch<PersonSummary>({
+  search: (q, { signal }) => api.people({ q, limit: 6 }, { signal }),
 })
-onBeforeUnmount(() => clearTimeout(searchTimer))
+const matches = computed(() =>
+  personStatus.value === 'searching' || personStatus.value === 'found' ? personItems.value : [],
+)
 
 function pickPerson(person: PersonSummary) {
   personQuery.value = ''
@@ -509,10 +493,15 @@ const OFF_IN_UPCOMING =
         >
         <template v-if="personQuery.trim()"
           ><CardContent>
-            <Eyebrow>{{
-              searched && !matches.length ? 'Nobody by that name' : 'Show the timeline of'
-            }}</Eyebrow></CardContent
-          ><CardRows>
+            <Eyebrow v-if="matches.length">Show the timeline of</Eyebrow>
+            <RecordSearchNote
+              :status="personStatus"
+              :error="personError"
+              none="Nobody by that name."
+              :shown="!!matches.length"
+              @retry="searchPersonAgain"
+            /></CardContent
+          ><CardRows v-if="matches.length">
             <Row
               v-for="person in matches"
               :key="person.id"

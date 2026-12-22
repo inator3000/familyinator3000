@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, ref, watch } from 'vue'
+import { ref, toRef, watch } from 'vue'
 import { ComboBox, useRequestGate } from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
+import type { PlaceSummary } from '../../api/contracts'
+import { useComboSearch } from '../../lib/comboSearch'
 
 /**
  * The timeline's place filter: search places by any name of any era (GET /places?q=) and
@@ -11,39 +13,20 @@ import { api } from '../../api/client'
 const props = defineProps<{ modelValue: string | null }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>()
 
-type Option = { value: string; label: string }
-const options = ref<Option[]>([])
-const searching = ref(false)
-const search = useRequestGate()
+// Nothing is asked until the field is opened.
+const opened = ref(false)
+const { query, options, loading, emptyText, keep } = useComboSearch({
+  search: (q, signal) => api.places({ q, sort: 'people', limit: 12 }, { signal }),
+  option: (place: PlaceSummary) => ({ value: place.id, label: place.full_name }),
+  chosen: toRef(props, 'modelValue'),
+  active: opened,
+})
 const lookup = useRequestGate()
-let timer: ReturnType<typeof setTimeout> | undefined
 
-function keepSelected(next: Option[]): Option[] {
-  const selected = options.value.find((option) => option.value === props.modelValue)
-  return selected && !next.some((option) => option.value === selected.value)
-    ? [selected, ...next]
-    : next
-}
-
-async function find(text: string) {
-  const request = search.start()
-  searching.value = true
-  try {
-    const page = await api.places({ q: text || undefined, sort: 'people', limit: 12 })
-    if (!request.isCurrent()) return
-    options.value = keepSelected(
-      page.items.map((place) => ({ value: place.id, label: place.full_name })),
-    )
-  } catch {
-    // The field keeps its last answers; the list's own request reports failures.
-  } finally {
-    if (request.isCurrent()) searching.value = false
-  }
-}
-
-function onSearch(text: string) {
-  clearTimeout(timer)
-  timer = setTimeout(() => void find(text.trim()), 200)
+function choose(value: string | string[] | null) {
+  const id = Array.isArray(value) ? (value[0] ?? null) : value
+  keep(options.value.find((option) => option.value === id))
+  emit('update:modelValue', id)
 }
 
 // The address can name a place this field has not listed yet: fetch its name.
@@ -54,28 +37,27 @@ watch(
     const request = lookup.start()
     try {
       const place = await api.place(id)
-      if (!request.isCurrent()) return
-      options.value = [{ value: place.id, label: place.full_name }, ...options.value]
+      if (request.isCurrent()) keep({ value: place.id, label: place.full_name })
     } catch {
       // An unknown place reads as its id; the list says it was not found.
     }
   },
   { immediate: true },
 )
-onBeforeUnmount(() => clearTimeout(timer))
 </script>
 
 <template>
   <ComboBox
     :model-value="modelValue"
     :options="options"
-    :loading="searching"
+    :loading="loading"
+    :empty-text="emptyText"
     :filterable="false"
     clearable
     placeholder="Any place"
     aria-label="Search places"
-    @search="onSearch"
-    @focusin="options.length <= 1 && find('')"
-    @update:model-value="(value) => emit('update:modelValue', Array.isArray(value) ? value[0] ?? null : value)"
+    @focusin="opened = true"
+    @search="(text) => (query = text)"
+    @update:model-value="choose"
   />
 </template>

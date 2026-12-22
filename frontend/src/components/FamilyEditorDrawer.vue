@@ -6,11 +6,9 @@ import {
   Field,
   FormStack,
   InlineNotice,
-  Row,
   Loading,
   Modal,
   ModalFooter,
-  SearchInput,
   SegmentedPicker,
   SelectChip,
   useRequestGate,
@@ -48,6 +46,7 @@ import AddPersonDrawer, { type AddTarget } from './AddPersonDrawer.vue'
 import CitationFields from './CitationFields.vue'
 import CitationRow from './CitationRow.vue'
 import CiteSourcePicker from './CiteSourcePicker.vue'
+import PersonSearch from './PersonSearch.vue'
 import Portrait from './Portrait.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
@@ -78,7 +77,6 @@ const linkRelation = ref<ChildRelation>('birth')
 const theirsToo = ref<'yes' | 'no'>('yes')
 const message = useToast()
 const query = ref('')
-const results = ref<PersonSummary[]>([])
 const problem = ref<{ key: string; message: string; existingFamilyId: string | null } | null>(null)
 const busyKey = ref('')
 const confirming = ref(false)
@@ -176,7 +174,6 @@ function reset() {
   linkRelation.value = 'birth'
   theirsToo.value = 'yes'
   query.value = ''
-  results.value = []
   problem.value = null
   busyKey.value = ''
   confirming.value = false
@@ -189,7 +186,6 @@ function reset() {
 // Each opening (and each switch to another family) is a new editor: an answer for an
 // earlier one must not fill, close or blame this one.
 const loadGate = useRequestGate({ abortable: true, invalidateOn: [show, familyId] })
-const searchGate = useRequestGate({ abortable: true, invalidateOn: [show, familyId, linking] })
 let opening = 0
 
 async function load() {
@@ -221,25 +217,6 @@ watch(
   },
   { immediate: true },
 )
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(searchTimer)
-  if (!text.trim()) {
-    results.value = []
-    return
-  }
-  searchTimer = setTimeout(async () => {
-    const request = searchGate.start()
-    try {
-      const page = await api.people({ q: text.trim(), limit: 8 }, { signal: request.signal })
-      if (request.isCurrent())
-        results.value = page.items.filter((item) => !memberIds.value.has(item.id))
-    } catch {
-      if (request.isCurrent()) results.value = []
-    }
-  }, 200)
-})
 
 // -- changes ------------------------------------------------------------------
 // Each change is its own request, one at a time for the whole editor: every control
@@ -316,13 +293,11 @@ function openLink(target: Slot | 'child') {
   linkRelation.value = 'birth'
   theirsToo.value = 'yes'
   query.value = ''
-  results.value = []
   problem.value = null
 }
 function closeLink() {
   linking.value = null
   query.value = ''
-  results.value = []
 }
 
 function pick(person: PersonSummary) {
@@ -613,36 +588,25 @@ const deleteText = computed(() => {
           </p>
         </Field>
         <Field group :label="linkTitle">
-          <SearchInput
-            v-model="query"
-            placeholder="Search by name, any script"
-            aria-label="Search people"
-          />
-          <div v-if="problemAt('link')" class="fam-family__problem">
-            <p class="fam-family__error" role="alert">{{ problemAt('link')!.message }}</p>
-            <Button
-              variant="soft"
-              v-if="problemAt('link')!.existingFamilyId"
-              size="small"
-              @click="openExisting(problemAt('link')!.existingFamilyId!)"
-              >Open the existing family</Button
-            >
-          </div>
-          <div v-if="results.length" class="fam-family__results">
-            <Row
-              v-for="item in results"
-              :key="item.id"
-              :disabled="archive.active || pending"
-              @activate="pick(item)"
-            >
-              <template #leading
-                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
+          <PersonSearch
+            :key="String(linking)"
+            v-model:query="query"
+            label="Search people"
+            :exclude="[...memberIds]"
+            :disabled="archive.active || pending"
+            @pick="pick"
+          >
+            <div v-if="problemAt('link')" class="fam-family__problem">
+              <p class="fam-family__error" role="alert">{{ problemAt('link')!.message }}</p>
+              <Button
+                variant="soft"
+                v-if="problemAt('link')!.existingFamilyId"
+                size="small"
+                @click="openExisting(problemAt('link')!.existingFamilyId!)"
+                >Open the existing family</Button
               >
-              <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-              <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </Row>
-          </div>
-          <p v-else-if="query.trim()" class="fam-family__note">Nobody by that name yet.</p>
+            </div>
+          </PersonSearch>
         </Field>
         <div>
           <Button variant="soft" size="small" :disabled="pending" @click="closeLink">Cancel</Button>
@@ -969,12 +933,6 @@ const deleteText = computed(() => {
   padding: 12px;
   border: 1px solid var(--color-border);
   border-radius: 10px;
-}
-.fam-family__results {
-  margin-top: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  overflow: hidden;
 }
 .fam-family__add {
   display: flex;

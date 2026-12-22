@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Button,
@@ -24,10 +24,18 @@ import {
   icons,
 } from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
-import type { MediaKind, MediaRecord, MediaSort, MediaSummary } from '../../api/contracts'
+import type {
+  MediaKind,
+  MediaRecord,
+  MediaSort,
+  MediaSummary,
+  PersonSummary,
+  PlaceSummary,
+} from '../../api/contracts'
 import MediaTile from '../../components/MediaTile.vue'
 import MediaViewer from '../../components/MediaViewer.vue'
 import UploadDrawer from '../../components/UploadDrawer.vue'
+import { useComboSearch } from '../../lib/comboSearch'
 import { count } from '../../lib/people'
 import { decadeRange, KIND_LABELS, mediaCaption } from '../../lib/media'
 import { useAuthStore } from '../../stores/auth'
@@ -108,59 +116,41 @@ const linkedText = computed({
 
 // The person and place pickers search as they are typed into; the chosen one
 // keeps its label when the address brings only its id.
-const personOptions = ref<{ value: string; label: string }[]>([])
-const placeOptions = ref<{ value: string; label: string }[]>([])
-async function searchPeople(text: string) {
-  try {
-    const page = await api.people({ q: text.trim() || undefined, limit: 12 })
-    personOptions.value = keep(
-      personOptions.value,
-      person.value,
-      page.items.map((item) => ({
-        value: item.id,
-        label: item.display_name,
-      })),
-    )
-  } catch {
-    // The picker keeps its options.
-  }
+const people = reactive(
+  useComboSearch({
+    search: (q, signal) => api.people({ q, limit: 12 }, { signal }),
+    option: (one: PersonSummary) => ({ value: one.id, label: one.display_name }),
+    chosen: person,
+  }),
+)
+const places = reactive(
+  useComboSearch({
+    search: (q, signal) => api.places({ q, limit: 12 }, { signal }),
+    option: (one: PlaceSummary) => ({ value: one.id, label: one.name }),
+    chosen: place,
+  }),
+)
+function choosePerson(value: unknown) {
+  person.value = typeof value === 'string' ? value : ''
+  people.keep(people.options.find((one) => one.value === person.value))
 }
-async function searchPlaces(text: string) {
-  try {
-    const page = await api.places({ q: text.trim() || undefined, limit: 12 })
-    placeOptions.value = keep(
-      placeOptions.value,
-      place.value,
-      page.items.map((item) => ({
-        value: item.id,
-        label: item.name,
-      })),
-    )
-  } catch {
-    // The picker keeps its options.
-  }
-}
-function keep(
-  old: { value: string; label: string }[],
-  chosen: string,
-  found: { value: string; label: string }[],
-) {
-  const current = old.find((option) => option.value === chosen)
-  return current && !found.some((option) => option.value === chosen) ? [current, ...found] : found
+function choosePlace(value: unknown) {
+  place.value = typeof value === 'string' ? value : ''
+  places.keep(places.options.find((one) => one.value === place.value))
 }
 async function labelChosen() {
-  if (person.value && !personOptions.value.some((o) => o.value === person.value)) {
+  if (person.value && !people.options.some((o) => o.value === person.value)) {
     try {
       const found = await api.person(person.value)
-      personOptions.value = [{ value: found.id, label: found.display_name }, ...personOptions.value]
+      people.keep({ value: found.id, label: found.display_name })
     } catch {
       person.value = ''
     }
   }
-  if (place.value && !placeOptions.value.some((o) => o.value === place.value)) {
+  if (place.value && !places.options.some((o) => o.value === place.value)) {
     try {
       const found = await api.place(place.value)
-      placeOptions.value = [{ value: found.id, label: found.name }, ...placeOptions.value]
+      places.keep({ value: found.id, label: found.name })
     } catch {
       place.value = ''
     }
@@ -304,8 +294,6 @@ function uploadClosed(value: boolean) {
 onMounted(() => {
   void refresh()
   void labelChosen()
-  void searchPeople('')
-  void searchPlaces('')
 })
 </script>
 
@@ -338,23 +326,27 @@ onMounted(() => {
             <FilterField label="Person">
               <ComboBox
                 :model-value="person || null"
-                @update:model-value="value => person = typeof value === 'string' ? value : ''"
-                :options="personOptions"
+                @update:model-value="choosePerson"
+                :options="people.options"
+                :loading="people.loading"
+                :empty-text="people.emptyText"
                 :filterable="false"
                 clearable
                 placeholder="Anyone"
-                @search="searchPeople"
+                @search="(text) => (people.query = text)"
               />
             </FilterField>
             <FilterField label="Place">
               <ComboBox
                 :model-value="place || null"
-                @update:model-value="value => place = typeof value === 'string' ? value : ''"
-                :options="placeOptions"
+                @update:model-value="choosePlace"
+                :options="places.options"
+                :loading="places.loading"
+                :empty-text="places.emptyText"
                 :filterable="false"
                 clearable
                 placeholder="Anywhere"
-                @search="searchPlaces"
+                @search="(text) => (places.query = text)"
               />
             </FilterField>
             <FilterField label="Decade">

@@ -6,6 +6,7 @@ import {
   Select,
   Row,
   SearchInput,
+  useRecordSearch,
   Button,
   useRequestGate,
   requestFailureMessage,
@@ -24,6 +25,7 @@ import {
   placeTypeLabel,
   placeWithin,
 } from '../lib/places'
+import RecordSearchNote from './RecordSearchNote.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
 // Read-only while an import or undo runs.
@@ -67,35 +69,18 @@ watch(
 
 // -- search --------------------------------------------------------------------
 
-const query = ref('')
-const results = ref<PlaceSummary[]>([])
-const searched = ref(false)
-// A newer query (or a closed sheet) wins over answers still on their way.
-const gate = useRequestGate({ abortable: true })
-
-async function search(text: string) {
-  const request = gate.start()
-  try {
-    const page = await api.places({ q: text, limit: 8 }, { signal: request.signal })
-    if (!request.isCurrent()) return
-    results.value = page.items
-    searched.value = true
-  } catch {
-    if (request.isCurrent()) results.value = []
-  }
-}
-
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(timer)
-  gate.invalidate()
-  searched.value = false
-  if (!text.trim()) {
-    results.value = []
-    return
-  }
-  timer = setTimeout(() => void search(text.trim()), 200)
+const {
+  query,
+  status,
+  items: results,
+  error: searchError,
+  retry: searchAgain,
+} = useRecordSearch<PlaceSummary>({
+  search: (q, { signal }) => api.places({ q, limit: 8 }, { signal }),
 })
+const rows = computed(() =>
+  status.value === 'searching' || status.value === 'found' ? results.value : [],
+)
 
 function otherNames(item: PlaceSummary): string {
   const names = item.other_names.filter((name) => name !== item.name)
@@ -223,8 +208,8 @@ const busy = computed(() => props.disabled || creating.value)
           :disabled="busy"
         />
       </div>
-      <div v-if="results.length" class="fam-place-pick__results">
-        <Row v-for="item in results" :key="item.id" :disabled="busy" @activate="pick(item)">
+      <div v-if="rows.length" class="fam-place-pick__results">
+        <Row v-for="item in rows" :key="item.id" :disabled="busy" @activate="pick(item)">
           <template #leading>
             <Icon class="fam-place-pick__icon" :size="16" :label="placeTypeLabel(item.type)"
               ><component :is="placeTypeIcon(item.type)" /></Icon
@@ -239,9 +224,13 @@ const busy = computed(() => props.disabled || creating.value)
           }}</span>
         </Row>
       </div>
-      <p v-else-if="searched && query.trim()" class="fam-place-pick__muted">
-        No place by that name yet{{ creatable ? '; add it as a new one.' : '.' }}
-      </p>
+      <RecordSearchNote
+        :status="status"
+        :error="searchError"
+        :none="`No place by that name yet${creatable ? '; add it as a new one.' : '.'}`"
+        :shown="!!rows.length"
+        @retry="searchAgain"
+      />
       <div v-if="creatable || modelValue" class="fam-place-pick__row">
         <Button
           variant="soft"

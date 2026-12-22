@@ -6,10 +6,8 @@ import {
   Select,
   FormStack,
   InlineNotice,
-  Row,
   ModalFooter,
   Modal,
-  SearchInput,
   SegmentedPicker,
   ToggleField,
   useRequestGate,
@@ -40,7 +38,7 @@ import GoesByChips from './GoesByChips.vue'
 import LivingControl from './LivingControl.vue'
 import NameChips from './NameChips.vue'
 import PlacePicker from './PlacePicker.vue'
-import Portrait from './Portrait.vue'
+import PersonSearch from './PersonSearch.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 import { useNameSettingsStore } from '../stores/nameSettings'
 
@@ -109,7 +107,6 @@ const otherParent = ref<string>('')
 /** The anchor's families are in (or could not be loaded): the field can be used. */
 const familiesLoaded = ref(false)
 const otherQuery = ref('')
-const otherResults = ref<PersonSummary[]>([])
 const otherPicked = ref<PersonSummary | null>(null)
 const thisIsMe = ref(false)
 /** What the form says by itself: the first person of an empty archive is you. */
@@ -117,7 +114,6 @@ const thisIsMeByDefault = ref(false)
 const offerMe = ref(false)
 const families = ref<PartnerFamily[]>([])
 const query = ref('')
-const results = ref<PersonSummary[]>([])
 const picked = ref<PersonSummary | null>(null)
 const failure = ref('')
 const errors = ref<Record<string, string>>({})
@@ -245,14 +241,12 @@ function reset() {
   otherParent.value = ''
   familiesLoaded.value = false
   otherQuery.value = ''
-  otherResults.value = []
   otherPicked.value = null
   thisIsMe.value = false
   thisIsMeByDefault.value = false
   offerMe.value = false
   families.value = []
   query.value = ''
-  results.value = []
   picked.value = null
   failure.value = ''
   errors.value = {}
@@ -298,8 +292,6 @@ const dirty = computed(
 
 // A reopened form or a newer search wins over answers still on their way.
 const contextGate = useRequestGate({ abortable: true, invalidateOn: show })
-const searchGate = useRequestGate({ abortable: true, invalidateOn: show })
-const otherSearchGate = useRequestGate({ abortable: true, invalidateOn: show })
 
 async function loadContext() {
   const request = contextGate.start()
@@ -346,49 +338,12 @@ watch(show, (open) => {
   void loadContext()
 })
 
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(searchTimer)
-  if (!text.trim()) {
-    results.value = []
-    return
-  }
-  searchTimer = setTimeout(async () => {
-    const request = searchGate.start()
-    try {
-      const page = await api.people({ q: text.trim(), limit: 8 }, { signal: request.signal })
-      if (request.isCurrent())
-        results.value = page.items.filter((item) => item.id !== anchor.value?.id)
-    } catch {
-      if (request.isCurrent()) results.value = []
-    }
-  }, 200)
-})
-
-let otherTimer: ReturnType<typeof setTimeout> | undefined
-watch(otherQuery, (text) => {
-  clearTimeout(otherTimer)
-  if (!text.trim()) {
-    otherResults.value = []
-    return
-  }
-  otherTimer = setTimeout(async () => {
-    const request = otherSearchGate.start()
-    try {
-      const page = await api.people({ q: text.trim(), limit: 8 }, { signal: request.signal })
-      if (!request.isCurrent()) return
-      // The anchor's partners are options of their own; the child is not their own parent.
-      const taken = new Set([
-        anchor.value?.id,
-        picked.value?.id,
-        ...partnerFamilies.value.map((family) => family.partner!.id),
-      ])
-      otherResults.value = page.items.filter((item) => !taken.has(item.id))
-    } catch {
-      if (request.isCurrent()) otherResults.value = []
-    }
-  }, 200)
-})
+// The anchor's partners are options of their own; the child is not their own parent.
+const notOtherParent = computed(() => [
+  anchor.value?.id,
+  picked.value?.id,
+  ...partnerFamilies.value.map((family) => family.partner!.id),
+])
 
 // -- name suggestions -----------------------------------------------------------
 // Chips from the archive's name forms (Settings → Name forms): a child's from its father
@@ -683,27 +638,15 @@ async function submit() {
             @update:model-value="(value) => (otherParent = String(value ?? ''))"
           />
           <template v-if="otherParent === SOMEONE">
-            <SearchInput
-              v-model="otherQuery"
+            <PersonSearch
+              v-model:query="otherQuery"
               class="fam-add__other-search"
+              label="Search the other parent"
               placeholder="Search the other parent by name"
-              aria-label="Search the other parent"
+              :exclude="notOtherParent"
+              :picked="otherPicked?.id"
+              @pick="(person) => (otherPicked = person)"
             />
-            <div v-if="otherResults.length" class="fam-add__results">
-              <Row
-                v-for="item in otherResults"
-                :key="item.id"
-                :class="{ 'fam-add__picked': otherPicked?.id === item.id }"
-                @activate="otherPicked = item"
-              >
-                <template #leading
-                  ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
-                >
-                <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-                <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-              </Row>
-            </div>
-            <p v-else-if="otherQuery.trim()" class="fam-add__empty">Nobody by that name yet.</p>
           </template>
           <p v-if="otherParentSummary" class="fam-add__empty">{{ otherParentSummary }}</p>
         </Field>
@@ -847,26 +790,13 @@ async function submit() {
           label="Person"
           :error="errorAt(errors, 'person_id') || (personRule ? personRule.message : '')"
         >
-          <SearchInput
-            v-model="query"
-            placeholder="Search by name, any script"
-            aria-label="Search people"
+          <PersonSearch
+            v-model:query="query"
+            label="Search people"
+            :exclude="[anchor?.id]"
+            :picked="picked?.id"
+            @pick="(person) => (picked = person)"
           />
-          <div v-if="results.length" class="fam-add__results">
-            <Row
-              v-for="item in results"
-              :key="item.id"
-              :class="{ 'fam-add__picked': picked?.id === item.id }"
-              @activate="picked = item"
-            >
-              <template #leading
-                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
-              >
-              <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-              <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </Row>
-          </div>
-          <p v-else-if="query.trim()" class="fam-add__empty">Nobody by that name yet.</p>
         </Field>
 
         <Field
@@ -936,17 +866,8 @@ async function submit() {
   font-weight: 400;
   line-height: 1.4;
 }
-.fam-add__results {
-  margin-top: 8px;
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  overflow: hidden;
-}
 .fam-add__other-search {
   margin-top: 8px;
-}
-.fam-add__picked {
-  background: var(--color-brand-soft);
 }
 .fam-add__read {
   margin: 0;

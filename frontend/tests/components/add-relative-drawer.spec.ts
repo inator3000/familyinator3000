@@ -404,13 +404,13 @@ describe('Add a relative', () => {
     await type('Search the other parent by name', 'a')
     await vi.advanceTimersByTimeAsync(250)
     await flushPromises()
-    const rows = [...document.body.querySelectorAll('.fam-add__results .fam-row-title')].map(
-      (row) => row.textContent,
-    )
+    const rows = [
+      ...document.body.querySelectorAll('.fam-person-search__results .fam-row-title'),
+    ].map((row) => row.textContent)
     expect(rows).toEqual(['Iryna Hnatiuk'])
     ;(
       document.body.querySelector(
-        '.fam-add__results [role="button"], .fam-add__results button',
+        '.fam-person-search__results [role="button"], .fam-person-search__results button',
       ) as HTMLElement
     ).click()
     await flushPromises()
@@ -535,7 +535,7 @@ describe('Add a relative', () => {
       await flushPromises()
       ;(
         document.body.querySelector(
-          '.fam-add__results [role="button"], .fam-add__results button',
+          '.fam-person-search__results [role="button"], .fam-person-search__results button',
         ) as HTMLElement
       ).click()
       await flushPromises()

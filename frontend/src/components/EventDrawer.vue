@@ -9,13 +9,10 @@ import {
   type SelectOption,
   FormStack,
   InlineNotice,
-  Row,
   Modal,
   ModalFooter,
-  SearchInput,
   SectionHeader,
   SegmentedPicker,
-  useRequestGate,
   requestFailureMessage,
   useAsyncAction,
   icons,
@@ -64,6 +61,7 @@ import MediaStrip from './MediaStrip.vue'
 import type { MediaTileItem } from '../lib/media'
 import DateInput from './DateInput.vue'
 import PlacePicker from './PlacePicker.vue'
+import PersonSearch from './PersonSearch.vue'
 import Portrait from './Portrait.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
@@ -116,7 +114,6 @@ const citeProblems = ref<CitationProblems>({})
 const picking = ref<'principal' | 'other' | null>(null)
 const pickRole = ref<ParticipantRole>('witness')
 const query = ref('')
-const results = ref<PersonSummary[]>([])
 const errors = ref<Record<string, string>>({})
 const failure = ref('')
 const touched = ref(false)
@@ -199,7 +196,6 @@ const title = computed(() =>
 let opening = 0
 // Remounts the date input per opening, so its typed text never outlives the form.
 const formKey = ref(0)
-const searchGate = useRequestGate({ abortable: true, invalidateOn: show })
 
 function reset() {
   editing.value = null
@@ -222,7 +218,6 @@ function reset() {
   picking.value = null
   pickRole.value = 'witness'
   query.value = ''
-  results.value = []
   errors.value = {}
   failure.value = ''
   touched.value = false
@@ -319,9 +314,7 @@ defineExpose({ open, isOpen })
 
 // -- people search ---------------------------------------------------------------
 
-const taken = computed(
-  () => new Set([...principals.value, ...others.value].map((someone) => someone.id)),
-)
+const taken = computed(() => [...principals.value, ...others.value].map((someone) => someone.id))
 
 function stopPicking() {
   picking.value = null
@@ -331,28 +324,7 @@ function stopPicking() {
 function startPicking(kind: 'principal' | 'other') {
   picking.value = kind
   query.value = ''
-  results.value = []
 }
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(searchTimer)
-  searchGate.invalidate()
-  if (!text.trim()) {
-    results.value = []
-    return
-  }
-  searchTimer = setTimeout(async () => {
-    const request = searchGate.start()
-    try {
-      const page = await api.people({ q: text.trim(), limit: 8 }, { signal: request.signal })
-      if (request.isCurrent()) results.value = page.items
-    } catch {
-      if (request.isCurrent()) results.value = []
-    }
-  }, 200)
-})
-const shownResults = computed(() => results.value.filter((item) => !taken.value.has(item.id)))
 
 function pick(item: PersonSummary) {
   const someone = { id: item.id, name: item.display_name, portrait_url: item.portrait_url }
@@ -633,21 +605,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
             size="small"
             fit="content"
           />
-          <SearchInput
-            v-model="query"
-            placeholder="Search by name, any script"
-            aria-label="Search people"
-          />
-          <div v-if="shownResults.length" class="fam-event__results">
-            <Row v-for="item in shownResults" :key="item.id" @activate="pick(item)">
-              <template #leading
-                ><Portrait :id="item.id" :url="item.portrait_url" :size="28" /></template
-              >
-              <span class="fam-row-title fam-ellipsis">{{ item.display_name }}</span>
-              <span class="fam-row-sub fam-ellipsis">{{ item.lifespan }}</span>
-            </Row>
-          </div>
-          <p v-else-if="query.trim()" class="fam-event__muted">Nobody by that name yet.</p>
+          <PersonSearch v-model:query="query" label="Search people" :exclude="taken" @pick="pick" />
           <div>
             <Button variant="soft" size="small" @click="stopPicking">Done</Button>
           </div>
@@ -793,11 +751,6 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
   color: var(--color-text-strong);
   border-color: var(--color-brand);
   background: var(--color-brand-soft);
-}
-.fam-event__results {
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  overflow: hidden;
 }
 .fam-event__muted {
   margin: 0;

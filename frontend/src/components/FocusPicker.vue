@@ -1,9 +1,18 @@
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
-import { Icon, Row, SearchInput, Eyebrow, useAnchoredPopover, icons } from '@inator3000/ui-kit/v2'
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
+import {
+  Icon,
+  Row,
+  SearchInput,
+  Eyebrow,
+  useAnchoredPopover,
+  useRecordSearch,
+  icons,
+} from '@inator3000/ui-kit/v2'
 import { api } from '../api/client'
 import type { PersonSummary } from '../api/contracts'
 import Portrait from './Portrait.vue'
+import RecordSearchNote from './RecordSearchNote.vue'
 
 const props = defineProps<{
   /** The person in the middle of the tree. */
@@ -26,33 +35,16 @@ const subline = (item: PersonSummary) =>
     .join(' · ')
 
 const open = ref(false)
-const query = ref('')
-const items = ref<PersonSummary[]>([])
-const heading = ref('Recently edited')
-let timer: ReturnType<typeof setTimeout> | undefined
-let generation = 0
-
-async function load() {
-  const text = query.value.trim()
-  const mine = ++generation
-  try {
-    const page = await api.people(text ? { q: text, limit: 8 } : { sort: 'updated', limit: 6 })
-    if (mine !== generation) return
-    items.value = page.items
-    heading.value = text
-      ? page.items.length
-        ? 'People'
-        : 'Nobody by that name'
-      : 'Recently edited'
-  } catch {
-    if (mine === generation) items.value = []
-  }
-}
-
-watch(query, () => {
-  clearTimeout(timer)
-  timer = setTimeout(load, 200)
+const { query, status, items, error, retry } = useRecordSearch<PersonSummary>({
+  active: open,
+  search: (q, { signal }) => api.people({ q, limit: 8 }, { signal }),
+  suggest: ({ signal }) => api.people({ sort: 'updated', limit: 6 }, { signal }),
 })
+const rows = computed(() =>
+  status.value === 'failed' || status.value === 'none' ? [] : items.value,
+)
+const heading = computed(() => (query.value.trim() ? 'People' : 'Recently edited'))
+
 const root = useTemplateRef<HTMLElement>('root')
 const trigger = useTemplateRef<HTMLButtonElement>('trigger')
 const panel = useTemplateRef<HTMLElement>('panel')
@@ -81,13 +73,11 @@ watch(
   { flush: 'post' },
 )
 // The list arrives after the panel opens: placed again, so the room it is given fits it.
-watch([items, heading], () => open.value && anchored.place(), { flush: 'post' })
+watch([rows, status], () => open.value && anchored.place(), { flush: 'post' })
 onBeforeUnmount(() => anchored.hide())
 
 watch(open, async (value) => {
   if (!value) return
-  query.value = ''
-  void load()
   await nextTick()
   document.querySelector<HTMLInputElement>('.fam-picker__search input')?.focus()
 })
@@ -131,9 +121,9 @@ function pick(id: string) {
         placeholder="Search any script"
         aria-label="Find on tree"
       />
-      <Eyebrow class="fam-picker__heading">{{ heading }}</Eyebrow>
+      <Eyebrow v-if="rows.length" class="fam-picker__heading">{{ heading }}</Eyebrow>
       <div class="fam-picker__list">
-        <Row v-for="item in items" :key="item.id" @activate="pick(item.id)">
+        <Row v-for="item in rows" :key="item.id" @activate="pick(item.id)">
           <template #leading
             ><Portrait :id="item.id" :url="item.portrait_url" :size="26" /></template
           >
@@ -141,6 +131,13 @@ function pick(id: string) {
           <span class="fam-row-sub fam-ellipsis">{{ subline(item) }}</span>
         </Row>
       </div>
+      <RecordSearchNote
+        :status="status"
+        :error="error"
+        none="Nobody by that name."
+        :shown="!!rows.length"
+        @retry="retry"
+      />
     </div>
   </span>
 </template>

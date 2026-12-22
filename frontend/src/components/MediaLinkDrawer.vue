@@ -5,13 +5,14 @@ import {
   Modal,
   SearchInput,
   SegmentedPicker,
-  useRequestGate,
+  useRecordSearch,
   requestFailureMessage,
 } from '@inator3000/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
 import type { MediaRecord, SourceRef } from '../api/contracts'
 import Portrait from './Portrait.vue'
+import RecordSearchNote from './RecordSearchNote.vue'
 import SourceBadge from './SourceBadge.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
@@ -34,11 +35,8 @@ interface Found {
 }
 
 const kind = ref<Kind>('person')
-const query = ref('')
-const found = ref<Found[]>([])
 const busy = ref(false)
 const failure = ref('')
-const gate = useRequestGate({ abortable: true })
 const options = [
   { value: 'person', label: 'Person' },
   { value: 'source', label: 'Source' },
@@ -53,49 +51,35 @@ const linked = computed(
     ),
 )
 
-async function search() {
-  const request = gate.start()
-  const text = query.value.trim() || undefined
-  try {
-    if (kind.value === 'person') {
-      const page = await api.people({ q: text, limit: 12 }, { signal: request.signal })
-      if (!request.isCurrent()) return
-      found.value = page.items.map((person) => ({
-        id: person.id,
-        title: person.display_name,
-        sub: person.lifespan ?? '',
-        portrait_url: person.portrait_url,
-      }))
-    } else {
-      const page = await api.sources({ q: text, limit: 12 }, { signal: request.signal })
-      if (!request.isCurrent()) return
-      found.value = page.items.map((source) => ({
-        id: source.id,
-        title: source.title,
-        sub: source.date?.display ?? '',
-        source,
-      }))
-    }
-  } catch {
-    if (request.isCurrent()) found.value = []
+async function ask(q: string | undefined, signal: AbortSignal): Promise<Found[]> {
+  if (kind.value === 'person') {
+    const page = await api.people({ q, limit: 12 }, { signal })
+    return page.items.map((person) => ({
+      id: person.id,
+      title: person.display_name,
+      sub: person.lifespan ?? '',
+      portrait_url: person.portrait_url,
+    }))
   }
+  const page = await api.sources({ q, limit: 12 }, { signal })
+  return page.items.map((source) => ({
+    id: source.id,
+    title: source.title,
+    sub: source.date?.display ?? '',
+    source,
+  }))
 }
-
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(query, () => {
-  clearTimeout(timer)
-  gate.invalidate()
-  timer = setTimeout(() => void search(), 200)
+const { query, status, items, error, retry } = useRecordSearch<Found>({
+  active: show,
+  restartOn: kind,
+  search: (q, { signal }) => ask(q, signal),
+  suggest: ({ signal }) => ask(undefined, signal),
 })
-watch(kind, () => {
-  found.value = []
-  void search()
-})
+const found = computed(() =>
+  status.value === 'failed' || status.value === 'none' ? [] : items.value,
+)
 watch(show, (open) => {
-  if (!open) return
-  query.value = ''
-  failure.value = ''
-  void search()
+  if (open) failure.value = ''
 })
 
 // The search is all this form holds: a link is made by picking, and a pick closes it.
@@ -153,7 +137,13 @@ async function pick(item: Found) {
             {{ linked.has(item.id) ? 'Already linked' : item.sub }}
           </div>
         </Row>
-        <p v-if="!found.length" class="fam-link__none">Nothing found.</p>
+        <RecordSearchNote
+          :status="status"
+          :error="error"
+          none="Nothing found."
+          :shown="!!found.length"
+          @retry="retry"
+        />
       </div>
     </div>
   </Modal>
@@ -164,10 +154,5 @@ async function pick(item: Found) {
   display: flex;
   flex-direction: column;
   gap: 12px;
-}
-.fam-link__none {
-  margin: 8px 0;
-  font-size: 13px;
-  color: var(--color-text-muted);
 }
 </style>

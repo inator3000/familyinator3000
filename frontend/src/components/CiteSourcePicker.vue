@@ -1,10 +1,19 @@
 <script setup lang="ts">
-import { Icon, Field, Row, SearchInput, Button, useRequestGate, icons } from '@inator3000/ui-kit/v2'
-import { onMounted, ref, watch } from 'vue'
+import {
+  Icon,
+  Field,
+  Row,
+  SearchInput,
+  Button,
+  useRecordSearch,
+  icons,
+} from '@inator3000/ui-kit/v2'
+import { computed } from 'vue'
 import { api } from '../api/client'
 import type { SourceSummary } from '../api/contracts'
 import { type CitedSource, sourceWhere } from '../lib/citations'
 import { emptySourceDraft } from '../lib/sources'
+import RecordSearchNote from './RecordSearchNote.vue'
 import SourceBadge from './SourceBadge.vue'
 
 /**
@@ -14,33 +23,13 @@ import SourceBadge from './SourceBadge.vue'
 defineProps<{ disabled?: boolean }>()
 const emit = defineEmits<{ pick: [source: CitedSource]; cancel: [] }>()
 
-const query = ref('')
-const results = ref<SourceSummary[]>([])
-const searched = ref(false)
-const gate = useRequestGate({ abortable: true })
-
-async function search(text: string) {
-  const request = gate.start()
-  try {
-    const page = await api.sources(
-      text ? { q: text, limit: 8 } : { sort: 'recently_cited', limit: 5 },
-      { signal: request.signal },
-    )
-    if (!request.isCurrent()) return
-    results.value = page.items
-    searched.value = Boolean(text)
-  } catch {
-    if (request.isCurrent()) results.value = []
-  }
-}
-
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(timer)
-  gate.invalidate()
-  timer = setTimeout(() => void search(text.trim()), 200)
+const { query, status, items, error, retry } = useRecordSearch<SourceSummary>({
+  search: (q, { signal }) => api.sources({ q, limit: 8 }, { signal }),
+  suggest: ({ signal }) => api.sources({ sort: 'recently_cited', limit: 5 }, { signal }),
 })
-onMounted(() => void search(''))
+const results = computed(() =>
+  status.value === 'failed' || status.value === 'none' ? [] : items.value,
+)
 
 function pick(source: SourceSummary) {
   emit('pick', { mode: 'existing', ref: source })
@@ -68,9 +57,13 @@ function create() {
         }}</span>
       </Row>
     </div>
-    <p v-else-if="searched && query.trim()" class="fam-cite-pick__muted">
-      No source matches; add it as a new one.
-    </p>
+    <RecordSearchNote
+      :status="status"
+      :error="error"
+      none="No source matches; add it as a new one."
+      :shown="!!results.length"
+      @retry="retry"
+    />
     <div class="fam-cite-pick__actions">
       <Button variant="soft" size="small" :disabled="disabled" @click="create">
         <template #icon

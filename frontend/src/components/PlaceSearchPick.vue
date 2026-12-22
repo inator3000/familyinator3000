@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { Icon, Field, Row, SearchInput, useRequestGate } from '@inator3000/ui-kit/v2'
-import { computed, onMounted, ref, watch } from 'vue'
+import { Icon, Field, Row, SearchInput, useRecordSearch } from '@inator3000/ui-kit/v2'
+import { computed } from 'vue'
 import { api } from '../api/client'
 import type { PlaceSummary } from '../api/contracts'
 import { placeWithin, placeTypeIcon, placeTypeLabel } from '../lib/places'
+import RecordSearchNote from './RecordSearchNote.vue'
 
 /**
  * Search the archive's places (any name of any era, any script) and pick one. The first
@@ -24,36 +25,23 @@ const props = withDefaults(
 )
 const emit = defineEmits<{ pick: [place: PlaceSummary] }>()
 
-const query = ref('')
-const found = ref<PlaceSummary[]>([])
-const searched = ref(false)
-const gate = useRequestGate({ abortable: true })
-
-const results = computed(() => found.value.filter((item) => !props.exclude.includes(item.id)))
-
-async function search(text: string) {
-  const request = gate.start()
-  try {
-    // One more than shown, so excluding the place itself still leaves a full list.
-    const page = await api.places(
-      { q: text || undefined, limit: 8 + props.exclude.length },
-      { signal: request.signal },
-    )
-    if (!request.isCurrent()) return
-    found.value = page.items
-    searched.value = Boolean(text)
-  } catch {
-    if (request.isCurrent()) found.value = []
-  }
-}
-
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(query, (text) => {
-  clearTimeout(timer)
-  gate.invalidate()
-  timer = setTimeout(() => void search(text.trim()), 200)
+// More than shown by what is left out, so excluding the place itself still leaves a full list.
+const limit = () => 8 + props.exclude.length
+const {
+  query,
+  status,
+  items,
+  error: searchError,
+  retry,
+} = useRecordSearch<PlaceSummary>({
+  search: (q, { signal }) => api.places({ q, limit: limit() }, { signal }),
+  suggest: ({ signal }) => api.places({ limit: limit() }, { signal }),
 })
-onMounted(() => void search(''))
+const results = computed(() =>
+  status.value === 'failed' || status.value === 'none'
+    ? []
+    : items.value.filter((item) => !props.exclude.includes(item.id)),
+)
 
 function sub(place: PlaceSummary): string {
   const also = place.other_names.length ? `also ${place.other_names.join(', ')}` : ''
@@ -86,7 +74,13 @@ function sub(place: PlaceSummary): string {
         <span v-if="sub(item)" class="fam-row-sub fam-ellipsis">{{ sub(item) }}</span>
       </Row>
     </div>
-    <p v-else-if="searched && query.trim()" class="fam-place-pick__muted">No place matches.</p>
+    <RecordSearchNote
+      :status="status"
+      :error="searchError"
+      none="No place matches."
+      :shown="!!results.length"
+      @retry="retry"
+    />
   </Field>
 </template>
 
@@ -99,10 +93,5 @@ function sub(place: PlaceSummary): string {
 }
 .fam-place-pick__icon {
   color: var(--color-brand);
-}
-.fam-place-pick__muted {
-  margin: 8px 0 0;
-  font-size: 12.5px;
-  color: var(--color-text-muted);
 }
 </style>
