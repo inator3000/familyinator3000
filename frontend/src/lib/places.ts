@@ -285,7 +285,7 @@ export function placeMergeLines(
   if (merged.coordinates_result === 'taken') moves.push(`${into.name} takes the coordinates`)
   if (merged.kept_once)
     moves.push(
-      `${countsText([[merged.kept_once, 'name or jurisdiction', 'names or jurisdictions']])} both have: kept once`,
+      `${countsText([[merged.kept_once, 'name, jurisdiction or place inside', 'names, jurisdictions or places inside']])} both have: kept once`,
     )
   if (merged.name !== into.name) moves.push(`Its name today becomes ${merged.name}`)
   if (!moves.length) moves.push('Nothing moves: this place holds nothing the other lacks')

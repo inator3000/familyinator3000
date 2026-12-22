@@ -146,6 +146,15 @@ async def test_the_preview_says_what_the_merge_does_and_changes_nothing(api_data
     }
 
 
+async def test_a_place_inside_both_is_counted_as_kept_once(api_database):
+    alice = await member(api_database, "alice")
+    source, target = await place(alice, "Old name"), await place(alice, "New name")
+    church = await place(alice, "Church", type="building", parents=[inside(source), inside(target)])
+    merged = await merge(alice, source, target)
+    assert (merged["kept_once"], merged["moved_children"]) == (1, 0)
+    assert [row["place"]["id"] for row in merged["child_places"]] == [church["id"]]
+
+
 async def test_a_place_goes_into_the_one_it_lies_in_and_the_other_way(api_database):
     alice = await member(api_database, "alice")
     region = await place(alice, "Region", type="region")

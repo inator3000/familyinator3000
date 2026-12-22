@@ -649,7 +649,7 @@ describe('Place page', () => {
       '2 names, 1 place inside, 4 events, 1 source and 3 photos and scans move to Poltava',
     )
     expect(modalText()).toContain('The note is added after the note of Poltava')
-    expect(modalText()).toContain('2 names or jurisdictions both have: kept once')
+    expect(modalText()).toContain('2 names, jurisdictions or places inside both have: kept once')
     expect(modalText()).toContain('This place is deleted; links to it open the one that stays.')
 
     buttons('Merge').at(-1)!.click()
