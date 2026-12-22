@@ -38,7 +38,7 @@ function mykola(): Person {
     events: [birth, other],
     conflicts: ['birth'],
     missing_parents: { family_id: null, missing: 2, father: true, mother: true },
-    research: [
+    suggestions: [
       { key: 'death', kind: 'death' },
       { key: 'parents', kind: 'parents' },
       { key: 'photo', kind: 'photo', photo: 'none' },
@@ -125,7 +125,13 @@ function answer(route: string, full: boolean): unknown {
     }
   if (route === '/tree')
     return full
-      ? { ...kovalenko, mode: 'family', total: kovalenko.people.length }
+      ? {
+          ...kovalenko,
+          mode: 'family',
+          total: kovalenko.people.length,
+          // The diagram on his page has a place for his parents.
+          missing_parents: [{ person_id: PERSON, family_id: null, missing: 2, direct: true }],
+        }
       : {
           ...kovalenko,
           focus_id: null,
@@ -317,6 +323,47 @@ describe('the pages of an archive', () => {
 
       expect((await offered()).length).toBeGreaterThan(0)
     })
+})
+
+describe('what an owner finds, as the walk above needs it', () => {
+  it('has the research suggestions and the place for the parents on a person', async () => {
+    device({ hover: true })
+    serve(true)
+    signInAs('owner')
+    await open(ADDRESS['/people/:id([0-9a-fA-F-]{36})']!)
+
+    expect(document.body.querySelector('#person-suggestions')?.textContent).toContain('Add death')
+    expect(document.body.querySelector('.fam-diagram [aria-label^="Add "]')).not.toBeNull()
+  })
+})
+
+describe('the Add button of a list', () => {
+  /** On the page itself, not in a form that is closed. */
+  const adding = (label: string) =>
+    [...document.body.querySelectorAll('button')].filter(
+      (button) => !button.closest('dialog') && nameOf(button) === label,
+    )
+
+  it.each([
+    ['/people', 'Add person', '?q=nobody'],
+    ['/places', 'Add place', '?q=nowhere'],
+    ['/sources', 'Add source', '?q=nothing'],
+    ['/photos', 'Upload', '?q=nothing'],
+    ['/', 'Add person', ''],
+  ])('is on an empty page once: %s', async (page, label, search) => {
+    device({ hover: false, narrow: true })
+    serve(false)
+    signInAs('owner')
+    await open(page)
+    expect(adding(label)).toHaveLength(1)
+    if (!search) return
+
+    // A search that finds nothing is no empty archive: the header keeps the button.
+    wrapper!.unmount()
+    await open(page + search)
+    expect(adding(label)).toHaveLength(1)
+    expect(document.body.querySelector('[class*="empty"]')?.textContent).not.toContain(label)
+  })
 })
 
 describe('an address that opens a form', () => {
