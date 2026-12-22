@@ -15,6 +15,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import { useTreeSettingsStore } from '../../src/stores/treeSettings'
 import TreeCanvas from '../../src/components/TreeCanvas.vue'
 import TreeView from '../../src/views/tree/TreeView.vue'
+import { signInAs } from '../support/signIn'
 import mykola from '../fixtures/kovalenko-mykola-3-2.json'
 
 type Settings = {
@@ -128,6 +129,7 @@ describe('the tree view settings', () => {
     mocks.fetcher.mockReset()
     mocks.fetcher.mockImplementation(reply)
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
   })
 
@@ -284,6 +286,7 @@ describe('the tree view settings', () => {
     ] as const) {
       mocks.fetcher.mockClear()
       setActivePinia(createPinia())
+      signInAs('owner')
       stored = { ...stored, ancestors }
       answer = { up: reached, more_up: [{ person_id: idOf('Hryhorii'), hidden: 2 }] }
       await open()

@@ -20,6 +20,7 @@ import { summary } from '../support/proofFixtures'
 import { path, requests } from '../support/sources'
 import { lifespan, lifespanPage, timelineEvent } from '../support/timelineFixtures'
 import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
+import { signInAs } from '../support/signIn'
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -84,6 +85,7 @@ describe('Timeline', () => {
       return body instanceof Response ? body : Response.json(body)
     })
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     router = createRouter({
       history: createMemoryHistory(),

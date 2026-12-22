@@ -41,10 +41,13 @@ import {
   placeTypeIcon,
   placeTypeLabel,
 } from '../../lib/places'
+import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
+// A viewer reads: no page offers what the server would refuse.
+const auth = useAuthStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -115,6 +118,10 @@ const pager = useCursorPager<PlaceSummary>({
     ),
 })
 const { items, loading, loadError, total } = pager
+/** No place in the archive: the empty page has the one «Add place», the header none. */
+const empty = computed(
+  () => !items.value.length && !loading.value && !loadError.value && !filtered.value,
+)
 
 function reload() {
   void router.replace({
@@ -187,8 +194,8 @@ onMounted(() => void pager.reset())
     <PageHeader title="Places" :description="subtitle">
       <template #actions>
         <PageAction
+          v-if="auth.canWrite && !empty"
           label="Add place"
-          v-if="!adding"
           :disabled="archive.active"
           @click="adding = true"
         >
@@ -240,9 +247,13 @@ onMounted(() => void pager.reset())
         <EmptyState
           v-else
           title="No places yet"
-          description="Villages, towns, parishes, cemeteries: add the places your family lived in, with the names they had then."
+          :description="
+            auth.canWrite
+              ? 'Villages, towns, parishes, cemeteries: add the places your family lived in, with the names they had then.'
+              : 'No place has been added to this archive.'
+          "
         >
-          <template #actions
+          <template v-if="auth.canWrite" #actions
             ><Button variant="primary" :disabled="archive.active" @click="adding = true"
               >Add place</Button
             ></template

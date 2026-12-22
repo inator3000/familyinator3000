@@ -188,7 +188,7 @@ const dimmed = () =>
 const badge = (id: string) =>
   cardOf(id).querySelector('.fam-node__gaps')?.textContent?.trim() ?? null
 const toggle = () =>
-  document.body.querySelector<HTMLButtonElement>('[role="toolbar"] [aria-label="Research & edit"]')!
+  document.body.querySelector<HTMLButtonElement>('[role="toolbar"] [aria-label^="Research"]')!
 const chips = () =>
   [...document.body.querySelectorAll<HTMLButtonElement>('.fam-research__chip')].map((chip) =>
     [...chip.querySelectorAll('span')].map((part) => part.textContent!.trim()).join(' '),

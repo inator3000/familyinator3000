@@ -29,6 +29,7 @@ import { failOnce, tryAgain } from '../support/loadRetry'
 import { whileAnImportRuns } from '../support/archiveBusy'
 import { device } from '../support/tooltips'
 import { path, requests } from '../support/sources'
+import { signInAs } from '../support/signIn'
 
 let record: PlaceRecord
 let photos: MediaSummary[]
@@ -140,6 +141,7 @@ describe('Place page', () => {
       return Response.json(record)
     })
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     router = createRouter({
       history: createMemoryHistory(),

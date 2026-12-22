@@ -176,7 +176,7 @@ describe('the gallery', () => {
     expect(query.get('unlinked')).toBe('true')
   })
 
-  it('hides the phone Upload action while its upload dialog is open', async () => {
+  it('keeps the phone Upload action behind its dialog, where the browser returns the focus', async () => {
     const media = window.matchMedia('(max-width: 767px)')
     vi.spyOn(window, 'matchMedia').mockReturnValue({
       ...media,
@@ -189,7 +189,8 @@ describe('the gallery', () => {
     expect(action?.getAttribute('aria-label')).toBe('Upload')
     action!.click()
     await flushPromises()
-    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+    expect(document.body.querySelector('dialog[open]')).not.toBeNull()
+    expect(action!.isConnected).toBe(true)
   })
 
   it('writes the sort back into the address', async () => {

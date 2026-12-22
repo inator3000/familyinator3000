@@ -17,6 +17,7 @@ import SourceView from '../../src/views/sources/SourceView.vue'
 import { whileAnImportRuns } from '../support/archiveBusy'
 import { failOnce, tryAgain } from '../support/loadRetry'
 import { MYKOLA, path, requests, S1, sourceS1 } from '../support/sources'
+import { signInAs } from '../support/signIn'
 
 let record: SourceRecord
 let deleteReply: () => Response | Promise<Response>
@@ -60,6 +61,7 @@ describe('Source page', () => {
       return Response.json(record)
     })
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     router = createRouter({
       history: createMemoryHistory(),

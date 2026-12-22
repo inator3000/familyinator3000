@@ -574,6 +574,8 @@ const researchEmphasis = computed<TreeEmphasis | null>(() => {
  * "add parents" ghosts show in it only, and never to a viewer. Outside it the tree is for
  * looking. */
 const editable = computed(() => research.value && auth.canWrite)
+/** A viewer sees what is missing and edits nothing. */
+const researchName = computed(() => (auth.canWrite ? 'Research & edit' : 'Research'))
 /** In research mode everyone drawn with a parent missing gets the "add parents" ghost, not
  * only the focus's own lines; outside it (or for a viewer) nobody does. */
 const canvasTree = computed(() => {
@@ -588,7 +590,7 @@ const canvasTree = computed(() => {
 /** The panel's suggestions, from the full record: the person page's own list. */
 const suggestions = computed<Suggestion[] | null>(() => {
   const record = detail.value
-  if (!research.value || !record || record.id !== selected.value) return null
+  if (!editable.value || !record || record.id !== selected.value) return null
   return suggestionsFor(record)
 })
 const eventDrawer = ref<InstanceType<typeof EventDrawer> | null>(null)
@@ -978,10 +980,10 @@ const focusLabel = computed(() =>
           </button>
         </template>
         <button
-          :title="research ? 'Leave research & edit' : 'Research & edit'"
+          :title="research ? `Leave ${researchName.toLowerCase()}` : researchName"
           type="button"
           class="tree-tool tree-tool--icon tree-tool--toggle inator-glass"
-          aria-label="Research & edit"
+          :aria-label="researchName"
           :aria-pressed="research"
           @click="toggleResearch"
         >
@@ -1067,7 +1069,7 @@ const focusLabel = computed(() =>
             @show-on-tree="showPathOnTree"
           />
         </template>
-        <template v-if="research" #research>
+        <template v-if="editable" #research>
           <InlineNotice v-if="dismissFailure" tone="error">{{ dismissFailure }}</InlineNotice>
           <ResearchSuggestions
             v-if="suggestions?.length"
@@ -1184,9 +1186,13 @@ const focusLabel = computed(() =>
             v-else-if="empty"
             class="tree-page__state-bare"
             title="No people yet"
-            description="Start with yourself or the oldest relative you know; the tree grows from there."
+            :description="
+              auth.canWrite
+                ? 'Start with yourself or the oldest relative you know; the tree grows from there.'
+                : 'Nobody has been added to this archive.'
+            "
           >
-            <template #actions>
+            <template v-if="auth.canWrite" #actions>
               <Button
                 variant="primary"
                 :disabled="archive.active"

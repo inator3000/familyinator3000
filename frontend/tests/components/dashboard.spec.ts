@@ -67,8 +67,8 @@ const member = {
   avatar_url: null,
   locale: 'en',
   is_admin: false,
-  workspaces: [],
-  default_workspace_id: null,
+  workspaces: [{ id: 'w1', kind: 'personal', name: 'Personal', role: 'owner' }],
+  default_workspace_id: 'w1',
 } as unknown as User
 
 let wrapper: ReturnType<typeof mount> | null = null
@@ -83,6 +83,7 @@ beforeEach(() => {
     const path = urlOf(input).pathname
     if (path === '/api/dashboard') return Response.json(board(people))
     if (path === '/api/me/tree-settings') return Response.json({})
+    if (path === '/api/auth/me') return Response.json(member)
     if (path === '/api/version') return new Response(null, { status: 404 })
     return Response.json({ items: [], total: 0, has_more: false, next_cursor: null, off_types: [] })
   })

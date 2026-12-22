@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { CardAction, Icon, LoadFailure, icons } from '@inator3000/ui-kit/v2'
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import type { Tree } from '../api/contracts'
 import { useIsMobile } from '../lib/viewport'
+import { useAuthStore } from '../stores/auth'
 import { useTreeSettingsStore } from '../stores/treeSettings'
 import MiniDiagram from './MiniDiagram.vue'
 
@@ -31,6 +33,11 @@ const emit = defineEmits<{
 const router = useRouter()
 const treeSettings = useTreeSettingsStore()
 const isMobile = useIsMobile()
+const auth = useAuthStore()
+/** The «add parents» places are for who may add them. */
+const drawn = computed(() =>
+  props.tree && !auth.canWrite ? { ...props.tree, missing_parents: [] } : props.tree,
+)
 
 function openPerson(id: string) {
   if (props.selfLink || id !== props.personId) void router.push(`/people/${id}`)
@@ -50,8 +57,8 @@ function openTree(request: { personId: string }) {
       @retry="emit('retry')"
     />
     <MiniDiagram
-      v-if="tree"
-      :tree="tree"
+      v-if="drawn"
+      :tree="drawn"
       :compact="isMobile"
       :selected="personId"
       :newer-on-top="treeSettings.newerOnTop"

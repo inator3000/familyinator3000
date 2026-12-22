@@ -51,10 +51,13 @@ import {
 import { eventPath } from '../../lib/events'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile, useOneColumn } from '../../lib/viewport'
+import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
+// A viewer reads: no page offers what the server would refuse.
+const auth = useAuthStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -375,7 +378,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                 <div class="place-head__summary">{{ summary }}</div>
               </div>
             </div>
-            <div class="place-head__actions">
+            <div v-if="auth.canWrite" class="place-head__actions">
               <ActionMenu
                 v-if="isMobile"
                 variant="quiet"
@@ -484,7 +487,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                   fit="content"
                 />
                 <p v-if="!p.people_here.length" class="place-muted">
-                  No events here yet. Pick this place on an event or a source.
+                  No events here yet.<template v-if="auth.canWrite">
+                    Pick this place on an event or a source.</template
+                  >
                 </p>
                 <ul v-else-if="eventsBy === 'date'" class="place-events place-events--dated">
                   <li v-for="event in p.events_here" :key="event.id" class="place-event">
@@ -610,8 +615,9 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
               <CardHeader title="Lies in" />
               <CardContent>
                 <p v-if="!p.parents.length" class="place-muted">
-                  Not inside another place yet. Edit to say which district, region or parish it lay
-                  in.
+                  Not inside another place yet.<template v-if="auth.canWrite">
+                    Edit to say which district, region or parish it lay in.</template
+                  >
                 </p>
                 <template v-else>
                   <!-- In time order, each with its range: one row per jurisdiction says it all. -->

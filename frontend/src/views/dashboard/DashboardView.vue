@@ -300,7 +300,7 @@ function saved(person: PersonSummary) {
     <DashboardHeader :username="auth.user?.username ?? ''">
       <template #actions>
         <PageAction
-          v-if="!empty && !adding"
+          v-if="auth.canWrite && board && !empty"
           label="Add person"
           :disabled="archive.active"
           @click="adding = true"
@@ -323,15 +323,19 @@ function saved(person: PersonSummary) {
       ><CardContent padding="even">
         <EmptyState
           title="No people yet"
-          description="Start with yourself or the oldest relative you know; the tree grows from there."
+          :description="
+            auth.canWrite
+              ? 'Start with yourself or the oldest relative you know; the tree grows from there.'
+              : 'Nobody has been added to this archive.'
+          "
         >
-          <p class="home-note">
+          <p v-if="auth.canWrite" class="home-note">
             Have a GEDCOM file?
             <RouterLink class="ik-quiet-link" :to="{ path: '/people', query: { import: '1' } }"
               >Import it on People</RouterLink
             >.
           </p>
-          <template #actions>
+          <template v-if="auth.canWrite" #actions>
             <Button variant="primary" :disabled="archive.active" @click="adding = true"
               >Add person</Button
             >

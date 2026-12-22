@@ -56,6 +56,7 @@ function closed(value: boolean) {
       </div>
       <span class="fam-strip__title fam-ellipsis" :title="item.title">{{ item.title }}</span>
     </div>
+    <p v-if="!media.length && !auth.canWrite" class="fam-strip__none">None yet</p>
     <button
       v-if="auth.canWrite"
       type="button"
@@ -101,6 +102,12 @@ function closed(value: boolean) {
 }
 .fam-strip__title {
   font-size: 12px;
+  color: var(--color-text-muted);
+}
+.fam-strip__none {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
   color: var(--color-text-muted);
 }
 .fam-strip__add {

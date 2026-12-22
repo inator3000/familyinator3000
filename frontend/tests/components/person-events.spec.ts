@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => {
 import { setTokensFromResponse } from '../../src/api/client'
 import type { Person } from '../../src/api/contracts'
 import PersonEvents from '../../src/components/PersonEvents.vue'
+import { signInAs } from '../support/signIn'
 
 const MYKOLA = '01a1556d-2276-7528-824d-ed9b3df1de3e'
 const FAMILY = '01a1556d-0000-7000-8000-00000000000a'
@@ -126,6 +127,7 @@ describe('Person timeline', () => {
     refresh.mockClear()
     mocks.fetcher.mockImplementation(() => new Promise<Response>((resolve) => (answer = resolve)))
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     const router = createRouter({
       history: createMemoryHistory(),

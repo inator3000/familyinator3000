@@ -36,10 +36,13 @@ import {
   sourceKindIcon,
   sourceKindLabel,
 } from '../../lib/sources'
+import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
+// A viewer reads: no page offers what the server would refuse.
+const auth = useAuthStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -97,6 +100,10 @@ const pager = useCursorPager<SourceSummary>({
     ),
 })
 const { items, loading, loadError, total } = pager
+/** No source in the archive: the empty page has the one «Add source», the header none. */
+const empty = computed(
+  () => !items.value.length && !loading.value && !loadError.value && !filtered.value,
+)
 
 function reload() {
   void router.replace({
@@ -154,8 +161,8 @@ onMounted(() => void pager.reset())
     <PageHeader title="Sources" :description="subtitle">
       <template #actions>
         <PageAction
+          v-if="auth.canWrite && !empty"
           label="Add source"
-          v-if="!adding"
           :disabled="archive.active"
           @click="adding = true"
         >
@@ -204,9 +211,13 @@ onMounted(() => void pager.reset())
         <EmptyState
           v-else
           title="No sources yet"
-          description="Metric books, certificates, letters, interviews: add the records your facts come from."
+          :description="
+            auth.canWrite
+              ? 'Metric books, certificates, letters, interviews: add the records your facts come from.'
+              : 'No source has been added to this archive.'
+          "
         >
-          <template #actions
+          <template v-if="auth.canWrite" #actions
             ><Button variant="primary" :disabled="archive.active" @click="adding = true"
               >Add source</Button
             ></template

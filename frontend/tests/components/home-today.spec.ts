@@ -15,6 +15,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import DashboardView from '../../src/views/dashboard/DashboardView.vue'
 import { summary } from '../support/proofFixtures'
 import { upcomingPage } from '../support/upcomingFixtures'
+import { signInAs } from '../support/signIn'
 
 const urlOf = (input: unknown) =>
   new URL(String(input instanceof Request ? input.url : input), 'https://family.example.test')
@@ -87,6 +88,7 @@ beforeEach(() => {
     return Response.json({ items: [], total: 0, has_more: false, next_cursor: null })
   })
   setActivePinia(createPinia())
+  signInAs('owner')
   setTokensFromResponse({ access_token: 'this-tab-access-token' })
 })
 afterEach(() => {
@@ -132,7 +134,7 @@ describe('the floating Add person button', () => {
     expect(fab?.getAttribute('aria-label')).toBe('Add person')
     expect(fab?.querySelector('svg')).not.toBeNull()
   })
-  it('hides while the Add person drawer is open', async () => {
+  it('stays behind the Add person drawer, where the browser returns the focus', async () => {
     const media = window.matchMedia('(max-width: 767px)')
     vi.spyOn(window, 'matchMedia').mockReturnValue({
       ...media,
@@ -144,7 +146,8 @@ describe('the floating Add person button', () => {
     const fab = document.body.querySelector<HTMLElement>('.ik-page-action--floating')
     fab!.click()
     await flushPromises()
-    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+    expect(document.body.querySelector('dialog[open]')).not.toBeNull()
+    expect(fab!.isConnected).toBe(true)
   })
 })
 

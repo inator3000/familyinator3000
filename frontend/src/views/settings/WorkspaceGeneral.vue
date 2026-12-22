@@ -92,8 +92,6 @@ const deleteReason = computed(() => {
   switch (detail.value?.delete_blocked) {
     case 'personal':
       return 'Your personal archive cannot be deleted.'
-    case 'not_owner':
-      return 'Only its owners can delete it.'
     default:
       return `Deletes ${summary.value} for every member. This can’t be undone.`
   }
@@ -154,7 +152,8 @@ const removeTyped = (typed: string) => kit.workspaces.remove(props.id, typed)
           </SettingsRow>
         </SettingsGroup>
       </template>
-      <template #danger>
+      <!-- Its owners delete it; the demo's owner reads why it stays. -->
+      <template v-if="owner" #danger>
         <SettingsRow anchor="delete-workspace" label="Delete workspace" :description="deleteReason">
           <Button
             size="small"

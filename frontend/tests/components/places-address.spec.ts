@@ -16,6 +16,7 @@ import PlacesView from '../../src/views/places/PlacesView.vue'
 import { placeRows, SOROCHYNTSI } from '../support/placesUi'
 import { path, requests } from '../support/sources'
 import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
+import { signInAs } from '../support/signIn'
 
 const listRequests = () =>
   requests(mocks.fetcher.mock.calls)
@@ -37,6 +38,7 @@ describe('Places and the address', () => {
       Response.json({ items: rows, total: rows.length, has_more: false, next_cursor: null }),
     )
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     router = createRouter({
       history: createMemoryHistory(),
@@ -81,7 +83,7 @@ describe('Places and the address', () => {
     expect(requestsTo(mocks.fetcher, '/places')).toBe(2)
   })
 
-  it('hides the phone Add place action while the place dialog is open', async () => {
+  it('keeps the phone Add place action behind its dialog, where the browser returns the focus', async () => {
     const media = window.matchMedia('(max-width: 767px)')
     vi.spyOn(window, 'matchMedia').mockReturnValue({
       ...media,
@@ -94,7 +96,8 @@ describe('Places and the address', () => {
     expect(action?.getAttribute('aria-label')).toBe('Add place')
     action!.click()
     await flushPromises()
-    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+    expect(document.body.querySelector('dialog[open]')).not.toBeNull()
+    expect(action!.isConnected).toBe(true)
   })
 
   it('searches, filters and sorts by what the address says', async () => {

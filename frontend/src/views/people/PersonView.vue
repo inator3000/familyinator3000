@@ -172,7 +172,8 @@ const birthAlso = computed(() => {
 const missingParents = computed(() =>
   p.value ? missingParentsOf(p.value) : { father: false, mother: false },
 )
-const suggestions = computed(() => (p.value ? suggestionsFor(p.value) : []))
+// Next steps to take, so a viewer has none.
+const suggestions = computed(() => (p.value && auth.canWrite ? suggestionsFor(p.value) : []))
 const proof = computed(() =>
   p.value ? proofCounts(p.value) : { confirmed: 0, unconfirmed: 0, conflicting: 0 },
 )
@@ -216,7 +217,7 @@ function familyHeading(family: PartnerFamily): string {
 // -- actions ------------------------------------------------------------------
 
 function openAdd(relation: RelativeKind, sex: Sex | null = null) {
-  if (!p.value || archive.active) return
+  if (!p.value || !auth.canWrite || archive.active) return
   target.value = { anchor: { id: p.value.id, name: p.value.display_name }, relation, sex }
   adding.value = true
 }
@@ -887,7 +888,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
             </CardRows>
             <CardContent v-else>
               <p class="person-note">No sources yet.</p>
-              <p class="person-sources__hint">
+              <p v-if="auth.canWrite" class="person-sources__hint">
                 Cite a metric book, a certificate, a letter or an interview from an event's Edit.
               </p>
             </CardContent>

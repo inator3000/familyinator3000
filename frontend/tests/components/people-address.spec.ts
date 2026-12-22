@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => {
 
 import { setTokensFromResponse } from '../../src/api/client'
 import PeopleView from '../../src/views/people/PeopleView.vue'
+import { summary } from '../support/proofFixtures'
+import { signInAs } from '../support/signIn'
 
 function listRequests(): URL[] {
   return mocks.fetcher.mock.calls
@@ -35,6 +37,7 @@ describe('People and the address', () => {
       Response.json({ items: [], total: 0, has_more: false, next_cursor: null }),
     )
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
   })
 
@@ -43,7 +46,7 @@ describe('People and the address', () => {
     wrapper = null
   })
 
-  it('hides the phone Add person action while its drawer is open', async () => {
+  it('keeps the phone Add person action behind its dialog, where the browser returns the focus', async () => {
     const media = window.matchMedia('(max-width: 767px)')
     vi.spyOn(window, 'matchMedia').mockReturnValue({
       ...media,
@@ -51,6 +54,13 @@ describe('People and the address', () => {
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     })
+    const none = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown) =>
+      new URL(String(input instanceof Request ? input.url : input), 'https://family.test')
+        .pathname === '/api/people'
+        ? Response.json({ items: [summary()], total: 1, has_more: false, next_cursor: null })
+        : none(input),
+    )
     const router = createRouter({
       history: createMemoryHistory(),
       routes: [{ path: '/people', component: PeopleView }],
@@ -65,7 +75,8 @@ describe('People and the address', () => {
     expect(action?.getAttribute('aria-label')).toBe('Add person')
     action!.click()
     await flushPromises()
-    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+    expect(document.body.querySelector('dialog[open]')).not.toBeNull()
+    expect(action!.isConnected).toBe(true)
   })
 
   it('follows the address when it changes under the page (Home link, then the menu)', async () => {

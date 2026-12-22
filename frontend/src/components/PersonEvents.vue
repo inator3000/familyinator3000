@@ -28,10 +28,13 @@ import PlaceLines from './PlaceLines.vue'
 import ProofChip from './ProofChip.vue'
 import ProofMark from './ProofMark.vue'
 import SourceBadge from './SourceBadge.vue'
+import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
+// A viewer reads: no page offers what the server would refuse.
+const auth = useAuthStore()
 
 /**
  * The person's timeline with its editing: "+" (add event), a pencil on every row, and competing
@@ -146,7 +149,7 @@ function thumbLabel(event: PersonEvent): string {
 <template>
   <Card id="person-events">
     <CardHeader title="Events" :hint="hint">
-      <template #actions>
+      <template v-if="auth.canWrite" #actions>
         <CardAction label="Add event" :disabled="archive.active" @click="openEvent()"
           ><Icon><component :is="icons.add" /></Icon></CardAction
         >
@@ -197,6 +200,7 @@ function thumbLabel(event: PersonEvent): string {
                   :source="source"
                 />
                 <CardAction
+                  v-if="auth.canWrite"
                   :label="`Edit ${item.event.label.toLowerCase()}`"
                   class="timeline__edit"
                   :disabled="archive.active"
@@ -258,7 +262,7 @@ function thumbLabel(event: PersonEvent): string {
                   <span class="timeline__claim-label">Also recorded</span>
                   {{ claimText(claim) }}
                 </span>
-                <span class="timeline__claim-actions">
+                <span v-if="auth.canWrite" class="timeline__claim-actions">
                   <Button size="small" :loading="switching" @click="makePreferred(claim)"
                     >Make preferred</Button
                   >

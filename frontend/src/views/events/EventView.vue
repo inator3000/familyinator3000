@@ -328,7 +328,9 @@ function deleted() {
         <CardHeader title="Sources" :hint="e.citations.length ? String(e.citations.length) : ''" />
         <CardContent>
           <p v-if="!e.citations.length" class="event-muted">
-            No source cites it yet. Cite one in the event form.
+            No source cites it yet.<template v-if="auth.canWrite">
+              Cite one in the event form.</template
+            >
           </p>
           <ul v-else class="event-cites">
             <li v-for="citation in e.citations" :key="citation.id" class="event-cite">

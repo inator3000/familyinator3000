@@ -25,7 +25,9 @@ import MapPlaceSheet from '../../components/MapPlaceSheet.vue'
 import MediaViewer from '../../components/MediaViewer.vue'
 import PlacesMap from '../../components/PlacesMap.vue'
 import { mapSummary, withoutCoordinatesNote } from '../../lib/map'
+import { useAuthStore } from '../../stores/auth'
 
+const auth = useAuthStore()
 const data = shallowRef<MapData | null>(null)
 const failure = ref('')
 const loading = ref(false)
@@ -104,7 +106,11 @@ function openPhoto(photo: MapPhoto) {
         ><CardContent padding="even">
           <EmptyState
             title="No places on the map yet"
-            description="A place shows here once it has coordinates: set its latitude and longitude in Edit place, or import a GEDCOM file whose places have them."
+            :description="
+              auth.canWrite
+                ? 'A place shows here once it has coordinates: set its latitude and longitude in Edit place, or import a GEDCOM file whose places have them.'
+                : 'A place shows here once it has coordinates.'
+            "
           >
             <template #actions>
               <Button variant="primary" to="/places">Open Places</Button>

@@ -64,8 +64,10 @@ import {
   upcomingTypesText,
 } from '../../lib/upcoming'
 import { useIsMobile } from '../../lib/viewport'
+import { useAuthStore } from '../../stores/auth'
 
 const route = useRoute()
+const auth = useAuthStore()
 const router = useRouter()
 const isMobile = useIsMobile()
 
@@ -383,11 +385,16 @@ const subtitle = computed(() =>
 )
 const scopeEmpty = computed(() => {
   const name = focusName.value
+  // Where to add them, for who may; a viewer reads whose are missing.
+  const about = (who: string) =>
+    auth.canWrite
+      ? `Add ${name}'s ${who} on their page.`
+      : `The archive has none of ${name}'s ${who}.`
   if (filters.value.scope === 'ancestors')
-    return { title: 'No ancestors recorded', text: `Add ${name}'s parents on their page.` }
+    return { title: 'No ancestors recorded', text: about('parents') }
   if (filters.value.scope === 'descendants')
-    return { title: 'No descendants recorded', text: `Add ${name}'s children on their page.` }
-  return { title: 'Nobody else yet', text: `Add ${name}'s relatives on their page.` }
+    return { title: 'No descendants recorded', text: about('children') }
+  return { title: 'Nobody else yet', text: about('relatives') }
 })
 const eventsHint = computed(() =>
   total.value === null || total.value === undefined ? '' : count(total.value, 'event', 'events'),
@@ -515,9 +522,15 @@ const OFF_IN_UPCOMING =
       <Card v-if="noPeople">
         <EmptyState
           title="No people yet"
-          description="Add the first person on the tree; their lives and their family's events line up here."
+          :description="
+            auth.canWrite
+              ? 'Add the first person on the tree; their lives and their family\'s events line up here.'
+              : 'Nobody has been added to this archive.'
+          "
         >
-          <template #actions><Button variant="primary" to="/tree">Open the tree</Button></template>
+          <template v-if="auth.canWrite" #actions
+            ><Button variant="primary" to="/tree">Open the tree</Button></template
+          >
         </EmptyState>
       </Card>
       <Card v-else-if="missingPerson">

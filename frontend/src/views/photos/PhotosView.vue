@@ -205,6 +205,10 @@ const items = computed(() =>
     .filter((item) => !removed.value.has(item.id))
     .map((item) => edits.value.get(item.id) ?? item),
 )
+/** No photo in the archive: the empty page has the one «Upload», the header none. */
+const empty = computed(
+  () => !items.value.length && !loading.value && !loadError.value && !filtered.value,
+)
 const ids = computed(() => items.value.map((item) => item.id))
 /** A fresh first page: the server's answer replaces every local change. */
 async function refresh() {
@@ -306,13 +310,8 @@ onMounted(() => {
 <template>
   <PageShell>
     <PageHeader title="Photos" :description="subtitle">
-      <template v-if="auth.canWrite" #actions>
-        <PageAction
-          label="Upload"
-          v-if="!uploading"
-          :disabled="archive.active"
-          @click="uploading = true"
-        >
+      <template v-if="auth.canWrite && !empty" #actions>
+        <PageAction label="Upload" :disabled="archive.active" @click="uploading = true">
           <template #icon
             ><Icon aria-hidden="true"><icons.upload /></Icon></template
           >
@@ -381,7 +380,11 @@ onMounted(() => {
         <EmptyState
           v-else
           title="No photos yet"
-          description="Wedding photos, portraits, metric book pages, certificates: upload them and link them to the people they show."
+          :description="
+            auth.canWrite
+              ? 'Wedding photos, portraits, metric book pages, certificates: upload them and link them to the people they show.'
+              : 'No photo has been added to this archive.'
+          "
         >
           <template v-if="auth.canWrite" #actions
             ><Button variant="primary" :disabled="archive.active" @click="uploading = true"

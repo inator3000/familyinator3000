@@ -15,6 +15,7 @@ import { setTokensFromResponse } from '../../src/api/client'
 import SourcesView from '../../src/views/sources/SourcesView.vue'
 import { path, requests, sourceS1 } from '../support/sources'
 import { failOnce, requestsTo, tryAgain } from '../support/loadRetry'
+import { signInAs } from '../support/signIn'
 
 const listRequests = () =>
   requests(mocks.fetcher.mock.calls)
@@ -34,6 +35,7 @@ describe('Sources and the address', () => {
       Response.json({ items: [sourceS1()], total: 1, has_more: false, next_cursor: null }),
     )
     setActivePinia(createPinia())
+    signInAs('owner')
     setTokensFromResponse({ access_token: 'this-tab-access-token' })
     router = createRouter({
       history: createMemoryHistory(),
@@ -66,7 +68,7 @@ describe('Sources and the address', () => {
     expect(requestsTo(mocks.fetcher, '/sources')).toBe(2)
   })
 
-  it('hides the phone Add source action while the source dialog is open', async () => {
+  it('keeps the phone Add source action behind its dialog, where the browser returns the focus', async () => {
     const media = window.matchMedia('(max-width: 767px)')
     vi.spyOn(window, 'matchMedia').mockReturnValue({
       ...media,
@@ -79,7 +81,8 @@ describe('Sources and the address', () => {
     expect(action?.getAttribute('aria-label')).toBe('Add source')
     action!.click()
     await flushPromises()
-    expect(document.body.querySelector('.ik-page-action--floating')).toBeNull()
+    expect(document.body.querySelector('dialog[open]')).not.toBeNull()
+    expect(action!.isConnected).toBe(true)
   })
 
   it('searches, filters and sorts by what the address says', async () => {

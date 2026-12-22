@@ -12,6 +12,9 @@
   - A link to an archive opened without an account leads through sign-in and **Create account**, and the invitation opens right after. Both pages say that the account takes a code of its own; a link's code pasted there is recognised and explained instead of «doesn't exist».
   - Upload names the files it did not take. For an iPhone's HEIC photo it says to export it as JPEG first; before, nothing happened.
   - Settings → Members and Users offer «Try again» when they could not load, instead of «No members».
+- **A viewer sees only what a viewer can do.** Someone invited as a viewer was offered Add person, Import GEDCOM, Edit, Merge, Delete, Make preferred and the research suggestions' actions, and was refused after filling in the form. These are gone for a viewer on every page, in the «…» menus and in the tree's research mode, and a page with nothing in it no longer tells them to add something. Their own Home person, Close family and view settings stay theirs to change.
+- An empty People, Places, Sources or Photos page has one Add (Upload) button instead of two.
+- Closing the form opened by a page's Add or Upload button brings the keyboard back to that button; it went to the top of the page.
 - **Reset password** in Settings → Users offers «Also revoke all API tokens», as changing your own password already did.
 - The Create account page shows an invite code in its real shape, `FAMILY-XXXX-XXXX-XXXX`.
 - **Base images r16.** The image is built on python-builder `3.15.2-uv0.13.7-r16` and python-runtime `3.15.2-r16` (from r15), which carry Debian's fix for CVE-2026-150246 in `passwd`. ci-kit 1.5.0 and later (`b5dcf5af`, from `e04fdbc0`): its dependency audit accepts Pillow's CVE-2026-137940 until 2027-01-22, because no fixed Pillow is released yet and the app does not use the affected part (ImageMath).

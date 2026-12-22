@@ -25,6 +25,7 @@ import {
   sourceRef,
   summary,
 } from '../support/proofFixtures'
+import { signInAs } from '../support/signIn'
 
 const S1 = sourceRef(1, 'Metric book, Transfiguration Church, births 1921', 'church_record')
 const S2 = sourceRef(2, 'Military registration card, 1945', 'military_record')
@@ -82,6 +83,7 @@ beforeEach(() => {
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown) => respond(input))
   setActivePinia(createPinia())
+  signInAs('owner')
   setTokensFromResponse({ access_token: 'this-tab-access-token' })
 })
 afterEach(() => {

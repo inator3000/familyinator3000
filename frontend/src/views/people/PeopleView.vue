@@ -32,11 +32,14 @@ import CloseSuggestDialog from '../../components/CloseSuggestDialog.vue'
 import ImportDialog from '../../components/imports/ImportDialog.vue'
 import PersonRow from '../../components/PersonRow.vue'
 import { count } from '../../lib/people'
+import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs.
 const isPhone = useIsMobile()
 const archive = useArchiveImportStore()
+// A viewer reads: no page offers what the server would refuse.
+const auth = useAuthStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -153,6 +156,10 @@ const pager = useCursorPager<PersonListItem>({
     ),
 })
 const { items, loading, loadError, total } = pager
+/** Nobody in the archive: the empty page has the one «Add person», the header none. */
+const empty = computed(
+  () => !items.value.length && !loading.value && !loadError.value && !filtered.value,
+)
 
 function reload() {
   void router.replace({
@@ -251,11 +258,15 @@ const headerMenu = computed(() => [
         },
       ]
     : []),
-  {
-    key: 'import',
-    label: 'Import GEDCOM',
-    icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(icons.upload)),
-  },
+  ...(auth.canWrite
+    ? [
+        {
+          key: 'import',
+          label: 'Import GEDCOM',
+          icon: () => h(Icon, { 'aria-hidden': 'true' }, () => h(icons.upload)),
+        },
+      ]
+    : []),
 ])
 function onHeaderMenu(key: string | number) {
   if (key === 'import') importing.value = true
@@ -265,7 +276,7 @@ watch(
   () => route.query.import,
   (value) => {
     if (value === undefined) return
-    importing.value = true
+    importing.value = auth.canWrite
     const { import: _opened, ...rest } = route.query
     void router.replace({ query: rest })
   },
@@ -278,13 +289,13 @@ watch(
     <PageHeader title="People" :description="subtitle">
       <template #actions>
         <ActionMenu
-          v-if="isPhone"
+          v-if="isPhone && headerMenu.length"
           :options="headerMenu"
           aria-label="More people actions"
           @select="onHeaderMenu"
         />
         <Button
-          v-else-if="showSuggestAction"
+          v-if="!isPhone && showSuggestAction"
           variant="soft"
           :disabled="!hasHome"
           :title="hasHome ? undefined : SUGGEST_HINT"
@@ -294,7 +305,7 @@ watch(
           >Suggest from Home person</Button
         >
         <Button
-          v-if="!isPhone"
+          v-if="!isPhone && auth.canWrite"
           variant="quiet"
           icon-only
           aria-label="Import GEDCOM"
@@ -305,7 +316,7 @@ watch(
           ></Button
         >
         <PageAction
-          v-if="!adding"
+          v-if="auth.canWrite && !empty"
           label="Add person"
           :disabled="archive.active"
           @click="adding = true"
@@ -400,9 +411,13 @@ watch(
         <EmptyState
           v-else
           title="No people yet"
-          description="Start with yourself or the oldest relative you know."
+          :description="
+            auth.canWrite
+              ? 'Start with yourself or the oldest relative you know.'
+              : 'Nobody has been added to this archive.'
+          "
         >
-          <template #actions
+          <template v-if="auth.canWrite" #actions
             ><Button variant="primary" :disabled="archive.active" @click="adding = true"
               >Add person</Button
             ></template

@@ -30,10 +30,13 @@ import { eventPath } from '../../lib/events'
 import { count } from '../../lib/people'
 import { isWebLink, qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { useIsMobile } from '../../lib/viewport'
+import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
+// A viewer reads: no page offers what the server would refuse.
+const auth = useAuthStore()
 
 const route = useRoute()
 const router = useRouter()
@@ -189,7 +192,7 @@ function saved(record: SourceRecord) {
                 <div class="source-head__summary">{{ summary }}</div>
               </div>
             </div>
-            <div class="source-head__actions">
+            <div v-if="auth.canWrite" class="source-head__actions">
               <ActionMenu
                 v-if="isMobile"
                 variant="quiet"
@@ -273,7 +276,9 @@ function saved(record: SourceRecord) {
         <CardHeader title="What this source shows" :aside="summary" />
         <CardContent class="source-shows">
           <p v-if="!s.shows.length" class="source-muted">
-            Nothing cites it yet. Cite it from an event, a name or a family.
+            Nothing cites it yet.<template v-if="auth.canWrite">
+              Cite it from an event, a name or a family.</template
+            >
           </p>
           <section v-for="person in s.shows" :key="person.person_id" class="source-person">
             <h2 class="source-person__name">

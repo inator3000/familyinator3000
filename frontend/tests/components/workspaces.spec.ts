@@ -203,8 +203,8 @@ describe('workspaces', () => {
 
     await router.push('/settings/general')
     await flushPromises()
-    expect(buttonNamed('Delete workspace')?.disabled).toBe(true)
-    expect(document.body.textContent).toContain('Only its owners can delete it.')
+    expect(buttonNamed('Leave workspace')).toBeDefined()
+    expect(buttonNamed('Delete workspace')).toBeUndefined()
   })
 
   it('an owner who makes themselves an editor is offered no invite action at once', async () => {
