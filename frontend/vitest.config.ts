@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'happy-dom',
     maxWorkers: 2,
+    setupFiles: ['tests/support/webLocks.ts'],
     include: ['tests/components/**/*.spec.ts', 'tests/unit/**/*.spec.ts'],
     restoreMocks: true,
     server: {
