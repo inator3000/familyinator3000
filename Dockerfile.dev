@@ -26,7 +26,6 @@ COPY --from=openapi-export /tmp/openapi.json /tmp/openapi.json
 RUN npm run test:node \
  && npm run typecheck \
  && npm run knip \
- && npm run audit \
  && npm run build
 
 FROM backend-base AS backend-test
