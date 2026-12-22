@@ -143,16 +143,16 @@ const { pending: deciding, run: decide } = useAsyncAction(async (entries: string
           placeholder="Person, event or folder"
         />
         <div class="which__list" role="group" aria-label="Missing files it may be">
-          <Checkbox
-            v-for="choice in found"
-            :key="choice.entry_id"
-            v-model="picked[choice.entry_id]"
-            :description="about(choice)"
-            :disabled="deciding"
-            >{{
-              who(choice)
-            }}</Checkbox
-          >
+          <div v-for="choice in found" :key="choice.entry_id" class="which__choice">
+            <Checkbox
+              v-model="picked[choice.entry_id]"
+              :description="about(choice)"
+              :disabled="deciding"
+              >{{
+                who(choice)
+              }}</Checkbox
+            >
+          </div>
           <p v-if="!found.length" class="fam-row-sub">Nothing here matches.</p>
         </div>
         <p v-if="more > 0" class="fam-row-sub">
@@ -197,7 +197,7 @@ const { pending: deciding, run: decide } = useAsyncAction(async (entries: string
   min-height: 160px;
   border-radius: 10px;
   overflow: hidden;
-  background: var(--color-surface-sunken, rgb(0 0 0 / 12%));
+  background: var(--color-surface-inset);
   color: var(--color-text-dim);
 }
 .which__photo img {
@@ -229,14 +229,14 @@ const { pending: deciding, run: decide } = useAsyncAction(async (entries: string
   display: flex;
   flex-direction: column;
 }
-/* The whole row takes the tap. */
-.which__list :deep(.ik-check) {
-  width: 100%;
-  padding: 12px 0;
+/* A grid, so that the checkbox fills the row and the tap may fall anywhere on it. */
+.which__choice {
+  display: grid;
+  padding: 10px 0;
   border-top: 1px solid var(--color-divider);
   overflow-wrap: anywhere;
 }
-.which__list :deep(.ik-check:first-child) {
+.which__choice:first-child {
   border-top: 0;
 }
 @media (min-width: 768px) {

@@ -179,6 +179,60 @@ async def test_a_choice_someone_else_made_meanwhile_is_refused(owner, api_databa
     assert await shown(owner) == NOBODY
 
 
+async def test_what_was_done_with_the_photo_meanwhile_stays(owner, api_database, stores):
+    """Renamed, described and linked to Adam by hand while it waited."""
+
+    await imported(owner, api_database, stores, FAMILY)
+    await attach(owner, "portrait.jpg")
+    (waiting,) = (await undecided(owner))["photos"]
+    route = f"/api/media/{waiting['id']}"
+    adam = next(
+        row for row in (await owner.ok("GET", "/api/people"))["items"] if row["given"] == "Adam"
+    )
+    await owner.ok("PATCH", route, {"title": "Grandfather", "description": "From the attic"})
+    linked = await owner.ok("POST", f"{route}/links", {"person_id": adam["id"]})
+    entry = (await choices(owner))[ADAM]["entry_id"]
+
+    await owner.ok("POST", f"/api/missing-media/undecided/{waiting['id']}", {"entry_ids": [entry]})
+
+    photo_ = await owner.ok("GET", route)
+    assert (photo_["title"], photo_["description"]) == ("Grandfather", "From the attic")
+    assert [link["id"] for link in photo_["links"]] == [link["id"] for link in linked["links"]]
+    assert await shown(owner) == NOBODY | {"Adam": ["Grandfather", "(portrait)"]}
+
+
+async def test_an_import_resumed_after_a_stop_stores_each_waiting_photo_once(
+    owner, api_database, stores, monkeypatch
+):
+    from app.application.imports import runner, writer
+    from tests.gedcom_support import run_worker, upload
+
+    monkeypatch.setattr(writer, "MEDIA_CHUNK", 1)
+    files = {"a/portrait.jpg": photo(200, 200), "b/portrait.jpg": photo(210, 200)}
+    status, job = await upload(owner, zipped({"family.ged": FAMILY, **files}), "family.zip")
+    assert status == 201, job
+    await owner.ok("POST", f"/api/imports/{job['id']}/start")
+    original, calls = writer.Writer._store_waiting, []
+
+    async def stops_once(self, batch):
+        calls.append(len(batch))
+        if len(calls) == 2:
+            raise RuntimeError("the server stopped")
+        await original(self, batch)
+
+    monkeypatch.setattr(writer.Writer, "_store_waiting", stops_once)
+    monkeypatch.setattr(runner.QUEUE, "backoff", lambda _attempts: 0.0)
+    await run_worker(api_database, stores[1], stores[0])
+
+    # The first, the second that stopped, and after the restart the second alone.
+    assert calls == [1, 1, 1]
+    assert (await owner.ok("GET", f"/api/imports/{job['id']}"))["status"] == "done"
+    assert sorted(row["file_name"] for row in (await undecided(owner))["photos"]) == [
+        "portrait.jpg", "portrait.jpg",
+    ]  # fmt: skip
+    assert (await owner.ok("GET", "/api/media"))["total"] == 2
+
+
 async def test_the_same_photo_sent_twice_waits_once(owner, api_database, stores):
     await imported(owner, api_database, stores, FAMILY)
     await attach(owner, "portrait.jpg", photo(200, 200))
