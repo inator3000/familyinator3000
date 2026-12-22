@@ -5841,6 +5841,52 @@
         "title": "MediaUploadOut",
         "type": "object"
       },
+      "MergeDroppedOut": {
+        "additionalProperties": false,
+        "description": "An answer of the merged person that is dropped: the one that stays has another.",
+        "properties": {
+          "about": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "call_name: the given names; family_kind: the partner's name",
+            "title": "About"
+          },
+          "field": {
+            "enum": [
+              "sex",
+              "living",
+              "call_name",
+              "family_kind"
+            ],
+            "title": "Field",
+            "type": "string"
+          },
+          "kept": {
+            "description": "sex: a Sex; living: living or deceased; call_name: the Goes by; family_kind: a FamilyKind",
+            "title": "Kept",
+            "type": "string"
+          },
+          "other": {
+            "description": "What is dropped, in the same words",
+            "title": "Other",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "kept",
+          "other",
+          "about"
+        ],
+        "title": "MergeDroppedOut",
+        "type": "object"
+      },
       "MergePortrait": {
         "enum": [
           "kept",
@@ -5949,6 +5995,17 @@
         ],
         "title": "MergeRelationConflictOut",
         "type": "object"
+      },
+      "MergeText": {
+        "description": "What a merge does with the text of the two records (a biography, a place's note).",
+        "enum": [
+          "none",
+          "kept",
+          "taken",
+          "joined"
+        ],
+        "title": "MergeText",
+        "type": "string"
       },
       "MissingMediaDeletedOut": {
         "additionalProperties": false,
@@ -8087,6 +8144,10 @@
         "additionalProperties": false,
         "description": "What passes from the merged person to the one that stays.",
         "properties": {
+          "biography": {
+            "$ref": "#/components/schemas/MergeText",
+            "description": "joined: the merged person's follows the other's; taken: the person that stays had none; kept: the merged person had none, or the same one"
+          },
           "citations": {
             "description": "Citations for the merged person in general",
             "title": "Citations",
@@ -8158,6 +8219,7 @@
           "citations",
           "media",
           "portrait",
+          "biography",
           "home",
           "missing_media"
         ],
@@ -8167,6 +8229,14 @@
       "PersonMergeOut": {
         "additionalProperties": false,
         "properties": {
+          "dropped": {
+            "description": "Single answers the two disagree on, where only one can stay: the kept person's, but Married for a couple either record calls married",
+            "items": {
+              "$ref": "#/components/schemas/MergeDroppedOut"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
           "moves": {
             "$ref": "#/components/schemas/PersonMergeMovesOut"
           },
@@ -8195,6 +8265,7 @@
           "person",
           "moves",
           "relation_conflicts",
+          "dropped",
           "warnings"
         ],
         "title": "PersonMergeOut",
@@ -9556,16 +9627,6 @@
         "title": "PlaceMergeIn",
         "type": "object"
       },
-      "PlaceMergeNote": {
-        "enum": [
-          "none",
-          "kept",
-          "taken",
-          "joined"
-        ],
-        "title": "PlaceMergeNote",
-        "type": "string"
-      },
       "PlaceMergedOut": {
         "additionalProperties": false,
         "description": "The place that stays, after the merge (the preview: as it would be), and what moved.",
@@ -9714,7 +9775,7 @@
             "title": "Note"
           },
           "note_result": {
-            "$ref": "#/components/schemas/PlaceMergeNote",
+            "$ref": "#/components/schemas/MergeText",
             "description": "joined: the merged place's note follows the other's; taken: the place that stays had none; kept: the merged place had none, or the same one"
           },
           "other_names": {

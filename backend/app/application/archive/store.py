@@ -123,6 +123,18 @@ def joined_text(kept: str | None, other: str | None) -> str | None:
     return f"{kept}\n\n{other}"
 
 
+def join_texts(kept: str | None, other: str | None) -> tuple[str, str | None]:
+    """``joined_text`` and what it did: ``none``, ``kept`` (the first alone, or the same
+    twice), ``taken`` (the second alone) or ``joined``."""
+
+    text = joined_text(kept, other)
+    if not text:
+        return "none", text
+    if text == kept:
+        return "kept", text
+    return ("joined" if kept else "taken"), text
+
+
 async def get_family(db: AsyncSession, workspace_id: UUID, family_id: UUID) -> Family:
     return await workspace_owned_row_or_error(
         db,

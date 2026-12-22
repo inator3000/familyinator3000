@@ -137,6 +137,7 @@ async def test_every_fact_of_the_merged_person_ends_up_on_the_one_that_stays(
         "parents": 1,
         "citations": 1,
         "media": 1,
+        "biography": "taken",
         "portrait": "taken",
         "home": 1,
         "missing_media": 0,

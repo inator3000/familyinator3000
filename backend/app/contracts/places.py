@@ -18,7 +18,7 @@ from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.events import EventOut
-from app.contracts.people import PersonRefOut, PersonSummaryOut
+from app.contracts.people import MergeText, PersonRefOut, PersonSummaryOut
 from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceRefOut, PlaceType
 from app.contracts.sources import SourceRefOut
 
@@ -211,13 +211,6 @@ class PlaceDeletedOut(StrictResponseModel):
     ok: bool
 
 
-class PlaceMergeNote(StrEnum):
-    NONE = "none"
-    KEPT = "kept"
-    TAKEN = "taken"
-    JOINED = "joined"
-
-
 class PlaceMergeCoordinates(StrEnum):
     NONE = "none"
     KEPT = "kept"
@@ -238,7 +231,7 @@ class PlaceMergedOut(PlaceOut):
     kept_once: int = Field(
         description="Names, jurisdictions and places inside that both had, for the same time"
     )
-    note_result: PlaceMergeNote = Field(
+    note_result: MergeText = Field(
         description="joined: the merged place's note follows the other's; taken: the place that "
         "stays had none; kept: the merged place had none, or the same one"
     )

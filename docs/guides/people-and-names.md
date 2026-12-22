@@ -153,10 +153,15 @@ record you want to remove and select **⋯ → Merge into another person…**.
 
 1. Select the person to keep.
 2. Before anything changes, a comparison shows both records side by side and
-   what will be moved. You are asked to resolve each conflict.
+   what will be moved. Different dates and places are kept side by side as
+   competing records. If the two disagree on how a child belongs to a parent,
+   you choose the answer. Where only one answer can stay (the sex, the Living
+   setting, **Goes by** of the same name, the portrait), the person you keep
+   has theirs, and the comparison lists what is dropped. A couple is Married if
+   either record says so.
 3. Select Merge. The person you keep retains their ID, name and portrait, and
    receives the other record's names, events, families, citations and
-   photos. Identical events are kept only once. Old links to the merged
+   photos. The biographies are joined. Identical events are kept only once. Old links to the merged
    person open the remaining person.
 
 ::: warning

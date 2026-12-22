@@ -289,7 +289,10 @@ async def merge_person(
         names = await views.summaries(
             db,
             workspace_id,
-            {person for row in conflicts for person in (row.child, row.parent, row.co_parent)}
+            (
+                {person for row in conflicts for person in (row.child, row.parent, row.co_parent)}
+                | {row.about for row in counts.dropped if isinstance(row.about, UUID)}
+            )
             - {None},
         )
         result = PersonMergeOut.model_validate(
@@ -306,10 +309,22 @@ async def merge_person(
                     "citations": counts.citations,
                     "media": counts.media,
                     "portrait": counts.portrait,
+                    "biography": counts.biography,
                     "home": counts.home,
                     "missing_media": counts.missing_media,
                 },
                 "warnings": warnings,
+                "dropped": [
+                    {
+                        "field": row.field,
+                        "kept": row.kept,
+                        "other": row.other,
+                        "about": names[row.about]["display_name"]
+                        if isinstance(row.about, UUID)
+                        else row.about,
+                    }
+                    for row in counts.dropped
+                ],
                 "relation_conflicts": [
                     {
                         "family_id": row.family,

@@ -4799,6 +4799,32 @@ export interface components {
             items: components["schemas"]["MediaOut"][];
         };
         /**
+         * MergeDroppedOut
+         * @description An answer of the merged person that is dropped: the one that stays has another.
+         */
+        MergeDroppedOut: {
+            /**
+             * About
+             * @description call_name: the given names; family_kind: the partner's name
+             */
+            about: string | null;
+            /**
+             * Field
+             * @enum {string}
+             */
+            field: "sex" | "living" | "call_name" | "family_kind";
+            /**
+             * Kept
+             * @description sex: a Sex; living: living or deceased; call_name: the Goes by; family_kind: a FamilyKind
+             */
+            kept: string;
+            /**
+             * Other
+             * @description What is dropped, in the same words
+             */
+            other: string;
+        };
+        /**
          * MergePortrait
          * @enum {string}
          */
@@ -4862,6 +4888,12 @@ export interface components {
             /** Parent Name */
             parent_name: string;
         };
+        /**
+         * MergeText
+         * @description What a merge does with the text of the two records (a biography, a place's note).
+         * @enum {string}
+         */
+        MergeText: "none" | "kept" | "taken" | "joined";
         /** MissingMediaDeletedOut */
         MissingMediaDeletedOut: {
             /** Deleted */
@@ -5657,6 +5689,8 @@ export interface components {
          * @description What passes from the merged person to the one that stays.
          */
         PersonMergeMovesOut: {
+            /** @description joined: the merged person's follows the other's; taken: the person that stays had none; kept: the merged person had none, or the same one */
+            biography: components["schemas"]["MergeText"];
             /**
              * Citations
              * @description Citations for the merged person in general
@@ -5717,6 +5751,11 @@ export interface components {
         };
         /** PersonMergeOut */
         PersonMergeOut: {
+            /**
+             * Dropped
+             * @description Single answers the two disagree on, where only one can stay: the kept person's, but Married for a couple either record calls married
+             */
+            dropped: components["schemas"]["MergeDroppedOut"][];
             moves: components["schemas"]["PersonMergeMovesOut"];
             /** @description The person that stays, after the merge (the preview: as it would be) */
             person: components["schemas"]["PersonOut"];
@@ -6277,11 +6316,6 @@ export interface components {
             into: string;
         };
         /**
-         * PlaceMergeNote
-         * @enum {string}
-         */
-        PlaceMergeNote: "none" | "kept" | "taken" | "joined";
-        /**
          * PlaceMergedOut
          * @description The place that stays, after the merge (the preview: as it would be), and what moved.
          */
@@ -6369,7 +6403,7 @@ export interface components {
             /** Note */
             note: string | null;
             /** @description joined: the merged place's note follows the other's; taken: the place that stays had none; kept: the merged place had none, or the same one */
-            note_result: components["schemas"]["PlaceMergeNote"];
+            note_result: components["schemas"]["MergeText"];
             /**
              * Other Names
              * @description Its other names (earlier, later or in other languages), by time

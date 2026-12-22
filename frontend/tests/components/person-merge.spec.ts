@@ -64,11 +64,13 @@ const MOVES = {
   citations: 0,
   media: 0,
   portrait: 'none',
+  biography: 'joined',
   home: 0,
   missing_media: 1,
 }
 
 let previewReply: () => Response
+let pageRecord: () => Person
 let mergeReply: () => Response | Promise<Response>
 let wrapper: ReturnType<typeof mount> | null = null
 let router: ReturnType<typeof createRouter>
@@ -84,7 +86,7 @@ function respond(input: unknown, init?: RequestInit): Response | Promise<Respons
   if (route.endsWith('/merge-preview')) return previewReply()
   if (route.endsWith('/merge')) return mergeReply()
   if (route === `/people/${TWIN}`) return Response.json(twin())
-  if (route === `/people/${mykolaTree.focus_id}`) return Response.json(mykola())
+  if (route === `/people/${mykolaTree.focus_id}`) return Response.json(pageRecord())
   if (route === '/people' && method === 'GET')
     return Response.json({
       items: [
@@ -146,10 +148,23 @@ async function pickTheTwin() {
 
 beforeEach(() => {
   document.body.innerHTML = ''
+  pageRecord = mykola
   previewReply = () =>
-    Response.json({ person: after(), moves: MOVES, warnings: [], relation_conflicts: [] })
+    Response.json({
+      person: after(),
+      moves: MOVES,
+      warnings: [],
+      dropped: [],
+      relation_conflicts: [],
+    })
   mergeReply = () =>
-    Response.json({ person: after(), moves: MOVES, warnings: [], relation_conflicts: [] })
+    Response.json({
+      person: after(),
+      moves: MOVES,
+      warnings: [],
+      dropped: [],
+      relation_conflicts: [],
+    })
   mocks.fetcher.mockReset()
   mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
     respond(input, init),
@@ -206,7 +221,7 @@ describe('merging a duplicate person', () => {
     expect(
       buttons('Cancel').find((button) => !button.closest('dialog:not([open])'))!.disabled,
     ).toBe(true)
-    answer(Response.json({ person: after(), moves: MOVES, relation_conflicts: [] }))
+    answer(Response.json({ person: after(), moves: MOVES, dropped: [], relation_conflicts: [] }))
     await flushPromises()
 
     const merges = sent('POST', `/people/${mykolaTree.focus_id}/merge`)
@@ -215,12 +230,62 @@ describe('merging a duplicate person', () => {
     expect(router.currentRoute.value.path).toBe(`/people/${TWIN}`)
   })
 
+  it('lists what the other record loses, and that the biographies are joined', async () => {
+    previewReply = () =>
+      Response.json({
+        person: after(),
+        moves: MOVES,
+        warnings: [],
+        relation_conflicts: [],
+        dropped: [
+          { field: 'sex', kept: 'male', other: 'female', about: null },
+          { field: 'living', kept: 'deceased', other: 'living', about: null },
+          { field: 'call_name', kept: 'Thomas', other: 'Woodrow', about: 'Thomas Woodrow' },
+          { field: 'family_kind', kept: 'married', other: 'partners', about: 'Hanna Bondar' },
+        ],
+      })
+    await open()
+    await pickTheTwin()
+    for (const line of [
+      'The biography is added after the one of Микола Коваленко',
+      'Sex: Male stays, Female is dropped',
+      'Living: Deceased stays, Living is dropped',
+      'Goes by, for Thomas Woodrow: Thomas stays, Woodrow is dropped',
+      'Family with Hanna Bondar: Married stays, Partners is dropped',
+    ])
+      expect(modalText()).toContain(line)
+  })
+
+  it('tells two people of the same name apart by their years, or by what happens to them', async () => {
+    const namesake = (lifespan: string) => ({ ...twin(), id: mykolaTree.focus_id, lifespan })
+    pageRecord = () => namesake('1921 – 1998')
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain('1 event moves to Микола Коваленко (1922 – 1998)')
+    expect(modalText()).toContain(
+      'Микола Коваленко (1921 – 1998) is deleted; links to it open Микола Коваленко (1922 – 1998).',
+    )
+    expect(buttons('Keep Микола Коваленко (1921 – 1998) instead')).toHaveLength(1)
+
+    wrapper!.unmount()
+    document.body.innerHTML = ''
+    pageRecord = () => namesake('1922 – 1998')
+    await open()
+    await pickTheTwin()
+    expect(modalText()).toContain('1 event moves to the record that stays')
+    expect(modalText()).toContain(
+      'The record that goes is deleted; links to it open the record that stays.',
+    )
+    expect(buttons('Keep the other one instead')).toHaveLength(1)
+  })
+
   it('says before the merge when it makes partners of an ancestor and a descendant', async () => {
     const message = 'Петро Коваленко is Микола Коваленко’s grandfather'
     previewReply = () =>
       Response.json({
         person: after(),
         moves: MOVES,
+        dropped: [],
         relation_conflicts: [],
         warnings: [
           {
@@ -522,5 +587,27 @@ describe('merging a duplicate person', () => {
     await flushPromises()
     expect(router.currentRoute.value.path).toBe(`/people/${TWIN}`)
     expect(document.body.textContent).toContain('Микола Коваленко')
+  })
+
+  it('writes no «b.» for a birth without a date, and says so of an undated death', async () => {
+    const life = () =>
+      [...document.querySelectorAll('.person-head__life > div')].map((row) =>
+        row.textContent?.replace(/\s+/g, ' ').trim(),
+      )
+    const undated = (type: 'birth' | 'death') => personEvent({ type, date: null })
+    const record = (fields: Partial<Person>) => ({
+      ...mykola(),
+      birth: null,
+      death: null,
+      ...fields,
+    })
+    pageRecord = () => record({ birth: undated('birth') })
+    await open()
+    expect(life()).toEqual(['No dates recorded'])
+
+    wrapper!.unmount()
+    pageRecord = () => record({ birth: undated('birth'), death: undated('death') })
+    await open()
+    expect(life()).toEqual(['Died, no date recorded'])
   })
 })

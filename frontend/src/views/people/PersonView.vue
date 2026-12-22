@@ -459,8 +459,8 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   >
                 </div>
                 <div class="person-head__life">
-                  <div v-if="p.birth">
-                    b. {{ vitalText(p.birth) }}
+                  <div v-if="vitalText(p.birth) || birthAlso.length">
+                    b. {{ vitalText(p.birth) || 'no date' }}
                     <ToneChip
                       v-for="year in birthAlso"
                       :key="String(year)"
@@ -470,8 +470,14 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                       >or {{ year }}</ToneChip
                     >
                   </div>
-                  <div v-if="p.death">d. {{ vitalText(p.death) }}</div>
-                  <div v-if="!p.birth && !p.death" class="person-head__dim">No dates recorded</div>
+                  <div v-if="p.death">
+                    {{ vitalText(p.death) ? `d. ${vitalText(p.death)}` : 'Died, no date recorded' }}
+                  </div>
+                  <div
+                    v-if="!vitalText(p.birth) && !birthAlso.length && !p.death"
+                    class="person-head__dim"
+                    >No dates recorded</div
+                  >
                 </div>
                 <p v-if="p.places.length" class="person-head__places">
                   <span class="person-head__places-label">Places</span>

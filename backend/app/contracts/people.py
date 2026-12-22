@@ -711,6 +711,29 @@ class MergePortrait(StrEnum):
     NONE = "none"
 
 
+class MergeText(StrEnum):
+    """What a merge does with the text of the two records (a biography, a place's note)."""
+
+    NONE = "none"
+    KEPT = "kept"
+    TAKEN = "taken"
+    JOINED = "joined"
+
+
+class MergeDroppedOut(StrictResponseModel):
+    """An answer of the merged person that is dropped: the one that stays has another."""
+
+    field: Literal["sex", "living", "call_name", "family_kind"]
+    kept: str = Field(
+        description="sex: a Sex; living: living or deceased; call_name: the Goes by; "
+        "family_kind: a FamilyKind"
+    )
+    other: str = Field(description="What is dropped, in the same words")
+    about: str | None = Field(
+        description="call_name: the given names; family_kind: the partner's name"
+    )
+
+
 class PersonMergeMovesOut(StrictResponseModel):
     """What passes from the merged person to the one that stays."""
 
@@ -734,6 +757,10 @@ class PersonMergeMovesOut(StrictResponseModel):
     portrait: MergePortrait = Field(
         description="kept: the person that stays keeps their portrait; taken: they take the "
         "merged person's; none: neither has one"
+    )
+    biography: MergeText = Field(
+        description="joined: the merged person's follows the other's; taken: the person that "
+        "stays had none; kept: the merged person had none, or the same one"
     )
     home: int = Field(description="Members whose Home person the merged person was")
     missing_media: int = Field(
@@ -781,6 +808,10 @@ class PersonMergeOut(StrictResponseModel):
     relation_conflicts: list[MergeRelationConflictOut] = Field(
         description="Children with two claims on a parent, from two joined families or from the "
         "two people merged: pick with relations"
+    )
+    dropped: list[MergeDroppedOut] = Field(
+        description="Single answers the two disagree on, where only one can stay: the kept "
+        "person's, but Married for a couple either record calls married"
     )
     warnings: list[FamilyWarningOut] = Field(
         description="Partners the merge makes one another's ancestor (saved all the same)"

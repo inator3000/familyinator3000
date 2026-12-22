@@ -87,6 +87,18 @@ class RelationConflict:
     other: str
 
 
+@dataclass(frozen=True)
+class Dropped:
+    """An answer of the merged person the one that stays does not take, having another:
+    ``field`` sex, living, call_name (``about`` the given names) or family_kind (``about``
+    the partner)."""
+
+    field: str
+    kept: str
+    other: str
+    about: UUID | str | None = None
+
+
 @dataclass
 class MergeCounts:
     """What a merge did (and a preview would do)."""
@@ -101,10 +113,12 @@ class MergeCounts:
     citations: int = 0
     media: int = 0
     portrait: str = "none"
+    biography: str = "none"
     home: int = 0
     # Missing files (an import's, not uploaded yet) whose links pass to what stays.
     missing_media: int = 0
     relation_conflicts: list[RelationConflict] = field(default_factory=list)
+    dropped: list[Dropped] = field(default_factory=list)
     # Portraits the source had that the target does not take (their files go after commit).
     dropped_portraits: list[UUID] = field(default_factory=list)
 
@@ -317,6 +331,10 @@ class Merger:
             keep, drop = twin, name
             keep.note = store.joined_text(keep.note, drop.note)
             # Same given names: either's Goes by fits the one kept.
+            if keep.call_name and drop.call_name and keep.call_name != drop.call_name:
+                self.counts.dropped.append(
+                    Dropped("call_name", keep.call_name, drop.call_name, keep.given)
+                )
             keep.call_name = keep.call_name or drop.call_name
             await self.db.flush()
             await self.move_citations({"person_name_id": drop.id}, {"person_name_id": keep.id})
@@ -562,8 +580,7 @@ class Merger:
         await self._move_participations("family_id", drop.id, keep.id, count=False)
         await self._move_media("family_id", drop.id, keep.id)
         keep.note = store.joined_text(keep.note, drop.note)
-        if keep.kind == "unknown":
-            keep.kind = drop.kind
+        self._join_kind(keep, drop)
         await store.redirect(self.db, self.workspace_id, "family", drop.id, keep.id)
         await self.carry_kept("family", drop.id, keep.id)
         await self.db.execute(
@@ -574,6 +591,19 @@ class Merger:
         keep.updated_at = utc_now()
         self.touched_families.add(keep.id)
         await self.db.flush()
+
+    def _join_kind(self, keep: Family, drop: Family) -> None:
+        """Married if either family says so, as the import joins them; else the one known."""
+
+        kinds = {keep.kind, drop.kind} - {"unknown"}
+        if len(kinds) == 2:
+            partner = next(
+                (x for x in (keep.partner1_id, keep.partner2_id) if x != self.target.id), None
+            )
+            self.counts.dropped.append(Dropped("family_kind", "married", "partners", partner))
+            keep.kind = "married"
+        elif kinds:
+            (keep.kind,) = kinds
 
     def _settle(self, keep: Family, twin: FamilyChild, relation: dict) -> None:
         """A child with two links: where the merged one (``relation``, by parent) says
@@ -843,9 +873,18 @@ class Merger:
         source, target = self.source, self.target
         if target.sex == "unknown":
             target.sex = source.sex
+        elif source.sex not in ("unknown", target.sex):
+            self.counts.dropped.append(Dropped("sex", target.sex, source.sex))
         if target.living_override is None:
             target.living_override = source.living_override
-        target.biography = store.joined_text(target.biography, source.biography)
+        elif source.living_override not in (None, target.living_override):
+            words = {True: "living", False: "deceased"}
+            self.counts.dropped.append(
+                Dropped("living", words[target.living_override], words[source.living_override])
+            )
+        self.counts.biography, target.biography = store.join_texts(
+            target.biography, source.biography
+        )
 
     async def run(self) -> MergeCounts:
         db, workspace_id = self.db, self.workspace_id

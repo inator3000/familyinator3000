@@ -13,13 +13,13 @@ from app.application import clock, errors
 from app.application.archive import store
 from app.application.archive.places import load_places
 from app.application.places import queries, writes
+from app.contracts.people import MergeText
 from app.contracts.places import (
     PlaceCreate,
     PlaceDeletedOut,
     PlaceMergeCoordinates,
     PlaceMergedOut,
     PlaceMergeIn,
-    PlaceMergeNote,
     PlaceOut,
     PlacePatch,
 )
@@ -152,21 +152,12 @@ async def delete_place(
         return PlaceDeletedOut(ok=True)
 
 
-def _merge_fields(source: Place, target: Place) -> tuple[PlaceMergeNote, PlaceMergeCoordinates]:
+def _merge_fields(source: Place, target: Place) -> tuple[MergeText, PlaceMergeCoordinates]:
     """The place's own fields: the notes joined as two people's biographies are, the
     coordinates filled in where the target has none."""
 
-    note = PlaceMergeNote.NONE
-    if target.note or source.note:
-        joined = store.joined_text(target.note, source.note)
-        note = (
-            PlaceMergeNote.KEPT
-            if joined == target.note
-            else PlaceMergeNote.JOINED
-            if target.note
-            else PlaceMergeNote.TAKEN
-        )
-        target.note = joined
+    did, target.note = store.join_texts(target.note, source.note)
+    note = MergeText(did)
     theirs, ours = queries.has_coordinates(source), queries.has_coordinates(target)
     if not theirs:
         return note, PlaceMergeCoordinates.KEPT if ours else PlaceMergeCoordinates.NONE

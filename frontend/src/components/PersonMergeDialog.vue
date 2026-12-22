@@ -26,7 +26,7 @@ import type {
   PersonMerge,
   PersonSummary,
 } from '../api/contracts'
-import { conflictTexts, count, shortName, vitalText } from '../lib/people'
+import { conflictTexts, count, SEX_OPTIONS, shortName, vitalText } from '../lib/people'
 import { useIsMobile } from '../lib/viewport'
 import Portrait from './Portrait.vue'
 import RelationChoice from './RelationChoice.vue'
@@ -191,6 +191,23 @@ const { pending, run: merge } = useAsyncAction(async () => {
   }
 })
 
+/** What the texts below call each of the two: the name; where the names are the same, with
+ * the years; where those are the same too, by what happens to the record. */
+const called = computed(() => {
+  const from = source.value
+  const into = target.value
+  if (!from || !into) return { from: '', into: '' }
+  const names = { from: shortName(from), into: shortName(into) }
+  if (names.from !== names.into) return names
+  if (from.lifespan && into.lifespan && from.lifespan !== into.lifespan)
+    return {
+      from: `${names.from} (${from.lifespan})`,
+      into: `${names.into} (${into.lifespan})`,
+    }
+  return { from: 'the record that goes', into: 'the record that stays' }
+})
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+
 // -- the comparison --------------------------------------------------------------
 
 type Row = { label: string; values: [string[], string[]] }
@@ -246,7 +263,7 @@ const moves = computed(() => {
   const into = target.value
   if (!answer || !from || !into) return []
   const m = answer.moves
-  const them = shortName(into)
+  const them = called.value.into
   const lines: string[] = []
   if (m.names)
     lines.push(`${count(m.names, 'name becomes', 'names become')} another name of ${them}`)
@@ -264,7 +281,7 @@ const moves = computed(() => {
     )
   if (m.parents)
     lines.push(
-      `${them} becomes the child in ${count(m.parents, "parents' family", "parents' families")}`,
+      `${sentence(them)} becomes the child in ${count(m.parents, "parents' family", "parents' families")}`,
     )
   if (m.citations)
     lines.push(count(m.citations, 'citation of the person moves', 'citations of the person move'))
@@ -273,9 +290,30 @@ const moves = computed(() => {
     lines.push(
       `${count(m.missing_media, 'missing file', 'missing files')} of an import will attach to ${them} when uploaded`,
     )
-  if (m.portrait === 'taken') lines.push(`${them} takes the portrait (they have none)`)
-  if (m.home) lines.push(`${them} becomes the Home person of ${count(m.home, 'member', 'members')}`)
-  if (!lines.length) lines.push(`Nothing of ${shortName(from)}'s but the record itself`)
+  if (m.portrait === 'taken') lines.push(`${sentence(them)} takes the portrait (they have none)`)
+  if (m.biography === 'joined') lines.push(`The biography is added after the one of ${them}`)
+  if (m.biography === 'taken') lines.push(`The biography moves to ${them}`)
+  if (m.home)
+    lines.push(`${sentence(them)} becomes the Home person of ${count(m.home, 'member', 'members')}`)
+  if (!lines.length) lines.push('Nothing moves but the record itself')
+  return lines
+})
+const KIND_TEXT: Record<string, string> = { married: 'Married', partners: 'Partners' }
+const sexText = (value: string) =>
+  SEX_OPTIONS.find((option) => option.value === value)?.label ?? value
+/** What the merged record says otherwise and only one of the two can stay. */
+const dropped = computed(() => {
+  const lines = (preview.value?.dropped ?? []).map(({ field, kept, other, about }) => {
+    if (field === 'sex') return `Sex: ${sexText(kept)} stays, ${sexText(other)} is dropped`
+    if (field === 'living') return `Living: ${sentence(kept)} stays, ${sentence(other)} is dropped`
+    if (field === 'call_name')
+      return `Goes by, for ${about ?? 'the same name'}: ${kept} stays, ${other} is dropped`
+    return `Family with ${about ?? 'the same partner'}: ${KIND_TEXT[kept] ?? kept} stays, ${KIND_TEXT[other] ?? other} is dropped`
+  })
+  if (preview.value?.moves.portrait === 'kept' && source.value?.portrait_url)
+    lines.push(
+      `Portrait: the one of ${called.value.into} stays; the other is dropped, its photo moves`,
+    )
   return lines
 })
 const conflicts = computed(() => (preview.value ? conflictTexts(preview.value.person) : []))
@@ -363,7 +401,7 @@ const title = computed(() =>
             <template #icon
               ><Icon aria-hidden="true"><component :is="icons.transactions" /></Icon></template
             >Keep
-            {{ shortName(source!) }}
+            {{ called.from === 'the record that goes' ? 'the other one' : called.from }}
             instead
           </Button>
           <Button size="small" variant="quiet" :disabled="pending" @click="back"
@@ -379,6 +417,9 @@ const title = computed(() =>
             <ul class="person-merge__moves">
               <li v-for="line in moves" :key="line">{{ line }}</li>
             </ul>
+            <InlineNotice v-if="dropped.length" tone="warning">
+              <div v-for="line in dropped" :key="line">{{ line }}</div>
+            </InlineNotice>
             <div v-if="conflicts.length" class="person-merge__conflicts">
               <span>Competing records, shown as a conflict on the page:</span>
               <span class="fam-chip-row">
@@ -392,11 +433,11 @@ const title = computed(() =>
             <div v-if="preview.relation_conflicts.length" class="person-merge__disagree">
               <span v-if="preview.relation_conflicts.some((row) => row.child_id !== target!.id)">
                 Two families of one couple become one and say different things about how a child
-                belongs to a parent. The answer of {{ shortName(target!) }}'s family is chosen.
+                belongs to a parent. The answer in the family of {{ called.into }} is chosen.
               </span>
               <span v-if="preview.relation_conflicts.some((row) => row.child_id === target!.id)">
-                {{ shortName(source!) }}
-                and {{ shortName(target!) }} are both children of one family and the two records say
+                {{ sentence(called.from) }}
+                and {{ called.into }} are both children of one family and the two records say
                 different things about how they belong to a parent. The answer of the person who
                 stays is preselected.
               </span>
@@ -426,8 +467,8 @@ const title = computed(() =>
               all the same.
             </InlineNotice>
             <InlineNotice tone="warning">
-              A merge cannot be undone. {{ shortName(source!) }} is deleted; links to them open
-              {{ shortName(target!) }}.
+              A merge cannot be undone. {{ sentence(called.from) }} is deleted; links to it open
+              {{ called.into }}.
             </InlineNotice>
           </template>
         </section>
