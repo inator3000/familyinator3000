@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -40,6 +40,7 @@ from app.domain import names as name_rules
 from app.domain.dates import GenealogicalDate
 from app.domain.dates import gedcom as gedcom_date
 from app.domain.gedcom import mapping
+from app.domain.gedcom.lines import GedcomError
 from app.domain.gedcom.mapping import CitationRec, EventRec, Kept, MediaRef
 from app.ports.files import FileLimits, FileStore, Variant
 from db.models import (
@@ -72,6 +73,13 @@ SMALL_CHUNK = 100
 MEDIA_CHUNK = 10
 PORTRAIT_CHUNK = 10
 MAX_XREF = 64
+# What the family plan of a file may cost, whatever the file says: one person is a child
+# of at most this many FAM records, and looking for the link that closes a circle, among
+# the people of a circle, visits at most this many. A file without a circle needs none of
+# that search, however large and entangled its tree is. One wrong link among 20,000 people
+# who married their cousins for 50 generations needs 11 million, some two seconds.
+MAX_CHILD_FAMILIES = 200
+MAX_CIRCLE_STEPS = 30_000_000
 
 
 class Cancelled(Exception):
@@ -118,6 +126,9 @@ def plan_families(
     """
 
     report = archive.report
+    child_families = Counter(child for family in archive.families for child in family.children)
+    if child_families and max(child_families.values()) > MAX_CHILD_FAMILIES:
+        raise _too_complex()
     people = {person.xref: person for person in archive.people}
     links = {
         (person.xref, link.family_xref): link
@@ -127,6 +138,8 @@ def plan_families(
     plans: list[FamilyPlan] = []
     by_pair: dict[tuple[str, str], FamilyPlan] = {}
     alias: dict[str, str] = {}
+    # What the FAM records of one couple say so far, by the first record's xref.
+    joined: dict[str, _Joined] = {}
     for family in archive.families:
         partners = (family.partner1, family.partner2)
         if family.partner1 and family.partner2:
@@ -136,8 +149,13 @@ def plan_families(
                 first.merged.append(family)
                 alias[family.xref] = first.family.xref
                 report.warn("families_merged", f"{family.xref} → {first.family.xref}")
+                known = joined.get(first.family.xref)
+                if known is None:
+                    known = _Joined({child.xref: child for child in first.children})
+                    joined[first.family.xref] = known
                 for child in family.children:
-                    _join_child(first, family, _child_plan(child, family.xref, links), choices)
+                    plan = _child_plan(child, family.xref, links)
+                    _join_child(first, family, plan, known, choices)
                 continue
         plan = FamilyPlan(
             family=family,
@@ -152,12 +170,13 @@ def plan_families(
     plans = derive_step_links(plans, report)
     # Child links, checked one by one against the graph built so far.
     parents_of: dict[str, list[tuple[str, str]]] = defaultdict(list)
+    ancestry = _Ancestry(plans)
     for plan in plans:
         kept = []
         for child in plan.children:
             if child.xref not in people:
                 continue
-            problem = _problem(plan, child, parents_of)
+            problem = _problem(plan, child, parents_of, ancestry)
             if problem is not None:
                 report.warn(problem, f"{child.xref} in {plan.family.xref}")
                 continue
@@ -168,14 +187,24 @@ def plan_families(
             ):
                 if partner is not None:
                     parents_of[child.xref].append((partner, relation))
+                    ancestry.add(child.xref, partner)
         plan.children = kept
     return plans, alias
+
+
+@dataclass
+class _Joined:
+    """The children a couple's FAM records gave it so far, and where they disagree."""
+
+    children: dict[str, ChildPlan]
+    conflicts: dict[tuple[str, str], RelationConflict] = field(default_factory=dict)
 
 
 def _join_child(
     first: FamilyPlan,
     family: mapping.FamilyRec,
     plan: ChildPlan,
+    known: _Joined,
     choices: dict[tuple[str, str], str] | None,
 ) -> None:
     """A child of a second FAM of ``first``'s couple joins ``first`` (audit 2 B-P2-3)."""
@@ -183,9 +212,10 @@ def _join_child(
     if family.partner1 != first.partner1:
         # HUSB and WIFE the other way round: each relation stays with its parent.
         plan.relation1, plan.relation2 = plan.relation2, plan.relation1
-    kept = next((other for other in first.children if other.xref == plan.xref), None)
+    kept = known.children.get(plan.xref)
     if kept is None:
         first.children.append(plan)
+        known.children[plan.xref] = plan
         return
     if plan.link is None:
         # A CHIL with no FAMC of its own claims nothing.
@@ -203,7 +233,7 @@ def _join_child(
         if parent is None:
             continue
         theirs = plan.relation_to(slot)
-        row = next((c for c in first.conflicts if (c.child, c.parent) == (plan.xref, parent)), None)
+        row = known.conflicts.get((plan.xref, parent))
         ours = row.claims[0] if row is not None else kept.relation_to(slot)
         # A step claim is no link of the archive (``derive_step_links``): not a choice.
         if ours == theirs or "step" in (ours, theirs):
@@ -211,6 +241,7 @@ def _join_child(
         if row is None:
             row = RelationConflict(plan.xref, parent, [ours])
             first.conflicts.append(row)
+            known.conflicts[(plan.xref, parent)] = row
         if theirs not in row.claims:
             row.claims.append(theirs)
         if (choices or {}).get((plan.xref, parent)) == theirs:
@@ -224,21 +255,92 @@ def _child_plan(child: str, family_xref: str, links: dict) -> ChildPlan:
     return ChildPlan(child, link.relation1, link.relation2, link)
 
 
-def _problem(plan: FamilyPlan, child: ChildPlan, parents_of: dict) -> str | None:
+def _too_complex() -> GedcomError:
+    return GedcomError("too_complex", "The file is too complex to read")
+
+
+def _circular(plans: list[FamilyPlan]) -> set[str]:
+    """The people a circle of descent may pass through: who is left once everyone without a
+    parent left, and then everyone without a child left, is taken away again and again.
+    Nobody, in a file where no one is their own ancestor. One pass over the links."""
+
+    links = {
+        (child.xref, parent)
+        for plan in plans
+        for child in plan.children
+        for parent in (plan.partner1, plan.partner2)
+        if parent is not None
+    }
+    for ends in ((0, 1), (1, 0)):
+        waiting: Counter[str] = Counter(link[ends[0]] for link in links)
+        onward: dict[str, list[str]] = defaultdict(list)
+        for link in links:
+            onward[link[ends[1]]].append(link[ends[0]])
+        free = [person for person in onward if not waiting[person]]
+        gone = set(free)
+        while free:
+            for person in onward.get(free.pop(), ()):
+                waiting[person] -= 1
+                if not waiting[person]:
+                    gone.add(person)
+                    free.append(person)
+        links = {link for link in links if link[0] not in gone and link[1] not in gone}
+    return {person for link in links for person in link}
+
+
+class _Ancestry:
+    """The child links accepted so far among the people of circles, and whether one more
+    would close one."""
+
+    def __init__(self, plans: list[FamilyPlan]) -> None:
+        self.circular = _circular(plans)
+        self.steps_left = MAX_CIRCLE_STEPS
+        self.parents: dict[str, list[str]] = defaultdict(list)
+        self.children: dict[str, list[str]] = defaultdict(list)
+
+    def add(self, child: str, parent: str) -> None:
+        if child not in self.circular or parent not in self.circular:
+            return
+        self.parents[child].append(parent)
+        self.children[parent].append(child)
+
+    def is_ancestor(self, person: str, partners: set[str]) -> bool:
+        """Whether ``person`` is an ancestor of one of ``partners``. Walks up from the
+        partners and down from the person in turn and stops as soon as either side ends."""
+
+        if person not in self.circular:
+            return False
+        up, down = [partner for partner in partners if partner in self.circular], [person]
+        above, below = set(up), {person}
+        while up and down:
+            for pending, seen, other, links in (
+                (up, above, below, self.parents),
+                (down, below, above, self.children),
+            ):
+                relatives = links.get(pending.pop(), ())
+                self.steps_left -= 1 + len(relatives)
+                if self.steps_left < 0:
+                    raise _too_complex()
+                for found in relatives:
+                    if found in other:
+                        return True
+                    if found not in seen:
+                        seen.add(found)
+                        pending.append(found)
+                if not pending:
+                    break
+        return False
+
+
+def _problem(
+    plan: FamilyPlan, child: ChildPlan, parents_of: dict, ancestry: _Ancestry
+) -> str | None:
     partners = {p for p in (plan.partner1, plan.partner2) if p is not None}
     if child.xref in partners:
         return "link_child_is_partner"
     # The child must not be an ancestor of either partner.
-    pending = list(partners)
-    seen: set[str] = set()
-    while pending:
-        person = pending.pop()
-        if person == child.xref:
-            return "link_cycle"
-        if person in seen:
-            continue
-        seen.add(person)
-        pending.extend(parent for parent, _ in parents_of.get(person, ()))
+    if ancestry.is_ancestor(child.xref, partners):
+        return "link_cycle"
     births = {parent for parent, relation in parents_of.get(child.xref, ()) if relation == "birth"}
     for partner, relation in ((plan.partner1, child.relation1), (plan.partner2, child.relation2)):
         if partner is not None and relation == "birth":
@@ -340,7 +442,7 @@ class Writer:
         )
 
     async def run(self, done: int) -> None:
-        steps = self.steps()
+        steps = await anyio.to_thread.run_sync(self.steps)
         await self._load_ids()
         # Chunks commit whole and their sizes never change, so ``done``
         # (from an earlier attempt) always ends on a chunk boundary.

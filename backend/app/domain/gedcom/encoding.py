@@ -64,13 +64,16 @@ _DECLARED = {
     "IBMWINDOWS": "windows-1252",
     "MACINTOSH": "macintosh",
 }
-_CHAR_LINE = re.compile(rb"^\s*1\s+CHAR\s+([^\r\n]*)", re.MULTILINE)
+# Read before any limit applies, so both patterns below cost time in proportion to the
+# bytes whatever these hold: a search never starts twice inside one run of blanks or
+# letters. Lines end with CR, LF or both.
+_CHAR_LINE = re.compile(rb"(?:^|[\r\n])[ \t]*+1[ \t]++CHAR[ \t]++([^\r\n]*)")
 # A Cyrillic word in Windows-1251: three or more letters from 0xC0–0xFF
 # (and ё / Ё, і / І, ї / Ї, є / Є, ґ / Ґ).
 _CP1251_WORD = re.compile(rb"[\xc0-\xff\xa8\xb8\xb2\xb3\xaf\xbf\xaa\xba\xa5\xb4]{3,}")
 _HIGH = re.compile(rb"[\x80-\xff]")
 _HIGH_BYTES = bytes(range(0x80, 0x100))
-_HIGH_WORD = re.compile(rb"[A-Za-z]*[\x80-\xff][\x80-\xffA-Za-z]*")
+_HIGH_WORD = re.compile(rb"(?<![A-Za-z\x80-\xff])[A-Za-z]*+[\x80-\xff][A-Za-z\x80-\xff]*+")
 
 
 @dataclass(frozen=True)

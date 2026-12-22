@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A crafted GEDCOM file could keep the server busy.** Reading an uploaded file now takes time in proportion to its size, whatever it holds: its character set, places, dates, addresses, associations and families are each read in one pass. A file is refused as «too complex to read» when one person is a child of more than 200 families. A file whose records make someone their own ancestor may be refused too, when that happens in a very deep tree of tens of thousands of people who often married relatives. Every other file that imported before imports the same. Two details of the character set are better: `HEAD.CHAR` is also read in files with old Mac line endings, and an empty `CHAR` line no longer takes the next line as its value.
 - **A way back when the encryption keyring is lost.** If `keyring.json` is gone and there is no copy, the app still refuses to start, and now names a command that lists the encrypted values (each person's ntfy access token), asks you to type a phrase, erases them and creates a new keyring. Everything else in the archive stays. Docs: Install → Backup and restore.
 - **The server log no longer holds searched names and codes.** Each request still has its line with the page and the result, but without what follows the `?`, and with `{code}` in place of an invite code.
 - **`http://` addresses ending in `.lan`** work: `install.sh` accepts them and the app starts with them.

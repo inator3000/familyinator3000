@@ -551,10 +551,11 @@ def parse(text: str) -> GenealogicalDate:
         return GenealogicalDate(phrase=source[1:-1].strip() or None)
     phrase = None
     if source.upper().startswith("INT "):
-        match = re.fullmatch(r"INT (.+?)\s*\((.*)\)", source, flags=re.IGNORECASE)
-        if match is None:
+        # The phrase runs from the first parenthesis after the date to the last character.
+        opening = source.find("(", 5)
+        if opening < 0 or not source.endswith(")"):
             raise DateError("An interpreted date reads INT <date> (<phrase>)")
-        source, phrase = match.group(1), match.group(2).strip() or None
+        source, phrase = source[4:opening].rstrip(), source[opening + 1 : -1].strip() or None
     old_style = False
     for suffix in (" O.S.", " OS", " O.S"):
         if source.upper().endswith(suffix):

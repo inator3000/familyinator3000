@@ -92,6 +92,12 @@ def _link_both_ways(people: list[PersonRec], families: list[FamilyRec], report: 
     children = {family.xref: set(family.children) for family in families}
     sex = {person.xref: person.sex for person in people}
     by_person = {person.xref: person for person in people}
+    # The first link of each person to each family.
+    links = {
+        (person.xref, link.family_xref): link
+        for person in by_person.values()
+        for link in reversed(person.child_of)
+    }
     # FTM / Legacy write a child's relations to each partner under FAM.CHIL:
     # they count unless the child's own FAMC says otherwise.
     for family in families:
@@ -105,10 +111,11 @@ def _link_both_ways(people: list[PersonRec], families: list[FamilyRec], report: 
             person = by_person.get(child_xref)
             if not relations or person is None:
                 continue
-            link = next((l for l in person.child_of if l.family_xref == family.xref), None)
+            link = links.get((child_xref, family.xref))
             if link is None:
                 link = ChildOf(family_xref=family.xref)
                 person.child_of.append(link)
+                links[(child_xref, family.xref)] = link
             elif any(key in link.orig for key in ("pedi", "_frel", "_mrel")):
                 continue
             link.relation1 = relations.get("_FREL", link.relation1)

@@ -184,9 +184,16 @@ class SourceMapper(MapperBase):
 
 
 def _address(node: Node) -> str | None:
-    lines = [node.value] if node.value else []
+    # Only the first ``ADDRESS`` characters are kept (the caller cuts to them), so no more
+    # than a little over them is gathered or searched.
+    own = (node.value or "").strip()[: ADDRESS + 1]
+    lines = [own] if own else []
+    size = len(own)
     parts = ("ADR1", "ADR2", "ADR3", "CITY", "STAE", "POST", "CTRY")
     for child in node.children:
-        if child.tag in parts and child.value and child.value not in (node.value or ""):
+        if size > ADDRESS:
+            break
+        if child.tag in parts and child.value and child.value not in own:
             lines.append(child.value)
+            size += len(child.value) + 1
     return "\n".join(lines) or None

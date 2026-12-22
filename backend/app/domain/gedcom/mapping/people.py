@@ -22,6 +22,7 @@ from app.domain.gedcom.mapping.records import (
     ROLES,
     SEX,
     ChildOf,
+    EventRec,
     NameRec,
     Participant,
     PersonRec,
@@ -240,11 +241,12 @@ class PeopleMapper(MapperBase):
         person.biography = self.cut(self.notes(notes, BIOGRAPHY), BIOGRAPHY, "biography")
         person.citations = self.citations(cites, where)
         person.media = self.media_refs(objes, where)
+        baptism = next((event for event in person.events if event.type == "baptism"), None)
         for asso in assos:
-            self._asso(person, asso, where)
+            self._asso(person, asso, baptism, where)
         return person
 
-    def _asso(self, person: PersonRec, node: Node, where: str) -> None:
+    def _asso(self, person: PersonRec, node: Node, baptism: EventRec | None, where: str) -> None:
         role_text = (node.text("RELA") or node.text("ROLE") or "").strip()
         if node.pointer not in self.index:
             self.report.warn("broken_pointer", f"{where}: ASSO {node.value}")
@@ -252,7 +254,6 @@ class PeopleMapper(MapperBase):
         role = ROLES.get(role_text.upper())
         if role is None and _GODPARENT_WORDS.search(role_text):
             role = "godparent"
-        baptism = next((event for event in person.events if event.type == "baptism"), None)
         if role == "godparent" and baptism is not None and node.pointer != person.xref:
             baptism.participants.append(Participant(node.pointer, "godparent"))
             rest = [c for c in node.children if c.tag not in ("RELA", "ROLE")]

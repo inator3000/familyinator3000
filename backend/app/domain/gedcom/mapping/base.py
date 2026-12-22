@@ -178,6 +178,10 @@ class MapperBase:
         phrase; anything else is the phrase alone."""
 
         try:
+            # More than this before any words in parentheses is no date anyone wrote, and
+            # reading typed dates is made for a form's short field.
+            if len(text.partition("(")[0]) > SHORT_TEXT:
+                raise dates.DateError("Not a date")
             read = dates.read(text)
             dates.validate(read)
         except dates.DateError, ValueError, OverflowError:

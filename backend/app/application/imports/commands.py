@@ -18,6 +18,7 @@ from uuid import UUID
 import anyio
 from inator_backend_kit import close_clean_read_transaction
 from inator_backend_kit.context import OperationContext
+from inator_backend_kit.errors import ApplicationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -153,11 +154,15 @@ async def receive_upload(
     return size
 
 
+def _unreadable(error: GedcomError) -> ApplicationError:
+    return errors.import_unreadable(error.code, str(error), error.line)
+
+
 def _read(path, override: str | None, limits: ImportLimits) -> packages.Read:
     try:
         return packages.read(path, override, packages.limits_from(limits))
     except GedcomError as error:
-        raise errors.import_unreadable(error.code, str(error), error.line) from error
+        raise _unreadable(error) from error
     except FileNotFoundError as error:
         # Discarded (or undone) while this request read it.
         raise errors.import_not_found() from error
@@ -177,6 +182,8 @@ async def _preview(
         read = await anyio.to_thread.run_sync(_read, path, override, limits)
         try:
             preview = await measure(db, workspace_id, read, file_limits.max_bytes)
+        except GedcomError as error:
+            raise _unreadable(error) from error
         finally:
             read.package.close()
             del read

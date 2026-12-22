@@ -72,9 +72,9 @@ def place_type(form: list[str] | None, index: int, total: int) -> str:
 class Resolver:
     workspace_id: UUID
     actor_id: UUID | None
-    # name key → place ids, and place id → its parents.
-    names: dict[str, set[UUID]] = field(default_factory=lambda: defaultdict(set))
-    parents: dict[UUID, set[UUID]] = field(default_factory=lambda: defaultdict(set))
+    # (name key, the place it lies in or None) → that place; of several, the lowest id.
+    # One look per name: thousands of villages may each have a "Church".
+    places: dict[tuple[str, UUID | None], UUID] = field(default_factory=dict)
     coordinates: set[UUID] = field(default_factory=set)
     created: list[UUID] = field(default_factory=list)
     matched: set[UUID] = field(default_factory=set)
@@ -88,16 +88,18 @@ class Resolver:
     @classmethod
     async def load(cls, db: AsyncSession, workspace_id: UUID, actor_id: UUID | None) -> Resolver:
         resolver = cls(workspace_id, actor_id)
-        for place_id, name in await db.execute(
-            select(PlaceName.place_id, PlaceName.name).where(PlaceName.workspace_id == workspace_id)
-        ):
-            resolver.names[key(name)].add(place_id)
+        parents: dict[UUID, list[UUID | None]] = defaultdict(list)
         for place_id, parent_id in await db.execute(
             select(PlaceParent.place_id, PlaceParent.parent_id).where(
                 PlaceParent.workspace_id == workspace_id
             )
         ):
-            resolver.parents[place_id].add(parent_id)
+            parents[place_id].append(parent_id)
+        for place_id, name in await db.execute(
+            select(PlaceName.place_id, PlaceName.name).where(PlaceName.workspace_id == workspace_id)
+        ):
+            for parent in parents.get(place_id) or (None,):
+                resolver._place(name, parent, place_id)
         for (place_id,) in await db.execute(
             select(Place.id).where(Place.workspace_id == workspace_id, Place.latitude.is_not(None))
         ):
@@ -105,12 +107,13 @@ class Resolver:
         return resolver
 
     def find(self, name: str, parent: UUID | None) -> UUID | None:
-        candidates = sorted(self.names.get(key(name), ()), key=str)
-        if parent is None:
-            top = [place for place in candidates if not self.parents.get(place)]
-            return top[0] if top else None
-        inside = [place for place in candidates if parent in self.parents.get(place, ())]
-        return inside[0] if inside else None
+        return self.places.get((key(name), parent))
+
+    def _place(self, name: str, parent: UUID | None, place_id: UUID) -> None:
+        at = (key(name), parent)
+        known = self.places.get(at)
+        if known is None or str(place_id) < str(known):
+            self.places[at] = place_id
 
     async def resolve(self, db: AsyncSession, ref: PlaceRef | None) -> UUID | None:
         if ref is None or not ref.parts:
@@ -192,8 +195,7 @@ class Resolver:
                     position=0,
                 )
             )
-            self.parents[place_id].add(parent)
-        self.names[key(name)].add(place_id)
+        self._place(name, parent, place_id)
         self.created.append(place_id)
         return place_id
 

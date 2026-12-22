@@ -101,6 +101,11 @@ class Index:
         self.by_parents: dict[tuple[tuple[str, str], frozenset[UUID]], list[Candidate]] = (
             defaultdict(list)
         )
+        # Those of ``by_parents`` with no birth year: the only ones someone with a birth
+        # year can match by parents alone.
+        self.undated: dict[tuple[tuple[str, str], frozenset[UUID]], list[Candidate]] = defaultdict(
+            list
+        )
         for candidate in candidates:
             self.add(candidate)
 
@@ -109,6 +114,8 @@ class Index:
             self.by_year[key][candidate.birth_year].append(candidate)
             if candidate.parents:
                 self.by_parents[(key, candidate.parents)].append(candidate)
+                if candidate.birth_year is None:
+                    self.undated[(key, candidate.parents)].append(candidate)
 
     def comparable(self, me: Candidate) -> Iterator[Candidate]:
         """Whom ``why`` may pair with ``me``: births of its keys at most ``YEARS`` apart, the
@@ -121,8 +128,9 @@ class Index:
                     if key in self.by_year:
                         yield from self.by_year[key].get(me.birth_year + offset, ())
         if me.parents:
+            siblings = self.by_parents if me.birth_year is None else self.undated
             for key in keys:
-                yield from self.by_parents.get((key, me.parents), ())
+                yield from siblings.get((key, me.parents), ())
 
     def matches(self, me: Candidate) -> bool:
         """Whether anyone here may be ``me``: stops at the first."""
