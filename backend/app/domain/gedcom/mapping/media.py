@@ -24,7 +24,8 @@ class MediaMapper(MapperBase):
         found = []
         title = node.text("TITL")
         form = node.text("FORM")
-        note = self.notes(node.all("NOTE") + node.all("SNOTE"))
+        note_nodes = node.all("NOTE") + node.all("SNOTE")
+        note = self.notes(note_nodes)
         files = node.all("FILE")
         if len(files) > MAX_FILES:
             self.report.warn("too_many_files", xref or "inline OBJE")
@@ -64,6 +65,7 @@ class MediaMapper(MapperBase):
             for child in extra:
                 self.keep(item, child, "OBJE FILE")
             if index == 0:
+                self.keep_note_lines(item, note_nodes)
                 for child in rest:
                     self.keep(item, child, "OBJE")
             found.append(item)

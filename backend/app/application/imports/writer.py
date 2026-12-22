@@ -205,6 +205,7 @@ def _join_child(
         kept.extra_citations.extend(plan.extra_citations)
         return
     kept.extra_citations.extend(plan.citations)
+    kept.extra_lines.extend(plan.link.ext)
     for slot in (1, 2):
         parent = first.partner(slot)
         if parent is None:
@@ -1038,15 +1039,9 @@ class Writer:
                         **self._audit(),
                     }
                 )
-                extra = (
-                    {"orig": {**family.orig, "merged": [m.xref for m in plan.merged]}}
-                    if plan.merged
-                    else None
-                )
-                if plan.split_from is not None:
-                    # Made by the import (undo removes it); the export gives it a new xref.
-                    extra = {"split_from": plan.split_from}
-                self._record("family", family_id, family.xref or None, family, extra)
+                # Made by the import (undo removes it); the export gives it a new xref.
+                split = {"split_from": plan.split_from} if plan.split_from is not None else None
+                self._record("family", family_id, family.xref or None, plan.kept, split)
                 for position, child in enumerate(plan.children):
                     child_id = self.ids.people.get(child.xref)
                     if child_id is None:
@@ -1062,7 +1057,7 @@ class Writer:
                         }
                     )
                     if child.link is not None:
-                        self._record("child", child_id, None, child.link, part_id=family_id)
+                        self._record("child", child_id, None, child.kept, part_id=family_id)
                     await self._citations(
                         db,
                         child.citations,

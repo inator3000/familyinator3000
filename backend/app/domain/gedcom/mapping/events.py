@@ -7,6 +7,7 @@ from app.domain.gedcom.mapping.base import (
     DATE_PHRASES,
     MapperBase,
     date_phrase,
+    phrase_of,
 )
 from app.domain.gedcom.mapping.records import (
     _GODPARENT_WORDS,
@@ -24,6 +25,18 @@ from app.domain.gedcom.mapping.records import (
     Participant,
     raw,
 )
+
+# Roles the archive writes itself: any other word is kept with the role it was read as.
+_PLAIN_ROLES = {
+    "", "GODP", "WITN", "OFFICIATOR", "OTHER",
+    "GODPARENT", "WITNESS", "OFFICIANT", "INFORMANT", "PRINCIPAL",
+}  # fmt: skip
+
+
+def role_of(word: str) -> str:
+    """The archive's role for a file's word."""
+
+    return ROLES.get(word.upper()) or ("godparent" if _GODPARENT_WORDS.search(word) else "other")
 
 
 class EventMapper(MapperBase):
@@ -62,6 +75,7 @@ class EventMapper(MapperBase):
         notes: list[Node] = []
         cites: list[Node] = []
         objes: list[Node] = []
+        named: set[str] = set()
         for child in node.children:
             if child.tag == "DATE":
                 event.date, event.date_text = self.date(child, label)
@@ -94,21 +108,26 @@ class EventMapper(MapperBase):
             elif child.tag == "OBJE":
                 objes.append(child)
             elif child.tag == "ASSO" and child.pointer:
-                role_text = (child.text("ROLE") or child.text("RELA") or "").strip()
-                role_node = child.first("ROLE")
-                if role_text.upper() == "OTHER" and role_node is not None:
-                    role_text = (role_node.text("PHRASE") or role_text).strip()
-                role = ROLES.get(role_text.upper()) or (
-                    "godparent" if _GODPARENT_WORDS.search(role_text) else "other"
-                )
+                if child.pointer in named:
+                    # Named twice: one role in the event, the other line kept as written.
+                    self.keep(event, child, label)
+                    continue
+                named.add(child.pointer)
+                role_node = child.first("ROLE") or child.first("RELA")
+                role_text = (role_node.value or "").strip() if role_node is not None else ""
+                phrase = phrase_of(role_node) if role_node is not None else None
+                if role_text.upper() == "OTHER" and phrase:
+                    role_text = phrase
+                role = role_of(role_text)
                 event.participants.append(Participant(child.pointer, role))
                 rest = [c for c in child.children if c.tag not in ("ROLE", "RELA")]
-                if rest or role == "other" and role_text.upper() not in ("", "OTHER"):
+                if rest or phrase or role_text.upper() not in _PLAIN_ROLES:
                     event.orig.setdefault("asso", {})[child.pointer] = raw(child)
             else:
                 self.keep(event, child, label)
         note = self.notes(notes)
         event.note = self.cut(note, NOTE, "event note")
+        self.keep_note_lines(event, notes)
         event.citations = self.citations(cites, label)
         event.media = self.media_refs(objes, label)
         # Read to the end: a file's events are many and most of these are empty, so those

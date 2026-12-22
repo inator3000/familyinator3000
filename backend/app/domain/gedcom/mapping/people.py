@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from app.domain import dates, names
 from app.domain.gedcom.lines import Node
-from app.domain.gedcom.mapping.base import MapperBase
+from app.domain.gedcom.mapping.base import MapperBase, phrase_of
 from app.domain.gedcom.mapping.records import (
     _GODPARENT_WORDS,
     _PATRONYMIC,
@@ -41,7 +41,7 @@ class PeopleMapper(MapperBase):
         value = node.value or ""
         given, surname, suffix = _split_name(value)
         name.given, name.surname, name.suffix = given, surname, suffix
-        spfx = None
+        pieces: dict[str, list[str | None]] = {}
         variants: list[NameRec] = []
         notes: list[Node] = []
         cites: list[Node] = []
@@ -51,18 +51,8 @@ class PeopleMapper(MapperBase):
         pending: list[tuple[NameRec, list[Node], str]] = []
         for child in node.children:
             tag = child.tag
-            if tag == "GIVN":
-                name.given = child.value
-            elif tag == "SURN":
-                name.surname = child.value
-            elif tag == "NPFX":
-                name.prefix = child.value
-            elif tag == "NSFX":
-                name.suffix = child.value
-            elif tag == "NICK":
-                name.nickname = child.value
-            elif tag == "SPFX":
-                spfx = child.value
+            if tag in NAME_PIECES:
+                pieces.setdefault(tag, []).append(child.value)
             elif tag in PATRONYMIC_TAGS:
                 name.patronymic = child.value
                 name.orig["patr"] = tag
@@ -72,7 +62,7 @@ class PeopleMapper(MapperBase):
                 raw_type = (child.value or "").strip()
                 mapped = NAME_TYPES.get(raw_type.upper())
                 if mapped is None and raw_type.upper() == "OTHER":
-                    mapped = NAME_TYPES.get((child.text("PHRASE") or "").strip().upper())
+                    mapped = NAME_TYPES.get((phrase_of(child) or "").upper())
                 name.type = mapped or "other"
                 if (
                     mapped is None
@@ -81,7 +71,7 @@ class PeopleMapper(MapperBase):
                     and self.v7
                 ):
                     name.orig["type"] = raw_type
-                phrase = child.text("PHRASE")
+                phrase = phrase_of(child)
                 if phrase:
                     name.orig["type_phrase"] = phrase
             elif tag in ("NOTE", "SNOTE"):
@@ -101,17 +91,10 @@ class PeopleMapper(MapperBase):
                 variant = NameRec(type="other")
                 variant.given, variant.surname, variant.suffix = _split_name(child.value)
                 variant_calls: list[Node] = []
+                variant_pieces: dict[str, list[str | None]] = {}
                 for part in child.children:
-                    if part.tag == "GIVN":
-                        variant.given = part.value
-                    elif part.tag == "SURN":
-                        variant.surname = part.value
-                    elif part.tag == "NPFX":
-                        variant.prefix = part.value
-                    elif part.tag == "NSFX":
-                        variant.suffix = part.value
-                    elif part.tag == "NICK":
-                        variant.nickname = part.value
+                    if part.tag in PIECE_FIELDS:
+                        variant_pieces.setdefault(part.tag, []).append(part.value)
                     elif part.tag in PATRONYMIC_TAGS:
                         variant.patronymic = part.value
                     elif part.tag == CALL_NAME_TAG:
@@ -120,11 +103,14 @@ class PeopleMapper(MapperBase):
                         variant.orig[part.tag.lower()] = part.value
                     else:
                         self.keep(variant, part, f"{where} NAME {tag}")
+                _take_pieces(variant, variant_pieces)
                 variant.orig["variant"] = tag
                 pending.append((variant, variant_calls, f"{where} NAME {tag}"))
                 variants.append(variant)
             else:
                 self.keep(name, child, f"{where} NAME")
+        _take_pieces(name, pieces)
+        spfx = _joined_pieces(pieces.get("SPFX", []))
         if spfx:
             name.orig["spfx"] = spfx
             if name.surname and not name.surname.startswith(spfx):
@@ -134,6 +120,7 @@ class PeopleMapper(MapperBase):
         elif name.given and name.given.endswith(" " + name.patronymic):
             name.given = name.given[: -len(name.patronymic) - 1].rstrip()
         name.note = self.cut(self.notes(notes), NOTE, "name note")
+        self.keep_note_lines(name, notes)
         name.citations = self.citations(cites, f"{where} NAME")
         self._clamp(name)
         self._call_name(name, call_names, f"{where} NAME")
@@ -239,14 +226,26 @@ class PeopleMapper(MapperBase):
             self.report.warn("too_many_names", where)
             person.names = person.names[:MAX_NAMES]
         person.biography = self.cut(self.notes(notes, BIOGRAPHY), BIOGRAPHY, "biography")
+        self.keep_note_lines(person, notes)
         person.citations = self.citations(cites, where)
         person.media = self.media_refs(objes, where)
         baptism = next((event for event in person.events if event.type == "baptism"), None)
+        named = {p.xref for p in baptism.participants} if baptism is not None else set()
         for asso in assos:
-            self._asso(person, asso, baptism, where)
+            self._asso(person, asso, baptism, named, where)
         return person
 
-    def _asso(self, person: PersonRec, node: Node, baptism: EventRec | None, where: str) -> None:
+    def _asso(
+        self,
+        person: PersonRec,
+        node: Node,
+        baptism: EventRec | None,
+        named: set[str],
+        where: str,
+    ) -> None:
+        """An INDI-level ASSO: a godparent joins the baptism, whose participants so far are
+        ``named``; any other is kept as written."""
+
         role_text = (node.text("RELA") or node.text("ROLE") or "").strip()
         if node.pointer not in self.index:
             self.report.warn("broken_pointer", f"{where}: ASSO {node.value}")
@@ -255,8 +254,13 @@ class PeopleMapper(MapperBase):
         if role is None and _GODPARENT_WORDS.search(role_text):
             role = "godparent"
         if role == "godparent" and baptism is not None and node.pointer != person.xref:
-            baptism.participants.append(Participant(node.pointer, "godparent"))
+            if node.pointer in named:
+                # Named twice: one role there, the other line kept as written.
+                self.keep(person, node, where)
+                return
+            named.add(node.pointer)
             rest = [c for c in node.children if c.tag not in ("RELA", "ROLE")]
+            baptism.participants.append(Participant(node.pointer, "godparent"))
             baptism.orig.setdefault("indi_asso", {})[node.pointer] = raw(node)
             if rest:
                 self.report.tags["ASSO"] += 1
@@ -276,8 +280,9 @@ class PeopleMapper(MapperBase):
                 relation = PEDIGREE.get(value)
                 if value == "OTHER":
                     # 7.0: OTHER with the words in PHRASE (``Step``, ``Unknown``).
-                    relation = PEDIGREE.get((child.text("PHRASE") or "").strip().upper(), "unknown")
-                    link.orig["pedi_phrase"] = child.text("PHRASE")
+                    relation = PEDIGREE.get((phrase_of(child) or "").upper(), "unknown")
+                if phrase := phrase_of(child):
+                    link.orig["pedi_phrase"] = phrase
                 if relation is None:
                     self.keep(link, child, f"{where} FAMC")
                     relation = "unknown"
@@ -301,6 +306,28 @@ class PeopleMapper(MapperBase):
                 self.keep(link, child, f"{where} FAMC")
         link.citations = self.citations(cites, f"{where} FAMC")
         person.child_of.append(link)
+
+
+# The pieces of a name. GEDCOM 7.0 allows several of each; they read as one, in order.
+PIECE_FIELDS = {
+    "GIVN": "given",
+    "SURN": "surname",
+    "NPFX": "prefix",
+    "NSFX": "suffix",
+    "NICK": "nickname",
+}
+NAME_PIECES = {*PIECE_FIELDS, "SPFX"}
+
+
+def _joined_pieces(values: list[str | None], between: str = " ") -> str | None:
+    return between.join(value for value in values if value) or None
+
+
+def _take_pieces(name: NameRec, pieces: dict[str, list[str | None]]) -> None:
+    for tag, values in pieces.items():
+        if tag in PIECE_FIELDS:
+            joined = _joined_pieces(values, ", " if tag == "NICK" else " ")
+            setattr(name, PIECE_FIELDS[tag], joined)
 
 
 def _split_name(value: str) -> tuple[str | None, str | None, str | None]:

@@ -113,6 +113,7 @@ def derive_step_links(plans: list[FamilyPlan], report: mapping.Report) -> list[F
                     link.relation_to(slot) if slot == 2 else "birth",
                     link.link,
                     link.extra_citations,
+                    link.extra_lines,
                 )
                 plan.children.remove(link)
                 touched.add(id(plan))

@@ -71,6 +71,7 @@ class SourceMapper(MapperBase):
                 self.keep(cite, child, where)
         cite.excerpt = self.cut("\n\n".join(excerpts), NOTE, "citation text") if excerpts else None
         cite.note = self.cut(self.notes(notes), NOTE, "citation note")
+        self.keep_note_lines(cite, notes)
         return cite
 
     def citations(self, nodes: list[Node], where: str) -> list[CitationRec]:
@@ -104,6 +105,7 @@ class SourceMapper(MapperBase):
             repo.name = "Unnamed repository"
             repo.orig["no_name"] = True
         repo.note = self.cut(self.notes(notes), NOTE, "repository note")
+        self.keep_note_lines(repo, notes)
         return repo
 
     def source(self, node: Node) -> SourceRec:
@@ -179,6 +181,7 @@ class SourceMapper(MapperBase):
             source.title = "Untitled source"
             source.orig["no_title"] = True
         source.note = self.cut(self.notes(notes), NOTE, "source note")
+        self.keep_note_lines(source, notes)
         source.media = self.media_refs(objes, where)
         return source
 

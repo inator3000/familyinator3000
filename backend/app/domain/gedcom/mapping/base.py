@@ -40,6 +40,12 @@ def date_phrase(node: Node) -> Node | None:
     return node.first("PHRASE") or node.first("_PHRASE")
 
 
+def phrase_of(node: Node) -> str | None:
+    """The words beside a ROLE, a PEDI or a name TYPE: ``PHRASE`` in 7.0, ``_PHRASE`` in a 5.5.1 file."""
+
+    return (node.text("PHRASE") or node.text("_PHRASE") or "").strip() or None
+
+
 # Standard tags kept without a warning: identifiers and change records.
 _QUIET_STANDARD = {
     "RIN", "RFN", "AFN", "REFN", "UID", "EXID", "CHAN", "CREA", "RESN", "LANG",
@@ -63,6 +69,15 @@ def _coordinate(text: str | None, pattern: re.Pattern[str], negative: str, bound
     return value
 
 
+def _raw_size(item: Raw) -> int:
+    size, pending = 0, [item]
+    while pending:
+        line = pending.pop()
+        size += len(line["t"]) + len(line.get("v") or "") + 8
+        pending.extend(line.get("c", ()))
+    return size
+
+
 class MapperBase:
     def __init__(self, parsed: Parsed) -> None:
         self.parsed = parsed
@@ -81,6 +96,8 @@ class MapperBase:
         self._inline_media = 0
         self._media_refs = 0
         self._text = 0
+        # A shared note's own lines and their size, by its xref.
+        self._note_lines: dict[str | None, tuple[list[Raw], int]] = {}
 
     # -- small values --------------------------------------------------------
 
@@ -130,6 +147,41 @@ class MapperBase:
             self.report.warn("broken_pointer", f"NOTE {pointer}")
             return None
         return record.value
+
+    def keep_note_lines(self, target: Kept, nodes: list[Node]) -> None:
+        """What stands under the notes besides their text (sources, translations, ids; a
+        shared note's own lines too): kept with the note and written back under it. Every
+        record that points to a shared note gets a copy of its lines, as of its text: the
+        copies count against the file's text budget."""
+
+        kept: list[Raw] = []
+        shared: set[str] = set()
+        for node in nodes:
+            for line in node.children:
+                self.report.tags[line.tag] += 1
+                kept.append(raw(line))
+            pointer = node.pointer
+            record = self.index.get(pointer) if pointer is not None else None
+            if record is None or record.tag not in ("NOTE", "SNOTE") or pointer in shared:
+                continue
+            shared.add(pointer)
+            lines, size = self._shared_note_lines(record)
+            self._text += size
+            if self._text > MAX_MAPPED_TEXT:
+                raise GedcomError("too_much_text", "The file holds more text than allowed")
+            kept += lines
+        if kept:
+            target.orig["note_ext"] = kept
+
+    def _shared_note_lines(self, record: Node) -> tuple[list[Raw], int]:
+        found = self._note_lines.get(record.xref)
+        if found is None:
+            lines = [raw(line) for line in record.children]
+            for line in record.children:
+                self.report.tags[line.tag] += 1
+            found = lines, sum(_raw_size(line) for line in lines)
+            self._note_lines[record.xref] = found
+        return found
 
     def notes(self, nodes: list[Node], limit: int = NOTE) -> str | None:
         """The notes' texts joined, up to a little over ``limit`` characters

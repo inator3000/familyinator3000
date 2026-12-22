@@ -193,6 +193,8 @@ class ExporterBase:
                         xref=xref,
                         crop=tuple(round(value) for value in crop) if crop else None,  # type: ignore[arg-type]
                         primary=bool(link.get("primary")),
+                        prim_tag=((link.get("data") or {}).get("orig") or {}).get("prim")
+                        or "_PRIM",
                         kept={"data": link.get("data"), "import_id": item.import_id},
                     )
                 )
@@ -317,9 +319,25 @@ class ExporterBase:
                 if child.get("t") not in ("FORM", "MAP"):
                     plac.children.append(self.raw(child, "PLAC", import_id, plac.children))
 
-    def notes(self, line: Line, text: str | None) -> None:
-        if text:
-            line.add("NOTE", text)
+    def notes(self, line: Line, text: str | None, *rows: GedcomRecord | dict | None) -> None:
+        """The note, and under it what the file had under the notes it was read from
+        (``rows``: the record's own kept lines and those of records merged into it)."""
+
+        if not text:
+            return
+        note = line.add("NOTE", text)
+        for row in rows:
+            if row is None:
+                continue
+            if isinstance(row, dict):
+                data, import_id = row.get("data") or {}, row.get("import_id")
+            else:
+                data, import_id = row.data or {}, row.import_id
+            for item in (data.get("orig") or {}).get("note_ext", []):
+                note.children.append(self.raw(item, "NOTE", import_id, note.children))
+
+    def merged_rows(self, kind: str, record_id: UUID) -> list[GedcomRecord]:
+        return self.snapshot.merged_kept.get((kind, record_id), [])
 
     def citations(self, line: Line, key: tuple, tag: str = "SOUR") -> None:
         for cite in self.snapshot.citations.get(key, []):
@@ -345,7 +363,7 @@ class ExporterBase:
                         )
             if cite.quality:
                 sour.add("QUAY", QUALITY[cite.quality])
-            self.notes(sour, cite.note)
+            self.notes(sour, cite.note, *rows)
             for row in rows:
                 rest = {**(row.data or {})}
                 rest["ext"] = [item for item in rest.get("ext", []) if item.get("t") != "DATA"]

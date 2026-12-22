@@ -48,7 +48,7 @@ character set and record counts, and lists the items you should check:
 | **Families that disagree** | Two records for the same couple give different relationships for a child (birth, adopted, foster). Choose the correct one; by default, the first family's value is used |
 | **Places** | Places to match with existing places or to create |
 | **Possibly living** | Determined from the person's own dates only. After the import, the archive uses the whole family to decide |
-| **Kept lines** | Lines for which the archive has no field. They are stored with their record exactly as written, and are included again in exports |
+| **Kept lines** | Lines for which the archive has no field. They are stored with their record exactly as written, and are included again in exports. Lines under a note, such as its source, stay with the note |
 | **Broken pointers** | References to records that are not in the file. They are skipped |
 | **Dates read from a local form** | `07.07.2012`, `7 липня 2012 р.`: each is interpreted as that date, and the original text is kept as the date phrase |
 

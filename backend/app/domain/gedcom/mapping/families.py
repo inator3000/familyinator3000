@@ -78,6 +78,7 @@ class FamilyMapper(MapperBase):
         if any(event.type == "marriage" for event in family.events):
             family.kind = "married"
         family.note = self.cut(self.notes(notes), NOTE, "family note")
+        self.keep_note_lines(family, notes)
         family.citations = self.citations(cites, where)
         family.media = self.media_refs(objes, where)
         return family

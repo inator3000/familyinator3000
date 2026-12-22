@@ -28,7 +28,7 @@ class NameWriter(ExporterBase):
                 mapped = mapping.NAME_TYPES.get((orig.get("type_phrase") or "").upper())
             if (mapped or "other") == name.type:
                 if not self.v7:
-                    return written, None
+                    return written, orig.get("type_phrase")
                 if written.upper() in check.ENUMS[("NAME", "TYPE")]:
                     return written.upper(), orig.get("type_phrase")
                 return "OTHER", orig.get("type_phrase") or written
@@ -86,10 +86,9 @@ class NameWriter(ExporterBase):
             type_value, phrase = self._name_type(name, orig)
             if type_value:
                 type_line = line.add("TYPE", type_value)
-                if phrase and self.v7:
-                    type_line.add("PHRASE", phrase)
+                type_line.put("PHRASE" if self.v7 else "_PHRASE", phrase)
             self._pieces(line, name, orig, given_style)
-            self.notes(line, name.note)
+            self.notes(line, name.note, kept, *self.merged_rows("name", name.id))
             self.citations(line, ("name", name.id))
             self.keep(line, kept, "NAME")
             self.keep_merged(line, "name", name.id, "NAME")

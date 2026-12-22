@@ -71,7 +71,7 @@ class RecordWriter(ExporterBase):
                 if kept and self.xrefs.imported.get((kept.import_id, pointer)) == fams.value:
                     for child in children:
                         fams.children.append(self.raw(child, "FAMS", kept.import_id, fams.children))
-        self.notes(indi, person.biography)
+        self.notes(indi, person.biography, kept, *self.merged_rows("person", person.id))
         self.citations(indi, ("person", person.id))
         self.objects(indi, "person", person.id)
         self.keep(indi, kept, "INDI")
@@ -83,13 +83,15 @@ class RecordWriter(ExporterBase):
         kept = self._kept("child", link.child_id, link.family_id)
         if link.relation1 == link.relation2:
             relation = link.relation1
-            if relation != "birth" or self.orig(kept).get("pedi"):
+            phrase = self._pedigree_phrase(relation, kept)
+            if relation != "birth" or phrase or self.orig(kept).get("pedi"):
                 if self.v7 and relation not in PEDIGREE_V7:
-                    famc.add("PEDI", "OTHER").add("PHRASE", PEDIGREE_WORDS[relation])
+                    phrase = phrase or PEDIGREE_WORDS[relation]
+                    famc.add("PEDI", "OTHER").add("PHRASE", phrase)
                 elif self.v7:
-                    famc.add("PEDI", PEDIGREE_V7[relation])
+                    famc.add("PEDI", PEDIGREE_V7[relation]).put("PHRASE", phrase)
                 else:
-                    famc.add("PEDI", relation)
+                    famc.add("PEDI", relation).put("_PHRASE", phrase)
         else:
             famc.add("_FREL", PEDIGREE_WORDS[link.relation1])
             famc.add("_MREL", PEDIGREE_WORDS[link.relation2])
@@ -97,6 +99,20 @@ class RecordWriter(ExporterBase):
             famc, ("child", link.family_id, link.child_id), "_SOUR" if self.v7 else "SOUR"
         )
         self.keep(famc, kept, "FAMC")
+
+    def _pedigree_phrase(self, relation: str, kept: GedcomRecord | None) -> str | None:
+        """The file's own words for the relation, while it is still the one they said."""
+
+        orig = self.orig(kept)
+        phrase = orig.get("pedi_phrase")
+        if not phrase:
+            return None
+        written = str(orig.get("pedi") or "BIRTH").strip().upper()
+        if written == "OTHER":
+            said = mapping.PEDIGREE.get(phrase.upper(), "unknown")
+        else:
+            said = mapping.PEDIGREE.get(written)
+        return phrase if said == relation else None
 
     def family(self, family: Family) -> Line:
         snap = self.snapshot
@@ -125,7 +141,7 @@ class RecordWriter(ExporterBase):
         status = self._status(family, orig, events)
         if status:
             line.add("_STAT", status)
-        self.notes(line, family.note)
+        self.notes(line, family.note, kept, *self.merged_rows("family", family.id))
         self.citations(line, ("family", family.id))
         self.objects(line, "family", family.id)
         self.keep(line, kept, "FAM")
@@ -204,7 +220,7 @@ class RecordWriter(ExporterBase):
                 tag = "_" + tag.lstrip("_")
             if source.kind != "other" or reads == "other":
                 line.add(tag, word)
-        self.notes(line, source.note)
+        self.notes(line, source.note, kept)
         self.objects(line, "source", source.id)
         self.keep(line, kept, "SOUR")
         return line
@@ -224,7 +240,7 @@ class RecordWriter(ExporterBase):
                 tag = "WWW"
             line.add(tag, repo.url)
         line.put("_ABBR", repo.short_name)
-        self.notes(line, repo.note)
+        self.notes(line, repo.note, kept)
         self.keep(line, kept, "REPO")
         return line
 

@@ -17,6 +17,7 @@ and ``archive``, which reads the whole file. Importers use the names below.
 """
 
 from app.domain.gedcom.mapping.archive import map_archive
+from app.domain.gedcom.mapping.events import role_of
 from app.domain.gedcom.mapping.people import display_name, living_guess, single_conflicts
 from app.domain.gedcom.mapping.records import (
     ATTRIBUTES,
@@ -83,5 +84,6 @@ __all__ = [
     "living_guess",
     "map_archive",
     "raw",
+    "role_of",
     "single_conflicts",
 ]

@@ -123,7 +123,7 @@ class EventWriter(ExporterBase):
         if not attribute and not line.value and (orig.get("y") or not line.children):
             # An event known to have happened, with nothing more about it.
             line.value = "Y"
-        self.notes(line, event.note)
+        self.notes(line, event.note, kept, *self.merged_rows("event", event.id))
         self.citations(line, ("event", event.id))
         self.objects(line, "event", event.id)
         self._associations(line, event, orig, owner_id, kept)
@@ -162,31 +162,47 @@ class EventWriter(ExporterBase):
     def _indi_asso(self, orig: dict, person_id: UUID, import_id: UUID | None) -> dict | None:
         return self._asso_raw(orig.get("indi_asso"), person_id, import_id)
 
+    @staticmethod
+    def _role_words(role: str, raw: dict | None) -> tuple[str | None, str | None]:
+        """The file's own word for the role and the phrase beside it, while the person
+        still has the role they were read as."""
+
+        found = next(
+            (child for child in (raw or {}).get("c", []) if child.get("t") in ("ROLE", "RELA")),
+            None,
+        )
+        if found is None:
+            return None, None
+        word = (found.get("v") or "").strip()
+        phrase = next(
+            (
+                (part.get("v") or "").strip()
+                for part in found.get("c", []) or []
+                if part.get("t") in ("PHRASE", "_PHRASE")
+            ),
+            "",
+        )
+        if word.upper() == "OTHER" and phrase:
+            word, phrase = phrase, ""
+        if mapping.role_of(word) != role:
+            return None, None
+        plain = word.upper() in {"", "OTHER", ROLE_V7.get(role, ""), ROLE_WORDS[role].upper()}
+        return None if plain else word, phrase or None
+
     def _asso(self, line: Line, person_id: UUID, role: str, raw: dict | None, import_id) -> None:
         asso = line.add("ASSO", self.xref("person", person_id), verbatim=True)
-        written = None
-        if raw is not None:
-            for child in raw.get("c", []) or []:
-                if child.get("t") in ("ROLE", "RELA"):
-                    written = (child.get("v") or "").strip() or None
-                    phrase = next(
-                        (p.get("v") for p in child.get("c", []) or [] if p.get("t") == "PHRASE"),
-                        None,
-                    )
-                    if written and written.upper() == "OTHER" and phrase:
-                        written = phrase.strip()
+        word, phrase = self._role_words(role, raw)
         if self.v7:
             code = ROLE_V7.get(role)
-            if code is None:
-                role_line = asso.add("ROLE", "OTHER")
-                phrase = written if role == "other" and written else ROLE_WORDS[role]
-                if role != "other" or (written and written.upper() != "OTHER"):
-                    role_line.add("PHRASE", phrase)
+            if code is not None:
+                # The word it was read from, said in full: ``GODP`` + ``Godmother``.
+                asso.add("ROLE", code).put("PHRASE", phrase or word)
             else:
-                asso.add("ROLE", code)
+                role_line = asso.add("ROLE", "OTHER")
+                if role != "other" or word or phrase:
+                    role_line.add("PHRASE", word or phrase or ROLE_WORDS[role])
         else:
-            word = written if written and role == "other" else ROLE_WORDS[role]
-            asso.add("RELA", word)
+            asso.add("RELA", word or ROLE_WORDS[role]).put("_PHRASE", phrase)
         if raw is not None:
             for child in raw.get("c", []) or []:
                 if child.get("t") not in ("ROLE", "RELA"):

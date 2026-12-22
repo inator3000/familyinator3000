@@ -38,7 +38,7 @@ class MediaWriter(ExporterBase):
             media_type if self.v7 else (data.get("form") or FORM_WORDS.get(media_type, "")) or None,
         )
         file_line.put("TITL", media.title)
-        self.notes(line, media.description)
+        self.notes(line, media.description, kept)
         line.add("_KIND", media.kind)
         value = _media_date(media)
         if value is not None:
@@ -61,7 +61,8 @@ class MediaWriter(ExporterBase):
             file_line.put("FORM", FORM_WORDS.get(form, form) or None)
         file_line.put("TITL", item.title)
         data = item.data or {}
-        self.notes(line, data.get("note"))
+        kept = {"data": data, "import_id": item.import_id}
+        self.notes(line, data.get("note"), kept)
         line.put("_KIND", data.get("kind"))
         if data.get("date"):
             try:
@@ -70,7 +71,7 @@ class MediaWriter(ExporterBase):
                 line.add("_DATE", data["date"])
         if data.get("place"):
             line.add("_PLAC", data["place"])
-        self.keep(line, {"data": data, "import_id": item.import_id}, "OBJE")
+        self.keep(line, kept, "OBJE")
         return line
 
     def _file_value(self, path: str) -> str:

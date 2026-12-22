@@ -106,7 +106,7 @@ def joined_record(entries: Sequence[Entry]) -> MediaRec:
         same = entry.import_id == first.import_id
         item = replace(
             item,
-            ext=[*item.ext, *(x for x in other.ext if same and x not in item.ext)],
+            ext=media_items.unique_lines(item.ext, other.ext if same else ()),
             orig={**(other.orig if same else {}), **item.orig},
             title=item.title or other.title,
             note="\n\n".join(dict.fromkeys(notes)) or None,
