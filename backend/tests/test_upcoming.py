@@ -169,6 +169,17 @@ async def test_a_row_can_show_who_the_people_are(api_database, instant):
     ]
 
 
+async def test_the_livings_birthdays_lead_their_day(api_database, instant):
+    alice = await member(api_database, "alice")
+    dead = await alice.person(name("Остап"), birth=vital("30 DEC 1901"), death=vital("1970"))
+    living = await alice.person(name("Леся"), birth=vital("30 DEC 1990"))
+    page = await alice.ok("GET", "/api/upcoming", days=7)
+    assert [(kind, people) for kind, _on, _in, _years, people in rows(page)] == [
+        ("birthday", [living["id"]]),
+        ("birth", [dead["id"]]),
+    ]
+
+
 async def _claim(alice: Member, kind: str, text: str, **target) -> dict:
     return await alice.ok(
         "POST",

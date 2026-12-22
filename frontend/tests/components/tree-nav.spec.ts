@@ -268,7 +268,7 @@ describe('the tree page’s search, camera and new tabs', () => {
     expect(headings[0]!.textContent).toMatch(/^Tree of Mykola /)
   })
 
-  // Audit 2 C-P3-2: a screen reader's «main» jumps to the tree, and the heading is in it.
+  // A screen reader's «main» jumps to the tree, and the heading is in it.
   it('is the page’s one main landmark, holding the heading', async () => {
     await open()
     const main = document.body.querySelectorAll('main, [role="main"]')
@@ -276,7 +276,29 @@ describe('the tree page’s search, camera and new tabs', () => {
     expect(main[0]!.querySelector('h1')?.textContent).toMatch(/^Tree of Mykola /)
   })
 
-  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  it('«+N» at the edge shows one generation more, up to eight; past them it opens that person’s tree', async () => {
+    stored = { ...stored, ancestors: 7 }
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const answer = await reply(input, init)
+      const url = String(input instanceof Request ? input.url : input)
+      if (new URL(url, 'https://x.test').pathname !== '/api/tree') return answer
+      return Response.json({ ...(await answer.json()), up: stored.ancestors })
+    })
+    await open()
+    const more = async () => {
+      const request = { personId: FATHER, direction: 'up', extend: true }
+      wrapper!.findComponent(TreeCanvas).vm.$emit('expand', request)
+      await flushPromises()
+    }
+    await more()
+    expect(stored.ancestors).toBe(8)
+    expect(router.currentRoute.value.query.focus).toBe(MYKOLA)
+    await more()
+    expect(stored.ancestors).toBe(8)
+    expect(router.currentRoute.value.query.focus).toBe(FATHER)
+  })
+
+  // A failed load showed its message and nothing to do about it.
   describe('a failed load', () => {
     it('offers «Try again», which draws the tree', async () => {
       failOnce(mocks.fetcher, '/tree')

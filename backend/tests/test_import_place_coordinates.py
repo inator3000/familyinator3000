@@ -1,5 +1,5 @@
 """A place named first without coordinates and later with MAP/LATI/LONG gets those
-coordinates (audit 2 B-P2-2): its pin shows on the map and the export writes them back. The
+coordinates: its pin shows on the map and the export writes them back. The
 file's first mention resolves which place it is; the coordinates fill in whenever they come."""
 
 from __future__ import annotations
@@ -91,3 +91,18 @@ async def test_a_form_opened_before_an_import_or_its_undo_does_not_write_coordin
     assert refused[2]["changed_by"] == (await bob.ok("GET", "/api/auth/me"))["username"]
     page = await owner.ok("GET", path)
     assert (page["latitude"], page["longitude"]) == (None, None)
+
+
+async def test_coordinates_a_member_corrected_since_stay_when_the_import_is_undone(
+    owner, api_database, stores
+) -> None:
+    made = await owner.ok("POST", "/api/places", {"names": [{"name": "Збараж"}]})
+    job = await imported(owner, api_database, stores, _file("5.5.1"))
+    corrected = {"latitude": 49.6636, "longitude": 25.7778}
+    await owner.ok("PATCH", f"/api/places/{made['id']}", corrected)
+
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
+    page = await owner.ok("GET", f"/api/places/{made['id']}")
+    assert {key: page[key] for key in corrected} == corrected
+    assert (await owner.ok("GET", "/api/people"))["total"] == 0

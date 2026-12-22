@@ -179,7 +179,7 @@ async def test_a_photo_round_trips_upright_without_metadata(api_database, file_s
 async def test_a_cached_photo_is_asked_for_again_and_never_outlives_the_session(
     api_database, file_store
 ) -> None:
-    """A-P3-3: the browser revalidates every photo read (``no-cache``); with the
+    """The browser revalidates every photo read (``no-cache``); with the
     current ``ETag`` a signed-in client gets a bodiless 304, without credentials
     401 whatever it holds."""
 
@@ -453,10 +453,15 @@ async def test_the_archive_holds_a_limited_number_of_media(
     assert len(_all_files(file_store)) == 6  # two originals, thumbnails and previews
 
 
-async def test_a_full_disk_refuses_uploads_with_507(api_database, tmp_path) -> None:
+async def test_a_full_disk_refuses_uploads_and_portraits_with_507(
+    api_database, file_store, tmp_path
+) -> None:
     from app.main import app
 
     alice = await member(api_database, "alice")
+    person = await alice.person(name("Микола"))
+    kept = await _photo(alice, person_id=person["id"])
+    before = _all_files(file_store)
     # 100 MiB free against a 512 MiB reserve.
     guard = DiskSpaceGuard(tmp_path, 512 * 1024 * 1024, statvfs=lambda _: _Stats(100 * 1024**2))
     store = DiskFileStore(tmp_path / "family-files", guard)
@@ -466,11 +471,17 @@ async def test_a_full_disk_refuses_uploads_with_507(api_database, tmp_path) -> N
             status, body = await upload(alice, data, "x", kind=kind)
             assert status == 507, body
             assert body["detail"]["code"] == "insufficient_storage"
+        # A portrait is written next to the photo it is cut from.
+        square = {"media_id": kept["id"], "crop": {"x": 0, "y": 0, "w": 0.75, "h": 1}}
+        path = f"/api/people/{person['id']}/portrait"
+        assert (await alice.refused("PUT", path, square))[:2] == (507, "insufficient_storage")
         # Reads keep working.
-        assert (await alice.ok("GET", "/api/media"))["items"] == []
+        assert [item["id"] for item in (await alice.ok("GET", "/api/media"))["items"]] == [
+            kept["id"]
+        ]
     finally:
         app.dependency_overrides.pop(get_file_store, None)
-    assert _all_files(store) == []
+    assert _all_files(store) == before
 
 
 async def test_a_failed_commit_leaves_no_file_behind(api_database, file_store, monkeypatch) -> None:

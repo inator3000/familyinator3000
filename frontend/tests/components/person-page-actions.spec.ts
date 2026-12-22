@@ -274,7 +274,7 @@ afterEach(() => {
 })
 
 describe('the person page’s actions', () => {
-  // Audit 2026-10-22 (C-P2-2): a failed load showed its message and nothing to do about it.
+  // A failed load showed its message and nothing to do about it.
   it('offers «Try again» when the person could not be loaded, and shows them after', async () => {
     failOnce(mocks.fetcher, `/people/${mykola().id}`)
     await open()
@@ -390,6 +390,31 @@ describe('the person page’s actions', () => {
     named('Edit')!.click()
     await flushPromises()
     expect(wrapper!.findComponent(EditPersonDrawer).props('show')).toBe(true)
+  })
+
+  it('says before a delete how many events go: only those nobody else took part in', async () => {
+    await open('', (person) => {
+      const together = personEvent({ type: 'residence', date: dateOf(1950) })
+      together.participants = [
+        { person_id: person.id, family_id: null, role: 'principal' },
+        { person_id: 'olena', family_id: null, role: 'principal' },
+      ] as never
+      const own = (type: string, year: number) => {
+        const event = personEvent({ type, date: dateOf(year) } as never)
+        event.participants = [
+          { person_id: person.id, family_id: null, role: 'principal' },
+          { person_id: 'olena', family_id: null, role: 'witness' },
+        ] as never
+        return event
+      }
+      const marriage = person.events.find((event) => event.type === 'marriage')!
+      person.events = [own('birth', 1921), own('occupation', 1946), together, marriage]
+    })
+    choose('delete')
+    await flushPromises()
+    expect(document.body.querySelector('.person-confirm')?.textContent).toContain(
+      '2 events only he took part in',
+    )
   })
 
   it('sets the home person from the "..." menu, which then offers it no more', async () => {
@@ -800,7 +825,7 @@ describe('the person page’s actions', () => {
     for (const place of places) expect(place.classList).toContain('fam-quiet-link')
   })
 
-  // The tree's research panel (#43) sends the suggestions whose actions live on this page.
+  // The tree's research panel sends the suggestions whose actions live on this page.
   it('follows the suggestion the tree sent (?suggest=) once, and drops it from the address', async () => {
     await open('?suggest=names-source', (person) => {
       person.unsourced_names = 1
@@ -843,7 +868,7 @@ describe('the person page’s actions', () => {
     expect(scrolled).toEqual(['person-photos'])
   })
 
-  // PR #55: a birth father unlinked from a family that keeps an adoptive mother leaves the
+  // A birth father unlinked from a family that keeps an adoptive mother leaves the
   // family's birth slot empty. The server counts one parent missing there; so does the page.
   it('offers only the parent the server counts missing, and adds them as a birth parent', async () => {
     await open('', (person) => {

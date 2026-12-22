@@ -74,3 +74,24 @@ describe('two tree settings changed at once', () => {
     expect(sent).toHaveLength(1)
   })
 })
+
+it('a change made while the settings are still loading is not undone by their late answer', async () => {
+  setActivePinia(createPinia())
+  setTokensFromResponse({ access_token: 'this-tab-access-token' })
+  useAuthStore().applyUser(member('jordan'))
+  let answer: (settings: Response) => void = () => {}
+  mocks.fetcher.mockReset()
+  mocks.fetcher.mockImplementation((input: unknown, init?: RequestInit) => {
+    const method = input instanceof Request ? input.method : (init?.method ?? 'GET')
+    return method === 'GET'
+      ? new Promise<Response>((resolve) => (answer = resolve))
+      : new Promise<Response>(() => {})
+  })
+  const settings = useTreeSettingsStore()
+  const loaded = settings.ensure()
+  await flushPromises()
+  void settings.update({ mode: 'blood' })
+  answer(Response.json({ mode: 'direct', minimap: false }))
+  await loaded
+  expect(settings.mode).toBe('blood')
+})

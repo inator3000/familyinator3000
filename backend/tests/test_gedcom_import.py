@@ -332,3 +332,23 @@ async def test_reimport_matches_places_and_keeps_extensions(owner, api_database,
     tags = {item["t"]: item.get("v") for item in data["ext"]}
     assert tags["_UID"] == "6A1D1F0C1D0B4AF1B8E3C3A2B1F00001"
     assert tags["RIN"] == "MH:I1"
+
+
+async def test_a_photo_only_a_source_shows_is_a_scan(owner, api_database, stores) -> None:
+    text = lines(
+        "0 @I1@ INDI",
+        "1 NAME Остап /Кравець/",
+        "1 OBJE @O1@",
+        "1 SOUR @S1@",
+        "0 @S1@ SOUR",
+        "1 TITL Метрична книга",
+        "1 OBJE @O2@",
+        "0 @O1@ OBJE",
+        "1 FILE portrait.jpg",
+        "0 @O2@ OBJE",
+        "1 FILE page.jpg",
+    ).encode()
+    files = {"family.ged": text, "portrait.jpg": photo(), "page.jpg": photo(300, 400)}
+    await imported(owner, api_database, stores, zipped(files), "family.zip")
+    items = (await owner.ok("GET", "/api/media"))["items"]
+    assert {item["title"]: item["kind"] for item in items} == {"portrait": "photo", "page": "scan"}
