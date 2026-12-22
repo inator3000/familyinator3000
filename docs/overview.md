@@ -49,8 +49,8 @@ places, sources and photos. It runs in the browser on a computer or a phone.
 
 - **Not a public website.** Every page requires an account; there is no
   public family page to share.
-- **Not a backup.** Back up its database and photo directory along with the
-  rest of your server. → [Backup and restore](./install/backup-and-restore)
+- **Not a backup.** Back up its database, photo directory, `data-secrets`
+  volume and `.env` along with the rest of your server. → [Backup and restore](./install/backup-and-restore)
 - **Not a records search.** It stores what you have found; it does not
   search external archives or match records for you.
 

@@ -63,7 +63,7 @@ Compose also creates two locations where your data is stored:
 | Location | Contents | Back up? |
 | --- | --- | --- |
 | `./family-files` next to the Compose file | Photos, scans and portraits | Yes, with the database |
-| The `data-secrets` volume | The Web Push key and the keyring for ntfy tokens | Yes, separately from the database |
+| The `data-secrets` volume | The Web Push key and the keyring for ntfy tokens | Yes, with the database |
 
 See [Backup and restore](./backup-and-restore).
 

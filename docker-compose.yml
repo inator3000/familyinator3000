@@ -3,8 +3,8 @@ x-runtime: &runtime
   env_file: .env
   # The installation's secrets: the keyring of the encrypted columns (each
   # account's ntfy token), created by the migration step and then needed by
-  # every start, and the Web Push key. Back the volume up apart from the
-  # database; a database dump without the keyring cannot be read back.
+  # every start, and the Web Push key. Back the volume up with the
+  # database: without the keyring, the app refuses to start on it.
   volumes:
     - data-secrets:/app/data-secrets
   read_only: true
@@ -48,7 +48,7 @@ services:
       # The installation's Web Push key (web-push-vapid.key), made by the first
       # start and kept for good: a new one makes every device subscribe again;
       # and the keyring (keyring.json), made by the migration step. Back the
-      # volume up apart from the database.
+      # volume up with the database.
       - data-secrets:/app/data-secrets
     environment:
       FAMILY_FILES_DIR: /app/family-files

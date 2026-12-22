@@ -53,8 +53,8 @@ see [Configuration](../reference/configuration).
 | `.env` | Your answers and the generated secrets: `JWT_SECRET`, `BOOTSTRAP_CODE` and, with the bundled database, `POSTGRES_PASSWORD`. Readable only by you (mode 600). The script never prints a secret |
 
 `APP_IMAGE` is set to `ghcr.io/inator3000/familyinator3000:1.0.0`, the
-version the script was released with. Back up the database, the photo directory and the
-`data-secrets` volume: [Backup and restore](./backup-and-restore).
+version the script was released with. Back up the database, the photo directory, the
+`data-secrets` volume and `.env`: [Backup and restore](./backup-and-restore).
 
 ## Running it again
 

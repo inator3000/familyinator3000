@@ -40,9 +40,9 @@ Yes, as GEDCOM with or without photos, at any time
 
 ## Does it make backups?
 
-No. Back up the database and the photo directory together
-([Backup and restore](../install/backup-and-restore)). A GEDCOM export is a
-copy of the data, not a backup.
+No. Back up the database, the photo directory, the `data-secrets` volume and
+`.env` together; [Backup and restore](../install/backup-and-restore) has the
+commands. A GEDCOM export is a copy of the data, not a backup.
 
 ## Does it find records for me?
 

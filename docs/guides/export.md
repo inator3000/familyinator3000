@@ -73,5 +73,5 @@ The originals stored in the archive are never modified.
 
 Importing an export again restores the people, families, events, sources and
 photos, but not the accounts, members, settings, name forms or the place
-hierarchy. To back up the archive, back up the database and the photo
-directory: [Backup and restore](../install/backup-and-restore).
+hierarchy. To back up the archive, back up the database, the photo
+directory, the `data-secrets` volume and `.env`: [Backup and restore](../install/backup-and-restore).

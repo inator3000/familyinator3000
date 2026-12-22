@@ -8,7 +8,8 @@ database at startup.
 1. Read the new version's section in the
    [changelog](https://github.com/inator3000/familyinator3000/blob/main/CHANGELOG.md).
    It lists every migration and indicates which ones change data.
-2. [Back up](./backup-and-restore) the database and the photo directory.
+2. [Back up](./backup-and-restore#how-to-back-up) the database, the photo
+   directory, the `data-secrets` volume and `.env`.
 
 ## Upgrade a published image
 
@@ -65,5 +66,6 @@ Migration timeouts and retries are set by `MIGRATION_CONNECT_ATTEMPTS`,
 
 ## Downgrading
 
-Starting an older image does not undo migrations. To downgrade, restore the
-backup you made before the upgrade, then start the old version.
+Starting an older image does not undo migrations. To downgrade,
+[restore the backup](./backup-and-restore#how-to-restore) you made before the
+upgrade, with the old version in `APP_IMAGE`.
