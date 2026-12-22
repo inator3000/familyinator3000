@@ -94,7 +94,10 @@ jobs:
           fi
           work=$(mktemp -d)
           sh install.sh --yes --no-start --dir "$work/bundled" --url https://family.example.com
-          (cd "$work/bundled" && docker compose config --quiet && docker compose config --services | grep -qx db)
+          # Read whole before grep: `grep -q` closes a pipe at the first match,
+          # and with pipefail Compose's failed write would fail the step.
+          bundled_services=$(cd "$work/bundled" && docker compose config --quiet && docker compose config --services)
+          grep -qx db <<< "$bundled_services"
           FAMILY_DATABASE_URL=postgresql://fam:secret@pg.example.lan:5432/fam \
             sh install.sh --yes --no-start --dir "$work/external" --url https://family.example.com --database external
           (cd "$work/external" && docker compose config --quiet && test "$(docker compose config --services)" = app)
