@@ -1,5 +1,5 @@
 import { useCursorPager } from '@inator3000/ui-kit/v2'
-import { computed, watch } from 'vue'
+import { watch } from 'vue'
 import { type ApiRequestOptions, requestFailureMessage } from '@inator3000/ui-kit/api'
 
 interface Rows<T> {
@@ -44,11 +44,5 @@ export function usePlaceRows<T>(
     },
     { immediate: true },
   )
-  return {
-    items: computed(() => pager.items.value),
-    hasMore: pager.hasMore,
-    loading: pager.loadingMore,
-    failure: pager.loadMoreError,
-    more: () => void pager.append(),
-  }
+  return pager
 }

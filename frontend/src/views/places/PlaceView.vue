@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import {
   Button,
   ActionMenu,
+  AutoLoadMore,
   Field,
   InlineNotice,
   Loading,
@@ -27,7 +28,6 @@ import { api } from '../../api/client'
 import type { PersonSummary, PlaceMerged, PlaceRecord, PlaceSummary } from '../../api/contracts'
 import DateText from '../../components/DateText.vue'
 import PlaceDrawer from '../../components/PlaceDrawer.vue'
-import PlaceMore from '../../components/PlaceMore.vue'
 import PlacePhotos from '../../components/PlacePhotos.vue'
 import PlaceSearchPick from '../../components/PlaceSearchPick.vue'
 import ProofMark from '../../components/ProofMark.vue'
@@ -571,9 +571,11 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                       </ul>
                     </section>
                   </template>
-                  <PlaceMore
-                    :rows="eventsBy === 'date' ? dated : byPerson"
-                    :of="eventsBy === 'date' ? 'events here' : 'people with events here'"
+                  <AutoLoadMore
+                    manual
+                    label="Show more"
+                    :pager="eventsBy === 'date' ? dated : byPerson"
+                    :subject="eventsBy === 'date' ? 'events here' : 'people with events here'"
                   />
                 </CardContent></Card
               >
@@ -672,7 +674,12 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                         <span class="fam-years place-person__life">{{ person.lifespan }}</span>
                       </li>
                     </ul>
-                    <PlaceMore :rows="group.rows" :of="group.title.toLowerCase()" />
+                    <AutoLoadMore
+                      manual
+                      label="Show more"
+                      :pager="group.rows"
+                      :subject="group.title.toLowerCase()"
+                    />
                   </section>
                 </CardContent></Card
               >
