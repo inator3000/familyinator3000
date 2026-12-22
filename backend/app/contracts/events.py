@@ -20,6 +20,7 @@ from app.contracts.dates import DateIn, DateOut
 from app.contracts.media import MediaRefOut
 from app.contracts.place_refs import PlaceAtOut
 from app.contracts.sources import PROOF_RULE, CitationList, CitationOut, ProofState
+from app.contracts.versions import RecordVersion, SeenVersion
 
 
 class EventType(StrEnum):
@@ -143,6 +144,7 @@ class EventPatch(StrictRequestModel):
         description="The whole list: items with the id of one of the event's citations keep "
         "it, items without one are new, citations left out are deleted",
     )
+    seen_version: SeenVersion = None
 
     @field_validator("type", "participants", "citations")
     @classmethod
@@ -193,6 +195,7 @@ class EventOut(StrictResponseModel):
     proof: ProofState = Field(description=PROOF_RULE)
     media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     created_at: datetime
+    version: RecordVersion
     updated_at: datetime
 
 

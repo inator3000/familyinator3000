@@ -158,6 +158,7 @@ async def get_person(
     "/people/{person_id}",
     response_model=PersonOut,
     responses=_errors(
+        errors.RECORD_CHANGED,
         errors.PERSON_NOT_FOUND,
         errors.NAME_NOT_FOUND,
         errors.NOT_THIS_FACTS_CITATION,

@@ -78,4 +78,5 @@ def event_out(
         ],
         "created_at": event.created_at,
         "updated_at": event.updated_at,
+        "version": event.version,
     }

@@ -21,6 +21,7 @@ from app.contracts.events import EventOut
 from app.contracts.people import MergeText, PersonRefOut, PersonSummaryOut
 from app.contracts.place_refs import PLACE_NAMES_RULE, PlaceRefOut, PlaceType
 from app.contracts.sources import SourceRefOut
+from app.contracts.versions import RecordVersion, SeenVersion
 
 
 class PlaceSort(StrEnum):
@@ -102,6 +103,7 @@ class PlacePatch(StrictRequestModel):
     latitude: Latitude = None
     longitude: Longitude = None
     note: Note = None
+    seen_version: SeenVersion = None
 
     @field_validator("type", "names", "parents")
     @classmethod
@@ -232,6 +234,7 @@ class PlaceOut(PlaceSummaryOut):
     died_cursor: str | None = Field(description="The rest of died_here (part=died)")
     sources: list[SourceRefOut] = Field(description="Sources made here")
     created_at: datetime
+    version: RecordVersion
     updated_at: datetime
 
 

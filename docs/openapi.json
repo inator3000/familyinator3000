@@ -910,6 +910,19 @@
                 "type": "null"
               }
             ]
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           }
         },
         "title": "ChildPatch",
@@ -2533,6 +2546,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -2550,6 +2569,7 @@
           "proof",
           "media",
           "created_at",
+          "version",
           "updated_at"
         ],
         "title": "EventOut",
@@ -2705,6 +2725,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -2722,6 +2748,7 @@
           "proof",
           "media",
           "created_at",
+          "version",
           "updated_at",
           "families"
         ],
@@ -2836,6 +2863,19 @@
             ],
             "description": "The place as the record wrote it: Сорочинцы Миргородскаго уезда",
             "title": "Place Text"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "type": {
             "anyOf": [
@@ -3250,6 +3290,12 @@
             "title": "Updated At",
             "type": "string"
           },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
+          },
           "warnings": {
             "description": "What is odd about the family, saved all the same",
             "items": {
@@ -3274,6 +3320,7 @@
           "media",
           "warnings",
           "created_at",
+          "version",
           "updated_at"
         ],
         "title": "FamilyOut",
@@ -3339,6 +3386,19 @@
               }
             ],
             "title": "Partner2 Id"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           }
         },
         "title": "FamilyPatch",
@@ -5503,6 +5563,12 @@
             ],
             "title": "Uploaded By"
           },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
+          },
           "width": {
             "anyOf": [
               {
@@ -5535,7 +5601,8 @@
           "size_bytes",
           "uploaded_by",
           "portraits",
-          "updated_at"
+          "updated_at",
+          "version"
         ],
         "title": "MediaOut",
         "type": "object"
@@ -5629,6 +5696,19 @@
             ],
             "description": "Where it was taken or made",
             "title": "Place Id"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "title": {
             "anyOf": [
@@ -7695,6 +7775,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -7703,7 +7789,8 @@
           "name",
           "son",
           "daughter",
-          "updated_at"
+          "updated_at",
+          "version"
         ],
         "title": "PatronymicRuleOut",
         "type": "object"
@@ -7742,6 +7829,19 @@
               }
             ],
             "title": "Name"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "son": {
             "anyOf": [
@@ -8002,6 +8102,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -8019,6 +8125,7 @@
           "proof",
           "media",
           "created_at",
+          "version",
           "updated_at",
           "role",
           "preferred",
@@ -8847,6 +8954,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -8893,7 +9006,8 @@
           "sources",
           "media",
           "portrait",
-          "created_at"
+          "created_at",
+          "version"
         ],
         "title": "PersonOut",
         "type": "object"
@@ -8980,6 +9094,19 @@
               }
             ],
             "title": "Names"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "sex": {
             "anyOf": [
@@ -9619,6 +9746,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -9636,6 +9769,7 @@
           "proof",
           "media",
           "created_at",
+          "version",
           "updated_at",
           "people"
         ],
@@ -9778,6 +9912,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -9795,6 +9935,7 @@
           "proof",
           "media",
           "created_at",
+          "version",
           "updated_at",
           "role"
         ],
@@ -10117,6 +10258,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -10146,6 +10293,7 @@
           "died_cursor",
           "sources",
           "created_at",
+          "version",
           "updated_at",
           "moved_names",
           "moved_parents",
@@ -10465,6 +10613,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -10494,6 +10648,7 @@
           "died_cursor",
           "sources",
           "created_at",
+          "version",
           "updated_at"
         ],
         "title": "PlaceOut",
@@ -10678,6 +10833,19 @@
               }
             ],
             "title": "Parents"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "type": {
             "anyOf": [
@@ -11896,6 +12064,12 @@
               }
             ],
             "title": "Url"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -11907,6 +12081,7 @@
           "note",
           "sources",
           "created_at",
+          "version",
           "updated_at"
         ],
         "title": "RepositoryOut",
@@ -11952,6 +12127,19 @@
               }
             ],
             "title": "Note"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "short_name": {
             "anyOf": [
@@ -12867,6 +13055,12 @@
               }
             ],
             "title": "Url"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -12889,7 +13083,8 @@
           "note",
           "shows",
           "media",
-          "created_at"
+          "created_at",
+          "version"
         ],
         "title": "SourceOut",
         "type": "object"
@@ -13043,6 +13238,19 @@
             ],
             "description": "An existing repository; or ``repository`` to make one",
             "title": "Repository Id"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           },
           "title": {
             "anyOf": [
@@ -13538,13 +13746,20 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "masculine",
           "feminine",
-          "updated_at"
+          "updated_at",
+          "version"
         ],
         "title": "SurnameRuleOut",
         "type": "object"
@@ -13573,6 +13788,19 @@
               }
             ],
             "title": "Masculine"
+          },
+          "seen_version": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between",
+            "title": "Seen Version"
           }
         },
         "title": "SurnameRulePatch",
@@ -13759,6 +13987,12 @@
             "format": "date-time",
             "title": "Updated At",
             "type": "string"
+          },
+          "version": {
+            "description": "Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only",
+            "format": "date-time",
+            "title": "Version",
+            "type": "string"
           }
         },
         "required": [
@@ -13776,6 +14010,7 @@
           "proof",
           "media",
           "created_at",
+          "version",
           "updated_at",
           "list_year"
         ],
@@ -29998,7 +30233,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -30042,7 +30278,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -33228,7 +33464,8 @@
                         "code": {
                           "enum": [
                             "family.duplicate_pair",
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -33272,7 +33509,7 @@
                 }
               }
             },
-            "description": "Application error: family.duplicate_pair; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
+            "description": "Application error: family.duplicate_pair, record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -34754,7 +34991,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -34798,7 +35036,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -46911,7 +47149,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -46955,7 +47194,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -54770,7 +55009,8 @@
                         "code": {
                           "enum": [
                             "import.in_progress",
-                            "name_form.duplicate"
+                            "name_form.duplicate",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -54814,7 +55054,7 @@
                 }
               }
             },
-            "description": "Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
+            "description": "Application error: name_form.duplicate, record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -56263,7 +56503,8 @@
                         "code": {
                           "enum": [
                             "import.in_progress",
-                            "name_form.duplicate"
+                            "name_form.duplicate",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -56307,7 +56548,7 @@
                 }
               }
             },
-            "description": "Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
+            "description": "Application error: name_form.duplicate, record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -61411,7 +61652,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -61455,7 +61697,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -67862,7 +68104,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -67906,7 +68149,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -74147,7 +74390,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -74191,7 +74435,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {
@@ -77853,7 +78097,8 @@
                       "properties": {
                         "code": {
                           "enum": [
-                            "import.in_progress"
+                            "import.in_progress",
+                            "record_changed"
                           ],
                           "type": "string"
                         },
@@ -77897,7 +78142,7 @@
                 }
               }
             },
-            "description": "An import or undo of the archive is running: the archive is read-only until it ends"
+            "description": "Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress)"
           },
           "413": {
             "content": {

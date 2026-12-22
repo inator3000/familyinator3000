@@ -6,8 +6,10 @@ from __future__ import annotations
 
 import pytest
 
+from tests.family_support import member
 from tests.gedcom_roundtrip import export
 from tests.gedcom_support import imported, lines, run_worker
+from tests.test_close_family import join
 
 pytestmark = pytest.mark.asyncio
 
@@ -61,4 +63,31 @@ async def test_an_archive_place_given_them_later_loses_them_again_on_undo(
     await owner.ok("POST", f"/api/imports/{job['id']}/undo")
     await run_worker(api_database, stores[1], stores[0])
     page = await owner.ok("GET", f"/api/places/{made['id']}")
+    assert (page["latitude"], page["longitude"]) == (None, None)
+
+
+async def test_a_form_opened_before_an_import_or_its_undo_does_not_write_coordinates_over_it(
+    owner, api_database, stores
+) -> None:
+    """The place form shows the coordinates, so both are changes of what it shows; neither is
+    an edit by hand, so the import can still be undone."""
+
+    made = await owner.ok("POST", "/api/places", {"names": [{"name": "Збараж"}]})
+    path = f"/api/places/{made['id']}"
+    job = await imported(owner, api_database, stores, _file("5.5.1"))
+    typed = {"latitude": 49.0, "longitude": 25.0}
+    refused = await owner.refused("PATCH", path, {**typed, "seen_version": made["version"]})
+    assert refused[:2] == (409, "record_changed")
+    assert refused[2]["changed_by_you"] is True
+
+    filled = await owner.ok("GET", path)
+    # Undone by another member: the refusal names them, not whoever imported.
+    bob = await join(api_database, owner, await member(api_database, "bob"), role="editor")
+    await bob.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
+    shown = {key: filled[key] for key in ("latitude", "longitude")}
+    refused = await owner.refused("PATCH", path, {**shown, "seen_version": filled["version"]})
+    assert refused[:2] == (409, "record_changed")
+    assert refused[2]["changed_by"] == (await bob.ok("GET", "/api/auth/me"))["username"]
+    page = await owner.ok("GET", path)
     assert (page["latitude"], page["longitude"]) == (None, None)

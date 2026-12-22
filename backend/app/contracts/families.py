@@ -22,6 +22,7 @@ from app.contracts.people import (
     PersonSummaryOut,
 )
 from app.contracts.sources import CitationOut
+from app.contracts.versions import RecordVersion, SeenVersion
 
 
 class ChildIn(StrictRequestModel):
@@ -42,6 +43,7 @@ class ChildPatch(StrictRequestModel):
     relation1: ChildRelation | None = None
     relation2: ChildRelation | None = None
     position: int | None = Field(default=None, ge=0)
+    seen_version: SeenVersion = None
 
     @field_validator("relation1", "relation2", "position")
     @classmethod
@@ -78,6 +80,7 @@ class FamilyPatch(StrictRequestModel):
         "who is not their parent is a separate couple, `relation: partner` on the other "
         "partner)",
     )
+    seen_version: SeenVersion = None
 
     @field_validator("kind", "children_relation")
     @classmethod
@@ -124,6 +127,7 @@ class FamilyOut(StrictResponseModel):
         description="What is odd about the family, saved all the same"
     )
     created_at: datetime
+    version: RecordVersion
     updated_at: datetime
 
 

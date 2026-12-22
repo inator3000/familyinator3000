@@ -10,7 +10,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import clock, errors
-from app.application.archive import store
+from app.application.archive import edits, store
 from app.application.archive.places import load_places
 from app.application.places import queries, writes
 from app.contracts.people import MergeText
@@ -83,6 +83,7 @@ async def update_place(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         place = await writes.get_place(db, workspace_id, place_id)
+        await edits.refuse_if_edited(db, place, payload.seen_version, workspace.actor_id)
         fields = payload.model_dump(exclude_unset=True)
         if payload.type is not None:
             place.type = payload.type.value
@@ -94,7 +95,7 @@ async def update_place(
         if payload.parents is not None:
             index = await load_places(db, workspace_id, clock.today())
             await writes.replace_parents(db, workspace_id, place, payload.parents, index)
-        place.updated_at = utc_now()
+        edits.mark_edited(place, workspace.actor_id)
         await db.flush()
         result = PlaceOut.model_validate(await queries.place_page(db, workspace_id, place_id))
         await uow.commit()
@@ -235,10 +236,12 @@ async def merge_places(
             moved_parents += 1
 
         moved_children = 0
+        children: set[UUID] = set()
         for child_id, _link in index.places.children(source.id):
             for row in index.link_rows.get(child_id, []):
                 if row.parent_id != source.id:
                     continue
+                children.add(child_id)
                 key = (target.id, _dated(row))
                 others = {
                     (other.parent_id, _dated(other))
@@ -259,14 +262,21 @@ async def merge_places(
                 await db.execute(
                     update(model)
                     .where(model.workspace_id == workspace_id, model.place_id == source.id)
-                    .values(place_id=target.id, updated_at=utc_now()),
+                    .values(
+                        place_id=target.id,
+                        updated_at=utc_now(),
+                        updated_by_id=workspace.actor_id,
+                    ),
                     execution_options={"synchronize_session": False},
                 )
             ).rowcount or 0
         note, coordinates = _merge_fields(source, target)
         await store.redirect(db, workspace_id, "place", source.id, target.id)
         await db.delete(source)
-        target.updated_at = utc_now()
+        edits.mark_edited(target, workspace.actor_id)
+        await edits.mark_rows_edited(
+            db, workspace_id, Place, children - {source.id, target.id}, workspace.actor_id
+        )
         await db.flush()
 
         after = await load_places(db, workspace_id, clock.today())

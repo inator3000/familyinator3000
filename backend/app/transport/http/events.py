@@ -65,6 +65,7 @@ async def get_event(
     "/events/{event_id}",
     response_model=EventOut,
     responses=_errors(
+        errors.RECORD_CHANGED,
         errors.EVENT_NOT_FOUND,
         errors.CUSTOM_TYPE,
         errors.NOT_THIS_FACTS_CITATION,

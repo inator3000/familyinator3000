@@ -279,6 +279,7 @@ async def _import_run(
                 workspace_id,
                 store_,
                 lease=state["lease"],
+                actor_id=actor_id,
                 values={"status": "cancelled", "done": 0},
             )
             await anyio.to_thread.run_sync(archives.remove, workspace_id, job_id)
@@ -358,6 +359,7 @@ async def _undo_job(
         workspace_id,
         store_,
         lease=lease,
+        actor_id=actor_id,
         values={"status": "undone", "undone_at": utc_now(), "undone_by_id": actor_id},
     )
 
@@ -460,6 +462,7 @@ async def _undo(
     store_: FileStore,
     *,
     lease: Lease,
+    actor_id: UUID | None,
     values: dict,
 ) -> None:
     """Delete what the import created and close the job with ``values``, in
@@ -510,7 +513,7 @@ async def _undo(
         await _undo_sources(db, workspace_id, sources, kept)
         await _undo_repositories(db, workspace_id, repositories, kept)
         kept["places"] = await _undo_places(db, workspace_id, places)
-        await _undo_coordinates(db, workspace_id, coordinates)
+        await _undo_coordinates(db, workspace_id, coordinates, actor_id)
         await db.execute(
             delete(MissingMedia).where(MissingMedia.import_id == job_id), execution_options=_opts()
         )
@@ -717,7 +720,10 @@ async def _undo_places(db: AsyncSession, workspace_id: UUID, places: list[UUID])
 
 
 async def _undo_coordinates(
-    db: AsyncSession, workspace_id: UUID, coordinates: list[tuple[UUID, float, float]]
+    db: AsyncSession,
+    workspace_id: UUID,
+    coordinates: list[tuple[UUID, float, float]],
+    actor_id: UUID | None,
 ) -> None:
     """Coordinates the import gave to places of the archive go, unless changed since."""
 
@@ -730,7 +736,13 @@ async def _undo_coordinates(
                 Place.latitude == latitude,
                 Place.longitude == longitude,
             )
-            .values(latitude=None, longitude=None, updated_at=Place.updated_at),
+            .values(
+                latitude=None,
+                longitude=None,
+                updated_at=Place.updated_at,
+                edited_at=utc_now(),
+                edited_by_id=actor_id,
+            ),
             execution_options=_opts(),
         )
 

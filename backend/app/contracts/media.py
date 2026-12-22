@@ -23,6 +23,7 @@ from pydantic import BeforeValidator, Field, field_validator, model_validator
 
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.place_refs import PlaceAtOut
+from app.contracts.versions import RecordVersion, SeenVersion
 
 
 class MediaKind(StrEnum):
@@ -94,6 +95,7 @@ class MediaPatch(StrictRequestModel):
     description: Description = None
     date: DateIn | None = Field(default=None, description="Wedding, 1947; abt. 1953")
     place_id: UUID | None = Field(default=None, description="Where it was taken or made")
+    seen_version: SeenVersion = None
 
     @field_validator("title", "kind")
     @classmethod
@@ -145,6 +147,7 @@ class MediaOut(MediaSummaryOut):
     uploaded_by: UUID | None
     portraits: list[UUID] = Field(description="People whose portrait is cut from it")
     updated_at: datetime
+    version: RecordVersion
 
 
 class MediaPageOut(StrictResponseModel):

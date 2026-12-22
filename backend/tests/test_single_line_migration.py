@@ -32,8 +32,22 @@ from tests.test_name_forms_migration import _alembic
 
 BEFORE = "0019_media_location"
 AFTER = "0020_single_line_values"
-TODAYS_NAME = "call_name VARCHAR(200)"
-TODAYS_MEDIA = "waiting_name VARCHAR(255)"
+# What today's models map and this schema did not have yet (0030, 0033, 0034).
+TODAYS_COLUMNS = (
+    ("person_names", "call_name", "VARCHAR(200)"),
+    ("people", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("people", "edited_by_id", "UUID"),
+    ("media", "waiting_name", "VARCHAR(255)"),
+    ("places", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("places", "edited_by_id", "UUID"),
+    ("media", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("media", "edited_by_id", "UUID"),
+)
+
+
+def _add_todays_columns(connection) -> None:
+    for table, column, kind in TODAYS_COLUMNS:
+        connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {column} {kind}")
 
 
 def _upgrade(engine) -> None:
@@ -42,12 +56,11 @@ def _upgrade(engine) -> None:
     with engine.begin() as connection:
         postgresql = connection.dialect.name == "postgresql"
         if postgresql:
-            connection.exec_driver_sql("ALTER TABLE person_names DROP COLUMN call_name")
-            connection.exec_driver_sql("ALTER TABLE media DROP COLUMN waiting_name")
+            for table, column, _kind in TODAYS_COLUMNS:
+                connection.exec_driver_sql(f"ALTER TABLE {table} DROP COLUMN {column}")
         _alembic(connection, command.upgrade, AFTER)
         if postgresql:
-            connection.exec_driver_sql(f"ALTER TABLE person_names ADD COLUMN {TODAYS_NAME}")
-            connection.exec_driver_sql(f"ALTER TABLE media ADD COLUMN {TODAYS_MEDIA}")
+            _add_todays_columns(connection)
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -67,10 +80,8 @@ def engine(request, tmp_path):
         engine = sa.create_engine(url.set(drivername="postgresql+psycopg2"))
         with engine.begin() as connection:
             _alembic(connection, command.upgrade, BEFORE)
-            # Today's models write and read the archive: they map `call_name` (0030)
-            # and `waiting_name` (0033).
-            connection.exec_driver_sql(f"ALTER TABLE person_names ADD COLUMN {TODAYS_NAME}")
-            connection.exec_driver_sql(f"ALTER TABLE media ADD COLUMN {TODAYS_MEDIA}")
+            # Today's models write and read the archive.
+            _add_todays_columns(connection)
     try:
         yield engine
     finally:

@@ -426,6 +426,14 @@ TODAYS_COLUMNS = (
     ("users", "password_reset_expires_at", "TIMESTAMP WITH TIME ZONE"),
     ("invite_codes", "code_hint", "VARCHAR(8)"),
     ("person_names", "call_name", "VARCHAR(200)"),
+    ("people", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("people", "edited_by_id", "UUID"),
+    ("families", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("families", "edited_by_id", "UUID"),
+    ("places", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("places", "edited_by_id", "UUID"),
+    ("media", "edited_at", "TIMESTAMP WITH TIME ZONE"),
+    ("media", "edited_by_id", "UUID"),
 )
 TODAYS_TABLES = ("user_preferences", "kit_settings", "user_avatars", "oidc_identities")
 

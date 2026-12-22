@@ -27,6 +27,7 @@ from app.contracts.sources import (
     PersonSourceOut,
     ProofState,
 )
+from app.contracts.versions import RecordVersion, SeenVersion
 from app.domain import names as name_rules
 from app.domain.people import PHOTO_RULE
 
@@ -244,6 +245,7 @@ class PersonPatch(StrictRequestModel):
         + LIVING_RULE,
     )
     biography: Biography = None
+    seen_version: SeenVersion = None
 
     @field_validator("names", "sex")
     @classmethod
@@ -697,6 +699,7 @@ class PersonOut(PersonSummaryOut):
     media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     portrait: PortraitOut | None = Field(description="Where the portrait is cut from")
     created_at: datetime
+    version: RecordVersion
 
 
 class MergeRelationChoiceIn(StrictRequestModel):

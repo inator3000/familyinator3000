@@ -535,9 +535,9 @@ async def remove_participations(
     *,
     person_id: UUID | None = None,
     family_ids: Iterable[UUID] = (),
-) -> None:
+) -> set[UUID]:
     """Take a person or families out of every event; events left without a
-    principal go too."""
+    principal go too. The events they were in are returned."""
 
     condition = EventParticipant.workspace_id == workspace_id
     families = set(family_ids)
@@ -546,7 +546,7 @@ async def remove_participations(
     elif families:
         condition &= EventParticipant.family_id.in_(families)
     else:
-        return
+        return set()
     event_ids = set(
         (await db.execute(select(EventParticipant.event_id).where(condition))).scalars()
     )
@@ -554,6 +554,7 @@ async def remove_participations(
         delete(EventParticipant).where(condition), execution_options={"synchronize_session": False}
     )
     await delete_orphan_events(db, workspace_id, event_ids)
+    return event_ids
 
 
 async def delete_families(db: AsyncSession, workspace_id: UUID, family_ids: Iterable[UUID]):

@@ -153,7 +153,12 @@ async def get_media(
 @router.patch(
     "/media/{media_id}",
     response_model=MediaOut,
-    responses=_errors(errors.MEDIA_NOT_FOUND, errors.PLACE_NOT_FOUND, errors.MEDIA_KIND_MISMATCH),
+    responses=_errors(
+        errors.RECORD_CHANGED,
+        errors.MEDIA_NOT_FOUND,
+        errors.PLACE_NOT_FOUND,
+        errors.MEDIA_KIND_MISMATCH,
+    ),
 )
 async def update_media(
     media_id: UUID,

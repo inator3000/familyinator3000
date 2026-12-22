@@ -12,6 +12,8 @@ from uuid import UUID
 from inator_backend_kit import StrictRequestModel, StrictResponseModel
 from pydantic import AfterValidator, Field, model_validator
 
+from app.contracts.versions import RecordVersion, SeenVersion
+
 NAME_FORM_MAX = 60
 
 
@@ -64,6 +66,7 @@ class PatronymicRulePatch(StrictRequestModel):
     name: Ending | None = None
     son: Form | None = None
     daughter: Form | None = None
+    seen_version: SeenVersion = None
 
 
 class PatronymicRuleOut(StrictResponseModel):
@@ -73,6 +76,7 @@ class PatronymicRuleOut(StrictResponseModel):
     son: str
     daughter: str
     updated_at: datetime
+    version: RecordVersion
 
 
 class SurnameRuleIn(StrictRequestModel):
@@ -86,6 +90,7 @@ class SurnameRuleIn(StrictRequestModel):
 class SurnameRulePatch(StrictRequestModel):
     masculine: Form | None = None
     feminine: Form | None = None
+    seen_version: SeenVersion = None
 
 
 class SurnameRuleOut(StrictResponseModel):
@@ -93,6 +98,7 @@ class SurnameRuleOut(StrictResponseModel):
     masculine: str
     feminine: str
     updated_at: datetime
+    version: RecordVersion
 
 
 class NameFormsOut(StrictResponseModel):

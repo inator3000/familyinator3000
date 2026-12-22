@@ -19,6 +19,7 @@ from inator_backend_kit import (
     UUIDv7UserWorkspaceMixin,
     UUIDv7WorkspaceMembershipMixin,
     WorkspaceOwnedMixin,
+    uuid7_foreign_key,
 )
 from inator_backend_kit.avatar_models import UUIDv7UserAvatarMixin
 from inator_backend_kit.notifications import (
@@ -56,7 +57,7 @@ from sqlalchemy import (
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import Mapped, mapped_column, relationship
+from sqlalchemy.orm import Mapped, declared_attr, mapped_column, relationship
 
 from app.domain.dates import CALENDARS, QUALIFIERS
 from app.domain.graph import CHILD_RELATIONS, FAMILY_KINDS
@@ -223,6 +224,35 @@ def _updated_at() -> Mapped[datetime]:
     )
 
 
+class _Versioned:
+    """A record with an edit form: ``version`` moves when what the form shows changes, and
+    the form's save names the one it was opened with (``app.application.archive.edits``)."""
+
+    updated_at: Mapped[datetime]
+
+    @property
+    def version(self) -> datetime:
+        return self.updated_at
+
+
+class FormVersioned(_Versioned):
+    """``updated_at`` does not follow what the form shows (a person's and a family's moves
+    with their events and relatives, a place's and a photo's stay when an import fills them in):
+    the form's own marks beside it."""
+
+    @declared_attr
+    def edited_at(cls) -> Mapped[datetime]:
+        return _created_at()
+
+    @declared_attr
+    def edited_by_id(cls) -> Mapped[UUID | None]:
+        return uuid7_foreign_key("users.id", nullable=True, ondelete="SET NULL")
+
+    @property
+    def version(self) -> datetime:
+        return self.edited_at
+
+
 def _person_key(column: str, table: str, *, cascade: bool) -> ForeignKeyConstraint:
     """A person of the same workspace."""
 
@@ -234,7 +264,9 @@ def _person_key(column: str, table: str, *, cascade: bool) -> ForeignKeyConstrai
     )
 
 
-class Person(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Person(
+    FormVersioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base
+):
     """Someone in the archive (GEDCOM INDI). Names, events and family links
     hang off it; ``updated_at`` moves with any of them."""
 
@@ -284,7 +316,9 @@ class PersonName(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     search_key: Mapped[str] = mapped_column(Text, default="", server_default="")
 
 
-class Family(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Family(
+    FormVersioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base
+):
     """A union (GEDCOM FAM) of up to two partners, with its children. No
     gender rules; a family without partners holds children of unknown parents."""
 
@@ -402,7 +436,7 @@ class _DateColumns:
     date_sort_key: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
 
-class Place(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Place(FormVersioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
     """A place (GEDCOM PLAC, Gramps' place): a settlement, a region, a church.
     Its names and the places it lies in change over time
     (``place_names``, ``place_parents``)."""
@@ -467,7 +501,7 @@ class PlaceParent(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base
     position: Mapped[int] = mapped_column(Integer)
 
 
-class Event(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Event(_Versioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
     """Something that happened to people or a family, with a genealogical date.
 
     The date is stored as its parts plus the derived proleptic-Gregorian
@@ -584,7 +618,9 @@ SOURCE_KINDS = (
 CITATION_QUALITIES = ("primary", "secondary", "questionable", "unreliable")
 
 
-class Repository(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Repository(
+    _Versioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base
+):
     """Where sources are kept (GEDCOM REPO): an archive, a library, a family box."""
 
     __tablename__ = "repositories"
@@ -599,7 +635,7 @@ class Repository(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMix
     updated_at: Mapped[datetime] = _updated_at()
 
 
-class Source(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Source(_Versioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
     """A record facts are taken from (GEDCOM SOUR): a metric book, a census, a
     letter, an interview. ``number`` is the workspace's "S1", "S2", … (never
     reused). Its own date is stored like an event's."""
@@ -1008,7 +1044,7 @@ class ArchiveSwitch(Base):
 NAME_FORM_MATCHES = ("exact", "ending")
 
 
-class PatronymicRule(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+class PatronymicRule(_Versioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     """A child's patronymic from the father's given name: an exact name, or an ending
     ('' for any) that the son's and the daughter's endings replace. Data the members
     edit; ``name_key`` is the NFC-casefolded ``name`` (``app.domain.name_forms``)."""
@@ -1029,9 +1065,12 @@ class PatronymicRule(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     daughter: Mapped[str] = mapped_column(String(60))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+    updated_by_id: Mapped[UUID | None] = uuid7_foreign_key(
+        "users.id", nullable=True, ondelete="SET NULL"
+    )
 
 
-class SurnameRule(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
+class SurnameRule(_Versioned, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     """A masculine surname ending and the feminine ending that replaces it."""
 
     __tablename__ = "surname_rules"
@@ -1045,6 +1084,9 @@ class SurnameRule(UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, Base):
     feminine: Mapped[str] = mapped_column(String(60))
     created_at: Mapped[datetime] = _created_at()
     updated_at: Mapped[datetime] = _updated_at()
+    updated_by_id: Mapped[UUID | None] = uuid7_foreign_key(
+        "users.id", nullable=True, ondelete="SET NULL"
+    )
 
 
 MEDIA_KINDS = ("photo", "scan", "document")
@@ -1070,7 +1112,14 @@ def _region_checks(table: str, prefix: str) -> tuple:
     )
 
 
-class Media(_DateColumns, UUIDv7PrimaryKeyMixin, WorkspaceOwnedMixin, UUIDv7ActorAuditMixin, Base):
+class Media(
+    FormVersioned,
+    _DateColumns,
+    UUIDv7PrimaryKeyMixin,
+    WorkspaceOwnedMixin,
+    UUIDv7ActorAuditMixin,
+    Base,
+):
     """A photo, a document scan or another document (GEDCOM OBJE). The stored
     bytes live in the file store under the row's id (``app.ports.files``);
     ``created_by_id`` is who uploaded it."""

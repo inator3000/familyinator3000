@@ -18,7 +18,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import store, views
+from app.application.archive import edits, store, views
 from app.application.archive.missing_links import forget_deleted
 from app.application.families.warnings import family_warnings
 from app.application.people.commands import insert_person
@@ -110,7 +110,7 @@ async def _finish(
 ) -> FamilyOut:
     workspace_id = workspace.workspace_id
     await store.touch_people(db, workspace_id, {pid for pid in people if pid is not None})
-    await store.touch_families(db, workspace_id, {family_id})
+    await edits.mark_rows_edited(db, workspace_id, Family, {family_id}, workspace.actor_id)
     page = await views.family_page(db, workspace_id, family_id)
     return FamilyOut.model_validate(
         {**page, "warnings": await family_warnings(db, workspace, family_id, before)}
@@ -194,6 +194,7 @@ async def update_family(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         family = await store.get_family(db, workspace_id, family_id)
+        await edits.refuse_if_edited(db, family, payload.seen_version, workspace.actor_id)
         patch = payload.model_dump(exclude_unset=True)
         partner1_id = patch.get("partner1_id", family.partner1_id)
         partner2_id = patch.get("partner2_id", family.partner2_id)
@@ -305,7 +306,8 @@ async def update_child(
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
-        await store.get_family(db, workspace_id, family_id)
+        family = await store.get_family(db, workspace_id, family_id)
+        await edits.refuse_if_edited(db, family, payload.seen_version, workspace.actor_id)
         rows = await store.load_graph(db, workspace_id)
         node = rows.graph.families[family_id]
         link = node.link(person_id)
@@ -356,7 +358,7 @@ async def remove_child(
             await forget_deleted(db, workspace_id)
         await store.touch_people(db, workspace_id, {pid for pid in _members(before) if pid})
         if not deleted:
-            await store.touch_families(db, workspace_id, {family_id})
+            await edits.mark_rows_edited(db, workspace_id, Family, {family_id}, workspace.actor_id)
         await uow.commit()
         return ChildRemovedOut(ok=True, family_deleted=deleted)
 

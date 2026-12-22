@@ -21,7 +21,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.domain.gedcom.mapping import PlaceRef
-from db.models import Place, PlaceName, PlaceParent
+from db.models import Place, PlaceName, PlaceParent, utc_now
 
 _FORM_TYPES = {
     "country": "country",
@@ -160,8 +160,11 @@ class Resolver:
                     longitude=ref.longitude,
                     updated_by_id=self.actor_id,
                     # Not an edit of the place (``imports.changes``): the import that
-                    # gave them is on record (its ``coordinated`` row).
+                    # gave them is on record (its ``coordinated`` row). A form open on the
+                    # place shows them empty, though: a new version for it.
                     updated_at=Place.updated_at,
+                    edited_at=utc_now(),
+                    edited_by_id=self.actor_id,
                 )
             )
             self.coordinates.add(place_id)

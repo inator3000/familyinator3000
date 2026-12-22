@@ -12,6 +12,8 @@ from tests.test_places import event_at, inside, named, place
 
 pytestmark = pytest.mark.asyncio
 
+# When a row was written, and the version its form goes by.
+MOMENTS = {"updated_at", "version"}
 HERE, THERE = {"latitude": 50.02, "longitude": 33.94}, {"latitude": 49.59, "longitude": 34.55}
 
 
@@ -119,7 +121,7 @@ async def test_the_preview_says_what_the_merge_does_and_changes_nothing(api_data
         """The answer without when its rows were written."""
 
         if isinstance(answer, dict):
-            return {key: told(value) for key, value in answer.items() if key != "updated_at"}
+            return {key: told(value) for key, value in answer.items() if key not in MOMENTS}
         return [told(value) for value in answer] if isinstance(answer, list) else answer
 
     assert told(preview) == told(done)

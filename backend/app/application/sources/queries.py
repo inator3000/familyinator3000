@@ -130,6 +130,7 @@ def repository_out(repository: Repository, sources: int) -> dict:
         "sources": sources,
         "created_at": repository.created_at,
         "updated_at": repository.updated_at,
+        "version": repository.version,
     }
 
 
@@ -357,6 +358,7 @@ async def source_page(db: AsyncSession, workspace_id: UUID, source_id: UUID) -> 
             await media_reads.load_refs(db, workspace_id, view.snap.places, source_ids={source.id})
         ).of("source", source.id),
         "created_at": source.created_at,
+        "version": source.version,
     }
 
 

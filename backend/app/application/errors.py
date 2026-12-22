@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
+from inator_backend_kit.edit_conflicts import RECORD_CHANGED
 from inator_backend_kit.errors import ConflictError, InvalidInputError, NotFoundError
 
 PERSON_NOT_FOUND = "person.not_found"
@@ -97,6 +98,8 @@ NOT_FOUND_ERRORS = (
     NAME_FORM_NOT_FOUND,
 )
 CONFLICT_ERRORS = (
+    # A save from a form opened before someone else's save (``seen_version``).
+    RECORD_CHANGED,
     IMPORT_IN_PROGRESS,
     EXPORT_BUSY,
     IMPORT_NOT_STARTABLE,

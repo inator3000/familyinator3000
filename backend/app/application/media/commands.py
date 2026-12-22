@@ -31,7 +31,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import store
+from app.application.archive import edits, store
 from app.application.media import decode, links, queries, reads
 from app.application.media.cleanup import remove_stored, store_then_commit
 from app.application.media.presenters import is_image, portrait_out, target_of
@@ -50,7 +50,7 @@ from app.contracts.media import (
 )
 from app.ports.files import FileLimits, FileStore, Variant
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Media, MediaLink, Portrait, utc_now
+from db.models import Media, MediaLink, Portrait
 
 # The smallest crop a portrait is cut from, in pixels of the photo (the crop
 # editor's own minimum is 24).
@@ -172,6 +172,7 @@ async def update_media(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         media = await reads.get_media(db, workspace_id, media_id)
+        await edits.refuse_if_edited(db, media, payload.seen_version, workspace.actor_id)
         fields = payload.model_dump(exclude_unset=True)
         if "title" in fields:
             media.title = payload.title  # type: ignore[assignment]
@@ -186,8 +187,7 @@ async def update_media(
             media.place_id = payload.place_id
         if "date" in fields:
             store.write_date(media, payload.date.value() if payload.date else None)  # type: ignore[arg-type]
-        media.updated_at = utc_now()
-        media.updated_by_id = workspace.actor_id
+        edits.mark_edited(media, workspace.actor_id)
         await db.flush()
         result = MediaOut.model_validate(await queries.media_page(db, workspace_id, media))
         await uow.commit()

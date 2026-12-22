@@ -3070,6 +3070,11 @@ export interface components {
             position?: number | null;
             relation1?: components["schemas"]["ChildRelation"] | null;
             relation2?: components["schemas"]["ChildRelation"] | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
         };
         /**
          * ChildRelation
@@ -3647,6 +3652,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** EventPageFamilyOut */
         EventPageFamilyOut: {
@@ -3718,6 +3729,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /**
          * EventPatch
@@ -3748,6 +3765,11 @@ export interface components {
              * @description The place as the record wrote it: Сорочинцы Миргородскаго уезда
              */
             place_text?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             type?: components["schemas"]["EventType"] | null;
         };
         /** EventPreferenceOut */
@@ -3891,6 +3913,12 @@ export interface components {
              */
             updated_at: string;
             /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
+            /**
              * Warnings
              * @description What is odd about the family, saved all the same
              */
@@ -3910,6 +3938,11 @@ export interface components {
             partner1_id?: string | null;
             /** Partner2 Id */
             partner2_id?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
         };
         /**
          * FamilyWarningOut
@@ -4789,6 +4822,12 @@ export interface components {
             /** Uploaded By */
             uploaded_by: string | null;
             /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
+            /**
              * Width
              * @description The upright image's width; null for a PDF or text
              */
@@ -4821,6 +4860,11 @@ export interface components {
              * @description Where it was taken or made
              */
             place_id?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             /** Title */
             title?: string | null;
         };
@@ -5639,6 +5683,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PatronymicRulePatch */
         PatronymicRulePatch: {
@@ -5647,6 +5697,11 @@ export interface components {
             kind?: components["schemas"]["PatronymicKind"] | null;
             /** Name */
             name?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             /** Son */
             son?: string | null;
         };
@@ -5743,6 +5798,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PersonListItemOut */
         PersonListItemOut: {
@@ -6131,6 +6192,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PersonPageOut */
         PersonPageOut: {
@@ -6158,6 +6225,11 @@ export interface components {
             living_override?: boolean | null;
             /** Names */
             names?: components["schemas"]["NameItemIn"][] | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             sex?: components["schemas"]["Sex"] | null;
         };
         /** PersonRefOut */
@@ -6434,6 +6506,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PlaceDeletedOut */
         PlaceDeletedOut: {
@@ -6493,6 +6571,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PlaceEventPageOut */
         PlaceEventPageOut: {
@@ -6662,6 +6746,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PlaceNameIn */
         PlaceNameIn: {
@@ -6812,6 +6902,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** PlacePageOut */
         PlacePageOut: {
@@ -6867,6 +6963,11 @@ export interface components {
             note?: string | null;
             /** Parents */
             parents?: components["schemas"]["PlaceParentIn"][] | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             type?: components["schemas"]["PlaceType"] | null;
         };
         /** PlacePeoplePageOut */
@@ -7359,6 +7460,12 @@ export interface components {
             updated_at: string;
             /** Url */
             url: string | null;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /**
          * RepositoryPatch
@@ -7371,6 +7478,11 @@ export interface components {
             name?: string | null;
             /** Note */
             note?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             /** Short Name */
             short_name?: string | null;
             /** Url */
@@ -7742,6 +7854,12 @@ export interface components {
             updated_at: string;
             /** Url */
             url: string | null;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** SourcePageOut */
         SourcePageOut: {
@@ -7785,6 +7903,11 @@ export interface components {
              * @description An existing repository; or ``repository`` to make one
              */
             repository_id?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
             /** Title */
             title?: string | null;
             /** Url */
@@ -8001,6 +8124,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /** SurnameRulePatch */
         SurnameRulePatch: {
@@ -8008,6 +8137,11 @@ export interface components {
             feminine?: string | null;
             /** Masculine */
             masculine?: string | null;
+            /**
+             * Seen Version
+             * @description The `version` the edit was started from. When the record has another one by now, nothing is saved and the answer is 409 `record_changed`, with who changed it and when. Without it the edit is saved whatever happened in between
+             */
+            seen_version?: string | null;
         };
         /** SurnameTryOut */
         SurnameTryOut: {
@@ -8081,6 +8215,12 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            /**
+             * Version
+             * Format: date-time
+             * @description Moves when something the record's edit form shows changes. Send it back unchanged as `seen_version` with an edit; compare it for equality only
+             */
+            version: string;
         };
         /**
          * TimelineOrder
@@ -14164,7 +14304,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -14173,7 +14313,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15255,7 +15395,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: family.duplicate_pair; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
+            /** @description Application error: family.duplicate_pair, record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15264,7 +15404,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "family.duplicate_pair" | "import.in_progress";
+                            code: "family.duplicate_pair" | "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -15766,7 +15906,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15775,7 +15915,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -20036,7 +20176,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -20045,7 +20185,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -22718,7 +22858,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
+            /** @description Application error: name_form.duplicate, record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -22727,7 +22867,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress" | "name_form.duplicate";
+                            code: "import.in_progress" | "name_form.duplicate" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -23225,7 +23365,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Application error: name_form.duplicate; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
+            /** @description Application error: name_form.duplicate, record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -23234,7 +23374,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress" | "name_form.duplicate";
+                            code: "import.in_progress" | "name_form.duplicate" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -25067,7 +25207,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -25076,7 +25216,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -27220,7 +27360,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -27229,7 +27369,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -29478,7 +29618,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -29487,7 +29627,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;
@@ -30713,7 +30853,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description An import or undo of the archive is running: the archive is read-only until it ends */
+            /** @description Application error: record_changed; An import or undo of the archive is running: the archive is read-only until it ends (import.in_progress) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -30722,7 +30862,7 @@ export interface operations {
                     "application/json": {
                         detail: {
                             /** @enum {string} */
-                            code: "import.in_progress";
+                            code: "import.in_progress" | "record_changed";
                             message: string;
                             params?: {
                                 [key: string]: string | number | boolean | null;

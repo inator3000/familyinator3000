@@ -515,6 +515,7 @@ async def place_page(
         "sources": [source_ref(source, repository) for source, repository in sources],
         "created_at": place.created_at,
         "updated_at": place.updated_at,
+        "version": place.version,
     }
 
 

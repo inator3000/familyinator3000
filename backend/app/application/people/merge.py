@@ -23,7 +23,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import store
+from app.application.archive import edits, store
 from app.domain import duplicates
 from app.domain.graph import ChildLink, FamilyGraph, FamilyNode
 from db.models import (
@@ -41,7 +41,6 @@ from db.models import (
     Portrait,
     SuggestionDismissal,
     pair_key,
-    utc_now,
 )
 
 # ``gedcom_records``' part of a record's own row.
@@ -259,8 +258,10 @@ class Merger:
         workspace_id: UUID,
         source: Person,
         target: Person,
-        choices: Choices | None = None,
+        choices: Choices | None,
+        actor_id: UUID,
     ):
+        self.actor_id = actor_id
         self.choices = choices or {}
         self.db = db
         self.workspace_id = workspace_id
@@ -268,6 +269,8 @@ class Merger:
         self.target = target
         self.counts = MergeCounts()
         self.touched_families: set[UUID] = set()
+        # Events whose note, people or sources the merge changed.
+        self.edited_events: set[UUID] = set()
         self.relatives: set[UUID] = set()
         # What goes and what it reads as now: ("person" | "family" | "event", id) → id.
         self.gone: dict[tuple[str, UUID], UUID] = {}
@@ -369,7 +372,7 @@ class Merger:
             execution_options=self._opts(),
         )
         self.gone[("event", drop.id)] = keep.id
-        keep.updated_at = utc_now()
+        self.edited_events.add(keep.id)
 
     async def _move_participations(self, column: str, old: UUID, new: UUID, *, count: bool) -> None:
         """Every event of ``old`` (a person or a family) becomes ``new``'s; an event
@@ -383,6 +386,7 @@ class Merger:
         principal = [item.event for item in mine if item.participant.role == "principal"]
         for item in theirs:
             event, participant = item.event, item.participant
+            self.edited_events.add(event.id)
             present = in_event.get(event.id)
             if present is not None:
                 if participant.role == "principal" and present.role != "principal":
@@ -588,7 +592,6 @@ class Merger:
             execution_options=self._opts(),
         )
         self.gone[("family", drop.id)] = keep.id
-        keep.updated_at = utc_now()
         self.touched_families.add(keep.id)
         await self.db.flush()
 
@@ -641,7 +644,6 @@ class Merger:
                 self.counts.families_joined += 1
                 continue
             family.set_partners(self._swap(family.partner1_id), self._swap(family.partner2_id))
-            family.updated_at = utc_now()
             if family.pair_key:
                 by_pair[family.pair_key] = family
             self.touched_families.add(family.id)
@@ -933,9 +935,10 @@ class Merger:
         await store.settle_preferred(db, workspace_id, person_ids={target}, keep=preferred)
         if self.touched_families:
             await store.settle_preferred(db, workspace_id, family_ids=self.touched_families)
-        self.target.updated_at = utc_now()
+        edits.mark_edited(self.target, self.actor_id)
         await store.touch_people(db, workspace_id, self.relatives - {source, target})
-        await store.touch_families(db, workspace_id, self.touched_families)
+        for model, ids in ((Family, self.touched_families), (Event, self.edited_events)):
+            await edits.mark_rows_edited(db, workspace_id, model, ids, self.actor_id)
         await db.flush()
         return self.counts
 
@@ -946,6 +949,8 @@ async def merge_people(
     source_id: UUID,
     target_id: UUID,
     choices: Choices | None = None,
+    *,
+    actor_id: UUID,
 ) -> MergeCounts:
     """Merge ``source_id`` into ``target_id`` inside the caller's transaction (which
     holds the archive lock)."""
@@ -954,7 +959,7 @@ async def merge_people(
     target = await store.get_person(db, workspace_id, target_id)
     if source.id == target.id:
         raise errors.person_merge_self()
-    return await Merger(db, workspace_id, source, target, choices).run()
+    return await Merger(db, workspace_id, source, target, choices, actor_id).run()
 
 
 __all__ = ["Choices", "MergeCounts", "RelationConflict", "merge_people", "merged_graph"]

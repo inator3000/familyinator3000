@@ -76,7 +76,7 @@ async def get_repository(
 @router.patch(
     "/repositories/{repository_id}",
     response_model=RepositoryOut,
-    responses=_errors(errors.REPOSITORY_NOT_FOUND),
+    responses=_errors(errors.RECORD_CHANGED, errors.REPOSITORY_NOT_FOUND),
 )
 async def update_repository(
     repository_id: UUID,
@@ -172,7 +172,12 @@ async def get_source(
 @router.patch(
     "/sources/{source_id}",
     response_model=SourceOut,
-    responses=_errors(errors.SOURCE_NOT_FOUND, errors.REPOSITORY_NOT_FOUND, errors.PLACE_NOT_FOUND),
+    responses=_errors(
+        errors.RECORD_CHANGED,
+        errors.SOURCE_NOT_FOUND,
+        errors.REPOSITORY_NOT_FOUND,
+        errors.PLACE_NOT_FOUND,
+    ),
 )
 async def update_source(
     source_id: UUID,

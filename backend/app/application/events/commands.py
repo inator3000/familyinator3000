@@ -14,7 +14,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import store, views
+from app.application.archive import edits, store, views
 from app.application.archive.missing_links import forget_deleted
 from app.application.places import writes as place_writes
 from app.application.sources import writes as source_writes
@@ -29,7 +29,7 @@ from app.contracts.events import (
 )
 from app.domain.people import FAMILY_EVENT_TYPES, INDIVIDUAL_EVENT_TYPES
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, EventParticipant, Family, utc_now
+from db.models import Event, EventParticipant, Family
 
 
 async def _check_participants(
@@ -195,6 +195,7 @@ async def update_event(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         event = await store.get_event(db, workspace_id, event_id)
+        await edits.refuse_if_edited(db, event, payload.seen_version, workspace.actor_id)
         patch = payload.model_dump(exclude_unset=True)
         event_type = payload.type.value if payload.type else event.type
         custom_type = patch.get("custom_type", event.custom_type)
@@ -225,7 +226,7 @@ async def update_event(
                 setattr(event, field, patch[field])
         if "date" in patch:
             store.write_date(event, payload.date.value() if payload.date else None)
-        event.updated_at = utc_now()
+        edits.mark_edited(event, workspace.actor_id)
         await db.flush()
         if replace_list:
             targets = await _replace_participants(db, workspace_id, event, participants)

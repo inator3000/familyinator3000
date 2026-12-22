@@ -6,7 +6,7 @@ from inator_backend_kit.context import OperationContext
 from sqlalchemy import delete, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.application.archive import store, views
+from app.application.archive import edits, store, views
 from app.application.archive.missing_links import forget_deleted
 from app.application.errors import name_not_found, person_merge_relation_choice
 from app.application.families.warnings import merge_warnings
@@ -39,7 +39,6 @@ from db.models import (
     Person,
     PersonName,
     SuggestionDismissal,
-    utc_now,
 )
 
 
@@ -132,6 +131,7 @@ async def update_person(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         person = await store.get_person(db, workspace_id, person_id)
+        await edits.refuse_if_edited(db, person, payload.seen_version, workspace.actor_id)
         patch = payload.model_dump(exclude_unset=True)
         if payload.sex is not None:
             person.sex = payload.sex.value
@@ -183,7 +183,7 @@ async def update_person(
                     path=f"names[{index}].citations",
                 )
         # Any edit, even one that leaves the row as it was, is an edit.
-        person.updated_at = utc_now()
+        edits.mark_edited(person, workspace.actor_id)
         await db.flush()
         result = PersonOut.model_validate(await views.person_page(db, workspace_id, person_id))
         await uow.commit()
@@ -216,7 +216,8 @@ async def delete_person(
             | graph.parent_ids(person_id)
         )
         portraits = await media_reads.portrait_ids(db, workspace_id, person_ids=[person_id])
-        await store.remove_participations(db, workspace_id, person_id=person_id)
+        attended = await store.remove_participations(db, workspace_id, person_id=person_id)
+        await edits.mark_rows_edited(db, workspace_id, Event, attended, workspace.actor_id)
         await db.execute(
             delete(FamilyChild).where(
                 FamilyChild.workspace_id == workspace_id, FamilyChild.child_id == person_id
@@ -246,7 +247,7 @@ async def delete_person(
         db.expunge(person)
         await forget_deleted(db, workspace_id)
         await store.touch_people(db, workspace_id, relatives - {person_id})
-        await store.touch_families(db, workspace_id, families)
+        await edits.mark_rows_edited(db, workspace_id, Family, families, workspace.actor_id)
         await uow.commit()
     await remove_stored(file_store, workspace_id, portraits)
     return PersonDeletedOut(ok=True)
@@ -277,7 +278,9 @@ async def merge_person(
             (choice.family_id, choice.child_id, choice.parent_id): choice.relation.value
             for choice in payload.relations
         }
-        counts = await merge.merge_people(db, workspace_id, person_id, payload.into, choices)
+        counts = await merge.merge_people(
+            db, workspace_id, person_id, payload.into, choices, actor_id=workspace.actor_id
+        )
         conflicts = counts.relation_conflicts
         for index, choice in enumerate(payload.relations):
             if not any(

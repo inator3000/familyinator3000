@@ -11,6 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
+from app.application.archive import edits, store
 from app.contracts.name_forms import (
     NameFormDeletedOut,
     PatronymicKind,
@@ -23,7 +24,7 @@ from app.contracts.name_forms import (
 )
 from app.domain.name_forms import name_key
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import PatronymicRule, SurnameRule, utc_now
+from db.models import PatronymicRule, SurnameRule
 
 
 async def _patronymic(db: AsyncSession, workspace_id: UUID, rule_id: UUID) -> PatronymicRule:
@@ -122,7 +123,9 @@ async def update_patronymic(
     uow_factory: UnitOfWorkFactory,
 ) -> PatronymicRuleOut:
     async with uow_factory() as uow:
+        await store.lock_archive(db, workspace.workspace_id)
         row = await _patronymic(db, workspace.workspace_id, rule_id)
+        await edits.refuse_if_edited(db, row, payload.seen_version, workspace.actor_id)
         fields = payload.model_dump(exclude_unset=True, exclude_none=True)
         kind = PatronymicKind(fields.get("kind", row.kind)).value
         name = fields.get("name", row.name)
@@ -134,7 +137,7 @@ async def update_patronymic(
         row.name_key = name_key(name)
         row.son = fields.get("son", row.son)
         row.daughter = fields.get("daughter", row.daughter)
-        row.updated_at = utc_now()
+        edits.mark_edited(row, workspace.actor_id)
         await _flush(db, "name")
         result = PatronymicRuleOut.model_validate(row, from_attributes=True)
         await uow.commit()
@@ -182,14 +185,16 @@ async def update_surname(
     uow_factory: UnitOfWorkFactory,
 ) -> SurnameRuleOut:
     async with uow_factory() as uow:
+        await store.lock_archive(db, workspace.workspace_id)
         row = await _surname(db, workspace.workspace_id, rule_id)
+        await edits.refuse_if_edited(db, row, payload.seen_version, workspace.actor_id)
         fields = payload.model_dump(exclude_unset=True, exclude_none=True)
         masculine = fields.get("masculine", row.masculine)
         await _check_surname(db, workspace.workspace_id, name_key(masculine), row.id)
         row.masculine = masculine
         row.masculine_key = name_key(masculine)
         row.feminine = fields.get("feminine", row.feminine)
-        row.updated_at = utc_now()
+        edits.mark_edited(row, workspace.actor_id)
         await _flush(db, "masculine")
         result = SurnameRuleOut.model_validate(row, from_attributes=True)
         await uow.commit()

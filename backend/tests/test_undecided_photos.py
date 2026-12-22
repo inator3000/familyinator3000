@@ -212,6 +212,28 @@ async def test_what_was_done_with_the_photo_meanwhile_stays(owner, api_database,
     assert await shown(owner) == NOBODY | {"Adam": ["Grandfather", "(portrait)"]}
 
 
+async def test_a_photo_form_opened_before_the_choice_does_not_write_over_it(
+    owner, api_database, stores
+):
+    """The choice fills in the title the photo's form shows; it is no edit by hand, so the
+    import can still be undone."""
+
+    job = await imported(owner, api_database, stores, FAMILY)
+    await attach(owner, "portrait.jpg")
+    (waiting,) = (await undecided(owner))["photos"]
+    route = f"/api/media/{waiting['id']}"
+    opened = await owner.ok("GET", route)
+    entry = (await choices(owner))[EVA]["entry_id"]
+    await owner.ok("POST", f"/api/missing-media/undecided/{waiting['id']}", {"entry_ids": [entry]})
+
+    status, code, params = await owner.refused(
+        "PATCH", route, {"title": "Portrait of a lady", "seen_version": opened["version"]}
+    )
+    assert (status, code, params["changed_by_you"]) == (409, "record_changed", True)
+    assert (await owner.ok("GET", route))["title"] == "Eva in 1950"
+    assert (await owner.ok("GET", f"/api/imports/{job['id']}/undo"))["available"]
+
+
 async def test_an_import_resumed_after_a_stop_stores_each_waiting_photo_once(
     owner, api_database, stores, monkeypatch
 ):

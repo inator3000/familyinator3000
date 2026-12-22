@@ -108,6 +108,7 @@ def media_out(
         "uploaded_by": media.created_by_id,
         "portraits": [portrait.person_id for portrait in portraits],
         "updated_at": media.updated_at,
+        "version": media.version,
     }
 
 

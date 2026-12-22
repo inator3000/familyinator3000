@@ -178,6 +178,7 @@ class View:
             "media": self.media.of("family", family_id),
             "created_at": row.created_at,
             "updated_at": row.updated_at,
+            "version": row.version,
         }
 
 
@@ -315,6 +316,7 @@ async def person_page(db: AsyncSession, workspace_id: UUID, person_id: UUID) -> 
             portrait_out(snap.portraits[person_id]) if person_id in snap.portraits else None
         ),
         "created_at": person.created_at,
+        "version": person.version,
     }
 
 

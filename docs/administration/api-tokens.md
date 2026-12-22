@@ -54,6 +54,24 @@ curl -H "X-API-Token: $TOKEN" -o family.ged \
   'https://family.example.com/api/export/gedcom?version=7.0'
 ```
 
+### Change a record someone else may be editing
+
+People, families, events, places, sources, repositories, photo details and
+name-form rules come with a `version`. Send it back unchanged as
+`seen_version` with a `PATCH`, and the change is saved only if nobody has
+changed the record since you read it:
+
+```bash
+curl -X PATCH -H "X-API-Token: $TOKEN" -H 'Content-Type: application/json' \
+  https://family.example.com/api/people/$ID \
+  -d '{"biography": "Born in Lubny", "seen_version": "2026-12-22T17:04:05.123456Z"}'
+```
+
+Otherwise nothing is saved and the answer is `409` with the code
+`record_changed`, who changed the record (`changed_by`, null if the account
+no longer exists) and when (`changed_at`). Read the record again and repeat
+the change. `seen_version` is optional: without it the change is always saved.
+
 All endpoints are listed in the [API reference](../reference/api).
 
 ::: details Token endpoints

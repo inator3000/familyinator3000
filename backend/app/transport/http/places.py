@@ -134,7 +134,7 @@ async def list_place_people(
 @router.patch(
     "/places/{place_id}",
     response_model=PlaceOut,
-    responses=_errors(errors.PLACE_NOT_FOUND, errors.PLACE_CYCLE),
+    responses=_errors(errors.RECORD_CHANGED, errors.PLACE_NOT_FOUND, errors.PLACE_CYCLE),
 )
 async def update_place(
     place_id: UUID,

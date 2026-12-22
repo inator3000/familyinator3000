@@ -13,7 +13,7 @@ from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application import errors
-from app.application.archive import store
+from app.application.archive import edits, store
 from app.application.archive.missing_links import forget_deleted
 from app.application.sources import queries, writes
 from app.contracts.sources import (
@@ -61,9 +61,11 @@ async def update_repository(
 ) -> RepositoryOut:
     workspace_id = workspace.workspace_id
     async with uow_factory() as uow:
+        await store.lock_archive(db, workspace_id)
         repository = await writes.get_repository(db, workspace_id, repository_id)
+        await edits.refuse_if_edited(db, repository, payload.seen_version, workspace.actor_id)
         writes.set_repository_fields(repository, payload.model_dump(exclude_unset=True))
-        repository.updated_at = utc_now()
+        edits.mark_edited(repository, workspace.actor_id)
         await db.flush()
         result = RepositoryOut.model_validate(
             await queries.repository_page(db, workspace_id, repository_id)
@@ -88,7 +90,11 @@ async def delete_repository(
             await db.execute(
                 update(Source)
                 .where(Source.workspace_id == workspace_id, Source.repository_id == repository.id)
-                .values(repository_id=None, updated_at=utc_now()),
+                .values(
+                    repository_id=None,
+                    updated_at=utc_now(),
+                    updated_by_id=workspace.actor_id,
+                ),
                 execution_options={"synchronize_session": False},
             )
         ).rowcount
@@ -127,8 +133,9 @@ async def update_source(
     async with uow_factory() as uow:
         await store.lock_archive(db, workspace_id)
         source = await writes.get_source(db, workspace_id, source_id)
+        await edits.refuse_if_edited(db, source, payload.seen_version, workspace.actor_id)
         await writes.apply_source(db, workspace_id, source, payload)
-        source.updated_at = utc_now()
+        edits.mark_edited(source, workspace.actor_id)
         await db.flush()
         result = SourceOut.model_validate(await queries.source_page(db, workspace_id, source_id))
         await uow.commit()
@@ -167,6 +174,7 @@ async def delete_source(
         touched: set[UUID] = set()
         for citation in cited:
             touched |= await writes.people_of(db, workspace_id, citation)
+        await edits.mark_cited_edited(db, workspace_id, cited, workspace.actor_id)
         await db.execute(
             delete(Citation).where(
                 Citation.workspace_id == workspace_id, Citation.source_id == source.id
@@ -198,6 +206,7 @@ async def create_citation(
         writes.set_citation_fields(citation, payload.model_dump())
         db.add(citation)
         await db.flush()
+        await edits.mark_cited_edited(db, workspace_id, [citation], workspace.actor_id)
         await store.touch_people(
             db, workspace_id, await writes.people_of(db, workspace_id, citation)
         )
@@ -226,6 +235,7 @@ async def update_citation(
         writes.set_citation_fields(citation, fields)
         citation.updated_at = utc_now()
         await db.flush()
+        await edits.mark_cited_edited(db, workspace_id, [citation], workspace.actor_id)
         await store.touch_people(
             db, workspace_id, await writes.people_of(db, workspace_id, citation)
         )
@@ -247,6 +257,7 @@ async def delete_citation(
         await store.lock_archive(db, workspace_id)
         citation = await writes.get_citation(db, workspace_id, citation_id)
         people = await writes.people_of(db, workspace_id, citation)
+        await edits.mark_cited_edited(db, workspace_id, [citation], workspace.actor_id)
         await db.delete(citation)
         await db.flush()
         await store.touch_people(db, workspace_id, people)

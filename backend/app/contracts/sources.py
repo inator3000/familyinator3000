@@ -24,6 +24,7 @@ from pydantic import BeforeValidator, Field, field_validator, model_validator
 from app.contracts.dates import DateIn, DateOut
 from app.contracts.media import MediaRefOut
 from app.contracts.place_refs import PlaceAtOut
+from app.contracts.versions import RecordVersion, SeenVersion
 
 
 class SourceKind(StrEnum):
@@ -123,6 +124,7 @@ class RepositoryPatch(StrictRequestModel):
     address: Address = None
     url: Url = None
     note: LongText = None
+    seen_version: SeenVersion = None
 
     @field_validator("name")
     @classmethod
@@ -144,6 +146,7 @@ class RepositoryOut(RepositoryRefOut):
     note: str | None
     sources: int = Field(description="Sources kept here")
     created_at: datetime
+    version: RecordVersion
     updated_at: datetime
 
 
@@ -195,6 +198,7 @@ class SourcePatch(_SourceFields):
 
     title: Title | None = None
     kind: SourceKind | None = None  # type: ignore[assignment]
+    seen_version: SeenVersion = None
 
     @field_validator("title", "kind")
     @classmethod
@@ -364,6 +368,7 @@ class SourceOut(SourceSummaryOut):
     )
     media: list[MediaRefOut] = Field(description="Its photos and scans, in their order")
     created_at: datetime
+    version: RecordVersion
 
 
 class SourceDeletedOut(StrictResponseModel):

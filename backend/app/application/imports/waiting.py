@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.application import errors
-from app.application.archive import store
+from app.application.archive import edits, store
 from app.application.imports import media_items
 from app.application.imports.attach import (
     Entry,
@@ -181,6 +181,7 @@ async def choose(
             used: set[UUID] = set()
             if alive:
                 await _fill(db, workspace, current, alive)
+                edits.mark_filled(current, workspace.actor_id)
                 item = joined_record(alive)
                 used = await link_entries(db, workspace_id, media_id, item, size, alive, squares)
             current.waiting_name = None

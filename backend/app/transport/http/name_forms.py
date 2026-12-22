@@ -73,7 +73,10 @@ async def create_patronymic_rule(
     "/name-forms/patronymics/{rule_id}",
     response_model=PatronymicRuleOut,
     responses=_errors(
-        errors.NAME_FORM_NOT_FOUND, errors.NAME_FORM_DUPLICATE, errors.NAME_FORM_EXACT_NEEDS_NAME
+        errors.RECORD_CHANGED,
+        errors.NAME_FORM_NOT_FOUND,
+        errors.NAME_FORM_DUPLICATE,
+        errors.NAME_FORM_EXACT_NEEDS_NAME,
     ),
 )
 async def update_patronymic_rule(
@@ -125,7 +128,9 @@ async def create_surname_rule(
 @router.patch(
     "/name-forms/surnames/{rule_id}",
     response_model=SurnameRuleOut,
-    responses=_errors(errors.NAME_FORM_NOT_FOUND, errors.NAME_FORM_DUPLICATE),
+    responses=_errors(
+        errors.RECORD_CHANGED, errors.NAME_FORM_NOT_FOUND, errors.NAME_FORM_DUPLICATE
+    ),
 )
 async def update_surname_rule(
     rule_id: UUID,

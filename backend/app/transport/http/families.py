@@ -65,6 +65,7 @@ async def get_family(
     "/families/{family_id}",
     response_model=FamilyOut,
     responses=_errors(
+        errors.RECORD_CHANGED,
         errors.FAMILY_NOT_FOUND,
         errors.PERSON_NOT_FOUND,
         errors.DUPLICATE_PAIR,
@@ -128,7 +129,9 @@ async def add_child(
 @router.patch(
     "/families/{family_id}/children/{person_id}",
     response_model=FamilyOut,
-    responses=_errors(errors.FAMILY_NOT_FOUND, errors.CHILD_NOT_FOUND, *GRAPH_ERRORS),
+    responses=_errors(
+        errors.RECORD_CHANGED, errors.FAMILY_NOT_FOUND, errors.CHILD_NOT_FOUND, *GRAPH_ERRORS
+    ),
 )
 async def update_child(
     family_id: UUID,
