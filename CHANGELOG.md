@@ -10,6 +10,9 @@
 - Merging two people or two places shows what stays and what is dropped before anything changes, and a merged place keeps its note, its coordinates and its old links.
 - The browser's Back, and Android's back gesture, close an open form and ask before they drop what you typed.
 - Someone invited as a viewer sees only what a viewer can do.
+- Every line of the Dashboard's research to-do opens the people it counts, possible duplicates among them.
+- A page never shows one person under another's address, and a search says «nobody» only when nobody is found.
+- An archive or library in a source's form can be corrected and deleted.
 - Account and workspace pictures show again.
 - Archives of 10,000 people and more no longer run the server out of memory, and the page of a large place opens.
 - A photo whose name fits several missing files waits until you choose whose it is, and an export without locations names the photos it leaves out before the download.
