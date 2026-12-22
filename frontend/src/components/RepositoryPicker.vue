@@ -103,7 +103,7 @@ function setNew(field: 'name' | 'short_name', value: string) {
 const editing = ref(false)
 const picked = computed(() => {
   const id = props.modelValue.mode === 'existing' ? props.modelValue.id : ''
-  return repositories.value.find((item) => item.id === id) ?? null
+  return id ? (repositories.value.find((item) => item.id === id) ?? null) : null
 })
 function saved(repository: Repository) {
   repositories.value = repositories.value
