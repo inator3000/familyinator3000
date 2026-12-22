@@ -65,7 +65,8 @@ Compose also creates two locations where your data is stored:
 | `./family-files` next to the Compose file | Photos, scans and portraits | Yes, with the database |
 | The `data-secrets` volume | The Web Push key and the keyring for ntfy tokens | Yes, with the database |
 
-See [Backup and restore](./backup-and-restore).
+Back these up together with the database and `.env`:
+[Backup and restore](./backup-and-restore).
 
 ::: details What happens at startup
 The app waits for PostgreSQL, takes a database advisory lock, runs the
