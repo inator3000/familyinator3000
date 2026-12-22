@@ -7,7 +7,8 @@ database at startup.
 
 1. Read the new version's section in the
    [changelog](https://github.com/inator3000/familyinator3000/blob/main/CHANGELOG.md).
-   It lists every migration and indicates which ones change data.
+   It starts with what you will notice, what to do before the upgrade, which
+   migrations run and whether the Compose file changed.
 2. [Back up](./backup-and-restore#how-to-back-up) the database, the photo
    directory, the `data-secrets` volume and `.env`.
 
@@ -15,7 +16,16 @@ database at startup.
 
 1. Set the new version in `.env`, for example
    `APP_IMAGE=ghcr.io/inator3000/familyinator3000:1.0.1`.
-2. Pull and restart:
+2. If the changelog says that the Compose file changed, get the new one. It
+   replaces the old file; keep your own changes in
+   `docker-compose.override.yml`. With the bundled PostgreSQL, do the same for
+   `docker-compose.postgres.yml`.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.1/docker-compose.yml
+```
+
+3. Pull and restart:
 
 ```bash
 docker compose pull
@@ -23,7 +33,7 @@ docker compose up -d
 docker compose logs -f app   # migrations, then "Application startup complete"
 ```
 
-3. Check `/api/ready` and sign in.
+4. Check `/api/ready` and sign in.
 
 To upgrade a source build, build the new source with the same command you
 used to install it ([Building from source](./docker-compose#building-from-source)).

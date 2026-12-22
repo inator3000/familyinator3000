@@ -153,6 +153,14 @@ each pinned by digest. They are built from
 [inator3000/runtime-images](https://github.com/inator3000/runtime-images),
 whose README shows how to check them.
 
+A source build reports the version `0.0.0+local`. To have Settings and
+`/api/version` name what you built, set the two values for the build:
+
+```bash
+export APP_VERSION=$(git describe --tags --always | sed 's/^v//') APP_REVISION=$(git rev-parse HEAD)
+docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
+```
+
 After a source build, `docker compose logs` and `ps` only need the runtime
 file. To upgrade, rebuild the new source with the same command.
 

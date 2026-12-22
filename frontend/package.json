@@ -5,8 +5,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "api:generate": "python3 ${CI_KIT_ROOT:-../../ci-kit}/scripts/frontend_tooling.py api-contracts generate --root .. --project-name familyinator3000",
-    "api:check": "python3 ${CI_KIT_ROOT:-../../ci-kit}/scripts/frontend_tooling.py api-contracts check --root .. --project-name familyinator3000",
+    "api:generate": "cd ../backend && uv run python -m scripts.export_openapi --output ../docs/openapi.json && cd ../frontend && openapi-typescript ../docs/openapi.json --default-non-nullable false --output src/api/generated/openapi.ts",
+    "api:check": "npm run api:generate && git diff --exit-code -- ../docs/openapi.json src/api/generated/openapi.ts",
     "dev": "vite",
     "format": "biome format --write .",
     "lint": "biome lint --config-path=node_modules/@inator3000/ui-kit/lint src tests",
@@ -52,8 +52,8 @@
     "nanoid": "3.3.20"
   },
   "knip": {
-    "ignoreDependencies": [
-      "openapi-typescript"
+    "ignoreBinaries": [
+      "uv"
     ],
     "ignoreIssues": {
       "src/api/generated/**": [

@@ -14,7 +14,7 @@ curl -fsSLO https://raw.githubusercontent.com/inator3000/familyinator3000/v1.0.0
 sh install.sh
 ```
 
-It is a short shell script; you can [read it on GitHub](https://github.com/inator3000/familyinator3000/blob/v1.0.0/install.sh)
+It is a plain shell script of about 1,000 lines with comments; you can [read it on GitHub](https://github.com/inator3000/familyinator3000/blob/v1.0.0/install.sh)
 before you run it.
 `curl -fsSL … | sh` also works; it runs the script without saving a copy you can check.
 

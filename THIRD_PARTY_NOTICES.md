@@ -48,6 +48,10 @@ in its container image, that comes from elsewhere and keeps its own license.
 
 ## Shipped in the built frontend
 
+The full licence texts of everything below are in `third-party-licenses.md`,
+which the frontend build writes next to the app: an instance serves it at
+`/third-party-licenses.md`, and the image has it in `/app/static/`.
+
 The frontend bundle includes these direct dependencies, installed from npm at
 build time:
 

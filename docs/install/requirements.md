@@ -5,11 +5,12 @@ database. Before you start, check that you have:
 
 | You need | Why |
 | --- | --- |
+| **An amd64 (x86-64) machine** | The image is built for amd64 only. It does not run on a Raspberry Pi or another ARM server, and building from source does not help, because the base images are amd64 too |
 | **Docker** with Compose v2 | The app ships as a container image with a Compose file |
 | **PostgreSQL 16 or newer** | Stores all data except the photo files. Releases are tested against PostgreSQL 18 |
 | **A UTF-8 database locale**, such as `en_US.utf8` | Required for case-insensitive search beyond ASCII ("косач" finds "Косач") |
 | **A reverse proxy with HTTPS** | Required for anything other than a test on your local network (see [Reverse proxy](./reverse-proxy)). Web Push also requires HTTPS |
-| About **1 GiB of memory** | The memory limit of the app container in the Compose file |
+| **1 GiB of memory** for the app, 2 GiB for more than about 15,000 people | See [Memory](#memory). PostgreSQL needs its own on top |
 | **Disk for the photos** | Each original is stored as uploaded, with two small WebP copies (see [Photos and storage](./storage)) |
 
 The Compose file does not include a database. Either create an empty database
@@ -21,6 +22,31 @@ The app does not run migrations or start on a database created with the `C`
 or `POSIX` locale; the error message explains how to recreate the database.
 The default locale of the `postgres` image, `en_US.utf8`, is correct.
 :::
+
+## Memory
+
+The Compose file limits the app to 1 GiB (`mem_limit`). This is what it used
+with archives of different sizes, without photos and with PostgreSQL counted
+separately:
+
+| People | GEDCOM file | Highest use during an import | Highest use while browsing and editing | Memory to give the app |
+| --- | --- | --- | --- | --- |
+| 5,000 | 2 MB | 283 MB | 343 MB | 1 GiB |
+| 10,000 | 4 MB | 381 MB | 547 MB | 1 GiB |
+| 20,000 | 8 MB | 726 MB | 925 MB | 1 GiB was enough in the test, with little to spare: 2 GiB |
+
+Larger archives have not been tested in everyday use. To raise the limit, save
+this as `docker-compose.override.yml` next to `docker-compose.yml`:
+
+```yaml
+services:
+  app:
+    mem_limit: 2g
+```
+
+With the bundled PostgreSQL, also add `:docker-compose.override.yml` to
+`COMPOSE_FILE` in `.env`, because Compose reads only the files listed there.
+Then run `docker compose up -d`.
 
 ## The database
 

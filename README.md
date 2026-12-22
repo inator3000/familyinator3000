@@ -55,6 +55,11 @@ manually instead, follow
 For everything else, see the [documentation](https://family.inator3000.app);
 its source is in [docs/](docs/README.md).
 
+## Contributing
+
+Bug reports and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+Report a security problem privately: [SECURITY.md](SECURITY.md).
+
 ## License
 
 [AGPL-3.0](LICENSE). Third-party components are listed in

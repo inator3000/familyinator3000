@@ -105,6 +105,9 @@ RUN DATABASE_URL=postgresql+asyncpg://image-check@127.0.0.1:1/none \
     /app/backend/.venv/bin/python -B -c "import inator_backend_kit.accounts, app.main as m; assert m.auth.accounts is not None"
 COPY --link=true --from=backend-test /tmp/backend-checks-passed /tmp/backend-checks-passed
 COPY --link=true --from=frontend /app/frontend/dist /app/static
+# The licences: this app's and the notices, side by side as the notices link them.
+# The frontend's packages: /app/static/third-party-licenses.md, made by its build.
+COPY --link=true LICENSE THIRD_PARTY_NOTICES.md /app/
 EXPOSE 8000
 # A fresh bind-mounted file store is root-owned (Docker creates a missing
 # bind-mount source that way). Compose starts the launcher as root to hand it

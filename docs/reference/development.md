@@ -16,9 +16,8 @@ from PyPI, install like any other dependency: no registry setting or token.
 
 ## Checks
 
-These are the checks that CI runs on pull requests, using the pinned
-`ci-kit` (`CI_KIT_ROOT` is a checkout of `inator3000/ci-kit` at the revision
-pinned in the workflows):
+Everything here runs from a clone of this repository; nothing needs a private
+one. CI runs the same checks on pull requests:
 
 ```bash
 cd backend
@@ -33,7 +32,7 @@ npm ci
 npx biome ci .
 npm run typecheck
 npm test
-CI_KIT_ROOT=/path/to/ci-kit npm run api:check
+npm run api:check
 npm run build
 npm audit
 npm run knip
@@ -44,8 +43,15 @@ npm run docs:build
 npm run docs:check-links
 ```
 
-CI also checks the frontend bundle budget after the build and audits the
-backend's locked dependencies with `pip-audit`.
+- `api:check` writes the API schema (`docs/openapi.json`) and the frontend's
+  types again and fails if git then shows a difference: commit what it wrote.
+- `npm audit` can fail on an advisory published after your branch started. That
+  is not your change; say so in the pull request.
+
+CI has two more checks. The frontend's size limit also applies to your
+`npm run build`. The audit of the backend's locked dependencies with
+`pip-audit` runs only in CI, with exceptions kept in `ci-kit`, the project's
+private CI repository.
 
 ::: details PostgreSQL tests and test speed
 On pull requests and deploys, the release check runs migrations on
@@ -72,8 +78,8 @@ the same delay that Renovate uses); `inator-backend-kit` is exempt.
 
 ## Code format
 
-The formatting rules are defined in `ci-kit`: Ruff for Python and Biome for
-the frontend. Enable the shared pre-commit hook once in each clone:
+Ruff formats Python and Biome the frontend; both configurations are in this
+repository. Enable the shared pre-commit hook once in each clone:
 
 ```bash
 git config core.hooksPath .githooks
@@ -110,6 +116,9 @@ deployed head of `main`, whose `backend/pyproject.toml` has the same
    release fails. Every `vX.Y.Z` URL in `README.md` and `docs/install/`
    (the download links and the links to read `install.sh` on GitHub), the
    image tag there, and `APP_VERSION` in `install.sh` name the new version.
+   The section starts with a short part for users: what they will notice, what
+   to do before the upgrade, which migrations run, and whether the Compose file
+   changed.
 2. `deploy.yml` deploys the tag in the same way as a push, so `/api/version`
    reports the exact version.
 3. `build.yml` passes it to ci-kit's `public-release.yml`, which waits until

@@ -43,11 +43,13 @@ bell.
    FAMILY_DEMO=1
    FAMILY_DEMO_RESET_MINUTES=60
    FAMILY_DEMO_PHOTOS_DIR=/app/demo-photos
-   BOOTSTRAP_CODE=…   # any value; only needed while the database has no accounts
+   BOOTSTRAP_CODE=…   # openssl rand -hex 16; only needed while the database has no accounts
    ```
 
 2. For portraits, mount a persistent directory owned by `10001:10001` in
-   `docker-compose.override.yml`:
+   `docker-compose.override.yml`. With the bundled PostgreSQL, also add
+   `:docker-compose.override.yml` to `COMPOSE_FILE` in `.env`, because Compose
+   reads only the files listed there:
 
    ```yaml
    services:
