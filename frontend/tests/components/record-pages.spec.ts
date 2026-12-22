@@ -176,6 +176,12 @@ describe.each(PAGES)('a page of /$kind', ({ kind, record, title }) => {
     await flushPromises()
     expect(page()).toContain('Not in the archive')
     expect(page()).not.toContain('Try again')
+
+    // The next record is there: it does not inherit the answer.
+    await router.push(`/${kind}/${ONE}`)
+    await flushPromises()
+    expect(page()).toContain('Orysia First')
+    expect(page()).not.toContain('Not in the archive')
   })
 
   it('stays with the new record when the last one answers late, and gives that request up', async () => {
@@ -196,6 +202,13 @@ describe.each(PAGES)('a page of /$kind', ({ kind, record, title }) => {
     await flushPromises()
     expect(page()).toContain('Bohdan Second')
     expect(asked(`/${kind}/${ONE}`)[0]?.aborted).toBe(true)
+    // A person's family diagram is asked for with them, and given up with them.
+    if (kind === 'people') {
+      const trees = mocks.fetcher.mock.calls.filter(
+        ([input]) => path(input) === '/tree' && String(input).includes(ONE),
+      )
+      expect(trees.map(([, init]) => init?.signal?.aborted)).toEqual([true])
+    }
 
     release()
     await flushPromises()
@@ -295,33 +308,82 @@ describe('a person who is on the page', () => {
     expect(page()).not.toContain('Orysia First')
   })
 
-  it.each(['before', 'after'])(
-    'keeps a refused action to themselves: refused %s the page moved on',
-    async (when) => {
-      let release = () => {}
-      const refused = () => Response.json({ detail: 'down' }, { status: 503 })
-      answer = (route) => {
-        if (route === `/people/${ONE}/not-needed`)
-          return when === 'before'
-            ? refused()
-            : new Promise((resolve) => {
-                release = () => resolve(refused())
-              })
-        if (route === `/people/${ONE}`) return Response.json(unknown(ONE, 'Orysia First'))
-        if (route === `/people/${TWO}`)
-          return Response.json(personRecord({ id: TWO, display_name: 'Bohdan Second', names: [] }))
-        return undefined
-      }
+  /** The three actions on the person page that save at once, and what they are sent to. */
+  const ACTIONS: [string, string, () => void | Promise<void>][] = [
+    ['Keep unknown', `POST /people/${ONE}/not-needed`, () => void press('Keep unknown')],
+    ['Set sex', `PATCH /people/${ONE}`, () => void press('Male')],
+    [
+      'Set as home person',
+      'PUT /me/home-person',
+      async () => {
+        document.body
+          .querySelector<HTMLElement>('.person-head [aria-label="More actions"]')!
+          .click()
+        await flushPromises()
+        ;[...document.body.querySelectorAll<HTMLElement>('[role="menuitem"], button')]
+          .find((one) => one.textContent?.trim() === 'Set as home person')!
+          .click()
+      },
+    ],
+  ]
+  /** ONE and TWO as people; the write answers with `write`. */
+  function serve(target: string, write: () => Promise<Response> | Response) {
+    const rest = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) =>
+      `${init?.method ?? 'GET'} ${path(input)}` === target ? write() : rest(input, init),
+    )
+    answer = (route) => {
+      if (route === `/people/${ONE}`) return Response.json(unknown(ONE, 'Orysia First'))
+      if (route === `/people/${TWO}`)
+        return Response.json(personRecord({ id: TWO, display_name: 'Bohdan Second', names: [] }))
+      return undefined
+    }
+  }
+  const refused = () => Response.json({ detail: 'down' }, { status: 503 })
+
+  describe.each(ACTIONS)('refused «%s»', (_name, target, act) => {
+    it('is said on their page, and gone from the next person’s', async () => {
+      serve(target, refused)
       const router = await open(`/people/${ONE}`)
-      press('Keep unknown')
+      await act()
       await flushPromises()
-      if (when === 'before') expect(page()).toContain('temporarily unavailable')
+      expect(page()).toContain('temporarily unavailable')
+      await router.push(`/people/${TWO}`)
+      await flushPromises()
+      expect(page()).toContain('Bohdan Second')
+      expect(page()).not.toContain('temporarily unavailable')
+    })
+
+    it('is not said on the next person’s page when it comes late', async () => {
+      let release = () => {}
+      serve(target, () => new Promise((resolve) => (release = () => resolve(refused()))))
+      const router = await open(`/people/${ONE}`)
+      await act()
+      await flushPromises()
       await router.push(`/people/${TWO}`)
       await flushPromises()
       release()
       await flushPromises()
       expect(page()).toContain('Bohdan Second')
       expect(page()).not.toContain('temporarily unavailable')
-    },
-  )
+    })
+  })
+
+  it('no longer says that «Keep unknown» was refused once it is saved', async () => {
+    let down = true
+    serve(`POST /people/${ONE}/not-needed`, () =>
+      down
+        ? refused()
+        : Response.json(personRecord({ id: ONE, display_name: 'Orysia First', names: [] })),
+    )
+    await open(`/people/${ONE}`)
+    press('Keep unknown')
+    await flushPromises()
+    expect(page()).toContain('temporarily unavailable')
+    down = false
+    press('Keep unknown')
+    await flushPromises()
+    expect(page()).toContain('Orysia First')
+    expect(page()).not.toContain('temporarily unavailable')
+  })
 })
