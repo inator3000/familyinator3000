@@ -22,6 +22,7 @@ FAMILY = lines(
     "0 @I2@ INDI", "1 NAME Petro /Kravets/", "1 SEX M", "1 OBJE @O1@", "2 _PRIM Y",
     "0 @O1@ OBJE", "1 FILE C:\\Albums\\Kravets Family.jpg", "2 FORM jpg", "3 TYPE photo",
     "1 NOTE By the well.", "1 _KIND photo", "1 _DATE 1921", "1 _PLAC Poltava, Ukraine",
+    "2 MAP", "3 LATI N49.59", "3 LONG E34.55",
     "1 _SCANNER Epson",
 ).encode()  # fmt: skip
 
@@ -175,6 +176,26 @@ async def stored_links(api_database) -> set[tuple[str, str]]:
     async with api_database.session_factory() as db:
         rows = (await db.execute(select(MissingMedia.links))).scalars()
         return {(link["target"], link["id"]) for links in rows for link in links}
+
+
+async def test_the_undo_takes_back_what_a_photo_added_later_gave_a_place(
+    owner, api_database, stores
+):
+    from tests.gedcom_support import run_worker
+
+    # A place the archive had before, without coordinates.
+    place = await owner.ok("POST", "/api/places", {"names": [{"name": "Lone hill"}]})
+    text = FAMILY.replace(b"Poltava, Ukraine", b"Lone hill")
+    job = await imported(owner, api_database, stores, text)
+    await attach(owner, "Kravets Family.jpg")
+    route = f"/api/places/{place['id']}"
+    assert (await owner.ok("GET", route))["latitude"] == 49.59
+
+    await owner.ok("POST", f"/api/imports/{job['id']}/undo")
+    await run_worker(api_database, stores[1], stores[0])
+
+    assert (await owner.ok("GET", route))["latitude"] is None
+    assert (await owner.ok("GET", "/api/media"))["total"] == 0
 
 
 @pytest.mark.parametrize("gone", ["person", "source", "event", "family"])
