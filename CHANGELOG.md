@@ -60,6 +60,8 @@
 - **«Who here is you?»** on the Dashboard finds any living person by name; it offered the last five edited people only, some of them long dead.
 - The Dashboard and the Timeline no longer jump while they load.
 - Leaving People, Places, Sources or Photos in the middle of a search no longer adds the search to the next page's address.
+- **A page never shows one person under another's address.** Tapping a relative on a bad connection kept the last person on the page, and the message was below a phone's screen, so the tap looked like one that did nothing; Edit, Merge and Delete still acted on that last person. The page now clears, says that it is loading, and offers «Try again» if it fails, as the pages of places, sources and events do. When reading a record again after a change fails, the page says so with «Try again» and keeps the record.
+- **Browser tabs and history name the record:** «Леся Українка - Familyinator3000» instead of «Person - Familyinator3000», the same for places, sources and events.
 - An empty People, Places, Sources or Photos page has one Add (Upload) button instead of two.
 - Closing the form opened by a page's Add or Upload button brings the keyboard back to that button; it went to the top of the page.
 - **Reset password** in Settings → Users offers «Also revoke all API tokens», as changing your own password already did.

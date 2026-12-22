@@ -1,4 +1,4 @@
-import type { EventType, ParticipantRole, PersonEvent } from '../api/contracts'
+import type { EventPage, EventType, ParticipantRole, PersonEvent } from '../api/contracts'
 
 type Option<T> = { label: string; value: T }
 
@@ -83,4 +83,17 @@ export function competingClaims(
 /** An event's own page. */
 export function eventPath(id: string): string {
   return `/events/${id}`
+}
+
+/** What the browser calls an event's page: «Marriage, 14 Feb 1931: Taras Melnyk & Olena Bondar». */
+export function eventTitle(event: EventPage): string {
+  const partners = new Map(event.families.map((family) => [family.id, family.partners]))
+  const names = event.participants
+    .filter((one) => one.role === 'principal')
+    .flatMap((one) => {
+      const found = one.family_id ? partners.get(one.family_id) : undefined
+      return found?.length ? found.map((partner) => partner.display_name) : [one.display_name]
+    })
+  const what = [event.label, event.date?.display].filter(Boolean).join(', ')
+  return names.length ? `${what}: ${names.join(' & ')}` : what
 }

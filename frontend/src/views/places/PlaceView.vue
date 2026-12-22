@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRouter } from 'vue-router'
 import {
   Button,
   ActionMenu,
-  EmptyState,
   Field,
   InlineNotice,
   Loading,
@@ -19,12 +18,11 @@ import {
   Icon,
   CardContent,
   Eyebrow,
-  LoadFailure,
   useAsyncAction,
   useRequestGate,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { isNotFoundFailure, requestFailureMessage } from '@inator3000/ui-kit/api'
+import { requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
 import type { PersonSummary, PlaceMerged, PlaceRecord, PlaceSummary } from '../../api/contracts'
 import DateText from '../../components/DateText.vue'
@@ -33,6 +31,7 @@ import PlaceMore from '../../components/PlaceMore.vue'
 import PlacePhotos from '../../components/PlacePhotos.vue'
 import PlaceSearchPick from '../../components/PlaceSearchPick.vue'
 import ProofMark from '../../components/ProofMark.vue'
+import RecordPageState from '../../components/RecordPageState.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
 import { count } from '../../lib/people'
 import {
@@ -53,6 +52,7 @@ import { eventPath } from '../../lib/events'
 import { usePlaceRows } from '../../lib/placeRows'
 import { PROOF_LABELS } from '../../lib/sources'
 import { useIsMobile, useOneColumn } from '../../lib/viewport'
+import { useRecordPage } from '../../lib/recordPage'
 import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
@@ -61,52 +61,28 @@ const archive = useArchiveImportStore()
 // A viewer reads: no page offers what the server would refuse.
 const auth = useAuthStore()
 
-const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
 
-const id = computed(() => String(route.params.id ?? ''))
-const place = shallowRef<PlaceRecord | null>(null)
-const loading = ref(true)
-const failure = ref('')
-const notFound = ref(false)
-const editing = ref(false)
 /** A long note unfolded with "More"; folded again on the next place. */
 const noteOpen = ref(false)
-let generation = 0
-
-async function load() {
-  const mine = ++generation
-  loading.value = true
-  failure.value = ''
-  notFound.value = false
-  try {
-    const record = await api.place(id.value)
-    if (mine !== generation) return
-    if (record.id !== id.value) {
-      // A merged place's old link: the page of the one that stays, under its own address.
-      void router.replace({ path: placePath(record.id), query: route.query })
-      return
-    }
-    place.value = record
-  } catch (error) {
-    if (mine !== generation) return
-    if (isNotFoundFailure(error)) notFound.value = true
-    else failure.value = requestFailureMessage(error, 'This place could not be loaded')
-  } finally {
-    if (mine === generation) loading.value = false
-  }
-}
-watch(
+const {
   id,
-  () => {
-    place.value = null
+  record: place,
+  loading,
+  failure,
+  notFound,
+  load,
+} = useRecordPage<PlaceRecord>({
+  load: async (placeId) => ({ record: await api.place(placeId) }),
+  failure: 'This place could not be loaded',
+  title: (record) => record.name,
+  path: placePath,
+  cleared: () => {
     noteOpen.value = false
-    void load()
   },
-  { immediate: true },
-)
-
+})
+const editing = ref(false)
 const p = computed(() => place.value)
 
 type Section = 'note' | 'events' | 'inside' | 'photos' | 'names' | 'lies' | 'lived' | 'sources'
@@ -366,295 +342,280 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
 
 <template>
   <PageShell>
-    <Loading v-if="loading && !p" label="Loading…" />
-    <Card v-else-if="notFound">
-      <EmptyState
-        title="Not in the archive"
-        description="This place may have been merged or deleted."
-      >
-        <template #actions><Button variant="primary" to="/places">All places</Button></template>
-      </EmptyState>
-    </Card>
-    <LoadFailure v-else-if="failure && !p" :message="failure" :retrying="loading" @retry="load" />
-
-    <div v-else-if="p" class="fam-stack">
-      <Card
-        ><CardContent padding="even">
-          <div class="place-head" :class="{ 'place-head--phone': isMobile }">
-            <span class="place-head__icon" aria-hidden="true">
-              <Icon :size="22"><component :is="placeTypeIcon(p.type)" /></Icon>
-            </span>
-            <div class="place-head__copy">
-              <div class="place-head__lead">
-                <Eyebrow>Place · {{ placeTypeLabel(p.type) }}</Eyebrow>
-                <h1 class="place-head__title">{{ p.name }}</h1>
-              </div>
-              <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
+    <RecordPageState
+      :shown="!!p"
+      :loading="loading"
+      :failure="failure"
+      :not-found="notFound"
+      gone="This place may have been merged or deleted."
+      list="/places"
+      list-label="All places"
+      @retry="load"
+    >
+      <div v-if="p" class="fam-stack">
+        <Card
+          ><CardContent padding="even">
+            <div class="place-head" :class="{ 'place-head--phone': isMobile }">
+              <span class="place-head__icon" aria-hidden="true">
+                <Icon :size="22"><component :is="placeTypeIcon(p.type)" /></Icon>
+              </span>
+              <div class="place-head__copy">
+                <div class="place-head__lead">
+                  <Eyebrow>Place · {{ placeTypeLabel(p.type) }}</Eyebrow>
+                  <h1 class="place-head__title">{{ p.name }}</h1>
+                </div>
+                <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
                  full width under them. -->
-              <div class="place-head__more">
-                <div v-if="placeWithin(p)" class="place-head__where">
-                  {{ placeWithin(p) }}
+                <div class="place-head__more">
+                  <div v-if="placeWithin(p)" class="place-head__where">
+                    {{ placeWithin(p) }}
+                  </div>
+                  <div v-if="coordinatesText(p.latitude, p.longitude)" class="place-head__summary">
+                    {{ coordinatesText(p.latitude, p.longitude) }}
+                  </div>
+                  <div class="place-head__summary">{{ summary }}</div>
                 </div>
-                <div v-if="coordinatesText(p.latitude, p.longitude)" class="place-head__summary">
-                  {{ coordinatesText(p.latitude, p.longitude) }}
-                </div>
-                <div class="place-head__summary">{{ summary }}</div>
+              </div>
+              <div v-if="auth.canWrite" class="place-head__actions">
+                <ActionMenu
+                  v-if="isMobile"
+                  variant="quiet"
+                  :options="menu"
+                  aria-label="Place actions"
+                  :disabled="archive.active"
+                  @select="onMenu"
+                />
+                <template v-else>
+                  <Button
+                    variant="quiet"
+                    icon-only
+                    size="medium"
+                    aria-label="Edit"
+                    title="Edit"
+                    :disabled="archive.active"
+                    @click="editing = true"
+                    ><template #icon
+                      ><Icon><icons.edit /></Icon></template
+                    ></Button
+                  >
+                  <Button
+                    variant="quiet"
+                    icon-only
+                    size="medium"
+                    aria-label="Merge into another place"
+                    title="Merge into another place"
+                    :disabled="archive.active"
+                    @click="askMerge"
+                    ><template #icon
+                      ><Icon><icons.merge /></Icon></template
+                    ></Button
+                  >
+
+                  <Button
+                    v-if="unused"
+                    variant="quiet"
+                    title="Delete"
+                    icon-only
+                    tone="danger"
+                    aria-label="Delete"
+                    :disabled="archive.active"
+                    @click="askDelete"
+                  >
+                    <template #icon
+                      ><Icon><component :is="icons.delete" /></Icon></template
+                    >
+                  </Button>
+                </template>
               </div>
             </div>
-            <div v-if="auth.canWrite" class="place-head__actions">
-              <ActionMenu
-                v-if="isMobile"
-                variant="quiet"
-                :options="menu"
-                aria-label="Place actions"
-                :disabled="archive.active"
-                @select="onMenu"
-              />
-              <template v-else>
-                <Button
-                  variant="quiet"
-                  icon-only
-                  size="medium"
-                  aria-label="Edit"
-                  title="Edit"
-                  :disabled="archive.active"
-                  @click="editing = true"
-                  ><template #icon
-                    ><Icon><icons.edit /></Icon></template
-                  ></Button
-                >
-                <Button
-                  variant="quiet"
-                  icon-only
-                  size="medium"
-                  aria-label="Merge into another place"
-                  title="Merge into another place"
-                  :disabled="archive.active"
-                  @click="askMerge"
-                  ><template #icon
-                    ><Icon><icons.merge /></Icon></template
-                  ></Button
-                >
+          </CardContent></Card
+        >
 
-                <Button
-                  v-if="unused"
-                  variant="quiet"
-                  title="Delete"
-                  icon-only
-                  tone="danger"
-                  aria-label="Delete"
-                  :disabled="archive.active"
-                  @click="askDelete"
-                >
-                  <template #icon
-                    ><Icon><component :is="icons.delete" /></Icon></template
-                  >
-                </Button>
-              </template>
-            </div>
-          </div>
-        </CardContent></Card
-      >
-
-      <!-- Two columns like the person page; one below 900 px (see COLUMNS and ONE_COLUMN). -->
-      <div class="fam-grid fam-grid--wide">
-        <div v-for="(column, index) in COLUMNS" :key="index" class="fam-stack" :style="columnStyle">
-          <template v-for="section in column" :key="section">
-            <Card v-if="section === 'note' && p.note?.trim()" :style="sectionStyle(section)">
-              <CardHeader title="Note" />
-              <CardContent>
-                <p
-                  id="place-note"
-                  :ref="(el) => (noteEl = el as HTMLElement | null)"
-                  class="place-note"
-                  :class="{
+        <!-- Two columns like the person page; one below 900 px (see COLUMNS and ONE_COLUMN). -->
+        <div class="fam-grid fam-grid--wide">
+          <div
+            v-for="(column, index) in COLUMNS"
+            :key="index"
+            class="fam-stack"
+            :style="columnStyle"
+          >
+            <template v-for="section in column" :key="section">
+              <Card v-if="section === 'note' && p.note?.trim()" :style="sectionStyle(section)">
+                <CardHeader title="Note" />
+                <CardContent>
+                  <p
+                    id="place-note"
+                    :ref="(el) => (noteEl = el as HTMLElement | null)"
+                    class="place-note"
+                    :class="{
                   'place-note--folded': !noteOpen,
                   'place-note--clipped': !noteOpen && noteClipped,
                 }"
-                  >{{
-                    p.note
-                  }}</p
-                >
-                <Button
-                  v-if="noteClipped || noteOpen"
-                  class="place-note__more"
-                  size="small"
-                  aria-controls="place-note"
-                  :aria-expanded="noteOpen"
-                  @click="noteOpen = !noteOpen"
-                  >{{
-                    noteOpen ? 'Less' : 'More'
-                  }}</Button
-                >
-              </CardContent></Card
-            >
-            <Card v-else-if="section === 'events'" :style="sectionStyle(section)">
-              <CardHeader title="Events here" :aside="summary">
-                <template v-if="p.events && !isMobile" #actions>
+                    >{{
+                      p.note
+                    }}</p
+                  >
+                  <Button
+                    v-if="noteClipped || noteOpen"
+                    class="place-note__more"
+                    size="small"
+                    aria-controls="place-note"
+                    :aria-expanded="noteOpen"
+                    @click="noteOpen = !noteOpen"
+                    >{{
+                      noteOpen ? 'Less' : 'More'
+                    }}</Button
+                  >
+                </CardContent></Card
+              >
+              <Card v-else-if="section === 'events'" :style="sectionStyle(section)">
+                <CardHeader title="Events here" :aside="summary">
+                  <template v-if="p.events && !isMobile" #actions>
+                    <SegmentedPicker
+                      v-model="eventsBy"
+                      :options="EVENTS_BY"
+                      aria-label="Show the events here"
+                      fit="content"
+                    />
+                  </template>
+                </CardHeader>
+                <CardContent class="place-events-content">
+                  <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
                   <SegmentedPicker
+                    v-if="p.events && isMobile"
                     v-model="eventsBy"
+                    class="place-events-by"
                     :options="EVENTS_BY"
                     aria-label="Show the events here"
                     fit="content"
                   />
-                </template>
-              </CardHeader>
-              <CardContent class="place-events-content">
-                <!-- A phone keeps the header's count whole: the switch takes a row of its own. -->
-                <SegmentedPicker
-                  v-if="p.events && isMobile"
-                  v-model="eventsBy"
-                  class="place-events-by"
-                  :options="EVENTS_BY"
-                  aria-label="Show the events here"
-                  fit="content"
-                />
-                <p v-if="!p.events" class="place-muted">
-                  No events here yet.<template v-if="auth.canWrite">
-                    Pick this place on an event or a source.</template
-                  >
-                </p>
-                <ul v-else-if="eventsBy === 'date'" class="place-events place-events--dated">
-                  <li v-for="event in dated.items" :key="event.id" class="place-event">
-                    <span class="place-event__date">
-                      <DateText v-if="event.date" :text="event.date.display" />
-                      <template v-else>no date</template>
-                    </span>
-                    <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
-                    <span class="place-event__body">
-                      <span class="place-event__head">
-                        <router-link
-                          class="place-event__label fam-quiet-link"
-                          :to="eventPath(event.id)"
-                          >{{
-                            event.label
-                          }}</router-link
-                        ><template v-for="(person, index) in event.people" :key="person.id"
-                          ><span class="place-event__sep">{{ index ? ' & ' : ' · ' }}</span
-                          ><router-link
-                            class="place-event__person fam-quiet-link"
-                            :to="`/people/${person.id}`"
-                            >{{
-                              person.display_name
-                            }}</router-link
-                          ></template
-                        >
+                  <p v-if="!p.events" class="place-muted">
+                    No events here yet.<template v-if="auth.canWrite">
+                      Pick this place on an event or a source.</template
+                    >
+                  </p>
+                  <ul v-else-if="eventsBy === 'date'" class="place-events place-events--dated">
+                    <li v-for="event in dated.items" :key="event.id" class="place-event">
+                      <span class="place-event__date">
+                        <DateText v-if="event.date" :text="event.date.display" />
+                        <template v-else>no date</template>
                       </span>
-                      <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
-                        eventPlace(event)!.main
-                      }}</span>
-                      <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
-                        >now: {{ eventPlace(event)!.now }}</span
-                      >
-                    </span>
-                  </li>
-                </ul>
-                <template v-else>
-                  <section
-                    v-for="group in byPerson.items"
-                    :key="group.person.id"
-                    class="place-person"
-                  >
-                    <h2 class="place-person__name">
-                      <router-link :to="`/people/${group.person.id}`">{{
-                        group.person.display_name
-                      }}</router-link>
-                      <span class="fam-years place-person__life">{{ group.person.lifespan }}</span>
-                    </h2>
-                    <ul class="place-events">
-                      <li v-for="event in group.events" :key="event.id" class="place-event">
-                        <span class="place-event__date">
-                          <DateText v-if="event.date" :text="event.date.display" />
-                          <template v-else>no date</template>
-                        </span>
-                        <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
-                        <span class="place-event__body">
+                      <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
+                      <span class="place-event__body">
+                        <span class="place-event__head">
                           <router-link
                             class="place-event__label fam-quiet-link"
                             :to="eventPath(event.id)"
                             >{{
                               event.label
                             }}</router-link
-                          >
-                          <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
-                            eventPlace(event)!.main
-                          }}</span>
-                          <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
-                            >now: {{ eventPlace(event)!.now }}</span
+                          ><template v-for="(person, index) in event.people" :key="person.id"
+                            ><span class="place-event__sep">{{ index ? ' & ' : ' · ' }}</span
+                            ><router-link
+                              class="place-event__person fam-quiet-link"
+                              :to="`/people/${person.id}`"
+                              >{{
+                                person.display_name
+                              }}</router-link
+                            ></template
                           >
                         </span>
-                      </li>
-                    </ul>
-                  </section>
-                </template>
-                <PlaceMore
-                  :rows="eventsBy === 'date' ? dated : byPerson"
-                  :of="eventsBy === 'date' ? 'events here' : 'people with events here'"
-                />
-              </CardContent></Card
-            >
-            <Card
-              v-else-if="section === 'inside' && p.child_places.length"
-              :style="sectionStyle(section)"
-            >
-              <CardHeader title="Places inside" :hint="String(p.child_places.length)" />
-              <CardContent>
-                <ul class="place-dated">
-                  <li v-for="item in p.child_places" :key="item.place.id" class="place-dated__row">
-                    <span class="place-dated__main">
-                      <router-link class="place-link" :to="placePath(item.place.id)">{{
-                        item.place.name
-                      }}</router-link>
-                      <span class="place-dated__lang">{{ placeTypeLabel(item.place.type) }}</span>
-                    </span>
-                    <span v-if="validText(item.valid)" class="place-dated__range">{{
-                      validText(item.valid)
-                    }}</span>
-                  </li>
-                </ul>
-              </CardContent></Card
-            >
-            <PlacePhotos
-              v-else-if="section === 'photos'"
-              :place="p"
-              :style="sectionStyle(section)"
-            />
-            <Card v-else-if="section === 'names'" :style="sectionStyle(section)">
-              <CardHeader title="Names over time" :hint="String(p.names.length)" />
-              <CardContent>
-                <ul class="place-dated">
-                  <li v-for="item in p.names" :key="item.position" class="place-dated__row">
-                    <span class="place-dated__main">
-                      <span class="place-dated__name">{{ item.name }}</span>
-                      <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
-                      <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
-                        >Today</ToneChip
-                      >
-                    </span>
-                    <span v-if="validText(item.valid)" class="place-dated__range">{{
-                      validText(item.valid)
-                    }}</span>
-                  </li>
-                </ul>
-              </CardContent></Card
-            >
-            <Card v-else-if="section === 'lies'" :style="sectionStyle(section)">
-              <CardHeader title="Lies in" />
-              <CardContent>
-                <p v-if="!p.parents.length" class="place-muted">
-                  Not inside another place yet.<template v-if="auth.canWrite">
-                    Edit to say which district, region or parish it lay in.</template
-                  >
-                </p>
-                <template v-else>
-                  <!-- In time order, each with its range: one row per jurisdiction says it all. -->
-                  <ul class="place-dated">
-                    <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
-                      <span class="place-dated__main">
-                        <router-link class="place-link" :to="placePath(item.parent.id)">{{
-                          jurisdictionName(item)
+                        <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
+                          eventPlace(event)!.main
+                        }}</span>
+                        <span v-if="eventPlace(event)?.now" class="fam-row-sub place-event__place"
+                          >now: {{ eventPlace(event)!.now }}</span
+                        >
+                      </span>
+                    </li>
+                  </ul>
+                  <template v-else>
+                    <section
+                      v-for="group in byPerson.items"
+                      :key="group.person.id"
+                      class="place-person"
+                    >
+                      <h2 class="place-person__name">
+                        <router-link :to="`/people/${group.person.id}`">{{
+                          group.person.display_name
                         }}</router-link>
-                        <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
+                        <span class="fam-years place-person__life">{{
+                          group.person.lifespan
+                        }}</span>
+                      </h2>
+                      <ul class="place-events">
+                        <li v-for="event in group.events" :key="event.id" class="place-event">
+                          <span class="place-event__date">
+                            <DateText v-if="event.date" :text="event.date.display" />
+                            <template v-else>no date</template>
+                          </span>
+                          <ProofMark :state="event.proof" :label="PROOF_LABELS[event.proof]" />
+                          <span class="place-event__body">
+                            <router-link
+                              class="place-event__label fam-quiet-link"
+                              :to="eventPath(event.id)"
+                              >{{
+                                event.label
+                              }}</router-link
+                            >
+                            <span v-if="eventPlace(event)" class="fam-row-sub place-event__place">{{
+                              eventPlace(event)!.main
+                            }}</span>
+                            <span
+                              v-if="eventPlace(event)?.now"
+                              class="fam-row-sub place-event__place"
+                              >now: {{ eventPlace(event)!.now }}</span
+                            >
+                          </span>
+                        </li>
+                      </ul>
+                    </section>
+                  </template>
+                  <PlaceMore
+                    :rows="eventsBy === 'date' ? dated : byPerson"
+                    :of="eventsBy === 'date' ? 'events here' : 'people with events here'"
+                  />
+                </CardContent></Card
+              >
+              <Card
+                v-else-if="section === 'inside' && p.child_places.length"
+                :style="sectionStyle(section)"
+              >
+                <CardHeader title="Places inside" :hint="String(p.child_places.length)" />
+                <CardContent>
+                  <ul class="place-dated">
+                    <li
+                      v-for="item in p.child_places"
+                      :key="item.place.id"
+                      class="place-dated__row"
+                    >
+                      <span class="place-dated__main">
+                        <router-link class="place-link" :to="placePath(item.place.id)">{{
+                          item.place.name
+                        }}</router-link>
+                        <span class="place-dated__lang">{{ placeTypeLabel(item.place.type) }}</span>
+                      </span>
+                      <span v-if="validText(item.valid)" class="place-dated__range">{{
+                        validText(item.valid)
+                      }}</span>
+                    </li>
+                  </ul>
+                </CardContent></Card
+              >
+              <PlacePhotos
+                v-else-if="section === 'photos'"
+                :place="p"
+                :style="sectionStyle(section)"
+              />
+              <Card v-else-if="section === 'names'" :style="sectionStyle(section)">
+                <CardHeader title="Names over time" :hint="String(p.names.length)" />
+                <CardContent>
+                  <ul class="place-dated">
+                    <li v-for="item in p.names" :key="item.position" class="place-dated__row">
+                      <span class="place-dated__main">
+                        <span class="place-dated__name">{{ item.name }}</span>
+                        <span v-if="item.lang" class="place-dated__lang">{{ item.lang }}</span>
+                        <ToneChip v-if="item.current && p.names.length > 1" compact tone="brand"
                           >Today</ToneChip
                         >
                       </span>
@@ -663,51 +624,79 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
                       }}</span>
                     </li>
                   </ul>
-                </template>
-              </CardContent></Card
-            >
-            <Card v-else-if="section === 'lived' && lived.length" :style="sectionStyle(section)">
-              <CardHeader title="Born, married, died here" />
-              <CardContent>
-                <section v-for="group in lived" :key="group.title" class="place-lived">
-                  <h3 class="place-lived__title">{{ group.title }}</h3>
-                  <ul class="place-lived__people">
-                    <li v-for="person in group.rows.items" :key="person.id">
-                      <router-link
-                        class="place-link"
-                        :to="`/people/${person.id}`"
-                        :aria-label="personLine(person)"
-                        >{{
-                          person.display_name
-                        }}</router-link
-                      >
-                      <span class="fam-years place-person__life">{{ person.lifespan }}</span>
+                </CardContent></Card
+              >
+              <Card v-else-if="section === 'lies'" :style="sectionStyle(section)">
+                <CardHeader title="Lies in" />
+                <CardContent>
+                  <p v-if="!p.parents.length" class="place-muted">
+                    Not inside another place yet.<template v-if="auth.canWrite">
+                      Edit to say which district, region or parish it lay in.</template
+                    >
+                  </p>
+                  <template v-else>
+                    <!-- In time order, each with its range: one row per jurisdiction says it all. -->
+                    <ul class="place-dated">
+                      <li v-for="item in p.parents" :key="item.position" class="place-dated__row">
+                        <span class="place-dated__main">
+                          <router-link class="place-link" :to="placePath(item.parent.id)">{{
+                            jurisdictionName(item)
+                          }}</router-link>
+                          <ToneChip v-if="item.current && p.parents.length > 1" compact tone="brand"
+                            >Today</ToneChip
+                          >
+                        </span>
+                        <span v-if="validText(item.valid)" class="place-dated__range">{{
+                          validText(item.valid)
+                        }}</span>
+                      </li>
+                    </ul>
+                  </template>
+                </CardContent></Card
+              >
+              <Card v-else-if="section === 'lived' && lived.length" :style="sectionStyle(section)">
+                <CardHeader title="Born, married, died here" />
+                <CardContent>
+                  <section v-for="group in lived" :key="group.title" class="place-lived">
+                    <h3 class="place-lived__title">{{ group.title }}</h3>
+                    <ul class="place-lived__people">
+                      <li v-for="person in group.rows.items" :key="person.id">
+                        <router-link
+                          class="place-link"
+                          :to="`/people/${person.id}`"
+                          :aria-label="personLine(person)"
+                          >{{
+                            person.display_name
+                          }}</router-link
+                        >
+                        <span class="fam-years place-person__life">{{ person.lifespan }}</span>
+                      </li>
+                    </ul>
+                    <PlaceMore :rows="group.rows" :of="group.title.toLowerCase()" />
+                  </section>
+                </CardContent></Card
+              >
+              <Card
+                v-else-if="section === 'sources' && p.sources.length"
+                :style="sectionStyle(section)"
+              >
+                <CardHeader title="Sources made here" :hint="String(p.sources.length)" />
+                <CardContent>
+                  <ul class="place-sources">
+                    <li v-for="source in p.sources" :key="source.id" class="place-source">
+                      <SourceBadge :source="source" />
+                      <router-link class="place-link" :to="`/sources/${source.id}`">{{
+                        source.title
+                      }}</router-link>
                     </li>
                   </ul>
-                  <PlaceMore :rows="group.rows" :of="group.title.toLowerCase()" />
-                </section>
-              </CardContent></Card
-            >
-            <Card
-              v-else-if="section === 'sources' && p.sources.length"
-              :style="sectionStyle(section)"
-            >
-              <CardHeader title="Sources made here" :hint="String(p.sources.length)" />
-              <CardContent>
-                <ul class="place-sources">
-                  <li v-for="source in p.sources" :key="source.id" class="place-source">
-                    <SourceBadge :source="source" />
-                    <router-link class="place-link" :to="`/sources/${source.id}`">{{
-                      source.title
-                    }}</router-link>
-                  </li>
-                </ul>
-              </CardContent></Card
-            >
-          </template>
+                </CardContent></Card
+              >
+            </template>
+          </div>
         </div>
       </div>
-    </div>
+    </RecordPageState>
 
     <PlaceDrawer v-if="p" v-model:show="editing" :place="p" @saved="saved" />
 

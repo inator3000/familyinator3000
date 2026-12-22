@@ -305,7 +305,7 @@ describe('the family diagram when the page moves to another person', () => {
   const heading = () => document.body.querySelector('h1')?.textContent?.trim()
   const diagram = () => document.body.querySelector('.person-mini')?.textContent ?? ''
 
-  it('keeps the diagram with the person it shows until the next person has loaded', async () => {
+  it('shows nobody’s diagram until the next person has loaded', async () => {
     await openAt(A)
     expect(heading()).toContain('Mykola')
     // B's family (her parents Fedir and Mariia) is outside A's family card.
@@ -314,13 +314,14 @@ describe('the family diagram when the page moves to another person', () => {
     failing = B
     void router.push(`/people/${B}`)
     await flushPromises()
-    // B's tree has answered, her person not yet: still A's page and A's diagram.
-    expect(heading()).toContain('Mykola')
-    expect(diagram()).not.toContain('Fedir')
+    // B's tree has answered, her person not yet: neither A's page nor B's diagram.
+    expect(heading()).toBeUndefined()
+    expect(diagram()).toBe('')
     held.get(`person:${B}`)!.release()
     await flushPromises()
-    // B could not be loaded: the page still shows A, and A's diagram with it.
-    expect(diagram()).not.toContain('Fedir')
+    // B could not be loaded: her family is not shown without her.
+    expect(diagram()).toBe('')
+    expect(document.body.textContent).toContain('Try again')
   })
 
   const selected = () =>

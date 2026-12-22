@@ -1,35 +1,34 @@
 <script setup lang="ts">
 import MediaStrip from '../../components/MediaStrip.vue'
 import SourceBadge from '../../components/SourceBadge.vue'
-import { computed, ref, shallowRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import {
   ActionMenu,
   Button,
   Card,
   CardContent,
   CardHeader,
-  EmptyState,
   Icon,
   InlineNotice,
-  Loading,
   Modal,
   ModalFooter,
   PageShell,
   Eyebrow,
-  LoadFailure,
   useAsyncAction,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { isApiError, isNotFoundFailure, requestFailureMessage } from '@inator3000/ui-kit/api'
+import { isApiError, requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../../api/client'
 import type { SourceRecord } from '../../api/contracts'
 import PlaceLines from '../../components/PlaceLines.vue'
+import RecordPageState from '../../components/RecordPageState.vue'
 import SourceDrawer from '../../components/SourceDrawer.vue'
 import { eventPath } from '../../lib/events'
 import { count } from '../../lib/people'
 import { isWebLink, qualityLabel, sourceKindIcon, sourceKindLabel } from '../../lib/sources'
 import { useIsMobile } from '../../lib/viewport'
+import { useRecordPage } from '../../lib/recordPage'
 import { useAuthStore } from '../../stores/auth'
 import { useArchiveImportStore } from '../../stores/archiveImport'
 
@@ -38,46 +37,24 @@ const archive = useArchiveImportStore()
 // A viewer reads: no page offers what the server would refuse.
 const auth = useAuthStore()
 
-const route = useRoute()
 const router = useRouter()
 const isMobile = useIsMobile()
 
-const id = computed(() => String(route.params.id ?? ''))
-const source = shallowRef<SourceRecord | null>(null)
-const loading = ref(true)
-const failure = ref('')
-const notFound = ref(false)
+const {
+  record: source,
+  loading,
+  failure,
+  notFound,
+  load,
+} = useRecordPage<SourceRecord>({
+  load: async (sourceId) => ({ record: await api.source(sourceId) }),
+  failure: 'This source could not be loaded',
+  title: (record) => `${record.label} ${record.title}`,
+  path: (sourceId) => `/sources/${sourceId}`,
+})
 const editing = ref(false)
 const confirming = ref(false)
 const deleteFailure = ref('')
-let generation = 0
-
-async function load() {
-  const mine = ++generation
-  loading.value = true
-  failure.value = ''
-  notFound.value = false
-  try {
-    const record = await api.source(id.value)
-    if (mine !== generation) return
-    source.value = record
-  } catch (error) {
-    if (mine !== generation) return
-    if (isNotFoundFailure(error)) notFound.value = true
-    else failure.value = requestFailureMessage(error, 'This source could not be loaded')
-  } finally {
-    if (mine === generation) loading.value = false
-  }
-}
-watch(
-  id,
-  () => {
-    source.value = null
-    void load()
-  },
-  { immediate: true },
-)
-
 const s = computed(() => source.value)
 const repository = computed(() => {
   const repo = s.value?.repository
@@ -163,166 +140,171 @@ function saved(record: SourceRecord) {
 
 <template>
   <PageShell :padding-bottom="48">
-    <Loading v-if="loading && !s" label="Loading…" />
-    <Card v-else-if="notFound">
-      <EmptyState title="Not in the archive" description="This source may have been deleted.">
-        <template #actions><Button variant="primary" to="/sources">All sources</Button></template>
-      </EmptyState>
-    </Card>
-    <LoadFailure v-else-if="failure && !s" :message="failure" :retrying="loading" @retry="load" />
-
-    <div v-else-if="s" class="fam-stack">
-      <Card
-        ><CardContent padding="even">
-          <div class="source-head" :class="{ 'source-head--phone': isMobile }">
-            <span class="source-head__icon" aria-hidden="true">
-              <Icon :size="22"><component :is="sourceKindIcon(s.kind)" /></Icon>
-            </span>
-            <div class="source-head__copy">
-              <div class="source-head__lead">
-                <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
-                <h1 class="source-head__title">
-                  <SourceBadge class="source-head__label" :source="s" :link="false" />
-                  {{ s.title }}
-                </h1>
-              </div>
-              <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
+    <RecordPageState
+      :shown="!!s"
+      :loading="loading"
+      :failure="failure"
+      :not-found="notFound"
+      gone="This source may have been deleted."
+      list="/sources"
+      list-label="All sources"
+      @retry="load"
+    >
+      <div v-if="s" class="fam-stack">
+        <Card
+          ><CardContent padding="even">
+            <div class="source-head" :class="{ 'source-head--phone': isMobile }">
+              <span class="source-head__icon" aria-hidden="true">
+                <Icon :size="22"><component :is="sourceKindIcon(s.kind)" /></Icon>
+              </span>
+              <div class="source-head__copy">
+                <div class="source-head__lead">
+                  <Eyebrow>Source · {{ sourceKindLabel(s.kind) }}</Eyebrow>
+                  <h1 class="source-head__title">
+                    <SourceBadge class="source-head__label" :source="s" :link="false" />
+                    {{ s.title }}
+                  </h1>
+                </div>
+                <!-- A phone: only the eyebrow and the title beside the icon; this runs the card's
                  full width under them. -->
-              <div class="source-head__more">
-                <div class="source-head__summary">{{ summary }}</div>
+                <div class="source-head__more">
+                  <div class="source-head__summary">{{ summary }}</div>
+                </div>
+              </div>
+              <div v-if="auth.canWrite" class="source-head__actions">
+                <ActionMenu
+                  v-if="isMobile"
+                  variant="quiet"
+                  :options="menu"
+                  aria-label="Source actions"
+                  :disabled="archive.active"
+                  @select="onMenu"
+                />
+                <template v-else>
+                  <Button
+                    variant="quiet"
+                    icon-only
+                    size="medium"
+                    aria-label="Edit"
+                    title="Edit"
+                    :disabled="archive.active"
+                    @click="editing = true"
+                    ><template #icon
+                      ><Icon><component :is="icons.edit" /></Icon></template
+                    ></Button
+                  >
+                  <Button
+                    variant="quiet"
+                    icon-only
+                    size="medium"
+                    tone="danger"
+                    aria-label="Delete"
+                    title="Delete"
+                    :disabled="archive.active"
+                    @click="confirming = true"
+                    ><template #icon
+                      ><Icon><component :is="icons.delete" /></Icon></template
+                    ></Button
+                  >
+                </template>
               </div>
             </div>
-            <div v-if="auth.canWrite" class="source-head__actions">
-              <ActionMenu
-                v-if="isMobile"
-                variant="quiet"
-                :options="menu"
-                aria-label="Source actions"
-                :disabled="archive.active"
-                @select="onMenu"
-              />
-              <template v-else>
-                <Button
-                  variant="quiet"
-                  icon-only
-                  size="medium"
-                  aria-label="Edit"
-                  title="Edit"
-                  :disabled="archive.active"
-                  @click="editing = true"
-                  ><template #icon
-                    ><Icon><component :is="icons.edit" /></Icon></template
-                  ></Button
-                >
-                <Button
-                  variant="quiet"
-                  icon-only
-                  size="medium"
-                  tone="danger"
-                  aria-label="Delete"
-                  title="Delete"
-                  :disabled="archive.active"
-                  @click="confirming = true"
-                  ><template #icon
-                    ><Icon><component :is="icons.delete" /></Icon></template
-                  ></Button
-                >
-              </template>
-            </div>
-          </div>
-          <dl
-            v-if="details.length || s.place || s.place_text || s.url"
-            class="source-head__details"
-          >
-            <template v-for="row in details" :key="row.label">
-              <dt>{{ row.label }}</dt>
-              <dd>{{ row.value }}</dd>
-            </template>
-            <template v-if="s.place || s.place_text">
-              <dt>Place</dt>
-              <dd><PlaceLines :place="s.place" :text="s.place_text" /></dd>
-            </template>
-            <template v-if="s.url">
-              <dt>Link</dt>
-              <dd>
-                <a
-                  v-if="isWebLink(s.url)"
-                  class="source-head__link"
-                  :href="s.url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  >{{ s.url }}<Icon :size="13"><component :is="icons.external" /></Icon></a
-                >
-                <template v-else>{{ s.url }}</template>
-              </dd>
-            </template>
-          </dl>
-        </CardContent></Card
-      >
-
-      <Card>
-        <CardHeader title="Scans" :hint="s.media.length ? String(s.media.length) : ''" />
-        <CardContent
-          ><MediaStrip
-            :media="s.media"
-            :target="{ source_id: s.id }"
-            :of="`${s.label} · ${s.title}`"
-            @changed="load"
-          /></CardContent
-        >
-      </Card>
-
-      <Card>
-        <CardHeader title="What this source shows" :aside="summary" />
-        <CardContent class="source-shows">
-          <p v-if="!s.shows.length" class="source-muted">
-            Nothing cites it yet.<template v-if="auth.canWrite">
-              Cite it from an event, a name or a family.</template
+            <dl
+              v-if="details.length || s.place || s.place_text || s.url"
+              class="source-head__details"
             >
-          </p>
-          <section v-for="person in s.shows" :key="person.person_id" class="source-person">
-            <h2 class="source-person__name">
-              <router-link :to="`/people/${person.person_id}`">{{
-                person.display_name
-              }}</router-link>
-              <span class="fam-years source-person__life">{{ person.lifespan }}</span>
-            </h2>
-            <ul class="source-facts">
-              <li v-for="fact in person.facts" :key="fact.citation.id" class="source-fact">
-                <div class="source-fact__label">
-                  <router-link
-                    v-if="fact.citation.target.event_id"
-                    class="fam-quiet-link"
-                    :to="eventPath(fact.citation.target.event_id)"
-                    >{{
-                      fact.label
-                    }}</router-link
+              <template v-for="row in details" :key="row.label">
+                <dt>{{ row.label }}</dt>
+                <dd>{{ row.value }}</dd>
+              </template>
+              <template v-if="s.place || s.place_text">
+                <dt>Place</dt>
+                <dd><PlaceLines :place="s.place" :text="s.place_text" /></dd>
+              </template>
+              <template v-if="s.url">
+                <dt>Link</dt>
+                <dd>
+                  <a
+                    v-if="isWebLink(s.url)"
+                    class="source-head__link"
+                    :href="s.url"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ s.url }}<Icon :size="13"><component :is="icons.external" /></Icon></a
                   >
-                  <template v-else>{{ fact.label }}</template>
-                </div>
-                <div
-                  v-if="fact.citation.page || fact.citation.quality"
-                  class="fam-row-sub source-fact__meta"
-                >
-                  {{
-                    [fact.citation.page, qualityLabel(fact.citation.quality)].filter(Boolean).join(' · ')
-                  }}
-                </div>
-                <blockquote v-if="fact.citation.excerpt" class="source-fact__excerpt">{{
-                  fact.citation.excerpt
-                }}</blockquote>
-                <p v-if="fact.citation.note" class="source-fact__note">{{ fact.citation.note }}</p>
-              </li>
-            </ul>
-          </section></CardContent
+                  <template v-else>{{ s.url }}</template>
+                </dd>
+              </template>
+            </dl>
+          </CardContent></Card
         >
-      </Card>
 
-      <Card v-if="s.note">
-        <CardHeader title="Note" />
-        <CardContent><p class="source-note">{{ s.note }}</p></CardContent>
-      </Card>
-    </div>
+        <Card>
+          <CardHeader title="Scans" :hint="s.media.length ? String(s.media.length) : ''" />
+          <CardContent
+            ><MediaStrip
+              :media="s.media"
+              :target="{ source_id: s.id }"
+              :of="`${s.label} · ${s.title}`"
+              @changed="load"
+            /></CardContent
+          >
+        </Card>
+
+        <Card>
+          <CardHeader title="What this source shows" :aside="summary" />
+          <CardContent class="source-shows">
+            <p v-if="!s.shows.length" class="source-muted">
+              Nothing cites it yet.<template v-if="auth.canWrite">
+                Cite it from an event, a name or a family.</template
+              >
+            </p>
+            <section v-for="person in s.shows" :key="person.person_id" class="source-person">
+              <h2 class="source-person__name">
+                <router-link :to="`/people/${person.person_id}`">{{
+                  person.display_name
+                }}</router-link>
+                <span class="fam-years source-person__life">{{ person.lifespan }}</span>
+              </h2>
+              <ul class="source-facts">
+                <li v-for="fact in person.facts" :key="fact.citation.id" class="source-fact">
+                  <div class="source-fact__label">
+                    <router-link
+                      v-if="fact.citation.target.event_id"
+                      class="fam-quiet-link"
+                      :to="eventPath(fact.citation.target.event_id)"
+                      >{{
+                        fact.label
+                      }}</router-link
+                    >
+                    <template v-else>{{ fact.label }}</template>
+                  </div>
+                  <div
+                    v-if="fact.citation.page || fact.citation.quality"
+                    class="fam-row-sub source-fact__meta"
+                  >
+                    {{
+                      [fact.citation.page, qualityLabel(fact.citation.quality)].filter(Boolean).join(' · ')
+                    }}
+                  </div>
+                  <blockquote v-if="fact.citation.excerpt" class="source-fact__excerpt">{{
+                    fact.citation.excerpt
+                  }}</blockquote>
+                  <p v-if="fact.citation.note" class="source-fact__note">{{
+                    fact.citation.note
+                  }}</p>
+                </li>
+              </ul>
+            </section></CardContent
+          >
+        </Card>
+
+        <Card v-if="s.note">
+          <CardHeader title="Note" />
+          <CardContent><p class="source-note">{{ s.note }}</p></CardContent>
+        </Card>
+      </div>
+    </RecordPageState>
 
     <SourceDrawer v-if="s" v-model:show="editing" :source="s" @saved="saved" />
     <Modal
