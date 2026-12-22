@@ -30,6 +30,7 @@ from app.contracts.people import (
     PersonPageOut,
     PersonPatch,
     PersonSort,
+    ResearchList,
     Sex,
 )
 from app.infrastructure.file_store import get_file_store
@@ -85,6 +86,13 @@ async def list_people(
         description="Only the people in the caller's own Close family (false: only those not "
         "in it)",
     ),
+    research: ResearchList | None = Query(
+        default=None,
+        description="Only the people one of the Dashboard's research to-do rows counts: a "
+        "possible duplicate, no birth date, deceased with no death recorded, no photo or no "
+        "recent one, a patronymic or surname to add, an unknown sex. Nobody while the archive "
+        "has that research suggestion group off",
+    ),
     sort: PersonSort = Query(
         default=PersonSort.NAME,
         description=(
@@ -110,6 +118,7 @@ async def list_people(
         missing=missing_parents,
         unsourced=unsourced,
         close=close,
+        research=research,
         sort=sort,
         limit=limit,
         cursor=cursor,

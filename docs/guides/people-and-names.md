@@ -122,6 +122,7 @@ transliteration standard (KMU 2010).
 | Conflicts | People with conflicting claims ([Sources](./sources#proof-marks)) |
 | Missing parents | People with a missing parent in their birth family |
 | Unsourced | People with at least one fact that has no source |
+| Research to-do | The people behind a row of the Dashboard's [Research to-do](./research): possible duplicates, no birth date, and so on |
 | Close family | Your own [close family](./close-family) list |
 
 Once a home person is set, the default sort order is **Closest to you**: the

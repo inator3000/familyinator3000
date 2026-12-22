@@ -98,4 +98,23 @@ describe('People and the address', () => {
     expect(router.currentRoute.value.fullPath).toBe('/people')
     expect(listRequests().at(-1)?.searchParams.has('missing_parents')).toBe(false)
   })
+  it('lists the people of a to-do row of the Dashboard, and says so in its filters', async () => {
+    const router = createRouter({
+      history: createMemoryHistory(),
+      routes: [{ path: '/people', component: PeopleView }],
+    })
+    await router.push('/people?research=duplicates')
+    wrapper = mount(
+      { template: '<router-view />' },
+      { global: { plugins: [router] }, attachTo: document.body },
+    )
+    await flushPromises()
+    expect(listRequests().at(-1)?.searchParams.get('research')).toBe('duplicates')
+    expect(document.body.textContent).toContain('Nobody matches')
+
+    // An unknown value from an old link is no filter.
+    await router.push('/people?research=everything')
+    await flushPromises()
+    expect(listRequests().at(-1)?.searchParams.has('research')).toBe(false)
+  })
 })

@@ -10,9 +10,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.application.archive import store, views
 from app.application.archive.kinship import kinship_engine
+from app.application.archive.suggestions import on_list, research_data
 from app.application.archive.summaries import Snapshot, snapshot
 from app.application.tree.cities import city
-from app.contracts.people import PersonOut, PersonPageOut, PersonSort, Sex
+from app.contracts.people import PersonOut, PersonPageOut, PersonSort, ResearchList, Sex
 from app.domain import names as name_rules
 
 PERSON_CURSORS = {
@@ -98,6 +99,7 @@ async def list_people(
     missing: bool | None,
     unsourced: bool | None = None,
     close: bool | None = None,
+    research: ResearchList | None = None,
     sort: PersonSort,
     limit: int,
     cursor: str | None,
@@ -124,10 +126,13 @@ async def list_people(
     }
     if close is not None:
         query["close"] = close
+    if research is not None:
+        query["research"] = research.value
     after = codec.decode(cursor, query=query) if cursor else None
     snap = await snapshot(db, workspace.workspace_id)
     # The caller's own Close family: the rows' heart, and the filter.
     mine = await store.close_person_ids(db, workspace.workspace_id, workspace.actor_id)
+    data = None if research is None else await research_data(db, snap)
     kin = None
     if sort is PersonSort.KIN:
         home = await store.home_person_id(db, workspace.workspace_id, workspace.actor_id)
@@ -152,6 +157,8 @@ async def list_people(
         if unsourced is not None and has_unsourced(summary) != unsourced:
             continue
         if close is not None and (person_id in mine) != close:
+            continue
+        if data is not None and research and not on_list(snap, data, person_id, research.value):
             continue
         selected.append((_sort_key(snap, person_id, sort, kin), person_id))
     descending = sort is PersonSort.UPDATED

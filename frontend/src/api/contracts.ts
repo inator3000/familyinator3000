@@ -105,6 +105,8 @@ export type StepParent = Component<'StepParentOut'>
 export type StepChild = Component<'StepChildOut'>
 export type PersonPage = SuccessJson<'/api/people', 'get'>
 export type PersonListQuery = Query<'/api/people'>
+/** The Dashboard's to-do rows that open as a list of people. */
+export type ResearchList = NonNullable<PersonListQuery['research']>
 export type PersonInput = JsonRequest<'/api/people', 'post'>
 export type RelativeInput = JsonRequest<'/api/people/{person_id}/relatives', 'post'>
 export type RelativeAdded = SuccessJson<'/api/people/{person_id}/relatives', 'post'>

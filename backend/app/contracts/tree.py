@@ -469,7 +469,9 @@ class ResearchOut(StrictResponseModel):
         description="People whose birth family lacks a parent: the count of "
         "`GET /api/people?missing_parents=true`"
     )
-    without_birth_date: int
+    without_birth_date: int = Field(
+        description="People without a birth date: the count of `GET /api/people?research=birth`"
+    )
     with_conflicts: int
     unsourced_facts: int = Field(
         description="Facts without a source: unsourced_events + unsourced_names"
@@ -481,19 +483,25 @@ class ResearchOut(StrictResponseModel):
         "`GET /api/people?unsourced=true`"
     )
     without_sources: int = Field(description="People with no citation at all (sourced false)")
-    photo: int = Field(description="People with a Photo gap (the person's `photo` is not null)")
+    photo: int = Field(
+        description="People with a Photo gap (the person's `photo` is not null): the count of "
+        "`GET /api/people?research=photo`"
+    )
     possible_duplicates: int = Field(
-        description="People with a possible duplicate (a `duplicate` suggestion)"
+        description="People with a possible duplicate (a `duplicate` suggestion): the count of "
+        "`GET /api/people?research=duplicates`"
     )
     without_death: int = Field(
-        description="People not living with no death recorded (a `death` suggestion)"
+        description="People not living with no death recorded (a `death` suggestion): the "
+        "count of `GET /api/people?research=death`"
     )
     sex_unknown: int = Field(
-        description="People whose sex is unknown and not answered Keep unknown (a `sex` suggestion)"
+        description="People whose sex is unknown and not answered Keep unknown (a `sex` "
+        "suggestion): the count of `GET /api/people?research=sex`"
     )
     names_to_add: int = Field(
         description="People with a patronymic or a surname to add (a `patronymic` or "
-        "`surname` suggestion)"
+        "`surname` suggestion): the count of `GET /api/people?research=names`"
     )
 
 

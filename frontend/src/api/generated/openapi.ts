@@ -7389,6 +7389,12 @@ export interface components {
             short_name: string | null;
         };
         /**
+         * ResearchList
+         * @description The Dashboard's research to-do rows that open as a list of people.
+         * @enum {string}
+         */
+        ResearchList: "duplicates" | "birth" | "death" | "photo" | "names" | "sex";
+        /**
          * ResearchOut
          * @description Each counter is 0 while the archive has its research suggestion group off (`GET
          *     /api/research-settings`): parents (without_parents, missing_parents), birth
@@ -7404,22 +7410,22 @@ export interface components {
             missing_parents: number;
             /**
              * Names To Add
-             * @description People with a patronymic or a surname to add (a `patronymic` or `surname` suggestion)
+             * @description People with a patronymic or a surname to add (a `patronymic` or `surname` suggestion): the count of `GET /api/people?research=names`
              */
             names_to_add: number;
             /**
              * Photo
-             * @description People with a Photo gap (the person's `photo` is not null)
+             * @description People with a Photo gap (the person's `photo` is not null): the count of `GET /api/people?research=photo`
              */
             photo: number;
             /**
              * Possible Duplicates
-             * @description People with a possible duplicate (a `duplicate` suggestion)
+             * @description People with a possible duplicate (a `duplicate` suggestion): the count of `GET /api/people?research=duplicates`
              */
             possible_duplicates: number;
             /**
              * Sex Unknown
-             * @description People whose sex is unknown and not answered Keep unknown (a `sex` suggestion)
+             * @description People whose sex is unknown and not answered Keep unknown (a `sex` suggestion): the count of `GET /api/people?research=sex`
              */
             sex_unknown: number;
             /**
@@ -7444,11 +7450,14 @@ export interface components {
             unsourced_people: number;
             /** With Conflicts */
             with_conflicts: number;
-            /** Without Birth Date */
+            /**
+             * Without Birth Date
+             * @description People without a birth date: the count of `GET /api/people?research=birth`
+             */
             without_birth_date: number;
             /**
              * Without Death
-             * @description People not living with no death recorded (a `death` suggestion)
+             * @description People not living with no death recorded (a `death` suggestion): the count of `GET /api/people?research=death`
              */
             without_death: number;
             /**
@@ -24366,6 +24375,8 @@ export interface operations {
                 unsourced?: boolean | null;
                 /** @description Only the people in the caller's own Close family (false: only those not in it) */
                 close?: boolean | null;
+                /** @description Only the people one of the Dashboard's research to-do rows counts: a possible duplicate, no birth date, deceased with no death recorded, no photo or no recent one, a patronymic or surname to add, an unknown sex. Nobody while the archive has that research suggestion group off */
+                research?: components["schemas"]["ResearchList"] | null;
                 /** @description kin: the caller's Home person first, then their partners and blood relatives (half-siblings too) by the length of the line, then everyone joined only through a marriage (in-laws, step relatives, relatives by marriage) by the steps between them in the family graph (a step: parents, siblings, partners, children), unconnected people last, ties by name; without a Home person the same as name. A next-page cursor of the steps-only order is refused. name: surname, then given name; birth: oldest first; updated: newest first */
                 sort?: components["schemas"]["PersonSort"];
                 limit?: number;

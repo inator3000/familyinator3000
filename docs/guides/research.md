@@ -11,7 +11,10 @@ duplicate. All lists in the app use the same set of rules.
 | **A person's page** | **Research suggestions**, with the next steps for that person |
 | **The tree panel** | The same list for the person you click |
 | **Tree cards** | In [Research & edit](./tree#research-edit) mode: a count on each card, and the legend as a filter |
-| **The Dashboard** | **Research to-do**: the number of people each check applies to, for checks that apply to at least one person |
+| **The Dashboard** | **Research to-do**: the number of people each check applies to, for checks that apply to at least one person. Each row opens those people in **People** |
+| **People** | The **Research to-do** filter: possible duplicates, no birth date, and so on |
+
+Owners and editors see the suggestions. A viewer sees the numbers and the lists.
 
 ## Checks
 
@@ -42,6 +45,10 @@ at most two years apart or the same parents.
   comparison.
 - **Not a duplicate** hides the pair permanently, including after either
   person is merged.
+
+To find them all, open **People** and choose **Research to-do → Possible
+duplicates**, or click the row on the Dashboard. A finished import with
+possible duplicates has a button that opens the same list.
 
 Each person shows at most 10 possible duplicates, with the closest birth
 dates first.

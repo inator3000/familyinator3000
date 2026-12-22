@@ -152,7 +152,10 @@ describe('the Dashboard', () => {
     expect(text()).not.toContain('Import GEDCOM')
     expect(
       [...document.body.querySelectorAll('[role="search"], input')].filter(
-        (element) => !element.closest('dialog:not([open])'),
+        (element) =>
+          !element.closest('dialog:not([open])') &&
+          // Nobody is the home person yet: the card finds the reader by name.
+          element.getAttribute('aria-label') !== 'Search for yourself',
       ),
     ).toEqual([])
   })
@@ -209,6 +212,38 @@ describe('the Dashboard', () => {
     expect(text()).not.toContain('without a photo')
   })
 
+  // A count that leads nowhere leaves the reader to open people one by one.
+  it('opens each research check as the list of people it counts', async () => {
+    photos = 1
+    checks = {
+      missing_parents: 1,
+      with_conflicts: 1,
+      possible_duplicates: 2,
+      unsourced_facts: 1,
+      unsourced_people: 1,
+      without_birth_date: 1,
+      without_death: 1,
+      names_to_add: 1,
+      sex_unknown: 1,
+    }
+    await mountDashboard()
+    const card = [...document.body.querySelectorAll('.ik-card')].find((one) =>
+      one.textContent?.includes('Research to-do'),
+    )!
+    const links = [...card.querySelectorAll('a')].map((link) => link.getAttribute('href'))
+    expect(links).toEqual([
+      '/people?missing_parents=true',
+      '/people?conflicts=true',
+      '/people?research=duplicates',
+      '/people?unsourced=true',
+      '/people?research=birth',
+      '/people?research=death',
+      '/people?research=photo',
+      '/people?research=names',
+      '/people?research=sex',
+    ])
+  })
+
   it('leaves the research card out when every check is at 0', async () => {
     await mountDashboard()
     expect(text()).toContain('Archive')
@@ -232,5 +267,73 @@ describe('the Dashboard', () => {
     await mountDashboard()
     expect(text()).toContain('1 generation · 1908–2017')
     expect(text()).not.toContain('1 generations')
+  })
+})
+
+describe('«Who here is you?» on the Dashboard', () => {
+  const hanna = summary({ id: 'p-hanna', display_name: 'Hanna Testenko', living: true })
+  let failing = false
+  beforeEach(() => {
+    failing = false
+    const rest = mocks.fetcher.getMockImplementation()!
+    mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+      const url = urlOf(input)
+      if (url.pathname !== '/api/people') return rest(input, init)
+      if (failing) return Response.json({ detail: 'down' }, { status: 503 })
+      const q = url.searchParams.get('q')
+      const items = q === null ? [zoriana] : q === 'Hanna' ? [hanna] : []
+      return Response.json({ items, total: items.length, has_more: false, next_cursor: null })
+    })
+  })
+  const card = () =>
+    [...document.body.querySelectorAll<HTMLElement>('.ik-card')].find((one) =>
+      one.textContent?.includes('Choose your home person'),
+    )!
+  async function type(text: string) {
+    const box = card().querySelector<HTMLInputElement>('input')!
+    box.value = text
+    box.dispatchEvent(new Event('input'))
+    await flushPromises()
+  }
+
+  it('finds anyone living by name, not only the last edited, and sets them', async () => {
+    await mountDashboard()
+    await vi.waitFor(() => expect(card().textContent).toContain('Zoriana Testenko'))
+
+    await type('Hanna')
+    await vi.waitFor(() => expect(card().textContent).toContain('Hanna Testenko'))
+    expect(card().textContent).not.toContain('Zoriana Testenko')
+    const asked = mocks.fetcher.mock.calls
+      .map(([input]) => urlOf(input))
+      .filter((url) => url.pathname === '/api/people')
+    // Nobody who has died is offered as «you».
+    expect(asked.every((url) => url.searchParams.get('living') === 'true')).toBe(true)
+
+    ;[...card().querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'This is me')!
+      .click()
+    await flushPromises()
+    const [, set] = mocks.fetcher.mock.calls.find(
+      ([input, init]) => urlOf(input).pathname === '/api/me/home-person' && init?.method === 'PUT',
+    )!
+    expect(JSON.parse(String(set.body))).toEqual({ person_id: 'p-hanna' })
+  })
+
+  it('says nobody is found only once the server has said so, and a failure as a failure', async () => {
+    await mountDashboard()
+    await type('Nobody')
+    expect(card().textContent).not.toContain('Nobody living by that name')
+    await vi.waitFor(() => expect(card().textContent).toContain('Nobody living by that name'))
+
+    failing = true
+    await type('Hanna')
+    await vi.waitFor(() => expect(card().textContent).toContain('Try again'))
+    expect(card().textContent).not.toContain('Nobody living by that name')
+
+    failing = false
+    ;[...card().querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Try again')!
+      .click()
+    await vi.waitFor(() => expect(card().textContent).toContain('Hanna Testenko'))
   })
 })

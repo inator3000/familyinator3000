@@ -308,3 +308,66 @@ async def test_one_rule_for_the_cards_the_page_and_the_dashboard(api_database):
     assert board["without_death"] == having("death")
     assert board["sex_unknown"] == having("sex")
     assert board["names_to_add"] == having("patronymic", "surname")
+
+
+# The to-do rows that open as a list of people, by the counter each one opens from.
+LISTS = {
+    "duplicates": ("possible_duplicates", {"duplicate"}),
+    "birth": ("without_birth_date", {"birth"}),
+    "death": ("without_death", {"death"}),
+    "photo": ("photo", {"photo"}),
+    "names": ("names_to_add", {"patronymic", "surname"}),
+    "sex": ("sex_unknown", {"sex"}),
+}
+
+
+async def test_each_to_do_row_lists_the_people_it_counts(api_database):
+    alice = await member(api_database, "alice")
+    family = await kovalenko(alice)
+    ostap = await alice.person(name("Остап", "Подвійний"), birth=vital("1890"))
+    twin = await alice.person(name("Ostap", "Podviinyi"), birth=vital("1891"))
+    await alice.person(name("Невідома"))
+    tree = await alice.ok("GET", "/api/tree", focus=family["mykola"], up=8, down=8, mode="all")
+    board = (await alice.ok("GET", "/api/dashboard"))["research"]
+
+    for research, (counter, kinds) in LISTS.items():
+        found = await alice.ok("GET", "/api/people", research=research)
+        listed = {person["id"] for person in found["items"]}
+        assert found["total"] == len(listed) == board[counter], research
+        assert {p["id"] for p in tree["people"] if set(p["suggestions"]) & kinds} == {
+            p["id"] for p in tree["people"] if p["id"] in listed
+        }, research
+
+    duplicates = await alice.ok("GET", "/api/people", research="duplicates")
+    assert {p["id"] for p in duplicates["items"]} == {ostap["id"], twin["id"]}
+
+
+async def test_a_to_do_list_pages_and_joins_the_other_filters(api_database):
+    alice = await member(api_database, "alice")
+    for year in ("1890", "1891", "1892"):
+        await alice.person(name("Остап", "Подвійний"), birth=vital(year))
+    await alice.person(name("Остап", "Інший"), birth=vital("1890"))
+
+    first = await alice.ok("GET", "/api/people", research="duplicates", limit=2)
+    rest = await alice.ok(
+        "GET", "/api/people", research="duplicates", limit=2, cursor=first["next_cursor"]
+    )
+    assert (first["total"], len(first["items"]), len(rest["items"])) == (3, 2, 1)
+    # A cursor belongs to its own list.
+    status, _code, _params = await alice.refused(
+        "GET", "/api/people", limit=2, cursor=first["next_cursor"]
+    )
+    assert status == 400
+    assert (await alice.ok("GET", "/api/people", research="duplicates", q="Інший"))["total"] == 0
+
+
+async def test_not_a_duplicate_and_a_group_turned_off_empty_the_list(api_database):
+    alice = await member(api_database, "alice")
+    ostap = await alice.person(name("Остап", "Подвійний"), birth=vital("1890"))
+    twin = await alice.person(name("Остап", "Подвійний"), birth=vital("1891"))
+    await alice.ok("PATCH", "/api/research-settings", {"group": "photo", "on": False})
+    assert (await alice.ok("GET", "/api/people", research="photo"))["total"] == 0
+    assert (await alice.ok("GET", "/api/people", research="duplicates"))["total"] == 2
+
+    await alice.ok("POST", f"/api/people/{ostap['id']}/not-duplicate", {"other": twin["id"]})
+    assert (await alice.ok("GET", "/api/people", research="duplicates"))["total"] == 0

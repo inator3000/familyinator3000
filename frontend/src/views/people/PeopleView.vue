@@ -26,7 +26,7 @@ import {
 } from '@inator3000/ui-kit/v2'
 import { useIsMobile } from '../../lib/viewport'
 import { api } from '../../api/client'
-import type { PersonListItem, PersonSummary, Sex } from '../../api/contracts'
+import type { PersonListItem, PersonSummary, ResearchList, Sex } from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import CloseSuggestDialog from '../../components/CloseSuggestDialog.vue'
 import ImportDialog from '../../components/imports/ImportDialog.vue'
@@ -47,6 +47,15 @@ const router = useRouter()
 type Sort = 'kin' | 'name' | 'birth' | 'updated'
 const SUGGEST_HINT =
   'Suggestions come from your Home person: open your own page and choose ⋯ → Set as home person.'
+/** What the Dashboard's to-do rows count, as lists of people. */
+const RESEARCH: { value: ResearchList; label: string }[] = [
+  { value: 'duplicates', label: 'Possible duplicates' },
+  { value: 'birth', label: 'No birth date' },
+  { value: 'death', label: 'Deceased, no death recorded' },
+  { value: 'photo', label: 'No photo, or no recent one' },
+  { value: 'names', label: 'Patronymic or surname missing' },
+  { value: 'sex', label: 'Sex unknown' },
+]
 const SEXES: readonly string[] = ['male', 'female', 'other', 'unknown']
 const pick = <T extends string>(
   value: string | null | undefined,
@@ -68,6 +77,12 @@ const fromAddress = () => ({
     | ''
     | 'true',
   unsourced: (firstQueryValue(route.query.unsourced) === 'true' ? 'true' : '') as '' | 'true',
+  // One of the Dashboard's to-do rows (?research=duplicates).
+  research: pick<'' | ResearchList>(
+    firstQueryValue(route.query.research),
+    RESEARCH.map((one) => one.value),
+    '',
+  ),
   // The member's own Close family (the Home card and the Timeline's Upcoming link here
   // with ?close=true).
   close: firstQueryValue(route.query.close) === 'true',
@@ -84,6 +99,7 @@ const sex = ref(initial.sex)
 const conflicts = ref(initial.conflicts)
 const missingParents = ref(initial.missingParents)
 const unsourced = ref(initial.unsourced)
+const research = ref(initial.research)
 const close = ref(initial.close)
 const suggesting = ref(false)
 const sort = ref(initial.sort)
@@ -103,6 +119,7 @@ const sexOptions = [
   { value: 'other', label: 'Other' },
   { value: 'unknown', label: 'Unknown' },
 ]
+const researchOptions = [{ value: '', label: 'Everyone' }, ...RESEARCH]
 const yesNo = [
   { value: '', label: 'Everyone' },
   { value: 'true', label: 'Only those' },
@@ -116,9 +133,14 @@ const sortOptions = computed<{ value: Sort; label: string }[]>(() => [
 
 const activeFilters = computed(
   () =>
-    [living.value, sex.value, conflicts.value, missingParents.value, unsourced.value].filter(
-      Boolean,
-    ).length,
+    [
+      living.value,
+      sex.value,
+      conflicts.value,
+      missingParents.value,
+      unsourced.value,
+      research.value,
+    ].filter(Boolean).length,
 )
 const filtered = computed(() => !!query.value.trim() || activeFilters.value > 0 || close.value)
 // The Close family filter alone and nobody in it: the list itself is empty.
@@ -130,6 +152,7 @@ function resetFilters() {
   conflicts.value = ''
   missingParents.value = ''
   unsourced.value = ''
+  research.value = ''
 }
 
 const pager = useCursorPager<PersonListItem>({
@@ -142,6 +165,7 @@ const pager = useCursorPager<PersonListItem>({
         conflicts: conflicts.value ? true : undefined,
         missing_parents: missingParents.value ? true : undefined,
         unsourced: unsourced.value ? true : undefined,
+        research: research.value || undefined,
         close: close.value ? true : undefined,
         sort: sort.value,
         limit: 50,
@@ -170,6 +194,7 @@ function reload() {
       conflicts: conflicts.value || undefined,
       missing_parents: missingParents.value || undefined,
       unsourced: unsourced.value || undefined,
+      research: research.value || undefined,
       close: close.value ? 'true' : undefined,
       sort: sort.value === defaultSort.value ? undefined : sort.value,
     },
@@ -184,7 +209,7 @@ watch(query, () => {
   clearTimeout(searchTimer)
   if (started) searchTimer = setTimeout(reload, 250)
 })
-watch([living, sex, conflicts, missingParents, unsourced, close, sort], () => {
+watch([living, sex, conflicts, missingParents, unsourced, research, close, sort], () => {
   if (started) reload()
 })
 // The address can change under the page (the menu, back / forward): follow it. Values
@@ -199,6 +224,7 @@ watch(
     conflicts.value = next.conflicts
     missingParents.value = next.missingParents
     unsourced.value = next.unsourced
+    research.value = next.research
     close.value = next.close
     sort.value = next.sort
   },
@@ -268,6 +294,14 @@ const headerMenu = computed(() => [
       ]
     : []),
 ])
+/** From a finished import: its possible duplicates, in this list. */
+function showDuplicates() {
+  importing.value = false
+  query.value = ''
+  resetFilters()
+  close.value = false
+  research.value = 'duplicates'
+}
 function onHeaderMenu(key: string | number) {
   if (key === 'import') importing.value = true
   else if (key === 'suggest') suggesting.value = true
@@ -354,6 +388,9 @@ watch(
             <FilterField label="Without a source">
               <Select v-model="unsourced" :options="yesNo" />
             </FilterField>
+            <FilterField label="Research to-do">
+              <Select v-model="research" :options="researchOptions" />
+            </FilterField>
             <template #trailing>
               <Button
                 variant="soft"
@@ -433,7 +470,7 @@ watch(
     </div>
 
     <AddPersonDrawer v-model:show="adding" :target="target" @saved="added" />
-    <ImportDialog v-model:show="importing" @changed="pager.reset()" />
+    <ImportDialog v-model:show="importing" @changed="pager.reset()" @duplicates="showDuplicates" />
     <CloseSuggestDialog v-model:show="suggesting" @added="pager.reset()" />
   </PageShell>
 </template>

@@ -97,7 +97,7 @@ const items = computed<ReviewItem[]>(() => {
       icon: icons.copy,
       tone: 'warning',
       title: n(p.duplicates.count, 'possible duplicate'),
-      text: 'The same name in any script and a birth within two years of someone already in the archive (or in the file twice: such a birth, or the same parents), as Research suggests duplicates. They import as separate people; merge them later.',
+      text: 'The same name in any script and a birth within two years of someone already in the archive (or in the file twice: such a birth, or the same parents), as Research suggests duplicates. They import as separate people; the finished import opens a list of them to compare and merge.',
       examples: p.duplicates.examples,
     })
   }

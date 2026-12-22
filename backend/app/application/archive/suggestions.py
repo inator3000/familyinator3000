@@ -58,6 +58,14 @@ COUNTER_GROUPS: dict[str, str] = {
 }
 
 
+# The people behind each to-do row that opens as a list: whoever has one of these
+# suggestions. The Dashboard's counters and the list use this one rule.
+RESEARCH_LISTS: dict[str, frozenset[str]] = {
+    group: frozenset(SUGGESTION_GROUPS[group])
+    for group in ("duplicates", "birth", "death", "photo", "names", "sex")
+}
+
+
 async def groups_off(db: AsyncSession, workspace_id: UUID) -> list[str]:
     """The groups the archive turned off, in the switches' order."""
 
@@ -319,3 +327,9 @@ def kinds(snap: Snapshot, data: ResearchData, person_id: UUID) -> list[str]:
     """The kinds of the person's suggestions, one per suggestion (the tree card's count)."""
 
     return [item["kind"] for item in suggestions(snap, data, person_id)]
+
+
+def on_list(snap: Snapshot, data: ResearchData, person_id: UUID, research: str) -> bool:
+    """Whether the person is on this to-do list (``RESEARCH_LISTS``)."""
+
+    return not RESEARCH_LISTS[research].isdisjoint(kinds(snap, data, person_id))

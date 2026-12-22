@@ -116,6 +116,17 @@ LIVING_RULE = (
 )
 
 
+class ResearchList(StrEnum):
+    """The Dashboard's research to-do rows that open as a list of people."""
+
+    DUPLICATES = "duplicates"
+    BIRTH = "birth"
+    DEATH = "death"
+    PHOTO = "photo"
+    NAMES = "names"
+    SEX = "sex"
+
+
 class PersonSort(StrEnum):
     KIN = "kin"
     NAME = "name"

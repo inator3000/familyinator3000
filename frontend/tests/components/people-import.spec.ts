@@ -237,6 +237,30 @@ describe('the import on People', () => {
     expect(importDialog()?.textContent).toContain('Drop a GEDCOM file or a ZIP here')
   })
 
+  it("leads from a finished import to the archive's possible duplicates", async () => {
+    jobs = [running()]
+    await visit('/people?import=1', true)
+    jobs = [
+      {
+        ...finishedRun(),
+        preview: { duplicates: { count: 2, examples: [] } },
+      } as unknown as ImportRecord,
+    ]
+    // Closed while it ran, opened again after it ended.
+    buttons(/^Close$/)[0]!.click()
+    await flushPromises()
+    buttons(/^Import GEDCOM$/)[0]!.click()
+    await flushPromises()
+    buttons(/^See possible duplicates$/)[0]!.click()
+    await flushPromises()
+
+    expect(importDialog()).toBeNull()
+    expect(router.currentRoute.value.query).toEqual({ research: 'duplicates' })
+    expect(new URL(sent('GET', '/people').at(-1)!.url).searchParams.get('research')).toBe(
+      'duplicates',
+    )
+  })
+
   it('opens from the "..." menu on a phone', async () => {
     window.happyDOM?.setViewport({ width: 390, height: 844 })
     await visit()

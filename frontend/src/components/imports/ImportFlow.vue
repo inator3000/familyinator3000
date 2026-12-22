@@ -51,6 +51,8 @@ const emit = defineEmits<{
   busy: [value: boolean]
   // An import or an undo ended: the archive changed under the page.
   changed: []
+  // Show the archive's possible duplicates in the list under the popup.
+  duplicates: []
 }>()
 
 const auth = useAuthStore()
@@ -337,6 +339,16 @@ watch(
                 ><Icon aria-hidden="true"><component :is="icons.tree" /></Icon></template
               >
               Open the tree
+            </Button>
+            <Button
+              v-if="current.preview?.duplicates.count"
+              variant="soft"
+              @click="emit('duplicates')"
+            >
+              <template #icon
+                ><Icon aria-hidden="true"><component :is="icons.copy" /></Icon></template
+              >
+              See possible duplicates
             </Button>
             <Button variant="soft" @click="startOver">Import another file</Button>
           </div>

@@ -10,7 +10,7 @@ import ImportFlow from './ImportFlow.vue'
 const DEMO_IMPORT_OFF =
   'GEDCOM import is off in the demo: it takes a file. Settings → Archive still exports one.'
 const show = defineModel<boolean>('show', { required: true })
-const emit = defineEmits<{ changed: [] }>()
+const emit = defineEmits<{ changed: []; duplicates: [] }>()
 
 // An upload or an attach runs in this tab: closing would drop it.
 const busy = ref(false)
@@ -33,6 +33,7 @@ watch(show, (open) => {
       v-model:running="running"
       @busy="(value: boolean) => (busy = value)"
       @changed="emit('changed')"
+      @duplicates="emit('duplicates')"
     />
   </Modal>
 </template>

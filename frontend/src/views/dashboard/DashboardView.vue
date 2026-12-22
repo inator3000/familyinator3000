@@ -32,6 +32,7 @@ import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawe
 import Portrait from '../../components/Portrait.vue'
 import ProofMark from '../../components/ProofMark.vue'
 import FamilyDiagram from '../../components/FamilyDiagram.vue'
+import HomePersonPick from '../../components/HomePersonPick.vue'
 import UpcomingRows from '../../components/UpcomingRows.vue'
 import { localDay } from '../../lib/dates'
 import { count, lifeLine } from '../../lib/people'
@@ -81,10 +82,21 @@ async function load() {
   failure.value = ''
   loadedDay = localDay()
   try {
-    const [answer] = await Promise.all([api.dashboard(), treeSettings.ensure()])
+    // Everything above the fold together, so nothing moves under the reader's finger: the home
+    // person's diagram and the Upcoming card (both answer a failure in their own card).
+    const [answer, family] = await Promise.all([
+      api.dashboard(),
+      api.homePerson().then(
+        (home) => (home.person ? fetchFamily(home.person.id) : null),
+        () => null,
+      ),
+      loadUpcoming(),
+      treeSettings.ensure(),
+    ])
+    const homeId = answer.home?.person.id
+    const diagram = homeId && family?.personId !== homeId ? await fetchFamily(homeId) : family
     board.value = answer
-    void loadUpcoming()
-    showFamily(answer.home ? await fetchFamily(answer.home.person.id) : null)
+    showFamily(homeId ? diagram : null)
   } catch (error) {
     failure.value = requestFailureMessage(error, 'The dashboard could not be loaded')
   } finally {
@@ -192,9 +204,9 @@ interface ResearchItem {
   /** The bold part: "3 people", "12 facts". */
   lead: string
   text: string
-  to: { path: string; query: Record<string, string> } | null
+  to: { path: string; query: Record<string, string> }
 }
-/** The rows without a list to open, by what they count. */
+/** Each row's icon, by what it counts. */
 const ICONS: Partial<Record<ResearchItem['key'], Component>> = {
   conflicts: icons.alert,
   duplicates: icons.copy,
@@ -228,7 +240,7 @@ const research = computed(() => {
       count: r.possible_duplicates,
       lead: people(r.possible_duplicates),
       text: 'with a possible duplicate',
-      to: null,
+      to: { path: '/people', query: { research: 'duplicates' } },
     },
     {
       key: 'unsourced',
@@ -242,36 +254,35 @@ const research = computed(() => {
       count: r.without_birth_date,
       lead: people(r.without_birth_date),
       text: 'without a birth date',
-      to: null,
+      to: { path: '/people', query: { research: 'birth' } },
     },
     {
       key: 'death',
       count: r.without_death,
       lead: people(r.without_death),
       text: 'deceased, with no death recorded',
-      to: null,
+      to: { path: '/people', query: { research: 'death' } },
     },
     {
-      // The tree's research mode lists them (its Photo filter).
       key: 'photo',
       count: r.photo,
       lead: people(r.photo),
       text: 'without a photo or a recent one',
-      to: null,
+      to: { path: '/people', query: { research: 'photo' } },
     },
     {
       key: 'names',
       count: r.names_to_add,
       lead: people(r.names_to_add),
       text: 'with a patronymic or a surname to add',
-      to: null,
+      to: { path: '/people', query: { research: 'names' } },
     },
     {
       key: 'sex',
       count: r.sex_unknown,
       lead: people(r.sex_unknown),
       text: 'whose sex is unknown',
-      to: null,
+      to: { path: '/people', query: { research: 'sex' } },
     },
   ]
   // A check with nothing to do is left out; with none left, so is the card.
@@ -406,28 +417,7 @@ function saved(person: PersonSummary) {
                 >The tree opens on them and the dashboard counts your ancestors. Who here is you?</p
               >
             </CardContent>
-            <CardRows>
-              <Row v-for="item in board.recent" :key="item.person.id" :interactive="false">
-                <template #leading
-                  ><Portrait
-                    :id="item.person.id"
-                    :url="item.person.portrait_url"
-                    :size="30"
-                  /></template
-                >
-                <span class="fam-row-title fam-ellipsis">{{ item.person.display_name }}</span>
-                <span class="fam-row-sub fam-ellipsis fam-years">{{ item.person.lifespan }}</span>
-                <template #trailing>
-                  <Button
-                    size="small"
-                    :loading="choosing === item.person.id"
-                    @click="chooseHome(item.person)"
-                  >
-                    This is me
-                  </Button>
-                </template>
-              </Row>
-            </CardRows></Card
+            <HomePersonPick :choosing="choosing" @choose="chooseHome" /></Card
           >
 
           <Card
@@ -499,41 +489,26 @@ function saved(person: PersonSummary) {
           <Card v-if="research.length"
             ><CardHeader title="Research to-do" />
             <CardRows>
-              <template v-for="item in research" :key="item.key">
-                <Row v-if="item.to" :to="item.to">
-                  <template #leading>
-                    <span v-if="item.key === 'unsourced'" class="home-mark"
-                      ><ProofMark state="unconfirmed" :size="16" /></span
-                    >
-                    <Icon
-                      aria-hidden="true"
-                      v-else
-                      :size="18"
-                      :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
-                      ><component
-                        :is="item.key === 'conflicts' ? icons.alert : icons.people"
-                      /></Icon
-                    >
-                  </template>
-                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
-                  <template #trailing
-                    ><Icon aria-hidden="true" class="home-dim" :size="16"
-                      ><component :is="icons.forward" /></Icon
-                    ></template
+              <Row v-for="item in research" :key="item.key" :to="item.to">
+                <template #leading>
+                  <span v-if="item.key === 'unsourced'" class="home-mark"
+                    ><ProofMark state="unconfirmed" :size="16" /></span
                   >
-                </Row>
-                <Row v-else :interactive="false">
-                  <template #leading>
-                    <span v-if="item.key === 'unsourced'" class="home-mark"
-                      ><ProofMark state="unconfirmed" :size="16" /></span
-                    >
-                    <Icon aria-hidden="true" v-else :size="18" class="home-dim"
-                      ><component :is="ICONS[item.key] ?? icons.people" /></Icon
-                    >
-                  </template>
-                  <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
-                </Row>
-              </template>
+                  <Icon
+                    aria-hidden="true"
+                    v-else
+                    :size="18"
+                    :class="item.key === 'conflicts' ? 'home-conflict' : 'home-dim'"
+                    ><component :is="ICONS[item.key] ?? icons.people" /></Icon
+                  >
+                </template>
+                <span class="fam-row-title"><b>{{ item.lead }}</b> {{ item.text }}</span>
+                <template #trailing
+                  ><Icon aria-hidden="true" class="home-dim" :size="16"
+                    ><component :is="icons.forward" /></Icon
+                  ></template
+                >
+              </Row>
             </CardRows></Card
           >
           <Card

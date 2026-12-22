@@ -12013,6 +12013,19 @@
         "title": "RepositoryRefOut",
         "type": "object"
       },
+      "ResearchList": {
+        "description": "The Dashboard's research to-do rows that open as a list of people.",
+        "enum": [
+          "duplicates",
+          "birth",
+          "death",
+          "photo",
+          "names",
+          "sex"
+        ],
+        "title": "ResearchList",
+        "type": "string"
+      },
       "ResearchOut": {
         "additionalProperties": false,
         "description": "Each counter is 0 while the archive has its research suggestion group off (`GET\n/api/research-settings`): parents (without_parents, missing_parents), birth\n(without_birth_date), death (without_death), sources (the unsourced_* counters,\nwithout_sources), conflicts (with_conflicts), duplicates (possible_duplicates), photo,\nnames (names_to_add), sex (sex_unknown).",
@@ -12023,22 +12036,22 @@
             "type": "integer"
           },
           "names_to_add": {
-            "description": "People with a patronymic or a surname to add (a `patronymic` or `surname` suggestion)",
+            "description": "People with a patronymic or a surname to add (a `patronymic` or `surname` suggestion): the count of `GET /api/people?research=names`",
             "title": "Names To Add",
             "type": "integer"
           },
           "photo": {
-            "description": "People with a Photo gap (the person's `photo` is not null)",
+            "description": "People with a Photo gap (the person's `photo` is not null): the count of `GET /api/people?research=photo`",
             "title": "Photo",
             "type": "integer"
           },
           "possible_duplicates": {
-            "description": "People with a possible duplicate (a `duplicate` suggestion)",
+            "description": "People with a possible duplicate (a `duplicate` suggestion): the count of `GET /api/people?research=duplicates`",
             "title": "Possible Duplicates",
             "type": "integer"
           },
           "sex_unknown": {
-            "description": "People whose sex is unknown and not answered Keep unknown (a `sex` suggestion)",
+            "description": "People whose sex is unknown and not answered Keep unknown (a `sex` suggestion): the count of `GET /api/people?research=sex`",
             "title": "Sex Unknown",
             "type": "integer"
           },
@@ -12067,11 +12080,12 @@
             "type": "integer"
           },
           "without_birth_date": {
+            "description": "People without a birth date: the count of `GET /api/people?research=birth`",
             "title": "Without Birth Date",
             "type": "integer"
           },
           "without_death": {
-            "description": "People not living with no death recorded (a `death` suggestion)",
+            "description": "People not living with no death recorded (a `death` suggestion): the count of `GET /api/people?research=death`",
             "title": "Without Death",
             "type": "integer"
           },
@@ -59316,6 +59330,24 @@
               ],
               "description": "Only the people in the caller's own Close family (false: only those not in it)",
               "title": "Close"
+            }
+          },
+          {
+            "description": "Only the people one of the Dashboard's research to-do rows counts: a possible duplicate, no birth date, deceased with no death recorded, no photo or no recent one, a patronymic or surname to add, an unknown sex. Nobody while the archive has that research suggestion group off",
+            "in": "query",
+            "name": "research",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ResearchList"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only the people one of the Dashboard's research to-do rows counts: a possible duplicate, no birth date, deceased with no death recorded, no photo or no recent one, a patronymic or surname to add, an unknown sex. Nobody while the archive has that research suggestion group off",
+              "title": "Research"
             }
           },
           {

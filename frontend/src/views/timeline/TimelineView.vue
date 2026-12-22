@@ -370,6 +370,15 @@ const upcomingHint = computed(() =>
     : '',
 )
 
+/** The lifespans have answered once: the list under them comes in where it stays. */
+const lifespansShown = ref(false)
+watch(
+  () => !!chart.value || !!chartError.value,
+  (answered) => {
+    if (answered) lifespansShown.value = true
+  },
+  { immediate: true },
+)
 const focus = computed<PersonSummary | null>(() => chart.value?.focus ?? null)
 const noPeople = computed(() => !!chart.value && !chart.value.focus && !chart.value.total)
 /** Only the focus is in a scope that asks for relatives. */
@@ -381,7 +390,8 @@ const nobodyInScope = computed(
 )
 const focusName = computed(() => (focus.value ? shortName(focus.value) : ''))
 const subtitle = computed(() =>
-  focus.value ? scopeText(filters.value.scope, focusName.value) : '',
+  // A no-break space holds the line until the answer names the person: the page below stays put.
+  focus.value ? scopeText(filters.value.scope, focusName.value) : chart.value ? '' : '\u00a0',
 )
 const scopeEmpty = computed(() => {
   const name = focusName.value
@@ -581,7 +591,7 @@ const OFF_IN_UPCOMING =
           </CardContent>
         </Card>
 
-        <Card>
+        <Card v-if="filters.upcoming || lifespansShown">
           <CardHeader
             class="tl-list-head"
             :title="filters.upcoming ? 'Upcoming' : 'Events'"

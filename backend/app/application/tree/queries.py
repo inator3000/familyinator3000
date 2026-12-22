@@ -14,6 +14,7 @@ from app.application.archive.suggestions import (
     counters,
     groups_off,
     kinds,
+    on_list,
     photo_gap,
     research_data,
 )
@@ -442,11 +443,9 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
         1 for names in snap.names.values() for name in names if name.id not in snap.cited.names
     )
     research = await research_data(db, snap)
-    photos = research.photos
-    found = {pid: set(kinds(snap, research, pid)) for pid in snap.people}
 
-    def having(*wanted: str) -> int:
-        return sum(1 for found_kinds in found.values() if found_kinds.intersection(wanted))
+    def listed(row: str) -> int:
+        return sum(1 for pid in snap.people if on_list(snap, research, pid, row))
 
     birth_years = [
         birth.start.year
@@ -488,11 +487,7 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                 {
                     "without_parents": sum(1 for pid in snap.people if not graph.parent_ids(pid)),
                     "missing_parents": sum(1 for pid in snap.people if missing_parents(snap, pid)),
-                    "without_birth_date": sum(
-                        1
-                        for pid in snap.people
-                        if (birth := snap.birth_date(pid)) is None or birth.start is None
-                    ),
+                    "without_birth_date": listed("birth"),
                     "with_conflicts": sum(
                         1 for summary in summaries.values() if summary["conflict"]
                     ),
@@ -505,13 +500,11 @@ async def dashboard(workspace: OperationContext, db: AsyncSession) -> DashboardO
                     "without_sources": sum(
                         1 for summary in summaries.values() if not summary["sourced"]
                     ),
-                    "photo": sum(
-                        1 for pid in snap.people if snap.photo_gap(pid, photos) is not None
-                    ),
-                    "possible_duplicates": having("duplicate"),
-                    "without_death": having("death"),
-                    "sex_unknown": having("sex"),
-                    "names_to_add": having("patronymic", "surname"),
+                    "photo": listed("photo"),
+                    "possible_duplicates": listed("duplicates"),
+                    "without_death": listed("death"),
+                    "sex_unknown": listed("sex"),
+                    "names_to_add": listed("names"),
                 },
             ),
             "coverage": coverage(graph, home_id) if home is not None else [],
