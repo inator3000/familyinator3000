@@ -788,6 +788,14 @@ async def test_a_photo_that_cannot_be_stripped_stays_out_and_is_named(owner, sto
     assert kept.comment.decode() == files.SUMMARY_KEPT
 
 
+_PLACE = b"<rdf><exif:GPSLatitude>50,27N</exif:GPSLatitude></rdf>"
+
+
+def _with_segment(segment: bytes) -> bytes:
+    plain = _plain_jpeg()
+    return plain[:2] + segment + plain[2:]
+
+
 async def _left_out(member: Member) -> tuple[list[dict], list[int]]:
     """Every photo the check names, page by page as the dialog asks, and what each page read."""
 
@@ -804,9 +812,8 @@ async def _left_out(member: Member) -> tuple[list[dict], list[int]]:
 
 @pytest.mark.asyncio
 async def test_the_photos_an_export_leaves_out_are_named_before_it(owner, stores):
-    comment = b"<rdf><exif:GPSLatitude>50,27N</exif:GPSLatitude></rdf>"
     plain = _plain_jpeg()
-    fixed = plain[:2] + _segment(0xFE, comment) + plain[2:]
+    fixed = _with_segment(_segment(0xFE, _PLACE))
     for data, name in (
         (located("PNG"), "garden.png"),
         (unreadable_location(), "odd.jpg"),
@@ -826,6 +833,35 @@ async def test_the_photos_an_export_leaves_out_are_named_before_it(owner, stores
     # Exactly those stay out of the ZIP.
     packed = {name.removeprefix("media/") for name in (await _export(owner)).namelist()}
     assert packed == {"gedcom.ged", "garden.png", "plain.jpg", "scan.pdf"}
+
+
+@pytest.mark.parametrize(
+    ("build", "content_type", "reason"),
+    [
+        (lambda: _plain_jpeg() + _PLACE, "image/jpeg", "fixed"),
+        (lambda: _with_segment(_segment(0xEC, b"Exif\x00\x00II*\x00")), "image/jpeg", "fixed"),
+        (lambda: _with_segment(_segment(0xFE, _PLACE)), "image/jpeg", "fixed"),
+        (lambda: located("AVIF") + _box(b"zzzz", b"more"), "image/avif", "fixed"),
+        (unreadable_location, "image/jpeg", "unreadable"),
+        (lambda: _plain_jpeg()[:40], "image/jpeg", "unreadable"),
+    ],
+    ids=["after the picture", "another segment", "a comment", "unknown box", "EXIF", "cut off"],
+)
+def test_why_a_location_stays(build, content_type, reason):
+    assert locations.take_out(build(), content_type) == (None, reason)
+
+
+@pytest.mark.asyncio
+async def test_a_full_page_is_not_the_last(owner, stores, monkeypatch):
+    from app.application.exports import left_out
+
+    monkeypatch.setattr(left_out, "PAGE", 2)
+    for number in range(3):
+        await upload(owner, unreadable_location(), f"odd-{number}.jpg")
+    # The second time every answer is remembered.
+    for _time in range(2):
+        photos, checked = await _left_out(owner)
+        assert (len(photos), checked) == (3, [2, 1])
 
 
 @pytest.mark.asyncio

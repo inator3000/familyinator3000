@@ -49,7 +49,7 @@ const REASONS: Record<LeftOutPhoto['reason'], string> = {
   fixed: 'The location is in a part of the file that cannot be changed safely',
   unreadable: 'The data about the photo is damaged, so a location in it cannot be ruled out',
 }
-// The first ones; the ZIP's comment names them all.
+// The first ones; the ZIP's comment lists more.
 const SHOWN = 50
 
 // The switches' notes change with them; ToggleField says which state each describes («On:» / «Off:»).
@@ -152,7 +152,7 @@ function close() {
         </li>
       </ul>
       <p v-if="left.length > SHOWN" class="fam-row-sub">
-        and {{ left.length - SHOWN }} more; the ZIP's comment names them all
+        and {{ left.length - SHOWN }} more; the ZIP's comment lists them
       </p>
     </template>
     <template v-else>
