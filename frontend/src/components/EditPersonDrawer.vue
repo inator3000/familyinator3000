@@ -18,25 +18,29 @@ import {
   useAsyncAction,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
 import type { Name, NameType, Person, PersonPatch, Sex } from '../api/contracts'
 import {
   type CitationDraft,
   type CitationProblems,
+  citationChangesText,
   citationDrafts,
   citationItems,
   citationProblems,
+  citationsAgain,
   citationsChanged,
   draftProblems,
   mergeProblems,
   pathProblems,
 } from '../lib/citations'
 import { draftSnapshot } from '../lib/draft'
+import { fieldPart, orderPart, type TypedPart, useEditConflict } from '../lib/editConflict'
 import { fieldErrors } from '../lib/errors'
-import { livingText } from '../lib/living'
+import { choiceOf, livingText } from '../lib/living'
 import { SEX_OPTIONS } from '../lib/people'
 import CitationsEditor from './CitationsEditor.vue'
+import EditConflictNotice from './EditConflictNotice.vue'
 import GoesByChips from './GoesByChips.vue'
 import LivingControl from './LivingControl.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
@@ -55,7 +59,11 @@ const props = defineProps<{
   prefill?: { patronymic?: string | null; surname?: string | null } | null
 }>()
 const show = defineModel<boolean>('show', { required: true })
-const emit = defineEmits<{ saved: [person: Person] }>()
+const emit = defineEmits<{
+  saved: [person: Person]
+  /** Someone else’s newer version was loaded into the form: the page shows it too. */
+  newer: [person: Person]
+}>()
 
 type NameItem = NonNullable<PersonPatch['names']>[number]
 const TEXT_FIELDS = [
@@ -99,6 +107,8 @@ const TYPE_OPTIONS: { label: string; value: NameType }[] = [
   { label: 'Other', value: 'other' },
 ]
 
+/** The record the form was filled from: the page's, or a newer version loaded since. */
+const base = shallowRef<Person | null>(null)
 const rows = ref<Row[]>([])
 const sex = ref<Sex>('unknown')
 const override = ref<boolean | null>(null)
@@ -139,8 +149,7 @@ function rowOf(name: Name | null): Row {
 }
 
 function reset() {
-  const person = props.person
-  rows.value = person?.names.length ? person.names.map(rowOf) : [rowOf(null)]
+  fill(props.person)
   const first = rows.value[0]!
   for (const field of ['patronymic', 'surname'] as const) {
     const value = props.prefill?.[field]
@@ -149,6 +158,13 @@ function reset() {
       if (field === 'patronymic') first.hadPatronymic = true
     }
   }
+  conflict.reset()
+  opened.value = snapshot()
+}
+
+function fill(person: Person | null) {
+  base.value = person
+  rows.value = person?.names.length ? person.names.map(rowOf) : [rowOf(null)]
   sex.value = person?.sex ?? 'unknown'
   override.value = person?.living_override ?? null
   biography.value = person?.biography ?? ''
@@ -157,7 +173,6 @@ function reset() {
   rowErrors.value = {}
   errors.value = {}
   citeErrors.value = {}
-  opened.value = snapshot()
 }
 
 /** The names Save sends: every row but the ones taken off. */
@@ -174,7 +189,7 @@ function snapshot() {
   ])
 }
 const opened = ref('')
-const dirty = computed(() => snapshot() !== opened.value)
+const dirty = computed(() => conflict.holds || snapshot() !== opened.value)
 
 // Each opening is a new form: an answer for an earlier one must not close or fill it.
 let opening = 0
@@ -184,7 +199,7 @@ watch(show, (open) => {
   reset()
 })
 
-const records = computed(() => livingText(props.person?.living_derived))
+const records = computed(() => livingText(base.value?.living_derived))
 
 function clean(value: string): string | null {
   return value.trim() || null
@@ -211,7 +226,7 @@ function namesItems(): NameItem[] {
 }
 
 function sameNames(): boolean {
-  const before = (props.person?.names ?? []).map((name) => nameIn(rowOf(name)))
+  const before = (base.value?.names ?? []).map((name) => nameIn(rowOf(name)))
   return (
     JSON.stringify(before) === JSON.stringify(kept.value.map(nameIn)) &&
     !kept.value.some(sourcesChanged)
@@ -291,12 +306,149 @@ function rowLabel(row: Row): string {
   return place(row) === 1 ? 'Display name' : `Name ${place(row)}`
 }
 
+// -- someone else saved first ------------------------------------------------------
+
+const TEXT_LABELS: Record<TextField, string> = {
+  given: 'Given names',
+  call_name: 'Goes by',
+  patronymic: 'Patronymic',
+  surname: 'Surname',
+  prefix: 'Prefix',
+  suffix: 'Suffix',
+  nickname: 'Nickname',
+  note: 'Note',
+}
+const typeLabel = (type: NameType) => TYPE_OPTIONS.find((item) => item.value === type)!.label
+
+/** What the user did to one of the recorded names, or the name they added. */
+function namePart(typed: Row, names: Name[]): TypedPart[] {
+  const was = names.find((name) => name.id === typed.id)
+  const row = () => rows.value.find((item) => (was ? item.id === was.id : item.key === typed.key))
+  // The whole name again: a new one, or one somebody else has deleted since.
+  const add = () => {
+    const added = { ...typed, id: null, removed: false }
+    added.citations = typed.citations.map((draft) => ({ ...draft, id: null }))
+    added.recorded = []
+    rows.value.push(added)
+    return () => {
+      rows.value = rows.value.filter((item) => item.key !== typed.key)
+    }
+  }
+  if (!was) {
+    if (typed.removed || !removedName(typed)) return []
+    const same = () => Boolean(row())
+    return [
+      { key: `new-${typed.key}`, label: 'New name', text: removedName(typed), same, restore: add },
+    ]
+  }
+  const label = (field: string) =>
+    names.length > 1 ? `${field} of ${was.display || 'a name'}` : field
+  if (typed.removed) {
+    return [
+      {
+        key: `${was.id}-removed`,
+        label: was.display || 'A name',
+        text: '',
+        note: 'Removed',
+        same: () => !row() || row()!.removed,
+        restore: () => {
+          row()!.removed = true
+          return () => {
+            const found = row()
+            if (found) found.removed = false
+          }
+        },
+      },
+    ]
+  }
+  const before = rowOf(was)
+  const parts: TypedPart[] = []
+  for (const field of ['type', ...TEXT_FIELDS] as const) {
+    if (typed[field].trim() === before[field].trim()) continue
+    parts.push({
+      key: `${was.id}-${field}`,
+      label: label(field === 'type' ? 'Type' : TEXT_LABELS[field]),
+      text: field === 'type' ? typeLabel(typed.type) : typed[field].trim(),
+      same: () => row()?.[field].trim() === typed[field].trim() || Boolean(revived()),
+      restore: () => {
+        const found = row()
+        if (!found) return add()
+        const newer = found[field]
+        Object.assign(found, { [field]: typed[field] })
+        if (moreFields().includes(field as TextField)) found.more = true
+        if (field === 'patronymic') found.hadPatronymic = true
+        return () => {
+          Object.assign(found, { [field]: newer })
+        }
+      },
+    })
+  }
+  if (sourcesChanged(typed)) {
+    parts.push({
+      key: `${was.id}-sources`,
+      label: label('Sources'),
+      text: citationChangesText(typed.recorded, typed.citations),
+      same: () => Boolean(revived()),
+      restore: () => {
+        const found = row()
+        if (!found) return add()
+        const newer = found.citations
+        found.citations = citationsAgain(typed.recorded, typed.citations, newer)
+        found.sources = true
+        return () => {
+          found.citations = newer
+        }
+      },
+    })
+  }
+  const revived = () => !row() && rows.value.find((item) => item.key === typed.key)
+  return parts
+}
+
+const conflict = useEditConflict<Person>({
+  load: () => api.person(base.value!.id),
+  typed: () => {
+    const names = base.value?.names ?? []
+    const typed = rows.value.map((row) => ({ ...row }))
+    return [
+      ...typed.flatMap((row) => namePart(row, names)),
+      ...orderPart(
+        'Order of the names',
+        rows,
+        names.map((name) => name.id),
+        (row) => row.id,
+        removedName,
+      ),
+      ...fieldPart(
+        'sex',
+        'Sex',
+        sex,
+        base.value?.sex ?? 'unknown',
+        (value) => SEX_OPTIONS.find((item) => item.value === value)?.label ?? '',
+      ),
+      ...fieldPart(
+        'living',
+        'Living',
+        override,
+        base.value?.living_override ?? null,
+        (value) => ({ auto: 'Auto', living: 'Living', deceased: 'Deceased' })[choiceOf(value)],
+      ),
+      ...fieldPart('biography', 'Biography', biography, base.value?.biography ?? ''),
+    ]
+  },
+  fill: (record) => {
+    fill(record)
+    opened.value = snapshot()
+    emit('newer', record)
+  },
+})
+
 // -- save -----------------------------------------------------------------------
 
 const { pending: saving, run: save } = useAsyncAction(submit)
 
 async function submit() {
-  const person = props.person
+  const person = base.value
   if (!person) return
   const mine = opening
   touched.value = true
@@ -322,12 +474,13 @@ async function submit() {
     show.value = false
     return
   }
+  patch.seen_version = person.version
   try {
     const saved = await api.updatePerson(person.id, patch)
     emit('saved', saved)
     if (mine === opening) show.value = false
   } catch (error) {
-    if (mine !== opening) return
+    if (mine !== opening || conflict.refused(error)) return
     const everything = pathProblems(error)
     const found = fieldErrors(error)
     const cited: Record<number, CitationProblems> = {}
@@ -374,6 +527,7 @@ async function submit() {
   >
     <form class="fam-edit" @submit.prevent="save">
       <FormStack>
+        <EditConflictNotice :conflict="conflict" :disabled="saving" />
         <SectionHeader
           title="Names"
           hint="The first is the display name"

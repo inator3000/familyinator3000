@@ -11,13 +11,15 @@ import {
   SegmentedPicker,
   requestFailureMessage,
 } from '@inator3000/ui-kit/v2'
-import { computed, ref, watch } from 'vue'
+import { computed, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
-import type { MediaKind, MediaRecord, PlaceRef } from '../api/contracts'
+import type { MediaChanges, MediaKind, MediaRecord, PlaceRef } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
+import { fieldPart, placePart, useEditConflict } from '../lib/editConflict'
 import { fieldErrors } from '../lib/errors'
 import { KIND_LABELS } from '../lib/media'
 import { placeRefOf } from '../lib/places'
+import EditConflictNotice from './EditConflictNotice.vue'
 import PlacePicker from './PlacePicker.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
@@ -28,8 +30,14 @@ const archive = useArchiveImportStore()
 // one media item.
 const show = defineModel<boolean>('show', { required: true })
 const props = defineProps<{ media: MediaRecord | null }>()
-const emit = defineEmits<{ saved: [media: MediaRecord] }>()
+const emit = defineEmits<{
+  saved: [media: MediaRecord]
+  /** Someone else’s newer version was loaded into the form: the page shows it too. */
+  newer: [media: MediaRecord]
+}>()
 
+/** The record the form was filled from: the viewer's, or a newer version loaded since. */
+const base = shallowRef<MediaRecord | null>(null)
 const title = ref('')
 const kind = ref<MediaKind>('photo')
 const dateText = ref('')
@@ -46,7 +54,14 @@ const problems = ref<Record<string, string>>({})
 
 watch(show, (open) => {
   if (!open || !props.media) return
-  const media = props.media
+  fill(props.media)
+  conflict.reset()
+  formKey.value++
+  placeTyped.value = false
+})
+
+function fill(media: MediaRecord) {
+  base.value = media
   title.value = media.title
   kind.value = media.kind
   dateText.value = media.date?.display ?? ''
@@ -54,10 +69,8 @@ watch(show, (open) => {
   description.value = media.description ?? ''
   failure.value = ''
   problems.value = {}
-  formKey.value++
-  placeTyped.value = false
   opened.value = snapshot()
-})
+}
 
 // What the user can change, as the form opened: closing asks before throwing a
 // change away (the kit's Modal `dirty`).
@@ -71,7 +84,25 @@ function snapshot() {
   ])
 }
 const opened = ref('')
-const dirty = computed(() => placeTyped.value || snapshot() !== opened.value)
+const dirty = computed(() => placeTyped.value || conflict.holds || snapshot() !== opened.value)
+
+const conflict = useEditConflict<MediaRecord>({
+  load: () => api.mediaItem(base.value!.id),
+  typed: () => {
+    const was = base.value!
+    return [
+      ...fieldPart('title', 'Title', title, was.title),
+      ...fieldPart('kind', 'Kind', kind, was.kind, (value) => KIND_LABELS[value]),
+      ...fieldPart('date', 'Date', dateText, was.date?.display ?? ''),
+      ...placePart(place, was.place),
+      ...fieldPart('description', 'Description', description, was.description ?? ''),
+    ]
+  },
+  fill: (record) => {
+    fill(record)
+    emit('newer', record)
+  },
+})
 
 const kindOptions = computed(() => {
   const image = props.media?.thumbnail_url !== null
@@ -82,25 +113,32 @@ const kindOptions = computed(() => {
 })
 
 async function save() {
-  if (!props.media || saving.value) return
+  const before = base.value
+  if (!before || saving.value) return
   saving.value = true
   failure.value = ''
   problems.value = {}
   try {
-    // The date only when it changed: its text here is the short one, without a phrase, so
-    // sending it back would rewrite a date nobody touched.
+    // Only what changed. The date's text here is the short one, without a phrase: sending it
+    // back would rewrite a date nobody touched.
+    const patch: MediaChanges = {}
+    if (title.value.trim() !== before.title) patch.title = title.value.trim()
+    if (kind.value !== before.kind) patch.kind = kind.value
     const date = dateText.value.trim()
-    const dateChanged = date !== (props.media.date?.display ?? '')
-    const saved = await api.updateMedia(props.media.id, {
-      title: title.value.trim(),
-      kind: kind.value,
-      ...(dateChanged ? { date: date ? { text: date } : null } : {}),
-      place_id: place.value?.id ?? null,
-      description: description.value.trim() || null,
-    })
+    if (date !== (before.date?.display ?? '')) patch.date = date ? { text: date } : null
+    const placeId = place.value?.id ?? null
+    if (placeId !== (before.place?.id ?? null)) patch.place_id = placeId
+    const text = description.value.trim() || null
+    if (text !== (before.description ?? null)) patch.description = text
+    if (!Object.keys(patch).length) {
+      show.value = false
+      return
+    }
+    const saved = await api.updateMedia(before.id, { ...patch, seen_version: before.version })
     emit('saved', saved)
     show.value = false
   } catch (error) {
+    if (conflict.refused(error)) return
     problems.value = fieldErrors(error)
     if (!Object.keys(problems.value).length) {
       failure.value = requestFailureMessage(error, 'The changes could not be saved')
@@ -125,6 +163,7 @@ const at = (key: string) =>
   >
     <form @submit.prevent="save">
       <FormStack>
+        <EditConflictNotice :conflict="conflict" :disabled="saving" />
         <Field label="Title" :error="at('title')">
           <TextInput
             v-model="title"
@@ -156,7 +195,7 @@ const at = (key: string) =>
           :key="formKey"
           v-model="place"
           hint="where it was taken"
-          :at="media?.place ?? null"
+          :at="base?.place ?? null"
           :error="problems.place_id ?? ''"
           :disabled="saving"
           @pending="(value: boolean) => (placePending = value)"

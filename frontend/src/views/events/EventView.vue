@@ -354,7 +354,14 @@ function deleted() {
       @update:show="uploadClosed"
       @uploaded="onUploaded"
     />
-    <EventDrawer v-if="editor" ref="drawer" :person="editor" @saved="saved" @deleted="deleted" />
+    <EventDrawer
+      v-if="editor"
+      ref="drawer"
+      :person="editor"
+      @saved="saved"
+      @newer="saved"
+      @deleted="deleted"
+    />
   </PageShell>
 </template>
 

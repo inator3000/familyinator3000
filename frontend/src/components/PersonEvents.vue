@@ -285,7 +285,13 @@ function thumbLabel(event: PersonEvent): string {
       @changed="changed"
       @deleted="changed"
     />
-    <EventDrawer ref="drawer" :person="person" @saved="changed" @deleted="changed" />
+    <EventDrawer
+      ref="drawer"
+      :person="person"
+      @saved="changed"
+      @newer="changed"
+      @deleted="changed"
+    />
   </Card>
 </template>
 

@@ -467,7 +467,7 @@ describe('Event sheet', () => {
     })
   })
 
-  it('edits an event without resending its unchanged date', async () => {
+  it('sends only what changed of an event', async () => {
     eventReply = () => Response.json(residence)
     await open({ eventId: RESIDENCE })
     expect(field(DATE).value).toBe('1946')
@@ -477,14 +477,7 @@ describe('Event sheet', () => {
     await flushPromises()
 
     const body = await sent('PATCH', `/events/${RESIDENCE}`)[0]!.json()
-    expect(body).not.toHaveProperty('date')
-    expect(body).toMatchObject({
-      place_text: 'Lubny, Poltava oblast',
-      participants: [
-        { person_id: MYKOLA, role: 'principal' },
-        { person_id: HANNA, role: 'principal' },
-      ],
-    })
+    expect(body).toEqual({ place_text: 'Lubny, Poltava oblast' })
   })
 
   it('deletes after a confirmation that names the event', async () => {

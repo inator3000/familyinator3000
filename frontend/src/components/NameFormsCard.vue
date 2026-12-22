@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import {
   Button,
   Field,
@@ -25,9 +25,11 @@ import { requestFailureMessage } from '@inator3000/ui-kit/api'
 import { api } from '../api/client'
 import type { NameForms, NameTry, PatronymicRule, SurnameRule } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
+import { fieldPart, RecordGone, useEditConflict } from '../lib/editConflict'
 import { errorAt, errorCode, fieldErrors } from '../lib/errors'
 import { useAuthStore } from '../stores/auth'
 import { useArchiveImportStore } from '../stores/archiveImport'
+import EditConflictNotice from './EditConflictNotice.vue'
 
 // Read-only while an import or undo runs.
 const archive = useArchiveImportStore()
@@ -61,7 +63,11 @@ const problems = ref<Record<string, string>>({})
 const failure = ref('')
 /** The rule form as it opened: changed and not saved, closing asks first. */
 const opened = ref('')
-const dirty = computed(() => !!draft.value && draftSnapshot(draft.value) !== opened.value)
+const dirty = computed(
+  () => !!draft.value && (conflict.holds || draftSnapshot(draft.value) !== opened.value),
+)
+/** The rule the form was filled from; null for a new one. */
+const base = shallowRef<PatronymicRule | SurnameRule | null>(null)
 
 const kindOptions: { label: string; value: Kind }[] = [
   { label: 'Father’s name', value: 'exact' },
@@ -202,6 +208,11 @@ const tryLines = computed(() => {
 // -- the popup form -----------------------------------------------------------
 function openPatronymic(rule?: PatronymicRule) {
   if (!auth.canWrite) return
+  fillPatronymic(rule)
+  conflict.reset()
+}
+function fillPatronymic(rule?: PatronymicRule) {
+  base.value = rule ?? null
   problems.value = {}
   failure.value = ''
   draft.value = {
@@ -218,6 +229,11 @@ function openPatronymic(rule?: PatronymicRule) {
 }
 function openSurname(rule?: SurnameRule) {
   if (!auth.canWrite) return
+  fillSurname(rule)
+  conflict.reset()
+}
+function fillSurname(rule?: SurnameRule) {
+  base.value = rule ?? null
   problems.value = {}
   failure.value = ''
   draft.value = {
@@ -232,6 +248,49 @@ function openSurname(rule?: SurnameRule) {
   }
   opened.value = draftSnapshot(draft.value)
 }
+
+// -- someone else saved first ----------------------------------------------------
+/** One field of the draft, as a ref of its own. */
+function field<K extends keyof Draft>(key: K) {
+  return computed({
+    get: () => draft.value![key],
+    set: (value: Draft[K]) => {
+      draft.value![key] = value
+    },
+  })
+}
+const conflict = useEditConflict<PatronymicRule | SurnameRule>({
+  load: async () => {
+    const id = draft.value!.id
+    const answer = await api.nameForms()
+    rules.value = answer
+    const rule = [...answer.patronymics, ...answer.surnames].find((item) => item.id === id)
+    if (!rule) throw new RecordGone()
+    return rule
+  },
+  typed: () => {
+    const rule = base.value!
+    if ('masculine' in rule)
+      return [
+        ...fieldPart('masculine', 'Masculine ending', field('masculine'), rule.masculine),
+        ...fieldPart('feminine', 'Feminine ending', field('feminine'), rule.feminine),
+      ]
+    return [
+      ...fieldPart(
+        'kind',
+        'Matches',
+        field('kind'),
+        rule.kind as Kind,
+        (value) => kindOptions.find((option) => option.value === value)!.label,
+      ),
+      ...fieldPart('name', 'Father’s name or ending', field('name'), rule.name),
+      ...fieldPart('son', 'Son’s form', field('son'), rule.son),
+      ...fieldPart('daughter', 'Daughter’s form', field('daughter'), rule.daughter),
+    ]
+  },
+  fill: (rule) => ('masculine' in rule ? fillSurname(rule) : fillPatronymic(rule)),
+})
+
 const formTitle = computed(() => {
   const open = draft.value
   if (!open) return ''
@@ -260,25 +319,37 @@ function required(open: Draft): Record<string, string> {
   return missing
 }
 
+/** What the form changed of the rule, and the version it goes by. */
+function changesOf<T extends Record<string, string>>(body: T) {
+  const rule = base.value as Record<string, unknown> | null
+  const changed = Object.entries(body).filter(([key, value]) => value !== rule?.[key])
+  return { ...(Object.fromEntries(changed) as Partial<T>), seen_version: base.value?.version }
+}
+
 const { pending: saving, run: save } = useAsyncAction(async () => {
   const open = draft.value
   if (!open) return
   failure.value = ''
   problems.value = required(open)
   if (Object.keys(problems.value).length) return
+  if (open.id && !dirty.value) {
+    draft.value = null
+    return
+  }
   try {
     if (open.type === 'patronymic') {
       const body = { kind: open.kind, name: open.name, son: open.son, daughter: open.daughter }
-      if (open.id) await api.updatePatronymicRule(open.id, body)
+      if (open.id) await api.updatePatronymicRule(open.id, changesOf(body))
       else await api.createPatronymicRule(body)
     } else {
       const body = { masculine: open.masculine, feminine: open.feminine }
-      if (open.id) await api.updateSurnameRule(open.id, body)
+      if (open.id) await api.updateSurnameRule(open.id, changesOf(body))
       else await api.createSurnameRule(body)
     }
     draft.value = null
     await load()
   } catch (error) {
+    if (conflict.refused(error)) return
     const found = fieldErrors(error)
     problems.value = Object.fromEntries(
       ['name', 'son', 'daughter', 'masculine', 'feminine']
@@ -446,6 +517,7 @@ const busy = computed(() => saving.value || deleting.value)
   >
     <form v-if="draft" @submit.prevent="save">
       <FormStack>
+        <EditConflictNotice :conflict="conflict" :disabled="busy" />
         <template v-if="draft.type === 'patronymic'">
           <Field group label="Matches">
             <SegmentedPicker

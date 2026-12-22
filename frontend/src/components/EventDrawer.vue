@@ -17,11 +17,12 @@ import {
   useAsyncAction,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { computed, ref, watch } from 'vue'
+import { computed, type Ref, ref, shallowRef, watch } from 'vue'
 import { api } from '../api/client'
 import type {
   DateRead,
   DateValue,
+  EventChanges,
   EventRecord,
   EventType,
   ParticipantInput,
@@ -35,16 +36,25 @@ import type {
 import {
   type CitationDraft,
   type CitationProblems,
+  citationChangesText,
   citationDrafts,
   citationItems,
   citationProblems,
+  citationsAgain,
   citationsChanged,
   draftProblems,
   mergeProblems,
   pathProblems,
 } from '../lib/citations'
-import { composeDate, dateKey, draftFromDate } from '../lib/dates'
+import { composeDate, type DateDraft, dateKey, draftFromDate, draftWords } from '../lib/dates'
 import { draftSnapshot } from '../lib/draft'
+import {
+  fieldPart,
+  placePart,
+  RecordGone,
+  type TypedPart,
+  useEditConflict,
+} from '../lib/editConflict'
 import { errorAt } from '../lib/errors'
 import {
   FAMILY_TYPES,
@@ -57,6 +67,7 @@ import {
 import { familyDates, shortName } from '../lib/people'
 import { placeProblems, placeRefOf } from '../lib/places'
 import CitationsEditor from './CitationsEditor.vue'
+import EditConflictNotice from './EditConflictNotice.vue'
 import MediaStrip from './MediaStrip.vue'
 import type { MediaTileItem } from '../lib/media'
 import DateInput from './DateInput.vue'
@@ -80,7 +91,12 @@ export interface EventRequest {
 }
 
 const props = defineProps<{ person: Person }>()
-const emit = defineEmits<{ saved: [event: EventRecord]; deleted: [eventId: string] }>()
+const emit = defineEmits<{
+  saved: [event: EventRecord]
+  /** The form closed after somebody else’s newer version was loaded: the page is out of date. */
+  newer: []
+  deleted: [eventId: string]
+}>()
 
 interface Someone {
   id: string
@@ -196,6 +212,16 @@ const title = computed(() =>
 let opening = 0
 // Remounts the date input per opening, so its typed text never outlives the form.
 const formKey = ref(0)
+// The date input is filled once: another date in the open form is another input.
+const dateInput = ref<InstanceType<typeof DateInput> | null>(null)
+const dateRound = ref(0)
+const dateTyped = ref<DateDraft | null>(null)
+/** What this form saved, until the page it sits on has loaded it: reopened, it goes by it. */
+const savedHere = new Map<string, { record: EventRecord; over: Set<string> }>()
+function rememberSaved(record: EventRecord, over: string) {
+  const known = savedHere.get(record.id)?.over ?? new Set<string>()
+  savedHere.set(record.id, { record, over: known.add(over) })
+}
 
 function reset() {
   editing.value = null
@@ -203,6 +229,7 @@ function reset() {
   customType.value = ''
   date.value = null
   dateInitial.value = null
+  dateTyped.value = null
   place.value = null
   placeAt.value = null
   placeText.value = ''
@@ -277,14 +304,17 @@ function open(request: EventRequest = {}) {
   reset()
   if (request.eventId) {
     const event = props.person.events.find((item) => item.id === request.eventId)
-    if (event) fill(event)
+    const own = savedHere.get(request.eventId)
+    // Only while the page still shows a version this form went past; any other is newer.
+    if (event) fill(own?.over.has(event.version) ? { ...event, ...own.record } : event)
     else failure.value = 'This event is no longer in the archive; reload the page.'
   } else {
     if (request.familyId) familyId.value = request.familyId
     if (request.type) choice.value = request.type
     else if (request.familyId) choice.value = 'marriage'
   }
-  opened.value = snapshot()
+  conflict.reset()
+  markOpened()
   show.value = true
 }
 
@@ -307,7 +337,27 @@ function snapshot() {
   ])
 }
 const opened = ref('')
-const dirty = computed(() => placeTyped.value || snapshot() !== opened.value)
+/** The fields as the form was filled: what differs from them is the user's. */
+const filled = shallowRef(fields())
+function fields() {
+  return {
+    choice: choice.value,
+    customType: customType.value,
+    date: date.value,
+    placeText: placeText.value,
+    description: description.value,
+    note: note.value,
+    principals: principals.value,
+    familyId: familyId.value,
+    others: others.value,
+    participants: JSON.stringify(participants()),
+  }
+}
+function markOpened() {
+  opened.value = snapshot()
+  filled.value = fields()
+}
+const dirty = computed(() => placeTyped.value || conflict.holds || snapshot() !== opened.value)
 /** Open, for a page's Esc handling (the tree's path waits for the sheet). */
 const isOpen = computed(() => show.value)
 defineExpose({ open, isOpen })
@@ -377,34 +427,44 @@ async function submit() {
   )
     return
   const type: EventType = choice.value === 'family_custom' ? 'custom' : choice.value
-  const fields = {
+  const now = {
     type,
     custom_type: isCustom.value ? customType.value.trim() : null,
     place_text: placeText.value.trim() || null,
     description: description.value.trim() || null,
     note: note.value.trim() || null,
-    participants: participants(),
   }
   const sentCitations = citations.value.map((draft) => draft.key)
   try {
     let saved: EventRecord
     if (editing.value) {
       const before = editing.value
-      const dateChanged = dateKey(date.value) !== dateKey(composeDate(draftFromDate(before.date)))
+      // Only what changed: omitted keeps what the event has, null clears it.
+      const patch: EventChanges = Object.fromEntries(
+        Object.entries(now).filter(
+          ([key, value]) => value !== (before[key as keyof typeof now] ?? null),
+        ),
+      )
+      if (dateKey(date.value) !== dateKey(composeDate(draftFromDate(before.date))))
+        patch.date = date.value
       const placeId = place.value?.id ?? null
-      saved = await api.updateEvent(before.id, {
-        ...fields,
-        ...(dateChanged ? { date: date.value } : {}),
-        // Only a changed place: null clears it, omitted keeps it.
-        ...(placeId !== (before.place?.id ?? null) ? { place_id: placeId } : {}),
-        // The whole list, and only when it changed: omitted keeps what the event has.
-        ...(citationsChanged(before.citations, citations.value)
-          ? { citations: citationItems(citations.value) }
-          : {}),
-      })
+      if (placeId !== (before.place?.id ?? null)) patch.place_id = placeId
+      // The two lists go whole.
+      if (JSON.stringify(participants()) !== filled.value.participants)
+        patch.participants = participants()
+      if (citationsChanged(before.citations, citations.value))
+        patch.citations = citationItems(citations.value)
+      if (!Object.keys(patch).length) {
+        show.value = false
+        return
+      }
+      saved = await api.updateEvent(before.id, { ...patch, seen_version: before.version })
+      rememberSaved(saved, before.version)
+      pageIsOld = false
     } else {
       saved = await api.createEvent({
-        ...fields,
+        ...now,
+        participants: participants(),
         date: date.value,
         place_id: place.value?.id ?? null,
         citations: citationItems(citations.value),
@@ -413,7 +473,7 @@ async function submit() {
     emit('saved', saved)
     if (mine === opening) show.value = false
   } catch (error) {
-    if (mine !== opening) return
+    if (mine !== opening || conflict.refused(error)) return
     const found = placeProblems(error)
     errors.value = found
     citeProblems.value = citationProblems(pathProblems(error), 'citations', sentCitations)
@@ -434,6 +494,147 @@ async function submit() {
       failure.value = requestFailureMessage(error, 'The event could not be saved')
   }
 }
+
+// -- someone else saved first ------------------------------------------------------
+
+/** The people the user added to a list and took off it, by person and role. */
+function peoplePart<T extends Someone>(
+  key: string,
+  label: string,
+  list: Ref<T[]>,
+  was: readonly T[],
+  words: (someone: T) => string,
+): TypedPart[] {
+  const has = (people: readonly T[], one: T) =>
+    people.some((other) => other.id === one.id && words(other) === words(one))
+  const added = list.value.filter((one) => !has(was, one))
+  const gone = was.filter((one) => !has(list.value, one))
+  if (!added.length && !gone.length) return []
+  return [
+    {
+      key,
+      label,
+      text: [
+        ...added.map((one) => `Added: ${words(one)}`),
+        ...gone.map((one) => `Removed: ${words(one)}`),
+      ].join('\n'),
+      same: () =>
+        added.every((one) => has(list.value, one)) && !gone.some((one) => has(list.value, one)),
+      restore: () => {
+        const newer = list.value
+        const ids = new Set([...added, ...gone].map((one) => one.id))
+        list.value = [...newer.filter((one) => !ids.has(one.id)), ...added]
+        return () => {
+          list.value = newer
+        }
+      },
+    },
+  ]
+}
+
+function datePart(): TypedPart[] {
+  const typed = { ...dateInput.value!.draft }
+  const value = date.value
+  if (dateKey(value) === dateKey(filled.value.date)) return []
+  const put = (draft: DateDraft | null, next: DateValue | null) => {
+    dateTyped.value = draft
+    date.value = next
+    dateRound.value++
+  }
+  return [
+    {
+      key: 'date',
+      label: 'Date',
+      text: draftWords(typed),
+      same: () => dateKey(date.value) === dateKey(value),
+      restore: () => {
+        const newer = { ...dateInput.value!.draft }
+        const was = date.value
+        put(typed, value)
+        return () => put(newer, was)
+      },
+    },
+  ]
+}
+function citationsPart(): TypedPart[] {
+  const before = editing.value!.citations
+  const typed = citations.value
+  if (!citationsChanged(before, typed)) return []
+  return [
+    {
+      key: 'citations',
+      label: 'Sources',
+      text: citationChangesText(before, typed),
+      same: () => false,
+      restore: () => {
+        const newer = citations.value
+        citations.value = citationsAgain(before, typed, newer)
+        return () => {
+          citations.value = newer
+        }
+      },
+    },
+  ]
+}
+
+/** A newer version was loaded and the page around still shows the older one. */
+let pageIsOld = false
+watch(show, (open) => {
+  if (open || !pageIsOld) return
+  pageIsOld = false
+  emit('newer')
+})
+
+const conflict = useEditConflict<PersonEvent>({
+  load: async () => {
+    const person = await api.person(props.person.id)
+    const event = person.events.find((item) => item.id === editing.value!.id)
+    if (!event) throw new RecordGone()
+    return event
+  },
+  typed: () => {
+    const was = filled.value
+    const familyLabel = (id: string) =>
+      familyOptions.value.find((option) => option.value === id)?.label ?? 'Another family'
+    return [
+      ...fieldPart('type', 'Event type', choice, was.choice, (value) =>
+        String(typeOptions.value.find((option) => option.value === value)?.label ?? ''),
+      ),
+      ...fieldPart('custom_type', 'Event name', customType, was.customType),
+      ...datePart(),
+      ...placePart(place, editing.value!.place),
+      ...fieldPart('place_text', 'As written in the record', placeText, was.placeText),
+      ...fieldPart('description', 'Description', description, was.description),
+      ...(forFamily.value
+        ? fieldPart('family', 'Family', familyId, was.familyId, familyLabel, (id) => id)
+        : peoplePart('principals', 'People', principals, was.principals, (one) => one.name)),
+      ...peoplePart(
+        'others',
+        'Others',
+        others,
+        was.others,
+        (one) => `${one.name} (${roleLabel(one.role).toLowerCase()})`,
+      ),
+      ...fieldPart('note', 'Note', note, was.note),
+      ...citationsPart(),
+    ]
+  },
+  fill: (event) => {
+    rememberSaved(event, editing.value!.version)
+    // A search under way stays: it is no part of the record.
+    const search = { picking: picking.value, role: pickRole.value, query: query.value }
+    const typing = placeTyped.value
+    reset()
+    fill(event)
+    picking.value = search.picking
+    pickRole.value = search.role
+    query.value = search.query
+    placeTyped.value = typing
+    dateRound.value++
+    markOpened()
+    pageIsOld = true
+  },
+})
 
 // -- delete --------------------------------------------------------------------
 
@@ -479,6 +680,7 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
   >
     <form class="fam-event" @submit.prevent="save">
       <FormStack>
+        <EditConflictNotice :conflict="conflict" :disabled="saving || deleting" />
         <Field label="Event type" :error="typeError">
           <Select
             :model-value="choice"
@@ -493,8 +695,10 @@ const busy = computed(() => saving.value || deleting.value || placePending.value
         </Field>
 
         <DateInput
-          :key="formKey"
+          :key="`${formKey}-${dateRound}`"
+          ref="dateInput"
           v-model="date"
+          :typed="dateTyped"
           :initial="dateInitial"
           :error="errorAt(errors, 'date')"
         />

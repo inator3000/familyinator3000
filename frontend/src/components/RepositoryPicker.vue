@@ -191,6 +191,7 @@ const pickError = computed(() => problemAt(props.problems, 'repository_id'))
       v-model:show="editing"
       :repository="picked"
       @saved="saved"
+      @newer="saved"
       @deleted="deleted"
     />
   </Field>

@@ -188,3 +188,56 @@ export function mergeProblems(first: CitationProblems, second: CitationProblems)
     merged[Number(key)] = { ...second[Number(key)], ...own }
   return merged
 }
+
+// -- a newer version of the fact -------------------------------------------------------
+
+/**
+ * What the user did to a fact's citations, once more on a newer list: theirs added, theirs
+ * edited where the list still has them (else added again), theirs taken off. The ones other
+ * people added stay.
+ */
+export function citationsAgain(
+  original: readonly CitationOut[] | null | undefined,
+  typed: readonly CitationDraft[],
+  newer: readonly CitationDraft[],
+): CitationDraft[] {
+  const item = (draft: CitationDraft) => JSON.stringify(citationItem(draft))
+  const was = new Map(citationDrafts(original).map((draft) => [draft.id, item(draft)]))
+  const mine = new Map(typed.map((draft) => [draft.id, draft]))
+  const list = newer
+    .filter((draft) => !was.has(draft.id) || mine.has(draft.id))
+    .map((draft) => {
+      const own = draft.id ? mine.get(draft.id) : undefined
+      return own && item(own) !== was.get(own.id) ? { ...own, key: draft.key } : draft
+    })
+  const there = new Set(newer.map((draft) => draft.id))
+  for (const draft of typed) {
+    if (!draft.id) list.push(draft)
+    else if (!there.has(draft.id) && item(draft) !== was.get(draft.id))
+      list.push({ ...draft, id: null })
+  }
+  return list
+}
+
+/** The user's changes to a citation list in words, a line each. */
+export function citationChangesText(
+  original: readonly CitationOut[] | null | undefined,
+  typed: readonly CitationDraft[],
+): string {
+  const say = (draft: CitationDraft) => {
+    const { label, title, meta } = citationSummary(draft)
+    return [`${label} ${title}`, meta, text(draft.excerpt), text(draft.note)]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  const before = citationDrafts(original)
+  const was = new Map(before.map((draft) => [draft.id, JSON.stringify(citationItem(draft))]))
+  const kept = new Set(typed.map((draft) => draft.id))
+  return [
+    ...typed.filter((draft) => !draft.id).map((draft) => `Added: ${say(draft)}`),
+    ...typed
+      .filter((draft) => draft.id && was.get(draft.id) !== JSON.stringify(citationItem(draft)))
+      .map((draft) => `Changed: ${say(draft)}`),
+    ...before.filter((draft) => !kept.has(draft.id)).map((draft) => `Removed: ${say(draft)}`),
+  ].join('\n')
+}

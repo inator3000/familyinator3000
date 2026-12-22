@@ -1240,12 +1240,20 @@ const focusLabel = computed(() =>
       :sides="settings.familySides"
     />
     <!-- Research suggestions' event and source sheets; the tree and the record refetch after. -->
-    <EventDrawer v-if="detail" ref="eventDrawer" :person="detail" @saved="load" @deleted="load" />
+    <EventDrawer
+      v-if="detail"
+      ref="eventDrawer"
+      :person="detail"
+      @saved="load"
+      @newer="load"
+      @deleted="load"
+    />
     <EditPersonDrawer
       v-model:show="editing"
       :person="detail?.id === selected ? detail : null"
       :prefill="editPrefill"
       @saved="edited"
+      @newer="(record) => (detail = record)"
     />
     <AddPersonDrawer
       v-model:show="adding"

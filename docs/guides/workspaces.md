@@ -31,6 +31,17 @@ starts empty, with the default name forms.
 and remove members; the server determines which actions are available for
 each row. An archive must always have at least one owner.
 
+## When two people edit the same record
+
+If someone saves a record while you have its form open, your save is refused
+and nothing is overwritten. The form says who changed the record and when, and
+what you typed stays in it.
+
+**Load the newer version** puts the saved version into the form and lists what
+you had typed above it. Choose **Put back** for each change you still want, or
+**Copy** it to add it by hand, then save again. The same happens when the
+earlier save was your own, from another tab or device.
+
 ## Inviting members
 
 Owners can use **Settings → Member invites**:

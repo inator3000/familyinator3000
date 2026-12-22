@@ -357,7 +357,7 @@ async function removePortrait(media: MediaRecord) {
       </div>
     </template>
   </PhotoViewer>
-  <MediaEditDrawer v-model:show="editing" :media="record" @saved="updated" />
+  <MediaEditDrawer v-model:show="editing" :media="record" @saved="updated" @newer="updated" />
   <MediaLinkDrawer v-model:show="linking" :media="record" @linked="updated" />
 </template>
 

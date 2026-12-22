@@ -40,12 +40,14 @@ import {
   pathProblems,
   singleCitationProblems,
 } from '../lib/citations'
+import { useEditConflict } from '../lib/editConflict'
 import { familyRule, familyWarningText } from '../lib/errors'
 import { count, familyDates, givenName, shortName } from '../lib/people'
 import AddPersonDrawer, { type AddTarget } from './AddPersonDrawer.vue'
 import CitationFields from './CitationFields.vue'
 import CitationRow from './CitationRow.vue'
 import CiteSourcePicker from './CiteSourcePicker.vue'
+import EditConflictNotice from './EditConflictNotice.vue'
 import PersonSearch from './PersonSearch.vue'
 import Portrait from './Portrait.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
@@ -170,6 +172,7 @@ const asksTheirsToo = computed(() => !!otherPartner.value && children.value.leng
 function reset() {
   family.value = null
   loadFailure.value = ''
+  conflict.reset()
   linking.value = null
   linkRelation.value = 'birth'
   theirsToo.value = 'yes'
@@ -230,6 +233,7 @@ const { pending, run } = useAsyncAction(
     const mine = opening
     busyKey.value = key
     problem.value = null
+    conflict.reset()
     try {
       const answer = await job(id)
       // The archive changed whichever editor is showing now.
@@ -245,7 +249,7 @@ const { pending, run } = useAsyncAction(
       if (key.startsWith('evidence-add:')) closeEvidence()
       if (key.startsWith('evidence-remove:')) unciting.value = null
     } catch (error) {
-      if (mine !== opening) return
+      if (mine !== opening || conflict.refused(error)) return
       const draft = evidenceDraft.value
       if (key.startsWith('evidence-add:') && draft) {
         evidenceProblems.value = singleCitationProblems(pathProblems(error), draft.key)
@@ -277,14 +281,32 @@ const shownMarried = computed(
     family.value.events.some((event) => event.type === 'marriage'),
 )
 
+// -- someone else changed the family first --------------------------------------------
+// One fact goes at a time, but it is chosen by what the editor shows: the partner to
+// remove, the order to move in. On an older version it is refused, and the newer one loaded.
+
+/** The version the editor shows, with each change. */
+const seen = () => ({ seen_version: family.value?.version })
+const conflict = useEditConflict<Family>({
+  load: () => api.family(familyId.value!),
+  typed: () => [],
+  fill: (record) => {
+    family.value = record
+    emit('changed', { familyId: record.id, deleted: false })
+  },
+})
+
 function setKind(kind: FamilyKind) {
   if (kind === family.value?.kind) return
-  void run('kind', (id) => api.updateFamily(id, { kind }))
+  void run('kind', (id) => api.updateFamily(id, { kind, ...seen() }))
 }
 
 function removePartner(slot: Slot) {
   void run(slot, (id) =>
-    api.updateFamily(id, slot === 'partner1' ? { partner1_id: null } : { partner2_id: null }),
+    api.updateFamily(id, {
+      ...(slot === 'partner1' ? { partner1_id: null } : { partner2_id: null }),
+      ...seen(),
+    }),
   )
 }
 
@@ -329,8 +351,8 @@ function pick(person: PersonSummary) {
     api.updateFamily(
       id,
       target === 'partner1'
-        ? { partner1_id: person.id, children_relation: 'birth' }
-        : { partner2_id: person.id, children_relation: 'birth' },
+        ? { partner1_id: person.id, children_relation: 'birth', ...seen() }
+        : { partner2_id: person.id, children_relation: 'birth', ...seen() },
     ),
   )
 }
@@ -345,13 +367,13 @@ function childAdded() {
 function setRelation(child: FamilyMember, field: Relation, relation: ChildRelation) {
   if (child[field] === relation) return
   void run(`child:${child.person.id}`, (id) =>
-    api.updateChild(id, child.person.id, { [field]: relation }),
+    api.updateChild(id, child.person.id, { [field]: relation, ...seen() }),
   )
 }
 
 function move(child: FamilyMember, index: number, by: -1 | 1) {
   void run(`child:${child.person.id}`, (id) =>
-    api.updateChild(id, child.person.id, { position: index + by }),
+    api.updateChild(id, child.person.id, { position: index + by, ...seen() }),
   )
 }
 
@@ -359,13 +381,7 @@ function removeChild(child: FamilyMember) {
   void run(`child:${child.person.id}`, async (id) => {
     const answer = await api.removeChild(id, child.person.id)
     if (answer.family_deleted) return 'deleted'
-    const record = family.value!
-    return {
-      ...record,
-      children: children.value
-        .filter((item) => item.person.id !== child.person.id)
-        .map((item, position) => ({ ...item, position })),
-    }
+    return api.family(id)
   })
 }
 
@@ -488,6 +504,7 @@ const deleteText = computed(() => {
     <InlineNotice v-else-if="loadFailure" tone="error">{{ loadFailure }}</InlineNotice>
 
     <FormStack v-else-if="family">
+      <EditConflictNotice plain :conflict="conflict" />
       <Field group label="Relationship" :error="problemAt('kind')?.message">
         <SegmentedPicker
           :model-value="family.kind"

@@ -17,7 +17,7 @@ import {
   useAsyncAction,
   icons,
 } from '@inator3000/ui-kit/v2'
-import { computed, nextTick, ref, useId, watch } from 'vue'
+import { computed, nextTick, type Ref, ref, useId, watch } from 'vue'
 import { api } from '../api/client'
 import type {
   DateRead,
@@ -28,6 +28,7 @@ import type {
   PlaceType,
 } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
+import { fieldPart, orderPart, type TypedPart, useEditConflict } from '../lib/editConflict'
 import {
   PLACE_TYPES,
   placeWithin,
@@ -37,6 +38,7 @@ import {
   validText,
   validValue,
 } from '../lib/places'
+import EditConflictNotice from './EditConflictNotice.vue'
 import PlaceSearchPick from './PlaceSearchPick.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
@@ -46,7 +48,11 @@ const archive = useArchiveImportStore()
 /** Adds a place, or edits ``place`` when one is given: type, names over time, the places
  * it lay in over time, coordinates and a note. */
 const props = withDefaults(defineProps<{ place?: PlaceRecord | null }>(), { place: null })
-const emit = defineEmits<{ saved: [place: PlaceRecord] }>()
+const emit = defineEmits<{
+  saved: [place: PlaceRecord]
+  /** Someone else’s newer version was loaded into the form: the page shows it too. */
+  newer: [place: PlaceRecord]
+}>()
 const show = defineModel<boolean>('show', { required: true })
 
 interface Ranged {
@@ -57,6 +63,8 @@ interface Ranged {
   recorded: DateRead | null
   /** Taken off with its ×: folded with an Undo, and Save leaves it out. */
   removed: boolean
+  /** What it said as recorded; null for a new row. */
+  origin: string | null
 }
 interface NameRow extends Ranged {
   name: string
@@ -84,10 +92,12 @@ const failure = ref('')
 /** Server messages by stable path (`names.k3.valid`), each shown while its part is unchanged. */
 const server = ref<Record<string, { message: string; was: string }>>({})
 let nextKey = 0
+/** The recorded names in the order they came. */
+const order = { names: [] as string[] }
 
 function ranged(recorded: DateRead | null): Ranged {
   const loaded = validDraft(recorded)
-  return { key: nextKey++, valid: { ...loaded }, loaded, recorded, removed: false }
+  return { key: nextKey++, valid: { ...loaded }, loaded, recorded, removed: false, origin: null }
 }
 function nameRow(name?: PlaceRecord['names'][number]): NameRow {
   return { ...ranged(name?.valid ?? null), name: name?.name ?? '', lang: name?.lang ?? '' }
@@ -104,13 +114,22 @@ const formKey = ref(0)
 watch(show, (open) => {
   if (!open) return
   formKey.value = ++opening
-  const place = props.place
+  fill(props.place)
+  conflict.reset()
+})
+
+function fill(place: PlaceRecord | null) {
   editing.value = place
   type.value = place?.type ?? 'settlement'
   const byPosition = <T extends { position: number }>(list: T[]) =>
     [...list].sort((a, b) => a.position - b.position)
   names.value = place?.names.length ? byPosition(place.names).map(nameRow) : [nameRow()]
   parents.value = place ? byPosition(place.parents).map(parentRow) : []
+  if (place) {
+    for (const row of names.value) row.origin = nameSays(row)
+    for (const row of parents.value) row.origin = parentSays(row)
+  }
+  order.names = names.value.flatMap((row) => row.origin ?? [])
   latitude.value = coordinate(place?.latitude ?? null)
   longitude.value = coordinate(place?.longitude ?? null)
   note.value = place?.note ?? ''
@@ -118,7 +137,7 @@ watch(show, (open) => {
   failure.value = ''
   server.value = {}
   opened.value = snapshot()
-})
+}
 
 /** The rows Save sends: every one but those taken off. */
 const keptNames = computed(() => names.value.filter((row) => !row.removed))
@@ -137,7 +156,7 @@ function snapshot() {
   ])
 }
 const opened = ref('')
-const dirty = computed(() => snapshot() !== opened.value)
+const dirty = computed(() => conflict.holds || snapshot() !== opened.value)
 
 const title = computed(() => (editing.value ? 'Edit place' : 'Add place'))
 const typeOptions = PLACE_TYPES.map((item) => ({ value: item.value, label: item.label }))
@@ -274,6 +293,114 @@ function pickParent(row: ParentRow, place: PlaceRef) {
   row.picking = false
 }
 
+// -- someone else saved first ------------------------------------------------------
+
+/** What a row said when the form was filled: rows have no ids, so this finds it again. */
+const nameSays = (row: NameRow) => JSON.stringify(nameItem(row))
+const parentSays = (row: ParentRow) => JSON.stringify(parentItem(row))
+const during = (row: Ranged) =>
+  row.valid.from === row.loaded.from && row.valid.to === row.loaded.to
+    ? validText(row.recorded)
+    : [row.valid.from && `from ${row.valid.from}`, row.valid.to && `until ${row.valid.to}`]
+        .filter(Boolean)
+        .join(' ')
+const nameWords = (row: NameRow) =>
+  [row.name.trim(), row.lang.trim(), during(row)].filter(Boolean).join(' · ')
+const parentWords = (row: ParentRow) =>
+  [row.parent?.full_name, during(row)].filter(Boolean).join(' · ')
+
+/** What the user did to a list of rows: added, changed or taken off. */
+function rowParts<R extends Ranged>(
+  list: Ref<R[]>,
+  label: string,
+  says: (row: R) => string,
+  words: (row: R) => string,
+): TypedPart[] {
+  const find = (what: string | null) => list.value.find((other) => says(other) === what)
+  return list.value.flatMap((row): TypedPart[] => {
+    const typed = { ...row, valid: { ...row.valid } }
+    const origin = row.origin
+    if (row.removed) {
+      if (!origin) return []
+      return [
+        {
+          key: `${label}-${origin}`,
+          label: `${label}: ${words(row)}`,
+          text: '',
+          note: 'Removed',
+          same: () => find(origin)?.removed ?? true,
+          restore: () => {
+            const found = find(origin)!
+            found.removed = true
+            return () => {
+              found.removed = false
+            }
+          },
+        },
+      ]
+    }
+    if (says(row) === origin || !words(typed)) return []
+    return [
+      {
+        key: `${label}-${origin ?? row.key}`,
+        label: origin ? label : `New ${label.toLowerCase()}`,
+        text: words(typed),
+        same: () => Boolean(find(says(typed))),
+        restore: () => {
+          // In place of the row it was, or beside the others when that one is gone.
+          const newer = find(origin)
+          const added = { ...typed, key: nextKey++, origin: newer ? origin : null }
+          if (newer) list.value.splice(list.value.indexOf(newer), 1, added)
+          else list.value.push(added)
+          return () => {
+            const at = list.value.findIndex((other) => other.key === added.key)
+            if (at >= 0) list.value.splice(at, 1, ...(newer ? [newer] : []))
+          }
+        },
+      },
+    ]
+  })
+}
+
+const conflict = useEditConflict<PlaceRecord>({
+  load: () => api.place(editing.value!.id),
+  typed: () => {
+    const was = editing.value!
+    const coordinates = computed({
+      get: () => ({ lat: latitude.value, lon: longitude.value }),
+      set: (pair) => {
+        latitude.value = pair.lat
+        longitude.value = pair.lon
+      },
+    })
+    return [
+      ...fieldPart(
+        'type',
+        'Type',
+        type,
+        was.type,
+        (value) => typeOptions.find((option) => option.value === value)?.label ?? '',
+      ),
+      ...rowParts(names, 'Name', nameSays, nameWords),
+      ...orderPart('Order of the names', names, order.names, (row) => row.origin, nameWords),
+      ...rowParts(parents, 'Lay in', parentSays, parentWords),
+      ...fieldPart(
+        'coordinates',
+        'Coordinates',
+        coordinates,
+        { lat: coordinate(was.latitude), lon: coordinate(was.longitude) },
+        (pair) => [pair.lat.trim(), pair.lon.trim()].filter(Boolean).join(', '),
+        (pair) => JSON.stringify([number(pair.lat), number(pair.lon)]),
+      ),
+      ...fieldPart('note', 'Note', note, was.note ?? ''),
+    ]
+  },
+  fill: (record) => {
+    fill(record)
+    emit('newer', record)
+  },
+})
+
 // -- save -------------------------------------------------------------------------
 
 const { pending: saving, run: save } = useAsyncAction(submit)
@@ -324,7 +451,7 @@ async function submit() {
         show.value = false
         return
       }
-      saved = await api.updatePlace(place.id, patch)
+      saved = await api.updatePlace(place.id, { ...patch, seen_version: place.version })
     } else {
       saved = await api.createPlace({
         type: type.value,
@@ -338,7 +465,7 @@ async function submit() {
     emit('saved', saved)
     if (mine === opening) show.value = false
   } catch (error) {
-    if (mine !== opening) return
+    if (mine !== opening || conflict.refused(error)) return
     const found: Record<string, { message: string; was: string }> = {}
     let placed = false
     for (const [path, message] of Object.entries(placeProblems(error))) {
@@ -373,6 +500,7 @@ async function submit() {
   >
     <form @submit.prevent="save">
       <FormStack>
+        <EditConflictNotice :conflict="conflict" :disabled="saving" />
         <Field label="Type" :error="at('type')">
           <Select v-model="type" :options="typeOptions" aria-label="Place type" />
         </Field>

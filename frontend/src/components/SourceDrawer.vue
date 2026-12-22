@@ -10,17 +10,20 @@ import {
 } from '@inator3000/ui-kit/v2'
 import { computed, ref, watch } from 'vue'
 import { api } from '../api/client'
-import type { SourceRecord } from '../api/contracts'
+import type { Repository, SourceRecord } from '../api/contracts'
 import { draftSnapshot } from '../lib/draft'
+import { fieldPart, useEditConflict } from '../lib/editConflict'
 import { placeProblems } from '../lib/places'
 import {
   emptySourceDraft,
   problemAt,
+  SOURCE_KINDS,
   type SourceDraft,
   sourceCreatePayload,
   sourceDraftFrom,
   sourcePatchPayload,
 } from '../lib/sources'
+import EditConflictNotice from './EditConflictNotice.vue'
 import SourceFields from './SourceFields.vue'
 import { useArchiveImportStore } from '../stores/archiveImport'
 
@@ -33,6 +36,8 @@ const emit = defineEmits<{
   saved: [source: SourceRecord]
   /** The form closed after a repository was corrected or deleted: the page may name it. */
   changed: []
+  /** Someone else’s newer version was loaded into the form: the page shows it too. */
+  newer: [source: SourceRecord]
 }>()
 const show = defineModel<boolean>('show', { required: true })
 
@@ -51,8 +56,28 @@ let opening = 0
 // Remounts the fields per opening, so the repository list is fresh every time.
 const formKey = ref(0)
 let repositoriesChanged = false
+let settling: Promise<void> | null = null
 function repositoryEdited() {
   repositoriesChanged = true
+  settling = followRepository().finally(() => {
+    settling = null
+  })
+}
+/**
+ * A repository deleted from this form leaves the source too, which makes a new version of it.
+ * The form goes by that one, unless something else of the source changed as well.
+ */
+async function followRepository() {
+  const source = editing.value
+  const mine = opening
+  if (!source) return
+  const fresh = await api.source(source.id).catch(() => null)
+  if (!fresh || mine !== opening || editing.value !== source) return
+  const now = sourceDraftFrom(fresh)
+  const rest = (draft: SourceDraft) => draftSnapshot({ ...draft, repository: null })
+  if (rest(now) !== rest(sourceDraftFrom(source))) return
+  editing.value = fresh
+  before.value = now
 }
 watch(show, (open) => {
   if (!open) {
@@ -64,6 +89,7 @@ watch(show, (open) => {
   editing.value = props.source
   before.value = props.source ? sourceDraftFrom(props.source) : emptySourceDraft()
   draft.value = { ...before.value }
+  conflict.reset()
   problems.value = {}
   failure.value = ''
   touched.value = false
@@ -73,8 +99,85 @@ watch(show, (open) => {
 
 // Something changed and not saved: closing asks first (the kit's Modal `dirty`).
 const dirty = computed(
-  () => placeTyped.value || draftSnapshot(draft.value) !== draftSnapshot(before.value),
+  () =>
+    placeTyped.value ||
+    conflict.holds ||
+    draftSnapshot(draft.value) !== draftSnapshot(before.value),
 )
+
+// -- someone else saved first ------------------------------------------------------
+
+/** One field of the draft, as a ref of its own. */
+function field<K extends keyof SourceDraft>(key: K) {
+  return computed({
+    get: () => draft.value[key],
+    set: (value: SourceDraft[K]) => {
+      draft.value = { ...draft.value, [key]: value }
+    },
+  })
+}
+/** The archives by name: the form holds the chosen one by id. */
+let repositories: Repository[] = []
+function repositoryName(choice: SourceDraft['repository']): string {
+  if (choice.mode === 'new') return `New: ${choice.name.trim()}`
+  if (choice.mode === 'none') return ''
+  return repositories.find((item) => item.id === choice.id)?.name ?? 'Another repository'
+}
+
+const conflict = useEditConflict<SourceRecord>({
+  load: async () => {
+    const [record, list] = await Promise.all([
+      api.source(editing.value!.id),
+      api.repositories().catch(() => ({ items: [] })),
+    ])
+    repositories = list.items
+    return record
+  },
+  typed: () => {
+    const was = before.value
+    return [
+      ...fieldPart('title', 'Title', field('title'), was.title),
+      ...fieldPart(
+        'kind',
+        'Kind',
+        field('kind'),
+        was.kind,
+        (value) => SOURCE_KINDS.find((kind) => kind.value === value)?.label ?? '',
+      ),
+      ...fieldPart('author', 'Author', field('author'), was.author),
+      ...fieldPart(
+        'repository',
+        'Repository',
+        field('repository'),
+        was.repository,
+        repositoryName,
+        (value) => JSON.stringify(value),
+      ),
+      ...fieldPart('call_number', 'Call number', field('call_number'), was.call_number),
+      ...fieldPart('date', 'Date', field('date_text'), was.date_text),
+      ...fieldPart(
+        'place',
+        'Place',
+        field('place'),
+        was.place,
+        (value) => value?.full_name ?? '',
+        (value) => value?.id ?? '',
+      ),
+      ...fieldPart('place_text', 'Place as written', field('place_text'), was.place_text),
+      ...fieldPart('url', 'Link', field('url'), was.url),
+      ...fieldPart('note', 'Note', field('note'), was.note),
+    ]
+  },
+  fill: (record) => {
+    editing.value = record
+    before.value = sourceDraftFrom(record)
+    draft.value = { ...before.value }
+    problems.value = {}
+    failure.value = ''
+    touched.value = false
+    emit('newer', record)
+  },
+})
 
 const busy = computed(() => saving.value || placePending.value)
 const title = computed(() => (editing.value ? `Edit ${editing.value.label}` : 'Add source'))
@@ -140,6 +243,7 @@ async function submit() {
   failure.value = ''
   problems.value = {}
   if (Object.keys(localProblems.value).length) return
+  await settling
   const source = editing.value
   try {
     let saved: SourceRecord
@@ -149,14 +253,14 @@ async function submit() {
         show.value = false
         return
       }
-      saved = await api.updateSource(source.id, changes)
+      saved = await api.updateSource(source.id, { ...changes, seen_version: source.version })
     } else {
       saved = await api.createSource(sourceCreatePayload(draft.value))
     }
     emit('saved', saved)
     if (mine === opening) show.value = false
   } catch (error) {
-    if (mine !== opening) return
+    if (mine !== opening || conflict.refused(error)) return
     const found = placeProblems(error)
     problems.value = found
     if (!FIELDS.some((key) => problemAt(found, key)))
@@ -176,6 +280,7 @@ async function submit() {
   >
     <form v-if="show" @submit.prevent="save">
       <FormStack>
+        <EditConflictNotice :conflict="conflict" :disabled="saving" />
         <SourceFields
           :key="formKey"
           v-model="draft"

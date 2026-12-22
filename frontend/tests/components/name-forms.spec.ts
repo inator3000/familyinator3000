@@ -305,7 +305,7 @@ describe('Settings → Name forms', () => {
     await flushPromises()
     const [patch] = changes()
     expect(route(patch!)).toBe('PATCH /name-forms/patronymics/p2')
-    expect(await patch!.json()).toMatchObject({ kind: 'ending', name: 'ій', daughter: 'іївна-2' })
+    expect(await patch!.json()).toEqual({ daughter: 'іївна-2' })
 
     ;(section('Patronymics').querySelectorAll('.fam-row-title')[1] as HTMLElement).click()
     await flushPromises()

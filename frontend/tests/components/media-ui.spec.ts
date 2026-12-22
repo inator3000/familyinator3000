@@ -675,6 +675,10 @@ describe('the edit and link popups', () => {
     })
     await wrapper.setProps({ show: true })
     await flushPromises()
+    const title = document.body.querySelector<HTMLInputElement>('input[aria-label="Title"]')!
+    title.value = 'Wedding, Lubny'
+    title.dispatchEvent(new Event('input'))
+    await flushPromises()
     buttons('Save')[0]!.click()
     await flushPromises()
 

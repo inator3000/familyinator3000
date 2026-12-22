@@ -89,6 +89,20 @@ export function composeDate(draft: DateDraft): DateValue | null {
   return phrase ? { text: text.trim(), phrase } : { text: text.trim() }
 }
 
+/** What the date input shows, in its own words: «About 1921», «Between 1920 and 1925». */
+export function draftWords(draft: DateDraft): string {
+  const start = draft.start.trim()
+  const named = QUALIFIER_OPTIONS.find((option) => option.value === draft.qualifier)?.label
+  const label = { exact: '', from_to: 'From' }[draft.qualifier as string]
+  const words = [label ?? named ?? KEPT_QUALIFIERS[draft.qualifier] ?? '', start]
+  if (isRanged(draft.qualifier))
+    words.push(draft.qualifier === 'between' ? 'and' : 'to', draft.end.trim())
+  const text = start ? words.filter(Boolean).join(' ') : ''
+  return [text && draft.julian ? `${text} (Julian)` : text, draft.phrase.trim()]
+    .filter(Boolean)
+    .join(' · ')
+}
+
 /** The date as the input would send it untouched; compare to skip unchanged dates. */
 export function dateKey(value: DateValue | null): string {
   return value ? JSON.stringify([value.text ?? null, value.phrase ?? null]) : ''

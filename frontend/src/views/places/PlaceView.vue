@@ -698,7 +698,7 @@ const { pending: mergePending, run: merge } = useAsyncAction(async () => {
       </div>
     </RecordPageState>
 
-    <PlaceDrawer v-if="p" v-model:show="editing" :place="p" @saved="saved" />
+    <PlaceDrawer v-if="p" v-model:show="editing" :place="p" @saved="saved" @newer="saved" />
 
     <Modal
       :show="confirming"

@@ -20,6 +20,8 @@ import { useTypedDate } from '../lib/typedDate'
  */
 const props = defineProps<{
   initial?: DateRead | null
+  /** What was typed into an earlier input, put back: it wins over `initial`. */
+  typed?: DateDraft | null
   /** The save's 422 for this date. */
   error?: string
   label?: string
@@ -27,7 +29,8 @@ const props = defineProps<{
 const value = defineModel<DateValue | null>({ required: true })
 
 // Filled once: the parent remounts the input for another date.
-const draft = ref<DateDraft>(draftFromDate(props.initial))
+const draft = ref<DateDraft>(props.typed ? { ...props.typed } : draftFromDate(props.initial))
+defineExpose({ draft })
 
 const qualifierOptions = computed(() => {
   const own = props.initial?.qualifier

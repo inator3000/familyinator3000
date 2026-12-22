@@ -941,7 +941,13 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
       </template>
     </RecordPageState>
 
-    <EditPersonDrawer v-model:show="editing" :person="p" :prefill="editPrefill" @saved="edited" />
+    <EditPersonDrawer
+      v-model:show="editing"
+      :person="p"
+      :prefill="editPrefill"
+      @newer="(record) => (person = record)"
+      @saved="edited"
+    />
     <AddPersonDrawer
       v-model:show="adding"
       :target="target"
