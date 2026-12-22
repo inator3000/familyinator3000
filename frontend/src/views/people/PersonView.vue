@@ -23,7 +23,14 @@ import {
   icons,
 } from '@inator3000/ui-kit/v2'
 import { api } from '../../api/client'
-import type { PartnerFamily, Person, PersonSummary, RelativeKind, Sex } from '../../api/contracts'
+import type {
+  Name,
+  PartnerFamily,
+  Person,
+  PersonSummary,
+  RelativeKind,
+  Sex,
+} from '../../api/contracts'
 import AddPersonDrawer, { type AddTarget } from '../../components/AddPersonDrawer.vue'
 import EditPersonDrawer from '../../components/EditPersonDrawer.vue'
 import FamilyEventLinks from '../../components/FamilyEventLinks.vue'
@@ -189,11 +196,8 @@ const titleParts = computed(() => {
   }
 })
 /** A name cited many times has more marks than one line holds: those may wrap. */
-const nameMarks = computed(
-  () =>
-    (primaryName.value?.proof === 'unconfirmed' ? 1 : 0) +
-    citedSources(primaryName.value?.citations ?? []).length,
-)
+const marksFit = (name: Name | null) =>
+  !name || Number(name.proof === 'unconfirmed') + citedSources(name.citations).length < 3
 const familySummary = computed(() => {
   if (!p.value) return ''
   const r = p.value.relatives
@@ -427,7 +431,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                   </Eyebrow>
                   <h1 class="person-head__name" :style="{ '--longest': titleParts.longest }">
                     {{ titleParts.head
-                    }}<span :class="{ 'person-head__glue': nameMarks < 3 }"
+                    }}<span :class="{ 'person-head__glue': marksFit(primaryName) }"
                       >{{ titleParts.tail
                       }}<span v-if="!p.surname" class="person-head__unknown">
                         · surname unknown</span
@@ -457,7 +461,7 @@ function miniAddParents(request: { childId: string; sex: 'male' | 'female' | nul
                 <div class="person-head__more">
                   <div v-for="name in otherNames" :key="name.id" class="person-head__other">
                     {{ name.display }}
-                    <span class="person-head__glue"
+                    <span :class="{ 'person-head__glue': marksFit(name) }"
                       ><span class="person-head__type"
                         >· {{ otherNameLabel(name, p.display_script) }}</span
                       ><span

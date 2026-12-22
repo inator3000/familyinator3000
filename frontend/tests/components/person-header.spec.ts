@@ -83,22 +83,23 @@ describe('the header of a person', () => {
     expect(together.querySelector('.person-head__proof')).not.toBeNull()
   })
 
-  it('lets the marks of a name cited many times wrap', async () => {
-    const first = personRecord().names[0]!
+  it('lets the marks of a name cited many times wrap, the first name’s and the others’', async () => {
+    const cited = {
+      ...personRecord().names[0]!,
+      citations: [1, 2, 3].map((number) => citation(sourceRef(number, `Book ${number}`))),
+    }
     await open({
       surname: 'Коваленко',
       names: [
-        {
-          ...first,
-          display: 'Микола Коваленко',
-          surname: 'Коваленко',
-          citations: [1, 2, 3].map((number) => citation(sourceRef(number, `Book ${number}`))),
-        },
+        { ...cited, id: 'n1', display: 'Микола Коваленко', surname: 'Коваленко' },
+        { ...cited, id: 'n2', display: 'Mykola Kovalenko', surname: 'Kovalenko' },
       ],
     })
-    const heading = document.body.querySelector('h1')!
-    expect(heading.querySelectorAll('.person-head__proof a')).toHaveLength(3)
-    expect(heading.querySelector('.person-head__glue')).toBeNull()
+    for (const line of ['h1', '.person-head__other']) {
+      const name = document.body.querySelector(line)!
+      expect(name.querySelectorAll('.person-head__proof a'), line).toHaveLength(3)
+      expect(name.querySelector('.person-head__glue'), line).toBeNull()
+    }
   })
 
   it('has a space to break a line at between two places', async () => {
