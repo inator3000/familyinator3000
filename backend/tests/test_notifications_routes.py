@@ -18,7 +18,7 @@ from tests.test_close_family_notices import close, join, look, me
 
 pytestmark = pytest.mark.asyncio
 
-SAT_5_DEC = datetime(2026, 12, 5, 7, 5, tzinfo=UTC)
+SAT_5_DEC = datetime(2026, 12, 5, 9, 5, tzinfo=UTC)
 SUBSCRIPTION = {
     "endpoint": "https://fcm.googleapis.com/fcm/send/script-controlled",
     "keys": {"p256dh": "B" * 87, "auth": "A" * 22},

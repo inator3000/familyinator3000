@@ -247,9 +247,9 @@ async def test_a_demo_tells_close_family_dates_in_the_bell(visitor: Member) -> N
     assert (wired.push, wired.ntfy) == (None, None)
     assert DAILY_JOB in wired.periodic_jobs()
 
-    # 09:05 in Kyiv, past the default time of the day's notices.
+    # 09:05 UTC, past the default time of the day's notices.
     await DAILY.run(
-        wired.notifier, notifications.sessions(), now=datetime(2026, 12, 5, 7, 5, tzinfo=UTC)
+        wired.notifier, notifications.sessions(), now=datetime(2026, 12, 5, 9, 5, tzinfo=UTC)
     )
     bell = await visitor.ok("GET", "/api/notifications")
     assert sorted(one["title"] for one in bell["items"]) == [

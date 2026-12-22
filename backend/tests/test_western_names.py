@@ -85,7 +85,7 @@ async def test_the_display_name_carries_the_suffix(api_database):
 
 # -- the Close family digest: a short form the server writes -------------------------------
 
-SAT_5_DEC = datetime(2026, 12, 5, 7, 5, tzinfo=UTC)
+SAT_5_DEC = datetime(2026, 12, 5, 9, 5, tzinfo=UTC)
 
 
 async def told(api_database, who: Member) -> list[str]:

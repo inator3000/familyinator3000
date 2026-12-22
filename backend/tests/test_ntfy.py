@@ -29,8 +29,8 @@ PREFERENCES = "/api/notifications/preferences"
 TOPIC = "https://ntfy.sh/olena-0123456789abcdefghij"
 TOKEN = "tk_olena_0123456789"
 PURPOSE = "notification_settings.ntfy_token"
-# 09:05 in Kyiv, every account's zone here: past the default time, 09:00.
-SAT_5_DEC = datetime(2026, 12, 5, 7, 5, tzinfo=UTC)
+# No account here names a time zone, so it counts in UTC: past the default time, 09:00.
+SAT_5_DEC = datetime(2026, 12, 5, 9, 5, tzinfo=UTC)
 
 
 class FakeNtfy:
