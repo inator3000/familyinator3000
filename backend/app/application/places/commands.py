@@ -24,7 +24,7 @@ from app.contracts.places import (
     PlacePatch,
 )
 from app.ports.persistence import UnitOfWorkFactory
-from db.models import Event, Media, Place, PlaceName, PlaceParent, Source, utc_now
+from db.models import Event, Media, Place, PlaceName, PlaceParent, Source
 
 _DATE_COLUMNS = (
     "date_qualifier",
@@ -262,11 +262,7 @@ async def merge_places(
                 await db.execute(
                     update(model)
                     .where(model.workspace_id == workspace_id, model.place_id == source.id)
-                    .values(
-                        place_id=target.id,
-                        updated_at=utc_now(),
-                        updated_by_id=workspace.actor_id,
-                    ),
+                    .values(place_id=target.id, **edits.edit_values(model, workspace.actor_id)),
                     execution_options={"synchronize_session": False},
                 )
             ).rowcount or 0

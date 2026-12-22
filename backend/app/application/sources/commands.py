@@ -90,11 +90,7 @@ async def delete_repository(
             await db.execute(
                 update(Source)
                 .where(Source.workspace_id == workspace_id, Source.repository_id == repository.id)
-                .values(
-                    repository_id=None,
-                    updated_at=utc_now(),
-                    updated_by_id=workspace.actor_id,
-                ),
+                .values(repository_id=None, **edits.edit_values(Source, workspace.actor_id)),
                 execution_options={"synchronize_session": False},
             )
         ).rowcount

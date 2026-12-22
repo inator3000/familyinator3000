@@ -87,6 +87,16 @@ def mark_edited(row: Any, actor_id: UUID) -> None:
         row.updated_at = utc_now()
 
 
+def edit_values(model: Any, actor_id: UUID) -> dict[str, Any]:
+    """``mark_edited`` for a bulk UPDATE of a record: the columns its version goes by."""
+
+    now = utc_now()
+    values: dict[str, Any] = {"updated_at": now, "updated_by_id": actor_id}
+    if issubclass(model, FormVersioned):
+        values |= {"edited_at": now, "edited_by_id": actor_id}
+    return values
+
+
 async def mark_rows_edited(
     db: AsyncSession, workspace_id: UUID, model: Any, ids: Iterable[UUID | None], actor_id: UUID
 ) -> None:
@@ -95,14 +105,10 @@ async def mark_rows_edited(
     wanted = {row_id for row_id in ids if row_id is not None}
     if not wanted:
         return
-    now = utc_now()
-    values: dict[str, Any] = {"updated_at": now, "updated_by_id": actor_id}
-    if issubclass(model, FormVersioned):
-        values |= {"edited_at": now, "edited_by_id": actor_id}
     await db.execute(
         update(model)
         .where(model.workspace_id == workspace_id, model.id.in_(wanted))
-        .values(values),
+        .values(edit_values(model, actor_id)),
         execution_options={"synchronize_session": False},
     )
 
@@ -127,6 +133,7 @@ async def mark_cited_edited(
 
 
 __all__ = [
+    "edit_values",
     "mark_cited_edited",
     "mark_edited",
     "mark_filled",

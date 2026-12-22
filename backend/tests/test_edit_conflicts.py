@@ -323,7 +323,7 @@ async def test_a_merge_is_a_change_by_whoever_merged(archive):
         assert (status, code, params["changed_by"]) == (409, "record_changed", who), path
 
 
-async def test_a_place_merge_changes_the_places_events_and_sources_it_moves(archive):
+async def test_a_place_merge_changes_the_places_events_sources_and_photos_it_moves(archive, stores):
     alice, bob = archive
 
     async def place(label: str, **fields) -> dict:
@@ -344,15 +344,18 @@ async def test_a_place_merge_changes_the_places_events_and_sources_it_moves(arch
         },
     )
     source = await alice.ok("POST", "/api/sources", {"title": "Book", "place_id": gone["id"]})
+    _status, item = await upload(alice, image_bytes(), "church.jpg", kind="photo")
+    photo = await alice.ok("PATCH", f"/api/media/{item['id']}", {"place_id": gone["id"]})
     await bob.ok("POST", f"/api/places/{gone['id']}/merge", {"into": kept["id"]})
-    for path, opened in (
-        (f"/api/places/{kept['id']}", kept),
-        (f"/api/places/{church['id']}", church),
-        (f"/api/events/{event['id']}", event),
-        (f"/api/sources/{source['id']}", source),
+    for path, opened, change in (
+        (f"/api/places/{kept['id']}", kept, {"note": "x"}),
+        (f"/api/places/{church['id']}", church, {"note": "x"}),
+        (f"/api/events/{event['id']}", event, {"note": "x"}),
+        (f"/api/sources/{source['id']}", source, {"note": "x"}),
+        (f"/api/media/{photo['id']}", photo, {"description": "x"}),
     ):
         status, _code, params = await alice.refused(
-            "PATCH", path, {"note": "x", "seen_version": opened["version"]}
+            "PATCH", path, {**change, "seen_version": opened["version"]}
         )
         assert (status, params["changed_by"]) == (409, await username(bob)), path
 
