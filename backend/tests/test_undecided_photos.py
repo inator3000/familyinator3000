@@ -20,6 +20,7 @@ pytestmark = pytest.mark.asyncio
 ADAM, EVA = "C:\\Photos\\One\\portrait.jpg", "C:\\Photos\\Two\\portrait.jpg"
 FAMILY = lines(
     "0 @I1@ INDI", "1 NAME Adam /Kravets/", "1 OBJE", "2 FILE " + ADAM, "2 TITL Adam in 1920",
+    "2 NOTE By the studio in Poltava",
     "2 _PRIM Y",
     "0 @I2@ INDI", "1 NAME Eva /Kravets/", "1 OBJE", "2 FILE " + EVA, "2 TITL Eva in 1950",
     "2 _PRIM Y",
@@ -125,6 +126,16 @@ async def test_the_chosen_one_gets_what_the_import_would_have_given(owner, api_d
     assert await paths(owner) == [ADAM, "photos/two/PORTRAIT.jpg"]
     assert (await undecided(owner))["total"] == 0
     assert (await owner.ok("GET", f"/api/imports/{job['id']}/undo"))["available"]
+
+
+async def test_the_note_of_the_record_comes_with_the_choice(owner, api_database, stores):
+    await imported(owner, api_database, stores, FAMILY)
+    await attach(owner, "portrait.jpg")
+    (waiting,) = (await undecided(owner))["photos"]
+    entry = (await choices(owner))[ADAM]["entry_id"]
+    await owner.ok("POST", f"/api/missing-media/undecided/{waiting['id']}", {"entry_ids": [entry]})
+    chosen = await owner.ok("GET", f"/api/media/{waiting['id']}")
+    assert chosen["description"] == "By the studio in Poltava"
 
 
 async def test_one_photo_can_be_several_of_them(owner, api_database, stores):

@@ -232,7 +232,7 @@ const { pending: deciding, run: decide } = useAsyncAction(async (entries: string
   display: flex;
   flex-direction: column;
 }
-/* A grid, so that the checkbox fills the row and the tap may fall anywhere on it. */
+/* A grid, so that the checkbox takes taps over the full width of the row. */
 .which__choice {
   display: grid;
   padding: 10px 0;
