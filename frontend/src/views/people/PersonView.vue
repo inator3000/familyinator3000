@@ -115,10 +115,10 @@ const {
   notFound,
   load,
 } = useRecordPage<Person>({
-  load: async (personId) => {
+  load: async (personId, request) => {
     const [record, family, home, close] = await Promise.all([
-      api.person(personId),
-      fetchFamily(personId),
+      api.person(personId, request),
+      fetchFamily(personId, request),
       api.homePerson(),
       // The heart is the member's own list: its failure leaves the heart waiting, not the page.
       api.closeFamily().catch(() => null),
@@ -281,13 +281,15 @@ function addRelative() {
   openAdd(missingParents.value.father || missingParents.value.mother ? 'parent' : 'child')
 }
 async function setHome() {
-  if (!p.value) return
+  const record = p.value
+  if (!record) return
   homeBusy.value = true
   try {
-    const answer = await api.setHomePerson(p.value.id)
+    const answer = await api.setHomePerson(record.id)
     homeId.value = answer.person?.id ?? null
   } catch (error) {
-    actionFailure.value = requestFailureMessage(error, 'The home person could not be set')
+    if (id.value === record.id)
+      actionFailure.value = requestFailureMessage(error, 'The home person could not be set')
   } finally {
     homeBusy.value = false
   }
@@ -362,17 +364,23 @@ const { run: setSex } = useAsyncAction(async (sex: 'male' | 'female') => {
   try {
     edited(await api.updatePerson(record.id, { sex }))
   } catch (error) {
-    actionFailure.value = requestFailureMessage(error, 'The sex could not be saved')
+    if (id.value === record.id)
+      actionFailure.value = requestFailureMessage(error, 'The sex could not be saved')
   }
 })
 /** "Not a duplicate", "Not needed", "Keep unknown": the answer is the record without that
  * suggestion. */
 async function dismiss(suggestion: Suggestion) {
-  if (!p.value) return
+  const record = p.value
+  if (!record) return
+  actionFailure.value = ''
   try {
-    person.value = await answerDismiss(p.value.id, suggestion)
+    const answer = await answerDismiss(record.id, suggestion)
+    // The page may show someone else by now.
+    if (id.value === record.id) person.value = answer
   } catch (error) {
-    actionFailure.value = requestFailureMessage(error, 'The answer could not be saved')
+    if (id.value === record.id)
+      actionFailure.value = requestFailureMessage(error, 'The answer could not be saved')
   }
 }
 function merged(survivor: string) {

@@ -74,7 +74,7 @@ const {
   notFound,
   load,
 } = useRecordPage<PlaceRecord>({
-  load: async (placeId) => ({ record: await api.place(placeId) }),
+  load: async (placeId, request) => ({ record: await api.place(placeId, request) }),
   failure: 'This place could not be loaded',
   title: (record) => record.name,
   path: placePath,

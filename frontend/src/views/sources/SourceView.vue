@@ -47,7 +47,7 @@ const {
   notFound,
   load,
 } = useRecordPage<SourceRecord>({
-  load: async (sourceId) => ({ record: await api.source(sourceId) }),
+  load: async (sourceId, request) => ({ record: await api.source(sourceId, request) }),
   failure: 'This source could not be loaded',
   title: (record) => `${record.label} ${record.title}`,
   path: (sourceId) => `/sources/${sourceId}`,

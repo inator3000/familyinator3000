@@ -107,6 +107,11 @@ async function open(address: string) {
   return router
 }
 const page = () => document.body.querySelector('main')!.textContent!.replace(/\s+/g, ' ')
+/** The signals of the requests to a route. */
+const asked = (route: string) =>
+  mocks.fetcher.mock.calls
+    .filter(([input]) => path(input) === route)
+    .map(([input, init]) => init?.signal ?? (input as Request).signal)
 const press = (label: string) =>
   [...document.body.querySelectorAll('main button')]
     .find((button) => button.textContent?.trim() === label)!
@@ -157,6 +162,54 @@ describe.each(PAGES)('a page of /$kind', ({ kind, record, title }) => {
     await flushPromises()
     expect(page()).toContain('Bohdan Second')
     expect(page()).not.toContain('Try again')
+  })
+
+  it('says so when the record is not in the archive', async () => {
+    answer = (route) => {
+      if (route === `/${kind}/${ONE}`) return Response.json(first)
+      if (route === `/${kind}/${TWO}`)
+        return Response.json({ detail: { code: 'x.not_found', message: 'No' } }, { status: 404 })
+      return undefined
+    }
+    const router = await open(`/${kind}/${ONE}`)
+    await router.push(`/${kind}/${TWO}`)
+    await flushPromises()
+    expect(page()).toContain('Not in the archive')
+    expect(page()).not.toContain('Try again')
+  })
+
+  it('stays with the new record when the last one answers late, and gives that request up', async () => {
+    let release = () => {}
+    answer = (route) => {
+      if (route === `/${kind}/${TWO}`) return Response.json(second)
+      if (route === `/${kind}/${ONE}`)
+        return new Promise((resolve) => {
+          release = () => resolve(Response.json(first))
+        })
+      return undefined
+    }
+    const { router } = await import('../../src/router')
+    await router.push(`/${kind}/${ONE}`)
+    wrapper = mount(App, { attachTo: document.body, global: { plugins: [router] } })
+    await vi.waitFor(() => expect(asked(`/${kind}/${ONE}`)).toHaveLength(1))
+    await router.push(`/${kind}/${TWO}`)
+    await flushPromises()
+    expect(page()).toContain('Bohdan Second')
+    expect(asked(`/${kind}/${ONE}`)[0]?.aborted).toBe(true)
+
+    release()
+    await flushPromises()
+    expect(page()).toContain('Bohdan Second')
+    expect(router.currentRoute.value.path).toBe(`/${kind}/${TWO}`)
+  })
+
+  it('stays as it is under Settings, and is not read again', async () => {
+    answer = (route) => (route === `/${kind}/${ONE}` ? Response.json(first) : undefined)
+    const router = await open(`/${kind}/${ONE}`)
+    await router.push('/settings/archive')
+    await flushPromises()
+    expect(page()).toContain('Orysia First')
+    expect(asked(`/${kind}/${ONE}`)).toHaveLength(1)
   })
 
   it('is called by the record in the browser, through a dialog over it and a changed query', async () => {
@@ -210,4 +263,65 @@ describe('a person who is on the page', () => {
     expect(page()).toContain('Orysia First')
     expect(page()).not.toContain('Try again')
   })
+  const unknown = (id: string, name: string) =>
+    personRecord({
+      id,
+      display_name: name,
+      names: [],
+      sex: 'unknown',
+      suggestions: [{ key: 'sex', kind: 'sex', sex_hint: null, dismissable: true }],
+    } as never)
+
+  it('does not come back when the answer to «Keep unknown» is late', async () => {
+    let release = () => {}
+    answer = (route) => {
+      if (route === `/people/${ONE}/not-needed`)
+        return new Promise((resolve) => {
+          release = () => resolve(Response.json(unknown(ONE, 'Orysia First')))
+        })
+      if (route === `/people/${ONE}`) return Response.json(unknown(ONE, 'Orysia First'))
+      if (route === `/people/${TWO}`)
+        return Response.json(personRecord({ id: TWO, display_name: 'Bohdan Second', names: [] }))
+      return undefined
+    }
+    const router = await open(`/people/${ONE}`)
+    press('Keep unknown')
+    await flushPromises()
+    await router.push(`/people/${TWO}`)
+    await flushPromises()
+    release()
+    await flushPromises()
+    expect(page()).toContain('Bohdan Second')
+    expect(page()).not.toContain('Orysia First')
+  })
+
+  it.each(['before', 'after'])(
+    'keeps a refused action to themselves: refused %s the page moved on',
+    async (when) => {
+      let release = () => {}
+      const refused = () => Response.json({ detail: 'down' }, { status: 503 })
+      answer = (route) => {
+        if (route === `/people/${ONE}/not-needed`)
+          return when === 'before'
+            ? refused()
+            : new Promise((resolve) => {
+                release = () => resolve(refused())
+              })
+        if (route === `/people/${ONE}`) return Response.json(unknown(ONE, 'Orysia First'))
+        if (route === `/people/${TWO}`)
+          return Response.json(personRecord({ id: TWO, display_name: 'Bohdan Second', names: [] }))
+        return undefined
+      }
+      const router = await open(`/people/${ONE}`)
+      press('Keep unknown')
+      await flushPromises()
+      if (when === 'before') expect(page()).toContain('temporarily unavailable')
+      await router.push(`/people/${TWO}`)
+      await flushPromises()
+      release()
+      await flushPromises()
+      expect(page()).toContain('Bohdan Second')
+      expect(page()).not.toContain('temporarily unavailable')
+    },
+  )
 })

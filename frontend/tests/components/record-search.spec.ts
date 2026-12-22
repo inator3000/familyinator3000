@@ -24,6 +24,7 @@ import PersonSearch from '../../src/components/PersonSearch.vue'
 import PlacePicker from '../../src/components/PlacePicker.vue'
 import PlaceSearchPick from '../../src/components/PlaceSearchPick.vue'
 import { useComboSearch } from '../../src/lib/comboSearch'
+import TimelineView from '../../src/views/timeline/TimelineView.vue'
 import { personRecord, summary } from '../support/proofFixtures'
 import { signInAs } from '../support/signIn'
 
@@ -68,7 +69,7 @@ async function type(label: string, value: string) {
   await flushPromises()
 }
 const NOBODY =
-  /Nobody by that name|No place by that name|No place matches|No source matches|Nothing found/
+  /Nobody by that name|No place by that name|No place matches|No source matches|Nothing found\./
 
 const BOXES: [string, () => Promise<void>, string][] = [
   [
@@ -113,6 +114,7 @@ const BOXES: [string, () => Promise<void>, string][] = [
     },
     'Find on tree',
   ],
+  ['whose timeline to show', () => show(TimelineView, {}), 'Search people for the timeline'],
 ]
 
 describe.each(BOXES)('the search for %s', (_name, open, label) => {
@@ -177,6 +179,38 @@ describe('the search for a person', () => {
     await show(PersonSearch, { label: 'Search people', query: 'Orysia', exclude: ['p-orysia'] })
     await vi.waitFor(() => expect(text()).toContain('Everyone by that name is here already.'))
     expect(text()).not.toMatch(NOBODY)
+  })
+})
+
+describe('what a photo is linked to', () => {
+  it('is searched again among sources when the kind changes, and no person stays listed', async () => {
+    const lists: string[] = []
+    mocks.fetcher.mockImplementation(async (input: unknown) => {
+      const url = new URL(
+        String(input instanceof Request ? input.url : input),
+        'https://family.test',
+      )
+      lists.push(`${url.pathname}?q=${url.searchParams.get('q') ?? ''}`)
+      if (url.pathname === '/api/people')
+        return page([summary({ id: 'p-orysia', display_name: 'Orysia Kovalenko' })])
+      return url.pathname === '/api/sources'
+        ? page([{ id: 's1', label: 'S1', title: 'Orysia’s letter', date: null }])
+        : Response.json({ items: [] })
+    })
+    await show(MediaLinkDrawer, { show: false, media: null })
+    await wrapper!.setProps({ show: true })
+    await type('Search people', 'Orysia')
+    await vi.waitFor(() => expect(lists).toContain('/api/people?q=Orysia'))
+    await flushPromises()
+    expect(text()).toContain('Orysia Kovalenko')
+
+    ;[...document.body.querySelectorAll<HTMLElement>('[role="radio"]')]
+      .find((one) => one.textContent?.trim() === 'Source')!
+      .click()
+    await flushPromises()
+    expect(text()).not.toContain('Orysia Kovalenko')
+    await vi.waitFor(() => expect(text()).toContain('Orysia’s letter'))
+    expect(lists).toContain('/api/sources?q=Orysia')
   })
 })
 

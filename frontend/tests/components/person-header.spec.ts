@@ -83,10 +83,15 @@ describe('the header of a person', () => {
     expect(together.querySelector('.person-head__proof')).not.toBeNull()
   })
 
-  it('lets the marks of a name cited many times wrap, the first name’s and the others’', async () => {
+  it.each([
+    [2, 'keeps two marks on the line of the last word'],
+    [3, 'lets three marks wrap'],
+  ])('with %i marks: %s, on the first name and the others', async (marks) => {
     const cited = {
       ...personRecord().names[0]!,
-      citations: [1, 2, 3].map((number) => citation(sourceRef(number, `Book ${number}`))),
+      // An unconfirmed name has a mark of its own: these are the citations' alone.
+      proof: 'confirmed' as const,
+      citations: Array.from({ length: marks }, (_, at) => citation(sourceRef(at + 1, 'Book'))),
     }
     await open({
       surname: 'Коваленко',
@@ -97,9 +102,23 @@ describe('the header of a person', () => {
     })
     for (const line of ['h1', '.person-head__other']) {
       const name = document.body.querySelector(line)!
-      expect(name.querySelectorAll('.person-head__proof a'), line).toHaveLength(3)
-      expect(name.querySelector('.person-head__glue'), line).toBeNull()
+      expect(name.querySelector('.person-head__proof')?.children, line).toHaveLength(marks)
+      expect(!!name.querySelector('.person-head__glue'), line).toBe(marks < 3)
     }
+  })
+
+  it('counts the mark of an unconfirmed name with its citations', async () => {
+    await open({
+      surname: 'Коваленко',
+      names: [
+        {
+          ...personRecord().names[0]!,
+          proof: 'unconfirmed',
+          citations: [1, 2].map((number) => citation(sourceRef(number, 'Book'))),
+        },
+      ],
+    })
+    expect(document.body.querySelector('h1 .person-head__glue')).toBeNull()
   })
 
   it('has a space to break a line at between two places', async () => {

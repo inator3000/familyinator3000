@@ -51,7 +51,7 @@ const {
   notFound,
   load,
 } = useRecordPage<EventPage>({
-  load: async (eventId) => ({ record: await api.event(eventId) }),
+  load: async (eventId, request) => ({ record: await api.event(eventId, request) }),
   failure: 'This event could not be loaded',
   title: eventTitle,
   path: eventPath,

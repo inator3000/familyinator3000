@@ -29,15 +29,18 @@ export function useFamilyDiagram() {
   /** Bumps on every `use` and every `retry`: an answer to anything older is dropped. */
   let token = 0
 
-  async function ask(personId: string): Promise<Tree> {
-    return familyScope(await api.tree({ focus: personId, ...FAMILY_SCOPE_WINDOW }))
+  async function ask(personId: string, request: { signal?: AbortSignal } = {}): Promise<Tree> {
+    return familyScope(await api.tree({ focus: personId, ...FAMILY_SCOPE_WINDOW }, request))
   }
 
   /** The window for `personId`; it never fails, a failure is part of the answer. Nothing is
    * shown until `use`. */
-  async function fetch(personId: string): Promise<FamilyWindow> {
+  async function fetch(
+    personId: string,
+    request: { signal?: AbortSignal } = {},
+  ): Promise<FamilyWindow> {
     try {
-      return { personId, tree: await ask(personId), failure: '' }
+      return { personId, tree: await ask(personId, request), failure: '' }
     } catch (error) {
       return { personId, tree: null, failure: requestFailureMessage(error, FAILURE) }
     }

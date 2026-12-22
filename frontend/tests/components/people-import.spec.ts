@@ -288,6 +288,49 @@ describe('the import on People', () => {
       )
     })
 
+    it('is about the import that is shown, not one whose answer comes late', async () => {
+      const other = '019f0000-0000-7000-8000-0000000000i2'
+      let release = () => {}
+      const rest = mocks.fetcher.getMockImplementation()!
+      mocks.fetcher.mockImplementation(async (input: unknown, init?: RequestInit) => {
+        if (String(input instanceof Request ? input.url : input).includes('research=duplicates'))
+          await new Promise<void>((resolve) => (release = resolve))
+        return rest(input, init)
+      })
+      await finish()
+      const flow = wrapper!.findComponent({ name: 'ImportFlow' })
+      const next = {
+        ...finishedRun(),
+        id: other,
+        preview: { duplicates: { count: 0, examples: [] } },
+      }
+      jobs = [next as unknown as ImportRecord, ...jobs]
+      flow.vm.$emit('update:current', other)
+      ;(flow.vm as unknown as { adopt: (job: ImportRecord) => void }).adopt(jobs[0]!)
+      await flushPromises()
+      release()
+      await flushPromises()
+      expect(link()).toBeUndefined()
+    })
+
+    it('goes with the import it was about', async () => {
+      const other = '019f0000-0000-7000-8000-0000000000i2'
+      await finish()
+      expect(link()).toBeDefined()
+      const flow = wrapper!.findComponent({ name: 'ImportFlow' })
+      const next = {
+        ...finishedRun(),
+        id: other,
+        preview: { duplicates: { count: 0, examples: [] } },
+      }
+      ;(flow.vm as unknown as { adopt: (job: ImportRecord) => void }).adopt(
+        next as unknown as ImportRecord,
+      )
+      flow.vm.$emit('update:current', other)
+      await flushPromises()
+      expect(link()).toBeUndefined()
+    })
+
     it('has no button when none is left, or the check is off in Settings', async () => {
       now = 0
       await finish()
