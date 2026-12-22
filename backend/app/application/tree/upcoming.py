@@ -237,6 +237,10 @@ async def upcoming(
             continue
         if types and event.type not in types:
             continue
+        # Several births (deaths, weddings) on record are claims of one: the preferred
+        # one counts, as on the person's page.
+        if not item.participant.preferred:
+            continue
         recurring = _recurring(event, settings.inexact_dates)
         if recurring is None:
             continue

@@ -45,7 +45,7 @@ undoing an import removes the imported people from the list.
 | **Close family** | Lists every archive you belong to, with the number of people on your list there and an **Open on People** link. If your list in an archive is empty, it shows "Nobody yet — nothing is sent from it" |
 | **Remind ahead** | Off, 1, 3 or 7 days: also send a reminder that many days before each date, in every archive |
 | **Channels** | Where each type of notification is sent. **Birthdays**, **Wedding anniversaries** and **Death anniversaries** appear in the app (the bell) by default; the **Daily digest** is sent as a push notification. You can tick ntfy or Web Push for any of them |
-| **Time of the day's notices** | 09:00 by default, in the time zone set in **Preferences** |
+| **Time of the day's notices** | 09:00 by default, in the time zone set in **Preferences**, or your browser's; an account with neither uses UTC |
 | **Quiet hours** | No push notifications are sent during this period |
 
 Once a day, at the time you set, each archive sends you its dates for that

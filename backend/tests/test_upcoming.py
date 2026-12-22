@@ -167,3 +167,41 @@ async def test_a_row_can_show_who_the_people_are(api_database, instant):
         (mykola["id"], "b. 1952", None),
         (liudmyla["id"], "b. 1955", None),
     ]
+
+
+async def _claim(alice: Member, kind: str, text: str, **target) -> dict:
+    return await alice.ok(
+        "POST",
+        "/api/events",
+        {"type": kind, "date": {"text": text}, "participants": [target]},
+    )
+
+
+async def test_competing_dates_count_once_by_the_preferred_one(api_database, instant):
+    # Two births, two deaths, two weddings on record: an import or a merge keeps both
+    # claims and marks one preferred, the one the person's page goes by.
+    alice = await member(api_database, "alice")
+    ivan = await alice.person(
+        name("Іван", "Гриценко"), birth=vital("28 DEC 1920"), death=vital("29 DEC 1990")
+    )
+    olha = await alice.person(name("Ольга", "Гриценко"), sex="female", birth=vital("1922"))
+    family = await married(alice, ivan, olha, "30 DEC 1945")
+    other = await _claim(alice, "birth", "1 JAN 1921", person_id=ivan["id"])
+    await _claim(alice, "death", "2 JAN 1991", person_id=ivan["id"])
+    await _claim(alice, "marriage", "3 JAN 1946", family_id=family)
+
+    def told(page: dict) -> list[tuple]:
+        return [(item["kind"], item["on"]) for item in page["items"]]
+
+    assert told(await alice.ok("GET", "/api/upcoming", days=30)) == [
+        ("birth", "2026-12-28"),
+        ("death", "2026-12-29"),
+        ("anniversary", "2026-12-30"),
+    ]
+    # Make preferred moves the day.
+    await alice.ok("POST", f"/api/events/{other['id']}/preferred", {"person_id": ivan["id"]})
+    assert told(await alice.ok("GET", "/api/upcoming", days=30)) == [
+        ("death", "2026-12-29"),
+        ("anniversary", "2026-12-30"),
+        ("birth", "2027-01-01"),
+    ]

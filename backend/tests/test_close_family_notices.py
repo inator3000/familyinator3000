@@ -19,8 +19,8 @@ from tests.family_support import Member, member, name, vital
 
 pytestmark = pytest.mark.asyncio
 
-# 09:05 in Kyiv, every account's zone here: past the default time, 09:00.
-SAT_5_DEC = datetime(2026, 12, 5, 7, 5, tzinfo=UTC)
+# No account here names a time zone, so it counts in UTC: past the default time, 09:00.
+SAT_5_DEC = datetime(2026, 12, 5, 9, 5, tzinfo=UTC)
 
 
 def at(day: datetime, days: int) -> datetime:
@@ -160,9 +160,9 @@ async def test_29_february_is_told_on_28_february_of_a_common_year(api_database)
     olena = await alice.person(name("Olena", "Kovalenko"), birth=vital("29 FEB 2000"))
     await close(alice, olena)
 
-    await look(api_database, datetime(2027, 2, 27, 7, 5, tzinfo=UTC))
+    await look(api_database, datetime(2027, 2, 27, 9, 5, tzinfo=UTC))
     assert await told(api_database, alice) == []
-    await look(api_database, datetime(2027, 2, 28, 7, 5, tzinfo=UTC))
+    await look(api_database, datetime(2027, 2, 28, 9, 5, tzinfo=UTC))
 
     assert (await told(api_database, alice))[0][:3] == (
         "dates.birthday",
@@ -351,9 +351,9 @@ async def test_a_month_only_date_is_told_on_its_months_first_day_and_never_ahead
     await alice.ok("PATCH", "/api/upcoming-settings", {"inexact_dates": True})
     await alice.ok("PUT", "/api/me/close-family/notices", {"remind_ahead": 3})
 
-    await look(api_database, datetime(2026, 11, 28, 7, 5, tzinfo=UTC))
+    await look(api_database, datetime(2026, 11, 28, 9, 5, tzinfo=UTC))
     assert await told(api_database, alice) == []
-    await look(api_database, datetime(2026, 12, 1, 7, 5, tzinfo=UTC))
+    await look(api_database, datetime(2026, 12, 1, 9, 5, tzinfo=UTC))
     await look(api_database, SAT_5_DEC)
 
     rows = await told(api_database, alice)
@@ -361,3 +361,37 @@ async def test_a_month_only_date_is_told_on_its_months_first_day_and_never_ahead
         ("dates.birthday", "Olena Kovalenko turns 38", "This month"),
         ("dates.digest", rows[1][1], "This month: Olena Kovalenko turns 38"),
     ]
+
+
+async def test_an_account_without_a_time_zone_is_told_at_nine_utc(api_database):
+    alice = await member(api_database, "alice")
+    olena = await alice.person(name("Olena", "Kovalenko"), birth=vital("5 DEC 1988"))
+    await close(alice, olena)
+
+    # 09:05 in Kyiv and 08:55 in UTC are both before the account's nine o'clock.
+    for early in (SAT_5_DEC.replace(hour=7), SAT_5_DEC.replace(hour=8, minute=55)):
+        assert await look(api_database, early) == 0
+    assert await look(api_database, SAT_5_DEC) == 1
+
+
+async def test_a_person_with_two_births_on_record_is_told_on_the_preferred_one(api_database):
+    alice = await member(api_database, "alice")
+    sofiia = await alice.person(name("Sofiia", "Hrytsenko"), birth=vital("6 DEC 1987"))
+    await alice.ok(
+        "POST",
+        "/api/events",
+        {
+            "type": "birth",
+            "date": {"text": "5 DEC 1987"},
+            "participants": [{"person_id": sofiia["id"]}],
+        },
+    )
+    await close(alice, sofiia)
+
+    assert await look(api_database, SAT_5_DEC) == 0
+    assert await look(api_database, at(SAT_5_DEC, 1)) == 1
+    assert (await told(api_database, alice))[0][:3] == (
+        "dates.birthday",
+        "Sofiia Hrytsenko turns 39",
+        "Today",
+    )

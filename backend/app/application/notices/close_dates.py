@@ -2,7 +2,7 @@
 
 backend-kit's daily notices (``DAILY``) run the look: at the time each account picked (09:00
 until it picks one) on its Preferences zone's clock (the zone chosen in Preferences, else the
-one its browser reported, else Kyiv), it claims the (account, archive, day) and calls ``tell``
+one its browser reported, else UTC), it claims the (account, archive, day) and calls ``tell``
 in one transaction, so a restart or a second replica never tells a day twice and a failure
 stores neither. A day missed beyond the kit's after-midnight late look is not caught up.
 
@@ -55,8 +55,9 @@ from db.models import (
     WorkspaceMembership,
 )
 
-# The zone of an account that has none: its Preferences' or its browser's comes first.
-DEFAULT_TIME_ZONE = "Europe/Kyiv"
+# The zone of an account that has none, as everywhere in the app: its Preferences' or its
+# browser's comes first.
+DEFAULT_TIME_ZONE = "UTC"
 
 EVENT_OF_KIND = {
     UpcomingKind.BIRTHDAY: events.BIRTHDAY,
