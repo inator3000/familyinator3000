@@ -6,12 +6,34 @@ PostgreSQL database; each has its own file store and upload directory.
 
 from __future__ import annotations
 
-import pytest
+import os
+from dataclasses import replace
+from io import BytesIO
 
+import anyio
+import httpx
+import pytest
+from PIL import Image
+
+from app.main import app
+from app.transport.dependencies import get_import_limits
+from tests import media_support
+from tests.app_http import PUBLIC_ORIGIN
 from tests.family_support import Member, member
-from tests.gedcom_support import ftb_bytes, imported, lines, photo, run_worker, upload, zipped
+from tests.gedcom_support import (
+    LIMITS,
+    ftb_bytes,
+    imported,
+    lines,
+    photo,
+    run_worker,
+    upload,
+    zipped,
+)
 
 pytestmark = pytest.mark.asyncio
+
+MiB = 1024 * 1024
 
 
 async def people_named(owner: Member, query: str) -> list[dict]:
@@ -352,3 +374,41 @@ async def test_a_photo_only_a_source_shows_is_a_scan(owner, api_database, stores
     await imported(owner, api_database, stores, zipped(files), "family.zip")
     items = (await owner.ok("GET", "/api/media"))["items"]
     assert {item["title"]: item["kind"] for item in items} == {"portrait": "photo", "page": "scan"}
+
+
+@pytest.mark.parametrize("path", ["/api/imports/gedcom", "/api/missing-media/zip"])
+async def test_a_photo_is_saved_while_a_large_file_uploads(owner, stores, path: str) -> None:
+    app.dependency_overrides[get_import_limits] = lambda: replace(LIMITS, max_bytes=1024 * MiB)
+    arriving, photo_saved = anyio.Event(), anyio.Event()
+
+    async def slow_file():
+        # Some 2 MB/s, until the photo is there.
+        while not photo_saved.is_set():
+            yield b"\0" * (100 * 1024)
+            arriving.set()
+            await anyio.sleep(0.05)
+
+    async def upload_slowly() -> None:
+        transport = httpx.ASGITransport(app=app)
+        async with httpx.AsyncClient(transport=transport, base_url=PUBLIC_ORIGIN) as client:
+            await client.post(
+                path,
+                content=slow_file(),
+                headers={
+                    "authorization": f"Bearer {owner.token}",
+                    "origin": PUBLIC_ORIGIN,
+                    "content-type": "application/octet-stream",
+                    "content-length": str(200 * MiB),
+                },
+            )
+
+    noise = BytesIO()
+    Image.frombytes("RGB", (200, 200), os.urandom(200 * 200 * 3)).save(noise, "PNG")
+    async with anyio.create_task_group() as group:
+        group.start_soon(upload_slowly)
+        # Without room for it the photo would wait 30 seconds and be refused.
+        with anyio.fail_after(10):
+            await arriving.wait()
+            status, body = await media_support.upload(owner, noise.getvalue(), "photo.png")
+        photo_saved.set()
+    assert status == 201, body

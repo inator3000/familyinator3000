@@ -4,7 +4,9 @@ It reads its body itself, after authentication and the checks that need no
 body (``admit_import``: another import running, a declared length over the
 limit, the disk reserve; then the read transaction is closed), streams it
 to disk outside any transaction, then reads it for the preview. The kit
-caps the body at the ASGI boundary (``request_body_limit``).
+caps the body at the ASGI boundary (``request_body_limit``), and
+``stream_request_body`` tells it that only a little of the body is in
+memory, so other uploads do not wait for an import.
 """
 
 from __future__ import annotations
@@ -13,7 +15,12 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request
-from inator_backend_kit import read_multipart_form, request_body_limit, uuid7
+from inator_backend_kit import (
+    read_multipart_form,
+    request_body_limit,
+    stream_request_body,
+    uuid7,
+)
 from inator_backend_kit.context import OperationContext
 from inator_backend_kit.disk_space import INSUFFICIENT_STORAGE
 from inator_backend_kit.http_error_responses import application_error_responses
@@ -83,7 +90,9 @@ async def upload_gedcom(
 
     await commands.admit_import(_declared_length(request), workspace, db, archives, limits)
     import_id = uuid7()
-    size = await commands.receive_upload(request.stream(), import_id, workspace, archives, limits)
+    size = await commands.receive_upload(
+        stream_request_body(request), import_id, workspace, archives, limits
+    )
     return await commands.create_import(
         import_id,
         name,
@@ -218,7 +227,9 @@ async def attach_missing_zip(
 
     await media_commands.admit_upload(workspace, db, store, file_limits)
     upload_id = uuid7()
-    await commands.receive_upload(request.stream(), upload_id, workspace, archives, limits)
+    await commands.receive_upload(
+        stream_request_body(request), upload_id, workspace, archives, limits
+    )
     try:
         return await attach.attach_zip(
             archives.path(workspace.workspace_id, upload_id),
