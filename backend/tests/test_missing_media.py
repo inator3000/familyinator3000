@@ -134,17 +134,20 @@ async def test_another_workspace_cannot_forget_the_missing_files(owner, api_data
     assert (await missing(owner))["total"] == 3
 
 
-async def test_two_zips_at_once_hold_the_files_of_one_in_memory(
+async def test_two_zips_at_once_take_turns_with_their_files_in_memory(
     owner, api_database, stores, monkeypatch
 ):
+    # Three files each, in two turns.
+    monkeypatch.setattr(attaching, "ZIP_CHUNK", 2)
     other = await member(api_database, "another")
     for each in (owner, other):
         await imported(each, api_database, stores, family_with_missing_files())
+    one = photo(200, 200)
     files = {
-        name: photo(200, 200)
-        for name in ("taras.jpg", "photos/birth-record.jpg", "photos/parish-page.jpg")
+        name: one for name in ("taras.jpg", "photos/birth-record.jpg", "photos/parish-page.jpg")
     }
     held = most = 0
+    turns = []
     read, attach_read = packages.Package.read, attaching._attach
 
     def counted_read(package, *args) -> bytes:
@@ -154,12 +157,13 @@ async def test_two_zips_at_once_hold_the_files_of_one_in_memory(
         most = max(most, held)
         return data
 
-    async def counted_attach(pairs, *args):
+    async def counted_attach(pairs, workspace, *args):
         nonlocal held
+        turns.append(workspace.workspace_id)
         # Time for the other request to read its own files, if it may.
         await anyio.sleep(0.2)
         try:
-            return await attach_read(pairs, *args)
+            return await attach_read(pairs, workspace, *args)
         finally:
             held -= sum(len(data) for _entries, _name, data in pairs)
 
@@ -178,10 +182,13 @@ async def test_two_zips_at_once_hold_the_files_of_one_in_memory(
         )
         answers.append((status, json.loads(raw)["attached"]))
 
+    # A running import keeps the read slot until its end; the ZIPs do not wait for it.
     with anyio.fail_after(30):
-        async with anyio.create_task_group() as group:
+        async with packages.read_slot(), anyio.create_task_group() as group:
             group.start_soon(send_zip, owner)
             group.start_soon(send_zip, other)
 
     assert answers == [(200, 3), (200, 3)]
-    assert most == sum(len(data) for data in files.values())
+    assert most == 2 * len(one)
+    first, second = dict.fromkeys(turns)
+    assert turns == [first, second, first, second]
