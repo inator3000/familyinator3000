@@ -265,6 +265,7 @@ async def _import_run(
         progress=progress,
         result=result,
         relation_choices=choices,
+        analyze=lambda: _analyze(session_factory),
     )
     try:
         try:
@@ -301,7 +302,8 @@ async def _analyze(session_factory: SessionFactory) -> None:
     """Have PostgreSQL count the rows just written before anyone asks about them. Until it
     has (autovacuum comes a minute later or so), it plans the check whether an import is
     untouched as if the tables were empty, and with a large file that passes the
-    statement timeout. Only a help: a failure is logged."""
+    statement timeout. During a large import too: each new row's references are checked by
+    such a plan. Only a help: a failure is logged."""
 
     try:
         async with session_factory() as db:

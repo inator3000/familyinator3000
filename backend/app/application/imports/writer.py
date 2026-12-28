@@ -69,6 +69,9 @@ FAMILY_CHUNK = 250
 SMALL_CHUNK = 100
 MEDIA_CHUNK = 10
 PORTRAIT_CHUNK = 10
+# Records after which PostgreSQL counts the rows an import wrote, and again each time as
+# many more are in (``Writer.analyze``).
+ANALYZE_AFTER = 500
 MAX_XREF = 64
 # What the family plan of a file may cost, whatever the file says: one person is a child
 # of at most this many FAM records, and looking for the link that closes a circle, among
@@ -335,6 +338,10 @@ SessionFactory = Callable[[], AsyncSession]
 Progress = Callable[[AsyncSession, int], Awaitable[None]]
 
 
+async def _no_analyze() -> None:
+    return None
+
+
 @dataclass
 class Ids:
     people: dict[str, UUID] = field(default_factory=dict)
@@ -366,6 +373,9 @@ class Writer:
     resolver: Resolver | None = None
     # The review screen's answers where two FAM records of a couple disagree on a child.
     relation_choices: dict[tuple[str, str], str] = field(default_factory=dict)
+    # Has the database count the rows written so far. Without it the first large import
+    # is checked row by row as if the tables were empty, slower with every person.
+    analyze: Callable[[], Awaitable[None]] = _no_analyze
     db: AsyncSession | None = None
     _records: list[dict] = field(default_factory=list)
     _missing_dirty: set[str] = field(default_factory=set)
@@ -420,7 +430,8 @@ class Writer:
         await self._load_ids()
         # Chunks commit whole and their sizes never change, so ``done``
         # (from an earlier attempt) always ends on a chunk boundary.
-        position = 0
+        position = written = 0
+        analyze_at = ANALYZE_AFTER
         for _name, items, size, write in steps:
             for start in range(0, len(items), size):
                 chunk = items[start : start + size]
@@ -428,6 +439,10 @@ class Writer:
                 if position <= done:
                     continue
                 await write(chunk)
+                written += len(chunk)
+                if written >= analyze_at:
+                    await self.analyze()
+                    analyze_at = written * 2
         await self._undecided()
 
     async def _undecided(self) -> None:
