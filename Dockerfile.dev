@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1@sha256:87999aa3d42bdc6bea60565083ee17e86d1f3339802f543c0d03998580f9cb89
 
-FROM ghcr.io/inator3000/python-builder:3.15.2-uv0.13.7-r16@sha256:3b373887ca806705a563546e6d1a665c20bffcc69bd66c5edd61ba2e60615ef6 AS backend-base
+FROM ghcr.io/inator3000/python-builder:3.15.2-uv0.13.7-r17@sha256:3e6b7542dc66fa5d85256ca23822faf6aa2a8a96a1dab7935f205b7f4dd72d5f AS backend-base
 WORKDIR /app/backend
 COPY --link=true backend/pyproject.toml backend/uv.lock backend/.python-version ./
 RUN uv sync --no-dev --locked --no-cache
@@ -48,7 +48,7 @@ RUN uv run ruff check app db scripts tests \
  && uv run python -m compileall -q app db scripts tests \
  && touch /tmp/backend-checks-passed
 
-FROM ghcr.io/inator3000/python-runtime:3.15.2-r16@sha256:6a4cb223c53f0e18b60d83aad7658cf2b171a745df3a6d426228937a69efcf99 AS runtime
+FROM ghcr.io/inator3000/python-runtime:3.15.2-r17@sha256:8bdfd4c10f1315019177cdf6118f4978b833d107741d09df84b49aba071de6ed AS runtime
 ARG APP_NAME=familyinator3000
 ARG APP_VERSION=0.0.0+local
 ARG APP_REVISION=unknown
@@ -57,8 +57,8 @@ LABEL org.opencontainers.image.version="${APP_VERSION}" \
       org.opencontainers.image.revision="${APP_REVISION}" \
       org.opencontainers.image.ref.name="${APP_REF_NAME}" \
       ai.misaka.inator.app="${APP_NAME}" \
-      ai.misaka.inator.python.runtime.digest="sha256:6a4cb223c53f0e18b60d83aad7658cf2b171a745df3a6d426228937a69efcf99" \
-      ai.misaka.inator.python.runtime.revision="daadaa48f4f0aaf46a8613883f578cc5a751d514"
+      ai.misaka.inator.python.runtime.digest="sha256:8bdfd4c10f1315019177cdf6118f4978b833d107741d09df84b49aba071de6ed" \
+      ai.misaka.inator.python.runtime.revision="fb269424dbad7b8341715664cdefc494c535aead"
 USER root
 WORKDIR /app/backend
 # An empty file store owned by 10001:10001. The managed and self-hosted
