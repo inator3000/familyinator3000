@@ -14,14 +14,21 @@ const server = vi.hoisted(() => ({
     unknown
   >,
   sourceWrites: 0,
-  /** Set to hold the answers about an import back until it settles. */
-  hold: null as Promise<void> | null,
+  /** Set to hold the answers about an import, and to a save, until what it returns settles. */
+  hold: null as (() => Promise<void>) | null,
 }))
 // The real API client runs; only the network under it is replaced.
 vi.hoisted(() => {
-  globalThis.fetch = (input, init) => Promise.resolve(respond(input, init))
+  globalThis.fetch = async (input, init) => {
+    const answer = respond(input, init)
+    const about = String(input instanceof Request ? input.url : input)
+    if (init?.method === 'POST' || about.includes('/imports/active')) await server.hold?.()
+    return answer
+  }
 })
 
+import { api } from '../../src/api/client'
+import type { SourceInput } from '../../src/api/contracts'
 import App from '../../src/App.vue'
 import { useArchiveImportStore } from '../../src/stores/archiveImport'
 import { useAuthStore } from '../../src/stores/auth'
@@ -31,16 +38,13 @@ import { signInAs } from '../support/signIn'
 const OTHER = '019f0000-0000-7000-8000-0000000000w2'
 const SENTENCE = 'Import in progress — editing resumes when it finishes'
 
-function respond(input: unknown, init?: RequestInit): Response | Promise<Response> {
+function respond(input: unknown, init?: RequestInit): Response {
   const url = new URL(
     String(input instanceof Request ? input.url : input),
     'https://family.example.test',
   )
   const method = (input instanceof Request ? input.method : init?.method) ?? 'GET'
-  if (url.pathname === '/api/imports/active') {
-    const answer = Response.json(server.activity)
-    return server.hold ? server.hold.then(() => answer) : answer
-  }
+  if (url.pathname === '/api/imports/active') return Response.json(server.activity)
   if (url.pathname === '/api/sources' && method === 'POST') {
     server.sourceWrites += 1
     return Response.json(
@@ -165,22 +169,54 @@ describe('the archive while an import runs', () => {
     })
   }
 
-  it('an answer that comes after the switch does not speak for the new archive', async () => {
-    await openSources()
-    let answer = () => {}
-    server.hold = new Promise((resolve) => {
-      answer = resolve
+  /** Hold these requests from now on; each `answer()` lets the oldest go, with what the
+   * server said when it was sent. */
+  function holdAnswers() {
+    const held: (() => void)[] = []
+    server.hold = () => new Promise((resolve) => held.push(resolve))
+    return async () => {
+      const oldest = held.shift()
+      if (!oldest) throw new Error('nothing was asked')
+      oldest()
+      await flushPromises()
+    }
+  }
+
+  for (const [name, here, there] of [
+    ['an importing archive to one that is not', IMPORTING, IDLE],
+    ['one that is not to an importing archive', IDLE, IMPORTING],
+  ] as const) {
+    it(`an answer still on its way at a switch from ${name} is dropped, and the new one asked`, async () => {
+      await openSources()
+      const answer = holdAnswers()
+      server.activity = here
+      void useArchiveImportStore().refresh()
+      await flushPromises()
+
+      server.activity = there
+      useAuthStore().setActiveWorkspace(OTHER)
+      await flushPromises()
+      await answer()
+      expect(notice()).toBeNull()
+      expect(addSourceButtons().every((button) => !button.disabled)).toBe(true)
+
+      await answer()
+      expect(notice() !== null).toBe(there.active)
+      expect(addSourceButtons().every((button) => button.disabled === there.active)).toBe(true)
     })
-    server.activity = IMPORTING
-    void useArchiveImportStore().refresh()
+  }
+
+  it('a save refused by the archive left behind does not stop the new one', async () => {
+    await openSources()
+    const answer = holdAnswers()
+    const save = api.createSource({ title: 'Метрична книга' } as SourceInput).catch(() => 'refused')
     await flushPromises()
 
     useAuthStore().setActiveWorkspace(OTHER)
-    server.hold = null
-    server.activity = IDLE
-    answer()
     await flushPromises()
+    await answer()
 
+    expect(await save).toBe('refused')
     expect(notice()).toBeNull()
     expect(addSourceButtons().every((button) => !button.disabled)).toBe(true)
   })

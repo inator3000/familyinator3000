@@ -158,16 +158,20 @@ export function onArchiveReadOnly(listener: (() => void) | null) {
   archiveReadOnlyListener = listener
 }
 
-/** Tell the listener a request found the archive read-only. */
-export function archiveFoundReadOnly() {
-  archiveReadOnlyListener?.()
+/** Tell the listener a request found the archive it was sent for read-only. The answer may
+ * come after a switch: then it says nothing about the archive in use. */
+export function archiveFoundReadOnly(
+  archive: ReturnType<typeof workspaceStore.getActiveWorkspaceId>,
+) {
+  if (archive === workspaceStore.getActiveWorkspaceId()) archiveReadOnlyListener?.()
 }
 
 async function request<T>(path: string, init: ApiRequestOptions = {}): Promise<T> {
+  const archive = workspaceStore.getActiveWorkspaceId()
   try {
     return await transport.request<T>(path, init)
   } catch (error) {
-    if (apiErrorCode(error) === 'import.in_progress') archiveFoundReadOnly()
+    if (apiErrorCode(error) === 'import.in_progress') archiveFoundReadOnly(archive)
     throw error
   }
 }

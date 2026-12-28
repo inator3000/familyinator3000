@@ -11,7 +11,7 @@ import type {
   ImportStatus,
   MissingTarget,
 } from '../api/contracts'
-import { failureOf, send, type UploadFailure } from './media'
+import { type Answer, failureOf, send, type UploadFailure } from './media'
 import { count } from './people'
 import { countsText } from './places'
 
@@ -50,7 +50,7 @@ async function post(
   onProgress: (fraction: number) => void,
   signal?: AbortSignal,
   contentType?: string,
-): Promise<{ status: number; text: string }> {
+): Promise<Answer> {
   let answer = await send(body, onProgress, signal, url, contentType)
   if (answer.status === 401 && (await transport.refreshTokens())) {
     answer = await send(body, onProgress, signal, url, contentType)
@@ -67,7 +67,7 @@ export async function uploadGedcom(
   const url = `/api/imports/gedcom?name=${encodeURIComponent(file.name.slice(0, 255))}`
   const answer = await post(url, file, onProgress, signal, 'application/octet-stream')
   if (answer.status === 201) return JSON.parse(answer.text) as ImportRecord
-  throw failureOf(answer.status, answer.text)
+  throw failureOf(answer)
 }
 
 /** What a missing file is shown with: «Birth · 1901 (Taras Bilyk)». */
@@ -94,7 +94,7 @@ export async function attachMissing(
     answer = await post('/api/missing-media/files', form, onProgress, signal)
   }
   if (answer.status === 200) return JSON.parse(answer.text) as AttachResult
-  throw failureOf(answer.status, answer.text)
+  throw failureOf(answer)
 }
 
 export const STATUS_LABELS: Record<ImportStatus, string> = {

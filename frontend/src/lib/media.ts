@@ -61,7 +61,14 @@ export function uploadFailureMessage(failure: UploadFailure): string {
   return failure.message || 'Could not be uploaded'
 }
 
-export function failureOf(status: number, text: string): UploadFailure {
+/** What `send` came back with; `archive` is the one it was sent for. */
+export interface Answer {
+  status: number
+  text: string
+  archive: ReturnType<typeof workspaceStore.getActiveWorkspaceId>
+}
+
+export function failureOf({ status, text, archive }: Answer): UploadFailure {
   let detail: { code?: string; message?: string } | undefined
   try {
     const body = JSON.parse(text) as { detail?: unknown }
@@ -71,7 +78,7 @@ export function failureOf(status: number, text: string): UploadFailure {
   } catch {
     detail = undefined
   }
-  if (detail?.code === 'import.in_progress') archiveFoundReadOnly()
+  if (detail?.code === 'import.in_progress') archiveFoundReadOnly(archive)
   return { status, code: detail?.code ?? '', message: detail?.message ?? '' }
 }
 
@@ -85,7 +92,7 @@ export function send(
   signal?: AbortSignal,
   url = '/api/media',
   contentType?: string,
-): Promise<{ status: number; text: string }> {
+): Promise<Answer> {
   return new Promise((resolve, reject) => {
     // Cancelled before this request, for instance while the session was refreshed.
     if (signal?.aborted) {
@@ -97,13 +104,13 @@ export function send(
     if (contentType) request.setRequestHeader('Content-Type', contentType)
     const token = transport.getAccessToken()
     if (token) request.setRequestHeader('Authorization', `Bearer ${token}`)
-    const workspace = workspaceStore.getActiveWorkspaceId()
-    if (workspace) request.setRequestHeader('X-Workspace-ID', String(workspace))
+    const archive = workspaceStore.getActiveWorkspaceId()
+    if (archive) request.setRequestHeader('X-Workspace-ID', String(archive))
     request.upload.onprogress = (event) => {
       if (event.lengthComputable && event.total) onProgress(event.loaded / event.total)
     }
-    request.onload = () => resolve({ status: request.status, text: request.responseText })
-    request.onerror = () => resolve({ status: 0, text: '' })
+    request.onload = () => resolve({ status: request.status, text: request.responseText, archive })
+    request.onerror = () => resolve({ status: 0, text: '', archive })
     request.onabort = () => reject(new DOMException('Aborted', 'AbortError'))
     signal?.addEventListener('abort', () => request.abort(), { once: true })
     request.send(form)
@@ -137,7 +144,7 @@ export async function uploadFile(
     answer = await send(build(), onProgress, signal)
   }
   if (answer.status === 201) return (JSON.parse(answer.text) as MediaUploaded).items[0]!
-  throw failureOf(answer.status, answer.text)
+  throw failureOf(answer)
 }
 
 // -- squares ---------------------------------------------------------------------
